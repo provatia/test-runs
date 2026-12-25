@@ -36,7 +36,7 @@ async fn a_finished_quiz_opened_again_leaves_its_score_in_the_gradebook() {
     let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
         .await
         .expect("the signing key");
-    let publishing = score_publication::spawn(state);
+    let publishing = tokio::spawn(score_publication::follow_each(state));
     complete_attempt(&tool.platform, "learner-1").await;
     recorded_scores(&tool.platform, 1).await;
     for line_item in [true, false] {
@@ -79,7 +79,7 @@ async fn the_score_of_an_attempt_is_published_to_the_line_item_deep_linking_crea
     let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
         .await
         .expect("the signing key");
-    let publishing = score_publication::spawn(state);
+    let publishing = tokio::spawn(score_publication::follow_each(state));
     let token = launch_learner(&tool.platform, &launch_of(&link, "learner-1")).await;
     answer_and_end(&token).await;
     let recorded = recorded_scores_of(&tool.platform, &link.id, 1).await;
@@ -117,7 +117,7 @@ async fn the_score_of_an_attempt_waits_for_the_reinstatement_of_its_suspended_te
     let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
         .await
         .expect("the signing key");
-    let publishing = score_publication::spawn(state);
+    let publishing = tokio::spawn(score_publication::follow_each(state));
     let issuer = tool.platform.issuer();
     let told = logs
         .record(|record| record["issuer"] == issuer.as_str())
@@ -138,7 +138,7 @@ async fn a_result_a_rescoring_revises_is_published_again() {
     let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
         .await
         .expect("the signing key");
-    let publishing = score_publication::spawn(state);
+    let publishing = tokio::spawn(score_publication::follow_each(state));
     let token = launch_learner(&tool.platform, &launch_of(&link, "learner-1")).await;
     answer_and_end(&token).await;
     recorded_scores_of(&tool.platform, &link.id, 1).await;
@@ -177,7 +177,7 @@ async fn the_line_items_of_two_links_each_receive_the_score_once_and_its_revisio
     let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
         .await
         .expect("the signing key");
-    let publishing = score_publication::spawn(state);
+    let publishing = tokio::spawn(score_publication::follow_each(state));
     let token = launch_learner(&tool.platform, &launch_of(&first, "learner-1")).await;
     answer_and_end(&token).await;
     recorded_scores_of(&tool.platform, &first.id, 1).await;
@@ -220,7 +220,7 @@ async fn the_gradebook_keeps_the_score_of_the_latest_attempt_after_a_rescoring()
     let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
         .await
         .expect("the signing key");
-    let publishing = score_publication::spawn(state);
+    let publishing = tokio::spawn(score_publication::follow_each(state));
     let launch = launch_of(&link, "learner-1");
     let first = launch_learner(&tool.platform, &launch).await;
     answer_with_and_end(&first, "ChoiceA").await;
@@ -261,7 +261,7 @@ async fn the_learning_platform_records_the_score_of_a_completed_attempt_once_acr
             .await
             .expect("the signing key")
     };
-    let publishing = score_publication::spawn(state().await);
+    let publishing = tokio::spawn(score_publication::follow_each(state().await));
     complete_attempt(&tool.platform, "learner-1").await;
     let recorded = recorded_scores(&tool.platform, 1).await;
     let [score] = recorded.as_slice() else {
@@ -287,7 +287,7 @@ async fn the_learning_platform_records_the_score_of_a_completed_attempt_once_acr
     );
 
     publishing.abort();
-    let restarted = score_publication::spawn(state().await);
+    let restarted = tokio::spawn(score_publication::follow_each(state().await));
     complete_attempt(&tool.platform, "learner-2").await;
     let recorded = recorded_scores(&tool.platform, 2).await;
     let users: Vec<&str> = recorded

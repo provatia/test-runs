@@ -65,7 +65,12 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await check();
       const chooser = page.waitForEvent("filechooser");
       await page.keyboard.press("Enter");
-      await (await chooser).setFiles(markedPackage(mark));
+      const essayDeclares = {
+        path: "items/essay.xml",
+        from: "<qti-response-declaration",
+        to: '<qti-context-declaration identifier="PLACE" cardinality="single" base-type="string"/>$&',
+      };
+      await (await chooser).setFiles(markedPackage(mark, [essayDeclares]));
       await press(strings.files.import);
       await expect(page.getByText(words.imported(5))).toBeVisible();
       await check();
@@ -130,7 +135,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(heading).toBeFocused();
       await press(context.addVariable);
       await hands.type(context.variableName, "COHORT");
-      // The content declares no variable, so the kernel refuses this one.
+      // The content declares another variable, so the kernel refuses this one.
       await press(words.previewStart);
       await expect(error).toHaveText([context.variableRule]);
       await expect(

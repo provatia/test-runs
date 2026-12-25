@@ -1,78 +1,53 @@
 //! The adapter of the conformance suite for `provatia-qti-runtime`: it reads
 //! the runner's requests from standard input and answers each on standard
 //! output, by the protocol of `conformance/README.md`.
-//!
-//! A session the runtime does not run, and an input of a kind it does not
-//! apply, are answered with `pending`, naming why, and the creation of a
-//! session the runtime rejects with `rejected`.
 
 mod report;
 
-use std::io::{self, BufRead, Read, Write};
+use std::io::{self, Write};
 
-use provatia_runtime_adapter::{Applied, OpenError, OpenSession, apply, parse_timestamp};
+use provatia_runtime_adapter::{OpenSession, Refusal, apply, open, parse_timestamp};
 use serde_json::{Value as Json, json};
 
-/// The maximum length of a request read, in bytes: a request carries one
-/// input of a fixture, a few kilobytes, so a longer line is no request, and
-/// the adapter stops.
-const MAX_REQUEST_BYTES: u64 = 1 << 20;
-
 fn main() -> io::Result<()> {
-    let mut open: Option<OpenSession> = None;
-    let mut input = io::stdin().lock();
+    let mut running = None;
     let mut output = io::stdout().lock();
-    loop {
-        let mut line = String::new();
-        let length = (&mut input).take(MAX_REQUEST_BYTES).read_line(&mut line)?;
-        if length == 0 {
-            return Ok(());
-        }
-        if !line.ends_with('\n') && u64::try_from(length).ok() == Some(MAX_REQUEST_BYTES) {
-            return Err(io::Error::other(format!(
-                "a request exceeds {MAX_REQUEST_BYTES} bytes"
-            )));
-        }
-        let answer = match serde_json::from_str::<Json>(&line) {
-            Ok(request) => answer(&mut open, &request),
-            Err(error) => json!({ "error": format!("the request is not JSON: {error}") }),
-        };
+    for line in io::stdin().lines() {
+        let answer = answer(&mut running, &line?).unwrap_or_else(|refusal| match refusal {
+            Refusal::Rejected => json!({ "rejected": true }),
+            Refusal::Pending(reason) => json!({ "pending": on_one_line(&reason) }),
+            Refusal::Error(message) => json!({ "error": on_one_line(&message) }),
+        });
         writeln!(output, "{answer}")?;
         output.flush()?;
     }
+    Ok(())
 }
 
-/// The answer to `request`: an open request replaces the session of the
-/// fixture being run, and an input request applies to it.
-fn answer(open: &mut Option<OpenSession>, request: &Json) -> Json {
+/// `reason`, which holds a line for each fault of a document, on the one line
+/// that the runner's report has for it.
+fn on_one_line(reason: &str) -> String {
+    reason.lines().collect::<Vec<_>>().join("; ")
+}
+
+/// The report that answers `request`: an open request replaces the session of
+/// the fixture being run, and an input request applies to it.
+fn answer(running: &mut Option<OpenSession>, request: &str) -> Result<Json, Refusal> {
+    let request: Json = serde_json::from_str(request).map_err(|error| error.to_string())?;
     if let Some(session) = request.get("open") {
-        *open = None;
-        return match provatia_runtime_adapter::open(session) {
-            Ok((started, at)) => {
-                let report = report::report(&started, at);
-                *open = Some(started);
-                json!({ "report": report })
-            }
-            Err(OpenError::Rejected) => json!({ "rejected": true }),
-            Err(OpenError::Pending(reason)) => json!({ "pending": reason }),
-            Err(OpenError::Error(message)) => json!({ "error": message }),
-        };
+        *running = None;
+        let (opened, at) = open(session)?;
+        let report = report::report(&opened, at);
+        *running = Some(opened);
+        return Ok(json!({ "report": report }));
     }
-    let (Some(input), Some(at)) = (request.get("input"), request.get("at")) else {
-        return json!({ "error": format!("{request} is neither an open nor an input request") });
+    let running = running.as_mut().ok_or("no session is open")?;
+    let at = request["at"].as_str().and_then(parse_timestamp);
+    let at = at.ok_or("the input has no RFC 3339 time")?;
+    let rejected = match apply(running, &request["input"], at) {
+        Ok(()) => false,
+        Err(Refusal::Rejected) => true,
+        Err(refusal) => return Err(refusal),
     };
-    let Some(running) = open.as_mut() else {
-        return json!({ "error": "an input arrived before a session was opened" });
-    };
-    let Some(at) = at.as_str().and_then(parse_timestamp) else {
-        return json!({ "error": format!("{at} is not an RFC 3339 timestamp") });
-    };
-    match apply(running, input, at) {
-        Ok(Applied::Accepted) => json!({ "report": report::report(running, at) }),
-        Ok(Applied::Rejected) => {
-            json!({ "rejected": true, "report": report::report(running, at) })
-        }
-        Ok(Applied::Pending(reason)) => json!({ "pending": reason }),
-        Err(message) => json!({ "error": message }),
-    }
+    Ok(json!({ "rejected": rejected, "report": report::report(running, at) }))
 }

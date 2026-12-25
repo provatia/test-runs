@@ -69,11 +69,19 @@ A database whose rows cannot be deleted SHALL NOT keep the rows of other databas
 - **THEN** the token is deleted
 
 ### Requirement: Failing background work
-A queued row of background work, a deadline, a bulk job, or a call to a CAT engine, whose processing fails for a cause of the kernel's, such as a database that does not answer, SHALL be processed again 1 second after its first failure in a row, then after twice the previous wait, up to 16 seconds, and each failure SHALL be logged with the number of failures in a row. A CAT engine's failure to answer a call is retried as "Engine failures" in `specs/kernel/adaptive-delivery` states.
+A queued row of background work, a deadline, the end of a delivery, a bulk job, or a call to a CAT engine, whose processing fails for a cause of the kernel's, such as stored state it cannot read, SHALL be processed again 1 second after its first failure in a row, then after twice the last wait, up to 4 minutes, and SHALL NOT hold up the rows that have not failed. Each failure SHALL be logged as a warning, with the failures in a row. For an engine that fails, see `specs/kernel/adaptive-delivery`.
 
 #### Scenario: Deadline whose processing keeps failing
 - **WHEN** the processing of an attempt's deadline has failed three times in a row
 - **THEN** the deadline is claimed again 4 seconds after the third failure
+
+#### Scenario: Deadline that has failed for minutes
+- **WHEN** the processing of an attempt's deadline has failed nine times in a row
+- **THEN** the deadline is claimed again 4 minutes after the ninth failure, and the log holds a warning that counts 9 failures in a row
+
+#### Scenario: Time limit beside 5,000 that keep failing
+- **WHEN** the deadlines of 5,000 attempts of one tenant keep failing, and an attempt of another tenant on the same database has reached its maximum time since, its candidate idle
+- **THEN** the attempt is completed before the 5,000 are tried again
 
 ### Requirement: Database server lost without closing
 A database server that is gone without closing its connections SHALL hold up the deadlines and the ends of deliveries for at most 1 minute once another answers in its place.
@@ -97,26 +105,30 @@ Any number of kernel instances SHALL run against the same databases and object s
 - **THEN** the attempt behaves exactly as if one instance had served them all
 
 ### Requirement: Tenant distribution
-The kernel SHALL run with one or several databases, each tenant's data wholly within one, with no operation that reads or writes tenant data in more than one database. Background work SHALL cover every configured database.
+The kernel SHALL run with one or several databases, each tenant's data wholly within one, with no operation that reads or writes tenant data in more than one database. A request of a tenant that the instance has served before SHALL need no database but the tenant's own. Background work SHALL cover every configured database.
 
 #### Scenario: Two databases
 - **WHEN** two tenants are placed on different databases and both run a delivery
 - **THEN** every statement that reads or writes a tenant's data is sent to that tenant's database only
+
+#### Scenario: Database of other tenants lost
+- **WHEN** an instance has served a tenant on the database `eu_2`, the database `main` stops answering, and a client of the tenant then lists its content
+- **THEN** the instance answers with the list, as it does for a tenant on `main` while `eu_2` does not answer
 
 #### Scenario: Deadline on the second database
 - **WHEN** an attempt of a tenant on the database `eu_2` reaches its maximum time while its candidate is idle
 - **THEN** the attempt is completed, as one on the database `main` would be
 
 ### Requirement: Schema of another release
-The kernel SHALL refuse to start when any configured database has a schema older than its own, or newer and not declared compatible with it.
+Every command but `migrate` SHALL refuse to run while any configured database lacks a migration of the release ("Migrations by a command" in `specs/services/operations`), or holds a migration of a later release that does not declare the kernel's release compatible.
 
-#### Scenario: Schema too old
-- **WHEN** the kernel is started against a database whose schema is older than its own
-- **THEN** it exits with a message stating its own schema version and the database's, and applies no migration
+#### Scenario: Migration lacking in one of two databases
+- **WHEN** `provatia-kernel tenant list` runs with two databases, of which the second lacks a migration of the release, but holds those after it
+- **THEN** it exits with status 2, naming that database, the migration, and `provatia-kernel migrate`, and applies nothing
 
-#### Scenario: Schema newer and not compatible
-- **WHEN** the kernel is started against a database migrated by a later release whose migrations do not declare the kernel's schema version compatible
-- **THEN** it exits with a message stating its own schema version and the database's
+#### Scenario: Later migration not declared compatible
+- **WHEN** `provatia-kernel serve` runs with a database migrated by a later release, one of whose migrations does not declare the kernel's release compatible
+- **THEN** it exits with status 2, naming that migration
 
 ### Requirement: Upgrades without interrupting attempts
 Instances of two consecutive releases SHALL serve the same attempts interchangeably against the newer release's schema, so that an installation is upgraded by migrating the database and replacing instances one at a time while attempts are open. An attempt opened before an upgrade SHALL continue with the content, order, and values the candidate was already shown.
@@ -126,31 +138,38 @@ Instances of two consecutive releases SHALL serve the same attempts interchangea
 - **THEN** no candidate request fails, no response is lost, and no candidate's presented items change
 
 #### Scenario: Installation by Compose upgraded during an examination
-- **WHEN** an installation published by its proxy on one host is upgraded with the commands of `docs/operating.md` while 20 candidates answer
+- **WHEN** an installation published by its proxy on one host is upgraded by its command while 20 candidates answer
 - **THEN** no request of a candidate to the kernel fails, and each attempt ends with the answer acknowledged last
 
 #### Scenario: New kernel that does not become ready
 - **WHEN** the new kernel of that upgrade ends as soon as it starts
-- **THEN** the commands stop before the earlier kernel is stopped, and the candidates go on answering
+- **THEN** the command removes it, the earlier kernel serves, and the candidates go on answering
 
 ### Requirement: Readiness of the kernel
-Beside its databases, an instance SHALL be ready ("Health reporting" in `specs/services/operations`) only when its object store answers and it has read the suspended tenants within the time `specs/kernel/access` "Suspensions unread" allows.
-
-#### Scenario: Every dependency reachable
-- **WHEN** an orchestrator requests `/health/ready` without a credential from a kernel instance configured with two databases, both reachable, and a reachable object store
-- **THEN** the endpoint answers 200
+An instance SHALL serve only once each of its databases and its object store has answered it, and SHALL end and say why when one does not, so that an upgrade to an instance with a wrong address leaves the earlier ones serving.
 
 #### Scenario: Object store unreachable
-- **WHEN** the object store becomes unreachable
-- **THEN** `/health/ready` answers 503
+- **WHEN** an instance starts, and nothing answers at the address of its object store
+- **THEN** it ends with status 1 and names the address
 
 #### Scenario: Bucket missing
-- **WHEN** the service of the object store answers and has no bucket of the configured name
-- **THEN** `/health/ready` answers 503
+- **WHEN** an instance starts, and the service of the object store answers and has no bucket of the configured name
+- **THEN** it ends with status 1 and names the bucket
 
-#### Scenario: Suspended tenants unread
-- **WHEN** a kernel instance's reads of the tenant directory fail for 5 seconds
-- **THEN** `/health/ready` answers 503
+#### Scenario: Database missing
+- **WHEN** an instance starts, and the server of its database answers and has no database of the configured name
+- **THEN** it ends with status 1 and names the database
+
+### Requirement: Loss of the object store
+The loss of the object store SHALL take no instance out of service ("Health reporting" in `specs/services/operations`): a request that reads or stores an asset or a file SHALL be refused with 503 and `temporarily_unavailable`, a read within 10 seconds, and a candidate SHALL go on answering.
+
+#### Scenario: Object store lost during an attempt
+- **WHEN** the object store stops answering during an attempt
+- **THEN** the candidate's save, submission, next item, and end are answered, and `/health/ready` answers 200
+
+#### Scenario: Image while the object store is silent
+- **WHEN** a browser asks for an image of an item, and the object store takes the request and does not answer it
+- **THEN** the kernel answers after 10 seconds with 503, `temporarily_unavailable`, and `Retry-After: 1`
 
 ### Requirement: Logs and telemetry contents
 Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a signed grant; an API credential's secret or the operator credential; a candidate session token; CAT engine credentials; a candidate identifier; a candidate's responses, comments, or files; a PNP document; or content bodies.
@@ -168,11 +187,11 @@ Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a s
 - **THEN** neither the log records nor the trace of the request contain any part of the PNP document
 
 #### Scenario: Operator request
-- **WHEN** a client creates a tenant through the operator API
-- **THEN** neither the log record nor the trace of the request contains the operator credential
+- **WHEN** a client creates a tenant, and issues it an API credential, through the operator API
+- **THEN** the log record of the second request holds the tenant identifier, and neither request's record or trace contains the operator credential
 
 ### Requirement: Operational metrics
-The kernel SHALL report request rate, errors, and latency per operation; attempts in progress; overdue attempts, whose elapsed time limit it has not yet applied; pending and failed CAT engine calls; and for each tenant the largest lag of a client following its event log: the events after the last position read by an API credential neither revoked nor expired, counted up to 100,000, a bound on the index entries a count reads.
+The kernel SHALL report request rate, errors, and latency per operation; attempts in progress; overdue attempts, whose deadline, such as the end of a maximum time or of a break, has passed and is not yet applied; pending and failed CAT engine calls; and for each active tenant whose event log a client follows, the largest lag of such a client: the seconds since the first event was recorded that an API credential neither revoked nor expired has not read, and 0 once each has read all.
 
 #### Scenario: Request metrics
 - **WHEN** a candidate makes 10 saves and 2 of them are refused
@@ -191,31 +210,42 @@ The kernel SHALL report request rate, errors, and latency per operation; attempt
 - **THEN** the overdue-attempts metric reports 2
 
 #### Scenario: Event log lag
-- **WHEN** a client following the event log, the only one of its tenant, has read up to a position and 5 events are recorded after it
-- **THEN** the lag metric reports 5 events for that client's tenant
+- **WHEN** of two clients following the event log of a tenant one has read every event, and the other none of the last 5, the first of which was recorded an hour ago
+- **THEN** the lag metric reports 3,600 seconds for that tenant, and more as time goes on
 
 #### Scenario: Lag of a filtered read
 - **WHEN** a client following the event log, the only one of its tenant, reads only events of a type none of the 5 events recorded after its position has
-- **THEN** the read answers no event and the position of the last of the 5, and the lag metric reports 0 events for that client's tenant
+- **THEN** the read answers no event and the position of the last of the 5, and the lag metric reports 0 seconds for that client's tenant
 
 #### Scenario: Lag of an expired credential
 - **WHEN** the only API credential of a tenant that read its event log has expired, and 5 events are recorded after the last position it read
 - **THEN** the lag metric reports nothing for that tenant
 
+#### Scenario: Lag of a suspended tenant
+- **WHEN** a tenant is suspended whose client has not read the last 5 events of its log
+- **THEN** the lag metric reports nothing for that tenant
+
+### Requirement: Count of unusable stored data
+The kernel SHALL report how often it could not use data it had stored, by the kind of data.
+
+#### Scenario: Stored data that cannot be used
+- **WHEN** a candidate requests the item of an attempt whose stored test session the kernel cannot restore
+- **THEN** the kernel answers 500, and the metric of unusable stored data counts 1 for the kind `attempt`
+
 ### Requirement: Operator command line
-Every operation of the operator API SHALL also be available as a command of the kernel's executable, run on the host without an operator credential.
+Every operation of the operator API but the reading of one tenant or one credential, which the lists hold, SHALL also be available as a command of the kernel's executable, run on the host without an operator credential.
 
 #### Scenario: Bootstrapping a tenant
 - **WHEN** an operator creates a tenant and issues an API credential for it from the command line
 - **THEN** that API credential authenticates requests to the HTTP API for that tenant
 
-#### Scenario: Tenants listed and retrieved from the command line
-- **WHEN** an operator lists the tenants of an installation with two databases, and retrieves one, from the command line
-- **THEN** each command prints what the operator endpoint answers for the same request
+#### Scenario: Tenants listed from the command line
+- **WHEN** an operator lists the tenants of an installation with two databases from the command line
+- **THEN** the command prints what the operator endpoint answers for the same request
 
 #### Scenario: Tenant suspended from the command line
 - **WHEN** an operator suspends a tenant from the command line, and then reinstates it
-- **THEN** the command notifies the suspension before it exits, every instance refuses the tenant's requests, and accepts them again once it is reinstated
+- **THEN** every instance refuses the tenant's requests once the command has exited, and accepts them again once it is reinstated
 
 ### Requirement: Local start in one command
 The kernel SHALL provide one documented command that starts a complete local installation with a tenant, an API credential, sample content covering every standard interaction, and an example host page that runs the sample content in the complete player.
@@ -227,17 +257,6 @@ The kernel SHALL provide one documented command that starts a complete local ins
 #### Scenario: Sample attempt in a browser
 - **WHEN** the developer opens the example host page the command prints, answers an item of the sample test, goes through the others, and ends the test
 - **THEN** the complete player shows each item, and the kernel holds a result of the completed attempt with the answer
-
-### Requirement: Waiting for a tenant's lookup
-An instance SHALL look up at most 2 tenants it does not know at a time, and SHALL refuse a request that has waited 10 seconds to look up its own with 503 and `temporarily_unavailable`, so that a directory that does not answer holds no request in a queue without end. It SHALL keep a tenant the directory does not hold as unknown for 60 seconds, so that requests naming it read the directory once.
-
-#### Scenario: Tenants looked up while the directory does not answer
-- **WHEN** eight requests at once name tenants an instance does not know, while a lock keeps the directory from being read
-- **THEN** each is refused with 503 and `temporarily_unavailable` within 25 seconds
-
-#### Scenario: Unknown tenant named again
-- **WHEN** three requests in turn name a tenant the directory does not hold
-- **THEN** each is refused as unauthenticated, and the instance reads the directory for that tenant once
 
 ### Requirement: Answers through the loss of a database server
 The kernel SHALL acknowledge a change to an attempt only once PostgreSQL reports it committed, with `synchronous_commit` as the server sets it, so that where each commit waits for one of two standbys, an acknowledged change is held by the standby that `docs/operating.md` has an operator promote. Every instance of each service SHALL serve again once that standby answers at the primary's address, without being started again.

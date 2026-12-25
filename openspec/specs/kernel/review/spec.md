@@ -38,6 +38,17 @@ For a completed attempt, the kernel SHALL return to the candidate the visible te
 - **WHEN** a candidate requests a review in a delivery whose review policy is `responses`
 - **THEN** the kernel returns each item with the candidate's response and no correct response or score
 
+### Requirement: Review while a score is awaited
+Whatever the review policy, a review SHALL state the status of the attempt's result (`specs/kernel/results` "Result status"). It SHALL leave out an item's outcome that rests on a score still awaited from outside the kernel (`specs/qti/item-processing` "Outcomes of an item that rest on an awaited score"), whose value until then is no score, and SHALL name it, so that it is told from an outcome that the item does not declare.
+
+#### Scenario: Review before an essay is scored
+- **WHEN** a candidate ends an attempt at an essay that a person scores, in a delivery whose review policy is `responses_and_solutions` and whose test declares `show-solution="true"`, and reviews it before and after the essay is given 4 points
+- **THEN** the first review says that the result awaits a score, gives the essay none, and names its `SCORE` as awaited, and the second says that the result is final and gives the essay 4 points
+
+#### Scenario: Review before marks are added to a score
+- **WHEN** in that delivery the rules of an item set its `SCORE` to 1 point and the `MARKS` a person gives, and the candidate reviews it before and after 1 mark is given
+- **THEN** the first review gives neither `MARKS` nor `SCORE` and names both as awaited, and the second gives 1 and 2
+
 ### Requirement: Items left out of a review
 In a review the kernel SHALL give each item its number, and that of its last question where it stands for several (`specs/kernel/candidate-session` "Number of a question"), and SHALL name by their numbers the questions of each item it leaves out: those whose session control does not allow their review, and of the others those the candidate could have opened and did not. It SHALL say nothing of an item that a pre-condition or a branch rule passed over, nor of one that stands for no question.
 

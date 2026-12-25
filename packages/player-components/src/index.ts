@@ -18,20 +18,11 @@ export type { Move } from "@provatia/attempt-controller";
 export {
   initialSupports,
   NO_SUPPORTS,
-  toggledSupports,
 } from "./accessibility/active-supports.js";
-export type {
-  ActiveSupports,
-  AppliedSupport,
-} from "./accessibility/active-supports.js";
-export { readPnpDocument } from "./accessibility/pnp-document.js";
+export type { ActiveSupports } from "./accessibility/active-supports.js";
+export type { ToggledSupport } from "./accessibility/toggled-supports.js";
 export { announcedTools } from "./accessibility/tools.js";
 export type { AnnouncedTool } from "./accessibility/tools.js";
-export {
-  supportedColors,
-  supportedVariant,
-  VariantOverride,
-} from "./accessibility/theme-variant.js";
 export type { PnpDocument } from "./accessibility/pnp-document.js";
 export { withoutGrants } from "./content/content-changes.js";
 export { defaultRegistry } from "./item/default-registry.js";
@@ -51,6 +42,7 @@ export {
   ResponseChangedEvent,
   ResponseDelayedEvent,
   ResponseKeptEvent,
+  RetrieveFileEvent,
   SaveCommentEvent,
   SubmitItemEvent,
   ToggleSupportEvent,

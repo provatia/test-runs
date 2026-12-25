@@ -21,17 +21,29 @@ const FEEDBACK_ELEMENTS =
 const EXPLANATION_ELEMENT = "qti-feedback-block";
 
 /**
+ * The feedback of the item `document` that `elements` selects, but for what
+ * holds an interaction, as that of an adaptive item may, which is part of the
+ * question.
+ */
+function feedbackIn(document: XMLDocument, elements: string): Element[] {
+  return [...document.querySelectorAll(elements)].filter(
+    (feedback) => feedback.querySelector("[response-identifier]") === null,
+  );
+}
+
+/**
  * The item `markup` as the candidate answered it, without the feedback
- * blocks it shows, and its explanation: the item with those blocks alone in
- * its body, `undefined` where it shows none.
+ * blocks that explain it, and its explanation: the item with those blocks
+ * alone in its body, `undefined` where it has none.
  */
 function explained(markup: string): {
   readonly answered: string;
   readonly explanation: string | undefined;
 } {
   const document = new DOMParser().parseFromString(markup, "application/xml");
-  const blocks = [...document.querySelectorAll(EXPLANATION_ELEMENT)].filter(
-    (block) => block.parentElement?.closest(EXPLANATION_ELEMENT) === null,
+  const blocks = feedbackIn(document, EXPLANATION_ELEMENT).filter(
+    (block, _, all) =>
+      !all.some((other) => other !== block && other.contains(block)),
   );
   const explanation = document.cloneNode(true) as XMLDocument;
   const body = explanation.querySelector("qti-item-body");
@@ -60,7 +72,7 @@ function explained(markup: string): {
  */
 function withoutFeedback(markup: string): string {
   const document = new DOMParser().parseFromString(markup, "application/xml");
-  for (const feedback of document.querySelectorAll(FEEDBACK_ELEMENTS)) {
+  for (const feedback of feedbackIn(document, FEEDBACK_ELEMENTS)) {
     feedback.remove();
   }
   return new XMLSerializer().serializeToString(document);
@@ -135,6 +147,7 @@ function itemShown(
   const { progress, later } = locale.strings;
   const strings = later.review;
   const { number } = reviewed;
+  const isAwaited = reviewed.unsettled_outcomes?.includes("SCORE") ?? false;
   const scored = score(reviewed.outcomes?.["SCORE"]);
   const maximum = score(reviewed.outcomes?.["MAXSCORE"]);
   const correct = correctResponses(reviewed);
@@ -145,6 +158,7 @@ function itemShown(
         <h2 id="item-${number}">
           ${progress.question({ first: number, last: reviewed.last_number ?? number })}
         </h2>
+        ${isAwaited ? html`<p part="reason">${strings.awaitsMark}</p>` : nothing}
         ${
           scored === undefined
             ? nothing
@@ -214,6 +228,10 @@ export function reviewContent(
   locale: LocaleWith<"later">,
 ) {
   const strings = locale.strings.later.review;
+  // Without a score on the page, none is missing from it.
+  const isAwaiting =
+    review.result_status === "pending_external_scoring" &&
+    review.items.some(({ outcomes }) => outcomes !== undefined);
   const questions = [
     ...review.items.map((reviewed) => ({
       number: reviewed.number,
@@ -237,6 +255,13 @@ export function reviewContent(
       .registry=${shown.registry}
       .locale=${locale}
     ></provatia-test-feedback>
+    ${
+      isAwaiting
+        ? html`<p class="provatia-notice" lang=${locale.language}>
+            ${strings.awaitingMarks}
+          </p>`
+        : nothing
+    }
     ${
       questions.length === 0
         ? nothing

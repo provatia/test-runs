@@ -14,6 +14,7 @@
 //!
 //! What is `pub` is what the executable and the tests name.
 
+#![cfg_attr(not(test), warn(clippy::disallowed_methods))]
 #![expect(
     rustdoc::private_intra_doc_links,
     reason = "the library's documentation is read beside its source, private items included"
@@ -23,6 +24,7 @@ pub mod access;
 mod access_needs;
 pub mod admission;
 pub mod api;
+mod archive;
 pub mod candidates;
 pub mod cohort_scoring;
 pub mod configuration;

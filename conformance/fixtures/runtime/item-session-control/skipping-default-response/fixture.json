@@ -33,7 +33,14 @@
         "type": "submit"
       },
       "expect": {
-        "rejected": true
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
       }
     },
     {
@@ -55,7 +62,14 @@
         "type": "submit"
       },
       "expect": {
-        "rejected": true
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
       }
     },
     {

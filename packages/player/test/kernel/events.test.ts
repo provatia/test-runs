@@ -1,11 +1,7 @@
-import {
-  DEFAULT_DATABASE_NAME,
-  indexedDbStore,
-  UnreadableSavesError,
-} from "@provatia/attempt-controller";
+import { UnreadableSavesError } from "@provatia/attempt-controller";
 import { nextEvent } from "@provatia/browser-testing/events";
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
-import { type AttemptId, ProblemError } from "@provatia/kernel-client";
+import { ProblemError } from "@provatia/kernel-client";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
@@ -97,12 +93,11 @@ test("the player tells the host why when the kernel refuses the candidate sessio
 });
 
 test("the player tells the host of a refused candidate session token after the failure the attempt opened with", async () => {
+  await nextEvent(await openPlayer(PLANETS), AttemptLoadedEvent.type);
   const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
-  // A record of the store's version whose save the store cannot read.
-  await indexedDbStore().list(attempt as AttemptId);
+  // A record of a later version, in the database that the player before made.
   await storedSaves({
-    database: DEFAULT_DATABASE_NAME,
-    put: [{ version: 1, id: "8d969eef6ecad3c29a3a629280e686cf", attempt }],
+    put: [{ version: 2, id: "8d969eef6ecad3c29a3a629280e686cf", attempt }],
   });
   // The kernel refuses the waiting request for the state once the test
   // lets it, as it does once the candidate session token has expired.

@@ -4,9 +4,9 @@
 //! model, section 2.9).
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use provatia_qti::{Identifier, OutcomeDeclaration, OutcomeRule};
+use provatia_qti::{Identifier, OutcomeDeclaration, OutcomeRule, VariableValue};
 
 use super::scope::{RunningVariables, TestScope};
 use super::{TestContent, TestInputError, TestSession};
@@ -47,6 +47,7 @@ impl TestSession {
     pub(super) fn process_outcomes(&mut self, content: &TestContent) {
         let positions = self.derive_sessions(content);
         run(self, content);
+        self.find_unsettled(content);
         for position in positions {
             if let Some(instance) = self.items.get_mut(&position) {
                 instance.session = None;
@@ -57,7 +58,7 @@ impl TestSession {
 
     /// Gives each item that holds no session the one derived for it, and
     /// returns their positions.
-    pub(super) fn derive_sessions(&mut self, content: &TestContent) -> Vec<usize> {
+    fn derive_sessions(&mut self, content: &TestContent) -> Vec<usize> {
         let derived: Vec<(usize, ItemSession)> = self
             .items
             .iter()
@@ -81,10 +82,25 @@ impl TestSession {
     /// engine returned with a stage the engine's values, and those an
     /// external scorer scored their scores.
     pub(super) fn reset_outcomes(&mut self, content: &TestContent) {
-        self.outcomes = provatia_qti::initial_values(&content.test().outcome_declarations);
+        self.begin_outcomes(provatia_qti::initial_values(
+            &content.test().outcome_declarations,
+        ));
+    }
+
+    /// Makes `outcomes` the test's, those an engine or a scorer gave aside,
+    /// which keep the values given.
+    fn begin_outcomes(&mut self, outcomes: BTreeMap<Identifier, VariableValue>) {
+        self.outcomes = outcomes;
         for (identifier, value) in self.engine_outcomes.iter().chain(&self.external_scores) {
             self.outcomes.insert(identifier.clone(), value.clone());
         }
+    }
+
+    /// The random source of a run of outcome processing: that of the run
+    /// that first drew, or one seeded from the session's.
+    pub(super) fn outcome_draws(&self) -> Random {
+        let state = self.outcome_random;
+        Random::new(state.unwrap_or_else(|| Random::new(self.random).next_u64()))
     }
 
     /// Whether the last run of outcome processing would have taken more work
@@ -116,16 +132,17 @@ pub(crate) fn rules(
 
 /// Runs the outcome processing of `content` on `session`: the test's
 /// outcomes are reset ([`TestSession::reset_outcomes`]), then each rule
-/// runs, its random expressions drawing on from the session's random state.
+/// runs, its random expressions drawing what they drew in the run before.
 /// A rule sets an outcome to its expression's value when that value has the
 /// outcome's declared cardinality and base type, and to NULL otherwise, as in
 /// an item. A run that would spend more than its work ([`Work`]) stops and
-/// sets nothing: the outcomes and the random state stay as they were when it
-/// began, and the session says so (interpretation INT-054).
+/// sets nothing: the outcomes no engine or scorer gave stay as they were when
+/// it began, and the session says so (interpretation INT-054).
 fn run(session: &mut TestSession, content: &TestContent) {
     let before = session.outcomes.clone();
     session.reset_outcomes(content);
-    let random = Random::new(session.random);
+    let random = session.outcome_draws();
+    let begun = random.state();
     let work = Work::new();
     // The caller has derived every item session, so none is derived here.
     let evaluate = |expression: &Expression, session: &TestSession| {
@@ -149,9 +166,9 @@ fn run(session: &mut TestSession, content: &TestContent) {
     let _ = Rule::run(content.outcome_rules(), session, &work, &evaluate, &set);
     session.outcome_processing_stopped = work.spent();
     if session.outcome_processing_stopped {
-        session.outcomes = before;
-    } else {
-        session.random = random.state();
+        session.begin_outcomes(before);
+    } else if random.state() != begun {
+        session.outcome_random = Some(begun);
     }
 }
 

@@ -5,7 +5,7 @@ import {
   tapAt,
 } from "@provatia/player-testing/modalities";
 import { expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { placeInteraction, type Placement } from "../../placed-item.ts";
@@ -97,6 +97,34 @@ test("an object grabbed near its corner and dropped records the point of the sta
   // The rover is 40 by 40 units, grabbed 5 units from its corner, so its
   // centre lies 15 units right of and below the pointer.
   expect(reported.get("RESPONSE")).toEqual({ base: { point: [115, 115] } });
+});
+
+test("an object dragged as its item leaves the page, as at a break, is on the stage no more once the item is back", async () => {
+  const { item, component, part, reported } = await placeStage(landing());
+  const page = item.parentElement;
+  const from = part(".object").getBoundingClientRect();
+  const to = part(".overlay").getBoundingClientRect();
+  const move = (
+    type: "mousePressed" | "mouseMoved" | "mouseReleased",
+    box: DOMRect,
+  ) =>
+    cdp().send("Input.dispatchMouseEvent", {
+      type,
+      x: box.x + 20,
+      y: box.y + 20,
+      button: "left",
+      buttons: 1,
+      clickCount: 1,
+    });
+  await move("mousePressed", from);
+  await move("mouseMoved", to);
+  await expect.poll(() => part(".placed")).toBeTruthy();
+  item.remove();
+  await move("mouseReleased", from);
+  page?.append(item);
+  await component.updateComplete;
+  expect(component.shadowRoot?.querySelector(".placed")).toBeNull();
+  expect(reported).toEqual(new Map());
 });
 
 test("without dragging, tapping the stage places the object there, in place of the one placed", async () => {

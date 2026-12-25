@@ -872,11 +872,11 @@
     ],
     "estimated_scores": [
       "Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)",
       "Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)",
       "Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)",
-      "Predikat Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)"
+      "Kategori Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1007,7 +1007,7 @@
     ],
     "estimated_scores": [
       "Matematika lanjutan, perkiraan simulasi (simulation estimate)",
-      "Predikat Matematika lanjutan, perkiraan simulasi (simulation estimate)"
+      "Kategori Matematika lanjutan, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1058,7 +1058,7 @@
     ],
     "estimated_scores": [
       "Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)"
+      "Kategori Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1109,7 +1109,7 @@
     ],
     "estimated_scores": [
       "Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)"
+      "Kategori Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1160,7 +1160,7 @@
     ],
     "estimated_scores": [
       "Fisika, perkiraan simulasi (simulation estimate)",
-      "Predikat Fisika, perkiraan simulasi (simulation estimate)"
+      "Kategori Fisika, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1211,7 +1211,7 @@
     ],
     "estimated_scores": [
       "Kimia, perkiraan simulasi (simulation estimate)",
-      "Predikat Kimia, perkiraan simulasi (simulation estimate)"
+      "Kategori Kimia, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1262,7 +1262,7 @@
     ],
     "estimated_scores": [
       "Biologi, perkiraan simulasi (simulation estimate)",
-      "Predikat Biologi, perkiraan simulasi (simulation estimate)"
+      "Kategori Biologi, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1313,7 +1313,7 @@
     ],
     "estimated_scores": [
       "Ekonomi, perkiraan simulasi (simulation estimate)",
-      "Predikat Ekonomi, perkiraan simulasi (simulation estimate)"
+      "Kategori Ekonomi, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1364,7 +1364,7 @@
     ],
     "estimated_scores": [
       "Sosiologi, perkiraan simulasi (simulation estimate)",
-      "Predikat Sosiologi, perkiraan simulasi (simulation estimate)"
+      "Kategori Sosiologi, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1415,7 +1415,7 @@
     ],
     "estimated_scores": [
       "Geografi, perkiraan simulasi (simulation estimate)",
-      "Predikat Geografi, perkiraan simulasi (simulation estimate)"
+      "Kategori Geografi, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1466,7 +1466,7 @@
     ],
     "estimated_scores": [
       "Sejarah, perkiraan simulasi (simulation estimate)",
-      "Predikat Sejarah, perkiraan simulasi (simulation estimate)"
+      "Kategori Sejarah, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1517,7 +1517,7 @@
     ],
     "estimated_scores": [
       "Antropologi, perkiraan simulasi (simulation estimate)",
-      "Predikat Antropologi, perkiraan simulasi (simulation estimate)"
+      "Kategori Antropologi, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1568,7 +1568,7 @@
     ],
     "estimated_scores": [
       "PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)",
-      "Predikat PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)"
+      "Kategori PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1619,7 +1619,7 @@
     ],
     "estimated_scores": [
       "Bahasa Arab, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Arab, perkiraan simulasi (simulation estimate)"
+      "Kategori Bahasa Arab, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1670,7 +1670,7 @@
     ],
     "estimated_scores": [
       "Bahasa Jerman, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Jerman, perkiraan simulasi (simulation estimate)"
+      "Kategori Bahasa Jerman, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1721,7 +1721,7 @@
     ],
     "estimated_scores": [
       "Bahasa Prancis, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Prancis, perkiraan simulasi (simulation estimate)"
+      "Kategori Bahasa Prancis, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1772,7 +1772,7 @@
     ],
     "estimated_scores": [
       "Bahasa Jepang, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Jepang, perkiraan simulasi (simulation estimate)"
+      "Kategori Bahasa Jepang, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1823,7 +1823,7 @@
     ],
     "estimated_scores": [
       "Bahasa Korea, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Korea, perkiraan simulasi (simulation estimate)"
+      "Kategori Bahasa Korea, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1874,7 +1874,7 @@
     ],
     "estimated_scores": [
       "Bahasa Mandarin, perkiraan simulasi (simulation estimate)",
-      "Predikat Bahasa Mandarin, perkiraan simulasi (simulation estimate)"
+      "Kategori Bahasa Mandarin, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1925,7 +1925,7 @@
     ],
     "estimated_scores": [
       "Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)",
-      "Predikat Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)"
+      "Kategori Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {
@@ -1976,7 +1976,7 @@
     ],
     "estimated_scores": [
       "Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)",
-      "Predikat Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)"
+      "Kategori Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": [
       {

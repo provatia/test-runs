@@ -7,7 +7,7 @@ use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use provatia_api::{Page, PageQuery};
-use provatia_kernel_client::{Cursor, ListQuery};
+use provatia_kernel_client::{Cursor, ListQuery, SectionId};
 use serde::Serialize;
 use sqlx::PgConnection;
 use utoipa::ToSchema;
@@ -37,11 +37,30 @@ pub(crate) struct ReferringContent {
     /// in order.
     #[schema(min_items = 1, minimum = 1)]
     referenced_versions: Vec<u32>,
+    /// Of a test, each question set through which it holds it: a later
+    /// version of the content object reaches the test through a later version
+    /// of the set.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    through: Vec<HoldingSet>,
     /// How many examinations offer a version of it; absent for content of
     /// another kind than a test.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 0)]
     examinations: Option<i64>,
+}
+
+/// A question set through which a test holds a content object.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct HoldingSet {
+    /// The set, a section document.
+    #[schema(value_type = crate::id::SectionId)]
+    id: SectionId,
+    /// The title of its latest version.
+    title: String,
+    /// The number of each version that version holds, in order.
+    #[schema(min_items = 1, minimum = 1)]
+    referenced_versions: Vec<u32>,
 }
 
 #[utoipa::path(
@@ -115,6 +134,15 @@ pub(crate) async fn list(
             title: referring.title,
             version: referring.version,
             referenced_versions: referring.referenced_versions,
+            through: referring
+                .through
+                .into_iter()
+                .map(|set| HoldingSet {
+                    id: set.id,
+                    title: set.title,
+                    referenced_versions: set.referenced_versions,
+                })
+                .collect(),
         })
         .collect();
     Ok(Json(Page {

@@ -2,17 +2,19 @@
 
 use provatia_qti::Language;
 
-/// The scripts in use today that are written from right to left, as CLDR 48
-/// gives them, by the subtag that names each.
+/// The scripts that `scriptMetadata.txt` of CLDR 48 gives as written from
+/// right to left, but for those it marks `EXCLUSION`, and Nastaliq, by the
+/// subtag that names each.
 const RIGHT_TO_LEFT_SCRIPTS: [&str; 9] = [
     "adlm", "arab", "aran", "hebr", "mand", "nkoo", "rohg", "syrc", "thaa",
 ];
 
-/// The languages whose likely script is one of those, as CLDR 48 gives it,
-/// but for the variants of Arabic and Hebrew with a subtag of their own.
-const RIGHT_TO_LEFT_LANGUAGES: [&str; 16] = [
-    "ar", "ckb", "dv", "fa", "he", "ks", "lrc", "mzn", "nqo", "pnb", "ps", "sd", "syr", "ug", "ur",
-    "yi",
+/// The languages of which CLDR 48 has a locale and whose likely script, by
+/// its `likelySubtags.xml`, is one of those, and Western Punjabi, `pnb`. The
+/// tag of any other names its script, as `khw-Arab` does.
+const RIGHT_TO_LEFT_LANGUAGES: [&str; 24] = [
+    "apc", "ar", "bal", "bgn", "bqi", "ckb", "dv", "fa", "he", "ks", "lrc", "mzn", "nqo", "pnb",
+    "ps", "rhg", "sd", "sdh", "skr", "syr", "trw", "ug", "ur", "yi",
 ];
 
 /// Whether `language` is written from right to left: by its script where its
@@ -44,6 +46,7 @@ mod tests {
             ("he-IL", true),
             ("ar-Latn", false),
             ("uz-Arab-AF", true),
+            ("skr", true),
             ("id", false),
             ("en-x-arab", false),
         ] {

@@ -10,12 +10,9 @@
   <qti-test-part identifier="SKD" title="Seleksi Kompetensi Dasar" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="6000"/>
-    <qti-assessment-section identifier="TWK" title="Tes Wawasan Kebangsaan" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="TIU" title="Tes Intelegensia Umum" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="TKP" title="Tes Karakteristik Pribadi" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="TWK" title="Tes Wawasan Kebangsaan" visible="true"/>
+    <qti-assessment-section identifier="TIU" title="Tes Intelegensia Umum" visible="true"/>
+    <qti-assessment-section identifier="TKP" title="Tes Karakteristik Pribadi" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="TWK">

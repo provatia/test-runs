@@ -30,7 +30,7 @@ For an attempt whose test declares a `SCORE` maximum above 0, the tool SHALL pub
 - **THEN** the tool stores that position, and its next read starts after it
 
 ### Requirement: Published score
-A published score SHALL state the test's `SCORE` as the score given, or 0 when `SCORE` is negative, since Assignment and Grade Services 2.0 section 3.4.4 requires every `scoreGiven` to be a "positive number (including 0)"; the maximum the test declares for `SCORE` as the score maximum; the activity progress `Completed`; and the grading progress `FullyGraded` for a final result or `PendingManual` for a result awaiting external scoring.
+A published score SHALL state the test's `SCORE` as the score given, or 0 when `SCORE` is negative, since Assignment and Grade Services 2.0 section 3.4.4 requires every `scoreGiven` to be a "positive number (including 0)"; the maximum that the version of the test which scored the result declares for `SCORE` as the score maximum; the activity progress `Completed`; and the grading progress `FullyGraded` for a final result or `PendingManual` for a result awaiting external scoring.
 
 #### Scenario: Result awaiting external scoring
 - **WHEN** an attempt containing an externally scored item is completed
@@ -40,12 +40,24 @@ A published score SHALL state the test's `SCORE` as the score given, or 0 when `
 - **WHEN** the result of a learner's attempt is finalised with a `SCORE` of -2 and the test declares a maximum of 10
 - **THEN** the learning platform receives a score given of 0 with a maximum of 10
 
+#### Scenario: Corrected maximum
+- **WHEN** a delivery is rescored with a version of its test that declares a maximum of 12 for `SCORE` where the version delivered declares 10, and a learner's result changes from 8 to 9
+- **THEN** the learning platform receives a score of 9 with a maximum of 12
+
 ### Requirement: Several line items of one attempt
-Links of one delivery show a learner the same attempt, as when a teacher places a test twice, or deletes an activity and adds it again. A launch that gives an attempt a line item it had not SHALL add the score of the result the attempt has, and the tool SHALL send no line item the score of one revision again because of a later launch. A line item that the learning platform refuses SHALL hold back no score of another.
+Links of one delivery show a learner the same attempt, as when a teacher places a test twice, or deletes an activity and adds it again. A launch that gives an attempt a line item it had not SHALL add the score of the result the attempt has, whether the tool held the attempt before or not, and the tool SHALL send no line item the score of one revision again because of a later launch. A line item that the learning platform refuses SHALL hold back no score of another.
 
 #### Scenario: Completed attempt launched through a new link
 - **WHEN** an attempt whose score went to the line item of a first link is launched through a second link with another line item
 - **THEN** the second line item receives the score, and the first none again
+
+#### Scenario: Completed attempt that the tool does not hold
+- **WHEN** an operator removes the learning platform's registration and registers it again, and a learner who completed an attempt before launches its link, with a line item
+- **THEN** the line item receives the score of that attempt
+
+#### Scenario: Result refused to a launch
+- **WHEN** a launch gives a completed attempt another line item, and the kernel refuses it the result, since the tenant was suspended at that moment
+- **THEN** the line item receives the score once the launch is settled, as one cut off is
 
 #### Scenario: Launches through two links in turn
 - **WHEN** the learner then launches the first link, the second, and the first again
@@ -125,6 +137,10 @@ When a launch through one registration takes over an attempt launched before thr
 - **WHEN** two registrations of one issuer act for one tenant, an attempt of the first is completed, and a launch through the second takes it over after one registration has read the event of the result and before the other has
 - **THEN** the learning platform receives one score of the attempt
 
+#### Scenario: One of two registrations removed
+- **WHEN** an attempt was launched with a line item through each of two registrations, last through the first, and an operator removes the first
+- **THEN** the tool still holds the attempt, and publishes its score to the line item of the second
+
 #### Scenario: Takeover cut off
 - **WHEN** the tool is stopped after a launch took such an attempt over and before it asked the kernel for the result
 - **THEN** the learning platform receives one score of the attempt once the launch is settled
@@ -139,6 +155,10 @@ The tool SHALL request an access token with a client assertion that names the de
 #### Scenario: Scores of two deployments
 - **WHEN** the tool publishes a score of the deployment `deployment-1`, and one of `deployment-2` of the same learning platform
 - **THEN** it requests an access token for each, with a client assertion whose `https://purl.imsglobal.org/spec/lti/claim/deployment_id` names the deployment
+
+#### Scenario: Access token near its expiry
+- **WHEN** the tool publishes two scores with a token granted for 60 seconds, and two with one granted for 90 seconds, each at once after the other
+- **THEN** it requests a token for each of the first two, and one token for the others
 
 #### Scenario: Access token expired
 - **WHEN** the score service refuses a kept access token with 401

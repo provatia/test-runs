@@ -45,7 +45,7 @@ accommodated_token=$(jq --raw-output '.candidate_session_token.token' <<<"$accom
 
 ## Additional testing time
 
-The document's `additional-testing-time` adjusts every maximum time limit of the attempt, the test's and those of its test parts, sections, and items: `time-multiplier` multiplies each maximum time, `fixed-minutes` adds its minutes to each, and `unlimited` removes them. It applies whether or not a support set names `additional-testing-time`, and not when the `prohibit-set` does (interpretation INT-065). A test with a maximum time of 30 minutes, started with 15 additional minutes, reports 45 minutes in `remaining_times` at its start.
+The document's `additional-testing-time` adjusts every maximum time limit of the attempt, the test's and those of its test parts, sections, and items: `time-multiplier` multiplies each maximum time, `fixed-minutes` adds its minutes to each, and `unlimited` removes them. It applies unless the `prohibit-set` names it, though the document only offers it, since no candidate can turn it on (interpretation INT-065). A test with a maximum time of 30 minutes, started with 15 additional minutes, reports 45 minutes in `remaining_times` at its start.
 
 The AccessForAll PNP 3.0 information model gives the support as "additional time to complete the test" (section 4.1.20), and the multiplier "as a multiplier of the set time" (section 5.6.1). A multiplier below 1 or not finite, and a negative number of minutes, are therefore refused with `invalid_request` naming `/pnp_document`, whether or not the candidate has an open attempt in the delivery. The planets test sets no maximum time, so the walk-through's attempt reports none:
 
@@ -65,26 +65,26 @@ A document that gives `breaks` of its `environment` as true lets the candidate p
 
 ## Supports for the candidate
 
-The [candidate session](candidate.md#the-candidate-session) of an attempt started with a PNP document carries the document as sent, and the supports its support sets name:
+The [candidate session](candidate.md#the-candidate-session) of an attempt started with a PNP document carries the document as sent, and the supports it names:
 
 ```json
-{ "attempt": "att_01m92qq4hbfz8tp5xwbm2n7k0e", "state": "in_progress", "version": 0, "position": "I1", "position_change": "started", "awaiting_stage": false, "remaining_times": [], "time_warning_minutes": 5, "pnp_document": "<access-for-all-pnp ...>", "supports": { "active": ["sign-language"], "offered": [], "prohibited": [] } }
+{ "attempt": "att_01m92qq4hbfz8tp5xwbm2n7k0e", "state": "in_progress", "version": 0, "position": "I1", "position_change": "started", "awaiting_stage": false, "remaining_times": [], "time_warning_minutes": 5, "pnp_document": "<access-for-all-pnp ...>", "supports": { "active": ["sign-language", "additional-testing-time"], "offered": [], "prohibited": [] } }
 ```
 
 | Member | Holds |
 |---|---|
 | `pnp_document` | The PNP document as the client sent it, absent for an attempt without one. A support's parameters are those its element there gives, such as the zoom amount of `magnification` |
-| `supports` | The supports the document names in its `activate-at-initialization-set`, `active`, its `activate-as-option-set`, `offered`, and its `prohibit-set`, `prohibited`, each in the order written, by the name of its element, or for an element of another namespace by `ext:` and its local name, as a card names a custom support. A support both prohibited and activated or offered is listed as prohibited alone, and a support the document assigns without naming it in a set is listed in none, `additional-testing-time` included, which applies all the same (interpretation INT-065). All three are empty for an attempt without a PNP document |
+| `supports` | `active`: the supports on from the start, which the `activate-at-initialization-set` names, or which the document assigns and names in no support set. `offered`: those the `activate-as-option-set` names. `prohibited`: those the `prohibit-set` names, which neither of the others holds (interpretation INT-023). Each is in the order of the document, by the name of its element, or for an element of another namespace by `ext:` and its local name, as a card names a custom support. All three are empty for an attempt without a PNP document |
 
 ```sh
 api "$PROVATIA_URL/v1/candidate-session" --header "Authorization: Bearer $accommodated_token" \
   | jq --exit-status --arg pnp "$pnp" \
-    '.pnp_document == $pnp and .supports == {active: ["sign-language"], offered: [], prohibited: []}' >/dev/null
+    '.pnp_document == $pnp and .supports == {active: ["sign-language", "additional-testing-time"], offered: [], prohibited: []}' >/dev/null
 ```
 
 ## Catalog cards
 
-Each [item view](candidate.md#the-current-item) of an attempt started with a PNP document carries in `catalog_cards` the cards that the document selects in the catalogs of the documents the view carries: those of a support it activates at initialisation or offers as an option and does not prohibit, the item's, then each stimulus's, rubric block's, and test feedback's, each in the order of its document. A card is given with its `document`, the item or the one at `index`, counted from 0, in `stimuli`, `rubric_blocks`, or `test_feedback`; the `id` of its catalog, by which that document's content refers to the catalog in `data-catalog-idref`; and the XML of its `qti-card`, whose asset references are replaced as the document's are:
+Each [item view](candidate.md#the-current-item) of an attempt started with a PNP document carries in `catalog_cards` the cards that the document selects in the catalogs of the documents the view carries: those of a support that `supports` lists as active or offered, the item's, then each stimulus's, rubric block's, and test feedback's, each in the order of its document. A card is given with its `document`, the item or the one at `index`, counted from 0, in `stimuli`, `rubric_blocks`, or `test_feedback`; the `id` of its catalog, by which that document's content refers to the catalog in `data-catalog-idref`; and the XML of its `qti-card`, whose asset references are replaced as the document's are:
 
 ```json
 { "document": { "kind": "item" }, "catalog": "moons", "card": "<qti-card xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" support=\"sign-language\">\n  <qti-file-href mime-type=\"video/mp4\">/v1/assets/<grant>/rot_01m92pq3sxe6tb3ng8fkd2ymwa/signs/moons.mp4</qti-file-href>\n</qti-card>" }

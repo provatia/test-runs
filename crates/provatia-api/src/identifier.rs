@@ -39,17 +39,6 @@ pub trait Resource {
 /// visibility `$vis`, that implements [`Resource`] with the prefix
 /// `$prefix`, what it is, `$what`, and the name of its identifier's schema,
 /// `$schema`.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::{Id, Resource};
-///
-/// provatia_api::resource!(pub Organization, "org", "an organisation", "OrganizationId");
-///
-/// assert_eq!(Organization::NAME, "an organisation");
-/// assert!(Id::<Organization>::generate().to_string().starts_with("org_"));
-/// ```
 #[macro_export]
 macro_rules! resource {
     ($vis:vis $resource:ident, $prefix:literal, $what:literal, $schema:literal) => {
@@ -66,25 +55,6 @@ macro_rules! resource {
 }
 
 /// The identifier of a resource of the type `R`.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::{Id, Resource};
-///
-/// enum Tenant {}
-///
-/// impl Resource for Tenant {
-///     const PREFIX: &'static str = "ten";
-///     const NAME: &'static str = "a tenant";
-///     const SCHEMA: &'static str = "TenantId";
-/// }
-///
-/// let tenant = Id::<Tenant>::generate();
-/// let written = tenant.to_string();
-/// assert!(written.starts_with("ten_") && written.len() == 30);
-/// assert_eq!(written.parse::<Id<Tenant>>(), Ok(tenant));
-/// ```
 pub struct Id<R> {
     uuid: Uuid,
     resource: PhantomData<fn() -> R>,
@@ -215,17 +185,6 @@ impl<R: Resource> Serialize for Id<R> {
 
 /// `uuid` written as `<prefix>_<base32>`, for a type known only by its
 /// prefix.
-///
-/// # Examples
-///
-/// ```
-/// use uuid::Uuid;
-///
-/// assert_eq!(
-///     provatia_api::written_identifier("ten", Uuid::nil()),
-///     "ten_00000000000000000000000000"
-/// );
-/// ```
 #[must_use]
 pub fn written_identifier(prefix: &str, uuid: Uuid) -> String {
     format!("{prefix}_{}", base32_encode(uuid))
@@ -245,15 +204,6 @@ pub(crate) fn base32_encode(uuid: Uuid) -> String {
 
 /// The UUID that `text`, 26 base32 characters, encodes; `None` when they are
 /// not valid base32 of a UUID.
-///
-/// # Examples
-///
-/// ```
-/// use uuid::Uuid;
-///
-/// assert_eq!(provatia_api::base32_decode("00000000000000000000000000"), Some(Uuid::nil()));
-/// assert_eq!(provatia_api::base32_decode("ilou"), None);
-/// ```
 #[must_use]
 pub fn base32_decode(text: &str) -> Option<Uuid> {
     if text.len() != LENGTH {

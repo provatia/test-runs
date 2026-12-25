@@ -180,7 +180,7 @@ impl Taken {
     fn place(&self, place: usize) -> Option<usize> {
         let mut references = self.content.test().item_refs();
         let reference = references.nth(place).expect("an item").identifier.clone();
-        self.session.place(&ItemKey {
+        self.session.position_of(&ItemKey {
             reference,
             occurrence: None,
         })

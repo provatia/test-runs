@@ -1,5 +1,5 @@
 {
-  "title": "In a nonlinear test part an item reference with a false pre-condition remains available to the candidate",
+  "title": "In a nonlinear test part an item reference and a section with a false pre-condition remain available to the candidate",
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -22,7 +22,7 @@
     "expect": {
       "test": {
         "moves": {
-          "items": ["I1", "I2"]
+          "items": ["I1", "I2", "I3"]
         }
       }
     }
@@ -32,9 +32,7 @@
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "I2"
-        }
+        "target": "next"
       },
       "expect": {
         "test": {
@@ -46,16 +44,16 @@
       }
     },
     {
-      "at": "2026-01-05T09:00:15Z",
+      "at": "2026-01-05T09:00:20Z",
       "input": {
-        "type": "begin"
+        "type": "navigate",
+        "target": "next"
       },
       "expect": {
         "test": {
-          "items": {
-            "I2": {
-              "state": "interacting"
-            }
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
           }
         }
       }

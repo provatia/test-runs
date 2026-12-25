@@ -15,7 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let question = Question {
         common: Common {
             title: "The red planet".to_owned(),
-            language: "en".parse()?,
+            language: Some("en".parse()?),
             passage: None,
             sounds: Vec::new(),
             videos: Vec::new(),
@@ -66,7 +66,7 @@ flowchart LR
   template -- "fill, with references<br/>to an author's questions" --> test["QTI document of a test"]
 ```
 
-A kind of question stands in three places: `AnswerKind` and `Answers` of `questions`, a file of `questions/` with what its answers state and how a document says it, and its reader in `members/`.
+A kind of question stands in four places: `AnswerKind` and `Answers` of `questions`, a file of `questions/` with what its answers state and how a document says it, the interaction by which `questions/reading.rs` knows it, and its reader in `members/`.
 
 `src/templates/written/` is written by `provatia-programmes` ([Test templates](../../programmes/README.md#test-templates)).
 

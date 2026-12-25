@@ -13,15 +13,11 @@ test("the administrator of the printed invitation link sets a password, enrols, 
       "the administrator's invitation link the local start prints",
     ),
   );
-  const emailAddress = requiredEnvironmentVariable(
-    "PROVATIA_ADMINISTRATOR",
-    "the administrator's email address the local start prints",
-  );
   const page = await (
     await browser.newContext({ baseURL: link.origin })
   ).newPage();
 
-  await joinStaff(page, { link: link.href, emailAddress });
+  await joinStaff(page, link.href);
 
   await page.goto("/item-bank");
   await expect(

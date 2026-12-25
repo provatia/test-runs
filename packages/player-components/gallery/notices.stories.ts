@@ -7,8 +7,9 @@ import type {
 } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import { snapshotOf } from "../samples/attempts.ts";
+import { snapshotAt } from "../samples/attempts.ts";
 import type { MinimumTimeHold } from "../src/index.ts";
+import { onceUpdated } from "./support.ts";
 
 /** What a story of the notices shows. */
 interface Arguments {
@@ -39,22 +40,11 @@ const LEFT: RemainingTime = {
 /** The notices of the attempt `story` describes, at its third question. */
 function render(story: Arguments): HTMLElement {
   const notices = document.createElement("provatia-notices");
-  const shown = (snapshot: Partial<Snapshot>): Snapshot =>
-    snapshotOf(
-      {
-        item: "I3" as ItemKey,
-        number: 3,
-        moves: { items: ["I1", "I2", "I3"] as ItemKey[] },
-      },
-      snapshot,
-    );
-  if (story.before === undefined) {
-    notices.snapshot = shown(story.snapshot);
-  } else {
-    notices.snapshot = shown(story.before);
+  notices.snapshot = snapshotAt("I3", story.before ?? story.snapshot);
+  if (story.before !== undefined) {
     // The notices tell what changed from the snapshot they showed before.
-    void notices.updateComplete.then(() => {
-      notices.snapshot = shown(story.snapshot);
+    onceUpdated(notices, () => {
+      notices.snapshot = snapshotAt("I3", story.snapshot);
     });
   }
   notices.oneWay = story.oneWay;
@@ -116,7 +106,9 @@ export const Invalid: Story = {
 export const HeldMove: Story = { args: { snapshot: {}, held: true } };
 
 /** A proxy refused an answer, which the candidate is to give again. */
-export const Unsent: Story = { args: { snapshot: { hasUnsent: true } } };
+export const Unsent: Story = {
+  args: { snapshot: { unsentItems: ["I1" as ItemKey] } },
+};
 
 /** The kernel refused an answer that came after its question had closed. */
 export const Refused: Story = {

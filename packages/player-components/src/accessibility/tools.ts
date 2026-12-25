@@ -62,26 +62,26 @@ function companionMaterials(markup: string): Element[] {
 
 /**
  * The tools to announce while the item `markup` is shown, or while no item
- * is, where `markup` is `undefined`: the on-screen tools the support sets
- * `supports` activate or offer, with the settings of `document`, and
- * then the tools the item's companion materials declare. A tool that
+ * is, where `markup` is `undefined`: the on-screen tools `supports` lists as
+ * active or offered, with the settings of `document`, and then the tools the
+ * item's companion materials declare. A tool that
  * both name is announced once, the calculator with the PNP document's type
  * over the item's.
  *
  * @example
  * ```ts
- * import {
- *   announcedTools,
- *   readPnpDocument,
- * } from "@provatia/player-components";
+ * import { announcedTools, initialSupports } from "@provatia/player-components";
  *
- * const tools = announcedTools(
- *   { active: ["calculator-on-screen"], offered: ["dictionary-on-screen"], prohibited: [] },
- *   readPnpDocument(
- *     '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><calculator-on-screen calculator-type="scientific"/></access-for-all-pnp>',
- *   ),
- *   undefined,
+ * const supports = {
+ *   active: ["calculator-on-screen"],
+ *   offered: ["dictionary-on-screen"],
+ *   prohibited: [],
+ * };
+ * const { document } = initialSupports(
+ *   supports,
+ *   '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><calculator-on-screen calculator-type="scientific"/></access-for-all-pnp>',
  * );
+ * const tools = announcedTools(supports, document, undefined);
  * console.log(tools.map((tool) => [tool.name, tool.calculatorType]));
  * // [["calculator", "scientific"], ["dictionary", undefined]]
  * ```

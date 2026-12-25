@@ -6,32 +6,36 @@ use std::collections::{HashMap, HashSet};
 use std::error::Error;
 
 use axum::body::Body;
-use axum::extract::State;
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{Query, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
 use futures_util::{StreamExt, stream};
-use provatia_kernel_client::{AttemptId, Client, QtiIdentifier};
+use provatia_kernel_client::{AttemptId, Client, OutcomeDescription, QtiIdentifier};
+use provatia_service::transactions::unless_server_gone;
+use serde::Deserialize;
 use serde_json::Value;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
 use super::endpoints::{AdmittedEntry, marked, published_or_closed, with_attempts};
 use super::ranks;
-use super::{NumberedAttempt, Results, Standing, Values, read_named};
+use super::{NumberedAttempt, Results, Standing, TestResult, Values, read_named};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
-use crate::candidates::CandidateRecord;
+use crate::candidates::{CandidateRecord, groups};
 use crate::csv;
 use crate::database::{organization_snapshot, organization_transaction};
 use crate::examinations::Examination;
 use crate::examinations::entries::{self, AdmittedAttempt, EntryQuery};
-use crate::examinations::offered_test::described;
+use crate::examinations::offered_test::described_scoring;
 use crate::examinations::rank::Rank;
-use crate::id::{EntryId, ExaminationId, OrganizationId};
+use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
+use crate::imports;
 use crate::records::AuditRecord;
 use crate::results;
 use crate::state::ApiState;
@@ -47,9 +51,11 @@ const ENTRIES_A_PART: usize = 100;
 const RANKED_AT_ONCE: usize = 1_000;
 
 /// The columns before those of the test's outcomes.
-const COLUMNS: [&str; 9] = [
+const COLUMNS: [&str; 11] = [
     "reference",
     "name",
+    "room",
+    "groups",
     "attempt",
     "attempt_id",
     "status",
@@ -59,6 +65,16 @@ const COLUMNS: [&str; 9] = [
     "withdrawn",
 ];
 
+/// How an export is asked for.
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ExportQuery {
+    /// With `true`, the column of an outcome is named by what the test says
+    /// it means, its `interpretation`, for people to read.
+    #[param(value_type = Option<bool>, nullable = false)]
+    labels: Option<String>,
+}
+
 #[utoipa::path(
     get,
     path = "/examinations/{examination}/results/export",
@@ -66,17 +82,19 @@ const COLUMNS: [&str; 9] = [
     tag = "results",
     summary = "Export the results of an examination",
     description = "The results of a published or closed examination as comma-separated values: a first line that \
-                   names the columns `reference`, `name`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, \
-                   `released_at`, `withdrawn`, `sections_cut_short` in one whose test has an adaptive section, `terminated` and `rank` in an examination that ranks, `within_cut` in one whose rank states a cut, and each outcome the test declares, and a \
-                   row for each attempt. The rank of an entry stands in the row of the attempt it is ranked by. The sections a CAT engine's failure cut short are named by their QTI \
+                   names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, \
+                   `started_at`, `completed_at`, `released_at`, `withdrawn`, `sections_cut_short` in one whose test has an adaptive section, `terminated` and `rank` in an examination that ranks, `within_cut` in one whose rank states a cut, and each outcome the test declares, and a \
+                   row for each attempt. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed. The names of the groups the candidate is in stand with `;` between two. \
+                   The sections a CAT engine's failure cut short are named by their QTI \
                    identifiers, with a space between two. An outcome that is \
                    a single value is written as it is, and any other in the JSON binding of QTI values, as is a \
                    string a spreadsheet program would read as a formula; one without a value is empty. The export is \
                    recorded in the audit trail. It is sent as it is written, a part of up to 100 entries at a time, \
                    so a failure of the kernel after the first part ends the answer before its last chunk.",
-    params(("examination" = ExaminationId, Path, description = "The examination")),
+    params(("examination" = ExaminationId, Path, description = "The examination"), ExportQuery),
     responses(
         (status = 200, description = "The results", body = String, content_type = "text/csv"),
+        (status = 422, description = "`labels` is neither `true` nor `false`: `invalid_request`"),
         (status = 409, description = "The examination is a draft: `examination_not_published`"),
         KernelProblems,
     ),
@@ -86,7 +104,9 @@ pub(crate) async fn export(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     PathId(examination): PathId<ExaminationId>,
+    query: Result<Query<ExportQuery>, QueryRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
+    let [has_labels] = imports::flags([("labels", query?.0.labels.as_deref())])?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let read = (examination, Scope::ResultsRead);
@@ -118,7 +138,7 @@ pub(crate) async fn export(
     };
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    let description = described(&state, &client, organization, &found)
+    let description = described_scoring(&state, &client, organization, &found)
         .await
         .map_err(|error| kernel::failure(&error))?;
 
@@ -127,6 +147,7 @@ pub(crate) async fn export(
         .iter()
         .map(|outcome| outcome.identifier.as_str().to_owned())
         .collect();
+    let headings = headings(&description.outcomes, has_labels);
     let adaptive = !description.adaptive_sections.is_empty();
     let database = state.database.clone();
     let mut export = Export {
@@ -137,6 +158,7 @@ pub(crate) async fn export(
         entries: entries.into_iter(),
         adaptive,
         outcomes,
+        headings,
         examination: found,
         ranking,
     };
@@ -148,7 +170,7 @@ pub(crate) async fn export(
     }
     let rest = stream::unfold(Some(export), async |export| {
         let mut export = export?;
-        match export.next_part().await {
+        match unless_server_gone(export.next_part()).await {
             Ok(part) => part.map(|part| (Ok(part), Some(export))),
             Err(_) => Some((Err("a part of the export could not be read".into()), None)),
         }
@@ -171,9 +193,13 @@ pub(crate) async fn export(
     .await
 }
 
-/// What an export keeps of a result: the cell of each outcome of the test, in
-/// order.
-type Cells = Vec<String>;
+/// What an export keeps of a result.
+struct Kept {
+    /// The cell of each outcome of the test, in order.
+    cells: Vec<String>,
+    /// What of it a rank is computed from, in an examination that ranks.
+    basis: Option<Box<str>>,
+}
 
 /// An export that is being written.
 struct Export {
@@ -189,6 +215,8 @@ struct Export {
     adaptive: bool,
     /// The identifiers of the test's outcomes, in order.
     outcomes: Vec<String>,
+    /// What their columns are named.
+    headings: Vec<String>,
     /// The examination.
     examination: Examination,
     /// What took ranks away, in an examination that ranks.
@@ -197,7 +225,6 @@ struct Export {
 
 /// An entry as it stood when the export began, of which its rows are written
 /// whatever has changed since.
-#[derive(Clone, Copy)]
 struct Held {
     entry: EntryId,
     released_at: Option<OffsetDateTime>,
@@ -206,7 +233,6 @@ struct Held {
 }
 
 /// The rank of an entry.
-#[derive(Clone, Copy)]
 struct Ranked {
     rank: u32,
     /// Whether the entry is within the cut, where the rank states one.
@@ -214,6 +240,19 @@ struct Ranked {
     /// The number of the attempt it is ranked by, which takes less room than
     /// its identifier.
     attempt: usize,
+    /// What it was computed from.
+    basis: Box<str>,
+}
+
+impl Ranked {
+    /// Whether it stands in the row of `attempt`: that of the one it was
+    /// computed from, whose result has not changed since
+    /// (`specs/platform/ranks` "Rank beside its result").
+    fn is_of(&self, attempt: &NumberedAttempt<Kept>) -> bool {
+        let result = attempt.result.as_ref();
+        let basis = result.and_then(|result| result.outcomes.basis.as_ref());
+        self.attempt == attempt.number && basis == Some(&self.basis)
+    }
 }
 
 /// What had taken a rank away when the export began. A row takes it from
@@ -246,15 +285,17 @@ impl Ranking {
             let ids: Vec<EntryId> = some.iter().map(|held| held.entry).collect();
             let admitted = entries::list_attempts_of_each(transaction, &ids).await?;
             let each = admitted.iter().map(|(id, all)| (*id, all.as_slice()));
-            let ranks = ranks::list(transaction, each).await?;
+            let mut ranks = ranks::list(transaction, each).await?;
             for held in some {
-                held.ranked = ranks.get(&held.entry).and_then(|placed| {
+                held.ranked = ranks.remove(&held.entry).and_then(|computed| {
+                    let placed = computed.placed;
                     let mut numbered = admitted[&held.entry].iter().zip(1..);
                     let (_, attempt) = numbered.find(|(one, _)| one.id == placed.attempt)?;
                     Some(Ranked {
                         rank: placed.rank,
                         within_cut: placed.cut.map(|cut| cut.within),
                         attempt,
+                        basis: computed.basis,
                     })
                 });
             }
@@ -293,7 +334,7 @@ impl Export {
             .chain(cut_short)
             .chain(rank)
             .chain(cut)
-            .chain(self.outcomes.iter().map(String::as_str))])
+            .chain(self.headings.iter().map(String::as_str))])
     }
 
     /// The rows of the next part, or `None` once every part is written.
@@ -320,6 +361,11 @@ impl Export {
             .flat_map(|entered| &entered.admitted)
             .collect();
         let marked = marked(&mut transaction, &[&self.examination], &admitted).await?;
+        let records: Vec<CandidateRecordId> = entries
+            .iter()
+            .map(|entered| entered.entry.candidate_record)
+            .collect();
+        let groups = groups::list_names(&mut transaction, &records).await?;
         transaction.commit().await?;
         if let Some(ranking) = &self.ranking {
             for attempt in entries.iter_mut().flat_map(|entered| &mut entered.admitted) {
@@ -336,14 +382,21 @@ impl Export {
             .map(|attempt| attempt.id.clone())
             .collect();
         let outcomes: Vec<&str> = self.outcomes.iter().map(String::as_str).collect();
-        let keep = |values: Values| cells(&values, &outcomes);
+        let rank = self.examination.settings.rank.as_ref();
+        let keep = |values: Values| Kept {
+            cells: cells(&values, &outcomes),
+            basis: rank.map(|rank| ranks::basis_of(rank, &values)),
+        };
         let mut read = read_named(&self.client, &self.examination, &named, keep)
             .await
             .map_err(|error| kernel::failure(&error))?;
+        for result in read.values_mut() {
+            result.leave_out_unsettled(&outcomes);
+        }
         results::restate(&mut read, &self.examination, &marked);
         Ok(Some(written(
             entries,
-            &held,
+            (&held, &groups),
             read,
             self.ranking.as_ref().map(|ranking| ranking.cut),
             (self.adaptive, outcomes.len()),
@@ -351,9 +404,45 @@ impl Export {
     }
 }
 
+/// What the columns of `outcomes` are named: by their identifiers, or, where
+/// the export `has_labels`, by their `interpretation`, beside the identifier
+/// where two have the same. One without it, or whose `interpretation` a
+/// spreadsheet program would read as a formula, keeps its identifier.
+fn headings(outcomes: &[OutcomeDescription], has_labels: bool) -> Vec<String> {
+    let label = |outcome: &OutcomeDescription| {
+        let label = outcome.interpretation.clone();
+        label.filter(|label| has_labels && !starts_as_formula(label))
+    };
+    outcomes
+        .iter()
+        .map(|outcome| {
+            let identifier = outcome.identifier.as_str();
+            let named = label(outcome);
+            let alike = outcomes.iter().filter(|other| label(other) == named);
+            match &named {
+                Some(label) if alike.count() > 1 => format!("{label} ({identifier})"),
+                Some(label) => label.clone(),
+                None => identifier.to_owned(),
+            }
+        })
+        .collect()
+}
+
+impl TestResult<Kept> {
+    /// Empties the cell of each of `outcomes`, the columns, that rests on a
+    /// score still awaited, which counts as 0 until it is given.
+    fn leave_out_unsettled(&mut self, outcomes: &[&str]) {
+        for (cell, outcome) in self.outcomes.cells.iter_mut().zip(outcomes) {
+            if (self.unsettled.iter()).any(|unsettled| unsettled.as_str() == *outcome) {
+                cell.clear();
+            }
+        }
+    }
+}
+
 /// The values of `outcomes`, the columns of the test's outcomes, among
 /// `values`.
-fn cells(values: &Values, outcomes: &[&str]) -> Cells {
+fn cells(values: &Values, outcomes: &[&str]) -> Vec<String> {
     outcomes
         .iter()
         .map(|identifier| {
@@ -364,29 +453,35 @@ fn cells(values: &Values, outcomes: &[&str]) -> Cells {
         .collect()
 }
 
-/// The rows of the results of `entries`, as `held` has them, each taken from
-/// `read`, as comma-separated values, with one cell of whether a request
-/// terminated the attempt and one of the rank where the examination ranks,
-/// one of whether the entry is within the cut where that has a `cut`, one of
-/// the sections cut short of an `adaptive` test, and `count` cells of
-/// outcomes.
+/// The rows of the results of `entries`, as `held` has them, whose candidates
+/// are in `groups`, each taken from `read`, as comma-separated values, with
+/// one cell of whether a request terminated the attempt and one of the rank
+/// where the examination ranks, one of whether the entry is within the cut
+/// where that has a `cut`, one of the sections cut short of an `adaptive`
+/// test, and `count` cells of outcomes.
 fn written(
     entries: Vec<AdmittedEntry>,
-    held: &HashMap<EntryId, Held>,
-    mut read: Results<Cells>,
+    (held, groups): (
+        &HashMap<EntryId, Held>,
+        &HashMap<CandidateRecordId, Vec<String>>,
+    ),
+    mut read: Results<Kept>,
     cut: Option<bool>,
     (adaptive, count): (bool, usize),
 ) -> String {
     let rows = entries.into_iter().flat_map(|entered| {
-        let held = held[&entered.entry.id];
+        let held = &held[&entered.entry.id];
         let attempts = results::numbered(entered.admitted, &mut read);
         let record = entered.record;
+        let groups = groups.get(&entered.entry.candidate_record);
+        let place = [
+            entered.entry.room.unwrap_or_default(),
+            groups.map_or_default(|names| names.join(";")),
+        ];
         attempts.into_iter().map(move |attempt| {
-            // The rank stands in the row of the attempt the entry is ranked by.
             let ranked = cut.map(|cut| {
-                let ranked = held
-                    .ranked
-                    .filter(|ranked| ranked.attempt == attempt.number);
+                let ranked = held.ranked.as_ref();
+                let ranked = ranked.filter(|ranked| ranked.is_of(&attempt));
                 let rank = ranked.map_or_default(|ranked| ranked.rank.to_string());
                 let within = cut.then(|| {
                     ranked
@@ -408,7 +503,7 @@ fn written(
                 })
             });
             row(
-                (&record, &held),
+                (&record, &place, held),
                 attempt,
                 (
                     cut_short.into_iter().chain(ranked.into_iter().flatten()),
@@ -421,21 +516,28 @@ fn written(
 }
 
 /// The row of `attempt` of the entry `held`, of the candidate of `record`,
-/// with the cells `stated`, of the sections cut short, the termination, the
-/// rank, and the cut, where the export has them. The `count` cells of the
-/// outcomes of one in progress are empty.
+/// whose room and groups `place` holds, with the cells `stated`, of the
+/// sections cut short, the termination, the rank, and the cut, where the
+/// export has them. The `count` cells of the outcomes of one in progress are
+/// empty.
 fn row(
-    (record, held): (&CandidateRecord, &Held),
-    attempt: NumberedAttempt<Cells>,
+    (record, place, held): (&CandidateRecord, &[String; 2], &Held),
+    attempt: NumberedAttempt<Kept>,
     (stated, count): (impl Iterator<Item = String>, usize),
 ) -> Vec<String> {
     let (standing, completed_at, cells) = match attempt.result {
-        Some(result) => (result.standing, Some(result.completed_at), result.outcomes),
+        Some(result) => (
+            result.standing,
+            Some(result.completed_at),
+            result.outcomes.cells,
+        ),
         None => (Standing::InProgress, None, vec![String::new(); count]),
     };
     let mut row = vec![
         record.reference.clone(),
         record.name.clone(),
+        place[0].clone(),
+        place[1].clone(),
         attempt.number.to_string(),
         attempt.attempt.id.to_string(),
         standing.to_string(),

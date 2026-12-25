@@ -10,12 +10,12 @@ pub use outcome::{OutcomeProcessing, OutcomeRule};
 pub use response::{ResponseProcessing, ResponseRule, StandardTemplate};
 pub use template::{TemplateProcessing, TemplateRule};
 
-use crate::element::{Child, ChildField, element};
 use std::iter;
 
 use crate::diagnostics::Location;
 use crate::element::read::{Attributes, Children, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{Child, ChildField, element};
 use crate::expression::Expression;
 use crate::simple_types::Identifier;
 use crate::xml::Element;
@@ -59,9 +59,9 @@ pub struct Branch<R> {
 /// A rule that gives a variable, or its correct response or default value,
 /// a value from an expression: `qti-set-outcome-value`,
 /// `qti-set-template-value`, `qti-set-correct-response`, or
-/// `qti-set-default-value` (the binding's `SetValueDType`), which give it the
+/// `qti-set-default-value` (the XSD's `SetValueDType`), which give it the
 /// expression's value, or `qti-lookup-outcome-value`, which gives it the
-/// value its lookup table holds for the expression's value. The binding's
+/// value its lookup table holds for the expression's value. The XSD's
 /// `LookupOutcomeValueDType` has the attributes and content of
 /// `SetValueDType`.
 #[derive(Debug, Clone, PartialEq, Eq)]

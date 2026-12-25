@@ -27,18 +27,6 @@ const ASKED_FOR: HeaderValue = HeaderValue::from_static("no-cache");
 /// copy to a browser that accepts its coding. A path outside `assets/`
 /// that names no file shows `page`, a file of the bundle, or answers 404
 /// when none is given.
-///
-/// # Examples
-///
-/// ```
-/// use std::path::Path;
-///
-/// use axum::Router;
-/// use provatia_service::bundle;
-///
-/// let player: Router = bundle::router(Path::new("/srv/player"), None);
-/// let interface: Router = bundle::router(Path::new("/srv/staff"), Some("index.html"));
-/// ```
 pub fn router<S: Clone + Send + Sync + 'static>(directory: &Path, page: Option<&str>) -> Router<S> {
     let assets = files(&directory.join(ASSETS));
     let others = files(directory);
@@ -79,17 +67,6 @@ pub fn router<S: Clone + Send + Sync + 'static>(directory: &Path, page: Option<&
 
 /// The page `page` of the bundle in `directory`, at every path, which loads
 /// its files from where the bundle's own router serves them.
-///
-/// # Examples
-///
-/// ```
-/// use std::path::Path;
-///
-/// use axum::Router;
-/// use provatia_service::bundle;
-///
-/// let lookup: Router = bundle::page(Path::new("/srv/candidate"), "report.html");
-/// ```
 pub fn page<S: Clone + Send + Sync + 'static>(directory: &Path, page: &str) -> Router<S> {
     Router::new()
         .fallback_service(ServeFile::new(directory.join(page)))
@@ -203,33 +180,46 @@ mod tests {
         }
     }
 
+    const FOR_A_YEAR: &str = "public, max-age=31536000, immutable";
+    const ASKED_FOR_EACH_TIME: &str = "no-cache";
+
     /// An answer that a file of the bundle gives.
-    fn found(coding: &str, kept: &HeaderValue, body: &str) -> (StatusCode, String, String, String) {
+    fn found(coding: &str, kept: &str, body: &str) -> (StatusCode, String, String, String) {
         (
             StatusCode::OK,
             coding.to_owned(),
-            kept.to_str().expect("text").to_owned(),
+            kept.to_owned(),
             body.to_owned(),
         )
     }
 
     /// services/operations#First load of a bundle
     /// services/operations#Bundle loaded again
-    /// services/operations#First load of a bundle
-    /// services/operations#Bundle loaded again
     #[tokio::test]
     async fn a_file_is_sent_as_the_copy_the_browser_accepts() {
         let bundle = Bundle::create();
         for (path, codings, expected) in [
-            ("/entry.js", "gzip, br", found("br", &ASKED_FOR, "entry br")),
-            ("/entry.js", "gzip", found("gzip", &ASKED_FOR, "entry gz")),
-            ("/entry.js", "identity", found("", &ASKED_FOR, "entry")),
+            (
+                "/entry.js",
+                "gzip, br",
+                found("br", ASKED_FOR_EACH_TIME, "entry br"),
+            ),
+            (
+                "/entry.js",
+                "gzip",
+                found("gzip", ASKED_FOR_EACH_TIME, "entry gz"),
+            ),
+            (
+                "/entry.js",
+                "identity",
+                found("", ASKED_FOR_EACH_TIME, "entry"),
+            ),
             (
                 "/assets/chunk-B1.js",
                 "gzip, br",
-                found("gzip", &KEPT, "chunk gz"),
+                found("gzip", FOR_A_YEAR, "chunk gz"),
             ),
-            ("/assets/chunk-B1.js", "br", found("", &KEPT, "chunk")),
+            ("/assets/chunk-B1.js", "br", found("", FOR_A_YEAR, "chunk")),
         ] {
             assert_eq!(
                 bundle.answer(None, path, codings).await,
@@ -242,7 +232,6 @@ mod tests {
     /// A page open since an earlier release may ask for a chunk of it. The
     /// page in the chunk's place would be kept as the chunk for a year.
     ///
-    /// services/operations#File of an earlier release
     /// services/operations#File of an earlier release
     #[tokio::test]
     async fn a_missing_asset_is_not_found_and_not_kept() {
@@ -260,7 +249,7 @@ mod tests {
             bundle
                 .answer(Some("index.html"), "/examinations/1", "br")
                 .await,
-            found("", &ASKED_FOR, "page")
+            found("", ASKED_FOR_EACH_TIME, "page")
         );
         let (status, ..) = bundle.answer(None, "/examinations/1", "br").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
@@ -305,9 +294,9 @@ mod tests {
             assert_eq!(
                 (
                     response.status(),
-                    &response.headers()[header::CACHE_CONTROL]
+                    response.headers()[header::CACHE_CONTROL].as_bytes()
                 ),
-                (StatusCode::OK, &ASKED_FOR),
+                (StatusCode::OK, ASKED_FOR_EACH_TIME.as_bytes()),
                 "{path}"
             );
             let body = to_bytes(response.into_body(), 1024).await.expect("a body");

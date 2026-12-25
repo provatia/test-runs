@@ -18,7 +18,6 @@ packages/*/src/openapi.ts
 .vitest/
 # The built gallery.
 storybook-static/
-# The results and reports of Playwright's test runs, and the player's verdicts
-# on the rendering fixtures.
+# The results of Playwright's test runs, and the player's verdicts on the
+# rendering fixtures.
 test-results/
-playwright-report/

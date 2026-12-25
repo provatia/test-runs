@@ -13,6 +13,20 @@ The tool SHALL reach the kernel only through the public HTTP API, including its 
 - **WHEN** the tool handles a deep linking request, a learner launch, and a score publication
 - **THEN** every request it made to the kernel was to a documented public endpoint with its API credential
 
+### Requirement: Kernel too busy for a request
+Where the kernel answers with 503, the tool SHALL send the request again as the assessment platform does ("Requests the kernel is too busy for" in `specs/platform/api-conventions`), before it refuses a launch or a choice, or holds a score back.
+
+#### Scenario: Kernel busy for a moment
+- **WHEN** an instructor launches a link, and the kernel answers the tool's first request with 503 and the next with the delivery
+- **THEN** the page shows the delivery's title
+
+### Requirement: Player bundle
+The tool SHALL read the hash sources of the player bundle, which the content security policy of the player's page names, once when it starts, and SHALL NOT start without them, so that no attempt starts for a page that cannot be shown.
+
+#### Scenario: Directory without the player bundle
+- **WHEN** an operator starts the tool with a player directory that holds no `frame-script-hashes.json`
+- **THEN** it exits with status 2, and names the file
+
 ### Requirement: Readiness of the tool
 Beside its database, an instance of the tool SHALL be ready ("Health reporting" in `specs/services/operations`) only when it reads the key it signs with.
 
@@ -21,11 +35,15 @@ Beside its database, an instance of the tool SHALL be ready ("Health reporting" 
 - **THEN** `/health/ready` answers 503 and `/health/live` still answers 200
 
 ### Requirement: Metrics of the tool
-The tool SHALL export its launches and score publications by outcome, the number of scores waiting to be published, and the age of the oldest.
+The tool SHALL export its launches and score publications by outcome, the number of scores waiting to be published, and the age of the oldest, and SHALL count those that wait only while it exports.
 
 #### Scenario: Telemetry exported
 - **WHEN** the tool exports to a collector, a learner's launch is validated, and a waiting score's publication fails
 - **THEN** the collector receives the launch counted as accepted, the publication counted as retried, the duration of the request to `/launch`, and the gauges of the scores waiting
+
+#### Scenario: Tool without a collector
+- **WHEN** the tool runs with no OpenTelemetry endpoint configured
+- **THEN** it does not count the scores waiting in its database
 
 ### Requirement: Log contents
 The tool's log SHALL NOT contain an ID token, an access token, a client assertion, a candidate session token, an API credential, a subject claim, or a name or email claim.
@@ -38,9 +56,16 @@ The tool's log SHALL NOT contain an ID token, an access token, a client assertio
 - **WHEN** a launch's ID token carries the subject claim as the number `73510294`
 - **THEN** the tool refuses the launch, and the reason it logs does not contain `73510294`
 
+### Requirement: Reason of a refused launch
+The tool SHALL log why it refuses a launch with 401, which its page leaves out, since the reason tells an operator what to correct and a stranger what to forge.
+
+#### Scenario: Browser that keeps no cookie of the tool
+- **WHEN** a launch is posted by a browser that does not hold the cookie of its login's state
+- **THEN** the tool refuses it, and logs, with the learning platform's issuer, that the browser does not hold the state of the login
+
 ### Requirement: Loss of the key
-The tool SHALL record, at the operator's command `provatia-lti-tool replace-lost-key`, the key of `PROVATIA_LTI_SECRET_KEY` in the place of one that is lost, and SHALL then start with it and a new signing key. A learning platform SHALL be served again, with its links and attempts, once its registration is given a new API credential.
+The tool SHALL record, at the operator's command `provatia-lti-tool replace-lost-key`, the key of `PROVATIA_LTI_SECRET_KEY` in the place of one that is lost, SHALL print how many signing keys went with that one, and SHALL then start with the new key and a new signing key. A learning platform SHALL be served again, with its links and attempts, once its registration is given a new API credential.
 
 #### Scenario: Tool that goes on under another key
 - **WHEN** an operator who has lost the key records another, starts the tool, and gives a registration a new API credential
-- **THEN** the tool serves with a signing key of its own, and the registration's logins, refused before its credential was given, are sent to its learning platform
+- **THEN** the command prints that 1 signing key is deleted, the tool serves with a new one, and the registration's logins, refused before its credential was given, are sent to its learning platform

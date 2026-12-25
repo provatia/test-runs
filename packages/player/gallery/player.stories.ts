@@ -9,7 +9,11 @@ import type {
 import { ENGLISH } from "@provatia/player-components/locales";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import { AttemptLoadedEvent, loadLaterComponents } from "../src/index.ts";
+import {
+  AttemptCompletedEvent,
+  AttemptLoadedEvent,
+  loadLaterComponents,
+} from "../src/index.ts";
 import { holdClock, serveAttempt, STAND_IN_KERNEL } from "./kernel-stand-in.ts";
 
 /** What a story of the complete player shows. */
@@ -25,6 +29,8 @@ interface Arguments {
   readonly isClockHeld: boolean;
   /** What the candidate pressed, a selector within the player's timers. */
   readonly pressed: string | undefined;
+  /** Whether the story is of the attempt's end, which the kernel brings. */
+  readonly ends: boolean;
 }
 
 type Story = StoryObj<Arguments>;
@@ -34,6 +40,9 @@ const IN_PROGRESS = "gallery-in-progress";
 
 /** The token of the attempt the kernel moves on as its item's time ends. */
 const MOVED_ON = "gallery-moved-on";
+
+/** The token of the attempt the kernel ends as its time does. */
+const TIMED_OUT = "gallery-timed-out";
 
 /** The token of the attempt with times, saved answers, and tools. */
 const EQUIPPED = "gallery-equipped";
@@ -169,6 +178,28 @@ serveAttempt(MOVED_ON, {
   },
 });
 
+serveAttempt(TIMED_OUT, {
+  status: TIMED,
+  item: itemView(TIMED, "I1" as ItemKey, RED_PLANET, []),
+  moved: {
+    status: {
+      ...status("completed"),
+      version: 2,
+      position_change: "time_limit_elapsed",
+    },
+    review: {
+      ...status("completed"),
+      asset_urls_valid_seconds: 5400,
+      result_status: "final",
+      review_policy: "none",
+      test_feedback: [],
+      not_presented: [],
+      not_reviewable: [],
+      items: [],
+    },
+  },
+});
+
 for (const [token, section, test] of [
   [EQUIPPED, 1782, 5400],
   [ENDING, 192, 280],
@@ -232,6 +263,7 @@ serveAttempt(COMPLETED, {
   review: {
     ...status("completed"),
     asset_urls_valid_seconds: 5400,
+    result_status: "final",
     review_policy: "responses",
     test_feedback: [],
     not_presented: [],
@@ -260,6 +292,13 @@ function render(story: Arguments): HTMLElement {
   player.baseUrl = STAND_IN_KERNEL;
   player.token = story.token;
   player.dir = story.direction;
+  if (story.ends) {
+    // The tests look at a story once nothing in it is busy.
+    player.ariaBusy = "true";
+    player.addEventListener(AttemptCompletedEvent.type, () => {
+      player.ariaBusy = null;
+    });
+  }
   const { pressed } = story;
   if (pressed !== undefined) {
     player.addEventListener(
@@ -285,10 +324,10 @@ const IN_ITS_PARTS =
 /**
  * `<provatia-player>` opens the attempt its candidate session token is for,
  * from the kernel its `base-url` names, and shows it with the other public
- * components: the item, the navigation, the progress, the page before the
- * end, the timers, the toolbar, the save indicator, the notices, the comment,
- * and, once the attempt is completed, the review. The stories open their attempts from a stand-in
- * of the kernel, which saves nothing.
+ * components: the item, the navigation, the progress, the page before the end,
+ * the timers, the toolbar, the save indicator, the notices, the comment, and,
+ * once the attempt is completed, the review. The stories open their attempts
+ * from a stand-in of the kernel, which saves nothing.
  */
 const META: Meta<Arguments> = {
   title: "Shell/Player",
@@ -311,6 +350,7 @@ const META: Meta<Arguments> = {
     direction: "ltr",
     isClockHeld: false,
     pressed: undefined,
+    ends: false,
   },
 };
 
@@ -365,8 +405,21 @@ export const OnBreak: Story = { args: { token: ON_BREAK, isClockHeld: true } };
  */
 export const NoAttempt: Story = { args: { token: "" } };
 
+/** The same on a page written right to left. */
+export const NoAttemptRightToLeft: Story = {
+  args: { token: "", direction: "rtl" },
+};
+
 /**
  * The time of the first question of a linear part ended, and the kernel
  * moved the candidate on to the second, which the notices say once.
  */
 export const MovedOnByTime: Story = { args: { token: MOVED_ON } };
+
+/**
+ * The time of the attempt ended, on a page written right to left: the player
+ * tells that it has, and that every answer is saved.
+ */
+export const EndedRightToLeft: Story = {
+  args: { token: TIMED_OUT, direction: "rtl", ends: true },
+};

@@ -26,7 +26,7 @@ Row-level security keeps tenants apart, and does not keep out whoever reads the 
 | Name, reference, PNP document, and groups of a candidate | Personal | Assessment platform | The [candidate is erased](platform-api/candidates.md#erasing-a-candidate-record), or the last examination of a candidate in no group is deleted by its [retention](platform-api/examinations.md#retention-of-closed-examinations) |
 | The identifier an erased candidate has in the kernel | Personal | Assessment platform | The kernel reports its data removed |
 | A candidate's photo | Personal | Assessment platform | The candidate is erased, or the retention the organisation sets has passed ([Photos](platform-api/candidates.md#photos)) |
-| Entries, with their rooms, context values, additional time, times, scores copied to rank them, ranks, and breaks | Personal | Assessment platform | The candidate is erased, the entry deleted, or the examination deleted, by a staff member or once the retention the organisation gives closed examinations has passed |
+| Entries, with their rooms, context values, additional time, times, scores from elsewhere with the reason of a change, scores copied to rank them, ranks, and breaks | Personal | Assessment platform | The candidate is erased, the entry deleted, or the examination deleted, by a staff member or once the retention the organisation gives closed examinations has passed |
 | Incidents, interventions, and the reason of a move, a withdrawal, or a reinstatement, which may tell of an illness or a fraud | Personal | Assessment platform | The same |
 | Marks, comments, which a candidate reads where the examination shows them, and the reason of a correction | Personal | Assessment platform, and the kernel as external scores without the comment and the reason | The same |
 | Score reports, each with the name, the reference, and the scores it shows | Personal | Assessment platform | The same, or the report is withdrawn, which leaves its number and its times |
@@ -37,7 +37,7 @@ Row-level security keeps tenants apart, and does not keep out whoever reads the 
 | Events, which name the same by identifier | Personal | Kernel and assessment platform | 90 days have passed |
 | The subject claim of a learner | Personal | LTI tool | The kernel erases the candidate, or the registration is removed ([Scores](lti-tool.md#scores)) |
 | Tests, items, stimuli, recordings | Confidential | Kernel | The content is deleted |
-| Responses not yet acknowledged, notes, a mark or a question begun | Personal or confidential | The browser | [Limits](threat-model.md#limits) of the threat model |
+| Responses not yet acknowledged, notes, flags, the supports a candidate turned on, a mark or a question begun | Personal or confidential | The browser | [Limits](threat-model.md#limits) of the threat model |
 | Passwords, sessions, credentials, codes, keys | Secret | Each service | [Keys and secrets](#keys-and-secrets) |
 
 A retention spares no examination: to keep one for longer, an administrator raises the retention for all, or exports the results first, and the export is then theirs to delete.
@@ -48,7 +48,7 @@ A staff member who leaves is deactivated, and stays named in what they did until
 |---|---|---|
 | The name in the signature of a report, beside the identifier, so that whoever reads the report learns whose identifier it is | The report shows who vouched for the examination | The examination is deleted |
 | A name that somebody typed, as in an incident or a comment | Only a person can tell that it is one | What holds it is erased or deleted |
-| A backup from before the removal | It is a copy of the database as it was | The operator destroys it; after a restoration, [the names are removed again](operating.md#backup) |
+| A backup from before the removal | It is a copy of the database as it was | The operator destroys it; after a restoration, [the names are removed again](operating.md#what-was-ended-since-a-backup) |
 
 The reason of a [withdrawal](platform-api/examinations.md#withdrawal) or a reinstatement often accuses a candidate, who may dispute it. It is kept with the entry, and goes with it:
 
@@ -56,7 +56,7 @@ The reason of a [withdrawal](platform-api/examinations.md#withdrawal) or a reins
 |---|---|
 | Staff and credentials with `results:read` | In the [result of the attempt](platform-api/results.md#the-result-of-an-attempt) |
 | Those with `invigilation:read` | In the [record](platform-api/invigilation.md#record-of-an-entry) of the entry and the [report](platform-api/invigilation.md#report-of-an-examination) of the examination |
-| The candidate | When they ask for [what is held of them](platform-api/data-export.md#one-candidate). Their code says that they were withdrawn, and not why |
+| The candidate | When they ask for [what is held of them](platform-api/data-export.md#one-candidate). Their code says that they are no longer registered, and not why |
 | Whoever looks up a score report | Not at all: it says that the report was withdrawn |
 | Whoever reads the exported results, the audit trail, or the events | Not at all: each says that the entry was withdrawn, and not why |
 
@@ -81,7 +81,7 @@ NIST SP 800-57 Part 1 Revision 5, table 1, suggests that a key which encrypts da
 | The passwords of the database users, the credential of the bucket | The service that connects | The database's and the store's own commands, and a start of each instance |
 
 - A key is of one installation: a test installation has its own.
-- Whoever can start an instance can read its environment. Give that to as few people as can take turns, and have the secrets put there by the secret store of the platform the services run on, such as that of the orchestrator or a vault, rather than by a file.
+- Whoever can start an instance can read its environment. Give that to as few people as can take turns. On several machines, have the secrets put there by the secret store of the platform the services run on, such as that of the orchestrator or a vault. On [one machine](installing.md#on-one-machine) they stand in `/etc/provatia/installation.env`, which its owner alone can read, as they could be read from Docker there. Keep the copy of that file in a vault.
 - A key is made by a machine, by the commands the guides name, and never typed or sent by mail.
 - A replaced key is destroyed once no backup from before its replacement is kept.
 
@@ -137,7 +137,7 @@ An organisation that buys a hosted Provatia asks these questions. The last colum
 | When may the service be away, and where do we look? | Says that it is away in the page's place, and answers `/health/ready` with 200 while it serves | Hours a month: …<br>Address: … |
 | Do your updates meet our examinations? | Attempts go on during an [update](operating.md#an-installation-by-compose); entering, launching, and the staff's pages are away while their databases are migrated | Told in advance by: …<br>Never at: … |
 | How much is lost with a server, and when is it back? | Depends on [how it is installed](installing.md#how-much-is-lost-with-the-primary): with two standbys, no answer that a candidate saw as saved; with one, what it lacked; on one machine, everything since the last [backup](operating.md#backup). With a standby, candidates saved again within 11 seconds of the operator's command in a trial. Answers not yet acknowledged wait on the candidates' devices | Standbys: …<br>Backed up every: …<br>Back within: … |
-| How long do people we erased stay in backups? | Erases them from the databases and the object store, not from backups, and says how to [erase them again](operating.md#backup) after one is restored | Backups are kept for: … |
+| How long do people we erased stay in backups? | Erases them from the databases and the object store, not from backups, and says how to [erase them again](operating.md#what-was-ended-since-a-backup) after one is restored | Backups are kept for: … |
 | How many candidates at once? | Measured for one instance ([Capacity](kernel.md#capacity)) | On this installation: … |
 | What do we get when we leave? | Writes everything to files, the questions as QTI packages ([Taking data out](platform-api/data-export.md#an-organisation)), and [deletes the rest](operating.md#removing-an-organisation) | Given within: …<br>Deleted within: …, and from backups within: … |
 | What are we billed for? | Tells the operator [the attempts started in a month, and the bytes stored](operating.md#what-an-organisation-uses). The organisation finds the attempts in its [tables of results](platform-api/results.md#exporting-the-results) | Counted: … |

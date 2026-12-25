@@ -13,7 +13,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Refusal, RefusalNotice } from "../api/refusal.tsx";
 import { Button, Notice, TextField } from "../components/index.ts";
 import { CodeField } from "../forms/code-field.tsx";
-import { onceSent } from "../forms/form.tsx";
+import { onceSent } from "../forms/once-sent.ts";
 import { usePageTitle, useStrings } from "../locales/localization.tsx";
 
 /** The step: the email address with the password, or the code. */

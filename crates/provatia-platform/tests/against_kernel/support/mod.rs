@@ -21,10 +21,11 @@ use provatia_kernel_testing::recording::{Held, RecordingProxy};
 use provatia_platform::access::Role;
 use provatia_platform::database::Database;
 use provatia_platform::examinations::{changes, closing};
-use provatia_platform::following::{Follower, Following};
+use provatia_platform::following::{Following, follow_every_organization};
 use provatia_platform::id::{EntryId, OrganizationId};
 use provatia_platform::invigilation::interventions;
 use provatia_platform::metrics::Lags;
+use provatia_service::Background;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode, Url};
 use serde_json::{Value, json};
@@ -36,8 +37,8 @@ use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, kernel_at
 
 pub(crate) use packages::{
     SUBJECTS_TAKEN, adaptive_package, chosen_subjects, essay_package, examination_package,
-    numbered_package, package_of, section_scores, sectioned, timed_package, with_test,
-    with_test_parts,
+    numbered_package, package_of, second_stage_package, section_scores, sectioned, timed_package,
+    with_test, with_test_parts,
 };
 pub(crate) use preview_attempt::{PreviewAttempt, respond, respond_to_each, title};
 pub(crate) use published::Published;
@@ -159,12 +160,17 @@ pub(crate) fn from_now(after: time::Duration) -> String {
 }
 
 /// Passes `time` on the assessment platform's clock, which no test may wait
-/// for: moves every time of its examinations, and of its queue, that much
-/// earlier, and none in the kernel.
+/// for: moves every time of its examinations and their rooms, and of its
+/// queue, that much earlier, and none in the kernel.
 pub(crate) async fn pass(instance: &Instance, time: time::Duration) {
     for statement in [
         "UPDATE examinations
-         SET opens_at = opens_at - $1, closes_at = closes_at - $1, ends_at = ends_at - $1",
+         SET opens_at = opens_at - $1, closes_at = closes_at - $1, ends_at = ends_at - $1,
+             room_hours = (
+                 SELECT COALESCE(jsonb_agg(hours || jsonb_build_object(
+                     'opens_at', (hours->>'opens_at')::timestamptz - $1,
+                     'closes_at', (hours->>'closes_at')::timestamptz - $1)), '[]')
+                 FROM jsonb_array_elements(room_hours) AS hours)",
         "UPDATE queued_work SET due_at = due_at - $1",
     ] {
         sqlx::query(statement)
@@ -734,7 +740,7 @@ pub(crate) async fn answer_deleted(page: &Held, kernel: &Client) -> EventPositio
 
 /// A follower of a second instance on the database of `instance`, which
 /// reads each event the first does.
-pub(crate) async fn second_follower(instance: &Instance) -> Follower {
+pub(crate) async fn second_follower(instance: &Instance) -> Background {
     follower(instance, provatia_kernel_testing::kernel_url()).await
 }
 
@@ -744,7 +750,7 @@ pub(crate) async fn second_follower(instance: &Instance) -> Follower {
 pub(crate) struct LateFollower {
     proxy: RecordingProxy,
     first_read: Held,
-    _follower: Follower,
+    _follower: Background,
 }
 
 impl LateFollower {
@@ -781,8 +787,8 @@ impl LateFollower {
 
 /// A follower of a second instance on the database of `instance`, which
 /// reads the event log of the kernel at `kernel_url`.
-async fn follower(instance: &Instance, kernel_url: Url) -> Follower {
-    Follower::start(Following {
+async fn follower(instance: &Instance, kernel_url: Url) -> Background {
+    Background::start(follow_every_organization(Following {
         database: Database::open(instance.database.pool.clone())
             .await
             .expect("the outbox of a second instance"),
@@ -790,7 +796,7 @@ async fn follower(instance: &Instance, kernel_url: Url) -> Follower {
         descriptions: Arc::default(),
         numberings: Arc::default(),
         lags: Lags::default(),
-    })
+    }))
 }
 
 /// Returns once `done` holds, which it must within `deadline`.

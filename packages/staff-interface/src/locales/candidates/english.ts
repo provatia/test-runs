@@ -21,19 +21,39 @@ export const ENGLISH = {
   groups: "Groups",
   startsWith: "Find by the start of a name or number",
   hasNeeds: "has access needs",
-  none: "Nobody is here yet. Import a file of candidates, or add them one by one.",
+  none: "Nobody is here yet. Enter a list of candidates, or add them one by one.",
   noMatch: "Nobody's name or number starts with this.",
-  importNotes: [
-    "A number that is not here yet adds a candidate. One that is here takes the name and the groups of its line.",
-    "Names of groups stand between semicolons, and a group that is new is created.",
-  ],
-  fileDescription: "A CSV file of at most 10,000 candidates.",
+  importTitle: "Enter a list of candidates",
+  importNote:
+    "At most 10,000 candidates. Whoever is here already takes the groups of their line.",
+  /** The name of an empty list. */
+  fileName: "candidates",
+  toImport: (count: number) => `${counted(count, "candidate")} to enter`,
+  import: (count: number) => `Enter ${counted(count, "candidate")}`,
+  notYet: (file: string) => `Nothing of ${file} has been entered yet.`,
+  wouldImport: {
+    created: (count: number) => `${shown(count)} new.`,
+    changed: (count: number) => `${shown(count)} to change.`,
+    unchanged: (count: number) => `${shown(count)} the same as here.`,
+  },
   imported: {
     created: (count: number) => `${shown(count)} added.`,
     changed: (count: number) => `${shown(count)} changed.`,
     unchanged: (count: number) => `${shown(count)} as they were.`,
   },
-  toList: "See the candidates",
+  otherNames: (count: number) =>
+    `${counted(count, "number is", "numbers are")} somebody else's here`,
+  becomes: (before: string, after: string) => `${before} becomes ${after}`,
+  replaceNames: (count: number) =>
+    `Rename ${count === 1 ? "this candidate" : `these ${shown(count)} candidates`}`,
+  replaceNamesConsequence: (reports: number) =>
+    `Every result of theirs shows the new name.${
+      reports === 0
+        ? ""
+        : ` ${counted(reports, "score report is", "score reports are")} withdrawn, and issued again.`
+    }`,
+  replaceNamesRule:
+    "Tick this if they are the same people. If not, give them other numbers in the file.",
   examinationsTaken: "Examinations",
   tookNone: "They have taken none.",
   detailsHeading: "Name and number",
@@ -58,6 +78,9 @@ export const ENGLISH = {
   removePhotoConsequences:
     "It is erased at once. Those who admit them see none until another is stored.",
   photoRemoved: "The photo is removed.",
+  copy: "Download everything about them",
+  copyPurpose:
+    "For a candidate who asks for their data. The results of an examination are in it once they are released.",
   erase: "Erase everything about them",
   eraseTitle: (name: string, reference: string) =>
     `Erase ${name}, ${reference}?`,
@@ -68,7 +91,6 @@ export const ENGLISH = {
   noGroups: "There is no group yet.",
   newGroup: "New group",
   groupName: "Name",
-  groupRules: { "/name": "Enter a name of 1 to 200 characters." },
   createGroup: "Create the group",
   renameGroup: "Name of the group",
   renameGroupDescription:

@@ -4,18 +4,21 @@
 
 use std::collections::BTreeMap;
 
+use proptest::prelude::*;
+use provatia_qti::content::FlowStatic;
 use provatia_qti::{
-    AssessmentItem, AssessmentTest, Identifier, OutcomeRule, Single, VariableValue,
+    AssessmentItem, AssessmentSection, AssessmentTest, Identifier, OutcomeRule, Single,
+    VariableValue,
 };
 use provatia_qti_runtime::{
-    ExternalScore, ItemInput, ItemInputError, ItemKey, ItemState, Move, Restored, TestContent,
-    TestContentError, TestInputError, TestSession,
+    ExternalScore, ItemInput, ItemInputError, ItemKey, ItemState, ItemSupportError, Move, Restored,
+    TestContent, TestContentError, TestInputError, TestSession, TestSupportError,
 };
 use serde_json::json;
 
 use crate::support::{
-    adaptive_section, at, choice, constant, individual, item_ref, key, points, rule, section,
-    test_part, test_with,
+    adaptive_section, at, choice, constant, held, individual, item_ref, key, plan, points, rule,
+    section, test_part, test_with,
 };
 
 /// A test of three items: in section `S1`, `I1` and `I2`, the choice items
@@ -63,7 +66,7 @@ fn content_of(test: AssessmentTest) -> Result<TestContent, TestContentError> {
             .clone()
     };
     let fixed = AssessmentItem::read(
-        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="fixed" title="Fixed" time-dependent="false">
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="fixed" title="Fixed" time-dependent="true">
              <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
                <qti-default-value><qti-value>2</qti-value></qti-default-value>
              </qti-outcome-declaration>
@@ -108,6 +111,33 @@ fn outcomes(outcomes: &str, rules: &str) -> BTreeMap<Identifier, VariableValue> 
         .outcomes()
         .map(|(identifier, value)| (identifier.clone(), value.clone()))
         .collect()
+}
+
+/// `I3` is time-dependent, and `I1` is not.
+#[test]
+fn outcome_processing_reads_the_duration_of_a_time_dependent_item_alone() {
+    let declared = r#"<qti-outcome-declaration identifier="SPENT" cardinality="single" base-type="duration"/>"#;
+    let spent_on = |item: &str| {
+        let duration = format!(r#"<qti-variable identifier="{item}.duration"/>"#);
+        content(declared, "", &set("SPENT", &duration))
+    };
+    assert!(matches!(
+        spent_on("I1"),
+        Err(TestContentError::Unsupported(
+            TestSupportError::OutcomeProcessing(ItemSupportError::Duration)
+        ))
+    ));
+    let content = spent_on("I3").expect("the runtime runs the test");
+    let mut session = TestSession::new(&content, at(0), 3);
+    session
+        .navigate(&content, at(1_000), Move::To(key("I3")))
+        .expect("I3 is available");
+    session.begin(&content, at(1_000)).expect("I3 begins");
+    session.end_test(&content, at(3_000)).expect("it ends");
+    assert_eq!(
+        session.outcome(&Identifier::from_static("SPENT")),
+        Some(&VariableValue::Single(Single::Duration(2.0)))
+    );
 }
 
 /// Whether the outcome processing of the test of [`content`] whose outcome
@@ -285,6 +315,69 @@ fn an_item_attempted_without_a_response_is_presented_and_not_responded_to() {
     assert_eq!(counted, [1, 0, 1].map(|count| Some(integer(count))));
 }
 
+#[test]
+fn an_item_of_an_included_and_an_excluded_category_is_left_out() {
+    let counted = r#"<qti-number-selected include-category="maths" exclude-category="trial"/>"#;
+    let document = test(&integers(&["COUNTED"]), "", &set("COUNTED", counted))
+        .to_xml()
+        .replace(r#""item-1.xml""#, r#""item-1.xml" category="maths""#)
+        .replace(r#""item-2.xml""#, r#""item-2.xml" category="maths trial""#);
+    let test = AssessmentTest::read(&document).expect("the test reads");
+    let content = content_of(test).expect("the runtime runs the test");
+    let mut session = TestSession::new(&content, at(0), 3);
+    session.end_test(&content, at(0)).expect("the test ends");
+    let counted = session.outcome(&Identifier::from_static("COUNTED"));
+    assert_eq!(counted, Some(&integer(1)));
+}
+
+/// An item that scores 2 where it is given no response, and declares no
+/// correct response: never reached, its 2 points are in the total, and
+/// answered, it is not counted as wrong.
+#[test]
+fn an_item_never_reached_is_scored_and_one_without_a_correct_response_never_wrong() {
+    let item = AssessmentItem::read(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="blank" title="Blank" time-dependent="false">
+             <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+             <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+             <qti-item-body>
+               <qti-choice-interaction response-identifier="RESPONSE"><qti-simple-choice identifier="A">A</qti-simple-choice></qti-choice-interaction>
+             </qti-item-body>
+             <qti-response-processing><qti-response-condition><qti-response-if>
+               <qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null>
+               <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">2</qti-base-value></qti-set-outcome-value>
+             </qti-response-if></qti-response-condition></qti-response-processing>
+           </qti-assessment-item>"#,
+    )
+    .expect("the item reads");
+    let parts = ["1", "2"].map(|number| {
+        let held = section(&format!("S{number}"), &item_ref(&format!("I{number}"), ""));
+        test_part(&format!("P{number}"), ["linear", "individual"], &held)
+    });
+    let test = AssessmentTest::read(&format!(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="Blanks">
+             <qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>{}{}
+             <qti-outcome-processing>{}{}</qti-outcome-processing>
+           </qti-assessment-test>"#,
+        integers(&["WRONG"]),
+        parts.concat(),
+        set("TOTAL", r#"<qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum>"#),
+        set("WRONG", "<qti-number-incorrect/>"),
+    ))
+    .expect("the test reads");
+    let items = ["I1", "I2"].map(|name| (Identifier::from_static(name), item.clone()));
+    let content =
+        TestContent::new(test, &BTreeMap::new(), items.into()).expect("the runtime runs the test");
+    let mut session = TestSession::new(&content, at(0), 1);
+    session.begin(&content, at(0)).expect("I1 begins");
+    session
+        .respond(&content, at(0), &key("I1"), choice("A"))
+        .expect("I1 takes a response");
+    session.end_test(&content, at(0)).expect("the test ends");
+    let outcome = |name| session.outcome(&Identifier::from_static(name)).cloned();
+    assert_eq!(outcome("TOTAL"), Some(float(2.0)));
+    assert_eq!(outcome("WRONG"), Some(integer(0)));
+}
+
 /// `I3` gives its integer `POINTS` under the name of the floats the other
 /// items score.
 #[test]
@@ -349,24 +442,59 @@ fn qti_default_reads_the_default_of_each_outcome_and_context_variable_of_the_tes
     }
 }
 
+/// qti/test-processing#Number drawn before a score
+/// qti/test-processing#Number drawn before a pre-condition that draws
 #[test]
-fn each_run_that_draws_continues_where_the_last_stopped() {
-    let drawn = r#"<qti-random-integer min="1" max="1000000"/>"#;
-    let content =
-        content(&integers(&["N"]), "", &set("N", drawn)).expect("the runtime runs the test");
+fn each_run_of_outcome_processing_draws_the_same_numbers() {
+    let draw = r#"<qti-random-integer min="1" max="1000000"/>"#;
+    let drawing = format!("<qti-gte>{draw}{}</qti-gte>", constant("integer", "0"));
+    let drawing = rule("qti-pre-condition", "", &drawing);
+    let declared = integers(&["N"]) + EXTERNALLY_SCORED;
+    let document = test(&declared, "", &set("N", draw))
+        .to_xml()
+        .replace("nonlinear", "linear")
+        .replace(
+            r#"<qti-assessment-item-ref identifier="I2" href="item-2.xml"/>"#,
+            &item_ref("I2", &drawing),
+        );
+    let test = AssessmentTest::read(&document).expect("the test reads");
+    let content = content_of(test).expect("the runtime runs the test");
+    let drawn = |session: &TestSession| session.outcome(&Identifier::from_static("N")).cloned();
+    let random = |session: &TestSession| session.save_test()["state"]["random"].clone();
     let mut session = TestSession::new(&content, at(0), 3);
-    let [first, second] = ["I1", "I2"].map(|reference| {
-        let item = key(reference);
-        session
-            .navigate(&content, at(0), Move::To(item.clone()))
-            .expect("the item is available");
-        session.begin(&content, at(0)).expect("the item begins");
-        session
-            .submit(&content, at(0), &item)
-            .expect("the item may be skipped");
-        session.outcome(&Identifier::from_static("N")).cloned()
-    });
-    assert_ne!(first, second);
+    let (created, i1) = (random(&session), key("I1"));
+    session.begin(&content, at(0)).expect("I1 begins");
+    session
+        .submit(&content, at(0), &i1)
+        .expect("I1 may be skipped");
+    let first = drawn(&session);
+    assert_ne!(first, Some(VariableValue::Null));
+    assert_eq!(random(&session), created, "conditions draw undisturbed");
+    session
+        .navigate(&content, at(0), Move::Next)
+        .expect("I2 follows");
+    assert_ne!(random(&session), created, "the pre-condition draws");
+    session.begin(&content, at(0)).expect("I2 begins");
+    session
+        .submit(&content, at(0), &key("I2"))
+        .expect("I2 may be skipped");
+    assert_eq!(drawn(&session), first, "after the pre-condition");
+    session.end_test(&content, at(0)).expect("the test ends");
+    let mut session = TestSession::restore(&content, &session.save(), Restored::All)
+        .expect("the session restores");
+    session
+        .score_externally(
+            &content,
+            at(0),
+            [of_test(&Identifier::from_static("PU_STD"), float(1.0))],
+        )
+        .expect("the outcome is externally scored");
+    assert_eq!(drawn(&session), first, "after the score");
+    let version = content.item(&i1.reference).expect("the test has I1");
+    session
+        .reevaluate(&content, at(0), &i1, version)
+        .expect("the version that scored I1");
+    assert_eq!(drawn(&session), first, "after the re-evaluation");
 }
 
 #[test]
@@ -510,9 +638,9 @@ fn an_item_variable_is_named_through_the_longest_reference_that_begins_it() {
     assert!(content.item(&Identifier::from_static("A.B")).is_some());
 }
 
-/// Test feedback with access `during`, a pre-condition, a branch rule, a
-/// template default, and a CAT engine read the outcomes before the test
-/// ends.
+/// Test feedback with access `during`, a rubric block that prints one, a
+/// pre-condition, a branch rule, a template default, and a CAT engine read
+/// the outcomes before the test ends.
 #[test]
 fn outcome_processing_whose_outcomes_are_read_before_the_end_does_not_wait() {
     let feedback = |access: &str| {
@@ -552,6 +680,22 @@ fn outcome_processing_whose_outcomes_are_read_before_the_end_does_not_wait() {
         let content = points(&[test_part("P1", ["linear", "individual"], &held)]);
         assert_eq!(content.outcomes_wait(), waits, "read by {read_by}");
     }
+    let printing = r#"<qti-rubric-block view="candidate"><qti-content-body>Points: </qti-content-body><qti-printed-variable identifier="TOTAL"/></qti-rubric-block>"#;
+    for [of_test, of_part, of_section] in
+        [[printing, "", ""], ["", printing, ""], ["", "", printing]]
+    {
+        let held = section("S", &(of_section.to_owned() + &item_ref("I1", "")));
+        let part = test_part(
+            "P1",
+            ["linear", "individual"],
+            &(of_part.to_owned() + &held),
+        );
+        let content = points(&[of_test.to_owned(), part]);
+        assert!(
+            !content.outcomes_wait(),
+            "{of_test}, {of_part}, {of_section}"
+        );
+    }
 }
 
 /// The work of a run is bounded by the items a session presents, which a
@@ -574,102 +718,14 @@ fn outcome_processing_over_a_selection_with_replacement_waits_while_its_work_is_
     assert!(!selecting("5000000"));
 }
 
-/// The test `outcome-processing/total-score` whose outcome processing sets
-/// `SCORE` to the number of correct items, and whose part allows as many
-/// attempts at an item as the candidate makes.
-fn counting_correct() -> TestContent {
-    test_with("outcome-processing/total-score", |test| {
-        let rules = test.find("<qti-outcome-processing>").expect("it has rules");
-        format!(
-            "{}<qti-outcome-processing>{}</qti-outcome-processing></qti-assessment-test>",
-            &test[..rules],
-            set(
-                "SCORE",
-                "<qti-integer-to-float><qti-number-correct/></qti-integer-to-float>"
-            )
-        )
-        .replacen(
-            r#"submission-mode="individual">"#,
-            r#"submission-mode="individual"><qti-item-session-control max-attempts="0"/>"#,
-            1,
-        )
-    })
-}
-
-/// qti/test-processing#Correct answer not submitted
-///
-/// The test of interpretation INT-095 of the conformance suite.
-#[test]
-fn outcome_processing_reads_no_response_before_it_is_submitted() {
-    let content = counting_correct();
-    let mut session = TestSession::new(&content, at(0), 1);
-    session
-        .begin(&content, at(0))
-        .expect("the first item begins");
-    let [i1, i2] = ["I1", "I2"].map(key);
-    session
-        .respond(&content, at(1), &i1, choice("B"))
-        .expect("the first is answered");
-    session
-        .navigate(&content, at(2), Move::To(i2.clone()))
-        .expect("a nonlinear part");
-    session.begin(&content, at(2)).expect("the item begins");
-    session
-        .respond(&content, at(3), &i2, choice("B"))
-        .expect("the second is answered");
-    session.submit(&content, at(4), &i2).expect("submitted");
-    let score = Identifier::from_static("SCORE");
-    assert_eq!(session.outcome(&score), Some(&float(1.0)));
-    session.submit(&content, at(5), &i1).expect("submitted");
-    assert_eq!(session.outcome(&score), Some(&float(2.0)));
-}
-
-/// qti/test-processing#Answer changed after it was submitted
-///
-/// The test of interpretation INT-095 of the conformance suite.
-#[test]
-fn outcome_processing_reads_the_last_submission_of_a_response_changed_since() {
-    let content = counting_correct();
-    let mut session = TestSession::new(&content, at(0), 1);
-    session
-        .begin(&content, at(0))
-        .expect("the first item begins");
-    let [i1, i2] = ["I1", "I2"].map(key);
-    session
-        .respond(&content, at(1), &i1, choice("B"))
-        .expect("the first is answered");
-    session.submit(&content, at(2), &i1).expect("submitted");
-    let score = Identifier::from_static("SCORE");
-    assert_eq!(session.outcome(&score), Some(&float(1.0)));
-    session
-        .respond(&content, at(3), &i1, choice("A"))
-        .expect("a further attempt changes the answer");
-    session
-        .navigate(&content, at(4), Move::To(i2.clone()))
-        .expect("a nonlinear part");
-    session.begin(&content, at(4)).expect("the item begins");
-    session
-        .respond(&content, at(5), &i2, choice("B"))
-        .expect("the second is answered");
-    session.submit(&content, at(6), &i2).expect("submitted");
-    assert_eq!(
-        session.outcome(&score),
-        Some(&float(2.0)),
-        "the first counts as it was submitted"
-    );
-    let saved = session.save();
-    let mut session =
-        TestSession::restore(&content, &saved, Restored::All).expect("the session restores");
-    session.submit(&content, at(7), &i1).expect("submitted");
-    assert_eq!(session.outcome(&score), Some(&float(1.0)));
-}
-
 /// qti/test-processing#Last instance of two
+/// qti/test-processing#Instance never presented
 #[test]
 fn a_variable_of_an_item_selected_twice_is_that_of_the_last_submitted_together() {
-    for (mode, unnumbered) in [
-        ("simultaneous", float(1.0)),
-        ("individual", VariableValue::Null),
+    for (mode, select, unnumbered) in [
+        ("simultaneous", 2, float(1.0)),
+        ("simultaneous", 3, float(1.0)),
+        ("individual", 2, VariableValue::Null),
     ] {
         let content = test_with("outcome-processing/total-score", |test| {
             let start = test.find("<qti-test-part").expect("it has a part");
@@ -692,8 +748,8 @@ fn a_variable_of_an_item_selected_twice_is_that_of_the_last_submitted_together()
             format!(
                 r#"{}{}<qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="{mode}">
                      <qti-assessment-section identifier="S1" title="S1" visible="true">
-                       <qti-selection select="2" with-replacement="true"/>
-                       <qti-assessment-item-ref identifier="I1" href="item-1.xml"/>
+                       <qti-selection select="{select}" with-replacement="true"/>
+                       <qti-assessment-item-ref identifier="I1" href="item.xml"/>
                      </qti-assessment-section>
                    </qti-test-part>
                    <qti-outcome-processing>{}</qti-outcome-processing></qti-assessment-test>"#,
@@ -716,9 +772,9 @@ fn a_variable_of_an_item_selected_twice_is_that_of_the_last_submitted_together()
             .expect("the second is answered");
         session.end_test(&content, at(3)).expect("the test ends");
         let outcome = |identifier| session.outcome(&Identifier::from_static(identifier));
-        assert_eq!(outcome("LAST"), Some(&unnumbered), "{mode}");
-        assert_eq!(outcome("FIRST"), Some(&float(0.0)), "{mode}");
-        assert_eq!(outcome("SECOND"), Some(&float(1.0)), "{mode}");
+        assert_eq!(outcome("LAST"), Some(&unnumbered), "{mode} {select}");
+        assert_eq!(outcome("FIRST"), Some(&float(0.0)), "{mode} {select}");
+        assert_eq!(outcome("SECOND"), Some(&float(1.0)), "{mode} {select}");
     }
 }
 
@@ -843,30 +899,98 @@ fn a_test_outcome_takes_an_external_score_of_its_type_once_the_test_has_ended() 
     assert_eq!(session.awaiting_external_test_scores(&content).len(), 1);
 }
 
-/// The draws of an outcome processing go on from those of the one before,
-/// so two scores that ran it twice would leave another random state than
-/// one score does.
-///
 /// qti/test-processing#Scores supplied together
 #[test]
-fn scores_supplied_together_run_outcome_processing_once() {
-    let rules = set("TOTAL", r#"<qti-random-float min="0" max="1"/>"#);
-    let (content, session) = ended_with_external_scores(&rules);
+fn of_scores_supplied_together_all_are_taken_or_none() {
+    let (content, mut session) = ended_with_external_scores("");
+    let before = session.clone();
     let [pu, pk] = ["PU_STD", "PK_STD"].map(Identifier::from_static);
-    let after = |scores: Vec<ExternalScore>| {
-        let mut session = session.clone();
-        session
-            .score_externally(&content, at(2_000), scores)
-            .expect("the outcomes are externally scored");
-        session.save_test()["state"]["random"].clone()
+    let scores = [of_test(&pu, float(541.29)), of_test(&pk, integer(612))];
+    assert_eq!(
+        session.score_externally(&content, at(2_000), scores),
+        Err(TestInputError::WrongType(pk))
+    );
+    assert_eq!(session, before);
+}
+
+/// qti/test-processing#Corrected table over an item that draws
+#[test]
+fn an_ended_test_is_evaluated_again_with_a_corrected_table_and_its_items_stay() {
+    let drawing = AssessmentItem::read(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="drawing" title="Drawing" time-dependent="false">
+             <qti-outcome-declaration identifier="DRAWN" cardinality="single" base-type="integer"/>
+             <qti-response-processing>
+               <qti-set-outcome-value identifier="DRAWN"><qti-random-integer max="1000000"/></qti-set-outcome-value>
+             </qti-response-processing>
+           </qti-assessment-item>"#,
+    )
+    .expect("the item reads");
+    let scored = |table: &str, further: &str| {
+        let declared = format!(
+            r#"<qti-outcome-declaration identifier="SCALED" cardinality="single" base-type="integer">
+                 <qti-interpolation-table>{table}</qti-interpolation-table>
+               </qti-outcome-declaration>{further}"#
+        );
+        let rules = r#"<qti-lookup-outcome-value identifier="SCALED"><qti-number-presented/></qti-lookup-outcome-value>"#;
+        let test = AssessmentTest::read(&format!(
+            r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="Table">
+                 {declared}
+                 <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
+                   <qti-assessment-section identifier="S1" title="One" visible="true">
+                     <qti-assessment-item-ref identifier="I1" href="drawing.xml"/>
+                   </qti-assessment-section>
+                 </qti-test-part>
+                 <qti-outcome-processing>{rules}</qti-outcome-processing>
+               </qti-assessment-test>"#
+        ))
+        .expect("the test reads");
+        let items = BTreeMap::from([(Identifier::from_static("I1"), drawing.clone())]);
+        TestContent::new(test, &BTreeMap::new(), items).expect("the test is supported")
     };
-    let one = after(vec![of_test(&pu, float(541.29))]);
-    let both = after(vec![
-        of_test(&pu, float(541.29)),
-        of_test(&pk, float(612.40)),
-    ]);
-    assert_ne!(one, session.save_test()["state"]["random"], "a run draws");
-    assert_eq!(both, one);
+    let delivered = scored(
+        r#"<qti-interpolation-table-entry source-value="1" target-value="50"/>"#,
+        "",
+    );
+    let corrected = scored(
+        r#"<qti-interpolation-table-entry source-value="1" target-value="57"/>"#,
+        r#"<qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="string">
+             <qti-default-value><qti-value>B1</qti-value></qti-default-value>
+           </qti-outcome-declaration>"#,
+    );
+    let mut session = TestSession::new(&delivered, at(0), 7);
+    session.begin(&delivered, at(0)).expect("I1 begins");
+    session
+        .end_test(&delivered, at(1_000))
+        .expect("the test ends");
+    let of_test = |session: &TestSession| -> BTreeMap<Identifier, VariableValue> {
+        let outcomes = session.outcomes();
+        outcomes
+            .map(|(outcome, value)| (outcome.clone(), value.clone()))
+            .collect()
+    };
+    let item = |session: &TestSession| {
+        let item = session.item_session(&delivered, &key("I1"));
+        item.expect("the test presents I1").into_owned()
+    };
+    let drawn = item(&session);
+    assert_eq!(value(&of_test(&session), "SCALED"), integer(50));
+
+    session
+        .reevaluate_outcomes(&corrected, at(2_000))
+        .expect("the content is the session's");
+
+    assert_eq!(value(&of_test(&session), "SCALED"), integer(57));
+    assert_eq!(
+        value(&of_test(&session), "LEVEL"),
+        VariableValue::Single(Single::String("B1".to_owned())),
+        "an outcome the corrected version declares anew"
+    );
+    assert_eq!(item(&session), drawn);
+    let restored = TestSession::restore(&corrected, &session.save(), Restored::All);
+    assert_eq!(
+        restored.expect("it restores with the corrected content"),
+        session
+    );
 }
 
 /// The content of a test of a choice, `I1`, and an essay of the category
@@ -874,6 +998,12 @@ fn scores_supplied_together_run_outcome_processing_once() {
 /// essay again, `UNOPENED`, with the outcome variables `declared`, each with
 /// its base type, and the outcome rules `rules`.
 fn with_essay(declared: &[(&str, &str)], rules: &str) -> TestContent {
+    with_essay_and_feedback(declared, rules, "")
+}
+
+/// The content of a test of [`with_essay`] with the test feedback
+/// `feedback`.
+fn with_essay_and_feedback(declared: &[(&str, &str)], rules: &str, feedback: &str) -> TestContent {
     let declared = declared
         .iter()
         .map(|(outcome, base_type)| {
@@ -894,6 +1024,7 @@ fn with_essay(declared: &[(&str, &str)], rules: &str) -> TestContent {
                </qti-assessment-section>
              </qti-test-part>
              <qti-outcome-processing>{rules}</qti-outcome-processing>
+             {feedback}
            </qti-assessment-test>"#
     ))
     .expect("the test reads");
@@ -1028,6 +1159,168 @@ fn an_outcome_rests_on_the_awaited_scores_its_rules_read() {
     }
 }
 
+/// `RIGHT`, which the choice decides, prints the essay's score, and `PASSED`
+/// rests on it. A session that holds the current item alone reports the
+/// same.
+///
+/// qti/test-processing#Feedback that rests on an awaited score
+#[test]
+fn feedback_waits_for_the_score_that_shows_it_hides_it_or_is_printed_in_it() {
+    let named = |outcome: &str, value: &str| set(outcome, &constant("identifier", value));
+    let rules = [
+        set("WRITING", &read("ESSAY.CONTENT")),
+        when(&at_least("WRITING", "3"), &named("GRADE", "passed"), ""),
+        when(&at_least("I1.SCORE", "1"), &named("CHOICE", "right"), ""),
+    ]
+    .concat();
+    let declared = [
+        ("WRITING", "float"),
+        ("GRADE", "identifier"),
+        ("CHOICE", "identifier"),
+    ];
+    for access in ["during", "atEnd"] {
+        let feedback = |outcome: &str, value: &str, show_hide: &str, text: &str| {
+            format!(
+                r#"<qti-test-feedback access="{access}" outcome-identifier="{outcome}" show-hide="{show_hide}" identifier="{value}"><qti-content-body><p>{text}</p></qti-content-body></qti-test-feedback>"#
+            )
+        };
+        let printed = r#"Writing: <qti-printed-variable identifier="WRITING"/>"#;
+        let feedback = [
+            feedback("GRADE", "passed", "show", "You have passed"),
+            feedback("GRADE", "passed", "hide", "You have not passed"),
+            feedback("CHOICE", "right", "show", "Question 1 is right"),
+            feedback("CHOICE", "right", "show", printed),
+        ]
+        .concat();
+        let content = with_essay_and_feedback(&declared, &rules, &feedback);
+        let texts = |session: &TestSession| -> Vec<String> {
+            let shown = session.feedback(&content);
+            let of = |xml: String| {
+                let pieces = xml.split('<').filter_map(|piece| piece.split_once('>'));
+                pieces.map(|(_, text)| text.trim()).collect::<String>()
+            };
+            shown.iter().map(|feedback| of(feedback.to_xml())).collect()
+        };
+        let mut session = TestSession::new(&content, at(0), 3);
+        session.begin(&content, at(0)).expect("I1 begins");
+        session
+            .respond(&content, at(1_000), &key("I1"), choice("B"))
+            .expect("I1 takes a response");
+        session
+            .navigate(&content, at(2_000), Move::To(key("ESSAY")))
+            .expect("the essay is available");
+        session
+            .begin(&content, at(2_000))
+            .expect("the essay begins");
+        for item in ["I1", "ESSAY"] {
+            session
+                .submit(&content, at(3_000), &key(item))
+                .expect("it is submitted");
+        }
+        if access == "atEnd" {
+            session
+                .end_test(&content, at(3_000))
+                .expect("the candidate ends the test");
+        }
+        assert_eq!(texts(&session), ["Question 1 is right"], "{access}");
+        let at_essay = TestSession::restore(
+            &content,
+            &held(&session.save(), &[1]),
+            Restored::Held(&plan(&session, &content)),
+        )
+        .expect("the current item is held");
+        assert_eq!(texts(&at_essay), texts(&session), "{access}");
+        let score = ExternalScore {
+            key: Some(key("ESSAY")),
+            outcome: Identifier::from_static("CONTENT"),
+            value: float(4.0),
+        };
+        session
+            .score_externally(&content, at(4_000), [score])
+            .expect("the essay is externally scored");
+        let settled = ["You have passed", "Question 1 is right", "Writing: 4"];
+        assert_eq!(texts(&session), settled, "{access}");
+    }
+}
+
+/// `READING` is the score of the choice, and `WRITING` that of the essay.
+///
+/// qti/test-processing#Points so far
+/// qti/test-processing#Points of an essay still to be scored
+#[test]
+fn a_rubric_block_prints_an_outcome_as_it_is_once_it_rests_on_no_awaited_score() {
+    let content = reading_and_writing();
+    let read_in = |session: &TestSession, outcome: &str| {
+        let section = AssessmentSection::read(&format!(
+            r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="S2" title="Next" visible="true">
+                 <qti-rubric-block view="candidate">
+                   <qti-content-body>Points so far: </qti-content-body>
+                   <qti-printed-variable identifier="{outcome}"/>
+                 </qti-rubric-block>
+                 <qti-assessment-item-ref identifier="I2" href="item-2.xml"/>
+               </qti-assessment-section>"#
+        ))
+        .expect("the section reads");
+        let mut block = section.rubric_blocks[0].clone();
+        session.print_in_rubric_block(&mut block);
+        FlowStatic::write_all(&block.content_body)
+    };
+    let begun = TestSession::new(&content, at(0), 3);
+    assert_eq!(read_in(&begun, "READING"), "Points so far: 0");
+    let mut session = ended_with_essay(&content, true);
+    assert_eq!(read_in(&session, "READING"), "Points so far: 1");
+    assert_eq!(read_in(&session, "WRITING"), "Points so far: ");
+    let score = ExternalScore {
+        key: Some(key("ESSAY")),
+        outcome: Identifier::from_static("CONTENT"),
+        value: float(4.0),
+    };
+    session
+        .score_externally(&content, at(4_000), [score])
+        .expect("the essay is externally scored");
+    assert_eq!(read_in(&session, "WRITING"), "Points so far: 4");
+}
+
+/// qti/test-processing#Marks that an item adds to its score
+#[test]
+fn an_outcome_rests_on_the_awaited_scores_that_an_item_adds_to_its_own() {
+    let content = test_with("outcomes-after-end/marks-added-by-the-item", |test| test);
+    let mut session = TestSession::new(&content, at(0), 1);
+    session.begin(&content, at(0)).expect("I1 begins");
+    session
+        .end_test(&content, at(1_000))
+        .expect("the candidate ends the test");
+    assert_eq!(unsettled(&session, &content), ["SCORE"]);
+    for (outcome, resting) in [("CONTENT", &["SCORE"][..]), ("LANGUAGE", &[])] {
+        let score = ExternalScore {
+            key: Some(key("I1")),
+            outcome: Identifier::from_static(outcome),
+            value: float(1.0),
+        };
+        session
+            .score_externally(&content, at(2_000), [score])
+            .expect("a person scores the essay");
+        assert_eq!(unsettled(&session, &content), resting);
+    }
+}
+
+/// qti/test-processing#Marks of an item that may be tried again
+#[test]
+fn an_outcome_rests_on_the_awaited_scores_of_an_item_that_allows_a_further_attempt() {
+    let content = test_with("outcomes-after-end/marks-added-by-the-item", |test| {
+        test.replace(
+            "<qti-assessment-section ",
+            r#"<qti-item-session-control max-attempts="2"/><qti-assessment-section "#,
+        )
+    });
+    let mut session = TestSession::new(&content, at(0), 1);
+    session.begin(&content, at(0)).expect("I1 begins");
+    session
+        .submit(&content, at(1_000), &key("I1"))
+        .expect("the first attempt ends");
+    assert_eq!(unsettled(&session, &content), ["SCORE"]);
+}
+
 /// qti/test-processing#Essay never attempted
 #[test]
 fn an_essay_never_attempted_leaves_every_outcome_settled() {
@@ -1044,6 +1337,12 @@ fn an_outcome_rests_on_processing_that_stopped() {
     let form = ended_with_essay(&content, false).save();
     let restored =
         |form| TestSession::restore(&content, &form, Restored::All).expect("the form restores");
+    let processed_again = |form| {
+        let mut session = restored(form);
+        let scored = session.score_externally(&content, at(4_000), []);
+        scored.expect("no score is refused");
+        session
+    };
 
     let mut choice_stopped = form.clone();
     let choice = choice_stopped.items.get_mut(&0);
@@ -1051,7 +1350,7 @@ fn an_outcome_rests_on_processing_that_stopped() {
     choice.expect("the choice is saved")["state"]["stoppedProcessing"] =
         json!("responseProcessing");
     assert_eq!(
-        unsettled(&restored(choice_stopped), &content),
+        unsettled(&processed_again(choice_stopped), &content),
         ["READING", "SCORE", "PASS"]
     );
 
@@ -1164,6 +1463,22 @@ fn an_outcome_rests_on_an_awaited_score_that_decides_whether_it_is_set() {
     assert_eq!(resting(&declared, &rules), [""; 0]);
 }
 
+#[test]
+fn a_level_looked_up_from_an_awaited_score_rests_on_it() {
+    let level = r#"<qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="integer">
+        <qti-interpolation-table><qti-interpolation-table-entry source-value="500" target-value="2"/></qti-interpolation-table>
+      </qti-outcome-declaration>"#;
+    let rule = format!(
+        r#"<qti-lookup-outcome-value identifier="LEVEL">{}</qti-lookup-outcome-value>"#,
+        read("PU_STD")
+    );
+    let declared = EXTERNALLY_SCORED.to_owned() + level;
+    let content = content(&declared, "", &rule).expect("the runtime runs the test");
+    let mut session = TestSession::new(&content, at(0), 1);
+    session.end_test(&content, at(0)).expect("the test ends");
+    assert_eq!(unsettled(&session, &content), ["PU_STD", "PK_STD", "LEVEL"]);
+}
+
 /// qti/test-processing#Outcome set again from settled values
 #[test]
 fn an_outcome_rests_on_the_last_rule_that_is_sure_to_set_it() {
@@ -1175,13 +1490,170 @@ fn an_outcome_rests_on_the_last_rule_that_is_sure_to_set_it() {
     assert_eq!(resting(&[("LEVEL", "float")], &rules), [""; 0]);
 }
 
+/// The score of the essay decides whether `BONUS` is drawn, and so whether
+/// `DRAWN` is the first number drawn or the second.
+///
 /// qti/test-processing#Number drawn while a score is awaited
 #[test]
-fn an_outcome_drawn_at_random_rests_on_the_run_an_awaited_score_brings() {
-    let drawn = set("DRAWN", r#"<qti-random-float min="0" max="1"/>"#);
-    let content = with_essay(&[("DRAWN", "float")], &drawn);
-    for (opened, resting) in [(true, &["DRAWN"][..]), (false, &[])] {
-        let session = ended_with_essay(&content, opened);
-        assert_eq!(unsettled(&session, &content), resting);
+fn an_outcome_drawn_at_random_rests_on_a_score_that_decides_what_is_drawn_before_it() {
+    let draw = |outcome| set(outcome, r#"<qti-random-float min="0" max="1"/>"#);
+    let bonus = when(&at_least("ESSAY.CONTENT", "3"), &draw("BONUS"), "");
+    let declared = [("BONUS", "float"), ("DRAWN", "float")];
+    let content = with_essay(&declared, &(bonus + &draw("DRAWN")));
+    assert_eq!(
+        unsettled(&ended_with_essay(&content, false), &content),
+        [""; 0]
+    );
+    let mut session = ended_with_essay(&content, true);
+    assert_eq!(unsettled(&session, &content), ["BONUS", "DRAWN"]);
+    let drawn = |session: &TestSession| session.outcome(&Identifier::from_static("DRAWN")).cloned();
+    let awaiting = drawn(&session);
+    let score = ExternalScore {
+        key: Some(key("ESSAY")),
+        outcome: Identifier::from_static("CONTENT"),
+        value: float(4.0),
+    };
+    session
+        .score_externally(&content, at(4_000), [score])
+        .expect("the essay is externally scored");
+    assert_ne!(drawn(&session), awaiting);
+}
+
+/// A number computed from the scores of the items of [`with_essay`] and its
+/// outcomes `A`, `B`, and `C`.
+fn number() -> impl Strategy<Value = String> {
+    let constants = prop::sample::select(vec!["-1", "0", "1", "2"]);
+    let variables = prop::sample::select(vec![
+        "I1.SCORE",
+        "ESSAY.CONTENT",
+        "ESSAY.LANGUAGE",
+        "UNOPENED.CONTENT",
+        "A",
+        "B",
+        "C",
+    ]);
+    let every = prop::sample::select(vec!["SCORE", "CONTENT"]);
+    let leaf = prop_oneof![
+        2 => constants.prop_map(|value| constant("float", value)),
+        6 => variables.prop_map(read),
+        1 => every.prop_map(|variable| format!(
+            r#"<qti-sum><qti-test-variables variable-identifier="{variable}"/></qti-sum>"#
+        )),
+    ];
+    let operators = ["sum", "product", "min", "max", "subtract", "divide"];
+    leaf.prop_recursive(2, 6, 2, move |operand| {
+        let operator = prop::sample::select(operators.to_vec());
+        (operator, operand.clone(), operand).prop_map(|(operator, one, other)| {
+            format!("<qti-{operator}>{one}{other}</qti-{operator}>")
+        })
+    })
+}
+
+/// A condition on such numbers.
+fn truth() -> impl Strategy<Value = String> {
+    let compared = prop::sample::select(vec!["gte", "lt"]);
+    let leaf = prop_oneof![
+        3 => (compared, number(), number())
+            .prop_map(|(operator, one, other)| format!("<qti-{operator}>{one}{other}</qti-{operator}>")),
+        1 => number().prop_map(|number| format!("<qti-is-null>{number}</qti-is-null>")),
+    ];
+    leaf.prop_recursive(1, 3, 2, |held| {
+        let joined = prop::sample::select(vec!["and", "or"]);
+        prop_oneof![
+            held.clone()
+                .prop_map(|held| format!("<qti-not>{held}</qti-not>")),
+            (joined, held.clone(), held).prop_map(|(operator, one, other)| format!(
+                "<qti-{operator}>{one}{other}</qti-{operator}>"
+            )),
+        ]
+    })
+}
+
+/// Outcome rules that set `A`, `B`, and `C`, some of them under a condition.
+fn outcome_rules() -> impl Strategy<Value = String> {
+    let outcome = prop::sample::select(vec!["A", "B", "C"]);
+    let rule = prop_oneof![
+        12 => (outcome, number()).prop_map(|(outcome, number)| set(outcome, &number)),
+        1 => Just("<qti-exit-test/>".to_owned()),
+    ];
+    let several = |rule: BoxedStrategy<String>| {
+        prop::collection::vec(rule, 0..4).prop_map(|rules| rules.concat())
+    };
+    let rule = rule.prop_recursive(2, 12, 6, move |rule| {
+        let rules = several(rule.boxed());
+        (truth(), rules.clone(), rules)
+            .prop_map(|(test, rules, otherwise)| when(&test, &rules, &otherwise))
+    });
+    prop::collection::vec(rule, 1..5).prop_map(|rules| rules.concat())
+}
+
+proptest! {
+    #[test]
+    fn an_outcome_that_rests_on_no_awaited_score_is_the_same_whatever_the_scores(
+        rules in outcome_rules(),
+        content_score in prop::sample::select(vec![-5.0, 0.0, 0.5, 1.0, 5.0]),
+        language_score in prop::sample::select(vec![0.0, 1.0, 2.0, 5.0]),
+    ) {
+        let content = with_essay(&[("A", "float"), ("B", "float"), ("C", "float")], &rules);
+        let ended = ended_with_essay(&content, true);
+        let resting = unsettled(&ended, &content);
+        let mut scored = ended.clone();
+        let score = |outcome, value| ExternalScore {
+            key: Some(key("ESSAY")),
+            outcome: Identifier::from_static(outcome),
+            value: float(value),
+        };
+        let scores = [score("CONTENT", content_score), score("LANGUAGE", language_score)];
+        prop_assert_eq!(scored.score_externally(&content, at(4_000), scores), Ok(()));
+        for (outcome, value) in ended.outcomes() {
+            if !resting.contains(&outcome.as_str()) {
+                prop_assert_eq!(scored.outcome(outcome), Some(value), "{} is settled", outcome);
+            }
+        }
     }
+}
+
+/// qti/item-processing#Outcome processing without an end in sight
+///
+/// The test of interpretation INT-054 of the conformance suite.
+#[test]
+fn a_run_of_outcome_processing_that_spends_its_work_sets_nothing_and_keeps_an_external_score() {
+    let long = "a".repeat(2_000);
+    let repeated = format!(
+        r#"<qti-container-size><qti-repeat number-repeats="65536">
+             <qti-pattern-match pattern="(a{{1,999}})*b"><qti-base-value base-type="string">{long}</qti-base-value></qti-pattern-match>
+           </qti-repeat></qti-container-size>"#
+    );
+    let scored = r#"<qti-outcome-declaration identifier="ESSAY" cardinality="single" base-type="integer" external-scored="human"/>"#;
+    let content = content(
+        &(integers(&["TOTAL", "SCORE"]) + scored),
+        "",
+        &(set("TOTAL", &constant("integer", "1")) + &set("SCORE", &repeated)),
+    )
+    .expect("the runtime runs the test");
+    let mut session = TestSession::new(&content, at(0), 7);
+    let random = session.save_test()["state"]["random"].clone();
+    session
+        .end_test(&content, at(1_000))
+        .expect("the test ends");
+    let given = VariableValue::Single(Single::Integer(4));
+    let score = ExternalScore {
+        key: None,
+        outcome: Identifier::from_static("ESSAY"),
+        value: given.clone(),
+    };
+    session
+        .score_externally(&content, at(2_000), [score])
+        .expect("the test has ended");
+    assert!(session.outcome_processing_stopped());
+    let outcome = |name| session.outcome(&Identifier::from_static(name));
+    let default = VariableValue::Single(Single::Integer(0));
+    assert_eq!(outcome("TOTAL"), Some(&default), "the first rule's");
+    assert_eq!(outcome("ESSAY"), Some(&given));
+    assert_eq!(session.save_test()["state"]["random"], random);
+    assert_eq!(
+        TestSession::restore(&content, &session.save(), Restored::All)
+            .expect("the session restores"),
+        session
+    );
 }

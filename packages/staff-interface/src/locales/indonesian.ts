@@ -65,18 +65,23 @@ export const INDONESIAN: Strings = {
     passwordDescription: "15 sampai 128 karakter, bebas.",
     passwordLength: "Isi kata sandi dengan 15 sampai 128 karakter.",
     continue: "Lanjut",
+    signsInTo: (organization, address, roles) =>
+      `${organization}, di ${address}. Peran Anda: ${roles.join(", ")}`,
     verificationHeading: "Tambahkan aplikasi autentikator",
     verificationInstructions:
       "Pindai ini dengan aplikasi autentikator, atau ketik kuncinya di sana. Lalu isi 6 angka yang muncul.",
+    eachSignIn: "Setiap kali masuk, Anda mengetik 6 angka dari aplikasi itu.",
+    openApp: "Buka aplikasinya",
+    copyKey: "Salin kuncinya",
+    keyCopied: "Kuncinya sudah disalin.",
+    keyNotCopied:
+      "Browser tidak mengizinkan kuncinya disalin. Kuncinya ada di “Pindai dengan ponsel lain”.",
+    scanWithAnother: "Pindai dengan ponsel lain",
     qrCode: "Kode QR kunci Anda",
     key: "Kunci",
     keyShownOnce: "Kunci ini hanya ditampilkan di sini.",
     codeNotAccepted:
       "Kode ini tidak diterima. Isi kode yang tampil sekarang di aplikasi.",
-    confirm: "Selesai",
-    readyHeading: "Akun Anda siap",
-    ready: "Masuk dengan alamat email, kata sandi, dan kode.",
-    toSignIn: "Masuk",
   },
   time: {
     parts: {
@@ -110,12 +115,16 @@ export const INDONESIAN: Strings = {
     content_in_use: "Ini sedang dipakai, jadi tidak dihapus.",
     content_not_deliverable: "Tes ini tidak bisa ditampilkan kepada peserta:",
     email_address_in_use: "Alamat email ini milik orang lain.",
+    entry_exists: "Peserta ini sudah ada di ujian itu. Pilih ujian lain.",
+    entry_moved: "Peserta ini sudah dipindahkan ke ujian lain.",
     entry_not_waiting: "Mereka tidak menunggu lagi.",
     entry_waiting: "Mereka sedang menunggu diterima.",
     examination_changed:
       "Ujian ini berubah pada saat yang sama. Lihat lagi, lalu ulangi.",
     examination_closed: "Ujian sudah ditutup, jadi ini tidak bisa dilakukan.",
     examination_not_closed: "Ujian masih dibuka. Tutup dulu.",
+    room_not_finished:
+      "Masih ada peserta di ruang ini yang bisa mulai atau belum selesai. Berita acaranya ada setelah semuanya selesai.",
     examination_not_published:
       "Ujian belum diterbitkan, jadi ini tidak bisa dilakukan.",
     examination_published:
@@ -179,7 +188,7 @@ export const INDONESIAN: Strings = {
     too_many_entries:
       "Satu ujian menampung paling banyak 999.999 peserta. Buat ujian lain untuk sisanya.",
     too_many_rows:
-      "Berkas ini berisi lebih dari 10.000 peserta. Bagi dulu, lalu impor satu per satu.",
+      "Daftar ini lebih dari 10.000 baris. Bagi dulu, lalu masukkan tiap bagiannya.",
     unauthenticated: "Anda sudah keluar, jadi ini belum dilakukan. Ulangi.",
   },
   actors: {
@@ -265,7 +274,7 @@ export const INDONESIAN: Strings = {
     forward: "Maju 10 detik",
     place: (reached, length) => `${reached} dari ${length}`,
     unplayable:
-      "Browser ini tidak dapat memutar rekaman ini. Simpan, lalu putar di browser lain.",
+      "Browser ini tidak dapat memutar rekaman ini. Putar di browser lain.",
   },
   context: {
     environment: "Pengenal tempat",
@@ -289,7 +298,6 @@ export const INDONESIAN: Strings = {
       "Isi tiap variabel satu kali, dengan nama yang dinyatakan di kontennya dan isian yang diterimanya.",
     variablesRule:
       "Kurangi atau pendekkan isiannya: seluruhnya terlalu panjang.",
-    others: (names) => `Ini diubah lewat API: ${names}.`,
     addVariable: "Tambah variabel",
     removeVariable: (name) => `Hapus: variabel ${name}`,
     remove: "Hapus",
@@ -346,6 +354,14 @@ export const INDONESIAN: Strings = {
     fault: "Yang salah",
     place: (line, column) =>
       `di baris ${String(line)}, kolom ${String(column)}`,
+  },
+  unequalPapers: {
+    worth: (least, most) =>
+      `Nilai penuh tiap peserta berbeda, dari ${shown(least)} sampai ${shown(most)} poin.`,
+    drawn: (section, select, items) =>
+      `Bagian ${section} mengundi ${shown(select)} dari ${shown(items)} soal, dan poinnya tidak sama.`,
+    evened: "Dengan skor dari 100, nilai penuh semua orang sama.",
+    even: "Hitung skor dari 100",
   },
   order: {
     moveUp: (name) => `Naikkan ${name}`,

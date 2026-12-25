@@ -1,5 +1,5 @@
 //! The pass mark of an assembled test: who reaches it, what the candidate
-//! reads, and a rescoring that changes it.
+//! reads, and a rescoring that changes it or the score it is held against.
 
 use std::time::Duration;
 
@@ -122,7 +122,7 @@ pub(crate) async fn take(
 }
 
 /// The number or the truth value that the result of `attempt` holds for each
-/// of `outcomes`, as `administrator` reads it.
+/// of `outcomes`, as `administrator` reads it, NULL for one without a value.
 pub(crate) async fn values(
     instance: &Instance,
     administrator: &str,
@@ -140,8 +140,9 @@ pub(crate) async fn values(
                 .iter()
                 .find(|outcome| outcome["identifier"] == *identifier)
                 .expect("the outcome");
-            let base = outcome["value"]["base"].as_object().expect("a value");
-            base.values().next().expect("a value").clone()
+            let base = outcome["value"]["base"].as_object();
+            let value = base.and_then(|base| base.values().next());
+            value.cloned().unwrap_or_default()
         })
         .collect()
 }
@@ -266,6 +267,66 @@ async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
         read_values(&attempts[1].0).await,
         [json!(16.0), json!(13.0), json!(29.0), json!(true)]
     );
+}
+
+/// The least score of 25 was meant to be 28: the candidate of 25 points
+/// passes until the test is stored with it and the examination is rescored.
+#[tokio::test]
+async fn a_corrected_least_score_decides_anew_who_has_passed() {
+    let (instance, session, credential) = signed_in(&[Role::Administrator]).await;
+    let items = imported_items(&instance, &session, &package("A")).await;
+    let test = assembled(&instance, &session, &tryout(&items)).await;
+    let examination = examination_of(&instance, &session, (&test, 1), &open_window()).await;
+    let answer = publish(&instance, &session, &examination).await;
+    let published =
+        Published::conducted((instance, session, credential), examination, &answer).await;
+    let (instance, session) = (&published.instance, &published.session);
+    let entry_token = published.enter(published.entry()).await;
+    let admitted = published.admit(published.entry()).await;
+    assert_eq!(admitted.status(), StatusCode::OK);
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    take(&token, &attempt, &["A", "B", "A", "A"], Some(1)).await;
+    published.completed(1).await;
+    let read = async || values(instance, session, &attempt, &["SCORE", "PASS"]).await;
+    assert_eq!(read().await, [json!(25.0), json!(true)]);
+
+    let id = test["id"].as_str().expect("an identifier");
+    let mut revised = test["assembly"].clone();
+    revised["pass_score"] = json!(28);
+    instance
+        .post(&format!("/v1/tests/{id}/versions"), session, &revised)
+        .await
+        .json_with(StatusCode::CREATED);
+    let path = format!("/v1/examinations/{}", published.examination);
+    let listed = instance
+        .read(&format!("{path}/corrected-content"), session)
+        .await;
+    let [corrected] = &listed["data"].as_array().expect("a page")[..] else {
+        panic!("the test alone was corrected: {listed}");
+    };
+    for (member, value) in [
+        ("id", &test["id"]),
+        ("version", &json!(2)),
+        ("corrected_by", &json!("Rina Halim")),
+        ("scoring", &json!(["pass_mark"])),
+        ("differences", &json!([])),
+    ] {
+        assert_eq!(&corrected[member], value, "{member}");
+    }
+
+    instance
+        .post(
+            &format!("{path}/rescoring"),
+            session,
+            &json!({ "test_version": 2 }),
+        )
+        .await
+        .json_with(StatusCode::ACCEPTED);
+
+    within(Duration::from_secs(30), async || {
+        read().await == [json!(25.0), json!(false)]
+    })
+    .await;
 }
 
 /// platform/test-assembly#Least score above the maximum

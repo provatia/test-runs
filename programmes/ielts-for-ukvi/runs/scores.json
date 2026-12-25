@@ -79,31 +79,9 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:03+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "LISTENING2-01"
-        }
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:04+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-03-13T09:00:05+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "LISTENING2": "A........."
       }
     },
     {
@@ -215,22 +193,9 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:16+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-03-13T09:00:17+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "READING_ACADEMIC": "A......................................."
       }
     },
     {
@@ -394,31 +359,9 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:30+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING_ACADEMIC-24"
-        }
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:31+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-03-13T09:00:32+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "D"
-            }
-          }
-        }
+      "answers": {
+        "READING_ACADEMIC": ".......................D................"
       }
     },
     {

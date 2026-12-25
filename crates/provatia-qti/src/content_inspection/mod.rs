@@ -9,6 +9,7 @@ mod describe;
 mod feature;
 mod inventory;
 mod misfit_rules;
+mod unmatched_keys;
 mod vendor_extensions;
 mod view;
 
@@ -21,6 +22,7 @@ pub use describe::{
 };
 pub use feature::Feature;
 pub use misfit_rules::MisfitRule;
+pub use unmatched_keys::UnmatchedKey;
 pub use vendor_extensions::{VendorExtension, VendorExtensionKind};
 
 use crate::content::walk_fields;

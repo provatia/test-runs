@@ -23,21 +23,22 @@ CREATE TABLE bulk_jobs (
     -- of identifier, after which it finds the next, so that it passes no
     -- index entry of the attempts it deleted; NULL before the first. A
     -- delivery keeps the last attempt its rescoring visited.
-    removed       uuid,
+    last_removed  uuid,
     -- When the job last joined the queue, which claims follow in order.
     queued_at     timestamptz NOT NULL,
     -- Until when the worker that claimed the job holds it; another worker
     -- claims it after, as when the first stopped.
     claimed_until timestamptz,
     -- How many times in a row its processing has failed: the kernel holds
-    -- the row back, through `claimed_until`, for 1 second after the first
-    -- failure and twice the previous wait after each further one, up to 16
-    -- seconds.
+    -- the row back, through `claimed_until`, for longer each time.
     processing_failures integer NOT NULL DEFAULT 0 CHECK (processing_failures >= 0),
     PRIMARY KEY (tenant_id, job_id)
 );
 
-CREATE INDEX bulk_jobs_queued ON bulk_jobs (queued_at);
+-- A claim takes the job it may claim longest, of those that failed or of
+-- those that did not.
+CREATE INDEX bulk_jobs_claims
+    ON bulk_jobs ((processing_failures > 0), greatest(queued_at, claimed_until));
 
 ALTER TABLE bulk_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bulk_jobs FORCE ROW LEVEL SECURITY;

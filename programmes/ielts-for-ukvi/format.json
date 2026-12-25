@@ -50,24 +50,19 @@
         "quote": "the Secure English Language Test (SELT) for UK Visas & Immigration purposes will only be available in the fully digital format."
       }
     ],
-    "demands": [],
     "note": "A candidate takes the Academic or the General Training form; the reference simulation holds both Reading and both Writing papers, each taken by a candidate who chose its form. IELTS for UKVI Life Skills is another test, of speaking and listening alone, and stays out of the sheet."
   },
   "total": {
-    "rule": "sum",
+    "rule": "mean",
     "of": [
-      "LISTENING",
-      "READING_ACADEMIC",
-      "READING_GENERAL",
-      "WRITING_ACADEMIC",
-      "WRITING_GENERAL"
+      ["LISTENING", "READING_ACADEMIC", "WRITING_ACADEMIC"],
+      ["LISTENING", "READING_GENERAL", "WRITING_GENERAL"]
     ],
-    "divide": 3,
     "roundTo": 0.5,
     "maximum": 9,
     "cites": { "$ref": "../ielts-academic/format.json#/total/cites" },
     "demands": ["overall-from-part-scores"],
-    "note": "The partners average four bands; the reference simulation, which leaves out Speaking, sums the bands of the papers it holds, each of the form not taken being 0, and divides by the three a candidate takes, rounding by the same rule."
+    "note": "The partners average four bands; the reference simulation, which leaves out Speaking, averages the three of the form a candidate takes by the same rule, and gives none to a candidate who was not given the papers of exactly one form."
   },
   "reported": [
     { "$ref": "../ielts-academic/format.json#/reported/0" },
@@ -95,8 +90,7 @@
           "label": "Writing, perkiraan simulasi (simulation estimate)"
         }
       ],
-      "cites": { "$ref": "../ielts-academic/format.json#/reported/1/cites" },
-      "demands": []
+      "cites": { "$ref": "../ielts-academic/format.json#/reported/1/cites" }
     },
     { "$ref": "../ielts-academic/format.json#/reported/2" }
   ],

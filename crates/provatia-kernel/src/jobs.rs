@@ -7,11 +7,13 @@ use uuid::Uuid;
 
 use crate::database::{Database, Transaction, tenant_transaction};
 use crate::id::{AttemptId, TenantId};
-use crate::queue::Lease;
+use crate::queue::{Lease, QueueTable};
 
-/// Extends a job's lease, as [`Lease::extend`] states.
-pub(crate) const EXTEND: &str = "UPDATE bulk_jobs SET claimed_until = now() + $3
-                      WHERE job_id = $1 AND claimed_until = $2 RETURNING claimed_until";
+/// The queue of the jobs.
+pub(crate) const QUEUE: QueueTable = QueueTable {
+    name: "bulk_jobs",
+    id: "job_id",
+};
 
 /// What a bulk job does.
 #[derive(Debug)]
@@ -89,62 +91,42 @@ pub(crate) async fn load(
 }
 
 /// The last attempt the job `job` removed, if it removed one.
-pub(crate) async fn load_removed(
+pub(crate) async fn load_last_removed(
     transaction: &mut Transaction,
     job: Uuid,
 ) -> Result<Option<AttemptId>, sqlx::Error> {
-    let removed: Option<Option<Uuid>> =
-        sqlx::query_scalar("SELECT removed FROM bulk_jobs WHERE job_id = $1")
+    let attempt: Option<Option<Uuid>> =
+        sqlx::query_scalar("SELECT last_removed FROM bulk_jobs WHERE job_id = $1")
             .bind(job)
             .fetch_optional(&mut **transaction)
             .await?;
-    Ok(removed.flatten().map(AttemptId::from))
+    Ok(attempt.flatten().map(AttemptId::from))
 }
 
-/// Records `removed` as the last attempt the job `job` removed, unless
+/// Records `attempt` as the last attempt the job `job` removed, unless
 /// another worker, once this one's lease ended, removed a later one.
-pub(crate) async fn update_removed(
+pub(crate) async fn update_last_removed(
     transaction: &mut Transaction,
     job: Uuid,
-    removed: AttemptId,
+    attempt: AttemptId,
 ) -> Result<(), sqlx::Error> {
     // greatest() ignores NULL (PostgreSQL, "Conditional Expressions").
-    sqlx::query("UPDATE bulk_jobs SET removed = greatest(removed, $2) WHERE job_id = $1")
+    sqlx::query("UPDATE bulk_jobs SET last_removed = greatest(last_removed, $2) WHERE job_id = $1")
         .bind(job)
-        .bind(removed.uuid())
+        .bind(attempt.uuid())
         .execute(&mut **transaction)
         .await?;
     Ok(())
 }
 
-/// Deletes the job `lease` holds, unless another claim holds it since the
-/// lease ended; returns whether it did.
-pub(crate) async fn delete(
-    transaction: &mut Transaction,
-    lease: &Lease,
-) -> Result<bool, sqlx::Error> {
-    let deleted = sqlx::query("DELETE FROM bulk_jobs WHERE job_id = $1 AND claimed_until = $2")
-        .bind(lease.row)
-        .bind(lease.held())
-        .execute(&mut **transaction)
-        .await?
-        .rows_affected();
-    Ok(deleted > 0)
-}
-
-/// Releases the job `lease` holds, queued again behind the jobs queued
-/// since and with no failure counted, unless another claim holds it since
-/// the lease ended.
-pub(crate) async fn release(database: &Database, lease: &Lease) -> Result<(), sqlx::Error> {
+/// Queues the job `lease` holds again behind the jobs queued since, with no
+/// failure counted, unless another claim holds it since the lease ended.
+pub(crate) async fn requeue(database: &Database, lease: &Lease) -> Result<(), sqlx::Error> {
     let mut transaction = tenant_transaction(database, lease.tenant).await?;
-    sqlx::query(
-        "UPDATE bulk_jobs SET claimed_until = NULL, queued_at = now(), processing_failures = 0
-         WHERE job_id = $1 AND claimed_until = $2",
-    )
-    .bind(lease.row)
-    .bind(lease.held())
-    .execute(&mut *transaction)
-    .await?;
+    lease
+        .update("claimed_until = NULL, queued_at = now(), processing_failures = 0")
+        .fetch_optional(&mut *transaction)
+        .await?;
     transaction.commit().await?;
     Ok(())
 }

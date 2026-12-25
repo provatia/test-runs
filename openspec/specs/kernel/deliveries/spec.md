@@ -7,7 +7,7 @@ Defines the delivery, a test version made available to candidates: what it fixes
 ## Requirements
 
 ### Requirement: Fixed content
-A delivery SHALL be created from one test version and SHALL deliver exactly that version and the content it pins. Rescoring (`specs/kernel/results` "Rescoring a delivery") is the only operation that replaces a pinned item version.
+A delivery SHALL be created from one test version and SHALL deliver exactly that version and the content it pins. Rescoring (`specs/kernel/results` "Rescoring a delivery" and "Corrected scoring of a test") is the only operation that replaces a pinned item version or the scoring of the test.
 
 #### Scenario: Test updated after the delivery is created
 - **WHEN** a new version of the test is created after a delivery was created from an earlier version
@@ -48,7 +48,7 @@ A delivery SHALL have a title, which is its test's title when the client creatin
 - **THEN** the delivery's title is "Algebra 1"
 
 ### Requirement: Retrieving and listing deliveries
-The kernel SHALL return a delivery with its title, pinned test version, state (open or closed), review policy (`specs/kernel/review` "Review policy"), `ends_at` where it states one, CAT engines, the item versions rescorings put in the place of those it pins, the rescorings accepted, and the progress of any rescoring, and SHALL list a tenant's deliveries, filterable by state and by test.
+The kernel SHALL return a delivery with its title, pinned test version, state (open or closed), review policy (`specs/kernel/review` "Review policy"), `ends_at` where it states one, CAT engines, the item versions rescorings put in the place of those it pins, the version of its test whose scoring one put in place, the rescorings accepted, and the progress of any rescoring, and SHALL list a tenant's deliveries, filterable by state and by test.
 
 #### Scenario: Open deliveries
 - **WHEN** a client lists deliveries with the state open
@@ -256,25 +256,3 @@ A request with `deliveries:write` SHALL change a delivery's `part_schedule` by a
 #### Scenario: Schedule changed after a start
 - **WHEN** a client updates the schedule of a delivery one attempt of which has started
 - **THEN** the kernel refuses with 409 and the code `attempt_started`, and the delivery keeps its schedule
-
-### Requirement: Exposure limit
-A delivery MAY carry `exposure_limit_percent`, a whole number from 1 to 99, the share of its attempts that may draw an item while enough others remain ("Items drawn within the exposure limit"), and the kernel SHALL refuse another value with 422, naming `/exposure_limit_percent`, and create no delivery.
-
-#### Scenario: Delivery with an exposure limit
-- **WHEN** a client creates a delivery whose `exposure_limit_percent` is 40, and retrieves it
-- **THEN** the delivery carries `exposure_limit_percent` 40
-
-#### Scenario: Exposure limit out of range
-- **WHEN** a client creates a delivery whose `exposure_limit_percent` is 100
-- **THEN** the kernel refuses with 422, naming `/exposure_limit_percent`, and creates no delivery
-
-### Requirement: Items drawn within the exposure limit
-In a delivery that carries an exposure limit, the kernel SHALL keep, for each item, the number of the delivery's attempts whose test session drew it, and SHALL create the session of each new attempt with those numbers, the number of attempts before it, and the limit (`specs/qti/test-processing` "Selection within an exposure limit"). Attempts started at once SHALL be counted one after another, each drawn with those before it counted.
-
-#### Scenario: Second attempt draws other items
-- **WHEN** a delivery whose `exposure_limit_percent` is 40 delivers a test whose one section selects 4 of its 10 items, and its first attempt presents `q1`, `q3`, `q5`, and `q8`
-- **THEN** its second attempt presents none of `q1`, `q3`, `q5`, and `q8`
-
-#### Scenario: Two attempts started at once
-- **WHEN** the first two attempts of that delivery are started for two candidates at the same moment
-- **THEN** the two attempts present no item in common

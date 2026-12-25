@@ -50,19 +50,8 @@ pub(crate) async fn deliver_examination(client: &Client) -> DeliveryId {
     let import = import_examination(client, candidate("import").as_str()).await;
     let test = &import.tests[0];
     let request = CreateDelivery {
-        test: &test.id,
-        test_version: test.version,
-        title: None,
         review_policy: ReviewPolicy::Responses,
-        ends_at: None,
-        end_waits_for_answers: false,
-        answers_final_when_chosen: false,
-        exposure_limit_percent: None,
-        break_seconds: None,
-        part_schedule: &[],
-        time_warning_minutes: None,
-        safe_exam_browser: None,
-        cat_engine_credentials: &[],
+        ..CreateDelivery::of(&test.id, test.version)
     };
     client
         .create_delivery(&request, candidate("delivery").as_str())

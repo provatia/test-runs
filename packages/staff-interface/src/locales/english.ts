@@ -72,18 +72,29 @@ export const ENGLISH = {
     passwordDescription: "15 to 128 characters, of any kind.",
     passwordLength: "Enter a password of 15 to 128 characters.",
     continue: "Continue",
+    /** Where they will sign in, and as what. */
+    signsInTo: (
+      organization: string,
+      address: string,
+      roles: readonly string[],
+    ) =>
+      `${organization}, at ${address}. Your ${roles.length === 1 ? "role" : "roles"}: ${roles.join(", ")}`,
     verificationHeading: "Add your authenticator app",
     verificationInstructions:
       "Scan this with an authenticator app, or type the key into it. Then enter the 6 digits it shows.",
+    /** On a device that cannot scan its own screen. */
+    eachSignIn: "Each time you sign in, you type 6 digits from that app.",
+    openApp: "Open the app",
+    copyKey: "Copy the key",
+    keyCopied: "The key is copied.",
+    keyNotCopied:
+      "The browser did not let the key be copied. It stands under “Scan with another device”.",
+    scanWithAnother: "Scan with another device",
     qrCode: "QR code of your key",
     key: "Key",
     keyShownOnce: "The key is shown here only.",
     codeNotAccepted:
       "This code was not accepted. Enter the one your app shows now.",
-    confirm: "Confirm",
-    readyHeading: "Your sign-in is ready",
-    ready: "Sign in with your email address, your password, and a code.",
-    toSignIn: "Sign in",
   },
   time: {
     parts: {
@@ -118,12 +129,17 @@ export const ENGLISH = {
     content_in_use: "This is in use, so it was not deleted.",
     content_not_deliverable: "This test cannot be shown to candidates:",
     email_address_in_use: "Someone else has this email address.",
+    entry_exists:
+      "The candidate is in that examination already. Choose another.",
+    entry_moved: "The candidate was moved to another examination already.",
     entry_not_waiting: "They are not waiting any more.",
     entry_waiting: "They are waiting to be admitted.",
     examination_changed:
       "The examination was changed at the same moment. Look at it again, and repeat this.",
     examination_closed: "The examination is closed, so this cannot be done.",
     examination_not_closed: "The examination is still open. Close it first.",
+    room_not_finished:
+      "A candidate in this room may still start, or has not finished. The report is there once everyone has.",
     examination_not_published:
       "The examination is not published, so this cannot be done.",
     examination_published:
@@ -187,7 +203,7 @@ export const ENGLISH = {
     too_many_entries:
       "An examination has at most 999,999 candidates. Create another for the rest.",
     too_many_rows:
-      "The file holds more than 10,000 candidates. Divide it, and import each part.",
+      "The list has more than 10,000 lines. Divide it, and enter each part.",
     unauthenticated: "You were signed out, so this was not done. Do it again.",
   },
   /** Those who act and have no name of a person. */
@@ -278,7 +294,7 @@ export const ENGLISH = {
     forward: "Forward 10 seconds",
     place: (reached: string, length: string) => `${reached} of ${length}`,
     unplayable:
-      "This browser cannot play this recording. Save it, and play it in another browser.",
+      "This browser cannot play this recording. Play it in another browser.",
   },
   context: {
     environment: "Environment identifier",
@@ -302,7 +318,6 @@ export const ENGLISH = {
     variableRule:
       "Give each variable once, by a name the content declares, with a value it takes.",
     variablesRule: "Give fewer or shorter values: they are too long in all.",
-    others: (names: string) => `These are changed through the API: ${names}.`,
     addVariable: "Add a variable",
     removeVariable: (name: string) => `Remove: variable ${name}`,
     remove: "Remove",
@@ -359,6 +374,14 @@ export const ENGLISH = {
     fault: "What is wrong",
     place: (line: number, column: number) =>
       `at line ${String(line)}, column ${String(column)}`,
+  },
+  unequalPapers: {
+    worth: (least: number, most: number) =>
+      `Candidates' papers are worth ${shown(least)} to ${counted(most, "point")}.`,
+    drawn: (section: string, select: number, items: number) =>
+      `Section ${section} gives each candidate ${shown(select)} of ${counted(items, "question")}, and their points differ.`,
+    evened: "With a score out of 100, everybody's full score is the same.",
+    even: "Score out of 100",
   },
   order: {
     moveUp: (name: string) => `Move ${name} up`,

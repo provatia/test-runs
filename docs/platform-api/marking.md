@@ -45,7 +45,7 @@ jq '.errors' <<<"$refused"
 
 ## The examinations to mark
 
-`GET /v1/examinations-to-mark`, with `marks:write`, lists each examination that has a response awaiting a mark, oldest first and a page at a time, with its title and every response of it counted by where it stands, and nothing of its entries or its window:
+`GET /v1/examinations-to-mark`, with `marks:write`, lists each examination that has a response the marker who asks can mark or adjudicate, oldest first and a page at a time, with its title and every response of it counted by where it stands, and nothing of its entries or its window. A marker marks a response once, so `awaiting_others` counts those they have marked that still await a second mark or an adjudication:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations-to-mark" | jq '.data[] | {title, responses}'
@@ -54,7 +54,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations-to-mark" | jq '.data[] | {title, r
 ```json
 {
   "title": "Mars, second sitting",
-  "responses": { "awaiting_first_mark": 1, "awaiting_second_mark": 0, "awaiting_adjudication": 0, "settled": 0 }
+  "responses": { "awaiting_first_mark": 1, "awaiting_second_mark": 0, "awaiting_adjudication": 0, "awaiting_others": 0, "settled": 0 }
 }
 ```
 
@@ -69,7 +69,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/marking-progress" | jq '.
   "item": "ESSAY",
   "number": 3,
   "title": "Red planet, essay",
-  "responses": { "awaiting_first_mark": 1, "awaiting_second_mark": 0, "awaiting_adjudication": 0, "settled": 0 }
+  "responses": { "awaiting_first_mark": 1, "awaiting_second_mark": 0, "awaiting_adjudication": 0, "awaiting_others": 0, "settled": 0 }
 }
 ```
 
@@ -259,7 +259,7 @@ A program of the organisation marks as a person does, with a [platform credentia
 sequenceDiagram
   participant program as Program, with marks:write
   participant platform as Assessment platform
-  loop until no examination has a response to mark
+  loop until no examination has a response it can mark
     program->>platform: GET /v1/examinations-to-mark
     program->>platform: GET /v1/examinations/{examination}/marking-progress
     program->>platform: POST /v1/examinations/{examination}/items/{item_key}/next-response

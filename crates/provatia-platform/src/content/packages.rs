@@ -26,6 +26,7 @@ use utoipa::openapi::schema::{ArrayBuilder, ObjectBuilder, OneOfBuilder, Schema,
 
 use super::ContentKind;
 use super::endpoints::version;
+use super::item_faults::{CompanionMaterialKind, KeyFault};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change, change_once};
@@ -97,6 +98,14 @@ struct ImportedContent {
     title: String,
     /// The number of that version, counted from 1.
     version: u32,
+    /// What is wrong with the key of that version of an item; absent where
+    /// nothing is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    key_fault: Option<KeyFault>,
+    /// The kinds of companion material that version of an item declares,
+    /// each once; empty for content of another kind.
+    companion_materials: Vec<CompanionMaterialKind>,
 }
 
 /// What an import stored.
@@ -130,6 +139,12 @@ fn imported<I: fmt::Display>(
         qti_identifier: imported.qti_identifier,
         title: imported.title,
         version: imported.version,
+        key_fault: imported.key_fault.map(KeyFault::from),
+        companion_materials: imported
+            .companion_materials
+            .into_iter()
+            .map(CompanionMaterialKind::from)
+            .collect(),
     })
 }
 
@@ -350,7 +365,9 @@ impl utoipa::PartialSchema for ExportRequest {
                     .max_items(Some(MAX_EXPORTED_ITEMS)),
             )
             .required("items")
-            .description(Some("A set of item versions."));
+            .description(Some(
+                "A set of item versions, with the stimuli they refer to.",
+            ));
         OneOfBuilder::new()
             .item(test)
             .item(items)
@@ -370,8 +387,8 @@ impl ToSchema for ExportRequest {}
     tag = "content",
     summary = "Export content as a package",
     description = "Writes a test version, with the sections, items, and stimuli it pins, or a set of item \
-                   versions, as the QTI 3 content package the kernel exports. Each version exported is recorded \
-                   in the audit trail before the package is sent.",
+                   versions, with the stimuli they refer to, as the QTI 3 content package the kernel exports. \
+                   Each version the request names is recorded in the audit trail before the package is sent.",
     request_body(content = ExportRequest, content_type = "application/json"),
     responses(
         (status = 200, description = "The content package", body = Vec<u8>, content_type = "application/zip"),

@@ -4,18 +4,15 @@
 mod answers;
 mod help;
 mod look;
+mod media;
 mod parts;
 mod pictures;
 mod places;
 mod scope;
-mod sounds;
-mod videos;
-
-use std::iter;
 
 use provatia_api::text::check_one_line;
 use provatia_api::{Members, RequestError, member};
-use provatia_qti::Language;
+use provatia_qti::{Identifier, Language};
 use serde_json::Value;
 
 use self::scope::Scope;
@@ -23,7 +20,7 @@ use crate::questions::AnswerKind;
 use crate::questions::passage::Passage;
 use crate::questions::points::{Points, PointsError};
 use crate::questions::texts::Text;
-use crate::questions::{Answers, Asked, Common, MAX_QUESTIONS, Question};
+use crate::questions::{Answers, Asked, Common, MAX_QUESTIONS, Obstacle, Question};
 
 /// The characters of a title at most.
 const MAX_TITLE_CHARACTERS: usize = 200;
@@ -32,21 +29,21 @@ const MAX_TITLE_CHARACTERS: usize = 200;
 pub fn passage<E: From<RequestError>>(members: &mut Members<E>) -> Option<Passage> {
     let title = members.required("title", title);
     let language = members.required("language", member::parsed::<Language>);
-    let text = members.required("text", member::parsed::<Text>);
-    let texts = text.as_ref().map(|text| [text]);
-    let texts = texts.as_ref().map(<[_; 1]>::as_slice);
-    let sounds = sounds::of_passage(members, texts);
-    let videos = videos::read(members, texts);
+    let mut scope = Scope::default();
+    let text = text(members, false, &mut scope);
+    let sounds = media::sounds_of_passage(members, text.as_ref().map(|_| &*scope.sounds));
+    let videos = media::videos(members, text.as_ref().map(|_| &*scope.videos));
     let help = help::read(members);
     let passage = Passage {
         title: title?,
-        language: language?,
+        language: Some(language?),
         text: text?,
         sounds,
         videos,
-        help: help?,
+        help,
     };
     help::match_with(members, &passage.help, &passage.named_help());
+    keep(members, |name| Passage::read(&passage.document(name)));
     Some(passage)
 }
 
@@ -54,14 +51,14 @@ pub fn passage<E: From<RequestError>>(members: &mut Members<E>) -> Option<Passag
 pub fn question<E: From<RequestError>>(members: &mut Members<E>) -> Option<Question> {
     let kind = members.required("kind", member::enumerated::<AnswerKind>);
     let language = members.required("language", member::parsed::<Language>);
-    let text = text(members, kind == Some(AnswerKind::Parts));
+    let mut scope = Scope::default();
+    let text = text(members, kind == Some(AnswerKind::Parts), &mut scope);
     let title = members.optional("title", title);
     let instructions = members.optional("instructions", silent_text);
-    let explanation = members.optional("explanation", soundless_text);
     let questions = members.optional("questions", questions);
     let title = title.or_else(|| {
         let title = text.as_ref()?.title();
-        if title.is_none() {
+        if title.is_none() && !states(members, "title") {
             members.fault("title", "is required, since the text holds no word");
         }
         title
@@ -71,32 +68,29 @@ pub fn question<E: From<RequestError>>(members: &mut Members<E>) -> Option<Quest
         return None;
     };
     let points = members.optional("points", points);
-    let mut scope = Scope::default();
     let answers = if kind == AnswerKind::Parts {
         parts::read(members, points.is_some(), &mut scope).map(Answers::Parts)
     } else {
         answers::read(members, kind, text.as_ref(), &mut scope)
     };
+    // After the answers, since the document has it after their texts.
+    let explanation = members.optional("explanation", |value| scope.play(soundless_text(value)?));
     let look = look::read(members, answers.as_ref());
-    let mut texts = text
-        .as_ref()
-        .zip(answers.as_ref())
-        .map(|(text, answers)| texts_of(text, answers));
-    let sounds = sounds::of_question(members, texts.as_deref());
-    if let Some(texts) = &mut texts {
-        texts.extend(&explanation);
-    }
-    let videos = videos::read(members, texts.as_deref());
+    let is_explanation_read = explanation.is_some() || !states(members, "explanation");
+    let texts = text.as_ref().zip(answers.as_ref());
+    let texts = texts.filter(|_| is_explanation_read);
+    let sounds = media::sounds_of_question(members, texts.map(|_| &*scope.sounds));
+    let videos = media::videos(members, texts.map(|_| &*scope.videos));
     let help = help::read(members);
     let answers = answers?;
     let question = Question {
         common: Common {
             title: title?,
-            language: language?,
+            language: Some(language?),
             passage: None,
             sounds,
             videos,
-            help: help?,
+            help,
             instructions,
             explanation,
             questions,
@@ -109,31 +103,42 @@ pub fn question<E: From<RequestError>>(members: &mut Members<E>) -> Option<Quest
         answers,
     };
     help::match_with(members, &question.common.help, &question.named_help());
+    keep(members, |name| Question::read(&question.document(name)));
     Some(question)
 }
 
-/// The texts of a question that may play a sound or a video: its own,
-/// `text`, and those of the parts of `answers`.
-fn texts_of<'a>(text: &'a Text, answers: &'a Answers) -> Vec<&'a Text> {
-    let parts = match answers {
-        Answers::Parts(parts) => parts.parts.as_slice(),
-        _ => &[],
-    };
-    let of_parts = parts.iter().map(|part| &part.asked.text);
-    iter::once(text).chain(of_parts).collect()
+/// Refuses members that are right each by itself, such as two texts that use
+/// one `id`, where `read` cannot read them again from their document, which it
+/// is given a name for.
+fn keep<E: From<RequestError>, T>(
+    members: &mut Members<E>,
+    read: impl FnOnce(&Identifier) -> Result<T, Vec<Obstacle>>,
+) {
+    if members.has_faults() {
+        return;
+    }
+    let read = read(&Identifier::from_static("written"));
+    for obstacle in read.err().into_iter().flatten() {
+        members.fault("text", &format!("cannot be kept as it is: {obstacle}"));
+    }
 }
 
-/// The text that asks, which a question may lack where `is_optional`.
-fn text<E: From<RequestError>>(members: &mut Members<E>, is_optional: bool) -> Option<Text> {
-    let mut is_stated = false;
-    let text = members.optional("text", |value| {
-        is_stated = true;
-        member::parsed::<Text>(value)
-    });
-    if !is_stated && !is_optional {
-        members.fault("text", "is required");
+/// The text that asks, or that of a passage, which a question may lack where
+/// `is_optional`. What it plays is added to `scope`.
+fn text<E: From<RequestError>>(
+    members: &mut Members<E>,
+    is_optional: bool,
+    scope: &mut Scope,
+) -> Option<Text> {
+    if is_optional && !states(members, "text") {
+        return Some(Text::default());
     }
-    text.or_else(|| (!is_stated && is_optional).then(Text::default))
+    members.required("text", |value| scope.play(member::parsed::<Text>(value)?))
+}
+
+/// Whether `members` hold the member `name`, valid or not.
+fn states<E: From<RequestError>>(members: &mut Members<E>, name: &'static str) -> bool {
+    members.optional(name, |_| Ok(())).is_some()
 }
 
 /// The points of what `answers` answer: those `stated`, or 1, and none where
@@ -192,7 +197,7 @@ fn path(value: &Value) -> Result<String, String> {
 /// one.
 fn soundless_text(value: &Value) -> Result<Text, String> {
     let text = member::parsed::<Text>(value)?;
-    if text.sounds().next().is_some() {
+    if text.played("audio").next().is_some() {
         return Err("must hold no audio".to_owned());
     }
     Ok(text)
@@ -201,7 +206,7 @@ fn soundless_text(value: &Value) -> Result<Text, String> {
 /// A text that holds neither a sound nor a video, for the same reason.
 fn silent_text(value: &Value) -> Result<Text, String> {
     let text = soundless_text(value)?;
-    if text.videos().next().is_some() {
+    if text.played("video").next().is_some() {
         return Err("must hold no video".to_owned());
     }
     Ok(text)

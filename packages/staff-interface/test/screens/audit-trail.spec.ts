@@ -190,7 +190,9 @@ test("an examination, a candidate, and a staff member each lead to who changed t
   await expect(heading).toHaveText(record?.name ?? "");
   await expect(link).toHaveCount(0);
   const { results: resultWords, incidents } = EXAMINATIONS;
-  await page.locator("summary", { hasText: resultWords.history }).click();
+  await expect(
+    page.getByRole("list", { name: resultWords.history }),
+  ).toContainText(resultWords.revisions.completion);
   await page.getByRole("link", { name: resultWords.whileWriting }).click();
   await expect(
     page.getByRole("heading", { name: incidents.entryRecord }),

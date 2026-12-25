@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,6 +32,12 @@ import { SAMPLE_RATE, wave } from "@provatia/media-testing/wave";
 
 /** The packages written so far, by the identifier of their test. */
 const written = new Map<string, TestPackage>();
+
+process.on("exit", () => {
+  for (const { directory } of written.values()) {
+    rmSync(new URL(directory), { recursive: true, force: true });
+  }
+});
 
 /**
  * A copy of the planets package whose test is `test`, of the identifier

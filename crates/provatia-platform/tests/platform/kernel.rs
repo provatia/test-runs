@@ -207,7 +207,7 @@ async fn an_examination_is_read_without_its_test_1_second_after_a_silent_kernel_
     let read: Value = read.json();
     assert_eq!(read["title"], "Planets, January");
     assert_eq!(read.get("test_title"), None);
-    assert_eq!(read.get("declares_context_variables"), None);
+    assert_eq!(read.get("candidate_needs"), None);
     assert_eq!(read.get("shared_items"), None);
     // Under the 30 seconds of a request to the kernel, with room for a loaded
     // machine.
@@ -316,7 +316,8 @@ async fn the_completion_of_an_attempt_the_kernel_no_longer_holds_completes_its_e
 /// it cut short `sections`.
 async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
     let result = json!({
-        "attempt": ATTEMPT, "delivery": DELIVERY, "status": "final", "revision": 1,
+        "attempt": ATTEMPT, "delivery": DELIVERY, "scored_test_version": 1, "status": "final",
+        "revision": 1,
         "reason": "completion", "revised_at": "2027-01-11T09:00:00Z",
         "created_at": "2027-01-11T09:00:00Z", "test_outcomes": {}, "awaiting_scores": [],
         "items": [], "sections_cut_short": sections,
@@ -326,7 +327,7 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
         "title": "Adaptive", "qti_identifier": "adaptive", "path": "test.xml",
         "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [],
         "adaptive_sections": [{ "identifier": "S1" }],
-        "features": [], "items": [], "vendor_extensions": [], "outcomes": [], "misfit_rules": [],
+        "features": [], "items": [], "vendor_extensions": [], "outcomes": [], "misfit_rules": [], "plays_sound": false,
     });
     let answered = |body: Value| get(async move || Json(body));
     let app = Router::new()
@@ -335,6 +336,10 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
             delete(async || StatusCode::NO_CONTENT),
         )
         .route(&format!("/v1/attempts/{ATTEMPT}/result"), answered(result))
+        .route(
+            &format!("/v1/attempts/{ATTEMPT}/result/answers"),
+            answered(json!({ "answers": [] })),
+        )
         .route(
             &format!("/v1/deliveries/{DELIVERY}/results"),
             answered(listed),
@@ -390,6 +395,49 @@ async fn results_name_the_sections_a_cat_engine_s_failure_cut_short() {
     }
 }
 
+/// The number of the attempt `attempt` among those [`rank_by_scores`] makes.
+fn number_of(attempt: &str) -> f64 {
+    let (_, number) = attempt.split_at(attempt.len() - 3);
+    number.parse().expect("a number")
+}
+
+/// The third of three ranked entries holds the highest score in the kernel by
+/// now, whose event the assessment platform has not read.
+///
+/// platform/ranks#Changed score exported before its event is read
+#[tokio::test]
+async fn an_export_gives_no_rank_beside_a_result_that_it_was_not_computed_from() {
+    let results = async |query| {
+        final_results(query, |attempt| match number_of(attempt) {
+            2.0 => 9.0,
+            number => 3.0 - number,
+        })
+    };
+    let kernel = LocalServer::start(std::future::ready(kernel_with_results(get(results)))).await;
+    let (instance, organization, examination, entries) =
+        published_entries(kernel.url().as_str(), 3).await;
+    let pool = &instance.database.pool;
+    rank_by_scores(pool, &entries, &[3.0, 2.0, 1.0]).await;
+    let ranks_due = "INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
+                     SELECT organization_id, examination_id, 0, now() FROM examinations";
+    sqlx::query(ranks_due)
+        .execute(pool)
+        .await
+        .expect("the ranks are due");
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Administrator])
+        .await;
+
+    let path = format!("/v1/examinations/{examination}/results/export");
+    let export = instance.get(&path, &session).await;
+
+    assert_eq!(export.status(), StatusCode::OK, "{}", export.text());
+    assert_eq!(
+        export.columns(["rank", "within_cut"]),
+        [["1", "true"], ["2", "false"], ["", ""]]
+    );
+}
+
 /// The entries are ranked in the order of the rows; while the kernel is asked
 /// for the results of the first hundred, they are ranked in the opposite one,
 /// released, withdrawn, terminated, and cancelled.
@@ -402,7 +450,7 @@ async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
     let results = async move |query: RawQuery| {
         asking.notify_one();
         drop(change.acquire().await);
-        final_results(query)
+        final_results(query, |attempt| 100.0 - number_of(attempt))
     };
     let kernel = LocalServer::start(std::future::ready(kernel_with_results(get(results)))).await;
     let (instance, organization, examination, entries) =
@@ -468,7 +516,7 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
     let results = async move |query: RawQuery| {
         asking.add_permits(1);
         drop(answer.acquire().await);
-        final_results(query)
+        final_results(query, |_| 4.0)
     };
     let arrived = async |count| {
         tokio::time::timeout(Duration::from_secs(5), asked.acquire_many(count))
@@ -559,6 +607,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
         Json(json!({
             "attempt": ATTEMPT,
             "delivery": DELIVERY,
+            "scored_test_version": 1,
             "status": "pending_external_scoring",
             "revision": 1,
             "reason": "completion",
@@ -588,7 +637,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
         Json(json!({
             "title": "Red planet, essay", "qti_identifier": "essay", "path": "essay.xml",
             "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [], "adaptive_sections": [],
-            "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [],
+            "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
             "outcomes": outcomes,
         }))
     };

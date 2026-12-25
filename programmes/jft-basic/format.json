@@ -41,7 +41,6 @@
         "quote": "it has measured A1 and A2.1 as well since August 2026"
       }
     ],
-    "demands": [],
     "note": "Prometric issues the official results (JFA 6) and answers about bookings (JFQ 3) for the Japan Foundation; its page of the messages of the test screen is the only one that shows them."
   },
   "timeLimit": {
@@ -58,11 +57,9 @@
   "scores": [
     {
       "identifier": "JFT",
-      "title": "JFT-Basic",
       "sections": ["SCRIPT", "CONVERSATION", "LISTENING", "READING"],
       "maximum": 48,
-      "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
-      "demands": [],
+      "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale; the reference simulation gives each question a point, and places the points on a straight line over the scale.",
       "scale": {
         "minimum": 10,
         "maximum": 250,
@@ -76,16 +73,8 @@
         "demands": ["scaled-score-from-a-table"]
       },
       "conversion": {
-        "table": [
-          [44, 250],
-          [40, 220],
-          [36, 200],
-          [30, 175],
-          [24, 145],
-          [12, 80],
-          [0, 10]
-        ],
-        "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
+        "roundTo": 5,
+        "placeholder": { "$ref": "#/scores/0/placeholder" },
         "demands": ["scaled-score-from-a-table"]
       }
     }
@@ -127,8 +116,7 @@
           "at": "6",
           "quote": "For scores below 145, assessment results will not be displayed and will appear as ＊."
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The percentage of correct answers of each section",
@@ -157,7 +145,6 @@
           "quote": "The percentage of correct answers for each section will also be included for the examinee’s reference."
         }
       ],
-      "demands": [],
       "note": "The Japan Foundation adds the percentage of correct answers of each section in its official notification, within 5 business days; the reference simulation gives them with the total, as the number of right answers of the section's questions."
     }
   ],
@@ -203,8 +190,7 @@
                 "quote": "Script and Vocabulary （ Around 12 questions）"
               }
             ],
-            "demands": [],
-            "note": "Around 12 questions; the reference simulation sets 12."
+            "note": "Around 12 questions; the reference simulation sets 12, and divides them among the kinds itself, since the Japan Foundation publishes one sample of each kind and no number of its questions."
           },
           "questionKinds": [
             {
@@ -220,8 +206,7 @@
                   "at": "p. 19, sample 1-1"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Word usage",
@@ -237,8 +222,7 @@
                   "at": "p. 20, sample 1-2"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Kanji reading",
@@ -254,8 +238,7 @@
                   "at": "p. 21, sample 1-3"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Kanji meaning and usage",
@@ -271,20 +254,18 @@
                   "at": "p. 22, sample 1-4"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             }
           ],
           "scoring": {
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
-            "demands": []
+            "placeholder": { "$ref": "#/scores/0/placeholder" }
           },
           "maximum": {
             "points": 12,
-            "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
             "demands": ["part-score"]
           }
         }
@@ -305,9 +286,7 @@
                 "at": "Table 1",
                 "quote": "Conversation and Expression （ Around 12 questions）"
               }
-            ],
-            "demands": [],
-            "note": "Around 12 questions; the reference simulation sets 12."
+            ]
           },
           "questionKinds": [
             {
@@ -326,8 +305,7 @@
                   "quote": "Read the dialog and choose the phrase that fits the most."
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Expression",
@@ -345,22 +323,11 @@
                   "quote": "Read the dialog and choose the expression that fits the most."
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 12,
-            "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ]
     },
@@ -390,9 +357,7 @@
                 "at": "Table 1",
                 "quote": "Listening Comprehension （ Around 12 questions）"
               }
-            ],
-            "demands": [],
-            "note": "Around 12 questions; the reference simulation sets 12."
+            ]
           },
           "questionKinds": [
             {
@@ -417,7 +382,6 @@
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own.",
               "figure": true
             },
             {
@@ -435,14 +399,9 @@
                   "document": "JFD",
                   "at": "p. 26, sample 3-2"
                 },
-                {
-                  "document": "JFA",
-                  "at": "3",
-                  "quote": "For listening comprehension, press the play button to play the audio playback. You can listen to the audio up to two times."
-                }
+                { "$ref": "#/parts/2/sections/0/questionKinds/0/cites/1" }
               ],
               "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own.",
               "figure": true
             },
             {
@@ -461,28 +420,13 @@
                   "document": "JFD",
                   "at": "p. 27, sample 3-3"
                 },
-                {
-                  "document": "JFA",
-                  "at": "3",
-                  "quote": "For listening comprehension, press the play button to play the audio playback. You can listen to the audio up to two times."
-                }
+                { "$ref": "#/parts/2/sections/0/questionKinds/0/cites/1" }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 12,
-            "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ]
     },
@@ -501,9 +445,7 @@
                 "at": "Table 1",
                 "quote": "Reading Comprehension （ Around 12 questions）"
               }
-            ],
-            "demands": [],
-            "note": "Around 12 questions; the reference simulation sets 12."
+            ]
           },
           "questionKinds": [
             {
@@ -518,8 +460,7 @@
                   "at": "p. 28, sample 4-1"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Information search",
@@ -533,8 +474,7 @@
                   "at": "p. 29, sample 4-2"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The Japan Foundation publishes one sample of each kind, and no number of its questions; the division of the twelve is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             }
           ],
           "sharing": [
@@ -548,22 +488,11 @@
                   "document": "JFD",
                   "at": "pp. 28-29, samples 4-1 and 4-2"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 12,
-            "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale.",
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ]
     }

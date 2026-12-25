@@ -13,36 +13,6 @@ use crate::members::Members;
 /// request. As an extractor it refuses a body that is not declared as
 /// [`MERGE_PATCH`], naming it as the format the endpoint takes, and
 /// otherwise as [`Members`] does.
-///
-/// # Examples
-///
-/// ```
-/// use axum::body::Body;
-/// use axum::extract::{FromRequest, Request};
-/// use provatia_api::{MergePatch, RequestError};
-/// # use axum::http::StatusCode;
-/// # use axum::response::{IntoResponse, Response};
-/// # #[derive(Debug)]
-/// # struct ServiceError(RequestError);
-/// # impl From<RequestError> for ServiceError {
-/// #     fn from(error: RequestError) -> Self { Self(error) }
-/// # }
-/// # impl IntoResponse for ServiceError {
-/// #     fn into_response(self) -> Response { StatusCode::UNPROCESSABLE_ENTITY.into_response() }
-/// # }
-///
-/// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-/// let request = Request::builder()
-///     .header("content-type", "application/json")
-///     .body(Body::from("{}"))
-///     .unwrap();
-/// let ServiceError(refused) = MergePatch::<ServiceError>::from_request(request, &()).await.unwrap_err();
-/// assert!(matches!(
-///     refused,
-///     RequestError::UnsupportedMediaType { accept_patch: Some(provatia_api::MERGE_PATCH), .. }
-/// ));
-/// # });
-/// ```
 #[derive(Debug)]
 pub struct MergePatch<E>(pub Members<E>);
 
@@ -69,16 +39,6 @@ where
 /// Makes the JSON merge patch `patch` to `target`, as section 2 of RFC 7396
 /// defines: a member of an object of the patch replaces the target's, merged
 /// with it when both are objects, and one that is `null` removes it.
-///
-/// # Examples
-///
-/// ```
-/// use serde_json::json;
-///
-/// let mut target = json!({ "a": { "b": 1, "c": 2 }, "d": 3 });
-/// provatia_api::merge_patch(&mut target, &json!({ "a": { "b": null, "e": [4] }, "d": 5 }));
-/// assert_eq!(target, json!({ "a": { "c": 2, "e": [4] }, "d": 5 }));
-/// ```
 pub fn merge_patch(target: &mut Value, patch: &Value) {
     let Value::Object(members) = patch else {
         *target = patch.clone();
@@ -95,6 +55,42 @@ pub fn merge_patch(target: &mut Value, patch: &Value) {
             held.remove(name);
         } else {
             merge_patch(held.entry(name.clone()).or_insert(Value::Null), value);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The examples of RFC 7396, Appendix A.
+    #[test]
+    fn a_patch_changes_its_target_as_the_standard_shows() {
+        for [target, patch, changed] in [
+            [r#"{"a":"b"}"#, r#"{"a":"c"}"#, r#"{"a":"c"}"#],
+            [r#"{"a":"b"}"#, r#"{"b":"c"}"#, r#"{"a":"b","b":"c"}"#],
+            [r#"{"a":"b"}"#, r#"{"a":null}"#, "{}"],
+            [r#"{"a":"b","b":"c"}"#, r#"{"a":null}"#, r#"{"b":"c"}"#],
+            [r#"{"a":["b"]}"#, r#"{"a":"c"}"#, r#"{"a":"c"}"#],
+            [r#"{"a":"c"}"#, r#"{"a":["b"]}"#, r#"{"a":["b"]}"#],
+            [
+                r#"{"a":{"b":"c"}}"#,
+                r#"{"a":{"b":"d","c":null}}"#,
+                r#"{"a":{"b":"d"}}"#,
+            ],
+            [r#"{"a":[{"b":"c"}]}"#, r#"{"a":[1]}"#, r#"{"a":[1]}"#],
+            [r#"["a","b"]"#, r#"["c","d"]"#, r#"["c","d"]"#],
+            [r#"{"a":"b"}"#, r#"["c"]"#, r#"["c"]"#],
+            [r#"{"a":"foo"}"#, "null", "null"],
+            [r#"{"a":"foo"}"#, r#""bar""#, r#""bar""#],
+            [r#"{"e":null}"#, r#"{"a":1}"#, r#"{"a":1,"e":null}"#],
+            ["[1,2]", r#"{"a":"b","c":null}"#, r#"{"a":"b"}"#],
+            ["{}", r#"{"a":{"bb":{"ccc":null}}}"#, r#"{"a":{"bb":{}}}"#],
+        ] {
+            let read = |text| serde_json::from_str::<Value>(text).expect("JSON");
+            let mut target = read(target);
+            merge_patch(&mut target, &read(patch));
+            assert_eq!(target.to_string(), changed, "{patch}");
         }
     }
 }

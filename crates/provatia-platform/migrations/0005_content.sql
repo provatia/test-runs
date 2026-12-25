@@ -5,13 +5,16 @@
 
 -- What each version of a test the assessment platform wrote was
 -- assembled from, in the form the API returns it, by the test's identifier
--- in the kernel. The kernel holds the test; the assembly goes with it.
+-- in the kernel, with what its papers are worth, none where every candidate's
+-- is worth the same or an item declares no maximum. The kernel holds the
+-- test; the assembly goes with it.
 CREATE TABLE assemblies (
     organization_id uuid    NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     test_id         text    NOT NULL,
     version         integer NOT NULL CHECK (version >= 1),
     qti_identifier  text    NOT NULL,
     assembly        jsonb   NOT NULL,
+    paper_points    jsonb,
     PRIMARY KEY (organization_id, test_id, version)
 );
 

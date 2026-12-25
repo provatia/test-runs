@@ -51,7 +51,7 @@ assert_eq!(errors[0].detail, "expected the identifier of an examination, which b
 |---|---|
 | `Members`, `MergePatch`, `member` | A JSON body or merge patch read member by member, so that each fault is named, and the readers of members |
 | `EntityTag`, `Tagged`, `IfMatch` | A change made on the resource as it was read: the `ETag` of what a merge patch of it changes, and the `If-Match` a `PATCH` is refused without |
-| `read_document`, `read_limited`, `next_chunk`, `discard_rest`, and what stands beside them | A body read within its length and its time |
+| `read_document`, `read_limited`, `next_chunk`, and what stands beside them | A body read within its length and its time |
 | `parameter`, `PageQuery`, `Page`, `refuse_null_characters`, `refuse_method` | Query parameters, cursor pagination, and the refusals of U+0000 and of a method no endpoint takes |
 | `Id`, `Resource`, `resource!`, `from_path` | Identifiers, `<prefix>_<base32>`, one of another type refused by its prefix; with the feature `sqlx`, a statement binds and reads one as a `uuid` |
 | `named_values!` | An enumeration with the name of each value; with the feature `sqlx`, a statement binds and reads one by its name, and a stored name of none is an error that names the column and the name |
@@ -61,7 +61,7 @@ assert_eq!(errors[0].detail, "expected the identifier of an examination, which b
 | `RequestError`, `RequestCode`, `InvalidField`, `problem_response` | A refusal both APIs answer alike, and the problem details document |
 | `safe_exam_browser` | The check of the hashes of Safe Exam Browser's keys that a request carries |
 | `cors` | Cross-origin access |
-| `described`, `describe_request_problems`, `responses`, `QtiValue` | The description of an API, and what it needs beyond `utoipa`, such as the problems that follow from what an operation takes, which no handler states, and the schema of a value in the JSON binding of QTI values |
+| `router_and_description`, `describe_request_problems`, `responses`, `QtiValue` | The description of an API, and what it needs beyond `utoipa`, such as the problems that follow from what an operation takes, which no handler states, and the schema of a value in the JSON binding of QTI values |
 
 ## How it works
 

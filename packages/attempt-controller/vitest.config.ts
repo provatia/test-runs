@@ -26,8 +26,9 @@ const sequences = Number(process.env["PROVATIA_TEST_SEQUENCES"] ?? 500);
 // an origin other than the kernel's.
 export default defineConfig({
   test: {
-    // The longest test of these suites took 1.0 s at a load of 15 on 10
-    // processors, well within the timeout of TEST_WAITS.
+    // The longest test of these suites waits 5 s for a store that never
+    // answers, and took 6.5 s at a load of 18 on 10 processors, within the
+    // timeout of TEST_WAITS.
     ...TEST_WAITS,
     projects: SUITES.flatMap(
       ({ name, include, globalSetup }): TestProjectInlineConfiguration[] => [

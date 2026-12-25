@@ -23,7 +23,7 @@ function CreateForm(): ReactNode {
   const creating = useOperation();
   const navigate = useNavigate();
   const [name, setName] = useState("");
-  const rules = { ...words.groupRules, ...strings.problems };
+  const rules = { ...words.rules, ...strings.problems };
   const create = async () => {
     const created = await creating.send<Group>("POST", "/v1/groups", {
       body: { name },

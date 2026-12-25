@@ -9,10 +9,10 @@ import { checkScreen } from "@provatia/platform-testing/screen-check";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import {
-  CANDIDATE_NAME,
+  dataOf,
   deviceCheckOf,
   expectPage,
-  ORGANIZATION,
+  PAGE_STRINGS,
   publishedExamination,
   startPage,
   test,
@@ -41,12 +41,7 @@ test("a candidate whose browser refuses the microphone is told how to allow it a
   await startPage(page, examination);
 
   await recordRefused();
-  await checkScreen(page, ENGLISH, [
-    CANDIDATE_NAME,
-    examination.reference,
-    examination.title,
-    ORGANIZATION,
-  ]);
+  await checkScreen(page, PAGE_STRINGS.en, dataOf(examination));
   await button(words.again).click();
   await expect(step).toHaveText(words.listen);
   await recordRefused();

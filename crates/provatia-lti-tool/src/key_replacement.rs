@@ -111,19 +111,23 @@ async fn seal_api_credential(
 
 /// Records the first of `keys` in the place of a key that is lost, and
 /// deletes the signing keys that none of `keys` opens, so that the tool
-/// stores a new one when it starts. An API credential stays unreadable until
-/// the operator gives another.
+/// stores a new one when it starts, and returns how many. An API credential
+/// stays unreadable until the operator gives another.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn replace_lost(pool: &PgPool, keys: &SealingKeys) -> Result<(), sqlx::Error> {
+pub async fn replace_lost(pool: &PgPool, keys: &SealingKeys) -> Result<u64, sqlx::Error> {
     let readable: Vec<_> = keys.each().map(|key| key.id().to_vec()).collect();
     let mut transaction = directory_transaction(pool).await?;
-    sqlx::query("DELETE FROM signing_keys WHERE substring(private_key FROM 1 FOR 8) <> ALL ($1)")
-        .bind(readable)
-        .execute(&mut *transaction)
-        .await?;
+    let deleted = sqlx::query(
+        "DELETE FROM signing_keys WHERE substring(private_key FROM 1 FOR 8) <> ALL ($1)",
+    )
+    .bind(readable)
+    .execute(&mut *transaction)
+    .await?
+    .rows_affected();
     secret_key::record(&mut transaction, keys.first()).await?;
-    transaction.commit().await
+    transaction.commit().await?;
+    Ok(deleted)
 }

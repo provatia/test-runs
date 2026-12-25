@@ -120,7 +120,7 @@ refused 404 not_found "$PROVATIA_URL/v1/deliveries/$attempt" --header "Authoriza
 | The arrays and objects of a JSON body, and their entries and members | | 30,000 together | `malformed_request` |
 | A string or a query parameter holding U+0000, which PostgreSQL stores in no text | | None | `invalid_request`, naming it |
 
-The kernel reads a refused body to twice its limit before it answers, so that a client still sending it reads the refusal.
+A request that is refused before its body has arrived is answered at once. The kernel then reads and drops what the client still sends, for up to 30 seconds and until 5 pass without a byte, and closes the connection when the body has not ended by then: closed earlier, it could be reset, and the answer lost (RFC 9112, section 9.6). A client that waits for `100 Continue` is given the refusal in its place.
 
 A time is written with any offset, and is before the year 9999; the kernel answers in UTC. A member that holds a time is named for what happens then, followed by `_at`, such as `created_at` or `ends_at`.
 
@@ -338,7 +338,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 428 | `precondition_required` | A [change](#changes) without `If-Match` |
 | 500 | `internal_error` | The kernel failed; the request may be repeated |
 | 502 | `cat_engine_failed` | A CAT engine or its token endpoint could not be reached, or did not accept a call; the request may be repeated |
-| 503 | `temporarily_unavailable` | The kernel instance cannot tell whether the tenant of the secret is suspended ([Suspending and reinstating a tenant](operator.md#suspending-and-reinstating-a-tenant)), an asset upload, a package import, or a candidate file did not record what it stored within 15 minutes of writing it ([Kernel](../kernel.md#object-store)), the instance was at work on the packages, the documents, or the adaptive sections of other requests for 10 s, the bytes of an asset upload were being deleted with a root that lost its content, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on other requests' content, and 1 otherwise |
+| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored within 15 minutes of writing it ([Kernel](../kernel.md#object-store)), the instance was at work on the packages, the documents, or the adaptive sections of other requests for 10 s, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on other requests' content, and 1 otherwise |
 
 ## Answers in a browser
 

@@ -18,7 +18,7 @@ The kernel SHALL accept, with the request that starts an attempt, a PNP document
 - **THEN** the kernel refuses to start the attempt and returns a diagnostic naming the line and column of `zoom-amount`
 
 ### Requirement: Additional testing time from the PNP document
-The kernel SHALL create the attempt's test session with the additional testing time its PNP document declares, whether or not a support set names `additional-testing-time`, unless its `prohibit-set` names it.
+The kernel SHALL create the attempt's test session with the additional testing time its PNP document declares, though an `activate-as-option-set` names it, since the time is a condition of the whole attempt that no candidate turns on, unless its `prohibit-set` names it.
 
 #### Scenario: Fixed additional minutes
 - **WHEN** an attempt is started with a PNP document declaring 15 additional minutes in a delivery whose test has a 30-minute maximum
@@ -40,7 +40,7 @@ The kernel SHALL refuse a start, whether or not the candidate has an open attemp
 - **THEN** the kernel refuses the start, naming the PNP document, and records no attempt
 
 ### Requirement: Supports reach the candidate
-The kernel SHALL return to the candidate, with the attempt, the supports its PNP document activates at initialisation, offers as an option, and prohibits, with their parameters in the returned PNP document, and SHALL include in every item view, as a member that `specs/kernel/candidate-session` "Further item view members" lists, the catalog cards that `specs/qti/content-inspection` "Catalog cards for a PNP document" selects in each document of the view, each naming its document.
+The kernel SHALL return to the candidate, with the attempt, its PNP document and which supports are active, offered, and prohibited (`specs/qti/content-inspection` "Supports of a PNP document"), and SHALL include in every item view, as a member that `specs/kernel/candidate-session` "Further item view members" lists, the catalog cards that `specs/qti/content-inspection` "Catalog cards for a PNP document" selects in each document of the view, each naming its document.
 
 #### Scenario: Sign language activated
 - **WHEN** an attempt is started with a PNP document that activates `sign-language` at initialisation

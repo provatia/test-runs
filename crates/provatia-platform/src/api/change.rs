@@ -138,6 +138,25 @@ pub(crate) async fn change<T>(
     change_in(database, transaction, organization, actor, work).await
 }
 
+/// What [`change`] would answer, with nothing changed or recorded: the change
+/// `work` is made, and taken back.
+///
+/// # Errors
+///
+/// As [`change`].
+pub(crate) async fn preview<T>(
+    database: &Database,
+    organization: OrganizationId,
+    actor: Actor,
+    access: Access,
+    work: impl AsyncFnOnce(&mut PgConnection) -> Result<Changed<T>, ApiError>,
+) -> Result<T, ApiError> {
+    let mut transaction = begin(database.pool(), organization, actor, access).await?;
+    let changed = work(&mut transaction).await?;
+    transaction.rollback().await?;
+    Ok(changed.value)
+}
+
 /// Makes the change `work` as [`change`] does, in `transaction`, which acts
 /// for `organization` and in which the actor's access is checked already.
 ///

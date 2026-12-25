@@ -4,7 +4,8 @@
  * the screen says what it refused, and stays while the pointer or the focus is
  * on it. What it says is on the screen too, and what it takes back has a
  * control of its own there. The way back goes with that screen, which alone
- * would say why it was refused.
+ * would say why it was refused, and as something else is sent, which it would
+ * change on the screen alone, or wait for unseen.
  */
 import {
   createContext,
@@ -28,9 +29,17 @@ const SHOWN_MILLISECONDS = 6000;
 /** The event of a screen that says what it refused. */
 const REFUSED = "provatia-refused";
 
+/** The event of an operation that sends a request. */
+const SENT = "provatia-sent";
+
 /** Has what was done be said no longer, as the screen says what it refused. */
 export function hush(): void {
   window.dispatchEvent(new Event(REFUSED));
+}
+
+/** Has what was done be taken back no longer, as something else is sent. */
+export function endOffer(): void {
+  window.dispatchEvent(new Event(SENT));
 }
 
 /** What is said. */
@@ -54,6 +63,12 @@ export function Toasts({
   const strings = useStrings();
   const path = usePath();
   const [said, setSaid] = useState<Said>();
+  /** The last whose way back is over. */
+  const [settled, setSettled] = useState<Said>();
+  if (said !== settled && said?.path !== path) {
+    setSettled(said);
+  }
+  useEffect(() => listenTo([SENT], () => setSettled(said)), [said]);
   /** The path of the screen on which the pointer or the focus came to it. */
   const [heldAt, setHeldAt] = useState<string>();
   const isHeld = heldAt === path;
@@ -90,7 +105,7 @@ export function Toasts({
         {said === undefined ? null : (
           <div>
             <span>{said.text}</span>
-            {said.undo === undefined || said.path !== path ? null : (
+            {said.undo === undefined || said === settled ? null : (
               <Button
                 onPress={() => {
                   said.undo?.();

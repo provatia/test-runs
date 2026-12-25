@@ -7,9 +7,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 13757245211066428519
               },
               "version": 1
@@ -18,6 +15,10 @@
             "session": {
               "state": {
                 "choiceOrders": {
+                  "GAPS": [
+                    "Earth",
+                    "Moon"
+                  ],
                   "METALS": [
                     "Iron",
                     "Copper",
@@ -33,6 +34,7 @@
                 "completionStatus": "unknown",
                 "durationMilliseconds": 0,
                 "given": [
+                  "GAPS",
                   "METALS",
                   "PAIRS"
                 ],
@@ -42,6 +44,16 @@
                 "qtiContext": "null",
                 "randomState": 13757245211066428519,
                 "responses": {
+                  "GAPS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Earth",
+                          "second": "First"
+                        }
+                      }
+                    ]
+                  },
                   "METALS": {
                     "multiple": [
                       {
@@ -70,6 +82,9 @@
                       },
                       {
                         "identifier": "Edison"
+                      },
+                      {
+                        "identifier": "Moon"
                       }
                     ]
                   }
@@ -115,9 +130,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 13757245211066428519
               },
               "version": 1
@@ -126,6 +138,10 @@
             "session": {
               "state": {
                 "choiceOrders": {
+                  "GAPS": [
+                    "Earth",
+                    "Moon"
+                  ],
                   "METALS": [
                     "Iron",
                     "Copper",
@@ -141,6 +157,7 @@
                 "completionStatus": "unknown",
                 "durationMilliseconds": 20000,
                 "given": [
+                  "GAPS",
                   "METALS",
                   "PAIRS"
                 ],
@@ -149,6 +166,16 @@
                 "qtiContext": "null",
                 "randomState": 13757245211066428519,
                 "responses": {
+                  "GAPS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Earth",
+                          "second": "First"
+                        }
+                      }
+                    ]
+                  },
                   "METALS": {
                     "multiple": [
                       {
@@ -181,6 +208,9 @@
                       },
                       {
                         "identifier": "Edison"
+                      },
+                      {
+                        "identifier": "Moon"
                       }
                     ]
                   }

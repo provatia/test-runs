@@ -10,5 +10,6 @@ runs:
       with:
         path: conformance/sources
         key: qti-schemas-${{ hashFiles('conformance/fetch-sources.sh', 'conformance/sources.sha256') }}
+        restore-keys: qti-schemas-
     - shell: bash
       run: conformance/fetch-sources.sh

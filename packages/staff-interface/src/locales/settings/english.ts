@@ -103,30 +103,42 @@ export const ENGLISH = {
     roomRule: "Enter a room of 1 to 100 characters, or leave it empty.",
   },
   staffImport: {
-    fileDescription: "A CSV file of at most 10,000 lines.",
+    title: "Enter a list of staff",
+    /** The name of an empty list. */
+    fileName: "staff",
+    notes: (roles: string) => [
+      `Roles are ${roles}. Put ; between two.`,
+      "Someone who watches over several rooms has a line for each.",
+      "An empty room is every room, and an empty examination assigns them to none.",
+    ],
+    rules: {
+      name: "1 to 200 characters, or the name they have if they are here already",
+      email_address:
+        "The address of someone who may sign in, which no other organisation uses here",
+      roles: (roles: string) =>
+        `${roles}, with ; between two, or the roles they have if they are here already`,
+      examination:
+        "The title of an examination that is not closed, or nothing. When several have the title, the last part of the address of its page",
+      room: "A room of the examination in this line, or nothing",
+    },
+    toImport: (count: number) => `${counted(count, "line")} to enter`,
+    import: (count: number) => `Enter ${counted(count, "line")}`,
+    notYet: (file: string) => `Nothing of ${file} has been entered yet.`,
     newLinks: "Give new links",
     newLinksDescription:
       "For links that were lost or are too old. Everyone in the file who has not set up their sign-in gets a new one, and the one they have stops working.",
-    confirmTitle: "Import this file of staff?",
+    confirmTitle: "Enter this list of staff?",
     links: (count: number, until: string) =>
       `The links of ${counted(count, "person", "people")} are saved to a file. Each works once, until ${until}.`,
     handOut:
       "Send each person their own link and no other, since whoever has it can sign in as them. The file cannot be had again once you leave this page.",
     noLinks:
-      "The file is imported. It gave no new links, since everyone in it was here already.",
+      "The list is entered. It gave no new links, since everyone in it was here already.",
     linksFile: "invitation-links",
+    /** The headings of what the file of links adds to the list. */
+    linkColumns: ["Invitation link", "Works until"],
     saveAgain: "Save the links again",
     toList: "See the staff",
-    notes: [
-      "An email address that is not here yet adds someone. Someone who is here keeps their name and roles, and the line must have the same.",
-      "Someone who watches over several rooms has a line for each.",
-      "Roles stand between semicolons, as in the table below.",
-      "An examination is named by its title. When several have the title, use the last part of the address of its page.",
-      "An empty room is every room, and an empty examination assigns them to none.",
-    ],
-    roles: "Roles in the file",
-    roleInFile: "In the file",
-    role: "What it is",
   },
   platformCredentials: {
     title: "Platform credentials",
@@ -249,6 +261,7 @@ export const ENGLISH = {
       "candidate.update": "Changed a candidate",
       "candidate.store_photo": "Stored a candidate's photo",
       "candidate.remove_photo": "Removed a candidate's photo",
+      "candidate.export": "Downloaded a copy of a candidate's data",
       "candidate.erase": "Erased a candidate",
       "candidate.expire":
         "Erased a candidate, by the setting for closed examinations",
@@ -287,9 +300,9 @@ export const ENGLISH = {
       "response.return": "Returned a response",
       "mark.record": "Recorded a mark",
       "score.correct": "Corrected a score",
-      "outcome.supply": "Gave a score the CAT engine left out",
+      "outcome.supply": "Gave a score from outside the test",
       "outcome.supply_unconfirmed":
-        "Asked to give a score the CAT engine left out, outcome unknown",
+        "Asked to give a score from outside the test, outcome unknown",
       "results.release": "Released results",
       "examination.export_results": "Downloaded the results",
       "examination.rescore": "Rescored an examination",

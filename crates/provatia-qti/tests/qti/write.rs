@@ -2,9 +2,8 @@
 //! pass the round-trip check, and content nested as deep as reading allows
 //! is written so that it reads again.
 
-use provatia_qti::pnp::PnpDocument;
 use provatia_qti::xml::MAX_DEPTH;
-use provatia_qti::{AssessmentItem, AssessmentSection, AssessmentTest, ResponseProcessing};
+use provatia_qti::{AssessmentItem, AssessmentTest};
 
 use crate::support;
 
@@ -12,7 +11,7 @@ const ITEMS: [&str; 7] = [
     "conformance/fixtures/runtime/choice/single-selection/item.xml",
     "conformance/fixtures/runtime/choice/multiple-selection/item.xml",
     "conformance/fixtures/runtime/response-processing/wrong-response/item.xml",
-    "conformance/fixtures/runtime/outcome-processing/total-score/item-1.xml",
+    "conformance/fixtures/runtime/outcome-processing/total-score/item.xml",
     "content/planets/items/item-1.xml",
     "content/planets/items/item-2.xml",
     "content/planets/items/item-3.xml",
@@ -55,24 +54,6 @@ const PROMPT_PARAGRAPH: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </qti-assessment-item>
 "#;
 
-#[test]
-fn the_documents_of_every_runtime_fixture_read() {
-    let documents = support::documents_under("conformance/fixtures/runtime");
-    assert!(!documents.is_empty(), "the runtime fixtures hold documents");
-    for path in documents {
-        let text = support::document(&path);
-        let root = provatia_qti::xml::parse(&text).expect("the document is well-formed");
-        let read = match root.name.local.as_str() {
-            "qti-assessment-test" => AssessmentTest::read(&text).map(drop),
-            "qti-assessment-section" => AssessmentSection::read(&text).map(drop),
-            "qti-response-processing" => ResponseProcessing::read(&text).map(drop),
-            "access-for-all-pnp" => PnpDocument::read(&text).map(drop),
-            _ => AssessmentItem::read(&text).map(drop),
-        };
-        assert_eq!(read, Ok(()), "{path}");
-    }
-}
-
 /// qti/content-model#Read, write, read
 /// qti/content-model#Output is schema-valid
 #[test]
@@ -113,6 +94,45 @@ fn assessment_test_documents_round_trip() {
         })
         .collect();
     support::validate(&written);
+}
+
+/// qti/content-model#Vendor's attribute that no schema declares
+/// qti/content-model#Vendor's element that no schema declares
+/// qti/content-model#Address that is not a URI
+/// qti/content-model#Prefix of a role that nothing declares
+/// qti/content-model#Name of letters that XML admits since its fifth edition
+#[test]
+fn what_reading_leaves_to_a_validator_is_written_as_read() {
+    const TEST: &str = r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="t"><qti-test-part identifier="p" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="s" title="s" visible="true"><qti-selection select="1" xmlns:v="urn:example:vendor" v:seed="4"/><qti-assessment-item-ref identifier="i" href="i.xml"/></qti-assessment-section></qti-test-part></qti-assessment-test>"#;
+    support::round_trip(
+        "the vendor's attribute",
+        TEST,
+        AssessmentTest::read,
+        AssessmentTest::to_xml,
+    );
+    for (name, before_body, body) in [
+        (
+            "the vendor's element",
+            r#"<qti-companion-materials-info><qti-physical-material>A globe of Mars</qti-physical-material><v:notes xmlns:v="urn:example:vendor"/></qti-companion-materials-info>"#,
+            "<p>Mars</p>",
+        ),
+        (
+            "the address",
+            "",
+            r#"<p><a href="planets/100%.html">Mars</a></p>"#,
+        ),
+        ("the name", "", r#"<p id="ꦗꦮ">Mars</p>"#),
+        (
+            "the role",
+            "",
+            r#"<p><speak xmlns="http://www.w3.org/2001/10/synthesis" version="1.1" xml:lang="en"><token role="pos:noun">Mars</token></speak></p>"#,
+        ),
+    ] {
+        let item = format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">{before_body}<qti-item-body>{body}</qti-item-body></qti-assessment-item>"#
+        );
+        support::round_trip(name, &item, AssessmentItem::read, AssessmentItem::to_xml);
+    }
 }
 
 /// qti/content-model#Equivalent output

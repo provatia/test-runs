@@ -7,7 +7,13 @@ import { questionStrings } from "../../src/locales/part-strings.ts";
 import { navigate } from "../../src/navigation/routing.tsx";
 import { MissingSummary } from "../../src/screens/item-bank/question/form.tsx";
 import { Toasts, useToast } from "../../src/toast.tsx";
-import { buttonOf, drawn, showScreen } from "../support.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  drawn,
+  heldAnswer,
+  showScreen,
+} from "../support.tsx";
 
 /** A screen with members, of whom a press removes the first. */
 function Members({ onUndo }: { readonly onUndo: () => void }): ReactNode {
@@ -66,11 +72,46 @@ test("the focus that came to the button that takes back returns to where it was,
   expect(document.activeElement).toBe(second.host.querySelector("h1"));
 });
 
-test("what was done is said on the next screen too, and is taken back on its own alone", async () => {
+/** platform/staff-interface/actions#Group come back to */
+test("what was done is said on the next screen too, and is taken back on its own alone, until that is left", async () => {
   const { host } = await removed();
-  navigate("/candidates");
+  for (const path of ["/candidates", "/candidates/groups/grp_1"]) {
+    navigate(path);
+    await drawn();
+    expect(host.textContent).toContain("Ani is out of the group.");
+    expect(() => buttonOf(host, ENGLISH.undo)).toThrow();
+  }
+});
+
+/** platform/staff-interface/actions#More time given to a paused candidate */
+test("what was done is taken back no longer once something else is sent, also with the pointer on what says it", async () => {
+  answerRequests(() => heldAnswer().answer);
+  function Candidate(): ReactNode {
+    const say = useToast();
+    const { send } = useOperation();
+    return (
+      <>
+        <button onClick={() => say("Ani is paused.", () => undefined)}>
+          Pause
+        </button>
+        <button onClick={() => void send("POST", "/v1/time")}>Give</button>
+      </>
+    );
+  }
+  const { host } = showScreen(
+    <Toasts>
+      <Candidate />
+    </Toasts>,
+  );
+  buttonOf(host, "Pause").click();
   await drawn();
-  expect(host.textContent).toContain("Ani is out of the group.");
+  buttonOf(host, ENGLISH.undo).dispatchEvent(
+    new PointerEvent("pointerover", { bubbles: true }),
+  );
+  await drawn();
+  buttonOf(host, "Give").click();
+  await drawn();
+  expect(host.textContent).toContain("Ani is paused.");
   expect(() => buttonOf(host, ENGLISH.undo)).toThrow();
 });
 

@@ -3,13 +3,15 @@ import type { HighlightId } from "@provatia/attempt-controller";
 
 /**
  * The elements whose text is no text to highlight: a control and what it
- * holds, as a choice or a field; what shows no text, as the source of a
- * formula, the brackets of ruby, and the reading of ruby that a screen reader
- * alone is given; and the card of a support, which comes and goes with the
- * support, and would move the text after it.
+ * holds, as a field; what an interaction shows in a slot, as a choice in its
+ * control or what an answer lacks, but for its prompt and its passage; what
+ * shows no text, as the source of a formula, the brackets of ruby, and the
+ * reading of ruby that a screen reader alone is given; and the card of a
+ * support, which comes and goes with the support, and would move the text
+ * after it.
  */
 const NOT_TEXT =
-  "button, input, select, textarea, label, script, style, annotation, annotation-xml, rp, .qti-visually-hidden, [data-provatia-card], [contenteditable], [role=button]:not([data-provatia-highlight]), [role=checkbox], [role=radio], [role=option], [role=slider], [role=textbox], [role=listbox], [role=combobox]";
+  'button, input, select, textarea, label, script, style, annotation, annotation-xml, rp, .qti-visually-hidden, [data-response-identifier] > [slot]:not([slot="prompt"], [slot="passage"]), [data-provatia-card], [contenteditable], [role=button]:not([data-provatia-highlight]), [role=checkbox], [role=radio], [role=option], [role=slider], [role=textbox], [role=listbox], [role=combobox]';
 
 /** What marks the elements the highlights add to the content. */
 export const ADDED = "data-provatia-highlight";

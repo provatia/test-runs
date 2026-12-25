@@ -8,6 +8,7 @@ import "../question.css";
 import type { Question, StoredQuestion } from "@provatia/platform-client";
 import {
   type ReactNode,
+  type SyntheticEvent,
   useDeferredValue,
   useEffect,
   useMemo,
@@ -90,12 +91,9 @@ function lossesIn(drafts: ReturnType<typeof useDrafts>): readonly Loss[] {
 interface Pasted extends Entered {
   /** Tells the questions of this text from the same ones pasted another day. */
   readonly batch: string;
-  readonly language: string;
   readonly text: string;
   /** The topic all of them are filed under, empty for none. */
   readonly topic: string;
-  /** What a wrong answer costs, where it may cost anything. */
-  readonly wrongCosts?: string | undefined;
 }
 
 /** The idempotency key of `question` in the text `batch`. */
@@ -114,7 +112,9 @@ async function keyOf(batch: string, question: Question): Promise<string> {
  * has no version yet, so that the section reads it from the item bank.
  */
 function chosenOf({ name, question, points, item = "" }: Found): Chosen {
-  const given = question.options.map((option) => Number(option.points ?? 0));
+  const given = question.options.map((option) =>
+    pointsOf(option.points ?? "0"),
+  );
   return {
     id: item,
     title: name,
@@ -230,8 +230,23 @@ function lastNumber(text: string, pictures: Pictures): number {
 }
 
 /**
+ * Puts `text` into the field that has the focus, by the only commands that
+ * the field can undo. Chromium and WebKit insert a text line by line, which
+ * took a second for 200 questions, and markup as a whole in 5 ms; Firefox
+ * takes no markup in a field, and a text as a whole.
+ */
+function insertAtOnce(text: string): void {
+  const markup = text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  if (!document.execCommand("insertHTML", false, markup)) {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    document.execCommand("insertText", false, text);
+  }
+}
+
+/**
  * The field of the text, which stores each picture that comes with what is
- * pasted, and has a mark stand for it.
+ * pasted or dropped, and has a mark stand for it.
  */
 function PastedText({
   text,
@@ -255,28 +270,31 @@ function PastedText({
   const { paste: words } = questionStrings.useStrings();
   const { storing, fileRule } = textEditorStrings.useStrings();
   const { store, refusal } = useStoring();
+  /** Takes what `event` brings, unless the browser puts in all of it. */
+  const take = (event: SyntheticEvent, brought: DataTransfer) => {
+    const { target: field } = event;
+    const plain = brought.getData("text/plain");
+    const pasted = pastedFrom(
+      brought,
+      words.marks,
+      lastNumber(text + plain, pictures) + 1,
+    );
+    if (pasted.text !== plain && field instanceof HTMLTextAreaElement) {
+      event.preventDefault();
+      field.focus();
+      insertAtOnce(pasted.text);
+      for (const { number, file, alt } of pasted.pictures) {
+        onPicture(number, { alt });
+        void store(file, (name) => onPicture(number, { file: name }));
+      }
+    }
+  };
   return (
     <>
       <div
-        onPaste={(event) => {
-          const { target: field, clipboardData } = event;
-          const plain = clipboardData.getData("text/plain");
-          const pasted = pastedFrom(
-            clipboardData,
-            words.marks,
-            lastNumber(text + plain, pictures) + 1,
-          );
-          if (pasted.text !== plain && field instanceof HTMLTextAreaElement) {
-            event.preventDefault();
-            // Nothing else inserts a text in a way that the field can undo.
-            // eslint-disable-next-line @typescript-eslint/no-deprecated
-            document.execCommand("insertText", false, pasted.text);
-            for (const { number, file, alt } of pasted.pictures) {
-              onPicture(number, { alt });
-              void store(file, (name) => onPicture(number, { file: name }));
-            }
-          }
-        }}
+        onPaste={(event) => take(event, event.clipboardData)}
+        // The browser would leave the page for a file.
+        onDrop={(event) => take(event, event.dataTransfer)}
       >
         <TextField
           label={words.field}
@@ -393,7 +411,8 @@ function PasteForm({
     }
     setIsSaving(true);
     const items = new Map<string, string>();
-    for (const { words: named, name, block, ...each } of others) {
+    for (const { words: named, name, block, content, ...each } of others) {
+      const { [named]: earlier } = pasted.saved;
       const question = {
         ...questionOf(each.question, pictures, language),
         ...(each.points !== undefined && {
@@ -404,13 +423,17 @@ function PasteForm({
             }),
         }),
         // One about a passage lies where the passage does.
-        ...(passage !== undefined
-          ? { passage }
-          : picturesOf(each.question).length > 0 && { root }),
+        ...(earlier !== undefined
+          ? { version: earlier.version }
+          : passage !== undefined
+            ? { passage }
+            : picturesOf(each.question).length > 0 && { root }),
       };
       const stored = await saving.send<StoredQuestion>(
         "POST",
-        "/v1/questions",
+        earlier === undefined
+          ? "/v1/questions"
+          : `/v1/questions/${earlier.item}/versions`,
         { body: question, key: await keyOf(batch, question) },
       );
       const isStored =
@@ -424,14 +447,14 @@ function PasteForm({
         setIsSaving(false);
         return;
       }
-      const { id } = stored.value;
+      const { id, version } = stored.value;
       items.set(named, id);
       if (block.leftOut.length > 0) {
         onLoss({ item: id, language, text: name, leftOut: block.leftOut });
       }
       setPasted((before) => ({
         ...before,
-        saved: { ...before.saved, [named]: id },
+        saved: { ...before.saved, [named]: { item: id, version, content } },
       }));
     }
     rememberLanguage(language);

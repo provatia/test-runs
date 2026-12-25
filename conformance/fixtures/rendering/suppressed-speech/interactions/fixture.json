@@ -1,30 +1,28 @@
 {
-  "title": "Each interaction and choice of the fixture interactions/global-attributes that names screen-reader in data-qti-suppress-tts is shown and keeps its place for assistive technology",
+  "title": "Each interaction and choice that names screen-reader in data-qti-suppress-tts is shown and keeps its place for assistive technology",
   "features": [
-    "A-2a",
-    "A-2b",
     "A-40f",
-    "I-6",
     "Q-1",
-    "Q-10",
-    "Q-11",
-    "Q-12",
-    "Q-13",
-    "Q-14",
-    "Q-15",
-    "Q-17",
-    "Q-18",
-    "Q-19",
     "Q-2",
-    "Q-20",
-    "Q-21",
     "Q-3",
     "Q-4",
     "Q-5",
     "Q-6",
     "Q-7",
     "Q-8",
-    "Q-9"
+    "Q-9",
+    "Q-10",
+    "Q-11",
+    "Q-12",
+    "Q-13",
+    "Q-14",
+    "Q-15",
+    "Q-16",
+    "Q-17",
+    "Q-18",
+    "Q-19",
+    "Q-20",
+    "Q-21"
   ],
   "sources": [
     {
@@ -45,420 +43,41 @@
   },
   "expect": {
     "shown": [
-      {
-        "id": "associate-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "associable-mars-xml",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "choice-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "simple-mars-xml",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "drawing-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "end-attempt-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "extended-text-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "gap-match-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "gap-text-phobos-xml",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "gap-larger-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "graphic-associate-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "associable-mercury-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "graphic-gap-match-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "gap-img-saturn-xml",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "graphic-order-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "order-mercury-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "hotspot-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "hotspot-earth-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "hottext-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "hottext-orbit-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "inline-choice-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "label-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "inline-two-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "match-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "source-mariner-xml",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "target-mars-xml",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "media-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "order-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "order-earth-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "position-object-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "select-point-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "slider-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "text-entry-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "upload-xml",
-        "attributes": {
-          "aria-hidden": "false"
-        }
-      },
-      {
-        "id": "associate-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "associable-mars-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "choice-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "simple-mars-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "drawing-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "end-attempt-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "extended-text-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "gap-match-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "gap-text-phobos-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "gap-larger-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "graphic-associate-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "associable-mercury-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "graphic-gap-match-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "gap-img-saturn-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "graphic-order-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "order-mercury-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "hotspot-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "hotspot-earth-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "hottext-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "hottext-orbit-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "inline-choice-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "label-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "inline-two-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "match-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "source-mariner-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "target-mars-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "media-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "order-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "order-earth-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "stage-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "position-object-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "select-point-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "slider-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "text-entry-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      },
-      {
-        "id": "upload-lang",
-        "attributes": {
-          "aria-hidden": null
-        }
-      }
+      { "id": "associate", "attributes": { "aria-hidden": null } },
+      { "id": "associable-mars", "attributes": { "aria-hidden": null } },
+      { "id": "choice", "attributes": { "aria-hidden": null } },
+      { "id": "simple-mars", "attributes": { "aria-hidden": null } },
+      { "id": "drawing", "attributes": { "aria-hidden": null } },
+      { "id": "end-attempt", "attributes": { "aria-hidden": null } },
+      { "id": "extended-text", "attributes": { "aria-hidden": null } },
+      { "id": "gap-match", "attributes": { "aria-hidden": null } },
+      { "id": "gap-text-phobos", "attributes": { "aria-hidden": null } },
+      { "id": "gap-larger", "attributes": { "aria-hidden": null } },
+      { "id": "graphic-associate", "attributes": { "aria-hidden": null } },
+      { "id": "associable-mercury", "attributes": { "aria-hidden": null } },
+      { "id": "graphic-gap-match", "attributes": { "aria-hidden": null } },
+      { "id": "gap-img-saturn", "attributes": { "aria-hidden": null } },
+      { "id": "graphic-order", "attributes": { "aria-hidden": null } },
+      { "id": "order-mercury", "attributes": { "aria-hidden": null } },
+      { "id": "hotspot", "attributes": { "aria-hidden": null } },
+      { "id": "hotspot-earth", "attributes": { "aria-hidden": null } },
+      { "id": "hottext", "attributes": { "aria-hidden": null } },
+      { "id": "hottext-orbit", "attributes": { "aria-hidden": null } },
+      { "id": "inline-choice", "attributes": { "aria-hidden": null } },
+      { "id": "label", "attributes": { "aria-hidden": null } },
+      { "id": "inline-two", "attributes": { "aria-hidden": null } },
+      { "id": "match", "attributes": { "aria-hidden": null } },
+      { "id": "source-mariner", "attributes": { "aria-hidden": null } },
+      { "id": "target-mars", "attributes": { "aria-hidden": null } },
+      { "id": "media", "attributes": { "aria-hidden": null } },
+      { "id": "order", "attributes": { "aria-hidden": null } },
+      { "id": "order-earth", "attributes": { "aria-hidden": null } },
+      { "id": "position-object", "attributes": { "aria-hidden": null } },
+      { "id": "select-point", "attributes": { "aria-hidden": null } },
+      { "id": "slider", "attributes": { "aria-hidden": null } },
+      { "id": "text-entry", "attributes": { "aria-hidden": null } },
+      { "id": "upload", "attributes": { "aria-hidden": null } },
+      { "id": "portable-custom", "attributes": { "aria-hidden": null } }
     ]
   }
 }

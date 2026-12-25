@@ -2,11 +2,13 @@
 //! changes the session, which a rejected input leaves as it was.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use provatia_qti::{Identifier, VariableValue};
 
 use super::instance::ItemInstance;
 use super::navigation::Destination;
+use super::timing::Unit;
 use super::{ItemKey, Move, Phase, Plan, TestContent, TestInputError, TestSession};
 use crate::item_session::{ItemContent, ItemInputError, ItemSession, ItemState};
 use crate::time::Timestamp;
@@ -32,9 +34,16 @@ impl TestSession {
     pub fn begin(&mut self, content: &TestContent, at: Timestamp) -> Result<(), TestInputError> {
         self.timed(content, at, |session| {
             session.accept(content)?;
+            let mut is_first = false;
             session.apply_to_item(content, session.position, |session, item| {
+                is_first = session.state() == ItemState::Initial;
                 session.begin(item, at)
             })?;
+            if is_first {
+                let limits = session.limits(content, &Unit::Item(session.position));
+                let minimum = limits.and_then(|limits| limits.minimum);
+                session.item_begun = minimum.map_or(Duration::ZERO, |_| session.test_duration);
+            }
             session.start();
             Ok(())
         })
@@ -299,7 +308,8 @@ impl TestSession {
     /// given before, and reruns outcome processing once, in which an outcome
     /// of the test keeps its score: those of a closed item during the test
     /// or after it has ended, and those of the test, NULL included, once it
-    /// has ended. The items the session presents stay as they are.
+    /// has ended. The items the session presents stay as they are: a test
+    /// part that a pre-condition skipped before the score stays skipped.
     ///
     /// # Errors
     ///
@@ -384,17 +394,22 @@ impl TestSession {
 
     /// Re-evaluates the closed item of `key` against `version`, another
     /// version of its item, as [`ItemSession::reevaluate`] does, during the
-    /// test or after it has ended, and reruns outcome processing; the items
+    /// test or after it has ended, and reruns outcome processing, which reads
+    /// what the version declares, such as its correct responses; the items
     /// the session presents stay as they are. From then on the session runs,
     /// and restores, with content that carries the version
-    /// ([`TestContent::with_item_version`]).
+    /// ([`TestContent::with_item_version`]). The other instances of an item
+    /// presented more than once are re-evaluated in turn, with that content;
+    /// until the last is, a session whose version declares other variables
+    /// does not restore, and rejects any other input that needs one left.
     ///
     /// # Errors
     ///
     /// Rejects the input for an item the session does not present, as the
-    /// item session rejects it, with content that does not carry the
-    /// version an item was re-evaluated against before, and unless every
-    /// item session was restored.
+    /// item session rejects it, against a version that the content does not
+    /// take, with content that does not carry the version an item was
+    /// re-evaluated against before, and unless every item session was
+    /// restored.
     pub fn reevaluate(
         &mut self,
         content: &TestContent,
@@ -403,14 +418,40 @@ impl TestSession {
         version: &ItemContent,
     ) -> Result<(), TestInputError> {
         self.timed(content, at, |session| {
-            session.require_all_restored(content)?;
+            session.require_reevaluable(content, &key.reference)?;
             let index = session
                 .position_of(key)
                 .ok_or_else(|| TestInputError::UnknownItem(key.clone()))?;
+            let versioned = content
+                .with_item_version(&key.reference, version.clone())
+                .map_err(TestInputError::ItemVersion)?;
             session.apply_to_item(content, index, |item_session, item| {
                 let delivered = content.delivered_item(&key.reference).unwrap_or(item);
-                item_session.reevaluate(item, delivered, version)
+                let own = content.item_of(&key.reference, item_session);
+                item_session.reevaluate(own.unwrap_or(item), delivered, version)
             })?;
+            session.process_outcomes(&versioned);
+            Ok(())
+        })
+    }
+
+    /// Runs the outcome processing of `content`, the session's content with
+    /// the scoring of another version of its test
+    /// ([`provatia_qti::ResolvedTest::compare_scoring`]), over the item
+    /// sessions as they are. From then on the session runs, and restores,
+    /// with `content`.
+    ///
+    /// # Errors
+    ///
+    /// Rejects the input with content that is not the session's, and unless
+    /// every item session was restored.
+    pub fn reevaluate_outcomes(
+        &mut self,
+        content: &TestContent,
+        at: Timestamp,
+    ) -> Result<(), TestInputError> {
+        self.timed(content, at, |session| {
+            session.require_all_restored(content)?;
             session.process_outcomes(content);
             Ok(())
         })
@@ -584,6 +625,28 @@ impl TestSession {
         } else {
             Ok(instance)
         }
+    }
+
+    /// Rejects the re-evaluation of an instance of `reference` as
+    /// [`TestSession::require_all_restored`] does any input that needs every
+    /// item, but admits an instance of `reference` whose item stood in its
+    /// place before the version that another was re-evaluated against.
+    fn require_reevaluable(
+        &self,
+        content: &TestContent,
+        reference: &Identifier,
+    ) -> Result<(), TestInputError> {
+        let shared = content.numbered(reference) && content.carries_version(reference);
+        for position in 0..self.plan.len() {
+            let session = self
+                .key_at(position)
+                .filter(|key| shared && key.reference == *reference)
+                .and_then(|_| self.items.get(&position)?.session.as_ref());
+            if session.is_none_or(|session| content.item_of(reference, session).is_none()) {
+                self.require_restored(content, position)?;
+            }
+        }
+        Ok(())
     }
 
     /// Rejects an input that needs every item unless each was restored, with

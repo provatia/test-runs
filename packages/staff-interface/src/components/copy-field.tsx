@@ -40,15 +40,18 @@ export function CopyField({
 }: CopyFieldProps): ReactNode {
   const ids = useFieldIds();
   const shown = useRef<HTMLElement>(null);
-  const [said, setSaid] = useState("");
+  /** What became of the last copy, and of which value. */
+  const [copied, setCopied] = useState({ value, said: "" });
 
   const copy = async () => {
+    // The same words are announced again only where they were gone.
+    setCopied({ value, said: "" });
     const isCopied = await copyText(value);
     if (!isCopied && shown.current !== null) {
       // The staff member copies the selected value.
       getSelection()?.selectAllChildren(shown.current);
     }
-    setSaid(isCopied ? copiedText : notCopiedText);
+    setCopied({ value, said: isCopied ? copiedText : notCopiedText });
   };
 
   return (
@@ -77,7 +80,7 @@ export function CopyField({
         >
           {copyLabel}
         </Button>
-        <span role="status">{said}</span>
+        <span role="status">{copied.value === value ? copied.said : ""}</span>
       </div>
     </div>
   );

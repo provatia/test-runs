@@ -7,8 +7,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::body::Body;
-use provatia_api::{discard_rest, held_length};
 use tokio::sync::{Mutex, OwnedMutexGuard, OwnedSemaphorePermit, Semaphore};
 
 use crate::api::problem::{ApiError, Code};
@@ -50,25 +48,6 @@ impl Turns {
         within_max_wait(room).await?.map_err(|_| busy())
     }
 
-    /// Room for `body`, of at most `max_bytes`, of which nothing is read
-    /// meanwhile. The body of a request refused is dropped as it arrives, so
-    /// that a client still sending it reads why.
-    ///
-    /// # Errors
-    ///
-    /// As [`Turns::room_for`].
-    pub(crate) async fn room_for_body(
-        &self,
-        body: &mut Body,
-        max_bytes: usize,
-    ) -> Result<OwnedSemaphorePermit, ApiError> {
-        let room = self.room_for(held_length(body, max_bytes)).await;
-        if room.is_err() {
-            discard_rest(body, 2 * max_bytes).await;
-        }
-        room
-    }
-
     /// The turn, which the work keeps until it has ended.
     ///
     /// # Errors
@@ -98,7 +77,6 @@ fn busy() -> ApiError {
 
 #[cfg(test)]
 mod tests {
-    use axum::body::to_bytes;
     use axum::http::{StatusCode, header};
     use axum::response::IntoResponse;
     use tokio::time::Instant;
@@ -111,16 +89,13 @@ mod tests {
         let turns = Turns::new(4);
         let room = turns.room_for(4).await.expect("there is room");
         let turn = turns.take().await.expect("the turn is free");
-        let mut body = Body::from("four");
 
         let started = Instant::now();
-        let refused = turns.room_for_body(&mut body, 4).await;
+        let refused = turns.room_for(4).await;
         assert_eq!(started.elapsed(), MAX_WAIT);
         let response = refused.expect_err("no room").into_response();
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(response.headers()[header::RETRY_AFTER], "10");
-        let rest = to_bytes(body, 4).await.expect("the body ends");
-        assert!(rest.is_empty(), "what the client still sends is read");
         assert!(turns.take().await.is_err());
 
         drop((room, turn));

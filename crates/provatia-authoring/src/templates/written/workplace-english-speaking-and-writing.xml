@@ -57,22 +57,16 @@
   <qti-test-part identifier="speaking" title="Speaking" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1200" allow-late-submission="true"/>
-    <qti-assessment-section identifier="READ_ALOUD" title="Read a text aloud" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="PICTURE" title="Describe a picture" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="RESPOND" title="Respond to questions" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="INFORMATION" title="Respond to questions using information provided" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="OPINION" title="Express an opinion" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="READ_ALOUD" title="Read a text aloud" visible="true"/>
+    <qti-assessment-section identifier="PICTURE" title="Describe a picture" visible="true"/>
+    <qti-assessment-section identifier="RESPOND" title="Respond to questions" visible="true"/>
+    <qti-assessment-section identifier="INFORMATION" title="Respond to questions using information provided" visible="true"/>
+    <qti-assessment-section identifier="OPINION" title="Express an opinion" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="writing-sentences" title="Writing, questions 1 to 5" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="480"/>
-    <qti-assessment-section identifier="SENTENCES" title="Write a sentence based on a picture" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="SENTENCES" title="Write a sentence based on a picture" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="writing-tasks" title="Writing, questions 6 to 8" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>

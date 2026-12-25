@@ -46,6 +46,38 @@ impl Fixture {
             .is_some_and(|rejected| rejected == true)
     }
 
+    /// The XML documents of the fixture.
+    pub(crate) fn documents(&self) -> Result<Vec<PathBuf>> {
+        files::files(&self.directory, &|path| {
+            path.extension().is_some_and(|extension| extension == "xml")
+        })
+    }
+
+    /// A problem for each XML document of the fixture that neither its file
+    /// nor another of its documents names: an implementation never reads it,
+    /// so what it holds is shown by nothing. A package names its documents
+    /// in its manifest, or leaves one out on purpose.
+    pub(crate) fn unnamed_documents(&self) -> Result<Vec<String>> {
+        if self.id.kind() == "package" {
+            return Ok(Vec::new());
+        }
+        let mut texts = vec![(PathBuf::new(), self.document.to_string())];
+        for path in self.documents()? {
+            let text = crate::read(&path)?;
+            texts.push((path, text));
+        }
+        Ok(texts[1..]
+            .iter()
+            .filter_map(|(path, _)| Some((path, path.file_name()?.to_str()?)))
+            .filter(|(path, name)| {
+                !texts
+                    .iter()
+                    .any(|(other, text)| other != *path && text.contains(name))
+            })
+            .map(|(_, name)| format!("{}: names {name} nowhere", self.id))
+            .collect())
+    }
+
     /// The strings of the array `member` of the fixture file, which the
     /// format check requires to hold only strings.
     fn strings(&self, member: &str) -> Vec<String> {
@@ -95,6 +127,15 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<Fixture>> {
     let paths = files::files(root, &|path| {
         path.file_name().is_some_and(|name| name == FIXTURE_FILE)
     })?;
+    let stray = files::files(root, &|path| {
+        path.extension().is_some_and(|extension| extension == "xml")
+            && !path
+                .ancestors()
+                .any(|directory| directory.join(FIXTURE_FILE).is_file())
+    })?;
+    if let Some(document) = stray.first() {
+        return Err(format!("{} belongs to no fixture", document.display()).into());
+    }
     paths
         .into_iter()
         .map(|path| {
@@ -129,6 +170,42 @@ mod tests {
         let fixtures = discover(root.path()).expect("the fixtures are found");
         let ids: Vec<_> = fixtures.iter().map(|fixture| fixture.id.as_str()).collect();
         assert_eq!(ids, ["runtime/choice"]);
+    }
+
+    /// qti/conformance-suite#Document that its fixture names nowhere
+    #[test]
+    fn a_document_that_the_fixture_names_nowhere_is_a_problem() {
+        let root = Scratch::new();
+        root.write(
+            "runtime/choice/fixture.json",
+            r#"{ "subject": { "test": "test.xml" } }"#,
+        );
+        root.write("runtime/choice/test.xml", r#"<x href="items/item.xml"/>"#);
+        root.write("runtime/choice/items/item.xml", "<x/>");
+        root.write("runtime/choice/left.xml", r#"<x href="left.xml"/>"#);
+        let fixtures = discover(root.path()).expect("the fixtures are found");
+        assert_eq!(
+            fixtures[0].unnamed_documents().expect("they are read"),
+            ["runtime/choice: names left.xml nowhere"]
+        );
+    }
+
+    /// qti/conformance-suite#Document that its fixture names nowhere
+    #[test]
+    fn a_document_beside_no_fixture_file_is_an_error() {
+        let root = Scratch::new();
+        root.write("runtime/choice/fixture.jsn", "{}");
+        root.write("runtime/choice/items/item.xml", "<x/>");
+        let Err(error) = discover(root.path()) else {
+            panic!("the document is refused");
+        };
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "{} belongs to no fixture",
+                root.path().join("runtime/choice/items/item.xml").display()
+            )
+        );
     }
 
     #[test]

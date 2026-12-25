@@ -7,9 +7,11 @@ use axum::Router;
 use provatia_kernel_client::{ApiCredential, Client, HttpClient};
 use provatia_lti::{AccessTokenCache, KeySet, KeySetCache, SigningKey};
 use provatia_service::Service;
+use provatia_service::frame_scripts::{self, FrameScriptHashes, FrameScriptsError};
 use provatia_service::health::reachable;
 use provatia_service::sealing::SealingKeys;
 use sqlx::PgPool;
+use thiserror::Error;
 
 use crate::configuration::Configuration;
 use crate::endpoints;
@@ -17,13 +19,15 @@ use crate::id::RegistrationId;
 use crate::registrations::{self, Registration};
 use crate::signing_keys::{self, NewKey, ParsedKeys, SigningKeyError};
 
-/// The database, the configuration, the HTTP client, the learning
-/// platforms' key sets and access tokens, and the signing keys this instance
-/// has parsed.
+/// The database, the configuration, the hash sources of the player bundle, the
+/// HTTP client, the learning platforms' key sets and access tokens, and the
+/// signing keys this instance has parsed.
 #[derive(Debug, Clone)]
 pub struct ToolState {
     pub(crate) pool: PgPool,
     pub(crate) configuration: Arc<Configuration>,
+    /// Of the scripts the player runs in frames.
+    pub(crate) frame_scripts: Arc<FrameScriptHashes>,
     /// The HTTP client of the tool's requests to the kernel and to
     /// learning platforms, whose timeouts bound how long a launch waits and
     /// how long a score's publication takes.
@@ -41,17 +45,20 @@ impl ToolState {
     ///
     /// # Errors
     ///
-    /// Returns why a signing key cannot be generated, stored, or read.
+    /// Returns why the player bundle's hash sources cannot be read, or a
+    /// signing key be generated, stored, or read.
     ///
     /// # Panics
     ///
     /// Panics if the TLS backend cannot be initialised.
-    pub async fn load(pool: PgPool, configuration: Configuration) -> Result<Self, SigningKeyError> {
+    pub async fn load(pool: PgPool, configuration: Configuration) -> Result<Self, StateError> {
+        let frame_scripts = frame_scripts::read(&configuration.player_directory).await?;
         signing_keys::insert(&pool, &configuration.secret_keys, NewKey::First).await?;
-        let http = HttpClient::new();
+        let http = HttpClient::new().repeating();
         let state = Self {
             pool,
             configuration: Arc::new(configuration),
+            frame_scripts: Arc::new(frame_scripts),
             key_sets: Arc::new(KeySetCache::new(http.reqwest().clone())),
             access_tokens: Arc::default(),
             http,
@@ -94,6 +101,17 @@ impl ToolState {
         let keys = signing_keys::list(&self.pool, self.secret_keys(), &self.parsed_keys).await?;
         Ok(keys.iter().map(AsRef::as_ref).collect())
     }
+}
+
+/// Why a tool cannot start.
+#[derive(Debug, Error)]
+pub enum StateError {
+    /// The directory of the player bundle is not one.
+    #[error(transparent)]
+    Bundle(#[from] FrameScriptsError),
+    /// The signing key cannot be generated, stored, or read.
+    #[error(transparent)]
+    SigningKey(#[from] SigningKeyError),
 }
 
 impl Service for ToolState {

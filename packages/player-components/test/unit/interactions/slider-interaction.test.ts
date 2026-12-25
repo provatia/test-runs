@@ -189,9 +189,9 @@ test("the scale names both ends where a sum of steps such as 0.1 falls short of 
 /** player/rendering#Slider with more steps than its scale has room for */
 test("the scale names its ends alone where the labels of its steps have no room", async () => {
   const { component } = await placeRange(
-    slider('lower-bound="0" upper-bound="1000" step-label="true"'),
+    slider('lower-bound="0" upper-bound="100" step="10" step-label="true"'),
   );
-  expect(scaleOf(component)).toEqual(["0", "1,000"]);
+  expect(scaleOf(component)).toEqual(["0", "100"]);
 });
 
 test("the bounds of an integer are rounded away from the values between them", async () => {

@@ -53,6 +53,14 @@ impl Room {
         )
     }
 
+    /// Changes what the database holds by `statement`.
+    async fn change(&self, statement: &'static str) {
+        sqlx::query(statement)
+            .execute(&self.instance.database.pool)
+            .await
+            .expect("the change");
+    }
+
     /// The answer to the invigilator's `action` on the entry.
     pub(crate) async fn act(&self, action: &str) -> Answer {
         self.instance
@@ -169,12 +177,12 @@ async fn a_refused_entry_is_reported_to_the_request_that_waits_and_enters_again(
     let (reported, refused) = tokio::join!(waiting, refusing);
 
     assert_eq!(refused.status(), StatusCode::OK);
-    assert_eq!(refused.json::<Value>()["state"], "absent");
+    assert_eq!(refused.json::<Value>()["state"], "refused");
     assert_eq!(reported.status(), StatusCode::OK);
     assert_eq!(reported.json::<Value>(), told_refused());
     assert_eq!(
         room.recorded("entry.refuse", "entry.refused").await,
-        (1, vec!["absent".to_owned()])
+        (1, vec!["refused".to_owned()])
     );
     let again = room.waits().await;
     assert_eq!(
@@ -294,6 +302,62 @@ async fn a_refused_entry_returns_to_the_state_its_attempts_give_it() {
     }
 }
 
+/// platform/admission#Admitted after a refusal
+/// platform/invigilation#Candidate refused at the door
+/// platform/invigilation#Candidate refused and then admitted
+#[tokio::test]
+async fn the_report_and_the_record_tell_a_refusal_and_whether_the_candidate_came_back() {
+    for (comes_back, state) in [(false, "refused"), (true, "completed")] {
+        let room = Room::new().await;
+        room.waits().await;
+        assert_eq!(room.act("refusal").await.status(), StatusCode::OK);
+        if comes_back {
+            room.waits().await;
+            let admitted = room.act("admission").await;
+            assert_eq!(admitted.json::<Value>()["state"], "admitted");
+            let record = room
+                .instance
+                .read(&room.path("record"), &room.session)
+                .await;
+            let recorded: Vec<&Value> = record["happenings"]
+                .as_array()
+                .expect("the happenings")
+                .iter()
+                .map(|happening| &happening["type"])
+                .collect();
+            assert_eq!(
+                recorded,
+                [
+                    "entry.waiting",
+                    "entry.refused",
+                    "entry.waiting",
+                    "entry.admitted"
+                ]
+            );
+            room.admitted(true).await;
+        }
+        sqlx::query("UPDATE examinations SET state = 'closed', closed_at = now()")
+            .execute(&room.instance.database.pool)
+            .await
+            .expect("the examination closed");
+
+        let path = format!("/v1/examinations/{}/report", room.examination);
+        let report = room.instance.read(&path, &room.session).await;
+
+        assert_eq!(report["attendance"].as_array().map(Vec::len), Some(1));
+        assert_eq!(report["attendance"][0]["state"], state);
+        assert_eq!(report["happenings"].as_array().map(Vec::len), Some(1));
+        let refusal = &report["happenings"][0];
+        assert_eq!(refusal["type"], "entry.refused");
+        assert_eq!(refusal["entry"], room.entry.to_string());
+        assert!(
+            refusal["actor"]
+                .as_str()
+                .is_some_and(|actor| actor.starts_with("stf_"))
+        );
+    }
+}
+
 /// platform/entries#Candidate who will not sit
 #[tokio::test]
 async fn a_withdrawn_entry_is_listed_so_and_its_access_code_is_refused_as_withdrawn() {
@@ -348,6 +412,50 @@ async fn a_withdrawal_ends_the_entry_token_that_reads_the_entry() {
     assert_eq!(told["ended"], "completed");
 }
 
+/// A draft like the examination of `room`, of the version `version` of its
+/// test: through the API, the kernel would be asked for it.
+async fn make_up(room: &Room, version: i32) -> ExaminationId {
+    let drawn: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO examinations
+         SELECT (jsonb_populate_record(NULL::examinations, to_jsonb(made) || jsonb_build_object(
+                     'examination_id', gen_random_uuid(), 'title', 'TKA susulan',
+                     'state', 'draft', 'delivery_id', NULL, 'test_version', $1))).*
+         FROM examinations AS made
+         RETURNING examination_id",
+    )
+    .bind(version)
+    .fetch_one(&room.instance.database.pool)
+    .await
+    .expect("the make-up examination");
+    drawn.into()
+}
+
+/// platform/entries#Other test that cannot be read
+#[tokio::test]
+async fn an_entry_stays_where_the_test_it_would_move_to_cannot_be_read() {
+    let room = Room::new().await;
+    room.change(r#"UPDATE entries SET additional_seconds = '{"P1": 1800}'"#)
+        .await;
+    let other = make_up(&room, 2).await;
+
+    let moved = room
+        .instance
+        .post(
+            &room.path("move"),
+            &room.session,
+            &json!({ "examination": other, "reason": "Taken ill, 09:20" }),
+        )
+        .await;
+
+    assert_eq!(moved.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let entries: Vec<(uuid::Uuid, bool)> =
+        sqlx::query_as("SELECT entry_id, state = 'withdrawn' FROM entries")
+            .fetch_all(&room.instance.database.pool)
+            .await
+            .expect("the entries");
+    assert_eq!(entries, [(room.entry.uuid(), false)]);
+}
+
 /// A move withdraws its entry as a withdrawal does, the entry token that reads
 /// the entry included (`specs/platform/entries` "Moving an entry to another
 /// examination").
@@ -355,23 +463,13 @@ async fn a_withdrawal_ends_the_entry_token_that_reads_the_entry() {
 async fn a_move_ends_the_entry_token_that_reads_the_entry() {
     let room = Room::new().await;
     room.admitted(true).await;
-    // Time ends the admission, and the make-up examination is a draft copy
-    // of this one: through the API, the kernel would be asked for both.
-    let make_up: uuid::Uuid = sqlx::query_scalar(
-        "WITH ended AS (
-             UPDATE examinations SET opens_at = opens_at - interval '65 minutes',
-                                     closes_at = closes_at - interval '65 minutes'
-             RETURNING *)
-         INSERT INTO examinations
-         SELECT (jsonb_populate_record(NULL::examinations, to_jsonb(ended) || jsonb_build_object(
-                     'examination_id', gen_random_uuid(), 'title', 'TKA susulan',
-                     'state', 'draft', 'delivery_id', NULL))).*
-         FROM ended
-         RETURNING examination_id",
+    // Time ends the admission.
+    room.change(
+        "UPDATE examinations SET opens_at = opens_at - interval '65 minutes',
+                                 closes_at = closes_at - interval '65 minutes'",
     )
-    .fetch_one(&room.instance.database.pool)
-    .await
-    .expect("the admission ended, and the make-up examination");
+    .await;
+    let make_up = make_up(&room, 1).await;
     let reading = room.waits().await;
     assert_eq!(room.follow(&reading, "").await.status(), StatusCode::OK);
 
@@ -381,7 +479,7 @@ async fn a_move_ends_the_entry_token_that_reads_the_entry() {
             &room.path("move"),
             &room.session,
             &json!({
-                "examination": ExaminationId::from(make_up),
+                "examination": make_up,
                 "reason": "Taken ill, 09:20",
             }),
         )

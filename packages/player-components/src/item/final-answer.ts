@@ -119,8 +119,8 @@ export class FinalAnswer {
       class="provatia-notice"
       lang=${locale.language}
     >
-      <span role="status" tabindex="-1"
-        >${answered ? words.final : words.notice}</span
+      <bdi role="status" tabindex="-1"
+        >${answered ? words.final : words.notice}</bdi
       >
       ${
         waiting === undefined || readOnly
@@ -130,7 +130,7 @@ export class FinalAnswer {
               data-variant="primary"
               @click=${() => this.#confirm(waiting)}
             >
-              ${words.confirm(waiting.option)}
+              <bdi>${words.confirm(waiting.option)}</bdi>
             </button>`
       }
     </div>`;
@@ -161,31 +161,18 @@ export class FinalAnswer {
     event.stopImmediatePropagation();
     const { interaction } = event.composedPath()[0] as InteractionComponent;
     const { identifier: response, value } = event;
-    const option = optionOf(interaction, value);
+    const option = value && optionOf(interaction, value);
     this.#chosen =
-      option === undefined
+      value === undefined || option === undefined
         ? undefined
         : { key: item.itemKey, response, value, option };
     item.requestUpdate();
   }
 
-  /**
-   * Gives `chosen` as the final answer, and moves the focus from the control,
-   * which goes, to the words that say the answer is final, where it would
-   * otherwise be lost to the page.
-   */
+  /** Gives `chosen` as the final answer. */
   #confirm({ response, value }: Chosen): void {
-    const item = this.#item;
     this.#chosen = undefined;
-    item.dispatchEvent(new ResponseChangedEvent(response, value));
-    item.requestUpdate();
-    void item.updateComplete
-      // What of the item does not load is told of by its event.
-      .catch(() => undefined)
-      .then(() => {
-        item.renderRoot
-          .querySelector<HTMLElement>('[part="final-answer"] [role="status"]')
-          ?.focus();
-      });
+    this.#item.dispatchEvent(new ResponseChangedEvent(response, value));
+    this.#item.requestUpdate();
   }
 }

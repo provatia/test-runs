@@ -1,7 +1,9 @@
 import type { Move } from "@provatia/attempt-controller";
-import type { AvailableMoves } from "@provatia/kernel-client";
-import { expect, test } from "vitest";
+import { layoutFindings } from "@provatia/browser-testing/layout";
+import type { AvailableMoves, ItemKey } from "@provatia/kernel-client";
+import { expect, onTestFinished, test } from "vitest";
 
+import { movesWith } from "../../../samples/attempts.ts";
 import {
   CheckAnswersEvent,
   NavigateEvent,
@@ -10,7 +12,7 @@ import {
 import { ENGLISH } from "../../../src/locales/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import { placeInPage } from "../../placed-item.ts";
-import { movesWith } from "../../shell.ts";
+import { resizeViewport } from "../../viewport.ts";
 
 /** A navigation that shows the moves `changed` names. */
 async function placed(
@@ -131,4 +133,93 @@ test("the navigation shows the strings of the locale it is given, marked with it
   expect(region?.getAttribute("lang")).toBe(INDONESIAN.language);
   expect(region?.getAttribute("aria-label")).toBe(strings.label);
   expect(labels(navigation)).toEqual([strings.previous, strings.next]);
+});
+
+/**
+ * player/design-system#Early end on a phone
+ * player/design-system#Title of a page on a phone
+ */
+test("on the narrowest screen, also with its text at twice the size, the place is whole and lies over no move, and a title and what stands beside an early end lie above the moves", async () => {
+  await resizeViewport(320, 640);
+  document.body.style.margin = "0";
+  onTestFinished(() => document.body.removeAttribute("style"));
+  const items = Array.from(
+    { length: 100 },
+    (_, index) => `I${String(index + 1)}` as ItemKey,
+  );
+  const places = {
+    number: { numbers: { first: 100, last: 100 }, titles: {} },
+    numbers: { numbers: { first: 91, last: 100 }, titles: {} },
+    title: {
+      numbers: undefined,
+      titles: { I100: "Pertanggungjawaban: jawab dengan berbicara" },
+    },
+  };
+  const linear = { items: [] };
+  const moves = {
+    "a middle question": { items },
+    "the last question": { items, next: false },
+    "a linear question": { ...linear, end_test: false },
+    "an early end": linear,
+    "the end": { ...linear, next_ends_test: true },
+  };
+  const found: string[] = [];
+  for (const [locale, endTest] of [
+    [ENGLISH, "End the examination"],
+    [ENGLISH, "Finish and hand in the paper"],
+    [INDONESIAN, "Akhiri ujian"],
+    [INDONESIAN, "Mempertanggungjawabkan jawaban"],
+  ] as const) {
+    for (const [place, shown] of Object.entries(places)) {
+      for (const [at, offered] of Object.entries(moves)) {
+        for (const previous of [false, true]) {
+          const progress = document.createElement("provatia-progress");
+          const navigation = document.createElement("provatia-navigation");
+          // The words of a host, as the candidate interface gives them.
+          navigation.locale = {
+            ...locale,
+            strings: {
+              ...locale.strings,
+              navigation: { ...locale.strings.navigation, endTest },
+            },
+          };
+          progress.locale = locale;
+          Object.assign(progress, shown, {
+            items: offered.items,
+            lastNumber: 100,
+            position: "I100",
+          });
+          navigation.moves = movesWith({ ...offered, previous });
+          // The room that the player leaves at the edges of the screen.
+          navigation.style.paddingInline = "20px";
+          navigation.append(progress);
+          document.body.append(navigation);
+          await navigation.updateComplete;
+          await progress.updateComplete;
+          const isAbove = place === "title" || at === "an early end";
+          for (const size of ["100%", "200%"]) {
+            document.documentElement.style.fontSize = size;
+            const tops = controls(navigation).map(
+              (control) => control.getBoundingClientRect().top,
+            );
+            const { bottom } = progress.getBoundingClientRect();
+            found.push(
+              ...[
+                ...layoutFindings(),
+                ...(isAbove && bottom > Math.min(...tops)
+                  ? ["it does not stand above the moves"]
+                  : []),
+              ].map(
+                (finding) =>
+                  `${place} at ${at}${previous ? " with a way back" : ""}, ${locale.language}, ${size}: ${finding}`,
+              ),
+            );
+          }
+          document.documentElement.style.fontSize = "";
+          navigation.remove();
+        }
+      }
+    }
+  }
+  expect(found).toEqual([]);
 });

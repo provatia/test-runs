@@ -7,7 +7,6 @@
 import type {
   AttemptStatus,
   AwaitedTestPart,
-  NamedTestPart,
   Snapshot,
 } from "@provatia/attempt-controller";
 import { FOCUS } from "@provatia/tokens/parts/focus";
@@ -15,9 +14,9 @@ import { NOTICE } from "@provatia/tokens/parts/notice";
 import { css, html, nothing } from "lit";
 
 import { LoadedWords } from "../locales/loaded-words.js";
-import { LocalizedElement } from "../localized-element.js";
 import { TEXT_STYLES } from "./text-styles.js";
 import { clock } from "./time-left.js";
+import { WordedElement } from "./worded-element.js";
 
 /** What the component reads of the attempt's status. */
 type PartScheduleStatus = Pick<
@@ -66,7 +65,7 @@ export interface PartScheduleSnapshot extends Pick<
  * document.body.append(schedule);
  * ```
  */
-export class ProvatiaPartSchedule extends LocalizedElement {
+export class ProvatiaPartSchedule extends WordedElement<"partSchedule"> {
   static override properties = {
     snapshot: { attribute: false },
   };
@@ -110,7 +109,7 @@ export class ProvatiaPartSchedule extends LocalizedElement {
    */
   declare snapshot: PartScheduleSnapshot | undefined;
 
-  readonly #words = new LoadedWords(this, "partSchedule", {
+  protected readonly words = new LoadedWords(this, "partSchedule", {
     en: async () =>
       (await import("../locales/part-schedule-english.js"))
         .ENGLISH_PART_SCHEDULE,
@@ -126,13 +125,6 @@ export class ProvatiaPartSchedule extends LocalizedElement {
   constructor() {
     super();
     this.snapshot = undefined;
-  }
-
-  /** Settles once the component shows its words, where they load. */
-  protected override async getUpdateComplete(): Promise<boolean> {
-    await super.getUpdateComplete();
-    await this.#words.loading;
-    return super.getUpdateComplete();
   }
 
   protected override willUpdate(): void {
@@ -156,8 +148,7 @@ export class ProvatiaPartSchedule extends LocalizedElement {
   }
 
   protected override render() {
-    const snapshot = this.snapshot;
-    const locale = this.#words.locale();
+    const { snapshot, localeShown: locale } = this;
     if (locale === undefined || snapshot === undefined) {
       return nothing;
     }
@@ -173,41 +164,49 @@ export class ProvatiaPartSchedule extends LocalizedElement {
       awaited === undefined && positionChange === "test_part_opened"
         ? this.#lastAwaited
         : undefined;
-    const name = (part: NamedTestPart) => part.title ?? words.untitled;
-    const said = opened === undefined ? nothing : words.opened(name(opened));
+    const said =
+      opened === undefined
+        ? nothing
+        : html`<bdi>${words.opened(opened.title)}</bdi>`;
     return html`<div lang=${language}>
       ${
         awaited === undefined
           ? nothing
           : html`<h2 tabindex="-1">
                 <bdi lang=${awaited.title === undefined ? nothing : ""}
-                  >${name(awaited)}</bdi
+                  >${awaited.title ?? words.untitled}</bdi
                 >
               </h2>
               <p>
-                ${words.opensAt(
-                  new Intl.DateTimeFormat(language, {
-                    timeStyle: "short",
-                  }).format(new Date(awaited.opens_at)),
-                )}
+                <bdi
+                  >${words.opensAt(
+                    new Intl.DateTimeFormat(language, {
+                      timeStyle: "short",
+                    }).format(new Date(awaited.opens_at)),
+                  )}</bdi
+                >
               </p>
               <p class="left">
-                ${words.left(
-                  clock(snapshot.untilOpening ?? 0, strings.timers.separator),
-                )}
+                <bdi
+                  >${words.left(
+                    clock(snapshot.untilOpening ?? 0, strings.timers.separator),
+                  )}</bdi
+                >
               </p>
-              <p>${words.waiting}</p>`
+              <p><bdi>${words.waiting}</bdi></p>`
       }
       ${
         closed.length === 0
           ? nothing
           : html`<p class="provatia-notice">
-              ${words.closedBeforeStart(
-                new Intl.ListFormat(language).format(
-                  closed.map((part) => part.title ?? part.identifier),
-                ),
-                closed.length,
-              )}
+              <bdi
+                >${words.closedBeforeStart(
+                  new Intl.ListFormat(language).format(
+                    closed.map((part) => part.title ?? part.identifier),
+                  ),
+                  closed.length,
+                )}</bdi
+              >
             </p>`
       }
       <p role="status">${said}</p>

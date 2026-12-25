@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import { codeAfter } from "@provatia/platform-testing/authenticator";
 import {
-  scrollsHorizontally,
   stringsOutsideLocale,
   wcagFailures,
 } from "@provatia/platform-testing/screen-check";
@@ -191,5 +191,5 @@ test("the sign-in screen does not scroll horizontally 320 CSS pixels wide", asyn
   await page.goto("/");
   await page.locator("input[name=password]").press("Enter");
   await expect(page.locator(".provatia-field-error")).toHaveCount(2);
-  expect(await scrollsHorizontally(page)).toBe(false);
+  expect(await layoutFailures(page)).toEqual([]);
 });

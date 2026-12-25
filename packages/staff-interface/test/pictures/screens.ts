@@ -4,7 +4,12 @@
  * a screen that is new is shown here or fails the type check.
  */
 import { expect, type Page } from "@playwright/test";
-import type { ContentDescription } from "@provatia/platform-client";
+import type {
+  ContentDescription,
+  ImportedPackage,
+  ObservationCounts,
+  ResultOfOneAttempt,
+} from "@provatia/platform-client";
 import { selectWords } from "@provatia/platform-testing/staff-screens";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 
@@ -12,10 +17,13 @@ import type { ScreenPath } from "../../src/navigation/paths.ts";
 import type { AllStrings } from "../strings.ts";
 import { ENGLISH_FOR_GUIDES } from "../test-templates.ts";
 import {
+  ABSENT,
+  addedAnew,
   ADMINISTRATOR,
   ASSEMBLY,
   AT,
   CLOSED,
+  CORRECTED,
   DRAFT,
   GROUPS,
   IMPORTED,
@@ -31,6 +39,7 @@ import {
   PICTURE_STORED,
   PRACTICE,
   QUESTION,
+  QUESTION_CORRECTED,
   QUESTION_SET,
   RECORDS,
   RELEASE,
@@ -40,7 +49,7 @@ import {
   RESULTS,
   SOUND_READ,
   STAFF_IMPORTED,
-  TEST,
+  underWay,
   UNLIKE,
 } from "./stand-in.ts";
 
@@ -160,6 +169,26 @@ function describedWith(described: Partial<ContentDescription>): Answers {
   };
 }
 
+/** What the import of a test and its three questions stored, two faulty. */
+const IMPORTED_PACKAGE: ImportedPackage = {
+  content: (
+    [
+      ["tst_ipa", "test", "Ulangan IPA", {}],
+      ["itm_1", "item", "Fotosintesis", { key_fault: "scores_nobody" }],
+      ["itm_2", "item", "Massa atom", { companion_materials: ["calculator"] }],
+      ["itm_3", "item", "Rantai makanan", {}],
+    ] as const
+  ).map(([id, kind, title, faults]) => ({
+    id,
+    kind,
+    title,
+    qti_identifier: id,
+    version: 1,
+    companion_materials: [],
+    ...faults,
+  })),
+};
+
 /** The refusal of a request that names the member at `pointer`. */
 function refusedAt(...pointers: readonly string[]): object {
   return refusal(400, "invalid_request", {
@@ -191,21 +220,78 @@ export function screens(
     questionKinds,
     staffMembers,
     staffImport,
-    csvImport,
+    listEntry,
   } = strings;
-  const importFile = each(async (page) => {
-    await page.locator("input[type=file]").setInputFiles({
-      name: "staff.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from("file"),
-    });
-  }, press(strings.files.import));
+  const chooseList =
+    (...rows: readonly string[]): Step =>
+    (page) =>
+      page.locator("input[type=file]").setInputFiles({
+        name: "january.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(rows.join("\n")),
+      });
+  const chooseStaff = chooseList(
+    "name;email_address;roles",
+    "Sari;sari@example.org;invigilator",
+    "Budi;budi@example.org;invigilator",
+    "Citra;citra@example.org;invigilator",
+  );
   const written = each(
     fill(question.text, "Which planet is known as the red planet?"),
     ...["Venus", "Mars", "Jupiter", "Saturn"].map((planet, index) =>
       fill(question.option(index + 1), planet),
     ),
     (page) => page.getByLabel(question.isRight(2), { exact: true }).check(),
+  );
+  /** The absent of the closed examination, on whose screen `then` is done. */
+  const ofAbsent = (...then: readonly Step[]): Shown => ({
+    at: `${AT.closed}/absent`,
+    answers: {
+      [`GET /v1${AT.closed}/entries`]: pageOf(ABSENT),
+      [`POST /v1${AT.practice}/entries`]: {
+        added: ABSENT.map(addedAnew),
+        left_out: [],
+      },
+    },
+    then: each(...then),
+  });
+  const enterAbsentIn = (title: string) =>
+    press(
+      examinations.ofExamination(
+        strings.absences.enterCount(ABSENT.length),
+        title,
+      ),
+    );
+  /**
+   * The move of who is paused in the open examination, where `then` is done
+   * and the test of the other leaves out what `leftOut` says.
+   */
+  const ofMovingSeveral = (
+    leftOut: readonly object[],
+    ...then: readonly Step[]
+  ): Shown => ({
+    at: `${AT.open}/invigilation/move`,
+    answers: {
+      [`GET /v1${AT.open}/observation`]: underWay,
+      [`GET /v1/tests/${OPEN.test}`]: {
+        timed_units: [{ identifier: "P1", title: "Mechanics" }],
+      },
+      [`POST /v1${AT.practice}/entries`]: { added: [], left_out: leftOut },
+      ...Object.fromEntries(
+        ABSENT.map((entry, index) => [
+          `POST /v1${AT.open}/entries/${entry.id}/move`,
+          { added: addedAnew(entry, index) },
+        ]),
+      ),
+    },
+    then: each(...then),
+  });
+  const moveThem = each(
+    select(strings.moves.to, PRACTICE.id),
+    fill(strings.moves.reason, "Power cut, 09:10"),
+    async (page) => {
+      await page.getByRole("main").locator("button[type='submit']").click();
+    },
   );
   const ofKind = (
     kind: keyof AllStrings["questionKinds"],
@@ -369,20 +455,15 @@ export function screens(
     },
     "/examinations/:examination/settings": {
       "settings of a draft": { at: `${AT.draft}/settings` },
-      "settings of a draft, a full rank and context variables": {
+      "settings of a draft, a full rank": {
         at: `${AT.draft}/settings`,
         answers: {
-          [`GET /v1/tests/${TEST.id}`]: {
-            ...TEST,
-            declares_context_variables: true,
-          },
           [`GET /v1/examinations/${DRAFT.id}`]: {
             ...DRAFT,
             rank: {
               outcomes: ["SCORE", "MECHANICS"],
               shown_to_candidates: false,
             },
-            context_values: { COHORT: { base: { string: "12 A" } } },
           },
         },
       },
@@ -400,16 +481,42 @@ export function screens(
           [`GET /v1/examinations/${DRAFT.id}/entries`]: EMPTY,
         },
       },
-      "entries, the time of one": {
-        at: `${AT.draft}/candidates`,
+    },
+    "/examinations/:examination/candidates/:entry": {
+      "candidate of an examination": {
+        at: AT.candidate,
         answers: {
           [`GET /v1/examinations/${DRAFT.id}`]: {
             ...DRAFT,
-            declares_context_variables: true,
+            rooms: OPEN.rooms,
+            room_hours: [
+              {
+                room: "Lab 3",
+                opens_at: "2027-01-12T03:00:00Z",
+                closes_at: "2027-01-12T03:30:00Z",
+              },
+            ],
           },
         },
-        then: press(examinations.additionalTimeFor(RECORDS[0]?.name ?? "")),
       },
+    },
+    "/examinations/:examination/absent": {
+      absent: ofAbsent(),
+      "absent, to one of two rooms": ofAbsent(enterAbsentIn(OPEN.title)),
+      "absent, entered in another": ofAbsent(
+        enterAbsentIn(PRACTICE.title),
+        see(examinations.printSlips(ABSENT.length)),
+      ),
+    },
+    "/examinations/:examination/rooms": {
+      rooms: { at: `${AT.open}/rooms` },
+      "rooms, none": { at: `${AT.draft}/rooms` },
+    },
+    "/examinations/:examination/rooms/:room": {
+      room: { at: `${AT.open}/rooms/Lab%203` },
+    },
+    "/examinations/:examination/new-room": {
+      "new room": { at: `${AT.open}/new-room` },
     },
     "/examinations/:examination/access-codes": {
       "access codes": { at: `${AT.open}/access-codes` },
@@ -428,20 +535,54 @@ export function screens(
             not_started: 0,
             completed: 0,
             absent: 0,
+            refused: 0,
             withdrawn: 0,
             timed_units: [],
-          },
+          } satisfies ObservationCounts,
         },
       },
+    },
+    "/examinations/:examination/invigilation/move": {
+      "candidates to move": ofMovingSeveral([]),
+      "candidates to move, without their time": ofMovingSeveral(
+        [
+          { field: "/additional_seconds/P1", entries: 2 },
+          { field: "/context_values/CHOSEN_PARTS", entries: 2 },
+          { field: "/outcomes/FIRST_STAGE", entries: 1 },
+        ],
+        moveThem,
+        see(strings.leftOut.goOn),
+      ),
+      "candidates moved": ofMovingSeveral(
+        [],
+        moveThem,
+        see(strings.moves.formerCodes),
+      ),
     },
     "/examinations/:examination/invigilation/:entry": {
       entry: { at: AT.entry },
     },
     "/examinations/:examination/invigilation/:entry/move": {
       "entry to move": { at: `${AT.entry}/move` },
+      "entry moved": {
+        at: `${AT.entry}/move`,
+        answers: {
+          [`POST /v1${AT.practice}/entries`]: { added: [], left_out: [] },
+          [`POST /v1${AT.entry.replace("invigilation", "entries")}/move`]: {
+            added: addedAnew(ABSENT[2], 0),
+          },
+        },
+        then: each(
+          select(strings.moves.to, PRACTICE.id),
+          fill(strings.moves.reason, "Taken ill, 09:20"),
+          press(strings.moves.move(RECORDS[2]?.name ?? "")),
+          see(strings.moves.formerCode),
+        ),
+      },
     },
     "/examinations/:examination/report": {
       report: { at: `${AT.closed}/report` },
+      "report of a room": { at: `${AT.closed}/report?room=Lab+3` },
     },
     "/examinations/:examination/marking": {
       marking: { at: `${AT.closed}/marking` },
@@ -480,6 +621,28 @@ export function screens(
           [`GET /v1${AT.closed}/release`]: { ...RELEASE, not_rescored: 1 },
         },
       },
+      "results, being rescored": {
+        at: `${AT.closed}/results`,
+        answers: {
+          [`GET /v1${AT.closed}`]: {
+            ...CLOSED,
+            scored_test_version: 4,
+            replacements: [
+              {
+                item: ITEM.id,
+                title: ITEM.title,
+                qti_identifier: "pendulum",
+                version: 2,
+              },
+            ],
+            rescoring: {
+              attempts_rescored: 3,
+              attempts_skipped: 0,
+              attempts_remaining: 1,
+            },
+          },
+        },
+      },
       "results, more": {
         at: `${AT.closed}/results`,
         then: press(strings.more),
@@ -487,9 +650,80 @@ export function screens(
     },
     "/examinations/:examination/results/rescoring": {
       rescoring: { at: `${AT.closed}/results/rescoring` },
+      "rescoring, a test that changed more": {
+        at: `${AT.closed}/results/rescoring`,
+        answers: {
+          [`GET /v1${AT.closed}/corrected-content`]: pageOf(
+            CORRECTED.slice(0, 1).map((test) => ({
+              ...test,
+              differences: [
+                { kind: "questions", place: "Motion" },
+                { kind: "time_limit" },
+              ],
+            })),
+          ),
+        },
+      },
+      "rescoring, nothing corrected": {
+        at: `${AT.closed}/results/rescoring`,
+        answers: { [`GET /v1${AT.closed}/corrected-content`]: EMPTY },
+      },
     },
     "/examinations/:examination/results/:attempt": {
       result: { at: AT.result },
+      "result, a question": {
+        at: AT.result,
+        then: open(strings.marking.question(12)),
+      },
+      "result, a score from outside the test": {
+        at: AT.result,
+        answers: {
+          [`GET /v1${AT.closed}`]: {
+            ...CLOSED,
+            rank: { outcomes: ["SCORE"], shown_to_candidates: true },
+          },
+          [RESULT_READ]: {
+            ...RESULT,
+            released_at: "2027-01-09T03:00:00Z",
+            released_by: ADMINISTRATOR.id,
+            rank: { attempt: RESULT.attempt, rank: 12, ranked: 500 },
+            candidate_outcomes: [
+              ...RESULT.candidate_outcomes,
+              {
+                identifier: "FIRST_STAGE",
+                label: "First stage",
+                value: { base: { float: 450 } },
+                maximum: 550,
+              },
+            ],
+            revisions: [
+              ...RESULT.revisions,
+              {
+                number: 2,
+                kind: "outcome_given",
+                revised_at: "2027-01-10T07:20:00Z",
+                given_by: ADMINISTRATOR.id,
+                reason: "Misread. The announcement says 450.",
+                given: [
+                  {
+                    identifier: "FIRST_STAGE",
+                    label: "First stage",
+                    before: { base: { float: 350 } },
+                    after: { base: { float: 450 } },
+                  },
+                ],
+                changed: [
+                  {
+                    identifier: "SCORE",
+                    before: { base: { float: 62.5 } },
+                    after: { base: { float: 70 } },
+                  },
+                ],
+              },
+            ],
+          } satisfies ResultOfOneAttempt,
+        },
+      },
       "result, a section cut short": {
         at: AT.result,
         answers: {
@@ -520,16 +754,16 @@ export function screens(
           [RESULT_READ]: {
             ...RESULT,
             // No marker scores a question that is tried more than once.
-            items: RESULT.items.map(
-              ({ item, key, number, version, duration, outcomes }) => ({
-                item,
-                key,
-                number,
-                version,
-                duration,
-                outcomes,
-                not_rescored: { version: 2, reason: "tried_more_than_once" },
-              }),
+            items: RESULT.items.map((item) =>
+              item.key === "I10"
+                ? {
+                    ...item,
+                    not_rescored: {
+                      version: 2,
+                      reason: "tried_more_than_once",
+                    },
+                  }
+                : item,
             ),
           },
         },
@@ -573,6 +807,20 @@ export function screens(
     },
     "/item-bank/import": {
       "package to import": { at: "/item-bank/import" },
+      "package imported, two to check": {
+        at: "/item-bank/import",
+        answers: { "POST /v1/packages": IMPORTED_PACKAGE },
+        then: each(
+          (page) =>
+            page.locator("input[type=file]").setInputFiles({
+              name: "mars.zip",
+              mimeType: "application/zip",
+              buffer: Buffer.from("package"),
+            }),
+          press(strings.files.import),
+          see(itemBank.toCheck(2)),
+        ),
+      },
     },
     "/item-bank/new-test": {
       "new test": { at: "/item-bank/new-test" },
@@ -896,6 +1144,7 @@ export function screens(
       item: { at: AT.item },
       passage: { at: AT.passage },
       "question set": { at: AT.questionSet },
+      "item, corrected": { at: AT.item, answers: QUESTION_CORRECTED },
       "test, imported": { at: AT.test, answers: IMPORTED },
       "test, imported with a file": { at: AT.test, answers: NOT_EXCHANGEABLE },
       "item, not changed here": {
@@ -914,6 +1163,31 @@ export function screens(
               ],
             },
           ),
+        },
+      },
+      "item, a wrong key and materials nobody gets": {
+        at: AT.item,
+        answers: {
+          [`GET /v1/questions/${ITEM.id}`]: refusal(
+            409,
+            "question_not_editable",
+          ),
+          ...describedWith({
+            key_fault: "scores_nobody",
+            unmatched_keys: [
+              {
+                variable: "RESPONSE",
+                values: ["C"],
+                options: ["A", "B"],
+                line: 12,
+                column: 9,
+              },
+            ],
+            companion_materials: [
+              { kind: "calculator" },
+              { kind: "digital_material", title: "Tabel periodik" },
+            ],
+          }),
         },
       },
       "item, a rule that gives no value": {
@@ -1123,7 +1397,49 @@ export function screens(
       },
     },
     "/candidates/import": {
-      "candidates to import": { at: "/candidates/import" },
+      "candidates to enter": { at: "/candidates/import" },
+      "candidates to enter, refused": {
+        at: "/candidates/import",
+        answers: {
+          "POST /v1/candidate-records/import": refusal(422, "invalid_request", {
+            errors: [{ row: 3, column_name: "name", detail: "is none" }],
+          }),
+        },
+        then: each(
+          chooseList(
+            "reference;name;groups",
+            "2027-0041;Ani Wijaya;Year 12",
+            "2027-0042;Budi Santoso;Year 12",
+            "2027-0043;=Citra;Year 12",
+            "2027-0041;Dewi Lestari;Year 12",
+          ),
+          see(listEntry.chooseCorrected),
+        ),
+      },
+      "candidates to enter, two of them renamed": {
+        at: "/candidates/import",
+        answers: {
+          "POST /v1/candidate-records/import": {
+            created: 1,
+            changed: 2,
+            unchanged: 0,
+            renamed: [
+              { reference: "2027-0041", name: "Ani Wijaya" },
+              { reference: "2027-0042", name: "Budi Santoso" },
+            ],
+            score_reports: 2,
+          },
+        },
+        then: each(
+          chooseList(
+            "reference;name;groups",
+            "2027-0041;Dewi Lestari;Year 12",
+            "2027-0042;Eka Putri;Year 12",
+            "2027-0043;Fajar Nugroho;Year 12",
+          ),
+          see(candidates.import(3)),
+        ),
+      },
     },
     "/candidates/groups": {
       groups: { at: "/candidates/groups" },
@@ -1198,32 +1514,19 @@ export function screens(
       },
     },
     "/settings/staff-members/import": {
-      "staff members to import": { at: "/settings/staff-members/import" },
-      "staff members to import, refused": {
+      "staff members to enter": { at: "/settings/staff-members/import" },
+      "staff members to enter, read": {
         at: "/settings/staff-members/import",
-        answers: {
-          "POST /v1/staff-members/import": refusal(422, "invalid_request", {
-            errors: [
-              {
-                row: 57,
-                column_name: "roles",
-                detail:
-                  "must name one or more of administrator, author, invigilator, coordinator, marker, results, separated by ;",
-              },
-              {
-                row: 90,
-                column_name: "room",
-                detail: "is a room of no examination",
-              },
-            ],
-          }),
-        },
-        then: each(importFile, see(csvImport.faultsDescription)),
+        then: each(chooseStaff, see(staffImport.import(3))),
       },
-      "staff members imported": {
+      "staff members entered": {
         at: "/settings/staff-members/import",
         answers: STAFF_IMPORTED,
-        then: each(importFile, see(staffImport.handOut)),
+        then: each(
+          chooseStaff,
+          press(staffImport.import(3)),
+          see(staffImport.handOut),
+        ),
       },
     },
     "/settings/staff-members/:member": {

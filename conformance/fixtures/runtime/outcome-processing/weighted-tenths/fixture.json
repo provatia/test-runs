@@ -1,7 +1,6 @@
 {
   "title": "A score of 3 with the weight 0.1 is 0.3, and no more, where the product of binary floats is 0.30000000000000004",
   "features": ["T-9"],
-  "interpretations": ["INT-119"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",
@@ -18,7 +17,11 @@
       "quote": "If no matching definition is found the weight is assumed to be 1.0."
     }
   ],
-  "scenarios": ["qti/test-processing#Weight in tenths"],
+  "interpretations": ["INT-119"],
+  "scenarios": [
+    "qti/test-processing#Weighted aggregation",
+    "qti/test-processing#Weight in tenths"
+  ],
   "subject": {
     "test": "test.xml"
   },

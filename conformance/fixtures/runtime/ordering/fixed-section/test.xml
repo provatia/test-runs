@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="fixed-section" title="Fixed">
+    identifier="ordering-fixed-section" title="Fixed">
   <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
     <qti-assessment-section identifier="P" title="Pool" visible="true">
       <qti-ordering shuffle="true"/>
       <qti-assessment-section identifier="SA" title="A" visible="true" fixed="true">
-        <qti-assessment-item-ref identifier="a1" href="item-a.xml"/>
+        <qti-assessment-item-ref identifier="a1" href="item.xml"/>
       </qti-assessment-section>
       <qti-assessment-section identifier="SB" title="B" visible="true">
-        <qti-assessment-item-ref identifier="b1" href="item-b.xml"/>
+        <qti-assessment-item-ref identifier="b1" href="item.xml"/>
       </qti-assessment-section>
       <qti-assessment-section identifier="SC" title="C" visible="true" fixed="true">
-        <qti-assessment-item-ref identifier="c1" href="item-c.xml"/>
+        <qti-assessment-item-ref identifier="c1" href="item.xml"/>
       </qti-assessment-section>
       <qti-assessment-section identifier="SD" title="D" visible="true">
-        <qti-assessment-item-ref identifier="d1" href="item-a.xml"/>
+        <qti-assessment-item-ref identifier="d1" href="item.xml"/>
       </qti-assessment-section>
       <qti-assessment-section identifier="SE" title="E" visible="true" fixed="true">
-        <qti-assessment-item-ref identifier="e1" href="item-b.xml"/>
+        <qti-assessment-item-ref identifier="e1" href="item.xml"/>
       </qti-assessment-section>
       <qti-assessment-section identifier="SF" title="F" visible="true">
-        <qti-assessment-item-ref identifier="f1" href="item-c.xml"/>
+        <qti-assessment-item-ref identifier="f1" href="item.xml"/>
       </qti-assessment-section>
     </qti-assessment-section>
   </qti-test-part>

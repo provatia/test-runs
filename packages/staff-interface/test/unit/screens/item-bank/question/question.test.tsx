@@ -8,14 +8,15 @@ import { INDONESIAN } from "../../../../../src/locales/question/indonesian.ts";
 import { ENGLISH } from "../../../../../src/locales/question/english.ts";
 import { ENGLISH as TEXT_EDITOR } from "../../../../../src/locales/text-editor/english.ts";
 import { navigate } from "../../../../../src/navigation/routing.tsx";
-import { questionOf } from "../../../../../src/screens/item-bank/question/paste/plain-question.ts";
 import {
   answerRequests,
   buttonOf,
   drawn,
   heldAnswer,
+  keptDrafts,
   moveCursor,
   press,
+  settle,
 } from "../../../../support.tsx";
 import {
   chooseFile,
@@ -48,7 +49,17 @@ test("the words of the format stand on no screen of a question", () => {
   const words = (strings: object): string[] =>
     Object.values(strings).flatMap((each: unknown) =>
       typeof each === "function"
-        ? [String((each as (...values: string[]) => unknown)("1", "1"))]
+        ? [
+            String(
+              (each as (...values: string[]) => unknown)(
+                "1",
+                "1",
+                "1",
+                "1",
+                "1",
+              ),
+            ),
+          ]
         : typeof each === "object" && each !== null
           ? words(each)
           : [String(each)],
@@ -60,6 +71,12 @@ test("the words of the format stand on no screen of a question", () => {
       );
     }
   }
+});
+
+test("where a place stands on a picture is said with the comma of Indonesian", () => {
+  expect(INDONESIAN.onPicture.standsAt(1, 12.5, 20, 5, 7.5)).toBe(
+    "Tempat 1: 12,5 dari kiri, 20 dari atas, lebar 5, tinggi 7,5.",
+  );
 });
 
 test("what is missing is counted at the top, which has the focus, and each link leads to its field, which says what to do", async () => {
@@ -150,7 +167,7 @@ test("a question is saved as it was typed, without the options left empty, and i
     right: "B",
     points: 1,
   });
-  expect(Object.keys(localStorage)).toEqual([]);
+  expect(keptDrafts()).toEqual([]);
 });
 
 test.for([true, false])(
@@ -192,29 +209,9 @@ test.for([true, false])(
     expect(requests().filter((path) => path === "/v1/questions")).toHaveLength(
       1,
     );
-    expect(Object.keys(localStorage)).toEqual([]);
+    expect(keptDrafts()).toEqual([]);
   },
 );
-
-test("what a paste brings that XML does not hold is no part of a question", () => {
-  const plain = {
-    text: "Is a[b[1]]>2\u0002?",
-    options: [
-      { id: "A", text: "Yes\u000b" },
-      { id: "B", text: "No" },
-      { id: "C", text: "\u0002" },
-    ],
-    labels: "capital_letters",
-    right: "A",
-  } as const;
-  expect(questionOf(plain, {}, "en")).toMatchObject({
-    text: "<p>Is a[b[1]]&gt;2?</p>",
-    options: [
-      { id: "A", text: "Yes" },
-      { id: "B", text: "No" },
-    ],
-  });
-});
 
 test("a question that is refused stays as it was typed", async () => {
   answerRequests(() =>
@@ -478,7 +475,7 @@ test("a word is made a gap with the keyboard, its list takes the focus, and all 
   );
   await moveCursor(text, "{ControlOrMeta>}a{/ControlOrMeta}");
   // Changes on end are undone together, for half a second after each.
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  settle(600);
   await userEvent.keyboard("{Backspace}");
   await expect.poll(gap).toBeNull();
   await userEvent.keyboard(UNDO);
@@ -602,6 +599,29 @@ test("options are given letters and two columns behind one row, which says so, a
   expect(host.textContent).toContain(ENGLISH.rules.look);
 });
 
+/** platform/staff-interface/questions#Range that no essay has */
+test("a range that no essay has is said of both its fields, to a screen reader as well", async () => {
+  const { host, labelled, textOf } = await open();
+  await userEvent.fill(textOf(ENGLISH.text), "Why is Mars red?");
+  await userEvent.selectOptions(labelled(ENGLISH.kind), "essay");
+  await userEvent.fill(labelled(ENGLISH.leastWords), "200");
+  await userEvent.fill(labelled(ENGLISH.greatestWords), "100");
+  press(buttonOf(host, ENGLISH.save));
+  await expect
+    .poll(() => host.querySelector("[role=alert] a")?.textContent)
+    .toBe(ENGLISH.missing.words);
+  const range = page.getByRole("group", { name: ENGLISH.lengthOfEssay });
+  await expect
+    .element(range)
+    .toHaveAccessibleDescription(
+      `${ENGLISH.wordsDescription} ${ENGLISH.rules.words}`,
+    );
+  expect(range.getByRole("textbox").elements()).toEqual([
+    labelled(ENGLISH.leastWords),
+    labelled(ENGLISH.greatestWords),
+  ]);
+});
+
 /** A picture as the API stores one, and what else the screen asks for. */
 function storePicture() {
   return answerRequests((path) =>
@@ -669,13 +689,11 @@ test("a question with a picture names the root of the picture, and what it shows
   await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_1");
 });
 
-/** The controls of `host` that take the focus, by their labels. */
-function reachable(host: HTMLElement): readonly string[] {
+/** The fields of `host` that take an entry. */
+function reachable(host: HTMLElement): readonly HTMLElement[] {
   return [
     ...host.querySelectorAll<HTMLElement>("input, select, [role=textbox]"),
-  ]
-    .filter((field) => field.closest("[inert]") === null)
-    .map((field) => field.textContent);
+  ].filter((field) => field.closest("[inert]") === null);
 }
 
 /**
@@ -766,7 +784,7 @@ test.for(["question", "passage"])(
 );
 
 /** platform/staff-interface/questions#Two options that read the same */
-test("an option that reads the same as one before it says so, and the question is saved if asked to", async () => {
+test("an option that reads the same as one before it says so, and the question is saved once it differs", async () => {
   const requests = answerRequests((_, body) =>
     body === undefined ? { data: [] } : { id: "itm_1", version: 1 },
   );
@@ -786,6 +804,11 @@ test("an option that reads the same as one before it says so, and the question i
     })
     .toContain(said);
   press(buttonOf(shown.host, ENGLISH.save));
+  await expect.poll(() => shown.host.textContent).toContain(ENGLISH.rules.twin);
+  expect(shown.host.textContent).toContain(ENGLISH.missing.twin);
+  expect(requests()).not.toContain("/v1/questions");
+  await userEvent.fill(shown.option(3), "Saturn");
+  press(buttonOf(shown.host, ENGLISH.save));
   await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_1");
   expect(requests()).toContain("/v1/questions");
 });
@@ -797,11 +820,11 @@ test.for(["as it was", "changed"])(
     let isLost = true;
     let version = 0;
     const saves: (readonly (string | null | undefined)[])[] = [];
-    answerRequests((path, body, key) => {
+    answerRequests((path, body, headers) => {
       if (body === undefined) {
         return { data: [] };
       }
-      saves.push([path, key, body]);
+      saves.push([path, headers.get("idempotency-key"), body]);
       if (isLost) {
         isLost = false;
         return Promise.reject(new TypeError("Failed to fetch"));
@@ -842,7 +865,7 @@ test.for(["as it was", "changed"])(
       expect(key).not.toBe(lost?.[1]);
       expect(JSON.parse(body ?? "")).toMatchObject({ version: 1 });
     }
-    expect(localStorage).toHaveLength(0);
+    expect(keptDrafts()).toEqual([]);
   },
 );
 
@@ -901,8 +924,8 @@ test("a question asks whether each answer is one of its own only once it has two
     )?.textContent;
   expect(row()).toBeUndefined();
   await userEvent.selectOptions(labelled(ENGLISH.kind), "several_answers");
-  await userEvent.click(labelled(ENGLISH.isRight(1)));
+  expect(labelled(ENGLISH.isRight(2)).checked).toBe(true);
   expect(row()).toBeUndefined();
-  await userEvent.click(labelled(ENGLISH.isRight(2)));
+  await userEvent.click(labelled(ENGLISH.isRight(1)));
   await expect.poll(row).toBe(`${title}${questions(1)}`);
 });

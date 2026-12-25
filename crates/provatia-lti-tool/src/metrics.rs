@@ -1,6 +1,6 @@
 //! The tool's metrics: its launches and its score publications by outcome,
-//! and the scores waiting to be published, which every instance reads from
-//! the tool's database every 5 seconds and reports as last read.
+//! and the scores waiting to be published, which every instance that exports
+//! reads from the tool's database every 5 seconds and reports as last read.
 
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
@@ -9,8 +9,8 @@ use opentelemetry::metrics::Counter;
 use opentelemetry::{KeyValue, global};
 use provatia_lti::LaunchError;
 use provatia_service::telemetry::SCOPE;
-use provatia_service::transactions::LONGEST_SILENCE;
-use provatia_service::{log, within};
+use provatia_service::transactions::unless_server_gone;
+use provatia_service::{Background, log};
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -80,9 +80,9 @@ struct Waiting {
     oldest_age_seconds: Option<f64>,
 }
 
-/// Registers the gauges of the scores waiting, and reads them from `pool`
-/// until the process ends.
-pub fn report_waiting(pool: PgPool) {
+/// Registers the gauges of the scores waiting, and starts reading them from
+/// `pool`.
+pub fn start_gauges(pool: PgPool) -> Background {
     // `None` before the first read, and after a read failed.
     let read: Arc<Mutex<Option<Waiting>>> = Arc::default();
     let last_read =
@@ -110,7 +110,7 @@ pub fn report_waiting(pool: PgPool) {
             }
         })
         .build();
-    tokio::spawn(keep_reading(pool, read));
+    Background::start(keep_reading(pool, read))
 }
 
 /// Counts a validated launch or deep linking request whose validation
@@ -139,7 +139,7 @@ pub(crate) fn record_publication(outcome: PublicationOutcome) {
 /// nothing until the next one.
 async fn keep_reading(pool: PgPool, read: Arc<Mutex<Option<Waiting>>>) {
     loop {
-        let waiting = within(LONGEST_SILENCE, read_waiting(&pool))
+        let waiting = unless_server_gone(read_waiting(&pool))
             .await
             .inspect_err(|error| {
                 log::error(

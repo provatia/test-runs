@@ -1,5 +1,5 @@
 {
-  "title": "A portable custom interaction is constructed from its module, and the response it reports with a qti-interaction-changed event is recorded for the response it is bound to",
+  "title": "A portable custom interaction is constructed from its module, and the number typed into it, of which it tells with a qti-interaction-changed event, is recorded for the response it is bound to",
   "features": ["Q-16"],
   "sources": [
     {

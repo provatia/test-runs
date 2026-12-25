@@ -9,6 +9,7 @@ import {
   withGap,
   withGapFor,
 } from "../../../../../src/screens/item-bank/question/answers/gaps.ts";
+import type { Asked } from "../../../../../src/screens/item-bank/question/answers/asked.ts";
 import { withKind } from "../../../../../src/screens/item-bank/question/answers/marking.ts";
 import { emptyParts } from "../../../../../src/screens/item-bank/question/answers/parts.ts";
 import {
@@ -105,7 +106,7 @@ const QUESTIONS: Readonly<Record<string, Question>> = {
     ...COMMON,
     kind: "typed",
     answer: "text",
-    accepted: ["Mars", "mars"],
+    accepted: ["Mars", "Planet Mars"],
   },
   essay: {
     ...COMMON,
@@ -349,6 +350,18 @@ test.for(Object.entries(QUESTIONS))(
   },
 );
 
+/** platform/questions#Imported item without a language */
+test("an imported question without a language is saved in that of a new one", () => {
+  const lacking = {
+    title: "Dust",
+    text: "<p>Why is Mars red?</p>",
+    points: 1,
+    kind: "essay",
+  } as const;
+  const draft = draftOf(stored(lacking), "", emptyDraft("id", []));
+  expect(draft && questionOf(draft)).toEqual({ ...lacking, language: "id" });
+});
+
 /** platform/questions#Gap taken out of notes */
 /** platform/questions#Text whose gaps are one question */
 test("the questions of a text are counted from its gaps as it is saved, and are one where nobody chose so", () => {
@@ -515,6 +528,28 @@ test("each kind says what it lacks, and where", () => {
   ]);
 });
 
+test("what is missing is listed in the order of the screen", () => {
+  const picture = '<p><img src="a.png"/></p>';
+  const places = lacks({
+    kind: "typed",
+    points: "x",
+    topic: "a".repeat(201),
+    explanation: picture,
+    wrongCosts: "x",
+    look: { ...EMPTY.look, width: "x" },
+    instructions: picture,
+  }).map(([, at]) => at);
+  expect(places).toEqual([
+    "question-accepted-0",
+    "question-points",
+    "question-topic",
+    "question-explanation",
+    "question-wrongCosts",
+    "question-look",
+    "question-instructions",
+  ]);
+});
+
 test("a sound asks for what is heard, unless the question tests listening", () => {
   const text = '<p>Listen.</p><audio src="a.mp3"></audio>';
   const essay = { kind: "essay", text } as const;
@@ -522,6 +557,95 @@ test("a sound asks for what is heard, unless the question tests listening", () =
   expect(
     lacks({ ...essay, sounds: [{ file: "a.mp3", tests_listening: true }] }),
   ).toEqual([]);
+});
+
+/** platform/staff-interface/questions#Recording in two parts */
+test("a file that a question plays twice is to be deleted where it stands again", () => {
+  const audio = '<audio src="a.mp3"></audio>';
+  const video = '<video src="a.mp4"></video>';
+  const sounds = [{ file: "a.mp3", tests_listening: true }] as const;
+  const aids = { help: {}, videos: [{ file: "a.mp4", says_nothing: true }] };
+  const essay = { kind: "essay", sounds, aids } as const;
+  const both = `<p>Listen.</p>${audio}${video}`;
+  expect(lacks({ ...essay, text: both })).toEqual([]);
+  for (const file of [audio, video]) {
+    expect(lacks({ ...essay, text: `${file}<p>Again</p>${file}` })).toEqual([
+      ["playedTwice", "question-text"],
+    ]);
+    const parts = emptyParts(EMPTY).map((part) => ({
+      ...part,
+      kind: "typed" as const,
+      accepted: ["2"],
+      text: `<p>How many?</p>${file}`,
+      sounds,
+    }));
+    const again = ["playedTwice", "question-part-p2-text"];
+    expect(lacks({ kind: "parts", aids, parts })).toEqual([again]);
+    expect(lacks({ kind: "parts", aids, sounds, text: file, parts })).toEqual([
+      ["playedTwice", "question-part-p1-text"],
+      again,
+    ]);
+  }
+});
+
+test("what is played stands before the first gap of a bank and the first marked word", () => {
+  const audio = '<audio src="a.mp3"></audio>';
+  const sounds = [{ file: "a.mp3", tests_listening: true }] as const;
+  const late = [["playedLate", "question-text"]];
+  const marked = { kind: "words", rightWords: ["w1"], sounds } as const;
+  expect(lacks({ ...marked, text: audio + MARKED })).toEqual([]);
+  expect(lacks({ ...marked, text: MARKED + audio })).toEqual(late);
+  const text = '<p>Mars has <span id="g1"/> moons.</p>';
+  const bank = {
+    words: OPTIONS.map((option) => ({ ...option, takes: 1 })),
+    shown: ["A", "B", "C"],
+  };
+  const gapped = (filled: Draft["gaps"]["filled"]) => ({
+    kind: "gaps" as const,
+    sounds,
+    gaps: {
+      ...withGap(EMPTY.gaps, "g1", { word: "A", accepted: ["2"] }),
+      filled,
+      bank,
+    },
+  });
+  expect(lacks({ ...gapped("from_bank"), text: audio + text })).toEqual([]);
+  expect(lacks({ ...gapped("from_bank"), text: text + audio })).toEqual(late);
+  expect(lacks({ ...gapped("typed"), text: text + audio })).toEqual([]);
+});
+
+test("a text marks 50 places at most", () => {
+  const marking = (count: number, words: string) =>
+    Array.from(
+      { length: count },
+      (_, index) => `<span id="w${String(index)}">${words}</span> `,
+    ).join("");
+  const marked = { kind: "words", rightWords: ["w1"] } as const;
+  const crowded = ["crowded", "question-text"];
+  expect(lacks({ ...marked, text: `<p>${marking(50, "go")}</p>` })).toEqual([]);
+  expect(lacks({ ...marked, text: `<p>${marking(51, "go")}</p>` })).toEqual([
+    crowded,
+  ]);
+  expect(
+    lacks({ kind: "gaps", text: `<p>Mars ${marking(51, "")}</p>` }),
+  ).toContainEqual(crowded);
+});
+
+test("a right answer and what tells how many to choose have 200 characters at most", () => {
+  const long = "\u{1f600}".repeat(200);
+  const typed = (accepted: string) =>
+    lacks({ kind: "typed", answer: "text", accepted: ["Mars", accepted] });
+  expect(typed(` ${long} `)).toEqual([]);
+  expect(typed(`${long}.`)).toEqual([["long", "question-accepted-1"]]);
+  const marked = (text: string) =>
+    lacks({
+      kind: "words",
+      text: MARKED,
+      rightWords: ["w1"],
+      choose: { least: "1", greatest: "", text },
+    });
+  expect(marked(long)).toEqual([]);
+  expect(marked(`${long}.`)).toEqual([["long", "question-choose-text"]]);
 });
 
 /** A picture of 200 by 100 pixels with a place of each shape. */
@@ -781,7 +905,9 @@ test.for([2, 3, 4])(
         gaps = withGap(gaps, "g1", withChoice(gapOf(gaps, "g1"), []));
       }
       const choices = gapOf(gaps, "g1").choices.map((choice, index) =>
-        index > 0 && index < count ? { ...choice, text: "wrong" } : choice,
+        index > 0 && index < count
+          ? { ...choice, text: `wrong ${String(index)}` }
+          : choice,
       );
       const list = listOf(withGap(gaps, "g1", { choices }));
       expect(list.choices).toHaveLength(count);
@@ -995,7 +1121,7 @@ test("a match or a choice that is added leaves the others in the order they had"
 });
 
 test("one text beside two entries is one match, taken as often as it stands there, and so is every other", () => {
-  const matches = lines("Rock", "Gas", " Rock ").map((match) => ({
+  const matches = lines("Red rock", "Gas", " Red  rock ").map((match) => ({
     ...match,
     takes: 1,
   }));
@@ -1014,7 +1140,7 @@ test("one text beside two entries is one match, taken as often as it stands ther
     as_pairs: true,
     columns: [
       { id: "B", text: "Gas", takes: 2 },
-      { id: "A", text: "Rock", takes: 2 },
+      { id: "A", text: "Red rock", takes: 2 },
     ],
     statements: [
       { id: "S1", right: ["A"] },
@@ -1142,6 +1268,8 @@ test("a word made a gap is right in it whatever way it is filled, and stands onc
     ],
     points_for: "each",
   });
+  const { bank: spaced } = withGapFor(gaps, "g2", "\u00a0Mars");
+  expect(spaced.words).toHaveLength(1);
 });
 
 test("gaps and marked words say what they lack, and where", () => {
@@ -1165,6 +1293,50 @@ test("gaps and marked words say what they lack, and where", () => {
   ]);
   expect(lacks({ ...gapped, gaps: { ...gaps, filled: "typed" } })).toEqual([
     ["accepted", "question-gap-g2-accepted-0"],
+  ]);
+});
+
+test("a line that reads the same as one before it is a fault in each list, and a word of a bank a fault of its own", () => {
+  const same = [
+    { id: "X", text: "caf\u00e9  noir" },
+    { id: "Y", text: '<span xml:lang="fr">caf\u00e9 noir</span>' },
+    { id: "Z", text: " cafe\u0301 noir" },
+  ];
+  const gap = {
+    ...gapOf(EMPTY.gaps, "g1"),
+    choices: same,
+    right: "X",
+    word: "X",
+  };
+  const gaps = { ...EMPTY.gaps, asked: { g1: gap, g2: gap } };
+  const entries = same.map((line) => ({ ...line, rights: ["A"] }));
+  const statements = same.map((line) => ({ ...line, right: "A" }));
+  const bank = { words: same, shown: ["X", "Y", "Z"] };
+  const gapped = { kind: "gaps", text: GAPPED } as const;
+  expect([
+    lacks({ kind: "one_answer", options: same, right: "X" }),
+    lacks({
+      kind: "statements",
+      columns: same,
+      statements: [{ id: "S", text: "Red", right: "X" }],
+    }),
+    lacks({ kind: "statements", statements }),
+    lacks({
+      kind: "pairs",
+      pairs: { entries, matches: lines("Drink", "Food"), shown: [] },
+    }),
+    lacks({ ...gapped, gaps: { ...gaps, filled: "from_list" } }),
+    lacks({ ...gapped, gaps: { ...gaps, filled: "from_bank", bank } }),
+  ]).toEqual([
+    [["twin", "question-option-Z"]],
+    [["twin", "question-column-Z"]],
+    [["twin", "question-statement-Z"]],
+    [["twin", "question-entry-Z"]],
+    [
+      ["twin", "question-gap-g1-choice-Z"],
+      ["twin", "question-gap-g2-choice-Z"],
+    ],
+    [["twinWord", "question-word-Z"]],
   ]);
 });
 
@@ -1197,6 +1369,69 @@ test("a gap with dashes has one for each character of its first answer, as a rea
     ["dashes", "question-gap-g1-accepted-0"],
   ]);
   expect(lacksOf("")).toEqual([["accepted", "question-gap-g1-accepted-0"]]);
+});
+
+/** platform/staff-interface/accessibility#Right number with its thousands parted */
+test("a right number is saved by its value with its thousands parted", () => {
+  const accepted = ["1.384,5", "2,384.5", "3 384,5", "-1.234.567,89"];
+  expect(
+    questionOf(asks("typed", "<p>How far?</p>", { accepted })),
+  ).toMatchObject({ accepted: ["1384.5", "2384.5", "3384.5", "-1234567.89"] });
+  expect(
+    lacks({ kind: "typed", accepted: ["1.384.5", "1,38.5", "1.384,5,0"] }),
+  ).toEqual(
+    [0, 1, 2].map((index) => ["number", `question-accepted-${String(index)}`]),
+  );
+});
+
+/** platform/staff-interface/questions#Number of many digits */
+test("a right number is saved with every digit but zeros that say nothing", () => {
+  const written = {
+    "\u22123,14159265358979323846": "-3.14159265358979323846",
+    "602214076000000000000000": "602214076000000000000000",
+    "0,0000001": "0.0000001",
+    "007.50": "7.5",
+    "-0,0": "0",
+  };
+  const accepted = Object.keys(written);
+  expect(
+    questionOf(asks("typed", "<p>How far?</p>", { accepted })),
+  ).toMatchObject({ accepted: Object.values(written) });
+  expect(
+    lacks({ kind: "typed", accepted: ["6e23", "1.", "1".repeat(31)] }),
+  ).toEqual(
+    [0, 1, 2].map((index) => ["number", `question-accepted-${String(index)}`]),
+  );
+});
+
+/** platform/staff-interface/questions#Right answer with an apostrophe */
+test("right answers that differ in an apostrophe alone are shown as one", () => {
+  const accepted = ["Al-Qur\u2019an", "Mushaf", "Al-Qur'an"];
+  const typed = { ...COMMON, kind: "typed", answer: "text", accepted } as const;
+  const text = '<p>It is <span id="g1"/>.</p>';
+  const gaps = {
+    ...COMMON,
+    text,
+    kind: "gaps",
+    filled: "typed",
+    gaps: [{ id: "g1", answer: "text", accepted }],
+  } as const;
+  const shown = accepted.slice(0, 2);
+  expect(draftOf(stored(typed), "", EMPTY)?.accepted).toEqual(shown);
+  const draft = draftOf(stored(gaps), "", EMPTY);
+  expect(draft?.gaps.asked).toMatchObject({ g1: { accepted: shown } });
+});
+
+/** platform/staff-interface/questions#Right answer written twice */
+test("right answers that count as one are saved as one", () => {
+  const saved = (answer: "number" | "text", accepted: readonly string[]) =>
+    questionOf(asks("typed", "<p>How far?</p>", { answer, accepted }));
+  expect(saved("number", ["2.5", "2,50", "3"])).toMatchObject({
+    accepted: ["2.5", "3"],
+  });
+  expect(saved("text", ["Mars", " mars ", "Venus"])).toMatchObject({
+    accepted: ["Mars", "Venus"],
+  });
 });
 
 /** platform/staff-interface/questions#Number with dashes */
@@ -1261,6 +1496,26 @@ test("a kind that marks no places has the words of the gaps, which are there aga
   );
 });
 
+/** platform/staff-interface/questions#Second right option found */
+test("the option marked right stays so as several may be, and the only one of several as one is", () => {
+  const becomes = (kind: Asked["kind"], marked: Partial<Asked>) => ({
+    ...marked,
+    ...withKind({ ...EMPTY, ...marked }, kind),
+  });
+  const one = { right: "b", rights: [] };
+  expect(becomes("several_answers", one).rights).toEqual(["b"]);
+  expect(becomes("essay", one)).toMatchObject(one);
+  const several = { right: "a", rights: ["b"] };
+  expect(becomes("one_answer", several).right).toBe("b");
+  expect(
+    becomes("one_answer", { right: "a", rights: ["b", "c"] }).right,
+  ).toBeUndefined();
+  // What either kind had is there again where the other says nothing else.
+  const both = { right: "b", rights: ["a", "b"] };
+  expect(becomes("one_answer", both).right).toBe("b");
+  expect(becomes("several_answers", both).rights).toEqual(["a", "b"]);
+});
+
 test("parts whose points are for all together state none of their own, and have them again once they give them", () => {
   const [one, two] = emptyParts(EMPTY);
   if (one === undefined || two === undefined) {
@@ -1310,6 +1565,34 @@ test("a part says what it lacks, by its number and in its own fields", () => {
     ["right", "question-part-p2-options"],
     ["options", "question-part-p2-option-A"],
   ]);
+});
+
+/** platform/staff-interface/questions#Pattern of signs */
+test("a question of signs alone is titled by them, where none of its parts says a word", () => {
+  const titleOf = (text: string, others: readonly string[] = []) =>
+    questionOf({
+      ...EMPTY,
+      kind: others.length === 0 ? "typed" : "parts",
+      accepted: ["2"],
+      text,
+      parts: others.map((other, index) => ({
+        ...EMPTY,
+        id: `p${String(index)}`,
+        kind: "typed",
+        accepted: ["2"],
+        text: other,
+      })),
+    })?.title;
+  const signs = "\u25cb \u25b3 \u25a1 \u25cb \u25b3 \u2026";
+  expect(titleOf(`<p>${signs}</p>`)).toBe(signs);
+  expect(titleOf(`<p>${signs}</p>`, ["<p>+</p>", "<p>-</p>"])).toBe(signs);
+  expect(titleOf(`<p>${signs}</p>`, ["<p>+</p>", "<p>Next?</p>"])).toBe(
+    "Next?",
+  );
+  // A title ends with a word that ends at its hundredth character.
+  const row = "\u25cb\u25cb\u25cb\u25cb ".repeat(21).trim();
+  expect(titleOf(`<p>${row}</p>`)).toBe(row.slice(0, 99));
+  expect(titleOf(`<p>\u25a1${row}</p>`)).toBe(`\u25a1${row.slice(0, 99)}`);
 });
 
 test("a question of a picture alone is titled by what it shows, which follows it", () => {

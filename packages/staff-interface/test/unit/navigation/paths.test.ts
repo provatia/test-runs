@@ -20,6 +20,25 @@ test("each parameter of a path is given by its name, decoded", () => {
   });
 });
 
+/** platform/staff-interface/navigation#Room named with a slash */
+test("what a person named may hold any character", () => {
+  expect(
+    screenAt(`/examinations/exm_1/rooms/${encodeURIComponent("Lab 2/3?")}`),
+  ).toEqual({
+    screen: "/examinations/:examination/rooms/:room",
+    parameters: { examination: "exm_1", room: "Lab 2/3?" },
+  });
+});
+
+test.for(["../users/me", "..\\users", "%2E%2E", "..", "itm_1?a=b", "itm_1#a"])(
+  "%s is no identifier, and its address that of no screen",
+  (given) => {
+    const segment = encodeURIComponent(given).replaceAll(".", "%2E");
+    expect(screenAt(`/item-bank/${segment}`)).toBeUndefined();
+    expect(screenAt(`/item-bank/${segment}/versions/1`)).toBeUndefined();
+  },
+);
+
 test("a slash at the end of a path names the same screen", () => {
   expect(screenAt("/examinations/")?.screen).toBe("/examinations");
 });

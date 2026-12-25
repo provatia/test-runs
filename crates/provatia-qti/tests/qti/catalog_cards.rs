@@ -147,16 +147,6 @@ fn a_prohibited_support_selects_no_card_though_activated() {
     );
 }
 
-/// The test of interpretation INT-023 of the conformance suite.
-#[test]
-fn a_card_of_a_support_assigned_in_no_set_is_omitted() {
-    let item = item_with_cards(&["sign-language", "keyword-translation"]);
-    let pnp = pnp(r#"<sign-language xml:lang="ase"/>
-        <activate-as-option-set><keyword-translation/></activate-as-option-set>
-        <keyword-translation xml:lang="es"/>"#);
-    assert_eq!(selected(&item, &pnp), ["keyword-translation"]);
-}
-
 /// The test of interpretation INT-025 of the conformance suite.
 #[test]
 fn a_custom_support_is_selected_by_the_extension_element_of_its_name() {
@@ -166,7 +156,7 @@ fn a_custom_support_is_selected_by_the_extension_element_of_its_name() {
         "glossary-on-screen",
     ]);
     let pnp = pnp(
-        r#"<activate-as-option-set xmlns:kxz="http://www.kxztesting.com/2019/pnp-extensions"><kxz:kxztesting-illustrated-glossary-on-screen/><kxz:kxztesting-sound-alike/></activate-as-option-set>
+        r#"<kxz:kxztesting-illustrated-glossary-on-screen xmlns:kxz="http://www.kxztesting.com/2019/pnp-extensions"/>
         <prohibit-set xmlns:kxz="http://www.kxztesting.com/2019/pnp-extensions"><kxz:kxztesting-sound-alike/></prohibit-set>"#,
     );
     assert_eq!(

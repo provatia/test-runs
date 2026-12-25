@@ -166,7 +166,7 @@ async fn the_item_instances_are_stored_with_the_plan_and_not_in_the_record() {
             .expect("a plan row holds the runtime's instance part")
             .keys()
             .collect();
-        assert_eq!(fields, ["sections", "seed"]);
+        assert_eq!(fields, ["seed"]);
     }
     let test_session: Value = sqlx::query_scalar("SELECT test_session FROM attempts")
         .fetch_one(&database)
@@ -323,6 +323,9 @@ async fn a_second_start_for_the_candidate_returns_the_open_attempt_with_a_new_to
     );
 }
 
+/// A second start returns the open attempt and gives it nothing, a value of
+/// a variable that the test does not declare included.
+///
 /// kernel/attempts#Environment identifier
 /// kernel/attempts#Declared context variable
 #[tokio::test]
@@ -335,6 +338,27 @@ async fn the_items_of_an_attempt_read_the_environment_and_context_values_it_star
         "context_values": { "COHORT": { "base": { "string": "B2" } } }
     });
     let attempt = started(tenant, delivery, &body).await;
+    let again = attempt
+        .tenant
+        .client
+        .post_attempt_with(
+            &attempt.delivery,
+            &json!({
+                "candidate": CANDIDATE,
+                "environment_identifier": "lab-4",
+                "context_values": {
+                    "COHORT": { "base": { "string": "C1" } },
+                    "REGION": { "base": { "string": "EU" } }
+                },
+                "preview": true
+            }),
+            None,
+        )
+        .await;
+    assert_eq!(
+        (again.status, &again.json()["attempt"]["id"]),
+        (StatusCode::OK, &json!(attempt.id))
+    );
     assert_eq!(attempt.item().await.status, StatusCode::OK);
     assert_eq!(
         attempt.save("I1", "save-1", 0, "ChoiceB").await.status,

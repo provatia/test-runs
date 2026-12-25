@@ -19,25 +19,25 @@ use crate::id::{ExaminationId, OrganizationId, TestId};
 use crate::queue::{self, Kind};
 use crate::safe_exam_browser::configuration::Configuration;
 
-/// The columns of an [`Examination`]. A list reads its linking items and
-/// context values as empty: the context values of one examination may hold
-/// 64 KiB of JSON, of which 100 took 643 MB to read, and its linking items
-/// 1,000 identifiers.
+/// The columns of an [`Examination`]. A list reads the hours of its rooms and
+/// its context values as empty: the context values of one examination may hold
+/// 64 KiB of JSON, of which 100 took 643 MB to read, and it may have 1,000
+/// rooms.
 macro_rules! examination_columns {
     () => {
-        examination_columns!("to_jsonb(linking_items)", "context_values")
+        examination_columns!("room_hours", "context_values")
     };
     (listed) => {
         examination_columns!("'[]'::jsonb", "'{}'")
     };
-    ($linking_items:literal, $context_values:literal) => {
+    ($room_hours:literal, $context_values:literal) => {
         concat!(
-            "examination_id, state, delivery_id, end_changes, rescored, suspended,
-             safe_exam_browser_config_key, created_at, ",
+            "examination_id, state, delivery_id, end_changes, rescorings_ended,
+             scored_test_version, suspended, safe_exam_browser_config_key, created_at, ",
             bounded_setting_columns!(),
             ", ",
-            $linking_items,
-            " AS linking_items, ",
+            $room_hours,
+            " AS room_hours, ",
             $context_values,
             " AS context_values"
         )
@@ -47,10 +47,7 @@ macro_rules! examination_columns {
 /// The columns of an [`ExaminationSettings`].
 macro_rules! setting_columns {
     () => {
-        concat!(
-            bounded_setting_columns!(),
-            ", linking_items, context_values"
-        )
+        concat!(bounded_setting_columns!(), ", room_hours, context_values")
     };
 }
 
@@ -60,10 +57,10 @@ macro_rules! bounded_setting_columns {
     () => {
         "title, test_id, test_version, opens_at, closes_at, ends_at, attempt_limit, markers,
          tolerance, resolution, candidates_read, admission, device_check, end_waits_for_answers,
-         answers_final_when_chosen, exposure_limit_percent, break_minutes, start_code_minutes,
-         part_schedule, time_warning_minutes, offered_supports, results_released,
-         solutions_shown, candidates_may_cancel, cohort_scores, rank, score_board,
-         score_reports, marker_comments_shown, safe_exam_browser, browser_exam_keys"
+         answers_final_when_chosen, break_minutes, start_code_minutes, part_schedule,
+         time_warning_minutes, offered_supports, results_released, solutions_shown,
+         candidates_may_cancel, cohort_scores, rank, score_board, score_reports,
+         marker_comments_shown, safe_exam_browser, browser_exam_keys"
     };
 }
 
@@ -204,6 +201,9 @@ pub struct Delivered {
     /// The number of the test's version.
     #[sqlx(try_from = "i32")]
     pub(crate) test_version: u32,
+    /// The number of the version whose scoring gives its results.
+    #[sqlx(try_from = "i32")]
+    pub(crate) scored_test_version: u32,
     /// What its candidates read once their result is released.
     pub(crate) candidates_read: CandidatesRead,
     /// When its results are released.
@@ -240,7 +240,8 @@ pub async fn list_by_delivery(
     }
     let deliveries: Vec<&str> = deliveries.iter().map(DeliveryId::as_str).collect();
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT delivery_id, examination_id, test_id, test_version, candidates_read,
+        "SELECT delivery_id, examination_id, test_id, test_version,
+                coalesce(scored_test_version, test_version) AS scored_test_version, candidates_read,
                 results_released, solutions_shown, candidates_may_cancel,
                 EXISTS (SELECT FROM entries
                         WHERE entries.examination_id = examinations.examination_id
@@ -304,7 +305,13 @@ pub(super) async fn load_closes_after(
     time: OffsetDateTime,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT min(closes_at) FROM examinations WHERE state = 'published' AND closes_at > $1",
+        "SELECT min(ends_at)
+         FROM (SELECT closes_at AS ends_at FROM examinations WHERE state = 'published'
+               UNION ALL
+               SELECT (hours->>'closes_at')::timestamptz
+               FROM examinations, jsonb_array_elements(room_hours) AS hours
+               WHERE state = 'published') AS admission
+         WHERE ends_at > $1",
     )
     .bind(time)
     .fetch_one(transaction)
@@ -319,6 +326,24 @@ pub(crate) async fn list_closing_by(
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT examination_id FROM examinations WHERE state = 'published' AND closes_at <= $1",
+    )
+    .bind(time)
+    .fetch_all(transaction)
+    .await
+}
+
+/// The published examinations of the organisation `transaction` acts for
+/// whose admission, or that of one of whose rooms, ended at or before `time`.
+pub(super) async fn list_ending_by(
+    transaction: &mut PgConnection,
+    time: OffsetDateTime,
+) -> Result<Vec<ExaminationId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT examination_id FROM examinations
+         WHERE state = 'published'
+           AND (closes_at <= $1
+                OR EXISTS (SELECT FROM jsonb_array_elements(room_hours) AS hours
+                           WHERE (hours->>'closes_at')::timestamptz <= $1))",
     )
     .bind(time)
     .fetch_all(transaction)
@@ -374,11 +399,32 @@ pub(crate) async fn list_published_deliveries(
     Ok(deliveries.into_iter().map(DeliveryId::from).collect())
 }
 
+/// The delivery of each examination of the organisation `transaction` acts for
+/// that a request asked the kernel to rescore, with how many of its rescorings
+/// had ended when what they changed was last taken in.
+pub(crate) async fn list_rescored_deliveries(
+    transaction: &mut PgConnection,
+) -> Result<Vec<(DeliveryId, i32)>, sqlx::Error> {
+    let deliveries: Vec<(String, i32)> = sqlx::query_as(
+        "SELECT delivery_id, coalesce(rescorings_ended, 0) FROM examinations
+         WHERE delivery_id IS NOT NULL
+           AND EXISTS (SELECT FROM rescorings
+                       WHERE rescorings.examination_id = examinations.examination_id)
+         ORDER BY examination_id",
+    )
+    .fetch_all(transaction)
+    .await?;
+    Ok(deliveries
+        .into_iter()
+        .map(|(delivery, ended)| (DeliveryId::from(delivery), ended))
+        .collect())
+}
+
 /// The examinations of the organisation `transaction` acts for that
 /// `query` asks for, in the order it names, that of their identifiers or the
-/// reverse, each without its context values and its linking items; with a
-/// page, one more than the page holds when another follows. The statement
-/// holds the conditions given alone, so that its plan is one for them.
+/// reverse, each without its context values; with a page, one more than the
+/// page holds when another follows. The statement holds the conditions given
+/// alone, so that its plan is one for them.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     query: &ExaminationQuery<'_>,
@@ -535,15 +581,26 @@ pub(crate) async fn update(
 }
 
 /// Records that the kernel has accepted to rescore the examination
-/// `examination`.
+/// `examination`, and, once what a rescoring changed is taken in, how many
+/// have `ended`, where that is known, and the version `scored_by` of its test
+/// whose scoring gives its results now, if a rescoring put one in place.
 pub(crate) async fn update_rescored(
     transaction: &mut PgConnection,
     examination: ExaminationId,
+    ended: Option<i32>,
+    scored_by: Option<i32>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE examinations SET rescored = true WHERE examination_id = $1")
-        .bind(examination)
-        .execute(transaction)
-        .await?;
+    sqlx::query(
+        "UPDATE examinations
+         SET rescorings_ended = coalesce($2, rescorings_ended, 0),
+             scored_test_version = coalesce($3, scored_test_version)
+         WHERE examination_id = $1",
+    )
+    .bind(examination)
+    .bind(ended)
+    .bind(scored_by)
+    .execute(transaction)
+    .await?;
     Ok(())
 }
 
@@ -664,12 +721,15 @@ pub async fn delete(
     Ok(deleted.rows_affected() == 1)
 }
 
-/// Queues the end of the admission of `published`, an examination of the
-/// organisation `transaction` acts for, once its `closes_at` has passed.
+/// Queues the first end of the admission of `published`, an examination of the
+/// organisation `transaction` acts for: that of a room, or its `closes_at`.
 async fn queue_end_of_admission(
     transaction: &mut PgConnection,
     published: &Examination,
 ) -> Result<(), sqlx::Error> {
-    let ends_at = published.settings.window.closes_at() + ADMISSION_AT_WORK;
-    queue::insert(transaction, Kind::Closes, ends_at).await
+    let settings = &published.settings;
+    let ends_at = (settings.room_hours.iter())
+        .map(|hours| hours.closes_at)
+        .fold(settings.window.closes_at(), OffsetDateTime::min);
+    queue::insert(transaction, Kind::Closes, ends_at + ADMISSION_AT_WORK).await
 }

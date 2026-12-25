@@ -1,0 +1,474 @@
+/**
+ * One candidate in an examination: the scores from elsewhere that its test
+ * needs of them, the parts they chose, their room, and the time of their own,
+ * saved together; and the way out of the examination, which is taken back on
+ * the same screen.
+ */
+import type {
+  AddedEntries,
+  Entry,
+  ExaminationInFull,
+  Scope,
+  Test,
+} from "@provatia/platform-client";
+import { type ReactNode, useState } from "react";
+
+import { useLoaded } from "../../api/loading.ts";
+import { useOperation } from "../../api/operation.ts";
+import { ReadInPlace } from "../../api/reads.tsx";
+import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
+import { Button, CheckboxGroup, TextField } from "../../components/index.ts";
+import { Details, Form, useEntered } from "../../forms/form.tsx";
+import {
+  enteredSeconds,
+  writtenSeconds,
+} from "../../language/entered-number.ts";
+import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
+import { Page, UnreadPage } from "../../navigation/page.tsx";
+import { Link, useNavigate } from "../../navigation/routing.tsx";
+import { useToast } from "../../toast.tsx";
+import { ROOM, standingOf } from "./entering.ts";
+import {
+  calledOf,
+  type CandidateNeeds,
+  choiceOf,
+  chosenParts,
+  enteredScore,
+  useScores,
+} from "./needs.tsx";
+import { offeredPath } from "./offered.ts";
+import { type ChosenRoom, RoomField, roomIn } from "./rooms/room-field.tsx";
+
+/** The pointer of the times of their own in a request that changes them. */
+const TIMES = "/additional_seconds";
+
+/** The pointer of the reason in a request that changes a released score. */
+const REASON = "/reason";
+
+/** The pointer at which the score `identifier` is refused. */
+const scoreAt = (identifier: string) => `/outcomes/${identifier}`;
+
+/** What the screen shows of one candidate, and changes. */
+interface CandidateProps {
+  /** The path of the entry in the API. */
+  readonly path: string;
+  readonly examination: ExaminationInFull;
+  readonly needs: CandidateNeeds;
+  readonly entry: Entry;
+  /** What the candidate is called. */
+  readonly name: string;
+  readonly scopes: readonly Scope[];
+}
+
+/** The fields of a candidate, saved together. */
+function CandidateForm({
+  path,
+  examination,
+  needs,
+  entry,
+  name,
+  scopes,
+  tag,
+  onSaved,
+}: CandidateProps & {
+  /** The entity tag that the entry was read with. */
+  readonly tag: string | undefined;
+  /** Reads the entry again. */
+  readonly onSaved: () => Promise<void>;
+}): ReactNode {
+  const strings = useStrings();
+  const words = examinationsStrings.useStrings().examinations;
+  const say = useToast();
+  const saving = useOperation();
+  const { written, ruleOf } = useScores();
+  const list = new Intl.ListFormat(useLanguage());
+  const isOpen =
+    examination.state !== "closed" && scopes.includes("examinations:write");
+  const isUnstarted = isOpen && entry.attempt_count === 0;
+  const givesScores =
+    needs.scores.length > 0 && scopes.includes("results:write");
+  const held = entry.outcomes ?? {};
+  const [scores, setScores] = useEntered<Readonly<Record<string, string>>>(
+    Object.fromEntries(
+      needs.scores.map(({ identifier }) => [
+        identifier,
+        written(held[identifier]),
+      ]),
+    ),
+  );
+  const [reason, setReason] = useState("");
+  const chosenBefore = chosenParts(needs, entry, examination).map(
+    ({ identifier }) => identifier,
+  );
+  const [chosen, setChosen] = useEntered<readonly string[]>(chosenBefore);
+  const [room, setRoom] = useEntered<ChosenRoom>({
+    room: entry.room ?? "",
+    isOther: false,
+  });
+  const seconds = entry.additional_seconds ?? {};
+  const timesBefore = Object.fromEntries(
+    Object.entries(seconds).map(([unit, time]) => [unit, writtenSeconds(time)]),
+  );
+  const [times, setTimes] =
+    useEntered<Readonly<Record<string, string>>>(timesBefore);
+  const [areTimesShown, setAreTimesShown] = useState(false);
+  const test = useLoaded<Test>(
+    areTimesShown || (!isUnstarted && Object.keys(seconds).length > 0)
+      ? offeredPath(examination.test, examination.test_version)
+      : undefined,
+    { isAside: true },
+  );
+  const changed = needs.scores.filter(
+    ({ identifier }) =>
+      (scores[identifier] ?? "").trim() !== written(held[identifier]),
+  );
+  const needsReason =
+    entry.released_at !== undefined &&
+    changed.some(({ identifier }) => identifier in held);
+  const rules = {
+    [ROOM]: room.isOther ? words.otherRoomRule : words.roomRule,
+    [TIMES]: words.additionalTimeRule,
+    [REASON]: words.scoreReasonRule,
+    ...Object.fromEntries(
+      needs.scores.map((needed) => [
+        scoreAt(needed.identifier),
+        ruleOf(needed),
+      ]),
+    ),
+  };
+  const save = async () => {
+    const given = changed.map((needed) => ({
+      identifier: needed.identifier,
+      value: enteredScore(scores[needed.identifier] ?? "", needed),
+    }));
+    const faults = given
+      .filter(({ value }) => value === undefined)
+      .map(({ identifier }) => scoreAt(identifier));
+    if (needsReason && reason.trim() === "") {
+      faults.push(REASON);
+    }
+    const inRoom = roomIn(room);
+    if (inRoom === undefined) {
+      faults.push(ROOM);
+    }
+    if (faults.length > 0) {
+      saving.refuse(...faults);
+      return;
+    }
+    const own = Object.entries(times).filter(([, time]) => time.trim() !== "");
+    const body = {
+      ...(inRoom === entry.room ? {} : { room: inRoom }),
+      ...(chosen.join() === chosenBefore.join()
+        ? {}
+        : { context_values: choiceOf(needs, chosen) }),
+      ...(JSON.stringify(times) === JSON.stringify(timesBefore)
+        ? {}
+        : {
+            additional_seconds: Object.fromEntries(
+              own.map(([unit, time]) => [unit, enteredSeconds(time)]),
+            ),
+          }),
+    };
+    let isWhole =
+      Object.keys(body).length === 0 ||
+      (await saving.send("PATCH", path, {
+        body,
+        mediaType: "application/merge-patch+json",
+        changes: { tag, renew: onSaved },
+      })) !== undefined;
+    for (const { identifier, value } of given) {
+      isWhole &&=
+        (await saving.send(
+          "PUT",
+          `${path}/outcomes/${encodeURIComponent(identifier)}`,
+          {
+            body: { value, ...(needsReason ? { reason: reason.trim() } : {}) },
+          },
+        )) !== undefined;
+    }
+    if (isWhole) {
+      setReason("");
+      say(words.contextSaved(name));
+    }
+    await onSaved();
+  };
+  const chosenTitles = chosenParts(needs, entry, examination).map(calledOf);
+  const heldTimes = Object.values(timesBefore);
+  return (
+    <Form operation={saving} rules={rules} onSubmit={save}>
+      {needs.scores.map((needed) => {
+        const { identifier } = needed;
+        const isWithout = held[identifier] === null;
+        return givesScores ? (
+          <TextField
+            key={identifier}
+            label={calledOf(needed)}
+            description={`${isWithout ? `${words.goesWithout}. ` : ""}${ruleOf(needed)}`}
+            name={identifier}
+            inputMode="decimal"
+            autoComplete="off"
+            value={scores[identifier] ?? ""}
+            onChange={(score) => setScores({ ...scores, [identifier]: score })}
+            {...errorAt(saving.refusal, rules, scoreAt(identifier))}
+          />
+        ) : (
+          <p key={identifier}>
+            <span lang="">{calledOf(needed)}</span>:{" "}
+            {isWithout
+              ? words.goesWithout
+              : written(held[identifier]) || words.noScoreYet}
+          </p>
+        );
+      })}
+      {needsReason ? (
+        <TextField
+          label={words.scoreReason}
+          description={words.scoreReasonDescription}
+          autoComplete="off"
+          value={reason}
+          onChange={setReason}
+          {...errorAt(saving.refusal, rules, REASON)}
+        />
+      ) : null}
+      {needs.parts.length === 0 ? null : isUnstarted ? (
+        <CheckboxGroup
+          label={words.chosenParts}
+          description={words.untilStart}
+          options={needs.parts.map((part) => ({
+            value: part.identifier,
+            label: calledOf(part),
+          }))}
+          value={chosen}
+          onChange={setChosen}
+        />
+      ) : (
+        <p>
+          {words.chosenParts}:{" "}
+          {chosenTitles.length === 0
+            ? words.noPartChosen
+            : list.format(chosenTitles)}
+        </p>
+      )}
+      {isOpen ? (
+        <RoomField
+          words={words}
+          examination={examination}
+          chosen={room}
+          onChange={setRoom}
+          {...errorAt(saving.refusal, rules, ROOM)}
+        />
+      ) : null}
+      {isUnstarted ? (
+        <Details
+          label={words.additionalTime}
+          value={
+            heldTimes.length === 0 ? words.noTimeOfOwn : list.format(heldTimes)
+          }
+          refusal={saving.refusal}
+          onOpen={() => setAreTimesShown(true)}
+        >
+          {test.value === undefined ? (
+            <ReadInPlace
+              isAwaited={test.refusal === undefined}
+              refusal={test.refusal}
+              onRetry={test.retry}
+            />
+          ) : test.value.timed_units.length === 0 ? (
+            <p>{words.noTimeLimit}</p>
+          ) : (
+            <>
+              <p>{words.additionalTimeDescription}</p>
+              {test.value.timed_units.map((unit, index) => (
+                <TextField
+                  key={unit.identifier}
+                  label={words.additionalTimeOf(calledOf(unit))}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={times[unit.identifier] ?? ""}
+                  onChange={(time) =>
+                    setTimes({ ...times, [unit.identifier]: time })
+                  }
+                  {...(index === 0
+                    ? errorAt(saving.refusal, rules, TIMES)
+                    : {})}
+                />
+              ))}
+            </>
+          )}
+        </Details>
+      ) : heldTimes.length === 0 ? null : (
+        <>
+          <h2>{words.additionalTime}</h2>
+          {Object.entries(timesBefore).map(([identifier, time]) => (
+            <p key={identifier}>
+              <span lang="">
+                {calledOf(
+                  test.value?.timed_units.find(
+                    (unit) => unit.identifier === identifier,
+                  ) ?? { identifier },
+                )}
+              </span>
+              : {time}
+            </p>
+          ))}
+        </>
+      )}
+      {isOpen || givesScores ? (
+        <Button variant="primary" type="submit">
+          {strings.save}
+        </Button>
+      ) : null}
+    </Form>
+  );
+}
+
+/** The screen of the candidate of the entry `entry` in the examination `id`. */
+export function CandidateOfExamination({
+  id,
+  entry: entryId,
+  scopes,
+}: {
+  readonly id: string;
+  readonly entry: string;
+  readonly scopes: readonly Scope[];
+}): ReactNode {
+  const strings = useStrings();
+  const words = examinationsStrings.useStrings().examinations;
+  const say = useToast();
+  const navigate = useNavigate();
+  const acting = useOperation();
+  const entries = `/v1/examinations/${id}/entries`;
+  const path = `${entries}/${entryId}`;
+  const examination = useLoaded<ExaminationInFull>(`/v1/examinations/${id}`);
+  const loaded = useLoaded<Entry>(path);
+  /** The entry as it was before it was taken off the draft. */
+  const [removed, setRemoved] = useState<Entry>();
+  const list = `/examinations/${id}/candidates`;
+  const parent = { to: list, title: words.entries };
+  const entry = removed ?? loaded.value;
+  if (examination.value === undefined || entry === undefined) {
+    return (
+      <UnreadPage
+        title={strings.areas.candidates}
+        parent={parent}
+        refusal={examination.refusal ?? loaded.refusal}
+      />
+    );
+  }
+  const { state, candidate_needs: needs } = examination.value;
+  const reference = entry.reference ?? entry.candidate_record;
+  const name = entry.name ?? reference;
+  const act = async (method: "DELETE" | "POST", of: string, said: string) => {
+    const done = await acting.send(method, `${path}${of}`, { isAnew: true });
+    if (done !== undefined) {
+      say(said);
+    }
+    return done !== undefined;
+  };
+  const leave = async () => {
+    if (state !== "draft") {
+      await act("POST", "/withdrawal", words.withdrawn(name));
+      loaded.reload();
+    } else if (await act("DELETE", "", words.removed(name))) {
+      setRemoved(entry);
+    }
+  };
+  /** Enters them again as they were, on the screen of their new entry. */
+  const enterAgain = async (before: Entry) => {
+    const added = await acting.send<AddedEntries>("POST", entries, {
+      body: {
+        candidate_records: [before.candidate_record],
+        ...(before.room === null ? {} : { room: before.room }),
+      },
+    });
+    const again = added?.value.added[0]?.id;
+    if (again === undefined) {
+      return;
+    }
+    const { context_values: values, additional_seconds: seconds } = before;
+    // An entry takes the rest by changes alone, made on what was read.
+    const read = await acting.send<Entry>("GET", `${entries}/${again}`);
+    if (read !== undefined && (values ?? seconds) !== undefined) {
+      await acting.send("PATCH", `${entries}/${again}`, {
+        body: { context_values: values, additional_seconds: seconds },
+        mediaType: "application/merge-patch+json",
+        changes: { tag: read.tag, renew: () => Promise.resolve() },
+      });
+    }
+    for (const [outcome, value] of Object.entries(before.outcomes ?? {})) {
+      await acting.send(
+        "PUT",
+        `${entries}/${again}/outcomes/${encodeURIComponent(outcome)}`,
+        { body: { value } },
+      );
+    }
+    say(words.entered(1));
+    navigate(`${list}/${again}`);
+  };
+  const isOpen = state !== "closed" && scopes.includes("examinations:write");
+  const isOut = removed !== undefined || entry.state === "withdrawn";
+  const mayLeave =
+    state === "draft" ||
+    entry.state === "absent" ||
+    entry.state === "completed" ||
+    (entry.state === "admitted" && !entry.attempt_open);
+  return (
+    <Page
+      title={name}
+      parent={parent}
+      lead={
+        <p>
+          <Link to={`/candidates/${entry.candidate_record}`}>{reference}</Link>
+          {removed !== undefined
+            ? `, ${words.entryStates.withdrawn}`
+            : state === "draft"
+              ? null
+              : `, ${standingOf(entry.state, state, words)}`}
+          {isOut && entry.attempt_count > 0
+            ? `. ${words.finishedIsKept}`
+            : null}
+        </p>
+      }
+      actions={
+        !isOpen ? undefined : isOut ? (
+          <Button
+            onPress={async () => {
+              if (removed !== undefined) {
+                await enterAgain(removed);
+              } else {
+                await act("POST", "/reinstatement", words.reinstated(name));
+                loaded.reload();
+              }
+            }}
+          >
+            {words.reinstate}
+          </Button>
+        ) : mayLeave ? (
+          <Button variant="text" onPress={leave}>
+            {words.leave}
+          </Button>
+        ) : undefined
+      }
+    >
+      <RefusalNotice refusal={acting.refusal} />
+      {needs === undefined ? (
+        <>
+          <p>{words.needsUnread}</p>
+          <Button onPress={examination.reload}>{strings.retry}</Button>
+        </>
+      ) : isOut ? null : (
+        <CandidateForm
+          path={path}
+          examination={examination.value}
+          needs={needs}
+          entry={entry}
+          name={name}
+          scopes={scopes}
+          tag={loaded.tag}
+          onSaved={loaded.renew}
+        />
+      )}
+    </Page>
+  );
+}

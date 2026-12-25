@@ -33,6 +33,7 @@ import {
   checkAnswers,
   endTest,
   interceptRequests,
+  isForItem,
   noticesOf,
   openPlayer,
   placePlayer,
@@ -115,13 +116,32 @@ test("the list says what is answered as the kernel knows it, on a device that ha
     .toBe(STRINGS.save.saved);
 });
 
+/** player/rendering#Answer cleared */
+test("a question whose answer the candidate clears is not answered in the list, here and on another device", async () => {
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
+  const first = placePlayer(candidateSessionToken);
+  await answer(first, "ChoiceB");
+  expect((await questionsOf(first))[0]).toBe("Question 1, answered");
+  await press(first, ".clear");
+  await expect
+    .poll(async () => (await questionsOf(first))[0])
+    .toBe("Question 1, not answered");
+  await expect
+    .poll(() => textOf(first, '[part="status"]'))
+    .toBe(STRINGS.save.saved);
+  first.remove();
+
+  const second = placePlayer(candidateSessionToken);
+  expect((await questionsOf(second))[0]).toBe("Question 1, not answered");
+});
+
 /**
  * player/shell#Flag over a reload
  * player/shell#Flags of an attempt that ended
  */
 test("a flag is kept on the device until the attempt ends", async () => {
   const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
-  const key = `provatia-flags:${attempt}`;
+  const kept = () => localStorage.getItem("provatia-kept");
   const first = placePlayer(candidateSessionToken);
   await press(first, '[part="flag"]');
   expect((await questionsOf(first))[0]).toBe(
@@ -133,15 +153,19 @@ test("a flag is kept on the device until the attempt ends", async () => {
   expect((await questionsOf(second))[0]).toBe(
     "Question 1, not answered, flagged",
   );
-  expect(localStorage.getItem(key)).not.toBeNull();
+  const held = kept();
+  if (held === null) {
+    throw new Error("the device keeps no flag");
+  }
+  expect(held).toContain(attempt);
   await endTest(second);
-  await expect.poll(() => localStorage.getItem(key)).toBeNull();
+  await expect.poll(kept).toBeNull();
   second.remove();
 
   // As of an attempt that ended on another device, or with the page closed.
-  localStorage.setItem(key, '["I1"]');
+  localStorage.setItem("provatia-kept", held);
   await nextEvent(placePlayer(candidateSessionToken), AttemptLoadedEvent.type);
-  expect(localStorage.getItem(key)).toBeNull();
+  expect(kept()).toBeNull();
 });
 
 /** player/shell#Back from the page before the end */
@@ -207,11 +231,6 @@ async function linearView(
     ...view,
     moves: { ...view.moves, items: [], answered: [], ...moves },
   };
-}
-
-/** Whether a request asks for the item on screen. */
-function isForItem({ method, url }: SentRequest): boolean {
-  return method === "GET" && url.endsWith("/item");
 }
 
 test("the count and the list leave out what the kernel names as holding no interaction", async () => {
@@ -600,16 +619,13 @@ test("a next part that a minimum time holds back keeps the candidate on the page
 
 /** player/shell#End of a test part */
 test("a test part that another follows is left only from the page that says its questions cannot be opened again", async () => {
-  interceptRequests(
-    ({ method, url }) => method === "GET" && url.endsWith("/item"),
-    async (send) => {
-      const view = (await (await send()).json()) as { moves: object };
-      return jsonResponse({
-        ...view,
-        moves: { ...view.moves, next: false, end_test_part: true },
-      });
-    },
-  );
+  interceptRequests(isForItem, async (send) => {
+    const view = (await (await send()).json()) as { moves: object };
+    return jsonResponse({
+      ...view,
+      moves: { ...view.moves, next: false, end_test_part: true },
+    });
+  });
   const requests = recordRequests();
   const player = await openPlayer(PLANETS);
   await whenShown(player, "nav");

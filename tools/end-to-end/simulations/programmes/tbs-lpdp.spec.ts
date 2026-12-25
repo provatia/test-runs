@@ -109,12 +109,13 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
     const prompt = ani.getByText(/^Soal nomor 1\b/);
     const size = () =>
       prompt.evaluate((shown) => parseFloat(getComputedStyle(shown).fontSize));
-    const larger = ani.getByRole("button", { name: "Text appearance" });
     const before = await size();
-    await larger.click();
-    await expect.poll(size).toBeGreaterThan(before);
-    await larger.click();
+    await ani.getByRole("button", { name: "Display", exact: true }).click();
+    await ani.getByRole("radio", { name: "150%" }).check();
+    await expect.poll(size).toBe(1.5 * before);
+    await ani.getByRole("radio", { name: "100%" }).check();
     await expect.poll(size).toBe(before);
+    await ani.keyboard.press("Escape");
   });
   await open(ani, 2, VERBAL);
   await runs.run("flag a question", async () => {

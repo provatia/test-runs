@@ -4,10 +4,10 @@ import { expect, test } from "vitest";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import {
-  NO_SUPPORTS,
   supportedVariant,
   VariantOverride,
-} from "../../../src/index.ts";
+} from "../../../src/accessibility/theme-variant.ts";
+import { NO_SUPPORTS } from "../../../src/index.ts";
 import { placeItem } from "../../placed-item.ts";
 import { turnedOn } from "../../supports.ts";
 
@@ -58,32 +58,43 @@ test("a variant the page names over the supports' is left as the page named it o
   expect(host.getAttribute("data-provatia-variant")).toBe("light");
 });
 
+/** The variant for a PNP document whose text appearance gives `colors`. */
+function variantOf(colors: string): string | undefined {
+  return supportedVariant(
+    turnedOn(
+      ["text-appearance"],
+      `<text-appearance>${colors}</text-appearance>`,
+    ),
+  );
+}
+
 /** player/accessibility#Candidate's own dark colours */
 test("the colours the candidate's document gives name the variant that the theme's other colours suit", () => {
-  const variantOf = (colors: string, support = "text-appearance") =>
-    supportedVariant(
-      turnedOn(
-        [support],
-        support === "text-appearance"
-          ? `<text-appearance>${colors}</text-appearance>`
-          : colors,
+  for (const [text, background, variant] of [
+    ["#FFFF00", "#000000", "dark"],
+    ["#000", "#ffd", "light"],
+    // Of the two, the red is the lighter to the eye.
+    ["#FF0000", "#404040", "dark"],
+  ] as const) {
+    expect(
+      variantOf(
+        `<font-color>${text}</font-color><background-color>${background}</background-color>`,
       ),
+      `${text} on ${background}`,
+    ).toBe(variant);
+  }
+});
+
+/** player/accessibility#One colour alone */
+test("a colour the candidate's document gives alone names the variant it stands out in", () => {
+  for (const [name, color, variant] of [
+    ["font-color", "#FFFF00", "dark"],
+    ["font-color", "#000080", "light"],
+    ["background-color", "#000080", "dark"],
+    ["background-color", "#FFFFCC", "light"],
+  ] as const) {
+    expect(variantOf(`<${name}>${color}</${name}>`), `${name} ${color}`).toBe(
+      variant,
     );
-  expect(
-    variantOf(
-      "<background-color>#000000</background-color><font-color>#FFFF00</font-color>",
-    ),
-  ).toBe("dark");
-  expect(
-    variantOf(
-      "<background-color>#ffd</background-color><font-color>#000</font-color>",
-    ),
-  ).toBe("light");
-  expect(variantOf("<font-color>#FFFF00</font-color>")).toBeUndefined();
-  expect(
-    variantOf(
-      '<invert-display-polarity foreground="#FFFFFF" background="#003300"/>',
-      "invert-display-polarity",
-    ),
-  ).toBe("dark");
+  }
 });

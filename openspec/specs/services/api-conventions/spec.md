@@ -81,6 +81,25 @@ An API SHALL refuse with 400 and the code `malformed_request` a JSON body or a Q
 - **WHEN** a client sends half of a content package and then nothing
 - **THEN** the request is refused 10 minutes after the reading of the package began
 
+### Requirement: Answer before the end of a body
+An API SHALL give an answer that needs no more of the request's body, such as a refusal for a credential, at once and whole, before the rest of the body has arrived. It SHALL then read and drop the rest until the body ends, for at most 30 seconds, and until 5 seconds pass without a byte, so that a client that reads only once it has sent the body still reads the answer. It SHALL serve the next request of a connection whose body has ended, and close any other.
+
+#### Scenario: Long upload refused at once
+- **WHEN** a client whose session has ended sends a package of 30 MB
+- **THEN** the answer 401 is whole at the client before the rest of the package has arrived, and once it has, the next request on the connection is answered
+
+#### Scenario: Refused body without an end
+- **WHEN** a client goes on sending one byte of a refused body each second
+- **THEN** the connection is closed 30 seconds after the answer
+
+#### Scenario: Refused body that stops arriving
+- **WHEN** a client sends part of a refused body and then nothing
+- **THEN** the connection is closed 5 seconds after its last byte
+
+#### Scenario: Refusal in place of 100 Continue
+- **WHEN** a client waits for `100 Continue` before it sends the body of a request that is refused
+- **THEN** it is given the refusal, and is not asked for the body
+
 ### Requirement: JSON nesting
 An API SHALL refuse with 400 and the code `malformed_request` a JSON body whose arrays and objects nest more than 32 levels deep, deeper than any body its description defines, or that holds more than 30,000 values, each array, each object, and each entry and member of them counted as one. It SHALL refuse either before it holds the values in memory, of which they take about 100 times that of the body.
 

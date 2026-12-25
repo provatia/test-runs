@@ -3,8 +3,8 @@
 
 use std::ops::Deref;
 use std::sync::Arc;
-use std::time::Duration;
 
+use provatia_service_testing::pass_time;
 use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -74,11 +74,6 @@ impl CandidateAttempt {
         Self::start_with(Tenant::new(&SCOPES).await).await
     }
 
-    /// [`Self::start`], with asset URLs valid for windows of `window`.
-    pub(crate) async fn start_with_asset_url_window(window: Duration) -> Self {
-        Self::start_with(Tenant::with_asset_url_window(&SCOPES, window).await).await
-    }
-
     /// [`Self::start`], with every statement of the kernel logged.
     pub(crate) async fn start_logging_statements() -> Self {
         Self::start_logging_statements_of(&provatia_service_testing::content::files()).await
@@ -94,6 +89,18 @@ impl CandidateAttempt {
     /// planets test.
     pub(crate) async fn start_of_package(files: &[(String, Vec<u8>)]) -> Self {
         Self::start_of(Tenant::new(&SCOPES).await, files).await
+    }
+
+    /// [`Self::start_of_package`], of a kernel whose clock [`Self::pass`]
+    /// moves, as a tenant whose client has every scope.
+    pub(crate) async fn start_with_own_clock(files: &[(String, Vec<u8>)]) -> Self {
+        Self::start_of(Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await, files).await
+    }
+
+    /// Lets `by` pass at once by the kernel's clock, that of its database,
+    /// for an attempt that [`Self::start_with_own_clock`] started.
+    pub(crate) async fn pass(&self, by: std::time::Duration) {
+        pass_time(&self.tenant.database(), by).await;
     }
 
     /// [`Self::start_of_package`], with the PNP document `document`.
@@ -533,6 +540,21 @@ impl<S: Clone + Deref<Target: Starter>> CandidateAttempt<S> {
         self.post(
             &format!("/v1/attempts/{}/items/{item}/submission", self.id),
             &json!({ "save": save, "revision": revision }),
+        )
+        .await
+    }
+
+    /// Submits `item` based on `revision` through its end-attempt interaction
+    /// bound to `interaction`.
+    pub(crate) async fn submit_through(
+        &self,
+        item: &str,
+        revision: i64,
+        interaction: &str,
+    ) -> Checked {
+        self.post(
+            &format!("/v1/attempts/{}/items/{item}/submission", self.id),
+            &json!({ "save": unused_save(), "revision": revision, "interaction": interaction }),
         )
         .await
     }

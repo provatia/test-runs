@@ -81,16 +81,25 @@ pub(super) fn manifest(
         })?
         .bytes();
     let text = text_of(&bytes).map_err(|failure| Rejections::one(Some(MANIFEST), failure))?;
-    let counted = memory.read(text, MANIFEST_NODE);
-    if let Err(Some(limit_bytes)) = counted.and_then(|()| memory.hold_model()) {
-        let failure = PackageFailure::TooMuchMemory { limit_bytes };
-        return Err(Rejections::one(Some(MANIFEST), failure));
-    }
+    count_manifest(text, memory)?;
     Manifest::read(text).map_err(|error| {
         let mut rejections = Rejections::new();
         rejections.push_invalid(MANIFEST, error);
         rejections
     })
+}
+
+/// Counts `text`, a manifest, in `memory`, rejecting it when it passes the
+/// limit.
+pub(super) fn count_manifest(text: &str, memory: &mut Memory) -> Result<(), Rejections> {
+    let counted = memory.read(text, MANIFEST_NODE);
+    match counted.and_then(|()| memory.hold_model()) {
+        Err(Some(limit_bytes)) => {
+            let failure = PackageFailure::TooMuchMemory { limit_bytes };
+            Err(Rejections::one(Some(MANIFEST), failure))
+        }
+        Ok(()) | Err(None) => Ok(()),
+    }
 }
 
 impl Package {
@@ -386,7 +395,7 @@ impl<'p> Reading<'p> {
                     return Some(None);
                 }
                 if !root.name.is(Some(LOM_NAMESPACE), "lom") {
-                    problems.push(unexpected_root(root, "lom", LOM_NAMESPACE));
+                    problems.push(root.unexpected_root("lom", LOM_NAMESPACE));
                     return None;
                 }
                 let qti = root
@@ -430,7 +439,7 @@ impl<'p> Reading<'p> {
                     Some(())
                 } else {
                     let expected = "cartridge_basiclti_link";
-                    problems.push(unexpected_root(root, expected, LTI_LINK_NAMESPACE));
+                    problems.push(root.unexpected_root(expected, LTI_LINK_NAMESPACE));
                     None
                 }
             };
@@ -887,18 +896,6 @@ struct Targets {
     items: BTreeMap<Identifier, PackagePath>,
     linked_items: BTreeMap<Identifier, PackagePath>,
     sections: BTreeMap<Identifier, PackagePath>,
-}
-
-/// The diagnostic of `root`, which is not the element `local` in
-/// `namespace` that its file holds.
-fn unexpected_root(root: &Element, local: &str, namespace: &str) -> Diagnostic {
-    Diagnostic::new(
-        root.position,
-        format!(
-            "the root element is {}; expected {local} in the namespace {namespace}",
-            root.qualified
-        ),
-    )
 }
 
 /// The package path `href`, written in the document at `base`, resolves to,

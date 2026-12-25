@@ -186,7 +186,7 @@ An examination SHALL state as `marker_comments_shown` whether its candidates rea
 - **THEN** the candidate reads the result without the comment
 
 ### Requirement: Comment of a marker
-In an examination whose `marker_comments_shown` is true, a released result SHALL give its candidate, in the order of the questions, the comment of the last mark of each settled response, where its marker was told so (`specs/platform/marking` "Marker told who reads the comment"), with the question's number where every attempt has one order, and whether a score of the response was corrected since. It SHALL give no marker, no other mark, and no reason of a correction.
+In an examination whose `marker_comments_shown` is true, a released result SHALL give its candidate, for each settled response in the order of the questions, the last comment of its marks, or the adjudicator's alone where there is one, if its marker was told so (`specs/platform/marking` "Marker told who reads the comment"), with the question's number where every attempt has one order, and whether the score was corrected since. It SHALL give no marker, other mark, or reason of a correction.
 
 #### Scenario: Essay with a comment
 - **WHEN** a marker records 4 for an essay, the third question, with the comment "Names the oxide, not how it formed.", and the result is released
@@ -195,6 +195,10 @@ In an examination whose `marker_comments_shown` is true, a released result SHALL
 #### Scenario: Comments of two markers and an adjudicator
 - **WHEN** two markers record 2 and 5 for a response, a third settles it with 4, and each writes a comment
 - **THEN** the candidate reads the third comment alone
+
+#### Scenario: Comment of the first marker alone
+- **WHEN** two markers record 4 and 4 for a response, and only the first writes a comment
+- **THEN** the candidate reads it
 
 #### Scenario: Score corrected after the comment
 - **WHEN** an administrator corrects the score 3 of a released result to 4, with a reason
@@ -291,20 +295,20 @@ Where an examination's candidates read `score_responses_and_solutions` and its `
 - **WHEN** an examination whose results are released by staff and whose candidates read `score_responses_and_solutions` makes its first release after its close
 - **THEN** its delivery's review policy is `responses_and_solutions`
 
-### Requirement: Solutions at completion alone
-An examination whose `solutions_shown` is `at_completion` SHALL have its results released `at_completion`, an attempt limit of 1, no rank, and its score board off, so that no candidate takes the items again, or is ranked or shown, after reading their solutions; a request that would break this SHALL be refused with 422, naming the member it sets.
+### Requirement: Solutions with a result released at completion
+An examination whose `solutions_shown` is `at_completion` SHALL have its results released `at_completion`; a request that would break this SHALL be refused with 422, naming the member it sets. It MAY let each candidate take it several times, rank its entries, and show its score board, which `specs/platform/ranks` "Rank by the first attempt" then decides.
 
 #### Scenario: Solutions at completion with a release by staff
 - **WHEN** a request creates an examination whose results are released `by_staff` and whose `solutions_shown` is `at_completion`
 - **THEN** the assessment platform refuses it with 422 and the code `invalid_request`, naming `solutions_shown`
 
-#### Scenario: Solutions at completion with a second attempt
-- **WHEN** an administrator creates an examination whose `solutions_shown` is `at_completion` and whose attempt limit is 2
-- **THEN** the assessment platform refuses with 422, naming `solutions_shown`
+#### Scenario: Release by staff stated after solutions at completion
+- **WHEN** an administrator has staff release the results of an examination whose `solutions_shown` is `at_completion`
+- **THEN** the assessment platform refuses with 422, naming `results_released`
 
-#### Scenario: Rank stated after solutions at completion
-- **WHEN** an administrator states a rank for an examination whose `solutions_shown` is `at_completion`
-- **THEN** the assessment platform refuses with 422, naming `rank`
+#### Scenario: Practice test sold for months
+- **WHEN** an administrator creates an examination open from 1 January to 31 March, admitted by code alone, with an attempt limit of 3, a rank by `SCORE` that candidates read, its score board on, and `solutions_shown` `at_completion`
+- **THEN** the examination is created with those settings
 
 ### Requirement: Solutions at completion
 Where an examination's `solutions_shown` is `at_completion`, the assessment platform SHALL give each attempt the review policy `responses_and_solutions` of `specs/kernel/review` "Review policy of an attempt" as its entry is released, and SHALL leave the delivery's own policy `responses` until the close, and `responses_and_solutions` from it.

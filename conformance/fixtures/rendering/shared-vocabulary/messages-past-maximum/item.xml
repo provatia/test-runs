@@ -42,26 +42,26 @@
     </qti-hotspot-interaction>
     <qti-hottext-interaction response-identifier="HOTTEXT" max-choices="2" data-max-selections-message="Select two words at most">
       <qti-prompt>Select the two moons.</qti-prompt>
-      <p><qti-hottext identifier="Phobos">Phobos</qti-hottext> and <qti-hottext identifier="Deimos">Deimos</qti-hottext> go around <qti-hottext identifier="Mars">Mars</qti-hottext>.</p>
+      <p><qti-hottext identifier="HottextPhobos">Phobos</qti-hottext> and <qti-hottext identifier="HottextDeimos">Deimos</qti-hottext> go around <qti-hottext identifier="HottextMars">Mars</qti-hottext>.</p>
     </qti-hottext-interaction>
     <qti-match-interaction response-identifier="MATCH" max-associations="2" data-max-selections-message="Make two matches at most">
       <qti-prompt>Match two moons with their planets.</qti-prompt>
       <qti-simple-match-set>
-        <qti-simple-associable-choice identifier="Phobos" match-max="1">Phobos</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchPhobos" match-max="1">Phobos</qti-simple-associable-choice>
         <qti-simple-associable-choice identifier="Io" match-max="1">Io</qti-simple-associable-choice>
         <qti-simple-associable-choice identifier="Titan" match-max="1">Titan</qti-simple-associable-choice>
       </qti-simple-match-set>
       <qti-simple-match-set>
-        <qti-simple-associable-choice identifier="Mars" match-max="1">Mars</qti-simple-associable-choice>
-        <qti-simple-associable-choice identifier="Jupiter" match-max="1">Jupiter</qti-simple-associable-choice>
-        <qti-simple-associable-choice identifier="Saturn" match-max="1">Saturn</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchMars" match-max="1">Mars</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchJupiter" match-max="1">Jupiter</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchSaturn" match-max="1">Saturn</qti-simple-associable-choice>
       </qti-simple-match-set>
     </qti-match-interaction>
     <qti-order-interaction response-identifier="ORDER" min-choices="1" max-choices="2" data-max-selections-message="Order two planets at most">
       <qti-prompt>Which two planets are nearest the Sun, the nearest first?</qti-prompt>
-      <qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice>
+      <qti-simple-choice identifier="OrderMercury">Mercury</qti-simple-choice>
       <qti-simple-choice identifier="Venus">Venus</qti-simple-choice>
-      <qti-simple-choice identifier="Earth">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="OrderEarth">Earth</qti-simple-choice>
     </qti-order-interaction>
   </qti-item-body>
 </qti-assessment-item>

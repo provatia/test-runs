@@ -23,7 +23,6 @@ use crate::content::versions::{self, NewObject, NewVersion, NumberedVersion};
 use crate::content::{Location, modules, parts, roots, section_files, test_content, topics};
 use crate::database::Transaction;
 use crate::database::locks::{self, LockKey, LockMode};
-use crate::events::{EventActor, NewEvent};
 use crate::id::{AssetId, ContentId, ContentKind, ItemId, RootId, TenantId, TestId};
 use crate::storage::AssetObject;
 
@@ -39,21 +38,19 @@ const ROW_BYTES: u64 = 128;
 /// The storing of a package in a new root.
 pub(super) struct Storing {
     pub(super) tenant: TenantId,
-    pub(super) actor: EventActor,
     pub(super) root: RootId,
 }
 
 impl Storing {
     /// Stores the package `read`: the root, its manifest, its parts, its
     /// assets, whose bytes `objects` holds by digest, its documents, and
-    /// what its tests pin. Returns the events that record the documents, in
-    /// their order.
+    /// what its tests pin.
     pub(super) async fn store(
         &self,
         transaction: &mut Transaction,
         read: &ReadPackage,
         objects: &BTreeMap<Vec<u8>, AssetObject>,
-    ) -> Result<Vec<NewEvent>, ApiError> {
+    ) -> Result<(), ApiError> {
         let (tenant, root) = (self.tenant, self.root);
         roots::insert(transaction, tenant, root).await?;
         let manifest = stored_texts(&read.package, [MANIFEST]).await?.concat();
@@ -85,18 +82,6 @@ impl Storing {
             .zip(&versions)
             .filter_map(|(document, (id, _))| Some((*id, document.topic.as_deref()?)))
             .collect();
-        let events = read
-            .documents
-            .iter()
-            .zip(&versions)
-            .map(|(document, (id, version))| {
-                let id = ContentId {
-                    kind: document.kind,
-                    uuid: *id,
-                };
-                versions::versioned_event(self.actor, id, *version)
-            })
-            .collect();
         let stored: BTreeMap<PackagePath, (Uuid, i32)> = read
             .documents
             .iter()
@@ -109,7 +94,7 @@ impl Storing {
         // Last, since no other request gives a topic until this one ends.
         let batches = statements(&topics, |(_, topic)| 2 * topic.len());
         topics::give_missing(transaction, tenant, &batches).await?;
-        Ok(events)
+        Ok(())
     }
 
     /// The content object and the number of the version that each of

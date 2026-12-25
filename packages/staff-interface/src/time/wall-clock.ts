@@ -20,6 +20,9 @@ export interface WallClock {
   readonly minute: number;
 }
 
+/** The parts of a time. */
+const PARTS = ["year", "month", "day", "hour", "minute"] as const;
+
 /** The parts of `instant` as a clock in `timeZone` shows them. */
 function partsIn(instant: Date, timeZone: string): WallClock {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -53,25 +56,6 @@ function asUtc(clock: WallClock): number {
   );
 }
 
-/** Whether `clock` names a date and a time that exist on a calendar. */
-function isValid(clock: WallClock): boolean {
-  const date = new Date(asUtc(clock));
-  return (
-    Number.isInteger(clock.year) &&
-    clock.year >= 1 &&
-    clock.year <= 9999 &&
-    date.getUTCFullYear() === clock.year &&
-    date.getUTCMonth() === clock.month - 1 &&
-    date.getUTCDate() === clock.day &&
-    Number.isInteger(clock.hour) &&
-    clock.hour >= 0 &&
-    clock.hour <= 23 &&
-    Number.isInteger(clock.minute) &&
-    clock.minute >= 0 &&
-    clock.minute <= 59
-  );
-}
-
 /** The wall-clock time of `instant`, an RFC 3339 time, in `timeZone`. */
 export function wallClockOf(instant: string, timeZone: string): WallClock {
   return partsIn(new Date(instant), timeZone);
@@ -89,10 +73,12 @@ export function instantOf(
   clock: WallClock,
   timeZone: string,
 ): string | undefined {
-  if (!isValid(clock)) {
+  const wanted = asUtc(clock);
+  // What the calendar lacks runs on, as 30 February into March.
+  const named = partsIn(new Date(wanted), "UTC");
+  if (PARTS.some((part) => named[part] !== clock[part])) {
     return undefined;
   }
-  const wanted = asUtc(clock);
   const offsetAt = (at: number): number =>
     asUtc(partsIn(new Date(at), timeZone)) - at;
   // The offsets a day before and a day after `clock`, which differ when a

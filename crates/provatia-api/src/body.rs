@@ -1,5 +1,5 @@
-//! Request bodies: the media type a body is declared as, a body read within
-//! its length and its time, and the rest of a refused one.
+//! Request bodies: the media type a body is declared as, and a body read
+//! within its length and its time.
 
 use std::pin::Pin;
 use std::time::Duration;
@@ -40,26 +40,11 @@ pub const MAX_BODY_READ_TIME: Duration = Duration::from_mins(10);
 /// time.
 pub const MAX_DOCUMENT_READ_TIME: Duration = Duration::from_mins(1);
 
-/// How long the rest of a refused body is waited for when none of it
-/// arrives: 5 s, the default `lingering_timeout` of nginx, which reads the
-/// rest of a body for the same reason (nginx documentation,
-/// "`ngx_http_core_module`").
-const MAX_SILENCE: Duration = Duration::from_secs(5);
-
 /// Refuses a body that is not declared as `media_type`, saying `expected`.
 ///
 /// # Errors
 ///
 /// Refuses the body as [`RequestError::UnsupportedMediaType`].
-///
-/// # Examples
-///
-/// ```
-/// use axum::http::HeaderMap;
-///
-/// let headers = HeaderMap::new();
-/// assert!(provatia_api::require_media_type(&headers, "application/zip", "a zip archive").is_err());
-/// ```
 pub fn require_media_type(
     headers: &HeaderMap,
     media_type: &str,
@@ -83,19 +68,6 @@ pub fn require_media_type(
 /// # Errors
 ///
 /// Refuses a body that cannot be read as [`RequestError::Unreadable`].
-///
-/// # Examples
-///
-/// ```
-/// use axum::body::Body;
-///
-/// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-/// let mut body = Body::from("data");
-/// let chunk = provatia_api::next_chunk(&mut body).await.unwrap().unwrap();
-/// assert_eq!(&chunk[..], b"data");
-/// assert!(provatia_api::next_chunk(&mut body).await.is_none());
-/// # });
-/// ```
 pub async fn next_chunk(body: &mut Body) -> Option<Result<Bytes, RequestError>> {
     loop {
         let frame = std::future::poll_fn(|context| Pin::new(&mut *body).poll_frame(context)).await;
@@ -118,17 +90,6 @@ pub async fn next_chunk(body: &mut Body) -> Option<Result<Bytes, RequestError>> 
 ///
 /// Returns the error of `reading`, or refuses a body too slow as
 /// [`RequestError::Slow`].
-///
-/// # Examples
-///
-/// ```
-/// use std::time::Duration;
-///
-/// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-/// let read = provatia_api::received(Duration::from_secs(1), async { Ok::<_, provatia_api::RequestError>(7) });
-/// assert_eq!(read.await.unwrap(), 7);
-/// # });
-/// ```
 pub async fn received<T, E: From<RequestError>>(
     deadline: Duration,
     reading: impl Future<Output = Result<T, E>>,
@@ -145,56 +106,22 @@ pub async fn received<T, E: From<RequestError>>(
 /// # Errors
 ///
 /// Refuses what [`read_limited`] refuses.
-///
-/// # Examples
-///
-/// ```
-/// use axum::body::Body;
-///
-/// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-/// let read = provatia_api::read_document(Body::from("<qti-assessment-item/>")).await;
-/// assert_eq!(read.unwrap(), "<qti-assessment-item/>");
-/// # });
-/// ```
 pub async fn read_document(body: Body) -> Result<Bytes, RequestError> {
     read_limited(body, MAX_DOCUMENT_BYTES, MAX_DOCUMENT_READ_TIME).await
 }
 
 /// The whole of `body`, of at most `max_bytes`, received within `deadline`.
-/// What is left of one too long is read and dropped, up to twice
-/// `max_bytes`, as [`discard_rest`] does, so that a client sending up to
-/// twice the limit reads why it is refused.
 ///
 /// # Errors
 ///
 /// Refuses a body longer than `max_bytes` as [`RequestError::TooLarge`],
 /// and one that cannot be read or arrives too slowly.
-///
-/// # Examples
-///
-/// ```
-/// use std::time::Duration;
-///
-/// use axum::body::Body;
-///
-/// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-/// let minute = Duration::from_mins(1);
-/// assert!(provatia_api::read_limited(Body::from("four"), 4, minute).await.is_ok());
-/// assert!(provatia_api::read_limited(Body::from("five!"), 4, minute).await.is_err());
-/// # });
-/// ```
 pub async fn read_limited(
     mut body: Body,
     max_bytes: usize,
     deadline: Duration,
 ) -> Result<Bytes, RequestError> {
-    let read = received(deadline, collect(&mut body, max_bytes)).await;
-    if let Err(refused) = &read
-        && matches!(refused, RequestError::TooLarge)
-    {
-        discard_rest(&mut body, 2 * max_bytes).await;
-    }
-    read
+    received(deadline, collect(&mut body, max_bytes)).await
 }
 
 /// The whole of `body`, refused before it is read when it declares more than
@@ -219,15 +146,6 @@ async fn collect(body: &mut Body, max_bytes: usize) -> Result<Bytes, RequestErro
 /// The most of `body` that [`read_limited`] with `max_bytes` holds: the
 /// length the body declares, `Content-Length`, where it is less than
 /// `max_bytes`, and `max_bytes` otherwise.
-///
-/// # Examples
-///
-/// ```
-/// use axum::body::Body;
-///
-/// assert_eq!(provatia_api::held_length(&Body::from("four"), 1024), 4);
-/// assert_eq!(provatia_api::held_length(&Body::from("four"), 2), 2);
-/// ```
 #[must_use]
 pub fn held_length(body: &Body, max_bytes: usize) -> usize {
     HttpBody::size_hint(body)
@@ -243,15 +161,6 @@ pub fn held_length(body: &Body, max_bytes: usize) -> usize {
 ///
 /// Refuses a body declared longer than `max_bytes` as
 /// [`RequestError::TooLarge`].
-///
-/// # Examples
-///
-/// ```
-/// use axum::body::Body;
-///
-/// assert!(provatia_api::require_length(&Body::from("four"), 4).is_ok());
-/// assert!(provatia_api::require_length(&Body::from("four"), 3).is_err());
-/// ```
 pub fn require_length(body: &Body, max_bytes: usize) -> Result<(), RequestError> {
     let declared = HttpBody::size_hint(body).lower();
     if usize::try_from(declared).map_or(true, |declared| declared > max_bytes) {
@@ -259,41 +168,6 @@ pub fn require_length(body: &Body, max_bytes: usize) -> Result<(), RequestError>
     } else {
         Ok(())
     }
-}
-
-/// Reads and drops what is left of `body`, up to `max_bytes`, for an
-/// endpoint that answers before it has read its body whole. A connection
-/// closed with bytes unread can be reset by TCP, which may erase the answer
-/// from the client's buffers before the client reads it (RFC 9112 §9.6), so
-/// the answer waits until the client has sent the rest. A body longer than
-/// `max_bytes`, one of which nothing arrives for `MAX_SILENCE`, 5 s, and one not
-/// received within [`MAX_BODY_READ_TIME`] is left, and its connection closed.
-///
-/// # Examples
-///
-/// ```
-/// use axum::body::Body;
-///
-/// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-/// let mut body = Body::from("rest");
-/// provatia_api::discard_rest(&mut body, 1024).await;
-/// assert!(provatia_api::next_chunk(&mut body).await.is_none());
-/// # });
-/// ```
-pub async fn discard_rest(body: &mut Body, max_bytes: usize) {
-    let reading = async {
-        let mut read: usize = 0;
-        while read <= max_bytes {
-            match tokio::time::timeout(MAX_SILENCE, next_chunk(body)).await {
-                Ok(Some(Ok(chunk))) => read += chunk.len(),
-                // A body that cannot be read, has ended, or has stopped
-                // arriving leaves nothing to wait for.
-                Ok(Some(Err(_)) | None) | Err(_) => return,
-            }
-        }
-    };
-    // The answer is sent whether or not the rest came in time.
-    let _ = tokio::time::timeout(MAX_BODY_READ_TIME, reading).await;
 }
 
 /// The media type the request's `Content-Type` declares, without its
@@ -310,17 +184,52 @@ pub(crate) fn declared_media_type(headers: &HeaderMap) -> Option<&str> {
 mod tests {
     use std::convert::Infallible;
 
+    use axum::http::HeaderValue;
     use futures_util::{StreamExt as _, stream};
     use tokio::time::Instant;
 
     use super::*;
 
-    #[tokio::test(start_paused = true)]
-    async fn the_rest_of_a_refused_body_that_stops_arriving_is_left() {
-        let mut body = Body::from_stream(stream::pending::<Result<Bytes, Infallible>>());
-        let began = Instant::now();
-        discard_rest(&mut body, 1024).await;
-        assert_eq!(began.elapsed(), MAX_SILENCE);
+    #[test]
+    fn a_media_type_is_compared_whatever_its_case_and_parameters() {
+        let required = |declared| {
+            let declared = (header::CONTENT_TYPE, HeaderValue::from_static(declared));
+            require_media_type(
+                &HeaderMap::from_iter([declared]),
+                "application/zip",
+                "a ZIP",
+            )
+        };
+        assert!(required("Application/ZIP; name=a.zip").is_ok());
+        assert!(required("application/zipper").is_err());
+    }
+
+    #[tokio::test]
+    async fn a_body_is_read_up_to_its_length_whether_or_not_it_states_one() {
+        let in_chunks = |text: &'static [u8]| {
+            let chunks = text.chunks(2).map(Bytes::from_static);
+            Body::from_stream(stream::iter(chunks.map(Ok::<_, Infallible>)))
+        };
+        for (body, is_read) in [
+            (Body::from("four"), true),
+            (in_chunks(b"four"), true),
+            (Body::from("five!"), false),
+            (in_chunks(b"five!"), false),
+        ] {
+            let read = read_limited(body, 4, MAX_DOCUMENT_READ_TIME).await;
+            assert_eq!(read.is_ok(), is_read, "{read:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_body_holds_what_it_states_or_the_most_it_may() {
+        for (body, held) in [
+            ("four".into(), 4),
+            ("four".repeat(3).into(), 8),
+            (stopped(), 8),
+        ] {
+            assert_eq!(held_length(&body, 8), held);
+        }
     }
 
     /// Half of a body, and then nothing.

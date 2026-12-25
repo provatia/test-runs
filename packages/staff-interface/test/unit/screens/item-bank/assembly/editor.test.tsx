@@ -46,13 +46,15 @@ function draftOf(count: number, settings: Partial<DraftSection> = {}): Draft {
 }
 
 /**
- * Shows the editor of `initial`, whose questions have `versions` versions,
- * and whose requests of a test are kept and refused with `errors`.
+ * Shows the editor of `initial`, whose questions have `versions` versions and
+ * `points`, 1.5 each where they are not stated, and whose requests of a test
+ * are kept and refused with `errors`.
  */
 function showEditor(
   initial: Draft,
   errors: readonly { readonly field: string; readonly detail: string }[],
   versions = 1,
+  points: readonly number[] = [],
 ): { readonly host: HTMLElement; readonly sent: () => unknown } {
   let sent: unknown;
   answerRequests((path, body) => {
@@ -76,14 +78,14 @@ function showEditor(
       initial={initial}
       known={initial.sections
         .flatMap(({ items }) => items)
-        .map(({ item }) => ({
+        .map(({ item }, index) => ({
           id: item,
           kind: "item",
           title: `Item ${item}`,
           qti_identifier: item,
           version: versions,
           created_at: "2026-12-05T09:00:00Z",
-          points: 1.5,
+          points: points[index] ?? 1.5,
         }))}
       submitLabel={ITEM_BANK.assembly.submitNew}
     />,
@@ -511,6 +513,42 @@ test("a refusal of what the form does not ask is said beside the button that sav
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
     .toContain("is taken");
+});
+
+/** platform/staff-interface/tests#Essays of unequal points */
+test("an author is told that a draw of unequal questions gives unequal papers, until the score is out of 100", async () => {
+  const { unequalPapers: words } = ENGLISH;
+  // A draw of questions of equal points gives papers of equal worth.
+  const choices = draftOf(6, { title: "Choices", select: "5" });
+  const essays = draftOf(10, { title: " ", select: "2" });
+  const { host, sent } = showEditor(
+    {
+      ...choices,
+      sections: [
+        ...choices.sections,
+        ...essays.sections.map((section) => ({
+          ...section,
+          key: "essays",
+          items: section.items.slice(6),
+        })),
+      ],
+    },
+    [],
+    1,
+    [3, 3, 3, 3, 3, 3, 5, 1, 3, 2],
+  );
+  await expect.poll(() => host.textContent).toContain(words.worth(18, 23));
+  expect(host.textContent).toContain(
+    `${words.worth(18, 23)}Section 2 gives each candidate 2 of 4 questions, and their points differ. ${words.evened}`,
+  );
+
+  await userEvent.click(page.getByRole("button", { name: words.even }));
+
+  expect(host.textContent).not.toContain(words.worth(18, 23));
+  await userEvent.click(
+    page.getByRole("button", { name: ITEM_BANK.assembly.submitNew }),
+  );
+  await expect.poll(sent).toMatchObject({ score_scale: "out_of_100" });
 });
 
 test("the pass mark is of 100 or of the points as the author chooses", async () => {

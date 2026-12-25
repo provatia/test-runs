@@ -254,7 +254,7 @@ test("an access code entered 20 minutes early is answered with when the examinat
     minute: "2-digit",
   }).format(opensAt);
   const refusal = page.locator(".provatia-notice");
-  await expect(refusal).toContainText("This examination opens on");
+  await expect(refusal).toContainText("Your turn is from");
   await expect(refusal).toContainText(clock);
   // The code stands in its field, to be tried again.
   await expect(page.getByLabel(ENGLISH.entry.accessCode)).toHaveValue(

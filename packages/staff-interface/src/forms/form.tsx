@@ -23,24 +23,13 @@ function isSame(one: unknown, other: unknown): boolean {
 }
 
 /**
- * What puts `next` in a field once the request that sent `sent` from it is
- * answered: what was entered there meanwhile stays.
- */
-export function onceSent<Value>(
-  sent: Value,
-  next: Value,
-): (held: Value) => Value {
-  return (held) => (Object.is(held, sent) ? next : held);
-}
-
-/**
  * A value a staff member enters over `held`, a value as the resource holds it,
  * read with the entity tag `tag`. It follows what is read until it is changed,
  * and again once what is read is the same. Once changed, it stays as entered,
  * and so does the tag of what it was entered over, which a change sends, until
  * the change is refused as `isStale`, after a colleague's: then it is entered
- * over what is read next (`specs/platform/staff-interface/actions` "An act is
- * on what was shown"). Gives the value, what sets it, and that tag.
+ * over what is read next (`specs/platform/staff-interface/actions` "A
+ * colleague's change first"). Gives the value, what sets it, and that tag.
  */
 export function useEntered<Value>(
   held: Value,

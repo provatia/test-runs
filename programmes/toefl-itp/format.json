@@ -50,7 +50,6 @@
         "at": "p. 6"
       }
     ],
-    "demands": [],
     "note": "Level 2, of 95 questions in 70 minutes, and the Speaking test have no sheet. The Speaking test is a test of its own, taken only with the digital test and reported apart: HB p. 6, \"The Speaking score is not reported as a sub score to the Level 1/Level 2 test.\" HB pp. 5 and 11 say that some questions of the test may not count, and not how many; in the reference simulation all 140 do."
   },
   "total": {
@@ -110,8 +109,7 @@
           "at": "score reports",
           "quote": "total scores and section scores"
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "parts": [
@@ -148,8 +146,7 @@
                 "document": "HB",
                 "at": "p. 6"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -221,8 +218,7 @@
                   "document": "PT",
                   "at": "pp. 17 to 21"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [4, 3, 4, 5, 4],
@@ -234,7 +230,6 @@
                   "quote": "Questions 31 through 34: Listen to a conversation between two students."
                 }
               ],
-              "demands": [],
               "note": "PT divides the questions of each form otherwise; these are those of Practice Test A."
             }
           ],
@@ -259,8 +254,7 @@
                 "at": "p. 11",
                 "quote": "The total number of correct answers is called the 'raw score.'"
               }
-            ],
-            "demands": []
+            ]
           },
           "scale": {
             "minimum": 31,
@@ -319,8 +313,7 @@
                 "document": "HB",
                 "at": "p. 6"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -376,8 +369,7 @@
                 "at": "p. 11",
                 "quote": "The total number of correct answers is called the 'raw score.'"
               }
-            ],
-            "demands": []
+            ]
           },
           "scale": { "$ref": "#/parts/0/sections/0/scale" },
           "conversion": { "$ref": "#/parts/0/sections/0/conversion" }
@@ -417,8 +409,7 @@
                 "document": "HB",
                 "at": "p. 6"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -451,7 +442,6 @@
                   "quote": "Questions 1-10"
                 }
               ],
-              "demands": [],
               "note": "The numbers are those of Practice Test A; the length of a passage is the reference simulation's own."
             }
           ],
@@ -464,8 +454,7 @@
                 "at": "p. 11",
                 "quote": "The total number of correct answers is called the 'raw score.'"
               }
-            ],
-            "demands": []
+            ]
           },
           "scale": {
             "minimum": 31,

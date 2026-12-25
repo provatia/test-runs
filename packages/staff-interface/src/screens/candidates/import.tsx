@@ -1,60 +1,186 @@
 /**
- * Importing candidate records from a file of comma-separated values, and
- * how many of them the import created, changed, and left as they were.
+ * Entering candidate records from a list: what it would do is shown first,
+ * and whoever holds a number under another name is renamed only once that is
+ * asked for (`specs/platform/candidates` "Names an import replaces").
  */
-import type { ImportedCandidateRecords } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import type {
+  Answer,
+  ImportedCandidateRecords,
+} from "@provatia/platform-client";
+import { type ReactNode, useState } from "react";
 
-import { Notice } from "../../components/index.ts";
-import { CsvImport } from "../../forms/csv-import.tsx";
+import { useOperation } from "../../api/operation.ts";
+import { RefusalNotice } from "../../api/refusal.tsx";
+import { Button, Checkbox, Row, Rows } from "../../components/index.ts";
+import {
+  asSeparatedValues,
+  ListEntry,
+  ListSteps,
+  type PreviewedList,
+} from "../../forms/list-entry.tsx";
 import { useStrings } from "../../locales/localization.tsx";
-import { candidatesStrings } from "../../locales/part-strings.ts";
-import { ActionLink } from "../../navigation/routing.tsx";
+import {
+  candidatesStrings,
+  listEntryStrings,
+} from "../../locales/part-strings.ts";
+import { Page, type Parent } from "../../navigation/page.tsx";
+import { useNavigate } from "../../navigation/routing.tsx";
+import type { ListColumn } from "../../spreadsheets/lists.ts";
+import { useToast } from "../../toast.tsx";
 
-/** A file of two rows, as the import takes it. */
-const EXAMPLE = `reference,name,groups
-2027-0041,Ani Wulandari,Year 12
-2027-0042,"Santoso, Budi",Year 12;Resit`;
+const PATH = "/v1/candidate-records/import";
+
+/** What an import did, or would do, in the words of `counts`. */
+function said(
+  imported: ImportedCandidateRecords,
+  counts: Readonly<
+    Record<"created" | "changed" | "unchanged", (count: number) => string>
+  >,
+): string {
+  return (["created", "changed", "unchanged"] as const)
+    .filter((each) => imported[each] > 0)
+    .map((each) => counts[each](imported[each]))
+    .join(" ");
+}
+
+/** The screen of what `list` would do. */
+function ToEnter({
+  list: { file, rows, preview },
+  columns,
+  parent,
+  onLeave,
+  onAnswer,
+}: {
+  readonly list: PreviewedList<ImportedCandidateRecords>;
+  readonly columns: readonly ListColumn[];
+  readonly parent: Parent;
+  readonly onLeave: () => void;
+  readonly onAnswer: (answer: Answer<unknown> | undefined) => void;
+}): ReactNode {
+  const strings = useStrings();
+  const words = candidatesStrings.useStrings();
+  const say = useToast();
+  const navigate = useNavigate();
+  const entering = useOperation();
+  const [isReplacing, setIsReplacing] = useState(false);
+  const [isUnanswered, setIsUnanswered] = useState(false);
+  const { renamed, score_reports: reports } = preview;
+  const names = new Map(
+    rows.map(({ cells }) => [cells["reference"], cells["name"]]),
+  );
+
+  const enter = async () => {
+    if (renamed.length > 0 && !isReplacing) {
+      setIsUnanswered(true);
+      return;
+    }
+    const answer = await entering.answerTo<ImportedCandidateRecords>(
+      "POST",
+      isReplacing ? `${PATH}?replace_names=true` : PATH,
+      { file: asSeparatedValues(columns, rows) },
+    );
+    onAnswer(answer);
+    if (answer?.ok === true) {
+      say(said(answer.value, words.imported));
+      navigate(parent.to);
+    }
+  };
+  return (
+    <Page
+      title={words.toImport(rows.length)}
+      parent={{ ...parent, onFollow: onLeave }}
+      lead={
+        <p>{`${said(preview, words.wouldImport)} ${words.notYet(file)}`}</p>
+      }
+    >
+      <div className="staff-section">
+        <RefusalNotice refusal={entering.refusal} />
+        {renamed.length === 0 ? null : (
+          <>
+            <h2>{words.otherNames(renamed.length)}</h2>
+            <Rows
+              label={words.otherNames(renamed.length)}
+              rows={renamed}
+              rowKey={({ reference }) => reference}
+            >
+              {({ reference, name }) => (
+                <Row title={words.becomes(name, names.get(reference) ?? "")}>
+                  {reference}
+                </Row>
+              )}
+            </Rows>
+            <Checkbox
+              label={words.replaceNames(renamed.length)}
+              description={words.replaceNamesConsequence(reports)}
+              isSelected={isReplacing}
+              onChange={(isChecked) => {
+                setIsReplacing(isChecked);
+                setIsUnanswered(false);
+              }}
+              {...(isUnanswered
+                ? { errorMessage: words.replaceNamesRule }
+                : {})}
+            />
+          </>
+        )}
+        <div className="staff-actions">
+          <Button variant="primary" onPress={enter}>
+            {words.import(rows.length)}
+          </Button>
+          <Button variant="text" onPress={onLeave}>
+            {strings.cancel}
+          </Button>
+        </div>
+      </div>
+    </Page>
+  );
+}
 
 /** The screen. */
 export function ImportCandidates(): ReactNode {
   const strings = useStrings();
   const words = candidatesStrings.useStrings();
+  const { headings, rules } = listEntryStrings.useStrings();
+  const parent = { to: "/candidates", title: strings.areas.candidates };
+  const columns: readonly ListColumn[] = (
+    ["reference", "name", "groups"] as const
+  ).map((id) => ({
+    id,
+    headings: [headings[id]],
+    rule: rules[id],
+    isRequired: true,
+  }));
   return (
-    <CsvImport<ImportedCandidateRecords>
-      parent={{ to: "/candidates", title: strings.areas.candidates }}
-      fileDescription={words.fileDescription}
-      send={async (importing, file) =>
-        (
-          await importing.send<ImportedCandidateRecords>(
-            "POST",
-            "/v1/candidate-records/import",
-            { file },
-          )
-        )?.value
+    <ListEntry<ImportedCandidateRecords>
+      parent={parent}
+      columns={columns}
+      rowKey="reference"
+      check={(checking, rows) =>
+        checking.answerTo("POST", `${PATH}?preview=true&replace_names=true`, {
+          file: asSeparatedValues(columns, rows),
+        })
       }
-      example={EXAMPLE}
-      notes={words.importNotes}
-    >
-      {(imported) => (
-        <>
-          <Notice>
-            {(["created", "changed", "unchanged"] as const)
-              .filter(
-                (each) =>
-                  imported[each] > 0 ||
-                  // An empty file says that nobody was added.
-                  (each === "created" &&
-                    imported.changed + imported.unchanged === 0),
-              )
-              .map((each) => words.imported[each](imported[each]))
-              .join(" ")}
-          </Notice>
-          <div className="staff-actions">
-            <ActionLink to="/candidates">{words.toList}</ActionLink>
-          </div>
-        </>
+      confirm={(list, leave, answered) => (
+        <ToEnter
+          list={list}
+          columns={columns}
+          parent={parent}
+          onLeave={leave}
+          onAnswer={answered}
+        />
       )}
-    </CsvImport>
+    >
+      {(choose, saidOfLast) => (
+        <Page title={words.importTitle} parent={parent}>
+          {saidOfLast}
+          <ListSteps
+            columns={columns}
+            fileName={words.fileName}
+            note={words.importNote}
+            choose={choose("primary")}
+          />
+        </Page>
+      )}
+    </ListEntry>
   );
 }

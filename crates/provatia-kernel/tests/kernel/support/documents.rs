@@ -386,6 +386,26 @@ pub(crate) fn with_parts(item: &str, fragment: &str, template: &str) -> String {
     )
 }
 
+/// A choice item of the options `A` and `B` with the QTI identifier
+/// `identifier`, whose correct response is `key`, scored by the template
+/// `match_correct`, with `materials` as its companion materials.
+pub(crate) fn keyed_item(identifier: &str, key: &str, materials: &str) -> String {
+    format!(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="{identifier}" title="Phobos" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>{key}</qti-value></qti-correct-response></qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-companion-materials-info>{materials}</qti-companion-materials-info>
+  <qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-choice-interaction></qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>
+"#
+    )
+}
+
+/// A scientific calculator and two digital materials, of which one has the
+/// label "Orbital periods" and one has none.
+pub(crate) const MATERIALS: &str = r#"<qti-calculator><qti-calculator-type>scientific</qti-calculator-type><qti-description>A scientific calculator</qti-description></qti-calculator><qti-digital-material label="Orbital periods"><qti-file-href>periods.pdf</qti-file-href></qti-digital-material><qti-digital-material><qti-file-href>map.pdf</qti-file-href></qti-digital-material>"#;
+
 /// The files of a package whose manifest declares each of `resources`, a
 /// resource type, the path of its one file, and the file's text.
 pub(crate) fn package(resources: &[(&str, String, String)]) -> Vec<(String, Vec<u8>)> {

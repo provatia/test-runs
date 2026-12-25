@@ -3,6 +3,7 @@ import { FOCUS } from "@provatia/tokens/parts/focus";
 import { FORMULA } from "@provatia/tokens/parts/formula";
 import { css, type CSSResultOrNative } from "lit";
 
+import { PICTURE } from "./picture-styles.js";
 import { INPUT_WIDTHS, SHARED_CSS } from "./shared-css.js";
 
 /** A stylesheet of the rules `text`. */
@@ -15,8 +16,8 @@ export function sheetOf(text: string): CSSStyleSheet {
 /**
  * The styles every rendering of content takes, in the item renderer's shadow
  * root and in each a document of its own is shown in: the ring of the focus,
- * the button, the font of formulas, the shared CSS classes, the player's own,
- * then the widths of the shared vocabulary. A word wider than the line goes
+ * the button, the font of formulas, the ground of pictures, the shared CSS
+ * classes, the player's own, then the widths of the shared vocabulary. A word wider than the line goes
  * on in the next. Content in Japanese, Korean, or Arabic takes the font
  * family the tokens name for its language, so that kanji take their Japanese
  * forms, and Arabic the line height that holds its marks. Images, recordings,
@@ -33,6 +34,7 @@ export const CONTENT_STYLES = [
   FOCUS,
   BUTTON,
   FORMULA,
+  PICTURE,
   SHARED_CSS,
   css`
     :host {

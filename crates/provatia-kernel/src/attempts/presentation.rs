@@ -12,6 +12,7 @@ use provatia_qti::{
     AssessmentItem, AssessmentStimulus, AssetHref, AssetKind, Identifier, TestFeedback,
 };
 use provatia_qti_package::{MANIFEST, resolve_href};
+use provatia_qti_runtime::TestSession;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -219,9 +220,11 @@ pub(crate) async fn stimuli(
 }
 
 /// The rubric blocks that `test` shows candidates at the item reference
-/// `reference`, as QTI XML, with their asset URLs under the grant
-/// `signed_grant` and their catalogs handled by `catalogs`.
+/// `reference`, as QTI XML, with the outcomes of `session` they print, their
+/// asset URLs under the grant `signed_grant`, and their catalogs handled by
+/// `catalogs`.
 pub(crate) fn rubric_blocks(
+    session: &TestSession,
     test: &CachedTest,
     reference: &Identifier,
     signed_grant: &str,
@@ -233,6 +236,7 @@ pub(crate) fn rubric_blocks(
         .map(|(index, (block, holder))| {
             let assets = asset_urls::root_url(signed_grant, holder.root);
             let mut shown = block.clone();
+            session.print_in_rubric_block(&mut shown);
             shown.rewrite_asset_references(asset_url(&assets, &holder.path));
             catalogs.markup(CardDocument::RubricBlock { index }, shown)
         })

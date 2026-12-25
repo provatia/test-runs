@@ -1,5 +1,5 @@
 {
-  "title": "The items of a section, of a section nested in it, and of a section it includes by reference belong to the session in document order",
+  "title": "The items of a section, of a section nested in it, and of a section it includes by reference belong to the session in document order, each with the rubric blocks of the sections that hold it",
   "features": ["S-8", "S-9", "S-0"],
   "sources": [
     {
@@ -42,11 +42,34 @@
           "I4": {
             "state": "initial"
           }
+        },
+        "rubricBlocks": {
+          "candidate": ["outer"]
         }
       }
     }
   },
   "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          },
+          "rubricBlocks": {
+            "candidate": ["outer", "nested"]
+          }
+        }
+      }
+    },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {
@@ -60,6 +83,9 @@
           "position": {
             "testPart": "P1",
             "item": "I3"
+          },
+          "rubricBlocks": {
+            "candidate": ["outer", "referenced"]
           }
         }
       }

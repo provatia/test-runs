@@ -1,7 +1,8 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { testCatEngineCredentials } from "@provatia/kernel-testing/cat-engine";
 import type { Entry, Examination } from "@provatia/platform-client";
 import { enter } from "@provatia/platform-testing/candidates";
+import { reach } from "@provatia/platform-testing/screen-check";
 import { clockTime, fillTime } from "@provatia/platform-testing/staff-screens";
 import {
   asStaff,
@@ -98,7 +99,14 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await hands.type(words.findTest, mark);
       await check();
       await press(`${mark} Mars examination`);
-      await fill(words.whom, `Year 12 ${mark}`);
+      await press(words.whom);
+      await reach(
+        page,
+        page.getByRole("checkbox", { name: `Year 12 ${mark}` }),
+      );
+      await page.keyboard.press("Space");
+      await check();
+      await page.keyboard.press("Escape");
       await fill(words.reads.score, words.reads.score_and_responses);
       await check();
       await press(words.submitCreate);
@@ -121,13 +129,16 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await press(strings.candidates.addMember(name));
       await expectSaid(words.entered(1));
       await expect(main).toContainText(words.enteredCount(3));
-      await press(words.removeCandidate(name));
-      await expectSaid(words.removed(name));
-      await expect(main).toContainText(words.enteredCount(2));
-      await press(strings.undo);
-      await expect(main).toContainText(words.enteredCount(3));
+      await follow(name);
+      await expect(heading).toHaveText(name);
       await check();
-      await follow(words.doneAdding);
+      await press(words.leave);
+      await expectSaid(words.removed(name));
+      await press(words.reinstate);
+      await expectSaid(words.entered(1));
+      await follow(words.entries);
+      await expect(main).toContainText(words.enteredCount(3));
+      await follow(usual);
 
       // The button names for how many, and is the one press that publishes.
       await expect(
@@ -181,7 +192,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const downloaded = page.waitForEvent("download");
       await press(words.saveAccessCodes);
       expect((await downloaded).suggestedFilename()).toBe(
-        `${words.accessCodesFile}.csv`,
+        `${words.accessCodesFile}.xlsx`,
       );
 
       await follow(usual);
@@ -198,22 +209,24 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(heading).toHaveText(renamed);
 
       await follow(strings.areas.candidates);
-      const third = hands.row(`${mark}-3`);
-      await press(words.withdrawCandidate(name));
+      await follow(name);
+      await press(words.leave);
       await expectSaid(words.withdrawn(name));
-      await expect(third).toContainText(words.entryStates.withdrawn);
-      // The focus stays with the row, whose last button is now the way
-      // back, after the one that opens what its items read.
-      const back = third.getByRole("button").last();
-      await expect(back).toHaveAccessibleName(words.reinstateCandidate(name));
-      await expect(back).toBeFocused();
+      await expect(main).toContainText(words.entryStates.withdrawn);
+      // The button is now the way back, and keeps the focus.
+      await expect(
+        page.getByRole("button", { name: words.reinstate, exact: true }),
+      ).toBeFocused();
       await check();
-      await press(words.reinstateCandidate(name));
+      await press(words.reinstate);
       await expectSaid(words.reinstated(name));
-      await expect(third).toContainText(words.entryStates.absent);
-      await check();
-      await press(words.withdrawCandidate(name));
-      await expect(third).toContainText(words.entryStates.withdrawn);
+      await expect(main).toContainText(words.entryStates.absent);
+      await press(words.leave);
+      await expect(main).toContainText(words.entryStates.withdrawn);
+      await follow(words.entries);
+      await expect(hands.row(`${mark}-3`)).toContainText(
+        words.entryStates.withdrawn,
+      );
       await follow(renamed);
 
       await press(strings.more);
@@ -342,71 +355,28 @@ test("a draft's rank is given a cut of a multiple of its places, and a multiple 
     });
 });
 
-/** platform/entries#Context of an entry */
-test("the subjects a candidate chose are given to their entry, and to no other", async ({
-  page,
-}) => {
-  const { context } = ENGLISH;
-  const { examinations: words } = EXAMINATIONS;
-  const mark = await importMarkedPackage([
-    declaring(
-      '<qti-context-declaration identifier="SUBJECTS" cardinality="multiple" base-type="identifier"/>',
-    ),
-  ]);
-  const { id, candidates } = await publishedExamination(mark, 2);
-  const [chose] = candidates;
-  if (chose === undefined) {
-    throw new Error("the examination has candidates");
-  }
-  await page.goto(`/examinations/${id}/candidates`);
-  await page
-    .getByRole("button", { name: words.entryContextOf(chose.name) })
-    .click();
-  await page.getByRole("button", { name: context.addVariable }).click();
-  await page
-    .getByRole("textbox", { name: context.variableName })
-    .fill("SUBJECTS");
-  await page
-    .getByRole("combobox", { name: context.variableType })
-    .selectOption("identifiers");
-  await page
-    .getByRole("textbox", { name: context.variableValue })
-    .fill("physics biology");
-  await page.getByRole("button", { name: ENGLISH.save, exact: true }).click();
-  await expect(toastOf(page)).toContainText(words.contextSaved(chose.name));
-
-  const { data } = await asStaff<{ readonly data: readonly Entry[] }>(
-    "GET",
-    `/v1/examinations/${id}/entries`,
-  );
-  expect(
-    data.map(({ candidate_record: record, context_values: values }) => [
-      record === chose.id,
-      values,
-    ]),
-  ).toEqual(
-    expect.arrayContaining([
-      [true, { SUBJECTS: { list: { identifier: ["physics", "biology"] } } }],
-      [false, undefined],
-    ]),
-  );
-});
-
 /** platform/entries#Accommodation of PPPK */
-test("a candidate is given time of their own for a section of the test before they start", async ({
+test("a candidate is given a score from elsewhere, and time of their own for a section of the test before they start", async ({
   page,
 }) => {
   const words = EXAMINATIONS.examinations;
-  const mark = await importMarkedPackage();
+  const mark = await importMarkedPackage([
+    givenOutcome("FIRST_STAGE"),
+    {
+      path: "test.xml",
+      from: /(<qti-assessment-section identifier="S1"[^>]*>)/g,
+      to: '$1<qti-time-limits max-time="3600"/>',
+    },
+  ]);
   const { id, candidates } = await publishedExamination(mark, 1);
   const [given] = candidates;
   if (given === undefined) {
     throw new Error("the examination has a candidate");
   }
   await page.goto(`/examinations/${id}/candidates`);
-  await page
-    .getByRole("button", { name: words.additionalTimeFor(given.name) })
-    .click();
+  await page.getByRole("link", { name: given.name }).click();
+  await page.getByRole("textbox", { name: "FIRST_STAGE" }).fill("412.5");
+  await page.getByText(words.additionalTime).click();
   await page
     .getByRole("textbox", { name: words.additionalTimeOf("Moons") })
     .fill("7:30");
@@ -417,50 +387,23 @@ test("a candidate is given time of their own for a section of the test before th
     "GET",
     `/v1/examinations/${id}/entries`,
   );
-  expect(data[0]?.additional_seconds).toEqual({ S1: 450 });
+  expect(data[0]).toMatchObject({
+    additional_seconds: { S1: 450 },
+    outcomes: { FIRST_STAGE: 412.5 },
+  });
 });
 
-test("context values too long in all are refused beside the variables, which take the focus", async ({
+test("a draft is given an end and loses it again, and keeps the context values that the API gave it", async ({
   page,
 }) => {
-  const { context } = ENGLISH;
+  const { examinations: words } = EXAMINATIONS;
   const mark = await importMarkedPackage([
     declaring(
       '<qti-context-declaration identifier="cohort" cardinality="single" base-type="string"/>',
     ),
   ]);
-  const draft = await markedDraft(mark);
-  await page.goto(`/examinations/${draft.id}/settings`);
-  await page.getByRole("button", { name: context.addVariable }).press("Enter");
-  await page
-    .getByRole("textbox", { name: context.variableName })
-    .fill("cohort");
-  // The values of an examination take 65,536 bytes of JSON at most.
-  await page
-    .getByRole("textbox", { name: context.variableValue })
-    .fill("n".repeat(65_536));
-  await save(page);
-  const variables = page.getByRole("group", { name: context.variables });
-  await expect(variables.getByRole("alert")).toHaveText(context.variablesRule);
-  await expect(variables.locator("[data-refused]")).toBeFocused();
-});
-
-test("a draft is given an end and the context of its attempts, and loses them again", async ({
-  page,
-}) => {
-  const { context } = ENGLISH;
-  const { examinations: words } = EXAMINATIONS;
-  const mark = await importMarkedPackage([
-    declaring(
-      '<qti-context-declaration identifier="cohort" cardinality="single" base-type="string"/><qti-context-declaration identifier="room" cardinality="single" base-type="string"/>',
-    ),
-  ]);
-  const draft = await markedDraft(mark, {
-    context_values: {
-      cohort: { base: { string: "north" } },
-      room: { base: { string: "4" } },
-    },
-  });
+  const values = { cohort: { base: { string: "north" } } };
+  const draft = await markedDraft(mark, { context_values: values });
   const path = `/v1/examinations/${draft.id}`;
   const screen = `/examinations/${draft.id}/settings`;
   await page.goto(screen);
@@ -471,44 +414,39 @@ test("a draft is given an end and the context of its attempts, and loses them ag
     hour: 15,
     minute: 0,
   });
-  // An entry's attempt is taken in its room, which the examination does not
-  // state.
-  await expect(
-    page.getByRole("textbox", { name: context.environment }),
-  ).toHaveCount(0);
-  await page
-    .getByRole("textbox", { name: context.variableValue })
-    .nth(1)
-    .fill("4B");
   await save(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(draft.title);
   expect(await asStaff<Examination>("GET", path)).toMatchObject({
     ends_at: "2090-01-11T08:00:00Z",
-    context_values: {
-      cohort: { base: { string: "north" } },
-      room: { base: { string: "4B" } },
-    },
+    context_values: values,
   });
 
   await page.goto(screen);
   const end = page.getByRole("group", { name: words.endsAt });
-  // A time half entered is no time, and is asked for rather than dropped.
-  await end.getByLabel("Day").fill("");
+  const opening = page.getByRole("group", { name: words.opensAt });
+  const clear = async (time: Locator, ...parts: readonly string[]) => {
+    for (const part of parts) {
+      await time.getByLabel(part).fill("");
+    }
+  };
+  // A time half entered, or missing where there has to be one, is no time, and
+  // is asked for rather than dropped.
+  await clear(end, "Day");
+  await clear(opening, "Day", "Month", "Year", "Hour", "Minute");
   await save(page);
   await expect(end).toContainText(words.rules["/ends_at"]);
-  for (const part of ["Month", "Year", "Hour", "Minute"]) {
-    await end.getByLabel(part).fill("");
-  }
-  for (const name of ["cohort", "room"]) {
-    await page
-      .getByRole("button", { name: context.removeVariable(name) })
-      .press("Enter");
-  }
+  await expect(opening).toContainText(words.rules["/opens_at"]);
+  await clear(end, "Month", "Year", "Hour", "Minute");
+  await fillTime(
+    page,
+    words.opensAt,
+    clockTime(new Date(draft.opens_at), TIME_ZONE),
+  );
   await save(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(draft.title);
   const held = await asStaff<Examination>("GET", path);
   expect(held.ends_at ?? null).toBeNull();
-  expect(held.context_values ?? {}).toEqual({});
+  expect(held.context_values).toEqual(values);
 });
 
 test("marking by two markers asks for what goes with it, is shown, and is changed back to one", async ({
@@ -587,7 +525,7 @@ test("a score board is offered where results are seen at the end, beside its add
 
 /**
  * Staff who may state cohort scores reach them from the results of a
- * draft's settings, before any is stated, and state one there.
+ * draft's settings, before any is stated, and give a file of them there.
  */
 test("a draft's results lead to its cohort scores, where one is stated", async ({
   page,
@@ -600,13 +538,21 @@ test("a draft's results lead to its cohort scores, where one is stated", async (
   await expect(page.getByText(words.cohortStated(0))).toBeVisible();
   await page.getByRole("link", { name: words.changeCohortScores }).click();
 
-  await page.getByRole("button", { name: cohort.add }).click();
-  const first = page.getByRole("group", { name: cohort.scoreNumber(1) });
-  await first.getByRole("textbox", { name: cohort.target }).fill("SCORE_STD");
-  await first.getByRole("textbox", { name: cohort.source }).fill("SCORE");
-  await first.getByRole("textbox", { name: cohort.mean }).fill("500");
-  await first.getByRole("textbox", { name: cohort.deviation }).fill("100");
-  await page.getByRole("button", { name: cohort.save }).click();
+  const scores = [
+    {
+      method: "standardised",
+      source: "SCORE",
+      mean: 500,
+      standard_deviation: 100,
+      target: "SCORE_STD",
+    },
+  ];
+  await page.locator("input[type=file]").setInputFiles({
+    name: "cohort-scores.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(scores)),
+  });
+  await page.getByRole("button", { name: cohort.use }).click();
 
   await expect
     .poll(
@@ -614,17 +560,29 @@ test("a draft's results lead to its cohort scores, where one is stated", async (
         (await asStaff<Examination>("GET", `/v1/examinations/${draft.id}`))
           .cohort_scores,
     )
-    .toEqual([
-      {
-        method: "standardised",
-        source: "SCORE",
-        mean: 500,
-        standard_deviation: 100,
-        target: "SCORE_STD",
-      },
-    ]);
+    .toEqual(scores);
   await page.goto(`/examinations/${draft.id}/settings`);
   await expect(page.getByText(words.cohortStated(1))).toBeVisible();
+});
+
+/** platform/staff-interface/examinations#List saved, corrected, and entered */
+test("a list enters into a draft whoever is not registered yet, in the room it names", async ({
+  page,
+}) => {
+  const { list } = EXAMINATIONS.examinations;
+  const mark = await importMarkedPackage();
+  const draft = await markedDraft(mark);
+  await page.goto(`/examinations/${draft.id}/candidates`);
+  await page.locator("input[type=file]").setInputFiles({
+    name: "candidates.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(`reference,name,room\n${mark}-1,Citra,Lab 1\n`),
+  });
+  await page
+    .getByRole("button", { name: list.enter(1), exact: true })
+    .press("Enter");
+  await expect(toastOf(page)).toContainText(list.entered(1, 0));
+  await expect(page.getByRole("main")).toContainText(`${mark}-1, Lab 1`);
 });
 
 /**
@@ -749,15 +707,12 @@ test("a candidate who has entered their access code meanwhile is not withdrawn, 
   const [code] = codes;
   const name = code?.name ?? "";
   await page.goto(`/examinations/${id}/candidates`);
-  await page
-    .getByRole("button", { name: words.withdrawCandidate(name) })
-    .focus();
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: words.leave }).focus();
   await enter(baseURL ?? "", code?.access_code ?? "");
   await page.keyboard.press("Enter");
   await expect(page.getByText(problems.entry_waiting)).toBeVisible();
-  await expect(
-    page.getByRole("listitem").filter({ hasText: name }),
-  ).toContainText(words.entryStates.waiting);
+  await expect(page.getByRole("main")).toContainText(words.entryStates.waiting);
 });
 
 test("an adaptive test is published with the credentials of its CAT engine, asked for once the kernel names it", async ({
@@ -774,7 +729,7 @@ test("an adaptive test is published with the credentials of its CAT engine, aske
   await page.getByRole("button", { name: words.addGroup }).click();
   await page.getByRole("button", { name: `Year 12 ${mark}` }).click();
   await expect(toastOf(page)).toContainText(words.entered(2));
-  await page.getByRole("link", { name: words.doneAdding }).click();
+  await page.getByRole("link", { name: draft.title }).click();
 
   const publish = page.getByRole("button", {
     name: words.publish(2),

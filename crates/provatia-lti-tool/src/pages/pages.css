@@ -1,6 +1,10 @@
 /* The layout of the tool's pages, in the tokens of the player's
  * stylesheet, tokens.css, which each page loads first. */
 
+body {
+  margin: 0;
+  background: var(--provatia-semantic-color-surface-default);
+}
 main,
 [role="alert"]:not([hidden]) {
   display: grid;
@@ -11,6 +15,8 @@ main {
   max-width: var(--provatia-semantic-size-page);
   margin-inline: auto;
   padding: var(--provatia-semantic-space-inset-region);
+  /* A title may be one long word, as the name of a file is. */
+  overflow-wrap: anywhere;
 }
 form {
   display: grid;
@@ -33,7 +39,7 @@ label.choice:has(:disabled) {
   color: var(--provatia-semantic-color-text-muted);
   cursor: default;
 }
-/* Why it cannot be chosen, under its title. */
+/* What tells it from another, or why it cannot be chosen, under its title. */
 label.choice + p {
   margin-block-end: var(--provatia-semantic-space-gap-small);
   padding-inline-start: calc(

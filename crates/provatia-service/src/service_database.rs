@@ -11,7 +11,7 @@ use crate::key_replacement::Replaced;
 use crate::schema::{self, SchemaError};
 use crate::sealing::{SealingKey, SealingKeys};
 use crate::secret_key::{self, SecretKeyError, SecretKeyVariables};
-use crate::{connect_options, log, pool_options, refused_if};
+use crate::{log, open_pool, refused_if};
 
 /// The size of an instance's pool of connections. A request, a follower, or a
 /// queue holds a connection for a statement or a short transaction only,
@@ -104,15 +104,9 @@ impl ServiceDatabase {
 }
 
 /// A pool of connections to the database at `url`, whichever migrations it
-/// holds, with the bounds of [`connect_options`] and [`pool_options`].
+/// holds.
 async fn connect(url: &str) -> Result<PgPool, Box<dyn Error>> {
-    let connected = async {
-        pool_options()
-            .max_connections(POOL_SIZE)
-            .connect_with(connect_options(url)?)
-            .await
-    };
-    Ok(connected.await.map_err(|error: sqlx::Error| {
-        format!("cannot connect to the database: {}", log::chain(&error))
-    })?)
+    Ok(open_pool(url, POOL_SIZE)
+        .await
+        .map_err(|error| format!("cannot connect to the database: {}", log::chain(&error)))?)
 }

@@ -4,7 +4,7 @@
 use std::process::Command;
 
 use provatia_lti_tool::configuration;
-use provatia_lti_tool_testing::ToolDatabase;
+use provatia_lti_tool_testing::{SECRET_KEY, ToolDatabase};
 
 /// Serves the tool on a new database with `variables`, and checks that it
 /// exits with status 2, naming `refused`, with the database unchanged.
@@ -42,4 +42,16 @@ async fn serving_with_a_path_in_the_kernels_address_exits_with_status_2_naming_i
         (configuration::KERNEL_URL, "https://tool.example/kernel/"),
     ];
     assert_refused(&variables, configuration::KERNEL_URL).await;
+}
+
+/// lti/operations#Directory without the player bundle
+#[tokio::test]
+async fn serving_without_the_player_bundle_exits_with_status_2_naming_the_file() {
+    let variables = [
+        (configuration::PUBLIC_URL, "https://tool.example/"),
+        (configuration::KERNEL_URL, "https://kernel.example/"),
+        (configuration::PLAYER_DIRECTORY, env!("CARGO_MANIFEST_DIR")),
+        (configuration::SECRET_KEY, SECRET_KEY),
+    ];
+    assert_refused(&variables, "frame-script-hashes.json").await;
 }

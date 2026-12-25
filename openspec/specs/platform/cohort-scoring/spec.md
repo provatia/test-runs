@@ -48,11 +48,15 @@ A `standardised` cohort score SHALL name as `source` a test outcome of single ca
 - **THEN** the assessment platform refuses with 422, naming `/cohort_scores/0/items_of`
 
 ### Requirement: Test outcomes scored outside the kernel
-The assessment platform SHALL refuse to publish an examination whose test declares a test outcome `human` or `externalMachine` that none of its cohort scores targets, and any change of `cohort_scores` that would leave one so, with 422 naming the outcome, since nothing else would score it. An outcome `externalMachine` of a test with an adaptive section SHALL be accepted, since the section's CAT engine can set it (`specs/platform/results` "Outcome a CAT engine left out").
+The assessment platform SHALL refuse to publish an examination whose test declares a test outcome `human` that none of its cohort scores targets, and any change of `cohort_scores` that would leave one so, with 422 naming the outcome, since nothing else would score it. An outcome `externalMachine` SHALL be accepted where staff give it as a score from elsewhere (`specs/platform/access` "What a test needs of each candidate"), or the CAT engine of an adaptive section can set it.
 
 #### Scenario: Test outcome no cohort score targets
-- **WHEN** an administrator publishes an examination whose test declares the test outcome `PK_STD` `externalMachine`, and whose one cohort score targets `PU_STD`
-- **THEN** the assessment platform refuses with 422, naming `PK_STD`, and the examination is still a draft
+- **WHEN** an administrator publishes an examination whose test declares the test outcomes `PU_STD` and `PK_STD` `externalMachine`, each a single number, and whose one cohort score targets `PU_STD`
+- **THEN** the examination is published, and needs the score `PK_STD` of each candidate
+
+#### Scenario: Test outcome of several numbers
+- **WHEN** an administrator publishes an examination without cohort scores, whose test declares the test outcome `BANDS` `externalMachine`, a list of numbers
+- **THEN** the assessment platform refuses with 422, naming `BANDS`, and the examination is still a draft
 
 #### Scenario: Ability a CAT engine reports
 - **WHEN** an administrator publishes an examination without cohort scores, whose test has an adaptive section and declares the test outcome `THETA` `externalMachine`

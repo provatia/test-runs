@@ -21,11 +21,14 @@ const PAUSE_MILLISECONDS = 250;
  */
 export function SearchField({
   label,
+  sought = "",
   onSearch,
   children,
 }: {
   /** What is sought, which labels the field. */
   readonly label: string;
+  /** What is sought at first, as in a list that was left. */
+  readonly sought?: string;
   readonly onSearch: (text: string) => void;
   readonly children?: ReactNode;
 }): ReactNode {
@@ -51,7 +54,7 @@ export function SearchField({
           event.preventDefault();
         }
         if (event.key === "Enter" || event.key === "Tab") {
-          search((text ?? "").trim());
+          search((text ?? sought).trim());
         }
       }}
     >
@@ -59,7 +62,7 @@ export function SearchField({
         label={label}
         type="search"
         autoComplete="off"
-        value={text ?? ""}
+        value={text ?? sought}
         onChange={setText}
       />
       {children}

@@ -4,8 +4,9 @@
 use provatia_kernel_client::AttemptId;
 use reqwest::Url;
 use sqlx::{PgConnection, PgPool};
-use time::OffsetDateTime;
 
+use super::admission::AdmittedAttempt;
+use super::choices;
 use super::starts::{self, Launching};
 use crate::database::registration_transaction;
 use crate::id::RegistrationId;
@@ -40,15 +41,15 @@ pub(super) enum Insertion {
     Settled,
 }
 
-/// Stores that the learner of `launched` launched `attempt`, which the kernel
-/// started at `created_at`, through the learning platform of
-/// `registration_id`, in place of an earlier launch's registration: two
-/// registrations of one issuer on one tenant give a learner the same
-/// candidate, and so the same attempt. The line item of
-/// `launched` joins those of the attempt's earlier launches, and its scores
-/// go through this launch's registration and deployment from now on. The
-/// attempt is of the registration's tenant, which the rows record. Its
-/// launch, `launching`, ends in the same transaction.
+/// Stores that the learner of `launched` launched `attempt` through the
+/// learning platform of `registration_id`, in place of an earlier launch's
+/// registration: two registrations of one issuer on one tenant give a learner
+/// the same candidate, and so the same attempt. The line item of `launched`
+/// joins those of the attempt's earlier launches, and its scores go through
+/// this launch's registration and deployment from now on. The attempt is of
+/// the registration's tenant, which the rows record. In the same transaction
+/// its launch, `launching`, ends, and `choice`, by which the learner took a
+/// further attempt, if they did, starts no other.
 ///
 /// # Errors
 ///
@@ -56,37 +57,34 @@ pub(super) enum Insertion {
 pub(super) async fn insert(
     pool: &PgPool,
     registration_id: RegistrationId,
-    (attempt, created_at): (&AttemptId, OffsetDateTime),
+    attempt: &AdmittedAttempt,
     launched: &LaunchedAttempt,
     launching: Launching,
+    choice: Option<&str>,
 ) -> Result<Insertion, sqlx::Error> {
     let mut transaction = registration_transaction(pool, registration_id).await?;
-    // One statement, so that no erasure comes between finding the attempt
-    // recorded and locking it.
-    let is_new: bool = sqlx::query_scalar(
-        "WITH recorded AS (SELECT FROM attempts WHERE attempt_id = $1)
-         INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
+    sqlx::query(
+        "INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
          VALUES ($1, $2, $3, $4)
-         ON CONFLICT (attempt_id) DO UPDATE SET registration_id = excluded.registration_id
-         RETURNING NOT EXISTS (SELECT FROM recorded)",
+         ON CONFLICT (attempt_id) DO UPDATE SET registration_id = excluded.registration_id",
     )
-    .bind(attempt.as_str())
+    .bind(attempt.id.as_str())
     .bind(registration_id.0)
     .bind(&launched.subject)
-    .bind(created_at)
-    .fetch_one(&mut *transaction)
+    .bind(attempt.created_at)
+    .execute(&mut *transaction)
     .await?;
-    let is_line_item_added = match &launched.line_item {
+    let is_result_passed_over = match &launched.line_item {
         Some(line_item) => {
             let is_added = insert_line_item(
                 &mut transaction,
                 registration_id,
-                attempt,
+                &attempt.id,
                 &launched.deployment_id,
                 line_item,
             )
             .await?;
-            is_added && !is_new
+            is_added && !attempt.is_new
         }
         None => false,
     };
@@ -95,11 +93,14 @@ pub(super) async fn insert(
         Some(read) if read != launching.erasures => return Ok(Insertion::ErasureRead(read)),
         Some(_) => {}
     }
-    if !is_line_item_added {
+    if let Some(choice) = choice {
+        choices::update_started(&mut transaction, choice, &attempt.id).await?;
+    }
+    if !is_result_passed_over {
         starts::end(&mut transaction, launching.start).await?;
     }
     transaction.commit().await?;
-    Ok(if is_line_item_added {
+    Ok(if is_result_passed_over {
         Insertion::LineItemAdded
     } else {
         Insertion::Recorded
@@ -210,7 +211,11 @@ pub(super) mod tests {
     use provatia_lti::Platform;
     use provatia_lti_tool_testing::{ToolDatabase, secret_keys};
     use provatia_service_testing::wait_for_locks;
+    use time::OffsetDateTime;
 
+    use super::super::LearnerLaunch;
+    use crate::binding::Binding;
+    use crate::pages::strings::Locale;
     use crate::registrations::{self, Registration};
     use crate::score_publication::Unrecorded;
 
@@ -239,6 +244,56 @@ pub(super) mod tests {
             .expect("a registration")
     }
 
+    /// Launches `attempt`, which its learner has completed unless it is new,
+    /// through `registration` with `line_item`, by `choice` if one is given.
+    async fn launch(
+        pool: &PgPool,
+        registration: RegistrationId,
+        attempt: &AdmittedAttempt,
+        line_item: Option<&str>,
+        choice: Option<&str>,
+    ) -> (Insertion, Launching) {
+        let launched = launched(line_item);
+        let learner = (
+            &DeliveryId::from("dlv_1".to_owned()),
+            &CandidateId::from("candidate-1".to_owned()),
+        );
+        let start = starts::insert(pool, registration, learner, &launched)
+            .await
+            .expect("the launch under way");
+        let insertion = insert(pool, registration, attempt, &launched, start, choice)
+            .await
+            .expect("the launched attempt");
+        (insertion, start)
+    }
+
+    fn launched(line_item: Option<&str>) -> LaunchedAttempt {
+        let base = Url::parse("https://platform.example/lineitems/").expect("a URL");
+        LaunchedAttempt {
+            deployment_id: "deployment-1".to_owned(),
+            subject: "learner-1".to_owned(),
+            line_item: line_item.map(|number| base.join(number).expect("a URL")),
+        }
+    }
+
+    /// The attempt `id`, started `hour` hours after the first.
+    fn attempt(id: &str, hour: i64) -> AdmittedAttempt {
+        AdmittedAttempt {
+            id: AttemptId::from(id.to_owned()),
+            created_at: OffsetDateTime::UNIX_EPOCH + time::Duration::hours(hour),
+            is_new: false,
+        }
+    }
+
+    /// The result of `attempt` in `revision`.
+    fn result(attempt: &AdmittedAttempt, revision: u32) -> ResultRevision {
+        ResultRevision {
+            attempt: attempt.id.clone(),
+            revision,
+            made_at: OffsetDateTime::UNIX_EPOCH + time::Duration::days(i64::from(revision)),
+        }
+    }
+
     /// A learner who has completed the attempt launches it through two links
     /// in turn, and then through another registration, and each score is
     /// published before the next launch.
@@ -251,45 +306,21 @@ pub(super) mod tests {
         let pool = &database.pool;
         let first = register(pool, "client-1").await;
         let second = register(pool, "client-2").await;
-        let attempt = AttemptId::from("att_01m92qk88xekcvsskd1yrmwf1d".to_owned());
+        let attempt = attempt("att_1", 0);
         for (registration, line_item, insertion, added) in [
             (first, None, Insertion::Recorded, 0),
-            (first, Some("lineitems/1"), Insertion::LineItemAdded, 1),
-            (first, Some("lineitems/2"), Insertion::LineItemAdded, 1),
-            (first, Some("lineitems/1"), Insertion::Recorded, 0),
+            (first, Some("1"), Insertion::LineItemAdded, 1),
+            (first, Some("2"), Insertion::LineItemAdded, 1),
+            (first, Some("1"), Insertion::Recorded, 0),
             (first, None, Insertion::Recorded, 0),
-            (first, Some("lineitems/2"), Insertion::Recorded, 0),
-            (second, Some("lineitems/2"), Insertion::LineItemAdded, 0),
-            (second, Some("lineitems/3"), Insertion::LineItemAdded, 1),
+            (first, Some("2"), Insertion::Recorded, 0),
+            (second, Some("2"), Insertion::LineItemAdded, 0),
+            (second, Some("3"), Insertion::LineItemAdded, 1),
         ] {
-            let launched = LaunchedAttempt {
-                deployment_id: "deployment-1".to_owned(),
-                subject: "learner-1".to_owned(),
-                line_item: line_item.map(|path| {
-                    Url::parse("https://platform.example/")
-                        .and_then(|base| base.join(path))
-                        .expect("a URL")
-                }),
-            };
-            let learner = (
-                &DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned()),
-                &CandidateId::from("candidate-1".to_owned()),
-            );
-            let start = starts::insert(pool, registration, learner, &launched)
-                .await
-                .expect("the launch under way");
-            let started = (&attempt, OffsetDateTime::UNIX_EPOCH);
-            let inserted = insert(pool, registration, started, &launched, start)
-                .await
-                .expect("the launched attempt");
+            let (inserted, start) = launch(pool, registration, &attempt, line_item, None).await;
             assert_eq!(inserted, insertion, "{line_item:?}");
             if inserted == Insertion::LineItemAdded {
-                let result = ResultRevision {
-                    attempt: attempt.clone(),
-                    revision: 1,
-                    made_at: OffsetDateTime::UNIX_EPOCH,
-                };
-                end_with_result(pool, registration, start, Some(result))
+                end_with_result(pool, registration, start, Some(result(&attempt, 1)))
                     .await
                     .expect("the end of the launch");
             }
@@ -319,6 +350,60 @@ pub(super) mod tests {
         assert_eq!(under_way, 0);
     }
 
+    /// The row of the choice is held while its attempt is recorded, as where
+    /// the tool is stopped between the two.
+    ///
+    /// lti/launches#Tool stopped after the attempt was started
+    #[tokio::test]
+    async fn a_choice_and_the_attempt_it_started_are_recorded_at_once() {
+        let database = ToolDatabase::create().await;
+        let pool = &database.pool;
+        let registration_id = register(pool, "client-1").await;
+        let completed = attempt("att_1", 0);
+        launch(pool, registration_id, &completed, None, None).await;
+        let asked = LearnerLaunch {
+            registration_id,
+            binding: Binding {
+                delivery: DeliveryId::from("dlv_1".to_owned()),
+                attempt_limit: None,
+            },
+            launched: launched(None),
+        };
+        choices::insert(pool, "choice-1", &asked, &completed.id, Locale::English)
+            .await
+            .expect("the choice");
+        let recorded = async || -> (i64, i64) {
+            sqlx::query_as(
+                "SELECT (SELECT count(*) FROM attempts WHERE attempt_id = 'att_2'),
+                        (SELECT count(*) FROM launch_choices WHERE started_attempt_id = 'att_2')",
+            )
+            .fetch_one(pool)
+            .await
+            .expect("what is recorded")
+        };
+
+        let mut held = registration_transaction(pool, registration_id)
+            .await
+            .expect("a transaction");
+        sqlx::query("SELECT FROM launch_choices FOR UPDATE")
+            .fetch_one(&mut *held)
+            .await
+            .expect("the choice");
+        let further = AdmittedAttempt {
+            is_new: true,
+            ..attempt("att_2", 1)
+        };
+        tokio::join!(
+            launch(pool, registration_id, &further, None, Some("choice-1")),
+            async {
+                wait_for_locks(pool, 1).await;
+                assert_eq!(recorded().await, (0, 0));
+                held.commit().await.expect("the row released");
+            }
+        );
+        assert_eq!(recorded().await, (1, 1));
+    }
+
     /// A launch adds the score of the later attempt to a line item while the
     /// result of the earlier one, rescored, is read: both wait for the row of
     /// the score pending, the launch first.
@@ -329,45 +414,9 @@ pub(super) mod tests {
         let database = ToolDatabase::create().await;
         let pool = &database.pool;
         let registration = register(pool, "client-1").await;
-        let [earlier, later] =
-            ["att_a", "att_b"].map(|attempt| AttemptId::from(attempt.to_owned()));
-        let learner = (
-            &DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned()),
-            &CandidateId::from("candidate-1".to_owned()),
-        );
-        // Launched before through a link without a line item.
-        let launch = async |attempt: &AttemptId, hour: i64| {
-            let created_at = OffsetDateTime::UNIX_EPOCH + time::Duration::hours(hour);
-            let mut under_way = None;
-            for (line_item, insertion) in [
-                (None, Insertion::Recorded),
-                (
-                    Some("https://platform.example/lineitems/1"),
-                    Insertion::LineItemAdded,
-                ),
-            ] {
-                let launched = LaunchedAttempt {
-                    deployment_id: "deployment-1".to_owned(),
-                    subject: "learner-1".to_owned(),
-                    line_item: line_item.map(|url| Url::parse(url).expect("a URL")),
-                };
-                let start = starts::insert(pool, registration, learner, &launched)
-                    .await
-                    .expect("the launch under way");
-                let inserted = insert(pool, registration, (attempt, created_at), &launched, start)
-                    .await
-                    .expect("the launched attempt");
-                assert_eq!(inserted, insertion);
-                under_way = Some(start);
-            }
-            under_way.expect("a launch")
-        };
-        let result = |attempt: &AttemptId, revision: u32| ResultRevision {
-            attempt: attempt.clone(),
-            revision,
-            made_at: OffsetDateTime::UNIX_EPOCH + time::Duration::days(i64::from(revision)),
-        };
-        let start = launch(&earlier, 0).await;
+        let [earlier, later] = [attempt("att_a", 0), attempt("att_b", 1)];
+        let (inserted, start) = launch(pool, registration, &earlier, Some("1"), None).await;
+        assert_eq!(inserted, Insertion::LineItemAdded);
         end_with_result(pool, registration, start, Some(result(&earlier, 1)))
             .await
             .expect("the end of the launch");
@@ -379,7 +428,7 @@ pub(super) mod tests {
                 .expect("the position")
         };
         assert!(follow(None, &read, &[]).await);
-        let start = launch(&later, 1).await;
+        let (_, start) = launch(pool, registration, &later, Some("1"), None).await;
 
         let mut held = registration_transaction(pool, registration)
             .await
@@ -407,6 +456,6 @@ pub(super) mod tests {
             .fetch_all(pool)
             .await
             .expect("the scores pending");
-        assert_eq!(pending, [later.as_str()]);
+        assert_eq!(pending, [later.id.as_str()]);
     }
 }

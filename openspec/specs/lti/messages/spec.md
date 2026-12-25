@@ -71,6 +71,10 @@ At a login initiation, the tool SHALL bind the login's state to the browser thro
 - **WHEN** a login initiation names the storage frame `_parent`, and the browser of the launch holds no cookie of the tool
 - **THEN** the tool's page stores the login's state in that frame with `lti.put_data`, its page at the launch reads it back with `lti.get_data`, and the tool accepts the launch
 
+#### Scenario: State held nowhere
+- **WHEN** a login initiation names the storage frame `_parent`, and the launch is opened in a tab that no page frames or opened, by a browser that holds no cookie of the tool
+- **THEN** the page says that the browser holds no record of the launch, and what to do next
+
 #### Scenario: Stored state posted from another site
 - **WHEN** a launch of a login bound through postMessage storage is posted by a page of another site, with the login's state as the value read from the storage
 - **THEN** the tool refuses the launch with 401 and keeps the login waiting
@@ -81,6 +85,13 @@ Over HTTPS, the cookie that binds a login's state to the browser SHALL have a na
 #### Scenario: Cookie of another host of the domain
 - **WHEN** a launch at `https://lti.example` is posted with a cookie that names its login's state without the prefix `__Host-`, as another host under `example` can set one
 - **THEN** the tool does not take the cookie as its own
+
+### Requirement: Origin of a storage frame
+The tool's pages SHALL send what they keep in a storage frame, and what they ask of it, to the origin of the learning platform's authorisation URL alone, and SHALL take an answer from that origin alone (LTI postMessage Storage, section 1.1.1.1), so that a page of another site that frames a login learns nothing of it.
+
+#### Scenario: Login framed by another site
+- **WHEN** a page of another origin frames a login initiation that names the storage frame `_parent`
+- **THEN** no message of the tool reaches that page, and the login goes on
 
 ### Requirement: Name of a storage frame
 The tool SHALL refuse a login initiation that names a storage frame of more than 255 bytes, since it keeps the name with the login, and 100,000 waiting logins of a learning platform then take at most 60 MB.
@@ -106,6 +117,13 @@ The tool SHALL refuse with 413 a request to its login initiation or launch endpo
 #### Scenario: Oversized launch request
 - **WHEN** a launch is posted with a body of 65 KiB
 - **THEN** the tool answers 413 and validates nothing
+
+### Requirement: Null characters
+The tool SHALL refuse with 400 a request whose address or form holds the control character U+0000, which its database takes in no text, so that nobody can have it log a failure of its own.
+
+#### Scenario: Null character from a stranger
+- **WHEN** a login initiation names an issuer that holds U+0000, a launch a state, and the address of a picker or of a choice an identifier
+- **THEN** the tool answers each with 400, and logs no `error`
 
 ### Requirement: Length of the identifiers of a launch
 The tool SHALL refuse a launch whose subject claim or resource link identifier is longer than 255 bytes, since LTI Core 1.3 sections 5.3.6 and 5.3.5 let neither "exceed 255 ASCII characters", or whose `lineitem` is longer than 2,048 bytes, so that the database can hold every score that waits, by its line item and user, and none stops those after it.
@@ -181,7 +199,7 @@ The tool SHALL rotate its signing key when an operator runs the command of its e
 The tool SHALL publish its previous signing key for 10 minutes after a rotation and then withdraw it, the overlap 1EdTech Security Framework 1.0 section 6.4 recommends without giving a duration: the 10 minutes, chosen, hold the 1 minute "Signing key rotation" allows before every instance signs with the new key, the 5 minutes of "Signed message lifetime", and 4 minutes of the leeway for clock skew that section 5.2.2 lets a learning platform allow.
 
 #### Scenario: Message signed before rotation
-- **WHEN** a learning platform validates, 1 minute after a rotation, a deep linking response signed before it
+- **WHEN** a learning platform validates, 9 minutes after a rotation, a deep linking response that the previous key signed within the minute after it
 - **THEN** the key is still present in the tool's published key set
 
 #### Scenario: Previous key withdrawn

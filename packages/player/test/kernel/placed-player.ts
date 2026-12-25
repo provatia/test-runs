@@ -19,7 +19,7 @@ import {
 import type { TestPackage } from "@provatia/kernel-testing/test-packages";
 import { expect, inject, onTestFinished, vi } from "vitest";
 
-import type { ProvatiaPlayer } from "../../src/index.ts";
+import { PlayerFailedEvent, type ProvatiaPlayer } from "../../src/index.ts";
 
 /** A request the page sent. */
 export interface SentRequest {
@@ -54,6 +54,30 @@ export async function openPlayer(
 ): Promise<ProvatiaPlayer> {
   const { candidateSessionToken } = await startAttemptOf(testPackage, opening);
   return placePlayer(candidateSessionToken);
+}
+
+/**
+ * Chooses `names` in "Display" in the player `element`, once it offers it, and
+ * leaves it open.
+ */
+export async function chooseDisplay(
+  element: ProvatiaPlayer,
+  ...names: readonly string[]
+): Promise<void> {
+  const display = await whenShown(element, "provatia-display");
+  (await whenShown(display, '[part="open"]')).click();
+  await whenShown(display, "fieldset");
+  for (const name of names) {
+    const option = [
+      ...(display.shadowRoot?.querySelectorAll("label") ?? []),
+    ].find(({ textContent }) => textContent.trim().endsWith(name));
+    if (option === undefined) {
+      throw new Error(`"Display" does not offer ${name}`);
+    }
+    option.click();
+    // The control passes on all that it shows, which the next frame shows.
+    await new Promise(requestAnimationFrame);
+  }
 }
 
 /**
@@ -101,6 +125,21 @@ export function textOf(
 }
 
 /**
+ * Waits until the recording interaction of `element`, which records for 45
+ * seconds, has done so for one. A recorder stopped as it starts hands nothing
+ * over.
+ */
+export async function recordASecond(element: HTMLElement): Promise<void> {
+  const interaction = await whenShown(
+    element,
+    "provatia-recording-interaction",
+  );
+  await expect
+    .poll(() => textOf(interaction, '[role="timer"]'))
+    .toMatch(/^Recording left 0:4[0-4]$/);
+}
+
+/**
  * Asks for the page that comes before the end in `element`, as a candidate
  * does from the list of questions, or where there is none from the
  * navigation.
@@ -138,6 +177,15 @@ export async function endTest(element: HTMLElement): Promise<void> {
   (await whenShown(page, '[part="end-test"]')).click();
 }
 
+/** The errors of which `element` tells its host from now on. */
+export function failuresOf(element: HTMLElement): readonly Error[] {
+  const failures: Error[] = [];
+  element.addEventListener(PlayerFailedEvent.type, ({ error }) => {
+    failures.push(error);
+  });
+  return failures;
+}
+
 /** The notices `element` shows. */
 export function noticesOf(element: HTMLElement): string[] {
   return allThroughShadowRoots(
@@ -156,6 +204,14 @@ function sentRequest(
     url: input instanceof Request ? input.url : input.toString(),
     signal: init?.signal ?? undefined,
   };
+}
+
+/** The locales whose modules the page has requested, by file name. */
+export function requestedLocales(): string[] {
+  return performance
+    .getEntriesByType("resource")
+    .map(({ name }) => /\/locales\/(english|indonesian)\./.exec(name)?.[1])
+    .filter((locale) => locale !== undefined);
 }
 
 /**
@@ -180,6 +236,11 @@ export function interceptRequests(
         : send(input, init);
     });
   onTestFinished(() => fetching.mockRestore());
+}
+
+/** Whether a request asks for the item on screen. */
+export function isForItem({ method, url }: SentRequest): boolean {
+  return method === "GET" && url.endsWith("/item");
 }
 
 /**

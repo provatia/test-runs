@@ -69,8 +69,15 @@ practice_id=$(jq --raw-output '.id' <<<"$practice")
 The answer is `201 Created`, with `Location: /v1/content/<item>` and the item as of its latest version:
 
 ```json
-{ "id": "itm_01m92q1x32e5arepndyjrxcwge", "qti_identifier": "practice-red-planet", "title": "Red planet, practice", "version": 1, "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "items/practice.xml", "created_at": "2026-12-05T09:02:40.226871Z", "kind": "item" }
+{ "id": "itm_01m92q1x32e5arepndyjrxcwge", "qti_identifier": "practice-red-planet", "title": "Red planet, practice", "version": 1, "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "items/practice.xml", "created_at": "2026-12-05T09:02:40.226871Z", "kind": "item", "companion_materials": [] }
 ```
+
+An item as of a version, here, read again, or in the answer of an import, says what its author, or the page that shows it to candidates, has to see to, though it is stored:
+
+| Member | Given for |
+|---|---|
+| `key_fault` | A key on which no response scores, as `scores_nobody`, or one of whose values no candidate can give, as `unmatched_key`; absent for any other. The [description](#descriptions) says what is wrong |
+| `companion_materials` | Each kind of material that its `qti-companion-materials-info` declares, which the [player](../player.md) leaves to the page that hosts it: `calculator`, `rule`, `protractor`, `digital_material`, and `physical_material` |
 
 A refusal names what is at fault:
 
@@ -257,7 +264,7 @@ A test whose adaptive section names in its `qti-adaptive-selection` a file that 
 | A stimulus | The tests that pin it, and the items that present it |
 | A test | Nothing |
 
-A test keeps the version it pinned; an item and a section refer to the version that the path they name holds now.
+A test keeps the version it pinned; an item and a section refer to the version that the path they name holds now. A test names in `through` each section document it pins whose latest version refers to the object, with the `referenced_versions` of that one: a later version of an item reaches the test through a later version of the section.
 
 ```sh
 api "$PROVATIA_URL/v1/content/$practice_id/references" --header "Authorization: Bearer $PROVATIA_CREDENTIAL"
@@ -266,6 +273,8 @@ api "$PROVATIA_URL/v1/content/$practice_id/references" --header "Authorization: 
 ```json
 { "data": [ { "id": "tst_01m92q2x7gf6pvd3m1c0rhz8sa", "kind": "test", "qti_identifier": "practice-planets", "title": "Planets, practice", "version": 1, "referenced_versions": [ 2 ] } ] }
 ```
+
+`GET /v1/content/{item}/deliveries`, with `deliveries:read`, lists the deliveries whose test version pins a version of an item, the latest first, each with the `versions` of the item that score its attempts: the one its last [rescoring](deliveries.md#rescoring-a-delivery) with the item put in place, or else those the test version pins.
 
 ### Items and sections of other roots
 
@@ -335,7 +344,7 @@ The manifest is kept as the package holds it, so that an [export](#exports) decl
 
 ## Exports
 
-A test version, with the sections, items, and stimuli it pins, or a set of up to 100 item versions, is exported as a content package, as "Package export" in `specs/kernel/content-repository` requires. Exporting the planets test and importing the export again gives each of its documents a second version:
+A test version, with the sections, items, and stimuli it pins, or a set of up to 100 item versions, with the stimuli they refer to, is exported as a content package, as "Package export" in `specs/kernel/content-repository` requires. Exporting the planets test and importing the export again gives each of its documents a second version:
 
 ```sh
 api "$PROVATIA_URL/v1/exports" \
@@ -359,7 +368,7 @@ A set of item versions is exported as `{ "items": [ { "item": "itm_01m92q1x32e5a
 | An item's [topic](#topics) | In the LOM metadata of its resource, as a classification of the purpose `discipline`, in place of the first of that purpose the package was imported with |
 | The package's identifier and metadata | Those of the import that stored every version exported, if one did |
 
-An export is refused with `invalid_request`, naming `/items` or `/test_version`, when no import would take it: two roots hold different bytes at one path, two versions of one item, section, or stimulus are among the documents, the files or the package are longer than 128 MiB, or the documents take more memory than an import may: export fewer versions at once. The refusal of two versions names both, and where the test has each: refer to one of them, since an import knows content by its QTI identifier. The refusal of two files at one path names the path and a document of each root:
+An item version pins no stimulus, so each is exported in the version that a test created now would pin. An export is refused with `invalid_request`, naming `/items` or `/test_version`, when no import would take it: the root of an item lacks a stimulus the item refers to, two roots hold different bytes at one path, two versions of one item, section, or stimulus are among the documents, the files or the package are longer than 128 MiB, or the documents, with their metadata, take more memory than an import may: export fewer versions at once. The refusal of two versions names both, and where the test has each: refer to one of them, since an import knows content by its QTI identifier. The refusal of two files at one path names the path and a document of each root:
 
 | Exported | Its files are at one path when | Do |
 |---|---|---|
@@ -389,7 +398,7 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 ```
 
 ```json
-{ "kind": "test", "qti_identifier": "planets", "title": "Planets", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "outcomes": [ { "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 3.0 } ], "interactions": ["qti-choice-interaction"], "context_variables": [], "adaptive_sections": [], "features": ["T-1", "T-4", "T-7", "T-9", "S-7"], "vendor_extensions": [], "misfit_rules": [], "structure": { "time_limits": {}, "parts": [ { "identifier": "P1", "navigation_mode": "nonlinear", "submission_mode": "individual", "time_limits": {}, "sections": [ { "depth": 0, "identifier": "S1", "title": "Planets", "time_limits": {}, "item_references": ["I1", "I2", "I3"] } ] } ] }, "items": ["largest-planet", "morning-star", "red-planet"] }
+{ "kind": "test", "qti_identifier": "planets", "title": "Planets", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "unmatched_keys": [], "companion_materials": [], "outcomes": [ { "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 3.0 } ], "interactions": ["qti-choice-interaction"], "context_variables": [], "plays_sound": false, "adaptive_sections": [], "features": ["T-1", "T-4", "T-7", "T-9", "S-7"], "vendor_extensions": [], "misfit_rules": [], "structure": { "time_limits": {}, "parts": [ { "identifier": "P1", "navigation_mode": "nonlinear", "submission_mode": "individual", "time_limits": {}, "sections": [ { "depth": 0, "identifier": "S1", "title": "Planets", "time_limits": {}, "item_references": ["I1", "I2", "I3"] } ] } ] }, "items": [ { "qti_identifier": "largest-planet", "title": "Largest planet" }, { "qti_identifier": "morning-star", "title": "Morning star" }, { "qti_identifier": "red-planet", "title": "Red planet" } ] }
 ```
 
 | Member | Holds |
@@ -399,12 +408,16 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 | `outcomes` | Its outcome variables, in the order declared, each with its cardinality, its base type unless it is a record, its `normal-minimum` and `normal-maximum` as `minimum` and `maximum` when declared, and, when declared, its `external-scored`, `human` or `externalMachine`, as `external_scored`, its `view`, and its `interpretation` |
 | `interactions` | Each kind of interaction used, named as in [the list](#listing-content), in order of first use: an item's own, a test's those of the items its version pins, and a section document's those of the items its references name now |
 | `context_variables` | Its context variables, in order of first declaration, each by `identifier` with its cardinality and its base type unless it is a record: an item's own, a test's own and then those of the items its version pins, and a section document's those of the items its references name now. A variable declared with another cardinality or base type elsewhere is listed with each |
+| `plays_sound` | Whether its content plays a sound: an `audio`, a `video`, or an `object` whose media type is of either. A test's counts the items, the section documents, and the shared stimuli its version pins, and a section document's the items and section documents its references name now; an item's leaves its shared stimuli to theirs. What a portable custom interaction plays does not count, since its document does not say |
 | `adaptive_sections` | Each section whose items a CAT engine chooses, by `identifier`, with the `engine` its `qti-adaptive-engine-ref` names, those of the section documents a test version pins, or a section document's references name, included |
 | `features` | The identifiers of the features of the QTI 3 Conformance Certification Guide the version's own document uses |
 | `vendor_extensions` | Each element of the version's own document whose behaviour a vendor defines, by `kind`, at its `line` and `column`: a `qti-custom-interaction`, a `qti-custom-operator`, and a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace |
 | `misfit_rules` | Each rule of the processing of an item's or a test's own document that never gives its `variable` a value, since its expression gives another cardinality or base type than the variable declares, as `integer` to a `float`: the types as `declared` and `given`, such as `single float`, and the rule's `line` and `column` |
-| `structure` | A test's alone: its own `time_limits`, and its `parts` in order, each with its `identifier`, its `title` when it has one, its `navigation_mode`, `submission_mode`, and `time_limits`, and its `sections` in document order, those of the section documents its version pins included. A section has its `depth`, 0 for one the test part holds and one more for each section around it, which stands before it; its `identifier`, `title`, and `time_limits`; the `identifier` of each item reference it holds itself, in document order, as `item_references`; and, when it selects, how many members it `presented`. Each `time_limits` gives `minimum_seconds` and `maximum_seconds` where its `qti-time-limits` declares them |
-| `items` | A test's: the QTI identifier of each item its version pins, those of the section documents it pins included, in order, each once, by which a client finds the tests that can present an item, whatever their test; empty for another kind |
+| `key_fault` | As [above](#documents), of an item |
+| `unmatched_keys` | Each response variable of an item, as `variable`, whose correct response, or whose mapping where it gives points, no candidate can give: the `values` that are none of its `options`, such as `C`, or a pair that its interaction does not make, such as `T1 G3` without a gap `G3`, or `G1 T1` for `T1 G1`; `most`, the number a candidate can give, where `match_correct` asks for more; the `options`; and the `line` and `column` of its declaration |
+| `companion_materials` | Each companion material an item declares, by its `kind`, with the label of a file, or the description of any other, as `title` |
+| `structure` | A test's alone: its own `time_limits`, and its `parts` in order, each with its `identifier`, its `title` when it has one, its `navigation_mode`, `submission_mode`, and `time_limits`, the context variable that chooses it for a candidate as `chosen_by`, where its only `qti-pre-condition` asks whether that holds its identifier, and its `sections` in document order, those of the section documents its version pins included. A section has its `depth`, 0 for one the test part holds and one more for each section around it, which stands before it; its `identifier`, `title`, and `time_limits`; the `identifier` of each item reference it holds itself, in document order, as `item_references`; and, when it selects, how many members it `presented`. Each `time_limits` gives `minimum_seconds` and `maximum_seconds` where its `qti-time-limits` declares them |
+| `items` | A test's: each item its version pins, by its `qti_identifier` and its `title`, those of the section documents it pins included, in the order of the identifiers, each once, by which a client finds the tests that can present an item, whatever their test; empty for another kind |
 | `questions` | Where an item reference of a test, or of a section document, names an item that stands for several questions or for none, how many its `data-questions` states, by the identifier of the reference, such as `{ "I2": 10 }` |
 
 ## Deletion

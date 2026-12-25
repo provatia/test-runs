@@ -1,0 +1,32 @@
+{
+  "title": "A section that selects two of its ten item references with replacement, two of them required, presents each of the two once",
+  "features": ["S-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.6.2 \"required\" Characteristic Description",
+      "quote": "If a child element is required it must appear (at least once) in the selection."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "presented": ["I3[1]", "I8[1]"]
+        }
+      }
+    }
+  ]
+}

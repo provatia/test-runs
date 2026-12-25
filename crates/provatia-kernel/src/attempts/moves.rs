@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_api::member;
-use provatia_qti_runtime::{ItemKey, ItemState, Move, TestState};
+use provatia_qti_runtime::{ItemKey, Move, TestState};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -285,8 +285,7 @@ pub(crate) async fn move_candidate(
     let left = attempt.current_index()?;
     let at = timestamp(attempt.record.now);
     // A move to the next item in a linear test part with individual
-    // submission submits the item left, unless its last attempt ended
-    // before.
+    // submission submits the item left, unless the candidate did before.
     let submits = matches!(to, Destination::Item(Move::Next))
         && attempt
             .session
@@ -294,7 +293,7 @@ pub(crate) async fn move_candidate(
             .next_submits
         && {
             let (_, session) = attempt.item(&current)?;
-            session.state() == ItemState::Interacting && !session.between_attempts()
+            session.awaits_submission()
         };
     attempt.record.change = PositionChange::Moved;
     match to {

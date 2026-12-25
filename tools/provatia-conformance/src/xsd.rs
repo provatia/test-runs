@@ -1,6 +1,6 @@
-//! The parts of an XML Schema that the coverage matrix and the model check
-//! are built from: the elements it declares, the attributes each may carry,
-//! and the elements each may contain.
+//! The parts of an XML Schema that the coverage check and the model check
+//! read: the elements it declares, the attributes each may carry, and the
+//! elements each may contain.
 //!
 //! An element name may be declared more than once with different types, so an
 //! element is identified by its name together with its type. Attributes and
@@ -11,9 +11,10 @@
 //! places local declarations as well as top-level ones.
 
 use std::collections::{BTreeSet, HashMap};
+use std::fmt;
 
 use provatia_qti::Position;
-use provatia_qti::xml::{Element, XML};
+use provatia_qti::xml::{Element, Name, XML};
 
 use crate::Result;
 
@@ -30,6 +31,33 @@ pub(crate) struct DeclaredElement<'a> {
     pub(crate) name: &'a str,
     pub(crate) namespace: Option<&'a str>,
     complex_type: Option<Position>,
+}
+
+/// An element of a schema, or an attribute of one, by the names the schema
+/// writes: `p`, `m3:math`, `p/@xml:lang`. An element the schema declares with
+/// several types has the attributes of them all.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Entry {
+    pub(crate) element: String,
+    pub(crate) attribute: Option<String>,
+}
+
+impl Entry {
+    pub(crate) fn new(element: &str, attribute: Option<&str>) -> Self {
+        Self {
+            element: element.to_owned(),
+            attribute: attribute.map(str::to_owned),
+        }
+    }
+}
+
+impl fmt::Display for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.attribute {
+            Some(attribute) => write!(f, "{}/@{attribute}", self.element),
+            None => f.write_str(&self.element),
+        }
+    }
 }
 
 /// The named components of a schema document.
@@ -124,12 +152,18 @@ impl<'a> Schema<'a> {
             .collect()
     }
 
-    /// The name of every element declared anywhere in the schema, top-level
-    /// or local.
-    pub(crate) fn declared_names(&self) -> BTreeSet<&'a str> {
-        let mut names = BTreeSet::new();
-        collect_declared_names(self.root, &mut names);
-        names
+    /// The name by which the schema writes the element `name` of a document,
+    /// when it is of a namespace the schema names.
+    pub(crate) fn written(&self, name: &Name) -> Option<String> {
+        let namespace = name.namespace.as_deref();
+        if namespace == self.target_namespace {
+            return Some(name.local.clone());
+        }
+        let (prefix, _) = self
+            .prefixes
+            .iter()
+            .find(|(_, bound)| Some(**bound) == namespace)?;
+        Some(format!("{prefix}:{}", name.local))
     }
 
     /// The attributes an element may carry, by qualified name.
@@ -151,6 +185,21 @@ impl<'a> Schema<'a> {
             self.collect_particles(complex_type, &mut children)?;
         }
         Ok(children)
+    }
+
+    /// Every element reachable from `roots`, and every attribute of each.
+    pub(crate) fn entries(
+        &self,
+        roots: impl IntoIterator<Item = DeclaredElement<'a>>,
+    ) -> Result<BTreeSet<Entry>> {
+        let mut entries = BTreeSet::new();
+        for element in self.reachable(roots)? {
+            entries.insert(Entry::new(element.name, None));
+            for attribute in self.attributes(element)? {
+                entries.insert(Entry::new(element.name, Some(attribute)));
+            }
+        }
+        Ok(entries)
     }
 
     /// The elements reachable from `roots`, the roots included.
@@ -322,20 +371,6 @@ fn collect_complex_types<'a>(element: &'a Element, out: &mut HashMap<Position, &
     }
 }
 
-fn collect_declared_names<'a>(element: &'a Element, out: &mut BTreeSet<&'a str>) {
-    if element.name.local == "annotation" {
-        return;
-    }
-    if element.name.local == "element"
-        && let Some(name) = attribute(element, "name")
-    {
-        out.insert(name);
-    }
-    for child in element.elements() {
-        collect_declared_names(child, out);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use provatia_qti::xml::parse;
@@ -463,9 +498,53 @@ mod tests {
                 .expect("the attributes are found")
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn entries_are_the_elements_the_roots_reach_and_the_attributes_of_each() {
+        let root = parse(SCHEMA).expect("the schema is well-formed XML");
+        let schema = Schema::new(&root).expect("the schema is read");
+        let r = schema.global("r").expect("the schema declares the element");
+        let a = schema.global("a").expect("the schema declares the element");
+        let written = |root| -> Vec<String> {
+            schema
+                .entries([root])
+                .expect("the entries are found")
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        };
+        assert_eq!(written(r), ["r", "r/@class", "r/@id"]);
         assert_eq!(
-            schema.declared_names().into_iter().collect::<Vec<_>>(),
-            ["a", "b", "c", "label", "r"]
+            written(a),
+            [
+                "a",
+                "a/@class",
+                "a/@id",
+                "a/@xml:lang",
+                "b",
+                "b/@href",
+                "label",
+                "m:math"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_element_of_a_document_has_the_name_the_schema_writes() {
+        let root = parse(SCHEMA).expect("the schema is well-formed XML");
+        let schema = Schema::new(&root).expect("the schema is read");
+        let document = parse(
+            r#"<t:a xmlns:t="urn:target" xmlns="urn:math"><math/><other xmlns="urn:other"/></t:a>"#,
+        )
+        .expect("the document is well-formed XML");
+        let written: Vec<_> = std::iter::once(&document)
+            .chain(document.elements())
+            .map(|element| schema.written(&element.name))
+            .collect();
+        assert_eq!(
+            written,
+            [Some("a".to_owned()), Some("m:math".to_owned()), None]
         );
     }
 

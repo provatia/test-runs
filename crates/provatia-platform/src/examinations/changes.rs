@@ -21,7 +21,6 @@ use provatia_kernel_client::{
     ANY_TAG, Client, Delivery, DeliveryEnd, DeliveryId, ProblemCode, SafeExamBrowserKeys,
     UpdateDelivery,
 };
-use serde::Serialize;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use thiserror::Error;
@@ -31,15 +30,15 @@ use utoipa::openapi::schema::Object;
 
 use super::context::{ContextError, values_patch_schema};
 use super::endpoints::{
-    ExaminationView, attempt_limit, break_minutes, closed, exposure_limit, found, misplaced,
-    no_context, offered_supports, start_code_minutes, too_many_needs, unknown, warning_minutes,
+    ExaminationView, attempt_limit, break_minutes, closed, found, misplaced, no_context,
+    offered_supports, start_code_minutes, too_many_needs, unknown, warning_minutes,
 };
 use super::held;
 use super::kernel_requests::{self, Asked, KernelRequest};
-use super::linking::{self, LINKING_ITEMS, LinkingItems};
 use super::part_schedule::{self, ScheduledPart};
 use super::practice::ReleaseNeeds;
 use super::rank::{self, Rank};
+use super::room_hours::{self, RoomHours};
 use super::settings::{FaultMembers, set};
 use super::supports::{OfferedSupports, OfferedSupportsError};
 use super::window::{Window, WindowError};
@@ -80,21 +79,9 @@ fn context_values_schema() -> Object {
     )
 }
 
-/// The entity tag of `examination`, of what a change of it changes, its
-/// linking items among them, which an answer holds for a reader of content
-/// alone.
+/// The entity tag of `examination`, of what a change of it changes.
 pub(crate) fn entity_tag(examination: &Examination) -> EntityTag {
-    /// What a change of an examination changes.
-    #[derive(Serialize)]
-    struct Changeable<'a> {
-        #[serde(flatten)]
-        examination: ExaminationView,
-        linking_items: &'a LinkingItems,
-    }
-    EntityTag::of::<ExaminationChange>(&Changeable {
-        examination: examination.clone().into(),
-        linking_items: &examination.settings.linking_items,
-    })
+    EntityTag::of::<ExaminationChange>(&ExaminationView::from(examination.clone()))
 }
 
 /// A change to an examination, as a JSON merge patch.
@@ -150,11 +137,6 @@ pub(crate) struct ExaminationChange {
     /// choice is their final answer, of a draft.
     #[schema(nullable = false)]
     pub(crate) answers_final_when_chosen: Option<bool>,
-    /// The share of its attempts, in per cent from 1 to 99, that may draw
-    /// an item while enough others remain, or `null` for no limit; of a
-    /// draft.
-    #[schema(value_type = Option<i32>, minimum = 1, maximum = 99)]
-    pub(crate) exposure_limit_percent: Option<member::Change<i32>>,
     /// The minutes, from 0 to 1,440, that the breaks of one attempt may take
     /// together, for the candidates whose PNP document grants them, or
     /// `null` for no limit; of a draft.
@@ -170,11 +152,10 @@ pub(crate) struct ExaminationChange {
     /// takes, until an attempt of it starts.
     #[schema(value_type = Option<Vec<ScheduledPart>>, min_items = 1, max_items = 100)]
     pub(crate) part_schedule: Option<Vec<ScheduledPart>>,
-    /// The QTI identifiers of the items it shares with other examinations
-    /// on purpose, in the place of those it listed, of a draft. Needs
-    /// `content:read`.
-    #[schema(value_type = Option<Vec<String>>, nullable = false, max_items = 1000)]
-    pub(crate) linking_items: Option<LinkingItems>,
+    /// The hours of the rooms that have their own, in the place of those it
+    /// held, until the close.
+    #[schema(nullable = false, max_items = 1000)]
+    pub(crate) room_hours: Option<Vec<RoomHours>>,
     /// The minutes before the end of a time limit at which a candidate is
     /// warned, of a draft.
     #[schema(nullable = false, minimum = 1, maximum = 60)]
@@ -286,13 +267,11 @@ impl ExaminationChange {
             end_waits_for_answers: members.optional("end_waits_for_answers", member::boolean),
             answers_final_when_chosen: members
                 .optional("answers_final_when_chosen", member::boolean),
-            exposure_limit_percent: members
-                .optional("exposure_limit_percent", member::removable(exposure_limit)),
             break_minutes: members.optional("break_minutes", member::removable(break_minutes)),
             start_code_minutes: members
                 .optional("start_code_minutes", member::removable(start_code_minutes)),
             part_schedule: part_schedule::read_change(&mut members),
-            linking_items: members.optional(LINKING_ITEMS, linking::read),
+            room_hours: room_hours::read(&mut members),
             time_warning_minutes: members.optional("time_warning_minutes", warning_minutes),
             offered_supports: members
                 .optional("offered_supports", member::removable(offered_supports)),
@@ -381,16 +360,12 @@ impl ExaminationSettings {
             &mut given.answers_final_when_chosen,
             change.answers_final_when_chosen,
         );
-        let exposure_limit = change
-            .exposure_limit_percent
-            .map(member::Change::into_value);
-        set(&mut given.exposure_limit_percent, exposure_limit);
         let break_minutes = change.break_minutes.map(member::Change::into_value);
         set(&mut given.break_minutes, break_minutes);
         let start_code_minutes = change.start_code_minutes.map(member::Change::into_value);
         set(&mut given.start_code_minutes, start_code_minutes);
         set(&mut given.part_schedule, change.part_schedule);
-        set(&mut given.linking_items, change.linking_items);
+        set(&mut given.room_hours, change.room_hours);
         set(&mut given.time_warning_minutes, change.time_warning_minutes);
         let offered_supports = change.offered_supports.map(member::Change::into_value);
         set(&mut given.offered_supports, offered_supports);
@@ -556,9 +531,10 @@ const fn end(ends_at: Option<OffsetDateTime>) -> DeliveryEnd {
     tag = "examinations",
     summary = "Change an examination",
     description = "Changes an examination: a draft, anything a request that creates one gives; a published one, its \
-                   title, its window, the context of its attempts, its offered supports, its Browser Exam Keys, \
-                   whether its results are issued as score reports, and its score board to off, and, until an \
-                   attempt of it starts, the schedule of its test parts; and a closed one, its title, whether its \
+                   title, its window, the hours of its rooms, the context of its attempts, its offered supports, \
+                   its Browser Exam Keys, whether its results are issued as score reports, and its score board to \
+                   off, and, until an attempt of it starts, the schedule of its test parts; and a closed one, its \
+                   title, whether its \
                    results are issued as score reports, and its score board to off. Until its first release, what \
                    its candidates read, its rank, and its cohort scores change in any state. A change of a \
                    published examination's `ends_at`, `part_schedule`, or `browser_exam_keys` changes its delivery's in the kernel. In an \
@@ -570,9 +546,9 @@ const fn end(ends_at: Option<OffsetDateTime>) -> DeliveryEnd {
         (status = 200, description = "The examination, changed", body = ExaminationView, headers(
             ("ETag" = String, description = "The entity tag of what a change of the examination changes"),
         )),
-        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores or list linking items, `content:read`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`"),
+        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores, `content:read`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`"),
         (status = 409, description = "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`"),
-        (status = 422, description = "A member is unknown or invalid, the times changed make no window, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`"),
+        (status = 422, description = "A member is unknown or invalid, the times changed make no window, or one that does not hold the hours of a room, named as `/room_hours/0/closes_at`, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -709,10 +685,6 @@ async fn authorize_change(
         .is_some_and(|scores| !scores.is_empty())
     {
         // As a creation that states cohort scores.
-        authorize(pool, organization, actor, Scope::ContentRead).await?;
-    }
-    if asked.linking_items.is_some() {
-        // As a creation that lists linking items.
         authorize(pool, organization, actor, Scope::ContentRead).await?;
     }
     Ok(())
@@ -990,23 +962,6 @@ async fn change_delivery(
     Err(kernel::refusal(&error))
 }
 
-/// The member a request that makes `change` sets, which a fault of its
-/// solutions at completion names: their time where it sets that, or else
-/// what it sets that solutions at completion exclude.
-fn solutions_member(change: &ExaminationChange) -> &'static str {
-    if change.solutions_shown.is_some() {
-        "solutions_shown"
-    } else if change.rank.is_some() {
-        "rank"
-    } else if change.score_board.is_some() {
-        "score_board"
-    } else if change.attempt_limit.is_some() {
-        "attempt_limit"
-    } else {
-        "results_released"
-    }
-}
-
 /// Whether `given`, what `change` makes of `held`, keeps what a published
 /// examination does: every setting but those named here.
 fn keeps_what_is_published(
@@ -1027,6 +982,7 @@ fn keeps_what_is_published(
             window: changed.window,
             candidates_read: changed.candidates_read,
             part_schedule: changed.part_schedule,
+            room_hours: changed.room_hours,
             offered_supports: changed.offered_supports,
             solutions_shown,
             context_values: changed.context_values,
@@ -1045,7 +1001,11 @@ fn keeps_what_is_published(
 fn fault_members(change: &ExaminationChange) -> FaultMembers {
     let own = FaultMembers::OF_CREATION;
     FaultMembers {
-        solutions: solutions_member(change),
+        solutions: if change.solutions_shown.is_some() {
+            own.solutions
+        } else {
+            "results_released"
+        },
         reports: if change.score_reports.is_some() {
             own.reports
         } else {
@@ -1110,12 +1070,11 @@ async fn permitted(
                     format!(
                         "the examination {} is published, so its test version, its attempt \
                          limit, its marking settings, its admission, its device check, whether its end waits \
-                         for every answer, whether a first answer is final, its exposure \
-                         limit, its breaks, its linking items, its warning minutes, when its results \
-                         and solutions are released, whether its candidates may cancel one, and \
-                         whether it is taken in Safe Exam Browser do not change, \
-                         its schedule of test parts is not removed, and its score board is not \
-                         turned on",
+                         for every answer, whether a first answer is final, its breaks, its warning \
+                         minutes, when its results and solutions are released, whether its \
+                         candidates may cancel one, and whether it is taken in Safe Exam Browser \
+                         do not change, its schedule of test parts is not removed, and its score \
+                         board is not turned on",
                         examination.id
                     ),
                 ));
@@ -1128,6 +1087,7 @@ async fn permitted(
             if !published_kept
                 || board_turned_on
                 || given.window != held.window
+                || given.room_hours != held.room_hours
                 || !same_context
                 || given.browser_exam_keys != held.browser_exam_keys
             {

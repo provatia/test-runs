@@ -129,24 +129,45 @@ pub async fn queue_examination(
     insert_due(transaction, &selected).await
 }
 
+/// How many reports the results of `examination`, of the organisation
+/// `transaction` acts for, are issued as, which its deletion erases.
+pub(crate) async fn count_issued(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM entries AS entry
+         JOIN score_reports AS report USING (organization_id, entry_id)
+         WHERE entry.examination_id = $1 AND report.withdrawn_at IS NULL",
+    )
+    .bind(examination)
+    .fetch_one(transaction)
+    .await
+}
+
 /// Queues the check of the reports of each entry of `records` that has an
-/// issued report, as after a change of their names or references.
+/// issued report, as after a change of their names or references, and returns
+/// how many reports they have.
 pub(crate) async fn queue_records(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
-) -> Result<(), sqlx::Error> {
+) -> Result<usize, sqlx::Error> {
     if records.is_empty() {
-        return Ok(());
+        return Ok(0);
     }
-    let selected: Vec<EntryId> = sqlx::query_scalar(
-        "SELECT DISTINCT report.entry_id FROM score_reports AS report
+    let mut reported: Vec<EntryId> = sqlx::query_scalar(
+        "SELECT report.entry_id FROM score_reports AS report
          JOIN entries AS entry USING (organization_id, entry_id)
-         WHERE entry.candidate_record_id = ANY($1) AND report.withdrawn_at IS NULL",
+         WHERE entry.candidate_record_id = ANY($1) AND report.withdrawn_at IS NULL
+         ORDER BY report.entry_id",
     )
     .bind(records)
     .fetch_all(&mut *transaction)
     .await?;
-    insert_due(transaction, &selected).await
+    let reports = reported.len();
+    reported.dedup();
+    insert_due(transaction, &reported).await?;
+    Ok(reports)
 }
 
 /// Queues each of `entries`, and the work of checking them, due now.
@@ -337,8 +358,8 @@ async fn expect(client: &Client, queued: &[Queued], read: &Read) -> Result<Expec
         if reported.is_empty() {
             continue;
         }
-        let (test, version) = tested(examination);
-        let described = client.describe_content_version(&test, version).await?;
+        let (test, _) = tested(examination);
+        let mut described = HashMap::new();
         let mut results = results::read(
             client,
             examination,
@@ -355,6 +376,12 @@ async fn expect(client: &Client, queued: &[Queued], read: &Read) -> Result<Expec
             if result.standing != Standing::Final {
                 continue;
             }
+            // Not the one that scores the examination, which changes only once
+            // a rescoring has revised every result.
+            let version = result.scored_test_version;
+            if let hash_map::Entry::Vacant(vacant) = described.entry(version) {
+                vacant.insert(client.describe_content_version(&test, version).await?);
+            }
             let mut held = Held {
                 organization_name: read.organization_name.clone(),
                 examination: examination.id,
@@ -363,7 +390,7 @@ async fn expect(client: &Client, queued: &[Queued], read: &Read) -> Result<Expec
                 reference: entry.reference.clone(),
                 entry_number,
                 completed_at: result.completed_at,
-                outcomes: outcomes_read(&described, &result),
+                outcomes: outcomes_read(&described[&version], &result.outcomes, &result.unsettled),
             };
             let issued = read.issued.get(&attempt.id).map(|(_, issued)| issued);
             // A report names the organisation as it was when it was issued:

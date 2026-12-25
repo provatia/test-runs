@@ -1,14 +1,11 @@
 /** What an essay and a spoken answer ask, and how markers mark them. */
 import type { ReactNode } from "react";
 
-import {
-  FieldNotes,
-  useFieldIds,
-} from "../../../../components/field-parts.tsx";
 import { TextField } from "../../../../components/index.ts";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import { TextEditor } from "../text/text-editor.tsx";
 import type { AnswersProps } from "./props.ts";
+import { Range } from "./range.tsx";
 
 /** The guide by which markers mark the answers to `draft`. */
 function Guide({ draft, place, faults, onChange }: AnswersProps): ReactNode {
@@ -31,33 +28,26 @@ function Guide({ draft, place, faults, onChange }: AnswersProps): ReactNode {
 export function Essay(props: AnswersProps): ReactNode {
   const { draft, place, faults, onChange } = props;
   const words = questionStrings.useStrings();
-  const ids = useFieldIds();
-  const { errorMessage } = faults.at(place("words"));
   return (
     <>
-      <div id={place("words")} className="provatia-field">
-        <div className="staff-question-numbers">
-          <TextField
-            label={words.leastWords}
-            inputMode="numeric"
-            autoComplete="off"
-            value={draft.leastWords}
-            onChange={(leastWords) => onChange({ leastWords })}
-          />
-          <TextField
-            label={words.greatestWords}
-            inputMode="numeric"
-            autoComplete="off"
-            value={draft.greatestWords}
-            onChange={(greatestWords) => onChange({ greatestWords })}
-          />
-        </div>
-        <FieldNotes
-          ids={ids}
-          description={words.wordsDescription}
-          errorMessage={errorMessage}
-        />
-      </div>
+      <Range
+        id={place("words")}
+        label={words.lengthOfEssay}
+        ends={[
+          {
+            label: words.leastWords,
+            value: draft.leastWords,
+            onChange: (leastWords) => onChange({ leastWords }),
+          },
+          {
+            label: words.greatestWords,
+            value: draft.greatestWords,
+            onChange: (greatestWords) => onChange({ greatestWords }),
+          },
+        ]}
+        description={words.wordsDescription}
+        {...faults.at(place("words"))}
+      />
       <Guide {...props} />
     </>
   );

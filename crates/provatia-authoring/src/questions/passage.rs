@@ -1,7 +1,7 @@
 //! Passages: texts that several questions are about, as stimuli, and the
 //! reference of a question to one.
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use provatia_qti::{AssessmentStimulus, DocumentError, Identifier, Language};
 use serde::Serialize;
@@ -12,7 +12,7 @@ use super::direction::is_right_to_left;
 use super::help::{self, Help};
 use super::sounds::{self, Sound};
 use super::texts::Text;
-use super::tree::{self, Element, Node, Obstacle, add};
+use super::tree::{self, Element, Node, Obstacle};
 use super::videos::{self, Video};
 
 /// A passage.
@@ -22,10 +22,11 @@ pub struct Passage {
     #[schema(min_length = 1, max_length = 200)]
     pub title: String,
     /// The language of its text, as a language tag of BCP 47, which also
-    /// gives the direction it runs in.
-    #[serde(serialize_with = "super::as_text")]
-    #[schema(value_type = String, example = "en")]
-    pub language: Language,
+    /// gives the direction it runs in. A request has to state it; only an
+    /// imported stimulus may lack it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = String, required = false, example = "en")]
+    pub language: Option<Language>,
     /// Its text: one or more blocks, such as paragraphs, in the markup of
     /// QTI's HTML subset. A sound stands by itself between them.
     pub text: Text,
@@ -74,25 +75,28 @@ impl Passage {
     /// The document of the stimulus `identifier` of the passage.
     #[must_use]
     pub fn document(&self, identifier: &Identifier) -> String {
-        let document = self.stimulus(identifier).to_string();
-        AssessmentStimulus::read(&document).map_or(document, |stimulus| stimulus.to_xml())
+        self.written(identifier).0
     }
 
-    /// The help that its text names, and whether each time in a `span` alone.
-    #[must_use]
-    pub fn named_help(&self) -> BTreeMap<String, bool> {
-        let stimulus = self.stimulus(&Identifier::from_static("passage"));
-        stimulus
-            .first("qti-stimulus-body")
-            .map_or_default(help::named)
+    /// The document of the stimulus `identifier` of the passage, and what is
+    /// not valid of it.
+    fn written(&self, identifier: &Identifier) -> (String, Option<DocumentError>) {
+        tree::written(&self.stimulus(identifier), |document| {
+            AssessmentStimulus::read(document).map(|stimulus| stimulus.to_xml())
+        })
+    }
+
+    /// The help that its text names.
+    pub(crate) fn named_help(&self) -> BTreeSet<String> {
+        help::named(self.text.nodes())
     }
 
     /// The stimulus `identifier` of the passage.
     fn stimulus(&self, identifier: &Identifier) -> Element {
-        let direction = is_right_to_left(&self.language).then_some("rtl");
+        let is_right_to_left = self.language.as_ref().is_some_and(is_right_to_left);
         let content = sounds::written_in_passage(self.text.blocks(), &self.sounds);
         let body = Element::new("qti-stimulus-body")
-            .with_optional("dir", direction)
+            .with_optional("dir", is_right_to_left.then_some("rtl"))
             .children(videos::written(content, &self.videos));
         let catalogs = catalogs::info(
             sounds::catalogs(self.sounds.iter())
@@ -103,7 +107,7 @@ impl Passage {
             .with("xmlns", tree::QTI)
             .with("identifier", identifier)
             .with("title", &self.title)
-            .with("xml:lang", self.language.as_str())
+            .with_optional("xml:lang", self.language.as_ref().map(Language::as_str))
             .child(body)
             .children(catalogs.map(Node::Element))
     }
@@ -115,49 +119,30 @@ impl Passage {
     /// Returns what stands in the way where writing the passage again would
     /// give another stimulus, so that something of it would be lost.
     pub fn read(document: &str) -> Result<Self, Vec<Obstacle>> {
-        let unreadable = |error: DocumentError| vec![Obstacle::Unreadable(error.to_string())];
-        let stimulus = AssessmentStimulus::read(document).map_err(unreadable)?;
-        let held = Element::parse(&stimulus.to_xml()).map_err(unreadable)?;
+        let stimulus = AssessmentStimulus::read(document).map_err(|error| vec![error.into()])?;
+        let held = Element::parse(&stimulus.to_xml()).map_err(|error| vec![error.into()])?;
         let passage = Self::of(&held)?;
-        let written = passage.document(&stimulus.identifier);
-        let written = Element::parse(&written).map_err(unreadable)?;
-        let obstacles = tree::obstacles(&held, &written);
-        if obstacles.is_empty() {
-            Ok(passage)
-        } else {
-            Err(obstacles)
-        }
+        let written = passage.written(&stimulus.identifier);
+        tree::unless_lost(passage, &held, written)
     }
 
     /// The passage that `stimulus` holds, as far as one states it.
     fn of(stimulus: &Element) -> Result<Self, Vec<Obstacle>> {
-        let mut obstacles = Vec::new();
-        let language = stimulus
-            .attribute("xml:lang")
-            .and_then(|tag| tag.parse::<Language>().ok());
-        if language.is_none() {
-            let missing = "xml:lang of qti-assessment-stimulus".to_owned();
-            add(Obstacle::Missing(missing), &mut obstacles);
-        }
         let body = stimulus.first("qti-stimulus-body");
         let body = body.map_or_default(|body| body.content.clone());
         let catalogs = stimulus.first(catalogs::INFO);
         let (nodes, sounds) = sounds::read_in_passage(body, catalogs);
         let (nodes, videos) = videos::read(nodes, catalogs);
         let help = help::read(&nodes, catalogs);
-        let text = Text::of(&nodes)
-            .map_err(|error| add(error.obstacle("qti-stimulus-body"), &mut obstacles))
-            .ok();
-        match (language, text) {
-            (Some(language), Some(text)) => Ok(Self {
-                title: stimulus.attribute("title").unwrap_or_default().to_owned(),
-                language,
-                text,
-                sounds,
-                videos,
-                help,
-            }),
-            _ => Err(obstacles),
-        }
+        let text = Text::of(&nodes).map_err(|error| vec![error.obstacle("qti-stimulus-body")])?;
+        let language = stimulus.attribute("xml:lang");
+        Ok(Self {
+            title: stimulus.attribute("title").unwrap_or_default().to_owned(),
+            language: language.and_then(|tag| tag.parse().ok()),
+            text,
+            sounds,
+            videos,
+            help,
+        })
     }
 }

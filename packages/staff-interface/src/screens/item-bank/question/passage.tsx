@@ -18,7 +18,7 @@ import { useNavigate } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
 import { aidFaults, aidMembers, type Aids, aidsOf, NO_AIDS } from "./aids.ts";
 import { AidsOf } from "./aids-fields.tsx";
-import { type Fault, placeOf } from "./answers/asked.ts";
+import { type Fault, isTooLong, placeOf } from "./answers/asked.ts";
 import { soundsOf, textFaults } from "./answers/texts.ts";
 import { changeKey } from "./draft.ts";
 import { faultsIn } from "./faults.ts";
@@ -39,7 +39,7 @@ const NEW_PASSAGE = "passage";
 
 /** A passage as it is written. */
 interface Draft {
-  readonly passage: Passage;
+  readonly passage: Passage & { readonly language: string };
   readonly sounds: readonly Sound[];
   readonly aids: Aids;
   /** The root of its files, once it has one. */
@@ -59,7 +59,9 @@ function faultsOf({
   return [
     ...(title.trim() === ""
       ? [{ kind: "title", at: placeOf("title") } as const]
-      : []),
+      : isTooLong(title)
+        ? [{ kind: "long", at: placeOf("title") } as const]
+        : []),
     ...textFaults(text, soundsOf(text, sounds), placeOf),
     ...aidFaults(text, aids, placeOf),
   ];
@@ -260,17 +262,19 @@ export function ChangedPassage({ id }: { readonly id: string }): ReactNode {
   const { value: stored, refusal } = useLoaded<StoredPassage>(
     `/v1/passages/${id}`,
   );
+  const language = useFirstLanguage();
   const initial = useMemo<Draft | undefined>(
     () =>
       stored && {
-        passage: stored.passage,
+        // An imported stimulus may lack one, which its author adds.
+        passage: { language, ...stored.passage },
         sounds: stored.passage.sounds ?? [],
         aids: aidsOf(stored.passage),
         root: stored.root,
         path: stored.path,
         changes: { passage: id, version: stored.version },
       },
-    [stored, id],
+    [stored, id, language],
   );
   const draftKey = changeKey(id);
   const parent = {

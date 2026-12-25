@@ -156,7 +156,8 @@ pub(crate) struct RunningVariables<'s> {
     /// The test's outcomes whose value rests on a score still awaited.
     pub(crate) unsettled: &'s BTreeSet<Identifier>,
     /// Set once an expression reads one of them, a score still awaited, or a
-    /// number drawn at random, which the run after a score draws again.
+    /// number drawn at random, which is another where a score decides what is
+    /// drawn before it.
     pub(crate) reads_unsettled: &'s Cell<bool>,
     /// The sessions of the items that hold none, by position, each derived
     /// once for the expressions that read it.
@@ -200,21 +201,28 @@ impl RunningVariables<'_> {
             .unwrap_or(VariableValue::Null)
     }
 
-    /// The position of the last item that `key` names without its number,
-    /// where a section selects with replacement and the items of its test
-    /// part are submitted together, in the order presented: a variable named
-    /// so "is taken from the last instance submitted if submission is
-    /// simultaneous, otherwise it is undefined" (section 2.11.1.2).
+    /// The position of the last item presented of those that `key` names
+    /// without its number, or of the last where none was presented, where a
+    /// section selects with replacement and the items of its test part are
+    /// submitted together: a variable named so "is taken from the last
+    /// instance submitted if submission is simultaneous, otherwise it is
+    /// undefined" (section 2.11.1.2).
     fn last_instance(&self, key: &ItemKey) -> Option<usize> {
         let (_, place) = self.content.place(&key.reference)?;
         if key.occurrence.is_some() || !self.content.simultaneous(&place.test_part) {
             return None;
         }
-        self.session.items.keys().rev().copied().find(|position| {
+        let instances = self.session.items.iter().rev().filter(|(position, _)| {
             self.session
-                .key_at(*position)
+                .key_at(**position)
                 .is_some_and(|held| held.reference == key.reference)
-        })
+        });
+        let mut presented = instances.clone().filter(|(_, instance)| {
+            let session = instance.session.as_ref();
+            session.is_some_and(|session| session.num_attempts() > 0)
+        });
+        let last = presented.next().or_else(|| instances.clone().next());
+        last.map(|(position, _)| *position)
     }
 
     /// The duration `identifier` names, of the test or of one of its parts
@@ -226,12 +234,10 @@ impl RunningVariables<'_> {
         let spent = match Timed::named(identifier)? {
             Timed::Test => self.session.test_duration,
             Timed::Group(group) => {
-                if !self.content.has_section(&group) && !self.content.has_test_part(&group) {
-                    return None;
-                }
+                let group = self.content.group(&group)?;
                 self.session
                     .durations
-                    .get(&group)
+                    .get(group)
                     .copied()
                     .unwrap_or_default()
             }
@@ -256,7 +262,7 @@ impl Variables for RunningVariables<'_> {
             return duration;
         }
         self.item(identifier, |session, place, variable| {
-            if item_subset::awaited(session, place).any(|outcome| outcome == variable) {
+            if session.unsettled_outcomes(&place.item).contains(variable) {
                 self.reads_unsettled.set(true);
             }
             session.submitted(variable)
@@ -311,6 +317,17 @@ impl Variables for RunningVariables<'_> {
     fn items(&self, expression: &ItemSubsetExpression) -> VariableValue {
         item_subset::value(self.session, self.content, expression, self.reads_unsettled)
     }
+}
+
+/// Whether `identifier` names a variable of an item of `content`, or the
+/// duration of its test or of one of its parts or sections.
+pub(crate) fn names_a_unit(content: &TestContent, identifier: &Identifier) -> bool {
+    let timed = match Timed::named(identifier) {
+        Some(Timed::Test) => true,
+        Some(Timed::Group(group)) => content.group(&group).is_some(),
+        None => false,
+    };
+    timed || ItemVariable::of(identifier, |item| content.place(item).is_some()).is_some()
 }
 
 /// What a duration outcome processing reads is the time of.

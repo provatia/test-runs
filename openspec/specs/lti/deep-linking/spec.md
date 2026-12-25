@@ -17,6 +17,10 @@ On a valid deep linking request, the tool SHALL let the user choose an open deli
 - **WHEN** an instructor selects an existing delivery that has an adaptive section
 - **THEN** the learning platform receives a resource link for that delivery and no new delivery is created
 
+#### Scenario: Delivery closed after the picker was opened
+- **WHEN** an instructor chooses a delivery that was closed since the picker was opened
+- **THEN** the tool refuses with 409, says that the assessment is closed, links back to the picker, and binds nothing
+
 #### Scenario: Test with adaptive sections
 - **WHEN** an instructor selects a test that has adaptive sections to create a delivery from
 - **THEN** the tool explains that such a delivery must be created through the API, links back to the picker, and creates nothing
@@ -41,11 +45,18 @@ The picker SHALL list a test of which an outcome, its own or that of an item it 
 - **THEN** the learning platform receives a resource link for that delivery
 
 ### Requirement: Picker of many tests
-The picker SHALL list the open deliveries and the tests a page at a time, with a link to the next page of each, and SHALL find tests by their titles, which a next page keeps to.
+The picker SHALL list the open deliveries and the tests, the newest test first, a page at a time, with a link to the next page of each, and SHALL find tests by their titles, which a next page keeps to.
 
 #### Scenario: Test on a later page
 - **WHEN** an instructor searches the picker for the title `algebra`, which more tests match than a page holds, and follows the link to more tests
 - **THEN** the picker lists the next page of the tests that match, and links to no further page after the last
+
+### Requirement: Open deliveries told apart
+The picker SHALL say under the title of each open delivery what a learner sees after an attempt, and the day it was created, since each delivery it creates has the title of its test.
+
+#### Scenario: Two open deliveries of one title
+- **WHEN** an instructor opens the picker of a tenant with two open deliveries titled `Placement`, whose review policies are `none` and `responses`
+- **THEN** the picker says that a learner sees nothing after an attempt of the first, and the questions and their responses after one of the second, and when each was created
 
 ### Requirement: Titles in no stated language
 The tool's pages SHALL stand the title of a delivery or a test, which its author wrote in a language nobody stated, in an element whose language is stated as unknown, by an empty `lang` attribute, so that no voice of the page's language reads it.
@@ -53,6 +64,13 @@ The tool's pages SHALL stand the title of a delivery or a test, which its author
 #### Scenario: Titles of deliveries and tests
 - **WHEN** the picker lists the delivery `Placement` and the test `Placement test`, and an instructor launches a link bound to the delivery `Planets, resit`
 - **THEN** each of the three titles stands in an element whose `lang` is empty
+
+### Requirement: Titles as text
+The tool's pages SHALL show the title of a delivery or a test, and what an instructor searched for, as text, whatever markup it holds.
+
+#### Scenario: Title that holds markup
+- **WHEN** an instructor searches the picker for `"><img src=x onerror=alert(1)>`, which a test has as its title
+- **THEN** the picker shows the title and the search as they were written, and holds no image
 
 ### Requirement: Line items
 The resource link returned by deep linking SHALL carry a line item when, and only when, the delivery's test declares a `SCORE` outcome with a maximum above 0, since LTI Deep Linking 2.0 section 3.2 requires the line item's `scoreMaximum` to be a "Positive decimal value", and the line item's `scoreMaximum` SHALL be that maximum.

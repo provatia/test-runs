@@ -35,6 +35,7 @@ use time::OffsetDateTime;
 
 use self::computation::{Bounds, Completed, Refusal, Refused, Written};
 use self::settings::structure_of;
+use crate::examinations::offered_test::scored_by;
 use crate::examinations::{self, ExaminationState, entries};
 use crate::id::{EntryId, ExaminationId};
 use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, SCORES_A_REQUEST, Tenant, TenantError};
@@ -42,7 +43,7 @@ use crate::marking;
 use crate::queue::{self, Kind};
 
 /// The scorer identifier of every cohort score the kernel takes.
-const SCORER: &str = "cohort-scoring";
+pub(crate) const SCORER: &str = "cohort-scoring";
 
 /// How long a computation holds its examination, past which a request may
 /// ask for another: longer than the 50 seconds after which the queue cuts
@@ -100,18 +101,6 @@ pub async fn make_due(
         queue::insert(transaction, Kind::CohortScores, at).await?;
     }
     Ok(())
-}
-
-/// As [`make_due`], for every examination of the organisation `transaction`
-/// acts for.
-pub(crate) async fn make_each_due(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
-    let examinations: Vec<ExaminationId> = sqlx::query_scalar(
-        "SELECT examination_id FROM examinations
-         WHERE state = 'closed' AND cohort_scores <> '[]' ORDER BY examination_id",
-    )
-    .fetch_all(&mut *transaction)
-    .await?;
-    make_due(transaction, &examinations).await
 }
 
 /// Forgets the computations of the cohort scores of `examination`, whose
@@ -396,10 +385,7 @@ async fn start(
     transaction.commit().await?;
     Ok(Some(Started {
         delivery,
-        test: (
-            TestId::from(found.settings.test.to_string()),
-            u32::try_from(found.settings.test_version).expect("a test version is positive"),
-        ),
+        test: scored_by(&found),
         scores: found.settings.cohort_scores,
         attempts: attempts
             .into_iter()
@@ -518,6 +504,7 @@ async fn supply(
     let key = format!("{SCORER}-{}", base16ct::lower::encode_string(&key));
     let supplied = SupplyScores {
         scorer: SCORER,
+        explanation: None,
         scores: &scores,
     };
     match client
@@ -570,7 +557,7 @@ pub async fn write_abilities(
     if attempts.is_empty() {
         return Ok(());
     }
-    let test = (examination.test.clone(), examination.test_version);
+    let test = (examination.test.clone(), examination.scored_test_version);
     let structure = if scores.iter().any(|score| score.items_of.is_some()) {
         structure_of(client, (&test.0, test.1)).await?
     } else {

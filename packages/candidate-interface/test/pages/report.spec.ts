@@ -10,7 +10,6 @@ import { checkScreen, reach } from "@provatia/platform-testing/screen-check";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 
 import { ENGLISH } from "../../src/locales/english.ts";
-import { INDONESIAN } from "../../src/locales/indonesian.ts";
 import { REPORT_STRINGS } from "../../src/locales/report.ts";
 import {
   CANDIDATE_NAME,
@@ -19,6 +18,7 @@ import {
   entryOf,
   expectPage,
   grouped,
+  PAGE_STRINGS,
   publishedExamination,
   type PublishedExamination,
   startAttempt,
@@ -169,7 +169,7 @@ test("a released result offers its score report, which prints on a page and down
     page.getByText(`${REPORT.number}: ${grouped(number)}`),
   ).toBeVisible();
   await expect(page.getByRole("img", { name: REPORT.qrCode })).toBeVisible();
-  await checkScreen(page, { pages: ENGLISH, report: REPORT }, [
+  await checkScreen(page, { ...PAGE_STRINGS.en, report: REPORT }, [
     examination.title,
     CANDIDATE_NAME,
     examination.reference,
@@ -258,7 +258,7 @@ test("a number typed with the keyboard, in lower case and hyphens, shows whether
   }
   await expect(page.getByText(examination.reference)).toHaveCount(0);
   const { entry_number: entryNumber } = await entryOf(examination);
-  await checkScreen(page, { pages: ENGLISH, report: REPORT }, [
+  await checkScreen(page, { ...PAGE_STRINGS.en, report: REPORT }, [
     examination.title,
     CANDIDATE_NAME,
     String(entryNumber),
@@ -292,7 +292,7 @@ test("the lookup page opened without a number asks for one at Check, takes one t
   await expect(page.locator("#description")).toHaveText(
     REPORT.lookUp.description,
   );
-  await checkScreen(page, { pages: ENGLISH, report: REPORT });
+  await checkScreen(page, { ...PAGE_STRINGS.en, report: REPORT });
   // Check pressed with no number asks for one, and looks nothing up.
   await page.getByRole("button", { name: REPORT.lookUp.check }).press("Enter");
   await expect(page.locator("#description")).toHaveText(REPORT.lookUp.empty);
@@ -381,7 +381,7 @@ test.describe("with a browser that prefers Indonesian", () => {
       opening(words.lookUp.signedAgain),
     );
     const { entry_number: entryNumber } = await entryOf(examination);
-    await checkScreen(page, { pages: INDONESIAN, report: words }, [
+    await checkScreen(page, { ...PAGE_STRINGS.id, report: words }, [
       examination.title,
       CANDIDATE_NAME,
       String(entryNumber),

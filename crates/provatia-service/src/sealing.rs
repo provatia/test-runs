@@ -16,7 +16,7 @@ pub const KEY_BYTES: usize = 32;
 
 /// The length of a key's identifier, in bytes: the first bytes of the
 /// SHA-256 digest of the key, which tell keys apart without revealing them.
-pub const KEY_ID_BYTES: usize = 8;
+const KEY_ID_BYTES: usize = 8;
 
 /// A key that seals secrets.
 #[derive(Clone)]
@@ -221,14 +221,21 @@ mod tests {
         assert_ne!(sealed, key.seal(b"s3cr3t", b"row 1"));
     }
 
+    /// A later release opens what an earlier one stored, and finds what it
+    /// stored by its digest. Both are the work of another library, the value
+    /// under the nonce 0 to 11.
     #[test]
-    fn a_digest_depends_on_its_message_and_its_key_alone() {
+    fn what_is_stored_already_opens_and_has_the_same_digest() {
         let key = SealingKey::new([0x0f; KEY_BYTES]);
-        assert_eq!(key.digest(b"tst_01 2"), key.digest(b"tst_01 2"));
-        assert_ne!(key.digest(b"tst_01 2"), key.digest(b"tst_01 3"));
-        assert_ne!(
-            SealingKey::new([0xa0; KEY_BYTES]).digest(b"tst_01 2"),
-            key.digest(b"tst_01 2")
+        let sealed = b"\x9b\x68\xd4\x9b\xb0\x92\xf7\x12\
+            \x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\
+            \xcc\xec\xb2\xa5\xfb\x15\
+            \x35\x80\xf5\x18\xb3\xfa\x15\xf1\x66\xf2\x43\x67\x4c\xfd\x74\xf6";
+        assert_eq!(key.open(sealed, b"row 1"), Ok(b"s3cr3t".to_vec()));
+        assert_eq!(
+            key.digest(b"tst_01 2"),
+            *b"\xf5\x52\x7a\xcb\xfc\x95\x6c\xc1\x22\xfd\x72\xe3\x19\x59\xd4\x68\
+               \x86\xbb\x0d\x6b\x98\x20\xfe\x20\xc3\x94\x9a\xff\x85\xb1\x51\x19"
         );
     }
 
@@ -247,6 +254,7 @@ mod tests {
             Err(OpenError::Unopened)
         );
     }
+
     #[test]
     fn the_first_of_two_keys_seals_and_both_open() {
         let [first, second] = [0x0f, 0xa0].map(|byte| SealingKey::new([byte; KEY_BYTES]));

@@ -4,7 +4,8 @@ import { type ReactNode, useState } from "react";
 import { useOperation } from "../../api/operation.ts";
 import { Button, Modal, TextField } from "../../components/index.ts";
 import { CodeField } from "../../forms/code-field.tsx";
-import { Form, onceSent } from "../../forms/form.tsx";
+import { Form } from "../../forms/form.tsx";
+import { onceSent } from "../../forms/once-sent.ts";
 import { useStrings } from "../../locales/localization.tsx";
 
 /** The dialog; `onAnswered` is told whether they confirmed or left it. */

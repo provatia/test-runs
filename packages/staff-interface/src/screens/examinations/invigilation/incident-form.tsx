@@ -2,7 +2,7 @@
  * Recording what happened to an entry: an incident, which nothing changes
  * or deletes afterwards.
  */
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
@@ -20,21 +20,21 @@ const TEXT_LINES = 3;
 /** An incident as it is entered. */
 interface EnteredIncident {
   readonly text: string;
-  /** When it occurred: `null` half entered, `undefined` for now. */
-  readonly occurredAt: string | null | undefined;
+  /** When it occurred, as a date and time field gives it; empty for now. */
+  readonly occurredAt: string;
 }
 
 /** An incident of which nothing is entered. */
 const NO_INCIDENT: EnteredIncident = {
   text: "",
-  occurredAt: undefined,
+  occurredAt: "",
 };
 
 /** The request that records `incident`, without what was left empty. */
 function requestOf({ text, occurredAt }: EnteredIncident): object {
   return {
     text,
-    ...(occurredAt == null ? {} : { occurred_at: occurredAt }),
+    ...(occurredAt === "" ? {} : { occurred_at: occurredAt }),
   };
 }
 
@@ -52,8 +52,6 @@ export function IncidentForm({
   const say = useToast();
   const recording = useOperation();
   const [incident, setIncident] = useDraft(`incident ${path}`, NO_INCIDENT);
-  // The date and time field holds what is typed in it.
-  const [records, setRecords] = useState(0);
   const { refusal } = recording;
   const change = (given: Partial<EnteredIncident>) => {
     setIncident((before) => ({ ...before, ...given }));
@@ -62,14 +60,9 @@ export function IncidentForm({
   const empty = useStableCallback((sent: EnteredIncident) => {
     if (incident === sent) {
       setIncident(NO_INCIDENT);
-      setRecords((count) => count + 1);
     }
   });
   const record = async () => {
-    if (incident.occurredAt === null) {
-      recording.refuse("/occurred_at");
-      return;
-    }
     const made = await recording.send("POST", `${path}/incidents`, {
       body: requestOf(incident),
     });
@@ -96,16 +89,13 @@ export function IncidentForm({
         <Details
           refusal={refusal}
           label={words.more}
-          isFilled={typeof incident.occurredAt === "string"}
+          isFilled={incident.occurredAt !== ""}
         >
           <DateTimeField
-            key={records}
-            {...(typeof incident.occurredAt === "string"
-              ? { defaultValue: incident.occurredAt }
-              : {})}
             label={words.occurredAt}
             partLabels={strings.time.parts}
             description={words.occurredAtDescription}
+            value={incident.occurredAt}
             onChange={(occurredAt) => change({ occurredAt })}
             {...errorAt(refusal, rules, "/occurred_at")}
           />

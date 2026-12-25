@@ -42,7 +42,7 @@
               "quote": "Pemberian Nomor Identifikasi Pribadi registrasi ditutup 5 (lima) menit sebelum jadwal seleksi dimulai."
             }
           ],
-          "demands": ["admission-closes-before-start"]
+          "demands": ["admission-closes"]
         }
       ]
     },
@@ -58,7 +58,6 @@
               "quote": "memasukkan data peserta (Nomor Peserta dan Nomor Induk Kependudukan/NIK) dan data lainnya (PIN Registrasi dan PIN Sesi)"
             }
           ],
-          "demands": [],
           "note": "An access code stands for the four fields in a simulation."
         },
         {

@@ -118,5 +118,26 @@ export const AwaitedAfterClosedParts: Story = {
   },
 };
 
-/** The page is written right to left. */
-export const RightToLeft: Story = { args: { direction: "rtl" } };
+/**
+ * The page is written right to left, and the part awaited and the one that
+ * closed before have Arabic names.
+ */
+export const RightToLeft: Story = {
+  args: {
+    direction: "rtl",
+    snapshot: {
+      ...AWAITED,
+      positionChange: "started",
+      status: {
+        awaiting_test_part: {
+          identifier: "reading",
+          title: "القراءة",
+          opens_at: "2026-12-19T02:25:00Z",
+        },
+        test_parts_closed_before_start: [
+          { identifier: "math", title: "الرياضيات" },
+        ],
+      },
+    },
+  },
+};

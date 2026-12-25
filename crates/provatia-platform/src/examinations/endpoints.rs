@@ -1,6 +1,7 @@
 //! Examinations: created as drafts, retrieved, and listed, and the refusals
 //! the modules that change, publish, and end one share.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,7 +12,7 @@ use axum::http::StatusCode;
 use provatia_api::member::{self, Enumeration};
 use provatia_api::{InvalidField, Members, Page, PageQuery, RequestError, json_pointer, parameter};
 use provatia_authoring::CohortScore;
-use provatia_kernel_client::{Client, ContentDescription, RescoringProgress};
+use provatia_kernel_client::{Client, ContentDescription};
 use provatia_service::log;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -24,16 +25,17 @@ use super::breaks::{self, UnfitBreaks};
 use super::changes;
 use super::context::{ContextError, ContextValues};
 use super::held;
-use super::linking::{self, LINKING_ITEMS, LinkingItems, SharedItems};
+use super::needs::CandidateNeeds;
 use super::part_schedule::{self, ScheduledPart};
 use super::practice::ReleaseNeeds;
 use super::rank::{self, Rank};
 use super::retention;
+use super::room_hours::{self, RoomHours};
 use super::settings::{
-    FaultMembers, MAX_ATTEMPT_LIMIT, MAX_BREAK_MINUTES, MAX_EXPOSURE_LIMIT_PERCENT,
-    MAX_START_CODE_MINUTES, MAX_WARNING_MINUTES, MIN_ATTEMPT_LIMIT, MIN_EXPOSURE_LIMIT_PERCENT,
-    MIN_START_CODE_MINUTES, MIN_WARNING_MINUTES, set,
+    FaultMembers, MAX_ATTEMPT_LIMIT, MAX_BREAK_MINUTES, MAX_START_CODE_MINUTES,
+    MAX_WARNING_MINUTES, MIN_ATTEMPT_LIMIT, MIN_START_CODE_MINUTES, MIN_WARNING_MINUTES, set,
 };
+use super::shared_items::{self, SharedItems};
 use super::supports::{OfferedSupports, OfferedSupportsError};
 use super::window::{Window, WindowError};
 use super::{
@@ -51,6 +53,7 @@ use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::cohort_scoring::endpoints::{self as cohort_endpoints, CohortScoringView};
 use crate::cohort_scoring::settings as cohort_settings;
+use crate::content::test_assembly::paper_points::{self, PaperPoints};
 use crate::content::test_templates::made_tests;
 use crate::content::{deletion, outlines};
 use crate::database::organization_transaction;
@@ -61,6 +64,7 @@ use crate::records::AuditRecord;
 use crate::records::event_type::EventType;
 use crate::results::rescorings::{ReplacedItem, Rescored, load_rescored};
 use crate::safe_exam_browser;
+use crate::score_reports;
 use crate::staff::assignments;
 use crate::state::ApiState;
 use provatia_api::Tagged;
@@ -81,6 +85,11 @@ pub(crate) struct ExaminationView {
     test: TestId,
     /// The version of the test it offers.
     test_version: i32,
+    /// The later version of the test whose scoring gives its results; absent
+    /// until a rescoring with one has ended.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false, minimum = 1)]
+    scored_test_version: Option<i32>,
     /// From when an access code is accepted.
     #[serde(with = "time::serde::rfc3339")]
     opens_at: OffsetDateTime,
@@ -114,11 +123,6 @@ pub(crate) struct ExaminationView {
     /// Whether the first option a candidate chooses in a question of one
     /// choice is their final answer, which they confirm before it is given.
     answers_final_when_chosen: bool,
-    /// The share of its attempts, in per cent, that may draw an item while
-    /// enough others remain, if it has an exposure limit.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false, minimum = 1, maximum = 99)]
-    exposure_limit_percent: Option<i32>,
     /// The minutes that the breaks of one attempt may take together, for the
     /// candidates whose PNP document grants them, if they are limited.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -135,6 +139,12 @@ pub(crate) struct ExaminationView {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     part_schedule: Vec<ScheduledPart>,
+    /// The rooms with hours of their own, each time in UTC: those the
+    /// assignments of a staff member who is not an administrator cover;
+    /// absent when none has, and in a list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    room_hours: Vec<RoomHours>,
     /// The minutes before the end of a time limit at which a candidate is
     /// warned.
     #[schema(minimum = 1, maximum = 60)]
@@ -225,6 +235,7 @@ impl From<Examination> for ExaminationView {
             title: settings.title.into(),
             test: settings.test,
             test_version: settings.test_version,
+            scored_test_version: examination.scored_test_version,
             opens_at: settings.window.opens_at(),
             closes_at: settings.window.closes_at(),
             ends_at: settings.window.ends_at(),
@@ -235,10 +246,10 @@ impl From<Examination> for ExaminationView {
             device_check: settings.device_check,
             end_waits_for_answers: settings.end_waits_for_answers,
             answers_final_when_chosen: settings.answers_final_when_chosen,
-            exposure_limit_percent: settings.exposure_limit_percent,
             break_minutes: settings.break_minutes,
             start_code_minutes: settings.start_code_minutes,
             part_schedule: settings.part_schedule,
+            room_hours: settings.room_hours,
             time_warning_minutes: settings.time_warning_minutes,
             offered_needs: needs.offered,
             other_offered: others.stated,
@@ -320,10 +331,6 @@ struct CreateExamination {
     /// choice is their final answer; `false` when omitted.
     #[schema(required = false)]
     answers_final_when_chosen: bool,
-    /// The share of its attempts, in per cent from 1 to 99, that may draw
-    /// an item while enough others remain; no limit when omitted.
-    #[schema(nullable = false, minimum = 1, maximum = 99)]
-    exposure_limit_percent: Option<i32>,
     /// The minutes, from 0 to 1,440, that the breaks of one attempt may take
     /// together, for the candidates whose PNP document grants them; no
     /// limit when omitted.
@@ -339,11 +346,10 @@ struct CreateExamination {
     /// schedule when omitted.
     #[schema(required = false, min_items = 1, max_items = 100)]
     part_schedule: Vec<ScheduledPart>,
-    /// The QTI identifiers of the items it shares with other examinations
-    /// on purpose, which no warning of shared items names, at most 1,000,
-    /// each once; none when omitted. Needs `content:read`.
-    #[schema(value_type = Vec<String>, required = false, nullable = false, max_items = 1000)]
-    linking_items: Option<LinkingItems>,
+    /// The hours of the rooms that have their own, each room once and within
+    /// the window; every other room has the window's.
+    #[schema(required = false, max_items = 1000)]
+    room_hours: Vec<RoomHours>,
     /// The minutes before the end of a time limit at which a candidate is
     /// warned, from 1 to 60; 5 when omitted.
     #[schema(required = false, minimum = 1, maximum = 60)]
@@ -367,7 +373,8 @@ struct CreateExamination {
     /// question, only where they read `score_responses_and_solutions`:
     /// `at_close`, when omitted, every candidate from the close, or
     /// `at_completion`, each as their result is released, which needs results
-    /// released `at_completion`, an attempt limit of 1, and no rank.
+    /// released `at_completion`, and by which the first attempt of each entry
+    /// decides its rank and its row of the score board.
     #[schema(required = false, nullable = false)]
     solutions_shown: Option<SolutionsShown>,
     /// Whether its candidates may cancel the result of an attempt, once they
@@ -401,10 +408,11 @@ struct CreateExamination {
     /// not when omitted.
     #[schema(required = false)]
     score_reports: bool,
-    /// Whether its candidates read, with their released results, the comment
-    /// of the mark that settled each response, which needs candidates who read
-    /// something; not when omitted. A marker is told so as they take a
-    /// response, and a comment written before never comes with a result.
+    /// Whether its candidates read, with their released results, the last
+    /// comment of the marks that made the score of each response, which needs
+    /// candidates who read something; not when omitted. A marker is told so as
+    /// they take a response, and a comment written before never comes with a
+    /// result.
     #[schema(required = false)]
     marker_comments_shown: bool,
     /// Whether its attempts are taken in Safe Exam Browser, which needs
@@ -421,8 +429,6 @@ struct CreateExamination {
 /// The examination that a [`CreateExamination`] asks for.
 struct Requested {
     settings: ExaminationSettings,
-    /// Whether it lists linking items, be it none.
-    lists_linking_items: bool,
     /// Whether it states cohort scores, be it none, so that those of the
     /// template of its test do not take their place.
     states_cohort_scores: bool,
@@ -444,11 +450,10 @@ impl Requested {
         let device_check = members.optional("device_check", member::enumerated);
         let end_waits_for_answers = flag(&mut members, "end_waits_for_answers");
         let answers_final_when_chosen = flag(&mut members, "answers_final_when_chosen");
-        let exposure_limit_percent = members.optional("exposure_limit_percent", exposure_limit);
         let break_minutes = members.optional("break_minutes", break_minutes);
         let start_code_minutes = members.optional("start_code_minutes", start_code_minutes);
         let part_schedule = part_schedule::read(&mut members);
-        let linking_items = members.optional(LINKING_ITEMS, linking::read);
+        let room_hours = room_hours::read(&mut members);
         let time_warning_minutes = members.optional("time_warning_minutes", warning_minutes);
         let offered_supports = stated_supports(&mut members);
         let results_released = members.optional("results_released", member::enumerated);
@@ -466,7 +471,6 @@ impl Requested {
                 .map_err(|error| members.fault(misplaced(error), &error.to_string()))
                 .ok()
         });
-        let lists_linking_items = linking_items.is_some();
         let states_cohort_scores = cohort_scores.is_some();
         let stated = title
             .zip(test.zip(test_version))
@@ -481,11 +485,10 @@ impl Requested {
             set(&mut settings.device_check, device_check);
             settings.end_waits_for_answers = end_waits_for_answers;
             settings.answers_final_when_chosen = answers_final_when_chosen;
-            settings.exposure_limit_percent = exposure_limit_percent;
             settings.break_minutes = break_minutes;
             settings.start_code_minutes = start_code_minutes;
             set(&mut settings.part_schedule, part_schedule);
-            set(&mut settings.linking_items, linking_items);
+            set(&mut settings.room_hours, room_hours);
             set(&mut settings.time_warning_minutes, time_warning_minutes);
             settings.offered_supports = offered_supports;
             set(&mut settings.results_released, results_released);
@@ -508,7 +511,6 @@ impl Requested {
             safe_exam_browser::browser_exam_keys(&listed_keys).map_err(RequestError::Invalid)?;
         Ok(Self {
             settings,
-            lists_linking_items,
             states_cohort_scores,
         })
     }
@@ -546,15 +548,6 @@ pub(crate) fn attempt_limit(value: &Value) -> Result<i32, String> {
 /// warned, from 1 to 60.
 pub(crate) fn warning_minutes(value: &Value) -> Result<i32, String> {
     member::integer_within(value, MIN_WARNING_MINUTES..=MAX_WARNING_MINUTES)
-}
-
-/// Reads the share of an examination's attempts that may draw an item, from
-/// 1 to 99 per cent.
-pub(crate) fn exposure_limit(value: &Value) -> Result<i32, String> {
-    member::integer_within(
-        value,
-        MIN_EXPOSURE_LIMIT_PERCENT..=MAX_EXPOSURE_LIMIT_PERCENT,
-    )
 }
 
 /// Reads the minutes that the breaks of one attempt may take together, from
@@ -618,7 +611,7 @@ pub(crate) const fn misplaced(error: WindowError) -> &'static str {
     request_body(content = CreateExamination, content_type = "application/json"),
     responses(
         (status = 201, description = "The examination, a draft", body = ExaminationView, headers(("Location" = String, description = "The path of the examination"))),
-        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores or list linking items, `content:read`: `missing_scope`"),
+        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores, `content:read`: `missing_scope`"),
         (status = 422, description = "A member is missing or invalid, `closes_at` is no later than `opens_at`, `ends_at` is earlier than `closes_at`, the marking settings do not go together, Safe Exam Browser is required in an examination that admits automatically, a context value is one the test does not take, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT`, or the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, or the test is being deleted from the item bank, named as `/test`: `invalid_request`"),
         KernelProblems,
     ),
@@ -633,7 +626,6 @@ pub(crate) async fn create(
     let once = key.of(members.fingerprint("create examination", &[]));
     let Requested {
         settings: mut request,
-        lists_linking_items,
         states_cohort_scores,
     } = Requested::read(members)?;
     let organization = authenticated.organization();
@@ -660,11 +652,9 @@ pub(crate) async fn create(
         // (`specs/platform/access` "Write scopes of results and records").
         authorize(state.pool(), organization, actor, Scope::ResultsRelease).await?;
     }
-    if lists_linking_items || states_scores {
-        // Cohort scores and linking items name what the test holds, which
-        // `content:read` reads (`specs/platform/access` "Cohort scores stated
-        // with the content", `specs/platform/examinations` "Items listed for
-        // linking").
+    if states_scores {
+        // They name what the test holds, which `content:read` reads
+        // (`specs/platform/access` "Cohort scores stated with the content").
         authorize(state.pool(), organization, actor, Scope::ContentRead).await?;
     }
     if states_scores {
@@ -800,6 +790,13 @@ pub(crate) struct ListedExamination {
     id: ExaminationId,
     /// Its title.
     title: String,
+    /// The test it offers.
+    test: TestId,
+    /// The title of the version of the test it offers; absent until the
+    /// tests were listed once with that version.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    test_title: Option<String>,
     /// Its state.
     state: ExaminationState,
     /// From when an access code is accepted.
@@ -820,11 +817,14 @@ pub(crate) struct ListedExamination {
 }
 
 impl ListedExamination {
-    /// `examination` in a list, awaiting `awaited`.
-    fn new(examination: Examination, awaited: Awaited) -> Self {
+    /// `examination` in a list, whose test version has the title
+    /// `test_title`, awaiting `awaited`.
+    fn new(examination: Examination, test_title: Option<String>, awaited: Awaited) -> Self {
         Self {
             id: examination.id,
             title: examination.settings.title.into(),
+            test: examination.settings.test,
+            test_title,
             state: examination.state,
             opens_at: examination.settings.window.opens_at(),
             closes_at: examination.settings.window.closes_at(),
@@ -883,14 +883,17 @@ pub(crate) async fn list(
     let page = page.page(rows, |examination| examination.id.uuid().as_u128());
     let listed: Vec<_> = page.data.iter().map(|examination| examination.id).collect();
     let awaited = awaited::count(&mut transaction, &held, &listed).await?;
+    let versions: Vec<_> = page.data.iter().map(tested).collect();
+    let titles = outlines::list_titles(&mut transaction, &versions).await?;
     transaction.commit().await?;
     Ok(Json(Page {
         data: page
             .data
             .into_iter()
-            .map(|examination| {
+            .zip(versions)
+            .map(|(examination, version)| {
                 let awaited = awaited(examination.id);
-                ListedExamination::new(examination, awaited)
+                ListedExamination::new(examination, titles.get(&version).cloned(), awaited)
             })
             .collect(),
         next_cursor: page.next_cursor,
@@ -990,11 +993,6 @@ pub(crate) struct RescoredExamination {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     test_title: Option<String>,
-    /// Whether that version declares context variables, as an outline of a
-    /// test says it; absent as its title is.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    declares_context_variables: Option<bool>,
     /// The item versions its rescorings put in the place of those its test
     /// presents, the latest of each item.
     replacements: Vec<ReplacedItem>,
@@ -1020,31 +1018,35 @@ impl RescoredExamination {
         };
         let client = client.as_ref();
         let described = test_description(state, client, organization, &examination).await;
-        Self::described(client, examination, described.as_deref()).await
+        let described = described.as_deref();
+        Self::described(state, client, organization, examination, described).await
     }
 
     /// `examination` as [`Self::load`] gives it, with the title of
     /// `described`, the description of its test version, its rescorings
     /// read with `client`.
     async fn described(
+        state: &ApiState,
         client: Option<&Client>,
+        organization: OrganizationId,
         examination: Examination,
         described: Option<&ContentDescription>,
     ) -> Result<Self, ApiError> {
+        let ended = examination.rescorings_ended;
         let rescored = match (&examination.delivery, client) {
-            (Some(delivery), Some(client)) if examination.rescored => {
-                load_rescored(client, delivery)
+            (Some(delivery), Some(client)) if ended.is_some() => {
+                load_rescored(client, &state.descriptions, organization, delivery)
                     .await
                     .map_err(|error| kernel::failure(&error))?
             }
             _ => Rescored::default(),
         };
+        let rescoring = Progress::of(&rescored, ended);
         Ok(Self {
             test_title: described.map(|described| described.title.clone()),
-            declares_context_variables: described.map(outlines::declares_context_variables),
             examination: examination.into(),
             replacements: rescored.replacements,
-            rescoring: rescored.progress.map(Progress::from),
+            rescoring,
         })
     }
 }
@@ -1058,10 +1060,22 @@ pub(crate) struct ExaminationInFull {
     /// The entries it has, without those withdrawn.
     #[schema(minimum = 0)]
     entries: i64,
+    /// Those of them whose candidates never entered their access code, and
+    /// are absent once it is closed: in an examination with rooms, those in
+    /// the rooms that `rooms` names, for a staff member who is not an
+    /// administrator.
+    #[schema(minimum = 0)]
+    entries_absent: i64,
     /// The rooms of its entries, in order of their names: in an examination
     /// with rooms, those the assignments of a staff member who is not an
     /// administrator cover.
-    rooms: Vec<String>,
+    rooms: Vec<entries::RoomOfEntries>,
+    /// The longest an attempt runs without additional time, in seconds;
+    /// absent where nothing limits it, and when the kernel does not describe
+    /// the test within 1 second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false, minimum = 0)]
+    maximum_seconds: Option<u64>,
     /// When its first result was released, after which what its candidates
     /// read, its cohort scores, and its rank do not change; absent before.
     #[serde(
@@ -1078,6 +1092,12 @@ pub(crate) struct ExaminationInFull {
     )]
     #[schema(required = false, nullable = false)]
     deletes_at: Option<OffsetDateTime>,
+    /// The score reports its results are issued as, which its deletion
+    /// erases, for a request with `records:delete`, once it is closed;
+    /// absent where its results are not issued as score reports.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    score_reports_issued: Option<i64>,
     /// What it awaits.
     #[serde(flatten)]
     awaited: Awaited,
@@ -1086,15 +1106,10 @@ pub(crate) struct ExaminationInFull {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     cohort_scoring: Option<CohortScoringView>,
-    /// The QTI identifiers of the items it shares with other examinations
-    /// on purpose, for a request with `content:read`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(value_type = Option<Vec<String>>, required = false, nullable = false)]
-    linking_items: Option<LinkingItems>,
     /// Each other examination, published or closed, that can present items
-    /// of its test version that it does not list for linking, whatever its
-    /// test, in order of identifier; absent when the kernel does not
-    /// describe its test version within 1 second.
+    /// of its test version, whatever its test, in order of identifier;
+    /// absent when the kernel does not describe its test version within 1
+    /// second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     shared_items: Option<Vec<SharedItems>>,
@@ -1104,6 +1119,17 @@ pub(crate) struct ExaminationInFull {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     unfit_breaks: Option<UnfitBreaks>,
+    /// Of a draft, what the papers of its candidates are worth, where its test
+    /// is scored in points and gives them items worth different points.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    paper_points: Option<PaperPoints>,
+    /// What its test needs of each candidate beside their answers, without
+    /// the scores that its cohort scores set; absent when the kernel does not
+    /// describe its test version within 1 second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    candidate_needs: Option<CandidateNeeds>,
 }
 
 /// Whether a read of `examination`, of `organization`, asks the kernel:
@@ -1114,7 +1140,7 @@ fn asks_kernel(state: &ApiState, organization: OrganizationId, examination: &Exa
     let kept = state
         .descriptions
         .kept_of_test(organization, (&test, version));
-    kept.is_none() || (examination.rescored && examination.delivery.is_some())
+    kept.is_none() || (examination.rescorings_ended.is_some() && examination.delivery.is_some())
 }
 
 /// The description of the version of the test `examination`, of
@@ -1152,8 +1178,10 @@ async fn test_description(
     }
 }
 
-/// The progress of a rescoring, in completed attempts.
-#[derive(Debug, Serialize, ToSchema)]
+/// The progress of a rescoring, in completed attempts: 0 of each once the
+/// last is evaluated, until its ranks are computed and every reading gives
+/// what it changed.
+#[derive(Debug, Default, Serialize, ToSchema)]
 #[schema(as = RescoringProgress)]
 #[expect(
     clippy::struct_field_names,
@@ -1169,13 +1197,20 @@ struct Progress {
     attempts_remaining: u64,
 }
 
-impl From<RescoringProgress> for Progress {
-    fn from(progress: RescoringProgress) -> Self {
-        Self {
-            attempts_rescored: progress.attempts_rescored,
-            attempts_skipped: progress.attempts_skipped,
-            attempts_remaining: progress.attempts_remaining,
+impl Progress {
+    /// That of an examination whose rescorings the kernel holds as
+    /// `rescored`, of which the assessment platform has taken in the first
+    /// `ended`; `None` when it has taken in every one.
+    fn of(rescored: &Rescored, ended: Option<i32>) -> Option<Self> {
+        if let Some(progress) = &rescored.progress {
+            return Some(Self {
+                attempts_rescored: progress.attempts_rescored,
+                attempts_skipped: progress.attempts_skipped,
+                attempts_remaining: progress.attempts_remaining,
+            });
         }
+        let ended = usize::try_from(ended.unwrap_or(0)).unwrap_or(0);
+        (rescored.accepted > ended).then(Self::default)
     }
 }
 
@@ -1188,9 +1223,9 @@ impl From<RescoringProgress> for Progress {
     description = "The examination, with the number of its entries, the rooms they are in, when its first result \
                    was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the \
                    progress of a rescoring while one runs, the last two as the kernel holds them, and the other \
-                   examinations that can present items of its test version that it does not list for linking; of a \
-                   draft, also how many of its entries may not finish before its end with the breaks their \
-                   candidates are granted.",
+                   examinations that can present items of its test version; of a draft, also how many of its \
+                   entries may not finish before its end with the breaks their candidates are granted, and what \
+                   their papers are worth where that differs.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The examination", body = ExaminationInFull, headers(
@@ -1209,19 +1244,36 @@ pub(crate) async fn get(
     let actor = authenticated.actor();
     let (mut transaction, held) =
         authorized(state.pool(), organization, actor, Scope::ExaminationsRead).await?;
-    let found = found(&mut transaction, examination).await?;
-    let entries = entries::count(&mut transaction, examination).await?;
+    let mut found = found(&mut transaction, examination).await?;
+    let tag = changes::entity_tag(&found);
+    let covered = assignments::coverage(&mut transaction, actor, examination).await?;
+    let (entries, entries_absent) =
+        entries::count(&mut transaction, examination, covered.rooms()).await?;
     let first_released_at = entries::load_first_release(&mut transaction, examination).await?;
     let deletes_at = if found.state == ExaminationState::Closed {
         retention::load_passing(&mut transaction, examination).await?
     } else {
         None
     };
-    let covered = assignments::coverage(&mut transaction, actor, examination).await?;
+    let erases_reports = found.state == ExaminationState::Closed
+        && found.settings.score_reports
+        && held.contains(&Scope::RecordsDelete);
+    let score_reports_issued = if erases_reports {
+        Some(score_reports::count_issued(&mut transaction, examination).await?)
+    } else {
+        None
+    };
     let rooms = entries::list_rooms(&mut transaction, examination, covered.rooms()).await?;
+    (found.settings.room_hours).retain(|hours| covered.covers(Some(&hours.room)));
     let awaited = awaited::count(&mut transaction, &held, &[examination]).await?;
     let cohort_scoring = if held.contains(&Scope::ResultsRead) {
         cohort_endpoints::view(&mut transaction, &found).await?
+    } else {
+        None
+    };
+    let paper_points = if found.state == ExaminationState::Draft {
+        let (test, version) = (found.settings.test, found.settings.test_version);
+        paper_points::load(&mut transaction, test, version).await?
     } else {
         None
     };
@@ -1234,43 +1286,48 @@ pub(crate) async fn get(
     let client = client.as_ref();
     let described = test_description(&state, client, organization, &found).await;
     let reads_content = held.contains(&Scope::ContentRead);
-    let (shared_items, unfit_breaks) = match &described {
+    let (shared_items, unfit_breaks, candidate_needs) = match &described {
         Some(described) => {
             let mut transaction = organization_transaction(state.pool(), organization).await?;
-            let shared = linking::list(
-                &mut transaction,
-                examination,
-                described,
-                &found.settings.linking_items,
-                reads_content,
-            )
-            .await?;
+            let shared =
+                shared_items::list(&mut transaction, &found, described, reads_content).await?;
             let unfit = if found.state == ExaminationState::Draft {
                 Some(breaks::count_unfit(&mut transaction, &found, described).await?)
             } else {
                 None
             };
+            let needs = CandidateNeeds::in_examination(&mut transaction, &found, described).await?;
             transaction.commit().await?;
-            (Some(shared), unfit)
+            (Some(shared), unfit, Some(needs))
         }
-        None => (None, None),
+        None => (None, None, None),
     };
-    let linking_items = reads_content.then(|| found.settings.linking_items.clone());
-    let tag = changes::entity_tag(&found);
     Ok(Tagged::new(
         tag,
         ExaminationInFull {
-            examination: RescoredExamination::described(client, found, described.as_deref())
-                .await?,
+            examination: RescoredExamination::described(
+                &state,
+                client,
+                organization,
+                found,
+                described.as_deref(),
+            )
+            .await?,
             entries,
+            entries_absent,
             rooms,
+            maximum_seconds: (described.as_deref())
+                .and_then(|described| breaks::maximum_time(described, &BTreeMap::new(), None))
+                .map(|time| time.as_secs()),
             first_released_at,
             deletes_at,
+            score_reports_issued,
             awaited: awaited(examination),
             cohort_scoring,
-            linking_items,
             shared_items,
             unfit_breaks,
+            paper_points,
+            candidate_needs,
         },
     ))
 }

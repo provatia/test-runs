@@ -1,9 +1,12 @@
-import { BUTTON } from "@provatia/tokens/parts/button";
-import { html, nothing } from "lit";
+import { ignoreSecondPress } from "@provatia/tokens/presses";
+import { css, html, nothing } from "lit";
 
 import { SubmitItemEvent } from "../events.js";
 import {
   INLINE_INTERACTION_STYLES,
+  placeMessages,
+} from "./inline-interaction.js";
+import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
@@ -19,7 +22,12 @@ class ProvatiaEndAttemptInteraction extends InteractionElement {
   static override styles = [
     INTERACTION_STYLES,
     INLINE_INTERACTION_STYLES,
-    BUTTON,
+    css`
+      /* The words are the author's, and may be wider than the screen. */
+      button {
+        overflow-wrap: anywhere;
+      }
+    `,
   ];
 
   /**
@@ -31,6 +39,12 @@ class ProvatiaEndAttemptInteraction extends InteractionElement {
       return;
     }
     this.dispatchEvent(new SubmitItemEvent(this.responseIdentifier));
+    // It would submit the item once more.
+    ignoreSecondPress();
+  }
+
+  protected override updated(): void {
+    placeMessages(this);
   }
 
   protected override render() {

@@ -120,6 +120,8 @@ export async function showStory(
     undefined,
     { timeout: MAX_WAIT_MILLISECONDS },
   );
+  // What the candidate did has failed, or the kernel has ended the attempt.
+  await page.locator('[aria-busy="true"]').waitFor({ state: "detached" });
   // A story that acts once its components have updated, as by pressing a
   // control, starts a further update; the story is shown once no component,
   // through the shadow roots, has one pending.

@@ -60,13 +60,13 @@ fn one(chosen: &str) -> VariableValue {
 }
 
 /// The text `typed`.
-fn text(typed: &str) -> VariableValue {
+pub(crate) fn text(typed: &str) -> VariableValue {
     VariableValue::Single(Single::String(typed.to_owned()))
 }
 
 /// Checks that `question` scores each response as given, also once it has
 /// an explanation, with which its document says it in another way.
-fn assert_scores(question: &Question, expected: &[(VariableValue, f64)]) {
+pub(crate) fn assert_scores(question: &Question, expected: &[(VariableValue, f64)]) {
     let expected: Vec<_> = expected
         .iter()
         .map(|(value, score)| (vec![("RESPONSE", value.clone())], *score))
@@ -214,6 +214,7 @@ fn statements_are_scored_together_or_each() {
     assert_scores(&answers(PointsFor::Each), &scored(0.3, 0.2));
 }
 
+/// platform/questions#Number as Indonesian writes it
 /// platform/questions#Typed text
 #[test]
 fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
@@ -255,6 +256,19 @@ fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
     assert_scores(
         &typed(numbers(&["0.5"]), "0"),
         &[(text(",5"), 2.0), (text("0.5"), 2.0), (text("5"), 0.0)],
+    );
+    assert_scores(
+        &typed(numbers(&["1384.74", "-20500.125"]), "0"),
+        &[
+            (text("1.384,74"), 2.0),
+            (text("1,384.74"), 2.0),
+            (text("1 384,740"), 2.0),
+            (text("1384.740"), 2.0),
+            (text("-20.500,125"), 2.0),
+            (text("1.384.740"), 0.0),
+            (text("1,384,740"), 0.0),
+            (text("13.84,74"), 0.0),
+        ],
     );
     let whole = |number| VariableValue::Single(Single::Integer(number));
     let accepted = typed(numbers(&["42"]), "0");

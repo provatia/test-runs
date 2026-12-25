@@ -4,10 +4,12 @@
     identifier="constraint-validation-hidden-choices-item" title="Metals and inventors" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="METALS" cardinality="multiple" base-type="identifier"/>
   <qti-response-declaration identifier="PAIRS" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="GAPS" cardinality="multiple" base-type="directedPair"/>
   <qti-template-declaration identifier="HIDDEN" cardinality="multiple" base-type="identifier">
     <qti-default-value>
       <qti-value>Zinc</qti-value>
       <qti-value>Edison</qti-value>
+      <qti-value>Moon</qti-value>
     </qti-default-value>
   </qti-template-declaration>
   <qti-item-body>
@@ -22,7 +24,12 @@
       <qti-simple-associable-choice identifier="Bell" match-max="1">Alexander Graham Bell</qti-simple-associable-choice>
       <qti-simple-associable-choice identifier="Telephone" match-max="1">Telephone</qti-simple-associable-choice>
       <qti-simple-associable-choice identifier="Edison" match-max="1" template-identifier="HIDDEN" show-hide="hide">Thomas Edison</qti-simple-associable-choice>
-      <qti-simple-associable-choice identifier="Phonograph" match-max="1">Phonograph</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Phonograph" match-max="1" match-min="1">Phonograph</qti-simple-associable-choice>
     </qti-associate-interaction>
+    <qti-gap-match-interaction response-identifier="GAPS" max-associations="2">
+      <qti-gap-text identifier="Earth" match-max="1">Earth</qti-gap-text>
+      <qti-gap-text identifier="Moon" match-max="1" template-identifier="HIDDEN" show-hide="hide">the Moon</qti-gap-text>
+      <p>Tides rise on <qti-gap identifier="First" required="true"/> by the pull of <qti-gap identifier="Second" required="true"/>.</p>
+    </qti-gap-match-interaction>
   </qti-item-body>
 </qti-assessment-item>

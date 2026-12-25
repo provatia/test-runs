@@ -13,9 +13,6 @@
       <qti-card support="keyboard-directions">
         <qti-html-content>Press Tab to reach the field.</qti-html-content>
       </qti-card>
-      <qti-card support="linguistic-guidance">
-        <qti-html-content>A moon goes around a planet.</qti-html-content>
-      </qti-card>
       <qti-card support="tactile">
         <qti-html-content>Mars has two small moons, drawn as dots.</qti-html-content>
       </qti-card>

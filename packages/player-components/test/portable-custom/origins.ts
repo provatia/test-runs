@@ -13,10 +13,10 @@ export const UNRELATED_ORIGIN = "https://cdn.example";
 /**
  * The asset prefix of the delivery the kernel's stand-in serves the assets
  * of: `/v1/assets/<grant>/`, the grant naming its tenant, its delivery, its
- * validity window, and its signature.
+ * hour, and its signature.
  */
 const GRANT_PATH =
-  "/v1/assets/ten_01m92pkxq2ebc9va3d6mefk9v4.dlv_01m92q79rwft48nwwxbdjt2j29.29634612.4f9d1c0b7a6e3d2f8b5c4a1e0d9f8c7b6a5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c/";
+  "/v1/assets/ten_01m92pkxq2ebc9va3d6mefk9v4.dlv_01m92q79rwft48nwwxbdjt2j29.493910.4f9d1c0b7a6e3d2f8b5c4a1e0d9f8c7b6a5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c/";
 
 /**
  * The path of the root of the assets of the package `content/portable/`,

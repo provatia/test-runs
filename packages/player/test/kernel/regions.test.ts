@@ -2,7 +2,7 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
 import { SubmitItemEvent } from "@provatia/player-components";
@@ -10,7 +10,13 @@ import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 
 import "../../src/index.ts";
-import { askForCheck, interceptRequests, openPlayer } from "./placed-player.ts";
+import {
+  askForCheck,
+  chooseDisplay,
+  interceptRequests,
+  isForItem,
+  openPlayer,
+} from "./placed-player.ts";
 
 /** The regions of the complete player, each a named slot and a part. */
 const REGIONS = [
@@ -33,23 +39,24 @@ const MODAL_FEEDBACK =
   '<qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="units" title="Units"><qti-content-body><p>Mars is the red planet.</p></qti-content-body></qti-modal-feedback>';
 
 /**
- * Has the kernel's item view, until the test finishes, present its item
- * with {@link MODAL_FEEDBACK}.
+ * Has the kernel's item view, until the test finishes, present its item with
+ * `feedback`, and hold what `change` does.
  */
-function addModalFeedback(): void {
-  interceptRequests(
-    ({ method, url }) => method === "GET" && url.endsWith("/item"),
-    async (send) => {
-      const view = (await (await send()).json()) as { markup: string };
-      return jsonResponse({
-        ...view,
-        markup: view.markup.replace(
-          "</qti-assessment-item>",
-          `${MODAL_FEEDBACK}</qti-assessment-item>`,
-        ),
-      });
-    },
-  );
+function addModalFeedback(
+  feedback = MODAL_FEEDBACK,
+  change: object = {},
+): void {
+  interceptRequests(isForItem, async (send) => {
+    const view = (await (await send()).json()) as { markup: string };
+    return jsonResponse({
+      ...view,
+      ...change,
+      markup: view.markup.replace(
+        "</qti-assessment-item>",
+        `${feedback}</qti-assessment-item>`,
+      ),
+    });
+  });
 }
 
 /**
@@ -164,24 +171,16 @@ test("the feedback that the kernel gives again after another submission opens ag
  * player/accessibility#Colours around the question
  */
 test("the modal feedback of the dialogs region presents the item's catalog cards and the presentation the supports ask for", async () => {
-  interceptRequests(
-    ({ method, url }) => method === "GET" && url.endsWith("/item"),
-    async (send) => {
-      const view = (await (await send()).json()) as { markup: string };
-      return jsonResponse({
-        ...view,
-        markup: view.markup.replace(
-          "</qti-assessment-item>",
-          '<qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="units"><qti-content-body><p><span data-catalog-idref="red">Mars</span> is the red planet.</p></qti-content-body></qti-modal-feedback></qti-assessment-item>',
-        ),
-        catalog_cards: [
-          {
-            document: { kind: "item" },
-            catalog: "red",
-            card: '<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="linguistic-guidance"><qti-html-content>Red is the colour of rust.</qti-html-content></qti-card>',
-          },
-        ],
-      });
+  addModalFeedback(
+    '<qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="units"><qti-content-body><p><span data-catalog-idref="red">Mars</span> is the red planet.</p></qti-content-body></qti-modal-feedback>',
+    {
+      catalog_cards: [
+        {
+          document: { kind: "item" },
+          catalog: "red",
+          card: '<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="linguistic-guidance"><qti-html-content>Red is the colour of rust.</qti-html-content></qti-card>',
+        },
+      ],
     },
   );
   const element = await openPlayer(PLANETS, {
@@ -233,18 +232,26 @@ test("the page before the end offers only the tools that act there, and the ques
         "provatia-toolbar > :not(slot)",
       ) ?? []),
     ].map((tool) =>
-      (tool.shadowRoot ?? tool).textContent.replace(/\s+/g, " ").trim(),
+      (tool.shadowRoot?.querySelector("button") ?? tool).textContent.trim(),
     );
+  /** The names of what "Display" offers to choose. */
+  const offered = async () => {
+    await chooseDisplay(element);
+    const display = await whenShown(element, "provatia-display");
+    const names = [
+      ...(display.shadowRoot?.querySelectorAll("legend") ?? []),
+    ].map(({ textContent }) => textContent);
+    (await whenShown(display, '[part="close"]')).click();
+    return names;
+  };
   await whenShown(element, "[data-choice-identifier]");
-  await expect
-    .poll(tools)
-    .toEqual(["Highlight", "Text appearance", "Line reader"]);
+  await expect.poll(tools).toEqual(["Highlight", "Display", "Line reader"]);
+  expect(await offered()).toEqual(["Size", "Colours"]);
   await askForCheck(element);
-  await expect.poll(tools).toEqual(["Text appearance"]);
+  await expect.poll(tools).toEqual(["Display"]);
+  expect(await offered()).toEqual(["Colours"]);
   (await whenShown(element, '[part="back"]')).click();
-  await expect
-    .poll(tools)
-    .toEqual(["Highlight", "Text appearance", "Line reader"]);
+  await expect.poll(tools).toEqual(["Highlight", "Display", "Line reader"]);
 });
 
 /** player/shell#Wide and narrow screen */
@@ -269,3 +276,34 @@ test("the tools come before what is saved and the time where all have room on a 
   expect(box("saves").bottom).toBeLessThanOrEqual(box("toolbar").top);
   expect(states.isConnected).toBe(true);
 });
+
+/** player/shell#Tools that scroll past the save state */
+test.for([320, 1280])(
+  "on a screen %i pixels wide, nothing that scrolls with the question covers what is saved and the time",
+  async (width) => {
+    await page.viewport(width, 640);
+    onTestFinished(() => page.viewport(1280, 720));
+    const element = await openPlayer(PLANETS, {
+      pnpDocument: pnpDocument(activated("calculator-on-screen")),
+    });
+    const calculator = document.createElement("div");
+    calculator.slot = "tool-calculator";
+    calculator.style.height = "100px";
+    element.append(calculator);
+    element.style.minHeight = "1500px";
+    await expect.poll(() => calculator.checkVisibility()).toBe(true);
+    const states = await whenShown(element, ".states");
+    const passed = calculator.getBoundingClientRect().bottom;
+    expect(passed).toBeGreaterThan(states.getBoundingClientRect().bottom);
+    onTestFinished(() => window.scrollTo(0, 0));
+    for (let top = 0; top <= passed; top += 10) {
+      window.scrollTo(0, top);
+      const box = states.getBoundingClientRect();
+      const seen = element.shadowRoot?.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      expect(states.contains(seen ?? null), `scrolled by ${top}`).toBe(true);
+    }
+  },
+);

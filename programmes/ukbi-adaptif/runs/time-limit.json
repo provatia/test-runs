@@ -36,14 +36,9 @@
       "input": {
         "type": "respond",
         "responses": {
-          "PART": {
-            "base": {
-              "identifier": "A"
-            }
-          },
           "RESPONSE": {
             "base": {
-              "identifier": "B"
+              "identifier": "A"
             }
           }
         }

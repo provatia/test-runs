@@ -1,8 +1,6 @@
 /**
- * The media interaction where the browser refuses to start media that no
- * person started, as it does for a page the candidate has not pressed in:
- * each test in a file of its own, as a press in a page lets it start media
- * from then on, and Vitest gives each file a page.
+ * The media interaction without a control that pauses, in a page nobody has
+ * pressed in: a file of its own, for the reason `play-control.test.ts` gives.
  */
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -17,8 +15,7 @@ test("autostart without a control that pauses offers one that starts the media, 
   const { component, media, played } = await placeAutostart(
     'data-qti-media-player-controls="none"',
   );
-  const start =
-    component.shadowRoot?.querySelector<HTMLElement>("[data-start]");
+  const start = component.shadowRoot?.querySelector<HTMLElement>("[data-play]");
   if (!start) {
     throw new Error("the interaction offers no control that starts it");
   }

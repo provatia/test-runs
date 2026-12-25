@@ -1,8 +1,14 @@
 //! What a question and a passage may not state, each refused at its member.
 
+use proptest::strategy::{Strategy, ValueTree};
+use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
 
+use crate::any::any_question;
 use crate::support::{stated_passage, stated_question};
+
+/// The whole questions of which each member is broken in turn.
+const WHOLE: usize = 24;
 
 /// A question as JSON states it, with the members of `changes` in place of its
 /// own, and without those that `changes` holds as `null`.
@@ -35,10 +41,55 @@ pub(crate) async fn assert_refused(cases: &[(Value, &[&str])]) {
     }
 }
 
+/// The pointer to each value within `value`, which `at` names.
+fn pointers(value: &Value, at: &str) -> Vec<String> {
+    let within = |name: &str, value| {
+        let at = format!("{at}/{name}");
+        [vec![at.clone()], pointers(value, &at)].concat()
+    };
+    match value {
+        Value::Object(members) => members
+            .iter()
+            .flat_map(|(name, value)| within(name, value))
+            .collect(),
+        Value::Array(entries) => (0..)
+            .zip(entries)
+            .flat_map(|(index, value)| within(&i32::to_string(&index), value))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// A number below 0 with a decimal is no value of any member.
+#[tokio::test]
+async fn a_fault_of_a_member_is_told_at_no_other() {
+    let mut runner = TestRunner::default();
+    let mut whole = 0;
+    while whole < WHOLE {
+        let question = any_question().new_tree(&mut runner).expect("a value");
+        let mut question = question.current();
+        question.common.passage = None;
+        let body = serde_json::to_value(&question).expect("JSON");
+        if stated_question(&body).await.is_err() {
+            continue;
+        }
+        whole += 1;
+        for pointer in pointers(&body, "") {
+            let mut broken = body.clone();
+            *broken.pointer_mut(&pointer).expect("a member") = json!(-0.5);
+            let refused = stated_question(&broken).await.expect_err("a refusal");
+            let elsewhere = refused.iter().find(|fault| {
+                !fault.field.starts_with(&pointer) && !pointer.starts_with(&fault.field)
+            });
+            assert_eq!(elsewhere, None, "{pointer} of {body}");
+        }
+    }
+}
+
 /// `count` options, `O0` the first.
 pub(crate) fn options(count: usize) -> Vec<Value> {
     (0..count)
-        .map(|number| json!({ "id": format!("O{number}"), "text": "Mars" }))
+        .map(|number| json!({ "id": format!("O{number}"), "text": format!("Planet {number}") }))
         .collect()
 }
 
@@ -285,15 +336,21 @@ async fn answers_typed_written_or_spoken_out_of_their_bounds_are_refused_naming_
                 "essay",
                 &json!({ "guide": "<audio src=\"a.mp3\"/>", "explanation": "<audio src=\"a.mp3\"/>" }),
             ),
-            &["/explanation", "/guide"],
+            &["/guide", "/explanation"],
         ),
     ];
     assert_refused(&cases).await;
 }
 
 #[tokio::test]
-async fn a_sound_that_nothing_stands_for_is_refused_naming_it() {
-    let cases: [(Value, &[&str]); 5] = [
+async fn a_sound_or_a_video_that_nothing_stands_for_is_refused_naming_it() {
+    let part = |id: &str| {
+        json!({
+            "id": id, "kind": "typed", "text": "<p>What?</p><audio src=\"a.mp3\"/>",
+            "answer": "text", "accepted": ["Mars"],
+        })
+    };
+    let cases: [(Value, &[&str]); 8] = [
         (
             request(&json!({ "text": "<p>Listen.</p><audio src=\"a.mp3\"/>" })),
             &["/sounds"],
@@ -330,7 +387,40 @@ async fn a_sound_that_nothing_stands_for_is_refused_naming_it() {
             ),
             &["/text"],
         ),
+        (
+            of_kind(
+                "parts",
+                &json!({
+                    "parts": [part("p1"), part("p2")],
+                    "sounds": [{ "file": "a.mp3", "tests_listening": true }],
+                }),
+            ),
+            &["/parts/1/text"],
+        ),
+        (
+            request(&json!({
+                "text": "<p>Look.</p><video src=\"a.mp4\"/>",
+                "explanation": "<video src=\"a.mp4\"/>",
+                "videos": [{ "file": "a.mp4", "says_nothing": true }],
+            })),
+            &["/explanation"],
+        ),
+        (
+            request(&json!({ "explanation": "<video/>" })),
+            &["/explanation"],
+        ),
     ];
+    assert_refused(&cases).await;
+}
+
+#[tokio::test]
+async fn what_could_not_be_read_again_is_refused() {
+    let refused: &[&str] = &["/text"];
+    let cases = [
+        json!({ "title": "Mars\u{fffe}" }),
+        json!({ "text": "<p id=\"a\">Which?</p>", "explanation": "<p id=\"a\">Mars.</p>" }),
+    ]
+    .map(|changes| (request(&changes), refused));
     assert_refused(&cases).await;
 }
 
@@ -344,8 +434,9 @@ async fn a_passage_out_of_its_bounds_is_refused_naming_each_member() {
         }
         passage
     };
-    let cases: [(Value, &[&str]); 4] = [
+    let cases: [(Value, &[&str]); 5] = [
         (json!({}), &["/title", "/language", "/text"]),
+        (with(json!({ "title": "Mars\u{fffe}" })), &["/text"]),
         (with(json!({ "title": "a".repeat(201) })), &["/title"]),
         (
             with(json!({ "text": "<p>Mars</p><script>alert(1)</script>" })),

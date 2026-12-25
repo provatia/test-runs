@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::proxy::{Proxy, server_of};
+use crate::proxy::Proxy;
 
 /// A TCP proxy that forwards both ways and, once told to, loses the
 /// connection of a transaction at one of the writes the transaction makes.
@@ -42,11 +42,11 @@ impl CuttingProxy {
     ///
     /// Panics when `url` names no host, or no local port is free.
     pub async fn before(url: &str, opening: &'static str) -> (Self, String) {
-        let target = server_of(url);
         let cut = Arc::new(Mutex::new(None));
         let made = Arc::clone(&cut);
-        let proxy = Proxy::start(move |listener| accept(listener, target, opening, made)).await;
-        let through = format!("{}?statement-cache-capacity=0", proxy.through(url));
+        let accept = move |listener, target| accept(listener, target, opening, made);
+        let (proxy, through) = Proxy::before(url, accept).await;
+        let through = format!("{through}?statement-cache-capacity=0");
         (Self { _proxy: proxy, cut }, through)
     }
 

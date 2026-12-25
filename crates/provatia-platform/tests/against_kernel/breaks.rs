@@ -105,6 +105,18 @@ async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks(
         json!({ "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" })
     );
 
+    // The hours of their room may end before those of the examination.
+    sqlx::query("UPDATE entries SET room = 'Lab 2'")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the room");
+    let hours = json!([
+        { "room": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T08:45:00Z" },
+    ]);
+    change(&instance, &session, &path, &json!({ "room_hours": hours })).await;
+    assert_eq!(unfit().await, json!({ "entries": 0 }));
+    change(&instance, &session, &path, &json!({ "room_hours": [] })).await;
+
     // A candidate with more time finishes last, and one whose document
     // refuses breaks takes none.
     let longer =

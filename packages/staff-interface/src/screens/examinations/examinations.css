@@ -34,6 +34,21 @@
   margin: 0;
 }
 
+/* The new code of one candidate, read out to them or typed by them. */
+.staff-new-code {
+  font-size: var(--provatia-semantic-font-size-heading);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+  margin: 0;
+}
+
+/* Beside a code, a name keeps the room of its words on a phone, where the
+   button goes to a line of its own. */
+.staff-new-codes
+  .provatia-row-body:has(.provatia-row-value):has(.provatia-row-actions)
+  > .provatia-row-text {
+  flex-basis: calc(var(--provatia-semantic-size-column) / 2);
+}
+
 /* What is done for one candidate, in line with the head of the screen. */
 .staff-services {
   display: contents;
@@ -53,6 +68,13 @@
 
 .staff-find > [role="search"] {
   flex: 1 1 var(--provatia-semantic-size-column);
+}
+
+/* What the values at the ends of the rows under it are. */
+.staff-value-head {
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+  text-align: end;
 }
 
 /* Those who need the invigilator, each group with its name and its button. */
@@ -128,21 +150,14 @@
   font-size: var(--provatia-semantic-font-size-small);
 }
 
-/* The questions of a result, each with its score beside its name. */
-.staff-questions {
-  gap: var(--provatia-semantic-space-gap-section);
-}
-
-.staff-question {
+/* A question nobody opened, in line with those that open. */
+.staff-never-opened {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
   justify-content: space-between;
-  gap: var(--provatia-semantic-space-gap-small);
-}
-
-.staff-question > p {
-  font-weight: var(--provatia-semantic-font-weight-strong);
+  column-gap: var(--provatia-semantic-space-gap-medium);
+  padding-block: var(--provatia-semantic-space-gap-small);
+  color: var(--provatia-semantic-color-text-muted);
 }
 
 /* A response and its mark: side by side, or the mark under the thumb. */
@@ -259,6 +274,15 @@
 }
 
 @media print {
+  /* A report is filed on paper, where nothing is pressed. */
+  .staff-main .provatia-button {
+    display: none;
+  }
+
+  .provatia-table :is(th, td) {
+    padding-block: calc(var(--provatia-semantic-space-gap-small) / 2);
+  }
+
   .staff-shell:has(.staff-slips)
     .staff-main
     > :not(.staff-slips, .staff-slips-note) {

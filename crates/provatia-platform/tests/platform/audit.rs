@@ -187,9 +187,13 @@ async fn a_failed_and_a_successful_sign_in_are_recorded_naming_the_staff_member(
 
     assert_eq!(failed.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(unknown.status(), StatusCode::UNAUTHORIZED);
-    let named = vec![("staff_member".to_owned(), ani)];
-    assert_eq!(records_of(&instance, "staff.sign_in_failed").await, named);
-    assert_eq!(records_of(&instance, "staff.sign_in").await, named);
+    let named = ("staff_member".to_owned(), ani);
+    // The enrolment signed them in first.
+    assert_eq!(
+        records_of(&instance, "staff.sign_in").await,
+        [named.clone(), named.clone()]
+    );
+    assert_eq!(records_of(&instance, "staff.sign_in_failed").await, [named]);
 }
 
 /// platform/audit#Sign-ins during a refusal

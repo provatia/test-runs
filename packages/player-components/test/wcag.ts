@@ -29,6 +29,14 @@ export const ACCEPTED_INCOMPLETE: readonly AcceptedIncomplete[] = [
   },
   {
     rule: "color-contrast",
+    messageKey: "bgOverlap",
+    elements: ["p"],
+    part: "frame",
+    holds:
+      "The document of a portable custom interaction is as high as the page and cut off where its content ends, so that nothing of it lies over the message beneath; axe-core takes no account of `overflow: clip`. The tests of @provatia/tokens hold the colour of the message to the contrast of text.",
+  },
+  {
+    rule: "color-contrast",
     messageKey: "emptyValue",
     elements: ["input"],
     part: "dashes",

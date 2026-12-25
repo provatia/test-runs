@@ -81,9 +81,15 @@ CREATE TABLE content_versions (
     -- Who, other than processing, scores an outcome that the document itself
     -- declares, as external-scored names them.
     external_scored text[] NOT NULL,
+    -- What is wrong with the key of an item, if anything is: no response
+    -- scores, or else no candidate can give one of its values.
+    key_fault  text    CHECK (key_fault IN ('scores_nobody', 'unmatched_key')),
+    -- The kinds of companion material an item declares.
+    companion_materials text[] NOT NULL,
     -- Whether the import of a package that created the root stored it, so
     -- that an export declares it with the resource it was imported with.
     imported   boolean NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, content_id, version),
     FOREIGN KEY (tenant_id, content_id) REFERENCES content_objects (tenant_id, content_id),
     FOREIGN KEY (tenant_id, root_id) REFERENCES content_roots (tenant_id, root_id)

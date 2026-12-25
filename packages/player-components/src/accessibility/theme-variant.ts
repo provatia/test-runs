@@ -6,24 +6,38 @@ import { supportColors } from "./support-colors.js";
 /** The attribute that names the variant of the theme on a host. */
 const VARIANT_ATTRIBUTE = "data-provatia-variant";
 
-/** How light `color` is, `#` and three or six hexadecimal digits: 0 to 1. */
-function lightness(color: string): number {
+/**
+ * The relative luminance of a colour that stands out from black as much as from
+ * white: L where (L + 0.05) / 0.05 is 1.05 / (L + 0.05), the contrast ratios of
+ * WCAG 2.2.
+ */
+const MIDDLE_LUMINANCE = 0.179;
+
+/**
+ * The relative luminance, as WCAG 2.2 defines it, of `color`, `#` and three or
+ * six hexadecimal digits; that of the middle for a colour the document leaves
+ * to the theme.
+ */
+function luminanceOf(color: string | undefined): number {
+  if (color === undefined) {
+    return MIDDLE_LUMINANCE;
+  }
   const digits = color.slice(1);
   const size = digits.length / 3;
   const [red = 0, green = 0, blue = 0] = [0, 1, 2].map((index) => {
     const channel = digits.slice(index * size, (index + 1) * size);
-    return Number.parseInt(channel, 16) / (16 ** size - 1);
+    const value = Number.parseInt(channel, 16) / (16 ** size - 1);
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
-  // The weights of relative luminance in WCAG 2.2.
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 /**
  * The variant of the theme `supports` ask for: high contrast while
- * `high-contrast` is on; the one whose other colours suit the text and the
- * background that the candidate's document gives, light or dark; and the dark
+ * `high-contrast` is on; the one whose other colours suit those the candidate's
+ * document gives the text, the background, or both, light or dark; and the dark
  * variant, of light text on a dark background, while `invert-display-polarity`
- * is on without colours of its own.
+ * is on and the document gives neither.
  */
 export function supportedVariant(
   supports: ActiveSupports,
@@ -31,29 +45,11 @@ export function supportedVariant(
   if (supports.names.has("high-contrast")) {
     return "high-contrast";
   }
-  const { foreground: text, background } = supportColors(supports);
-  if (text !== undefined && background !== undefined) {
-    return lightness(text) > lightness(background) ? "dark" : "light";
+  const { foreground, background } = supportColors(supports);
+  if (foreground === undefined && background === undefined) {
+    return supports.names.has("invert-display-polarity") ? "dark" : undefined;
   }
-  return supports.names.has("invert-display-polarity") &&
-    text === undefined &&
-    background === undefined
-    ? "dark"
-    : undefined;
-}
-
-/**
- * The stylesheet that gives a host around the item renderer the colours of its
- * own that the candidate's PNP document gives, once its code has loaded;
- * `undefined` where the supports turned on ask for none.
- */
-export async function supportedColors(
-  supports: ActiveSupports,
-): Promise<CSSStyleSheet | undefined> {
-  return supports.names.has("text-appearance") ||
-    supports.names.has("invert-display-polarity")
-    ? (await import("./pnp-presentation.js")).surroundingColors(supports)
-    : undefined;
+  return luminanceOf(foreground) > luminanceOf(background) ? "dark" : "light";
 }
 
 /**

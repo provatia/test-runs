@@ -52,12 +52,30 @@ When an author changes the kind of a new question, the interface SHALL keep what
 - **WHEN** an author who has written a text and four options changes the kind to an essay, and back
 - **THEN** the text was kept throughout, and the four options are there again
 
+#### Scenario: Second right option found
+- **WHEN** an author who has marked option B right finds that C is right as well, and changes the kind to several right answers
+- **THEN** B is marked, and the author marks C
+
 ### Requirement: Lines that read the same
-Where two options, choices, or words of a bank read the same, the interface SHALL say so beside the later one, or beside the pasted question, before it is saved, since candidates cannot tell which of them counts. It SHALL save them if asked to.
+Where two options, statements, columns, choices, or words of a bank read the same, the interface SHALL say so beside the later one, or beside the pasted question, before it is saved, since candidates cannot tell which of them counts. It SHALL NOT save them.
 
 #### Scenario: Two options that read the same
 - **WHEN** an author writes "Mars" as the first and as the third option of a question
-- **THEN** the interface says beside the third that it reads the same as the first, and saves the question if asked to
+- **THEN** the interface says beside the third that it reads the same as the first, and saves the question once the third reads otherwise
+
+### Requirement: Names of options and words
+Where the editor names an option, a column, a word of a bank, or a place in a text, in a list or beside a button, it SHALL name it by its words, with each picture in it by its description and each formula as in a title (`specs/platform/questions` "Title and identifier of a question").
+
+#### Scenario: Columns that are a picture and a formula
+- **WHEN** the columns for the statements of a question are a picture described as "The sun" and the formula 12½
+- **THEN** a screen reader names the two answers beside each statement "The sun" and "12 1/2"
+
+### Requirement: Question whose text holds no word
+The interface SHALL ask for no title of a question. It SHALL title one whose text holds no word by the first of these that is there: what its pictures show, a word of its parts or of its pasted options, and the signs it is written in.
+
+#### Scenario: Pattern of signs
+- **WHEN** an author writes the question "○ △ □ ○ △ …" with the options "○", "△", and "□", and saves it
+- **THEN** it is saved, and the item bank lists it under "○ △ □ ○ △ …"
 
 ### Requirement: Lists that are full
 Where a list of the editor, or the rank of an examination, holds as many entries as it may, the interface SHALL say how many that is beside the button that adds one, or that every score of the test is in the rank, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
@@ -88,6 +106,10 @@ Every kind that marks places in a text SHALL do so in one way: the author select
 - **WHEN** an author selects a word with Shift and the arrow keys, moves to the button with Shift+Tab, and presses it
 - **THEN** the word is a gap, its former word is the right answer, and the focus is in the list at that gap
 
+#### Scenario: Word with help made a gap
+- **WHEN** an author asks for help with a word, and then makes a gap of it
+- **THEN** its former word is a choice of the gap without that help, nothing more is asked of the help, and the question can be saved
+
 #### Scenario: Word deleted by mistake
 - **WHEN** an author deletes a sentence with a gap that has three choices, and undoes it
 - **THEN** the gap and its three choices are there again
@@ -102,6 +124,24 @@ Every kind that marks places on a picture SHALL do so in one way: the author dra
 #### Scenario: Place without dragging
 - **WHEN** an author on a phone enters 40, 25, 10, and 10 percent for the left, the top, the width, and the height of a place
 - **THEN** the place stands there on the picture
+
+### Requirement: Right answers that are numbers
+The interface SHALL save a right answer that is a number with every digit its author wrote but zeros that say nothing, and SHALL read the minus sign of a word processor as a hyphen.
+
+#### Scenario: Number of many digits
+- **WHEN** an author writes "−3,14159265358979323846" as the right number, with the minus sign of a word processor
+- **THEN** the question is saved with the right answer `-3.14159265358979323846`
+
+### Requirement: Right answers that count as one
+The interface SHALL show and save as one the right answers that are the same number, or texts that differ in nothing but capitals or the form of their apostrophes, straight or curly, and SHALL say beside the field that these make no difference.
+
+#### Scenario: Right answer written twice
+- **WHEN** an author writes "2.5" and "2,50" as the right answers of a question, both numbers
+- **THEN** the question is saved with one right answer
+
+#### Scenario: Right answer with an apostrophe
+- **WHEN** an author saves `Al-Qur'an` as the one right answer, which the assessment platform accepts in both forms, and opens the question again
+- **THEN** one right answer is shown
 
 ### Requirement: Dashes for the characters of a gap
 For gaps to type in, the interface SHALL offer one choice that shows a dash for each missing character in all of them, off at first, and SHALL say of each gap how many candidates see: the characters of its first right answer as it is saved, spaces and punctuation included. A number of dashes that was saved SHALL stay until that answer changes. A gap with more than 20 SHALL be named as what keeps the question from being saved.
@@ -170,6 +210,17 @@ When text is pasted into a text field of the editor, the interface SHALL keep th
 - **WHEN** an author pastes two rows of two columns, the second one merged cell, over the last two columns of a table
 - **THEN** the table holds them with the merged cell, and the words of its first column
 
+### Requirement: What a picture shows
+Below a text that holds pictures the editor SHALL ask what each of them shows, or that it only decorates, in the language of the text and in its direction. Once an author has inserted a picture, the focus SHALL be on what it shows.
+
+#### Scenario: Picture put before another
+- **WHEN** an author puts the cursor before the picture that a paragraph of an Arabic question holds, and inserts another
+- **THEN** the field for what the new picture shows has the focus, holds nothing yet, and runs from right to left
+
+#### Scenario: Picture of what is heard
+- **WHEN** an author puts a picture into the transcript of a sound, says nothing of it, and saves
+- **THEN** nothing is sent, and the summary leads to the field for what the picture shows
+
 ### Requirement: Writing in any script
 The text fields of the editor SHALL take text composed by an input method without losing or repeating a character, and SHALL show a text in the direction of the question's language.
 
@@ -180,6 +231,10 @@ The text fields of the editor SHALL take text composed by an input method withou
 #### Scenario: Arabic question
 - **WHEN** an author chooses Arabic as the language of a question
 - **THEN** its text and its options run from right to left, and the rest of the screen as before
+
+#### Scenario: Language that only a school knows
+- **WHEN** an author opens an imported question whose language is `x-school`, a tag of private use, and marks a word of it
+- **THEN** the text runs from left to right, and the word is marked
 
 ### Requirement: Editor operated without a pointer
 Every operation of the editor SHALL be possible with the keyboard alone and by touch on a screen 320 CSS pixels wide. Its text fields SHALL have names, SHALL tell a screen reader which formatting is on, and SHALL be left with Tab. An option SHALL be moved with buttons.
@@ -200,11 +255,15 @@ The interface SHALL show an author the question as it stands, saved or not, in t
 - **THEN** everything entered is there, and the focus is on the button that opened the preview
 
 ### Requirement: Refused preview
-Where a preview is refused, the interface SHALL say why. It SHALL ask for context variables, an environment identifier, and the credentials of CAT engines where the refusal names what the preview was given or lacks, or where the author asks to enter them, and for the credentials in the preview of a test alone.
+Where a preview is refused, the interface SHALL say why. It SHALL ask for context variables, an environment identifier, and the credentials of CAT engines where the refusal names what the preview was given or lacks, or where the author asks to enter them, and for the credentials in the preview of a test alone. It SHALL offer to enter them where the content declares a context variable, and otherwise once some were given.
 
 #### Scenario: Preview while the kernel is out of reach
 - **WHEN** an author previews a test, and the kernel does not answer
 - **THEN** the screen says so and offers to start the preview again, and asks for nothing else
+
+#### Scenario: Preview of content that declares no context
+- **WHEN** an author previews an essay that declares no context variable, and then a test with an item that declares `COHORT`
+- **THEN** the first preview offers to start again, and the second to set the context too
 
 ### Requirement: Refused question
 When a question cannot be saved, the interface SHALL keep what was entered, say at the top how many things are missing with a link to each, and say beside each what to do.
@@ -213,23 +272,72 @@ When a question cannot be saved, the interface SHALL keep what was entered, say 
 - **WHEN** an author saves a question whose picture has no description and none of whose options is marked right
 - **THEN** the focus goes to a summary with two links, and each leads to its field, which says what to enter
 
+#### Scenario: Recording in two parts
+- **WHEN** an author saves a question in two parts whose texts both play the same recording
+- **THEN** the summary leads to the text of the second part, which says that the recording is there already, and nothing is sent
+
+#### Scenario: Range that no essay has
+- **WHEN** an author asks for an essay of at least 200 and at most 100 words, and saves it
+- **THEN** the summary leads to the two fields, and a screen reader says with them that the greater number comes last
+
 ### Requirement: What a correction reaches
-After a change of a question that tests hold in an earlier version, the interface SHALL name those tests and how many examinations offer them, SHALL say that they keep the earlier version, and SHALL lead to changing each test and, for a staff member with `results:write`, to rescoring its examinations.
+The page of a question SHALL list each examination that holds it, with its version of the question, when it opens or how many have started, and whether results are released, and apart from them the tests and the question sets that hold it, each with its version. For an examination with an earlier version than the latest it SHALL lead a staff member with `results:write` to using the latest there, and say to anyone else that an administrator does so.
 
 #### Scenario: Wrong key found after an examination
-- **WHEN** an administrator marks another option right in a question of the test "Planets", which one closed examination offered
-- **THEN** the interface names "Planets" with its version of the question, and leads to rescoring that examination with the new version
+- **WHEN** an administrator marks another option right in a question of the test "Planets", which one closed examination offered, and gives "Planets" the corrected question
+- **THEN** the page names that examination with version 1 of the question, and leads to rescoring it
+
+#### Scenario: Correction read by its author
+- **WHEN** an author without `results:write` opens a question that an examination holds in an earlier version
+- **THEN** the page names the examination and its version, says that an administrator scores it again, and offers no button beside it
 
 #### Scenario: Colleague saved meanwhile
 - **WHEN** an author saves a change of version 1 of a question of which a colleague has saved version 2
 - **THEN** the interface says that theirs is version 3, that version 2 is kept, and leads to it
 
+### Requirement: Change of what holds a question
+Beside each test and each question set that holds an earlier version of a question, the interface SHALL lead an author to changing it. A test that holds the question through a set whose latest version holds an earlier one SHALL name that set, and SHALL be offered once the set holds the latest, since a test takes from a set what the set holds.
+
+#### Scenario: Question of a set corrected
+- **WHEN** an author corrects a question that the set "Ratios" holds, through which the test "Planets" holds it
+- **THEN** the page leads to changing "Ratios" and says beside "Planets" that "Ratios" is changed first, and, once "Ratios" is saved with the correction, leads to changing "Planets"
+
 ### Requirement: Question that is not changed here
-For an item that cannot be read as a question, the interface SHALL say in plain words what keeps it from being changed here, that it works in tests as it is, and how a corrected one is brought in.
+For an item that cannot be read as a question, the interface SHALL say in plain words what keeps it from being changed here and how a corrected one is brought in. The page of the item SHALL also say that it works in tests as it is, unless something in it will not ("What will not work in a question") or is another system's ("Item written for another system").
 
 #### Scenario: Imported slider item
 - **WHEN** an author opens an imported item with a slider interaction
 - **THEN** the page says that candidates answer it by moving a slider and that it cannot be changed here, and offers its preview
+
+### Requirement: What an import has to check
+Where an import stored a question on which nobody can score, whose key holds an answer that nobody can give, or whose companion materials Provatia does not show, the interface SHALL list those questions before the rest, say how many they are, and say of each what is wrong. Each SHALL lead to the version that was imported.
+
+#### Scenario: Two of three questions to check
+- **WHEN** an author imports a package of three questions, one with a key that names no option and one that declares a calculator
+- **THEN** the page lists two under "2 to check", each with what is wrong, and the third under "The rest"
+
+#### Scenario: Nothing to check
+- **WHEN** an author imports a package of questions with nothing to check
+- **THEN** the page lists all under one heading
+
+### Requirement: What will not work in a question
+The page of a question SHALL say, without being asked, that nobody can score on it, and where and how its key is wrong: the options it names that the question does not have, the pairs nobody can make, or the number of answers a candidate may give. It SHALL name each companion material, and say that Provatia does not show it to candidates, and that it is to be handed out in the room or put into the question. One notice SHALL say this and how the question is corrected, here or where it came from.
+
+#### Scenario: Key that names no option
+- **WHEN** an author opens an imported question of the options `A` and `B` whose key is `C`
+- **THEN** the page says that nobody can score on it, that its key names `C` while its options are `A` and `B`, with the line and column, and that it is corrected by changing it and saying which answer is right
+
+#### Scenario: Key of a pair the wrong way round
+- **WHEN** an author opens an imported question that pairs the text `T1` with the gap `G1`, and whose key is `G1 T1`
+- **THEN** the page says that nobody can score on it, and that `G1 T1` is a pair that cannot be made and may be the wrong way round
+
+#### Scenario: Key of three answers where two may be given
+- **WHEN** an author opens an imported question of whose options a candidate may choose 2, and whose key is three of them
+- **THEN** the page says that nobody can score on it, that its key has more answers than the 2 a candidate may give, and that it is corrected by letting more be chosen or marking fewer as right
+
+#### Scenario: Calculator that no candidate gets
+- **WHEN** an author opens an imported question that declares a calculator
+- **THEN** the page names the calculator, says that Provatia does not show it to candidates, and does not say that the question works as it is
 
 ### Requirement: Page of an earlier version
 The page of a version that is not the latest SHALL say so and lead to the latest. It SHALL NOT offer to change the content, to write a question about it, or to use it in an examination, each of which takes the latest version.
@@ -266,6 +374,10 @@ The interface SHALL read from a pasted text the questions of up to 200 blocks, e
 #### Scenario: Rows of a spreadsheet
 - **WHEN** an author pastes two rows of the cells question, four options, and `B`
 - **THEN** the interface shows two questions, each with its second option as the right one
+
+#### Scenario: Lines broken within a paragraph
+- **WHEN** an author copies a question from a presentation, where Shift and Enter broke the line before each option, and pastes it
+- **THEN** each option is read as one of its own
 
 ### Requirement: Answers of pasted questions
 The page of pasted questions SHALL read as the answer of a question a line after its options in which "Answer", "Ans", "Key", "Jawaban", "Jawab", or "Kunci" stands before a colon or the letter, or that names the letter in a sentence, and SHALL keep it out of the options. What it says behind the letter SHALL be of the explanation, unless it repeats the option. An answer that names no one option SHALL be shown beside its question.
@@ -310,7 +422,7 @@ Where answers stand together after pasted questions, each behind the number of i
 - **THEN** the three lines are of its text
 
 ### Requirement: Pasted questions are checked first
-The interface SHALL show each question it read of a pasted text before anything is saved, once its row is opened, as candidates will see it, with its right option and its explanation. It SHALL name each block it could not read by its first words, say of a question that the text holds more than once that it is saved once, let the author mark a right option that is missing, and save each question on its own. It SHALL save none while two options of one read the same, and SHALL name both.
+The interface SHALL show each question it read of a pasted text before anything is saved, once its row is opened, as candidates will see it, with its right option and its explanation. It SHALL name each block it could not read by its first words, let the author mark a right option that is missing, and save each question on its own. It SHALL save none while two options of one read the same, and SHALL name both.
 
 #### Scenario: Three questions, one without an answer
 - **WHEN** an author pastes three numbered questions with lettered options, the third without an answer line
@@ -324,13 +436,31 @@ The interface SHALL show each question it read of a pasted text before anything 
 - **WHEN** the second of two pasted questions has the options "A. Mars", "B. Venus", and "C. Mars", and the author presses Save
 - **THEN** nothing is saved, and the page says at the text that options A and C of question 2 read the same, until one is changed
 
+#### Scenario: Saving interrupted
+- **WHEN** the network fails after 40 of 100 pasted questions are saved, and the author saves again once it is back
+- **THEN** the item bank holds the 100 questions once each
+
+### Requirement: Pasted questions changed after they were saved
+A question that an author changes on the page of pasted questions after it was saved from there SHALL count as not saved, and saving it SHALL give the same item its next version.
+
+#### Scenario: Key corrected after a part was saved
+- **WHEN** the network fails after 40 of 100 pasted questions are saved, and the author corrects the answer of the twelfth in the text and saves the others
+- **THEN** 61 questions are sent, the item bank holds the 100 once each, and the twelfth has the corrected answer in version 2
+
+### Requirement: Pasted questions that stand twice
+The interface SHALL show and save once a question that a pasted text holds more than once, and say so beside it, with the answer, the points, the guide for markers, and the explanation that any of its copies states. An answer, or the points of an option, that two copies state otherwise SHALL count as not stated, and the interface SHALL name both answers.
+
 #### Scenario: Question that stands twice
 - **WHEN** an author pastes a text that holds the same three questions twice
 - **THEN** the page shows three questions, says of each that it is saved once, and saves three
 
-#### Scenario: Saving interrupted
-- **WHEN** the network fails after 40 of 100 pasted questions are saved, and the author saves again once it is back
-- **THEN** the item bank holds the 100 questions once each
+#### Scenario: Questions again with their answers
+- **WHEN** a pasted document holds its questions without answers, and before or after them each question again with its answer and its explanation
+- **THEN** the page shows each question once, with its answer and its explanation
+
+#### Scenario: Two answers to one question
+- **WHEN** question 1 of a pasted text is answered B, and stands there again as question 3, answered A
+- **THEN** the page says beside it that the answer "B, A" is not clear, and saves it once the author has chosen one
 
 ### Requirement: Letters of pasted options
 The options of a pasted question SHALL keep the kind of letters they were written with, capital or small, and those of a spreadsheet's row SHALL have capital ones, so that candidates find the option that an explanation names by its letter.
@@ -407,7 +537,7 @@ The page of pasted questions SHALL read a question without options as an essay w
 - **THEN** the page names it as not read
 
 ### Requirement: Pictures of pasted questions
-The page of pasted questions SHALL take a JPEG or PNG picture that comes with a text, and one pasted on its own, as the editor takes one from a file, and SHALL show it with its question where the document has it, or where the cursor was. In the text a mark with its number SHALL stand for it. The page SHALL ask what each picture shows, beginning with what the document says of it, and SHALL save no question while one has no description.
+The page of pasted questions SHALL take a JPEG or PNG picture that comes with a text, and one pasted or dropped on its own, as the editor takes one from a file, and SHALL show it with its question where the document has it, or where the cursor was. In the text a mark with its number SHALL stand for it. The page SHALL ask what each picture shows, beginning with what the document says of it, and SHALL save no question while one has no description.
 
 #### Scenario: Picture between a question and its options
 - **WHEN** an author pastes from a word processor three questions, the second with a picture between its text and its options
@@ -418,7 +548,7 @@ The page of pasted questions SHALL take a JPEG or PNG picture that comes with a 
 - **THEN** each picture stands behind the letter of its option
 
 #### Scenario: Picture pasted on its own
-- **WHEN** an author copies a picture alone and pastes it behind the words "1. Which is this?"
+- **WHEN** an author copies a picture alone and pastes it behind the words "1. Which is this?", or drops its file on the field with the cursor there
 - **THEN** its mark stands behind these words, and the rest of the text stays as it was
 
 #### Scenario: Picture that nobody described

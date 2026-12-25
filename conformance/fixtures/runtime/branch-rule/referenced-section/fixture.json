@@ -1,0 +1,34 @@
+{
+  "title": "A true branch rule leads to a section that the test includes by reference, as to one it holds",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.5 \"AssessmentSectionRef\" Class Description",
+      "quote": "at runtime, the document that contains the reference, with the refered-to section merged in, should behave exactly the same as a document that has all the same sections aggregated in one document."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
+          }
+        }
+      }
+    }
+  ]
+}

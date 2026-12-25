@@ -44,6 +44,13 @@ The invigilation screen of an examination SHALL say in its heading how many need
 - **WHEN** an invigilator who has paused everyone looks for a candidate by their name
 - **THEN** the entry stands as paused, and not with a time left as one who writes has
 
+### Requirement: Common end on the invigilation screen
+Where an examination states when everyone stops, the invigilation screen and that of a candidate SHALL say when, and that neither a suspension nor a grant of time moves it, and SHALL lead whoever may change the examination to its settings.
+
+#### Scenario: More time before a common end
+- **WHEN** an invigilator opens a candidate at 11:40, in an examination whose `ends_at` is 12:30, to give them 5 minutes
+- **THEN** the page says that everyone stops at 12:30, paused or given more time or not, and to a coordinator assigned to the whole examination it offers to change that
+
 ### Requirement: The invigilation screen reads what it shows
 Each reading of the invigilation screen SHALL ask for the counts it shows, for those who need the invigilator, and for the page of entries shown, and for no other entry.
 
@@ -52,11 +59,15 @@ Each reading of the invigilation screen SHALL ask for the counts it shows, for t
 - **THEN** each reading asks for the counts, for those who wait, and for the first 100 entries, and the screen says that 298 of 300 are writing
 
 ### Requirement: Invigilation screen of one room
-With a room chosen, the invigilation screen SHALL list only that room's entries, and its controls that admit, suspend, resume, or grant time to everyone SHALL act on the entries of that room alone. The tab SHALL keep the room chosen of an examination, as long as an entry is in it.
+With a room chosen, the invigilation screen SHALL list only that room's entries, and its controls that admit, suspend, resume, or grant time to everyone SHALL act on the entries of that room alone. The tab SHALL keep the room chosen of an examination, as long as an entry is in it. The screen SHALL give the hours of that room, or of the only one a staff member sees, where it has its own.
 
 #### Scenario: Screen of one room
 - **WHEN** the invigilator of "Lab 2" chooses that room while entries of "Lab 2" and "Lab 3" wait
 - **THEN** the screen lists only the entries of "Lab 2", and the control that admits everyone names the number of those waiting in "Lab 2"
+
+#### Scenario: Screen of a room with hours of its own
+- **WHEN** the invigilator of "Bandung 2", whose hours are 13:00 to 13:30, opens the invigilation screen of an examination from 08:00 to 17:00
+- **THEN** the screen says that candidates here may start from 13:00 to 13:30
 
 #### Scenario: Whole room paused
 - **WHEN** the invigilator chooses the room "Lab 2" and pauses the whole room while candidates write in "Lab 2" and "Lab 3"
@@ -65,6 +76,13 @@ With a room chosen, the invigilation screen SHALL list only that room's entries,
 #### Scenario: Room kept while a candidate is looked at
 - **WHEN** the invigilator of "Lab 2" chooses that room, opens one of its candidates, and goes back
 - **THEN** the screen lists only the entries of "Lab 2"
+
+### Requirement: Invigilator without an assignment
+The invigilation screen SHALL say to a staff member whose assignments cover no entry of an examination with entries that no candidate there is theirs, and who assigns them to a room, and not that all is well.
+
+#### Scenario: Assignment forgotten
+- **WHEN** an invigilator with no assignment opens the invigilation screen of an open examination of 40 entries in "Lab 2" and "Lab 3"
+- **THEN** its heading says that no candidate here is theirs, and that an administrator assigns them to a room
 
 ### Requirement: Photo beside the waiting entry
 Where the organisation holds photos, the invigilation screen SHALL show, during the window, each waiting entry's photo beside its candidate's name and reference and the controls to admit and to refuse, with a text alternative that names the photo as the candidate's, and SHALL say where an entry has no photo.

@@ -6,9 +6,12 @@ use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
+use super::content::{ContentKind, ListQuery};
 use super::{Client, MAX_ATTEMPT_PAGE_BYTES, MERGE_PATCH_MEDIA_TYPE, Tagged};
 use crate::error::RequestError;
-use crate::identifiers::{Cursor, DeliveryId, ItemId, Page, QtiIdentifier, TestId};
+use crate::identifiers::{
+    Cursor, DeliveryId, ItemId, Page, QtiIdentifier, ResourceId, RootId, TestId,
+};
 
 /// A delivery: one test version made available to candidates.
 #[derive(Debug, Deserialize)]
@@ -21,10 +24,17 @@ pub struct Delivery {
     pub test: TestId,
     /// The version of the test it delivers.
     pub test_version: u32,
+    /// The later version of the test whose scoring a rescoring put in the
+    /// place of that of `test_version`, if one did.
+    #[serde(default)]
+    pub scored_test_version: Option<u32>,
     /// Whether it starts new attempts.
     pub state: DeliveryState,
     /// What a candidate may see of a completed attempt.
     pub review_policy: ReviewPolicy,
+    /// When the kernel created it.
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// When the kernel closes it and completes every attempt of it then
     /// open, if it has an end.
     #[serde(default, with = "time::serde::rfc3339::option")]
@@ -38,10 +48,6 @@ pub struct Delivery {
     /// The minutes before the end of a time limit at which its candidates
     /// are warned.
     pub time_warning_minutes: i32,
-    /// The share of its attempts, in per cent, that may draw an item while
-    /// enough others remain, if it has an exposure limit.
-    #[serde(default)]
-    pub exposure_limit_percent: Option<i32>,
     /// The seconds the breaks of one attempt may take together, if they have
     /// a limit.
     #[serde(default)]
@@ -53,10 +59,9 @@ pub struct Delivery {
     /// The item versions its rescorings put in the place of those its test
     /// version pins, the latest of each item, in order of item.
     pub replacements: Vec<ItemVersion>,
-    /// The item version each rescoring the kernel accepted for it put in
-    /// place, in the order they were accepted, those replaced again since
-    /// included.
-    pub accepted_rescorings: Vec<ItemVersion>,
+    /// What each rescoring the kernel accepted for it was asked for with, in
+    /// the order they were accepted, those replaced again since included.
+    pub accepted_rescorings: Vec<Rescoring>,
     /// The progress of its rescoring, while one runs.
     pub rescoring: Option<RescoringProgress>,
     /// The keys of Safe Exam Browser each candidate request of its open
@@ -83,6 +88,105 @@ pub struct ItemVersion {
     pub item: ItemId,
     /// The number of the version.
     pub version: u32,
+}
+
+/// What a rescoring puts in the place of what a delivery scores by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Rescoring {
+    /// A version of an item, in the place of the one delivered.
+    Item(ItemVersion),
+    /// The scoring of another version of the delivery's test, with the later
+    /// versions of its items that this one pins.
+    Test {
+        /// The number of the version.
+        test_version: u32,
+    },
+}
+
+/// Something corrected since a delivery was created: an item it delivers, or
+/// its test, whose latest version a rescoring could score its attempts by.
+#[derive(Debug, Deserialize)]
+pub struct CorrectedContent {
+    /// The item, or the delivery's test.
+    pub id: ResourceId,
+    /// Which of the two it is.
+    pub kind: ContentKind,
+    /// The title of the version.
+    pub title: String,
+    /// The number of its latest version.
+    pub version: u32,
+    /// The root that holds the version.
+    pub root: RootId,
+    /// When the version was stored.
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    /// What of the test's scoring changed, of the parts that have a name;
+    /// none for an item.
+    #[serde(default)]
+    pub scoring: Option<Vec<CorrectedScoring>>,
+    /// The later versions of its items that the version of the test pins,
+    /// which a rescoring with it puts in place too; none for an item.
+    #[serde(default)]
+    pub items: Option<Vec<ItemVersion>>,
+    /// What a rescoring with the version would be refused for: empty where
+    /// the kernel would accept it.
+    pub differences: Vec<ContentDifference>,
+}
+
+/// A part of a test's scoring that has a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum CorrectedScoring {
+    /// The lookup table of an outcome.
+    ConversionTable,
+    /// What an outcome counts as passed from.
+    PassMark,
+    /// The weight of an item reference.
+    Weight,
+}
+
+/// What of a later version keeps a rescoring from taking it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ContentDifference {
+    /// What differs.
+    pub kind: ContentDifferenceKind,
+    /// The title of the test part, section, or item it differs in, or the
+    /// outcome; none for the whole test, and for what else of an item differs.
+    #[serde(default)]
+    pub place: Option<String>,
+}
+
+/// What a later version differs in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum ContentDifferenceKind {
+    /// The items a test part or section names, or what it gives their
+    /// templates.
+    Questions,
+    /// The parts and sections, their order, or how a candidate goes through
+    /// them.
+    Arrangement,
+    /// A time limit of the test.
+    TimeLimit,
+    /// A text of the test, or how one is presented.
+    Text,
+    /// The version lacks the outcome.
+    OutcomeMissing,
+    /// The version declares the outcome otherwise.
+    OutcomeKind,
+    /// The item declares other responses.
+    Responses,
+    /// The item declares other scores for a person to give.
+    Marks,
+    /// The item presents a stimulus the delivery does not.
+    Passage,
+    /// The item gives other points at most than the test counts.
+    Points,
+    /// The kernel does not deliver the version, or not in this test.
+    Content,
 }
 
 /// When one test part of a delivery opens and closes.
@@ -125,17 +229,6 @@ pub enum DeliveryState {
 
 /// What a candidate may see of a completed attempt, besides the test
 /// feedback shown at its end.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_kernel_client::ReviewPolicy;
-///
-/// let policy: ReviewPolicy = serde_json::from_str(r#""responses_and_solutions""#)?;
-/// assert_eq!(policy, ReviewPolicy::ResponsesAndSolutions);
-/// assert_eq!(policy.as_str(), "responses_and_solutions");
-/// # Ok::<(), serde_json::Error>(())
-/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -193,10 +286,6 @@ pub struct CreateDelivery<'a> {
     /// are warned, from 1 to 60; 5 when `None`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time_warning_minutes: Option<i32>,
-    /// The share of its attempts, in per cent from 1 to 99, that may draw
-    /// an item while enough others remain; no limit when `None`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub exposure_limit_percent: Option<i32>,
     /// The seconds the breaks of one attempt may take together, at most
     /// 86,400; no limit when `None`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -213,6 +302,29 @@ pub struct CreateDelivery<'a> {
     /// reference; none for a test without adaptive sections.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     pub cat_engine_credentials: &'a [CatEngineCredentials],
+}
+
+impl<'a> CreateDelivery<'a> {
+    /// A delivery of version `test_version` of `test` and its title, without
+    /// an end, a limit, or a schedule, of which a candidate may see nothing
+    /// more once an attempt is completed.
+    #[must_use]
+    pub fn of(test: &'a TestId, test_version: u32) -> Self {
+        Self {
+            test,
+            test_version,
+            title: None,
+            review_policy: ReviewPolicy::None,
+            ends_at: None,
+            end_waits_for_answers: false,
+            answers_final_when_chosen: false,
+            time_warning_minutes: None,
+            break_seconds: None,
+            safe_exam_browser: None,
+            part_schedule: &[],
+            cat_engine_credentials: &[],
+        }
+    }
 }
 
 /// The credentials a delivery calls a CAT engine with, which no request
@@ -380,11 +492,27 @@ impl Client {
         self.send(request).await
     }
 
-    /// Puts the item version `replacement` in the place of the version of
-    /// the item that `delivery` delivers, and returns the delivery, every
-    /// completed attempt of which the kernel re-evaluates in the
-    /// background. Needs the scope `deliveries:write`. A request with the
-    /// same `idempotency_key` is answered without starting it again.
+    /// A page of what was corrected since `delivery` was created, the latest
+    /// stored first. Needs the scope `deliveries:read`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the kernel's refusal, such as `not_found`, or the failure of
+    /// the request.
+    pub async fn list_corrected_content(
+        &self,
+        delivery: &DeliveryId,
+        query: &ListQuery<'_>,
+    ) -> Result<Page<CorrectedContent>, RequestError> {
+        let request = self.get(&["deliveries", delivery.as_str(), "corrected-content"]);
+        self.send(request.query(query)).await
+    }
+
+    /// Puts what `rescoring` names in the place of what `delivery` scores
+    /// by, and returns the delivery, every completed attempt of which the
+    /// kernel re-evaluates in the background. Needs the scope
+    /// `deliveries:write`. A request with the same `idempotency_key` is
+    /// answered without starting it again.
     ///
     /// # Errors
     ///
@@ -394,7 +522,7 @@ impl Client {
     pub async fn rescore_delivery(
         &self,
         delivery: &DeliveryId,
-        replacement: &ItemVersion,
+        rescoring: &Rescoring,
         idempotency_key: &str,
     ) -> Result<Delivery, RequestError> {
         let request = self
@@ -402,7 +530,7 @@ impl Client {
                 &["deliveries", delivery.as_str(), "rescoring"],
                 idempotency_key,
             )
-            .json(replacement);
+            .json(rescoring);
         self.send(request).await
     }
 
@@ -416,5 +544,22 @@ impl Client {
     /// attempt is open, or the failure of the request.
     pub async fn delete_delivery(&self, delivery: &DeliveryId) -> Result<(), RequestError> {
         self.delete(&["deliveries", delivery.as_str()]).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_review_policy_has_the_name_the_kernel_writes() {
+        for policy in [
+            ReviewPolicy::None,
+            ReviewPolicy::Responses,
+            ReviewPolicy::ResponsesAndSolutions,
+        ] {
+            let written = serde_json::to_value(policy).expect("a name");
+            assert_eq!(written, policy.as_str());
+        }
     }
 }

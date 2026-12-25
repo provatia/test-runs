@@ -143,11 +143,15 @@ Submit Results SHALL report the items presented since the last stage was asked f
 - **THEN** the engine receives a report of that item alone, with neither `testResult` nor `context`
 
 ### Requirement: Engine sessions during an attempt
-When an attempt enters an adaptive section, the kernel SHALL create a session on the CAT engine, sending the attempt's PNP document when it has one. When a stage is exhausted, the kernel SHALL submit the stage's item results in the JSON form CAT 1.0 prescribes, with the session state the engine last returned, and SHALL present the stage the engine returns.
+When an attempt enters an adaptive section, the kernel SHALL create a session on the CAT engine, sending the attempt's PNP document when it has one. When a stage is exhausted, the kernel SHALL submit the stage's item results in the JSON form CAT 1.0 prescribes, with the session state the engine last returned, and SHALL present the stage the engine returns. It SHALL send either call as soon as the attempt awaits the stage.
 
 #### Scenario: Next stage from the engine
 - **WHEN** a candidate submits the last item of the current stage
 - **THEN** the kernel submits the stage's results to the engine and presents the first item of the stage it returns
+
+#### Scenario: Stages of one item each
+- **WHEN** a candidate answers the items of four stages of one item each, one after the other, and the engine answers each call at once
+- **THEN** the kernel presents the four stages that follow within 2 seconds in all
 
 #### Scenario: PNP document sent to the engine
 - **WHEN** an attempt with a PNP document enters an adaptive section

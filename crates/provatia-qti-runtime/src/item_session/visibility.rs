@@ -1,5 +1,5 @@
-//! When a part of an item's content is shown: the template blocks, template
-//! inlines, and choices a template variable shows or hides, the feedback an
+//! What a session shows of its item: the template blocks, template inlines,
+//! and choices that a template variable shows or hides, the feedback that an
 //! outcome shows or hides, and the interactions and choices inside them,
 //! which the candidate can operate only while every part around them is
 //! shown (QTI 3.0.1 information model, section 5.49: "When an interaction is
@@ -10,10 +10,14 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use provatia_qti::content::{BodyPart, ShowHide};
-use provatia_qti::{AssessmentItem, Identifier, ItemBody, Single, VariableValue};
+use provatia_qti::content::{BodyPart, Inline, ModalFeedback, ShowHide};
+use provatia_qti::{
+    AssessmentItem, Identifier, ItemBody, Location, Position, Single, VariableValue,
+};
 
 use super::interaction::string_binding;
+use super::variables::COMPLETION_STATUS;
+use super::{ItemContent, ItemSession, ItemState};
 
 /// When a part of content is shown: by whether the variable `variable`
 /// matches, or contains, the identifier `identifier`, a match showing the
@@ -93,48 +97,200 @@ impl Visibility {
     }
 }
 
-/// Whether `part` is shown when `value` gives the value of each variable:
-/// a template block, a template inline, a choice, or a feedback block or
-/// inline the values hide is not.
-pub(crate) fn shows<'v>(
-    part: BodyPart<'_>,
-    value: impl Fn(&Identifier) -> Option<Cow<'v, VariableValue>>,
-) -> bool {
-    Visibility::of(part).is_none_or(|visibility| visibility.shown(value))
+/// Whether the body of `item` holds a part that a variable shows or hides.
+pub(super) fn varies(item: &AssessmentItem) -> bool {
+    let mut varies = false;
+    if let Some(body) = &item.item_body {
+        body.visit(|part| varies |= Visibility::of(part).is_some());
+    }
+    varies
 }
 
-/// The choices of each interaction of `view`, by the response variable it
-/// is bound to, that the candidate is not offered when `value` gives the
-/// value of each variable: those the body pruned of the parts [`shows`]
-/// refuses, as the candidate is shown it, no longer holds. A list the XSD
-/// requires to hold one choice or more keeps its choices when the variables
-/// hide them all (interpretation INT-087), and an interaction pruned with
-/// the content around it offers none.
-pub(crate) fn hidden_choices<'v>(
-    view: &AssessmentItem,
-    value: impl Fn(&Identifier) -> Option<Cow<'v, VariableValue>> + Copy,
-) -> BTreeMap<Identifier, BTreeSet<Identifier>> {
-    let Some(body) = &view.item_body else {
-        return BTreeMap::new();
-    };
-    let mut hidden = choices(body);
-    let mut pruned = body.clone();
-    pruned.retain(|part| shows(part, value));
-    for (response, shown) in choices(&pruned) {
-        if let Some(choices) = hidden.get_mut(&response) {
-            choices.retain(|choice| !shown.contains(choice));
+/// What a session shows of its item: the values that the content reads, and
+/// the parts that they show.
+pub(super) struct Shown<'s> {
+    session: &'s ItemSession,
+    /// The outcomes read with the value they start an attempt with,
+    /// `completionStatus` among them, each with that value.
+    starting: BTreeMap<Identifier, VariableValue>,
+    /// The outcomes that rest on a score nobody has given
+    /// ([`ItemSession::unsettled_outcomes`]), so that what rests on them is
+    /// shown as at the start of an attempt.
+    unsettled: BTreeSet<&'s Identifier>,
+    /// Where the feedback of the body that the start of an attempt hides was
+    /// read from, found where an outcome is unsettled.
+    hidden_at_start: BTreeSet<Position>,
+}
+
+impl<'s> Shown<'s> {
+    /// What `session`, a session of `content`, shows at the start of an
+    /// attempt.
+    pub(super) fn at_start(session: &'s ItemSession, content: &ItemContent) -> Self {
+        let mut starting = session.outcome_defaults(content);
+        starting.insert(
+            COMPLETION_STATUS.clone(),
+            VariableValue::Single(Single::Identifier(Identifier::from_static(
+                session.starting_status().token(),
+            ))),
+        );
+        Self {
+            session,
+            starting,
+            unsettled: BTreeSet::new(),
+            hidden_at_start: BTreeSet::new(),
         }
     }
-    hidden
+
+    /// What `session`, a session of `content`, shows with its outcomes as
+    /// they are.
+    pub(super) fn now(session: &'s ItemSession, content: &'s ItemContent) -> Self {
+        let mut unsettled = session.unsettled_outcomes(content);
+        if content.item().is_adaptive() {
+            // Its outcomes decide what it asks next, and no score comes before
+            // it closes. Where a run of its rules stopped, they hold what the
+            // runs before gave them, and with it what was asked last.
+            let closed = session.state == ItemState::Closed;
+            unsettled.retain(|outcome| closed && content.is_externally_scored(outcome));
+        }
+        if unsettled.is_empty() {
+            return Self {
+                session,
+                starting: BTreeMap::new(),
+                unsettled,
+                hidden_at_start: BTreeSet::new(),
+            };
+        }
+        let mut shown = Self::at_start(session, content);
+        let mut hidden = BTreeSet::new();
+        if let Some(body) = &content.view().item_body {
+            body.visit(|part| {
+                if feedback_of(part).is_some() && !shown.shows(part) {
+                    hidden.extend(feedback_position(part));
+                    part.visit_content(&mut |inner| hidden.extend(feedback_position(inner)));
+                }
+            });
+        }
+        shown
+            .starting
+            .retain(|outcome, _| unsettled.contains(outcome));
+        shown.unsettled = unsettled;
+        shown.hidden_at_start = hidden;
+        shown
+    }
+
+    /// The value of the variable `identifier`.
+    pub(super) fn value(&self, identifier: &Identifier) -> Option<Cow<'_, VariableValue>> {
+        self.starting
+            .get(identifier)
+            .map(Cow::Borrowed)
+            .or_else(|| self.session.value_of(identifier))
+    }
+
+    /// Whether `part`, inside parts that are shown, is shown: the values do
+    /// not hide it, and it does not wait for a score.
+    pub(super) fn shows(&self, part: BodyPart<'_>) -> bool {
+        Visibility::of(part)
+            .is_none_or(|visibility| visibility.shown(|identifier| self.value(identifier)))
+            && !self.waits(part)
+    }
+
+    /// Whether `part` is feedback that the start of an attempt hides, as any
+    /// is taken to that was built in code, not read, and that rests on an
+    /// unsettled outcome: one shows or hides it, or is printed in it, outside
+    /// the feedback inside it, which is asked by itself.
+    fn waits(&self, part: BodyPart<'_>) -> bool {
+        let Some((outcome, _)) = feedback_of(part) else {
+            return false;
+        };
+        if feedback_position(part).is_some_and(|at| !self.hidden_at_start.contains(&at)) {
+            return false;
+        }
+        let mut waits = self.unsettled.contains(outcome);
+        // How many of the parts visited next are inside feedback inside it.
+        let mut nested = 0_usize;
+        part.visit_content(&mut |inner| match inner {
+            _ if nested > 0 => nested -= 1,
+            BodyPart::FeedbackBlock(_) | BodyPart::FeedbackInline(_) => {
+                inner.visit_content(&mut |_| nested += 1);
+            }
+            BodyPart::PrintedVariable(printed) => {
+                waits |= self.unsettled.contains(&printed.identifier);
+            }
+            _ => {}
+        });
+        waits
+    }
+
+    /// Whether `modal`, which the start of an attempt never shows, is shown:
+    /// the values do not hide it, and it neither rests on an unsettled
+    /// outcome nor prints one.
+    pub(super) fn shows_modal(&self, modal: &ModalFeedback) -> bool {
+        let mut settled = !self.unsettled.contains(&modal.outcome_identifier);
+        if settled && !self.unsettled.is_empty() {
+            modal.clone().visit_inline_mut(|inline| {
+                if let Inline::PrintedVariable(printed) = inline {
+                    settled &= !self.unsettled.contains(&printed.identifier);
+                }
+            });
+        }
+        settled
+            && Visibility::new(
+                &modal.outcome_identifier,
+                &modal.identifier,
+                Some(modal.show_hide),
+            )
+            .shown(|identifier| self.value(identifier))
+    }
 }
 
-/// The choices of each interaction of `body`, by the response variable it
-/// is bound to.
-fn choices(body: &ItemBody) -> BTreeMap<Identifier, BTreeSet<Identifier>> {
-    let mut choices: BTreeMap<Identifier, BTreeSet<Identifier>> = BTreeMap::new();
+/// What a session keeps from the candidate of its item.
+#[derive(Debug, Default)]
+pub(super) struct Hidden {
+    /// The response variables of the interactions inside hidden content.
+    pub(super) responses: BTreeSet<Identifier>,
+    /// The hidden choices of each interaction, by the response variable it is
+    /// bound to.
+    pub(super) choices: BTreeMap<Identifier, BTreeSet<Identifier>>,
+}
+
+impl Hidden {
+    /// What `session`, a session of `content`, keeps from the candidate: what
+    /// the body pruned of the parts that are not [`Shown`] no longer holds. A
+    /// list the XSD requires to hold one choice or more keeps its choices
+    /// when the variables hide them all (interpretation INT-087), and an
+    /// interaction pruned with the content around it offers none.
+    pub(super) fn of(session: &ItemSession, content: &ItemContent) -> Self {
+        let mut hidden = Self::default();
+        let Some(body) = &content.view().item_body else {
+            return hidden;
+        };
+        let shown = Shown::now(session, content);
+        let mut pruned = body.clone();
+        pruned.retain(|part| shown.shows(part));
+        let pruned = offered(&pruned);
+        for (response, mut choices) in offered(body) {
+            if let Some(shown) = pruned.get(&response) {
+                choices.retain(|choice| !shown.contains(choice));
+            } else {
+                hidden.responses.insert(response.clone());
+            }
+            hidden.choices.insert(response, choices);
+        }
+        hidden
+    }
+}
+
+/// The choices of each interaction of `body`, by each response variable it
+/// binds: the one it is bound to, and, for a text entry or extended text
+/// interaction, the one its `string-identifier` names, which has none.
+fn offered(body: &ItemBody) -> BTreeMap<Identifier, BTreeSet<Identifier>> {
+    let mut offered: BTreeMap<Identifier, BTreeSet<Identifier>> = BTreeMap::new();
     body.visit(|part| {
+        if let Some((typed, _)) = string_binding(part) {
+            offered.entry(typed.clone()).or_default();
+        }
         if let Some(response) = part.response_identifier() {
-            let choices = choices.entry(response.clone()).or_default();
+            let choices = offered.entry(response.clone()).or_default();
             part.visit_content(&mut |inner| {
                 if let Some(choice) = inner.choice() {
                     choices.insert(choice.identifier.clone());
@@ -142,59 +298,21 @@ fn choices(body: &ItemBody) -> BTreeMap<Identifier, BTreeSet<Identifier>> {
             });
         }
     });
-    choices
+    offered
 }
 
-/// The visibilities of the parts around each interaction of an item, which
-/// decide whether the candidate can operate it, by each response variable
-/// it binds, found once, when the item's content is built.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Visibilities(BTreeMap<Identifier, Vec<Visibility>>);
-
-impl Visibilities {
-    /// The visibilities of the interactions of `item`.
-    pub(crate) fn of(item: &AssessmentItem) -> Self {
-        let mut visibilities = Self::default();
-        let Some(body) = &item.item_body else {
-            return visibilities;
-        };
-        body.visit(|part| {
-            let Some(visibility) = Visibility::of(part) else {
-                return;
-            };
-            part.visit_content(&mut |inner| {
-                for response in bound(inner) {
-                    visibilities
-                        .0
-                        .entry(response.clone())
-                        .or_default()
-                        .push(visibility.clone());
-                }
-            });
-        });
-        visibilities
-    }
-
-    /// Whether the candidate can operate the interaction bound to
-    /// `response` when `value` gives the value of each variable: no part
-    /// around it is hidden.
-    pub(crate) fn interaction_shown<'v>(
-        &self,
-        response: &Identifier,
-        value: impl Fn(&Identifier) -> Option<Cow<'v, VariableValue>> + Copy,
-    ) -> bool {
-        self.0
-            .get(response)
-            .into_iter()
-            .flatten()
-            .all(|visibility| visibility.shown(value))
+/// The outcome that shows or hides `part`, and where the part was read from,
+/// when it is feedback in the body of an item.
+fn feedback_of(part: BodyPart<'_>) -> Option<(&Identifier, Location)> {
+    match part {
+        BodyPart::FeedbackBlock(block) => Some((&block.outcome_identifier, block.location)),
+        BodyPart::FeedbackInline(inline) => Some((&inline.outcome_identifier, inline.location)),
+        _ => None,
     }
 }
 
-/// The response variables `part` binds when it is an interaction: the one
-/// it is bound to, and, for a text entry or extended text interaction, the
-/// one its `string-identifier` names.
-fn bound(part: BodyPart<'_>) -> impl Iterator<Item = &Identifier> {
-    let typed = string_binding(part).map(|(typed, _)| typed);
-    part.response_identifier().into_iter().chain(typed)
+/// The position that `part` was read from, when it is feedback in the body of
+/// an item that was read.
+fn feedback_position(part: BodyPart<'_>) -> Option<Position> {
+    feedback_of(part).and_then(|(_, location)| location.position())
 }

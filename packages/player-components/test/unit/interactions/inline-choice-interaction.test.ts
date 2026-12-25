@@ -52,6 +52,21 @@ test("the interaction's label is shown before the list and names it, and each op
   );
 });
 
+/** player/rendering#Options that are a picture and a formula */
+test("an option shows an image by its alternative text and a formula as people type it on one line", async () => {
+  const { list } = await placeList(
+    itemMarkup(
+      '<p>Pour <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="X"><img src="cup.png" alt="a full cup"/></qti-inline-choice><qti-inline-choice identifier="Y"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">12\\frac{1}{2}</annotation></semantics></math> ml</qti-inline-choice></qti-inline-choice-interaction>.</p>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>',
+    ),
+  );
+  expect([...list.options].map(({ text }) => text)).toEqual([
+    "Choose an answer",
+    "a full cup",
+    "12 1/2 ml",
+  ]);
+});
+
 /**
  * player/rendering#Inline choice
  */

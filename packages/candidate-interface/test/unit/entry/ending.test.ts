@@ -19,8 +19,8 @@ import {
   RESULTS,
   settle,
   tab,
-  TAKING,
   taking,
+  TAKING,
   useFlowTimers,
 } from "./support.ts";
 
@@ -42,7 +42,8 @@ test("each way an attempt ends has its page, with what the player says of the an
         page: "end",
         end,
         allSaved,
-        candidatesRead: "score",
+        entry: TAKING,
+        endedAt: expect.any(String) as string,
       });
       expect(held.token()).toBeUndefined();
     }
@@ -199,7 +200,7 @@ test("an attempt whose result is released as it ends shows the result on the end
     { ...ENDED, result: "awaited" },
     {
       ...ENDED,
-      result: { result: RESULTS.results[0], isReviewable: true },
+      result: { result: RESULTS.results[0], read: RESULTS },
     },
   ]);
   expect(held.endpoints.follow).toHaveBeenLastCalledWith(
@@ -307,7 +308,7 @@ test("a result kept at the end is shown released where results are released at c
   expect(released.views.at(-1)).toEqual({
     ...ENDED,
     chosen: "kept",
-    result: { result: RESULTS.results[0], isReviewable: true },
+    result: { result: RESULTS.results[0], read: RESULTS },
   });
 
   const later = await offered("by_staff");

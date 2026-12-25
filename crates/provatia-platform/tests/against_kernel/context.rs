@@ -5,11 +5,10 @@
 
 use std::fmt::Write as _;
 
-use provatia_kernel_client::{AttemptId, QtiValue};
-use provatia_platform::id::{EntryId, OrganizationId};
+use provatia_kernel_client::{AttemptId, QtiValue, RoleView};
+use provatia_platform::id::EntryId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
@@ -23,7 +22,7 @@ use crate::support::{
 /// The files of a package of a test of one item, which declares the context
 /// variable `COHORT` and whose response processing sets its outcomes `ROOM`
 /// to the environment identifier and `GROUP` to `COHORT`.
-fn context_package() -> Vec<(String, Vec<u8>)> {
+pub(crate) fn context_package() -> Vec<(String, Vec<u8>)> {
     let item = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="context-reader" title="Context" adaptive="false" time-dependent="false">
   <qti-context-declaration identifier="COHORT" cardinality="single" base-type="string"/>
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
@@ -64,76 +63,26 @@ fn package_without_context() -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-/// platform/access#Invigilator and the context variables of two tests
-/// platform/access#Context variables of a later version
+/// platform/staff-interface/questions#Preview of content that declares no context
 #[tokio::test]
-async fn an_invigilator_reads_of_each_version_whether_it_declares_context_variables() {
+async fn a_description_says_whether_the_test_or_its_item_declares_a_context() {
     let (instance, author, _) = signed_in(&[Role::Author]).await;
-    let planets = provatia_service_testing::content::files();
-    for package in [&planets, &package_without_context(), &context_package()] {
-        let imported = import_package(&instance, &author, package).await;
-        assert_eq!(
-            imported.status(),
-            StatusCode::CREATED,
-            "{}",
-            imported.text()
-        );
-    }
-    let organization: Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
-        .fetch_one(&instance.database.pool)
-        .await
-        .expect("the organisation");
-    let invigilator = instance
-        .staff_session(
-            OrganizationId::from(organization),
-            "ani@example.org",
-            &[Role::Invigilator],
-        )
-        .await;
-
-    let listed = instance.read("/v1/tests", &invigilator).await;
-
-    let tests = listed["data"].as_array().expect("the tests");
-    let declares = |test: &Value| {
-        (
-            test["version"].clone(),
-            test["declares_context_variables"].clone(),
-        )
-    };
-    assert_eq!(
-        tests.iter().map(declares).collect::<Vec<_>>(),
-        [(json!(1), json!(false)), (json!(2), json!(true))]
-    );
-    for untold in ["COHORT", "context-reader"] {
-        assert!(!listed.to_string().contains(untold), "{listed}");
-    }
-
-    let path = format!("/v1/tests/{}", tests[1]["id"].as_str().expect("a test"));
-    let first = instance
-        .read(&format!("{path}?version=1"), &invigilator)
-        .await;
-    let latest = instance.read(&path, &invigilator).await;
-    assert_eq!(latest, tests[1]);
-    // The number is that of the latest version, whichever outline is given.
-    assert_eq!(declares(&first), (json!(2), json!(false)));
-    let absent = instance
-        .get(&format!("{path}?version=3"), &invigilator)
-        .await;
-    assert_eq!(absent.status(), StatusCode::NOT_FOUND, "{}", absent.text());
-}
-
-/// platform/access#Examinations of two tests
-#[tokio::test]
-async fn an_examination_says_whether_its_test_declares_context_variables() {
-    let (instance, session, _) = signed_in(&[Role::Administrator]).await;
-    let planets = provatia_service_testing::content::files();
-
-    for (files, declares) in [(context_package(), true), (planets, false)] {
-        let examination =
-            examination_with_entries(&instance, &session, (&files, 1), &open_window()).await;
-        let path = format!("/v1/examinations/{examination}");
-        let held = instance.read(&path, &session).await;
-        assert_eq!(held["declares_context_variables"], json!(declares));
+    for (package, declares) in [
+        (context_package(), true),
+        (package_without_context(), false),
+    ] {
+        let imported: Value = import_package(&instance, &author, &package).await.json();
+        let content = imported["content"].as_array().expect("the content");
+        assert_eq!(content.len(), 2, "the test and its item");
+        for version in content {
+            let path = format!(
+                "/v1/content/{}/versions/{}/description",
+                version["id"].as_str().expect("an identifier"),
+                version["version"]
+            );
+            let description = instance.read(&path, &author).await;
+            assert_eq!(description["declares_context"], declares, "{version}");
+        }
     }
 }
 
@@ -172,7 +121,7 @@ async fn outcomes_of(published: &Published, entry: EntryId) -> [Option<QtiValue>
     as_candidate(Method::POST, &["end"], None).await;
     let read = published
         .kernel
-        .get_result_item(&AttemptId::from(attempt.to_owned()), "I1")
+        .get_result_item(&AttemptId::from(attempt.to_owned()), "I1", RoleView::Scorer)
         .await
         .expect("the item's result");
     ["ROOM", "GROUP"].map(|outcome| read.outcomes.get(outcome).cloned())
@@ -212,7 +161,7 @@ async fn an_attempt_starts_with_the_entrys_room_and_the_values_the_examination_s
 }
 
 /// The fields `answer` names, refusing with 422 and `invalid_request`.
-fn invalid_fields(answer: &Answer) -> Vec<String> {
+pub(crate) fn invalid_fields(answer: &Answer) -> Vec<String> {
     assert_eq!(
         answer.status(),
         StatusCode::UNPROCESSABLE_ENTITY,
@@ -370,7 +319,7 @@ async fn an_entrys_value_of_a_variable_the_test_does_not_declare_is_refused() {
 
 /// platform/entries#Context of an entry too long
 #[tokio::test]
-async fn an_entry_takes_context_values_of_4096_bytes_and_100_values_until_the_close() {
+async fn an_entry_takes_context_values_of_4096_bytes_and_100_values_at_most() {
     let published = Published::of_package(&subjects_package(), 1).await;
     let entry = published.entry();
     let subjects = json!({ "SUBJECTS": { "list": { "identifier": ["physics", "biology"] } } });
@@ -422,7 +371,7 @@ async fn an_entrys_value_takes_the_place_of_the_examinations_in_its_attempt_alon
 /// The files of a package of a test of a test part for each of `physics`,
 /// `chemistry`, and `biology`, of one item each, which a candidate is
 /// presented when the context variable `SUBJECTS` holds its identifier.
-fn subjects_package() -> Vec<(String, Vec<u8>)> {
+pub(crate) fn subjects_package() -> Vec<(String, Vec<u8>)> {
     let item = |subject: &str| {
         format!(
             r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="{subject}" title="{subject}" adaptive="false" time-dependent="false">
@@ -513,7 +462,7 @@ async fn a_candidate_is_presented_the_test_parts_of_the_subjects_their_entry_nam
 
 /// The package of a test of two parts, `P1` of 7,200 seconds and `P2` of
 /// 600, of one item each.
-fn two_parts() -> Vec<(String, Vec<u8>)> {
+pub(crate) fn two_parts() -> Vec<(String, Vec<u8>)> {
     let parts = r#"<qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
     <qti-time-limits max-time="7200"/>
     <qti-assessment-section identifier="S1" title="First" visible="true"><qti-assessment-item-ref identifier="I1" href="items/context.xml"/></qti-assessment-section>
@@ -527,7 +476,7 @@ fn two_parts() -> Vec<(String, Vec<u8>)> {
 
 /// platform/entries#After the start
 #[tokio::test]
-async fn the_additional_time_of_an_entry_changes_only_until_its_attempt_starts() {
+async fn the_settings_of_an_entry_change_only_until_its_attempt_starts() {
     let published = Published::of_package(&two_parts(), 1).await;
     let entry = published.entry();
     let given = json!({ "additional_seconds": { "P1": 1800, "P2": 300 } });
@@ -540,6 +489,8 @@ async fn the_additional_time_of_an_entry_changes_only_until_its_attempt_starts()
         &json!({ "additional_seconds": { "P1": 600 } }),
     )
     .await;
+    let context = json!({ "context_values": { "COHORT": string("B2") } });
+    let context = change_entry(&published, entry, &context).await;
     let same = change_entry(&published, entry, &given).await;
 
     assert_eq!(before.status(), StatusCode::OK, "{}", before.text());
@@ -547,31 +498,37 @@ async fn the_additional_time_of_an_entry_changes_only_until_its_attempt_starts()
         before.json::<Value>()["additional_seconds"],
         json!({ "P1": 1800, "P2": 300 })
     );
-    assert_eq!(after.status(), StatusCode::CONFLICT);
-    assert_eq!(after.json::<Value>()["code"], "attempt_started");
+    for refused in [after, context] {
+        assert_eq!(refused.status(), StatusCode::CONFLICT);
+        assert_eq!(refused.json::<Value>()["code"], "attempt_started");
+    }
     assert_eq!(same.status(), StatusCode::OK, "the same time is no change");
 }
 
 /// platform/entries#Unit the test does not hold
+/// platform/entries#Section without a time limit
 #[tokio::test]
-async fn additional_seconds_of_a_unit_the_test_does_not_hold_are_refused() {
+async fn additional_seconds_of_a_unit_whose_time_the_test_does_not_limit_are_refused() {
     let published = Published::of_package(&two_parts(), 1).await;
     let entry = published.entry();
 
     let refused = change_entry(
         &published,
         entry,
-        &json!({ "additional_seconds": { "P1": 1800, "P3": 300 } }),
+        &json!({ "additional_seconds": { "P1": 1800, "P3": 300, "S1": 300, "context": 300 } }),
     )
     .await;
     let held = change_entry(
         &published,
         entry,
-        &json!({ "additional_seconds": { "context": 60, "P2": 60, "S1": 60, "I2": 60 } }),
+        &json!({ "additional_seconds": { "P2": 60, "I2": 60 } }),
     )
     .await;
 
-    assert_eq!(invalid_fields(&refused), ["/additional_seconds/P3"]);
+    assert_eq!(
+        invalid_fields(&refused),
+        ["P3", "S1", "context"].map(|unit| format!("/additional_seconds/{unit}"))
+    );
     assert_eq!(held.status(), StatusCode::OK, "{}", held.text());
 }
 

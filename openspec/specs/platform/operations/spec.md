@@ -83,14 +83,14 @@ The assessment platform SHALL follow the event log of each organisation's tenant
 - **THEN** the entry is `completed` and its essay is a response to mark, without a number in the test
 
 ### Requirement: Kernel events no longer held
-When the kernel refuses the stored position, the events after it deleted (`specs/kernel/events` "Events kept for 90 days"), the assessment platform SHALL read the kernel's deliveries and results, complete each completed attempt with its responses to mark and its `result.finalized` event, close each examination whose delivery is closed, ask again for each unfinished erasure, and follow the log from the refusal's position. It SHALL record no `examination.rescored` for a rescoring ended meanwhile.
+When the kernel refuses the stored position, the events after it deleted (`specs/kernel/events` "Events kept for 90 days"), the assessment platform SHALL read the kernel's deliveries and results, complete each completed attempt with its responses to mark and its `result.finalized` event, close each examination whose delivery is closed, ask again for each unfinished erasure, and follow the log from the refusal's position.
 
 #### Scenario: Kernel events deleted before they are read
 - **WHEN** an attempt is completed and its delivery closed while the assessment platform is stopped, and it starts again once the kernel has deleted the events of both
 - **THEN** the entry of the attempt is `completed`, the examination is closed, the log holds one `entry.completed`, one `result.finalized`, and one `examination.closed` event, and an attempt completed later completes its entry
 
 ### Requirement: Results revised in events no longer held
-Reading again as "Kernel events no longer held" states, the assessment platform SHALL also ask the kernel for the revision of each result it knows to be final, keep the outcomes of each that has a later revision than the one it kept, and compute the ranks of its examination again. It SHALL compute the cohort scores of every closed examination again.
+Reading again as "Kernel events no longer held" states, the assessment platform SHALL also ask the kernel for the revision of each result it knows to be final, keep the outcomes of each that has a later revision than the one it kept, and compute the ranks of its examination again. Rescorings of an examination that ended meanwhile SHALL have the effects of one end: its cohort scores are computed again, and one `examination.rescored` is recorded.
 
 #### Scenario: Score corrected in an event deleted before it is read
 - **WHEN** the final score of an attempt is corrected from 4 to 5 while the assessment platform is stopped, and it starts again once the kernel has deleted the event of the correction
@@ -98,7 +98,7 @@ Reading again as "Kernel events no longer held" states, the assessment platform 
 
 #### Scenario: Rescoring ended in an event deleted before it is read
 - **WHEN** the rescoring of an examination with a `standardised` cohort score ends, and the kernel deletes its events before the assessment platform reads them
-- **THEN** every attempt's cohort score is computed again over the new values
+- **THEN** every attempt's cohort score is computed again over the new values, and the log holds one `examination.rescored`
 
 ### Requirement: Transfers passed on from the kernel
 A package or a file that the assessment platform passes on from the kernel SHALL fail when its head, or the next part of it, does not arrive within 30 seconds. One that the kernel breaks off SHALL reach the client as a broken transfer, and one whose client leaves SHALL end at the kernel too.

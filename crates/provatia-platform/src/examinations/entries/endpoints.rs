@@ -21,10 +21,10 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use utoipa::openapi::schema::{Object, ObjectBuilder, SchemaType, Type};
 
-use super::{Entry, EntryQuery, EntryState};
+use super::{Entry, EntryQuery, EntryState, given_scores};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once, authorized, change};
+use crate::api::change::{Access, Changed, act_once, authorized, change, preview};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED, KernelProblems, ProblemEntry};
@@ -32,10 +32,12 @@ use crate::candidates::endpoints::{covers_records, refuse_unknown};
 use crate::candidates::{self, CandidateQuery, CandidateRecord, groups, photos};
 use crate::examinations::context::{self, ContextError, ContextValues, values_patch_schema};
 use crate::examinations::endpoints::{filter_state, no_context, refuse_closed, unknown};
+use crate::examinations::moves::no_other;
 use crate::examinations::offered_test::tested;
 use crate::examinations::publication::{Issued, issue_codes};
-use crate::examinations::{self, ExaminationState, held};
-use crate::id::{CandidateRecordId, EntryId, ExaminationId, GroupId};
+use crate::examinations::taken_along::{self, LeftOut, ReadTest};
+use crate::examinations::{self, Examination, ExaminationState, held};
+use crate::id::{CandidateRecordId, EntryId, ExaminationId, GroupId, OrganizationId};
 use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
 use crate::staff::assignments::{self, Coverage, Room};
@@ -47,7 +49,7 @@ use provatia_api::{EntityTag, IfMatch, Tagged};
 const MAX_UNITS: usize = 100;
 
 /// The candidate records one request enters at most.
-const MAX_RECORDS_ENTERED: usize = 1_000;
+pub(super) const MAX_RECORDS_ENTERED: usize = 1_000;
 
 /// An entry, as the API writes it.
 #[derive(Serialize, ToSchema)]
@@ -93,6 +95,20 @@ pub(crate) struct EntryView {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     #[schema(required = false)]
     additional_seconds: BTreeMap<String, u32>,
+    /// The scores from elsewhere it holds, by the test outcome's identifier,
+    /// such as `SKD`: a number, or `null` for a candidate who has none;
+    /// absent when it holds none.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[schema(required = false)]
+    outcomes: BTreeMap<String, Option<f64>>,
+    /// When its results were released; absent until they are. From then on a
+    /// change of a score it holds states its reason.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    released_at: Option<OffsetDateTime>,
     /// The room its candidate sits in, or `null` for none.
     #[schema(required = true, min_length = 1, max_length = 100)]
     room: Option<String>,
@@ -127,6 +143,8 @@ impl EntryView {
             attempt_open: entry.open_attempt,
             context_values: entry.context_values.to_members(),
             additional_seconds: entry.additional_seconds,
+            outcomes: given_scores::numbers(&entry.outcomes),
+            released_at: entry.released_at,
             room: entry.room,
             access_code: None,
             created_at: entry.created_at,
@@ -214,6 +232,14 @@ struct AddEntries {
     /// when omitted.
     #[schema(value_type = Option<String>, nullable = false, min_length = 1, max_length = 100)]
     room: Option<Room>,
+    /// Another examination: each entry added states the additional time, the
+    /// values of context variables, and the scores from elsewhere of the
+    /// entry there of the same candidate record, as an entry moved does.
+    #[schema(nullable = false)]
+    take_along_from: Option<ExaminationId>,
+    /// Whether to answer what the request would do, and enter nobody.
+    #[schema(nullable = false)]
+    preview: Option<bool>,
 }
 
 impl AddEntries {
@@ -226,6 +252,8 @@ impl AddEntries {
         );
         let group = members.optional("group", member::identifier::<GroupId>);
         let room = members.optional("room", member::parsed);
+        let take_along_from = members.optional("take_along_from", member::identifier);
+        let preview = members.optional("preview", member::boolean);
         match (&candidate_records, &group) {
             (None, None) => {
                 members.fault("candidate_records", "is required, or group in its place");
@@ -237,28 +265,98 @@ impl AddEntries {
             candidate_records,
             group,
             room,
+            take_along_from,
+            preview,
         }))
     }
 
     /// The candidate records the request names, or the members its group
-    /// has now, of the organisation `transaction` acts for; refuses those
-    /// the organisation does not hold.
+    /// has now, of the organisation `transaction` acts for.
+    async fn named(
+        &self,
+        transaction: &mut PgConnection,
+    ) -> Result<Vec<CandidateRecordId>, sqlx::Error> {
+        match self.group {
+            Some(group) => groups::list_members(transaction, group).await,
+            None => Ok(self.candidate_records.clone().unwrap_or_default()),
+        }
+    }
+
+    /// Those [`named`](Self::named), of which it refuses the ones the
+    /// organisation does not hold.
     async fn records(
         &self,
         transaction: &mut PgConnection,
     ) -> Result<Vec<CandidateRecordId>, ApiError> {
-        let mut records = self.candidate_records.clone().unwrap_or_default();
-        refuse_unknown(transaction, "candidate_records", &records).await?;
-        if let Some(group) = self.group {
-            groups::load(transaction, group).await?.ok_or_else(|| {
-                RequestError::Invalid(vec![InvalidField::new(
-                    json_pointer(&["group"]),
-                    format!("no group is {group}"),
-                )])
-            })?;
-            records.extend(groups::list_members(transaction, group).await?);
+        let records = self.named(transaction).await?;
+        let Some(group) = self.group else {
+            refuse_unknown(transaction, "candidate_records", &records).await?;
+            return Ok(records);
+        };
+        let held = groups::load(transaction, group).await?;
+        held.map(|_| records).ok_or_else(|| {
+            let unknown =
+                InvalidField::new(json_pointer(&["group"]), format!("no group is {group}"));
+            RequestError::Invalid(vec![unknown]).into()
+        })
+    }
+
+    /// The test of `examination`, where it may not take what the entries to
+    /// take along from state.
+    async fn read_test(
+        &self,
+        state: &ApiState,
+        (organization, actor): (OrganizationId, Actor),
+        examination: ExaminationId,
+    ) -> Result<Option<ReadTest>, ApiError> {
+        let Some(from) = self.take_along_from else {
+            return Ok(None);
+        };
+        let (mut transaction, _) =
+            authorized(state.pool(), organization, actor, Scope::ExaminationsWrite).await?;
+        let records = self.named(&mut transaction).await?;
+        let named = EntryQuery {
+            candidate_records: Some(&records),
+            ..EntryQuery::of(from)
+        };
+        taken_along::read_test(
+            state,
+            organization,
+            transaction,
+            (from, examination),
+            &named,
+        )
+        .await
+    }
+
+    /// Gives `added`, entries just added to `to`, what the entries to take
+    /// along from state, each of which the assignments of `actor` must cover.
+    async fn take_along(
+        &self,
+        transaction: &mut PgConnection,
+        actor: Actor,
+        to: &Examination,
+        test: Option<&ReadTest>,
+        added: &mut [Entry],
+    ) -> Result<Vec<LeftOut>, ApiError> {
+        let Some(from) = self.take_along_from else {
+            return Ok(Vec::new());
+        };
+        let from = examinations::load(transaction, from)
+            .await?
+            .filter(|from| from.id != to.id)
+            .ok_or_else(|| no_other("/take_along_from", from))?;
+        let records: Vec<_> = added.iter().map(|entry| entry.candidate_record).collect();
+        let named = EntryQuery {
+            candidate_records: Some(&records),
+            ..EntryQuery::of(from.id)
+        };
+        let former = super::list(transaction, &named).await?;
+        let covered = assignments::coverage(transaction, actor, from.id).await?;
+        for entry in &former {
+            covered.require(entry.room.as_deref())?;
         }
-        Ok(records)
+        taken_along::take_along(transaction, (&from, to), test, &former, added).await
     }
 
     /// Refuses `actor` the request, which names `records`, when their
@@ -302,12 +400,16 @@ impl AddEntries {
 /// key of a request that completed, which adds none, the entries of the
 /// candidate records it names, or of the members its group has now, as they
 /// now stand.
-#[derive(Serialize, ToSchema)]
+#[derive(Default, Serialize, ToSchema)]
 pub(crate) struct AddedEntries {
     /// Each entry added, none for a candidate record entered already; for a
     /// repeat, each entry of a candidate record the request names, or of a
     /// member of its group.
     added: Vec<EntryView>,
+    /// What the entries to take along from state and the test of this
+    /// examination does not take, so that no entry added states it; for a
+    /// repeat, nothing.
+    left_out: Vec<LeftOut>,
 }
 
 #[utoipa::path(
@@ -323,14 +425,17 @@ pub(crate) struct AddedEntries {
                    examination with rooms, an invigilator or a coordinator who is not an administrator enters \
                    candidates in no room or in one they are assigned to; and in any examination, no candidate record \
                    their list of candidate records leaves out. A group that holds one is refused whole, and `errors` \
-                   names `/group`.",
+                   names `/group`. With `take_along_from`, the entries added state what those of that examination \
+                   do, but for what the test of this one does not take, which the answer names; with `preview`, \
+                   the answer says so before anybody is entered, and discloses no access code.",
     params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey),
     request_body(content = AddEntries, content_type = "application/json"),
     responses(
         (status = 200, description = "The entries added", body = AddedEntries),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
-        (status = 409, description = "The examination is closed: `examination_closed`"),
-        (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
+        (status = 409, description = "The examination is closed: `examination_closed`; or what the entries take along, or the test that takes it, was changed meanwhile: `examination_changed`"),
+        (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters, or takes along from what is no other examination of the organisation: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
+        KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -346,95 +451,134 @@ pub(crate) async fn add(
     let request = AddEntries::read(members)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
+    let test = request
+        .read_test(&state, (organization, actor), examination)
+        .await?;
+    let is_preview = request.preview == Some(true);
+    let work = async |transaction: &mut PgConnection| {
+        let examination = examinations::lock(transaction, examination)
+            .await?
+            .ok_or_else(|| unknown(examination))?;
+        refuse_closed(&examination)?;
+        if let Some(room) = &request.room {
+            assignments::coverage(transaction, actor, examination.id)
+                .await?
+                .require(Some(room.as_str()))?;
+        }
+        let records = request.records(transaction).await?;
+        request
+            .refuse_uncovered(transaction, actor, examination.id, &records)
+            .await?;
+        let mut added = super::insert(
+            transaction,
+            organization,
+            examination.id,
+            &records,
+            request.room.as_ref(),
+        )
+        .await?;
+        if added.is_empty() {
+            return Ok(Changed::unchanged(Json(AddedEntries::default())));
+        }
+        let left_out = request
+            .take_along(transaction, actor, &examination, test.as_ref(), &mut added)
+            .await?;
+        let events = added
+            .iter()
+            .map(|entry| Event {
+                kind: EventType::EntryAdded,
+                resource: entry.id.to_string(),
+                state: json!({ "examination": examination.id, "state": entry.state }),
+            })
+            .collect();
+        let added = if examination.state == ExaminationState::Published && !is_preview {
+            issue(
+                transaction,
+                &state,
+                (organization, actor),
+                &examination,
+                added,
+            )
+            .await?
+        } else {
+            added
+                .into_iter()
+                .map(|entry| EntryView::new(entry, None))
+                .collect()
+        };
+        Ok(Changed::new(
+            Json(AddedEntries { added, left_out }),
+            AuditRecord::new("entry.add", &examination.id),
+            events,
+        ))
+    };
+    let access = Access::Scope(Scope::ExaminationsWrite);
+    if is_preview {
+        return preview(&state.database, organization, actor, access, work).await;
+    }
     act_once(
         &state.database,
         organization,
         actor,
-        Access::Scope(Scope::ExaminationsWrite),
+        access,
         &once,
         examination.to_string(),
-        async |transaction| {
-            let examination = examinations::lock(transaction, examination)
-                .await?
-                .ok_or_else(|| unknown(examination))?;
-            refuse_closed(&examination)?;
-            if let Some(room) = &request.room {
-                assignments::coverage(transaction, actor, examination.id)
-                    .await?
-                    .require(Some(room.as_str()))?;
-            }
-            let records = request.records(transaction).await?;
-            request
-                .refuse_uncovered(transaction, actor, examination.id, &records)
-                .await?;
-            let added = super::insert(
-                transaction,
-                organization,
-                examination.id,
-                &records,
-                request.room.as_ref(),
-            )
-            .await?;
-            if added.is_empty() {
-                return Ok(Changed::unchanged(Json(AddedEntries { added: Vec::new() })));
-            }
-            let events = added
-                .iter()
-                .map(|entry| Event {
-                    kind: EventType::EntryAdded,
-                    resource: entry.id.to_string(),
-                    state: json!({ "examination": examination.id, "state": entry.state }),
-                })
-                .collect();
-            let added = if examination.state == ExaminationState::Published {
-                let ids: Vec<_> = added.iter().map(|entry| entry.id).collect();
-                let mut issued =
-                    issue_codes(transaction, &state, organization, examination.id, &ids).await?;
-                let covered = assignments::coverage(transaction, actor, examination.id).await?;
-                added
-                    .into_iter()
-                    .map(|entry| {
-                        let given = issued.remove(&entry.id).expect("an entry added is issued");
-                        EntryView::issued(entry, given, &covered)
-                    })
-                    .collect()
-            } else {
-                added
-                    .into_iter()
-                    .map(|entry| EntryView::new(entry, None))
-                    .collect()
-            };
-            let added = AddedEntries { added };
-            Ok(Changed::new(
-                Json(added),
-                AuditRecord::new("entry.add", &examination.id),
-                events,
-            ))
-        },
-        async |transaction| {
-            let records = request.records(transaction).await?;
-            let named = EntryQuery {
-                candidate_records: Some(&records),
-                ..EntryQuery::of(examination)
-            };
-            // Of a record entered before in a room the request's assignments
-            // do not cover, the first answer held nothing.
-            let covered = assignments::coverage(transaction, actor, examination).await?;
-            let room = request.room.as_ref().map(Room::as_str);
-            Ok(Json(AddedEntries {
-                added: super::list(transaction, &named)
-                    .await?
-                    .into_iter()
-                    .filter(|entry| {
-                        let entered_in = entry.room.as_deref();
-                        entered_in == room || covered.covers(entered_in)
-                    })
-                    .map(|entry| EntryView::new(entry, None))
-                    .collect(),
-            }))
-        },
+        work,
+        async |transaction| added_before(transaction, actor, examination, &request).await,
     )
     .await
+}
+
+/// The answer to a repeat of `request`, by which `actor` entered candidate
+/// records in `examination`.
+async fn added_before(
+    transaction: &mut PgConnection,
+    actor: Actor,
+    examination: ExaminationId,
+    request: &AddEntries,
+) -> Result<Json<AddedEntries>, ApiError> {
+    let records = request.records(transaction).await?;
+    let named = EntryQuery {
+        candidate_records: Some(&records),
+        ..EntryQuery::of(examination)
+    };
+    // Of a record entered before in a room the request's assignments do not
+    // cover, the first answer held nothing.
+    let covered = assignments::coverage(transaction, actor, examination).await?;
+    let room = request.room.as_ref().map(Room::as_str);
+    Ok(Json(AddedEntries {
+        added: super::list(transaction, &named)
+            .await?
+            .into_iter()
+            .filter(|entry| {
+                let entered_in = entry.room.as_deref();
+                entered_in == room || covered.covers(entered_in)
+            })
+            .map(|entry| EntryView::new(entry, None))
+            .collect(),
+        left_out: Vec::new(),
+    }))
+}
+
+/// `added`, entries just added to `examination`, which is published, each
+/// with the number and the access code it is issued here.
+async fn issue(
+    transaction: &mut PgConnection,
+    state: &ApiState,
+    (organization, actor): (OrganizationId, Actor),
+    examination: &Examination,
+    added: Vec<Entry>,
+) -> Result<Vec<EntryView>, ApiError> {
+    let ids: Vec<_> = added.iter().map(|entry| entry.id).collect();
+    let mut issued = issue_codes(transaction, state, organization, examination.id, &ids).await?;
+    let covered = assignments::coverage(transaction, actor, examination.id).await?;
+    Ok(added
+        .into_iter()
+        .map(|entry| {
+            let given = issued.remove(&entry.id).expect("an entry added is issued");
+            EntryView::issued(entry, given, &covered)
+        })
+        .collect())
 }
 
 /// The candidate records of `entries` by their identifiers, when the scopes
@@ -466,6 +610,10 @@ pub(crate) struct EntryFilter {
     #[serde(default, deserialize_with = "deserialize_composed")]
     #[param(nullable = false)]
     room: Option<String>,
+    /// Only the entries, not withdrawn, that hold no score from elsewhere for
+    /// the test outcome of this identifier, such as `SKD`.
+    #[param(nullable = false)]
+    without_outcome: Option<String>,
 }
 
 #[utoipa::path(
@@ -474,8 +622,8 @@ pub(crate) struct EntryFilter {
     operation_id = "list_entries",
     tag = "examinations",
     summary = "List the entries of an examination",
-    description = "The examination's entries, oldest first, a page at a time, limited to those in a state and in a \
-                   room, when given, each with the candidate's name and reference when the request also has \
+    description = "The examination's entries, oldest first, a page at a time, limited to those in a state, in a \
+                   room, and without a score, when given, each with the candidate's name and reference when the request also has \
                    `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an \
                    administrator lists the entries their assignments cover alone.",
     params(("examination" = ExaminationId, Path, description = "The examination"), EntryFilter, PageQuery),
@@ -511,6 +659,7 @@ pub(crate) async fn list(
         &EntryQuery {
             state: in_state,
             rooms: rooms.as_deref(),
+            without_outcome: filter.without_outcome.as_deref(),
             page: Some(page),
             ..EntryQuery::of(examination)
         },
@@ -782,10 +931,9 @@ impl EntryChange {
     tag = "examinations",
     summary = "Change an entry",
     description = "Changes the values of context variables an entry's attempts start with, in the place of the \
-                   examination's for each variable it names, such as the subjects its candidate chose, until the \
-                   examination is closed, an attempt started before keeping those it started with; the seconds its \
-                   attempt adds to each timed unit, until an attempt of it has started; and the room its \
-                   candidate sits in, until the close. In an examination with rooms, an invigilator or a coordinator \
+                   examination's for each variable it names, such as the subjects its candidate chose, and the \
+                   seconds its attempt adds to each timed unit, until an attempt of it has started; and the room its \
+                   candidate sits in, until the examination is closed. In an examination with rooms, an invigilator or a coordinator \
                    who is not an administrator changes an entry their assignments cover alone, and removes the last \
                    room of the examination only with an assignment to the whole of it.",
     params(
@@ -799,8 +947,8 @@ impl EntryChange {
             ("ETag" = String, description = "The entity tag of what a change of the entry changes"),
         )),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
-        (status = 409, description = "The examination is closed: `examination_closed`; or the additional seconds change once an attempt of the entry has started, or while its start waits for the kernel: `attempt_started`"),
-        (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or a value or a timed unit is one the examination's test does not hold, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT` or `/additional_seconds/P3`: `invalid_request`"),
+        (status = 409, description = "The examination is closed: `examination_closed`; or the context values or the additional seconds change once an attempt of the entry has started, or while its start waits for the kernel: `attempt_started`"),
+        (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or the examination's test does not declare a variable, holds no such unit or gives it no time limit, or declares the variable otherwise than the value is, named as `/context_values/COHRT` or `/additional_seconds/P3`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -864,31 +1012,36 @@ pub(crate) async fn update(
             )))?;
             let mut changed = false;
             let mut faults = Vec::new();
-            if let Some(values) = asked.context_values(&locked)? {
-                if let Some(described) = described.as_deref()
-                    && values != locked.context_values
-                {
+            let values = asked
+                .context_values(&locked)?
+                .filter(|values| *values != locked.context_values);
+            let seconds = asked
+                .additional_seconds
+                .as_ref()
+                .filter(|seconds| **seconds != locked.additional_seconds);
+            // A start that has read them holds them while the kernel is asked
+            // (`specs/platform/entries` "Settings changed before the start").
+            if (values.is_some() || seconds.is_some())
+                && (locked.attempts > 0
+                    || !(super::list_starting(transaction, &[entry]).await?).is_empty())
+            {
+                return Err(ApiError::new(
+                    Code::AttemptStarted,
+                    format!(
+                        "an attempt of the entry {entry} has started, or is starting, with the \
+                         context and the time it was given then"
+                    ),
+                ));
+            }
+            if let Some(values) = values {
+                if let Some(described) = described.as_deref() {
                     faults.extend(held::undeclared(described, &values, &[]));
                 }
                 changed |= super::update_context_values(transaction, entry, &values).await?;
             }
-            if let Some(seconds) = &asked.additional_seconds
-                && *seconds != locked.additional_seconds
-            {
-                // A start that has read the seconds holds them while the
-                // kernel is asked (`specs/platform/entries` "Additional time
-                // of an entry").
-                if locked.attempts > 0 || super::load_starting(transaction, entry).await? {
-                    return Err(ApiError::new(
-                        Code::AttemptStarted,
-                        format!(
-                            "an attempt of the entry {entry} has started, or is starting, with \
-                             the time it was given then"
-                        ),
-                    ));
-                }
+            if let Some(seconds) = seconds {
                 if let Some(described) = described.as_deref() {
-                    faults.extend(held::unheld(described, seconds, &[]));
+                    faults.extend(held::untimed(described, seconds, &[]));
                 }
                 changed |= super::update_additional_seconds(transaction, entry, seconds).await?;
             }

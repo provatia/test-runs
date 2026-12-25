@@ -1,5 +1,7 @@
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
+import type { HighlightId } from "@provatia/attempt-controller";
+import type { ItemKey } from "@provatia/kernel-client";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -20,6 +22,9 @@ function spokenOn(settings: string): ActiveSupports {
 function readAloudWith(more = ""): string {
   return `<reading-type>computer-read-aloud</reading-type>${more}<link-indication>none</link-indication><typing-echo>none</typing-echo>`;
 }
+
+/** The supports that read aloud, at the defaults. */
+const READS_ALOUD = spokenOn(readAloudWith());
 
 /** The markup of an item whose modal feedback says "Well done". */
 const PRAISED = itemMarkup(
@@ -120,7 +125,7 @@ test("with spoken on and no reading type, the item renderer offers no read-aloud
 test("read-aloud passes over content whose speech is suppressed for computer read-aloud, which stays visible", async () => {
   const { item, spoken } = await readItem(
     '<p>A figure of <span data-qti-suppress-tts="computer-read-aloud">twelve</span> boxes.</p><p data-qti-suppress-tts="all">Point A</p>',
-    spokenOn(readAloudWith()),
+    READS_ALOUD,
   );
   expect(spoken.map(({ text }) => text)).toEqual(["A figure of boxes."]);
   const marked = [
@@ -130,6 +135,51 @@ test("read-aloud passes over content whose speech is suppressed for computer rea
     true,
     true,
   ]);
+});
+
+/** player/accessibility#Content hidden by its author */
+test("read-aloud passes over content its author hides from assistive technology, and reads what is suppressed for screen readers alone", async () => {
+  const { spoken } = await readItem(
+    '<p>Mars <span aria-hidden="true">♂</span> has <span data-qti-suppress-tts="screen-reader">two</span> moons</p>',
+    READS_ALOUD,
+  );
+  expect(spoken.map(({ text }) => text)).toEqual(["Mars has two moons"]);
+});
+
+/** player/accessibility#Alternative text read aloud */
+test("read-aloud speaks what content gives in place of a formula, a picture, and a part of a line", async () => {
+  const { spoken } = await readItem(
+    '<p>Find <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="one half"><mfrac><mn>1</mn><mn>2</mn></mfrac></math> of angle <span aria-label="T, P, A">TPA</span> on <img src="map.png" alt="the map"/></p>',
+    READS_ALOUD,
+  );
+  expect(spoken.map(({ text }) => text)).toEqual([
+    "Find one half of angle T, P, A on the map",
+  ]);
+});
+
+test("read-aloud speaks the text of a highlight, and not the name of its control", async () => {
+  const spoken = recordSpeech();
+  const item = placeItem(itemMarkup("<p>Mars has two moons</p>"));
+  item.itemKey = "I1" as ItemKey;
+  item.supports = READS_ALOUD;
+  item.highlights = [
+    {
+      id: "highlight-1" as HighlightId,
+      region: { kind: "item", identifier: "I1" },
+      start: 9,
+      end: 18,
+      text: "two moons",
+      note: "",
+    },
+  ];
+  await item.updateComplete;
+  await expect
+    .poll(() => bodyRoot(item).querySelector("mark [aria-label]"))
+    .not.toBeNull();
+  readAloudControl(item)?.click();
+  await expect
+    .poll(() => spoken.map(({ text }) => text))
+    .toEqual(["Mars has two moons"]);
 });
 
 /** player/accessibility#Mathematics skipped */
@@ -147,7 +197,7 @@ test("read-aloud under skip-math-equations passes over MathML", async () => {
 test("read-aloud speaks the text of SSML without its markup", async () => {
   const { spoken } = await readItem(
     '<p>Spell <ssml:say-as xmlns:ssml="http://www.w3.org/2001/10/synthesis" interpret-as="characters">ABC</ssml:say-as></p>',
-    spokenOn(readAloudWith()),
+    READS_ALOUD,
   );
   expect(spoken.map(({ text }) => text)).toEqual(["Spell ABC"]);
 });
@@ -155,7 +205,7 @@ test("read-aloud speaks the text of SSML without its markup", async () => {
 test("read-aloud speaks the reading of ruby once, after its base and in its sentence", async () => {
   const { spoken } = await readItem(
     '<p xml:lang="ja">これは<ruby>本<rp>(</rp><rt>ほん</rt><rp>)</rp></ruby>です。</p>',
-    spokenOn(readAloudWith()),
+    READS_ALOUD,
   );
   expect(spoken.map(({ text }) => text)).toEqual(["これは本(ほん)です。"]);
 });
@@ -186,7 +236,7 @@ test("read-aloud plays the recording of a spoken card in place of speaking what 
       card: '<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="spoken"><qti-file-href mime-type="audio/wav">/v1/assets/grant/root/prompt.wav</qti-file-href></qti-card>',
     },
   ];
-  item.supports = spokenOn(readAloudWith());
+  item.supports = READS_ALOUD;
   await item.updateComplete;
   const control = readAloudControl(item);
   if (control == null) {
@@ -201,6 +251,33 @@ test("read-aloud plays the recording of a spoken card in place of speaking what 
     "https://kernel.example/v1/assets/grant/root/prompt.wav",
   ]);
   expect(spoken.map(({ text }) => text)).toEqual(["Choose one."]);
+});
+
+/** player/accessibility#Spoken card of text */
+test("read-aloud speaks the text of a spoken card in place of what refers to it, and what refers to a file it cannot play", async () => {
+  const spoken = recordSpeech();
+  const item = placeItem(
+    itemMarkup(
+      '<p>Find <span data-catalog-idref="text">TPA</span></p><p data-catalog-idref="file">Choose one.</p>',
+    ),
+  );
+  item.catalogCards = [
+    ["text", "<qti-html-content>Tea Pea A</qti-html-content>"],
+    [
+      "file",
+      '<qti-file-href mime-type="application/xml">/v1/assets/grant/root/choose.xml</qti-file-href>',
+    ],
+  ].map(([catalog = "", content = ""]) => ({
+    document: { kind: "item" },
+    catalog,
+    card: `<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="spoken">${content}</qti-card>`,
+  }));
+  item.supports = READS_ALOUD;
+  await item.updateComplete;
+  readAloudControl(item)?.click();
+  await expect
+    .poll(() => spoken.map(({ text }) => text))
+    .toEqual(["Find", "Tea Pea A", "Choose one."]);
 });
 
 /** player/accessibility#Words echoed */
@@ -300,27 +377,75 @@ test("read-aloud speaks each block in its language, and the typing echo in the f
 test("read-aloud speaks the options of an inline choice where it stands", async () => {
   const { spoken } = await readItem(
     '<p>Mars has <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A">one moon</qti-inline-choice><qti-inline-choice identifier="B">two moons</qti-inline-choice></qti-inline-choice-interaction>.</p>',
-    spokenOn(readAloudWith()),
+    READS_ALOUD,
   );
   expect(spoken.map(({ text }) => text)).toEqual([
     "Mars has one moon, two moons.",
   ]);
 });
 
+/** player/accessibility#Choices read aloud */
+test("read-aloud speaks each choice of an order, an associate, and a match interaction by itself", async () => {
+  const choice = (name: string, identifier: string) =>
+    `<qti-simple-associable-choice identifier="${identifier}" match-max="1">${name}</qti-simple-associable-choice>`;
+  const planets = choice("Mars", "A") + choice("Venus", "B");
+  for (const [interaction, texts] of [
+    [
+      '<qti-order-interaction response-identifier="RESPONSE"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-order-interaction>',
+      ["Mars", "Venus"],
+    ],
+    [
+      `<qti-associate-interaction response-identifier="RESPONSE">${planets}</qti-associate-interaction>`,
+      ["Mars", "Venus"],
+    ],
+    [
+      `<qti-match-interaction response-identifier="RESPONSE"><qti-simple-match-set>${planets}</qti-simple-match-set><qti-simple-match-set>${choice("Rocky", "C")}</qti-simple-match-set></qti-match-interaction>`,
+      ["Mars", "Rocky", "Venus", "Rocky"],
+    ],
+  ] as const) {
+    const { spoken } = await readItem(interaction, READS_ALOUD);
+    expect(spoken.map(({ text }) => text)).toEqual(texts);
+  }
+});
+
+test("read-aloud speaks what an element holds that a stylesheet lays out as its children alone, and nothing that it or closed details hide", async () => {
+  const spoken = recordSpeech();
+  const item = placeItem(
+    itemMarkup(
+      '<div class="row"><p>Mars</p></div><div class="gone"><p>Venus</p></div><p class="unseen">Io</p><details><summary>Hint</summary>Look at its moons</details><details open="open"><summary>Note</summary>It is red</details>',
+    ),
+  );
+  item.supports = READS_ALOUD;
+  await item.updateComplete;
+  const style = document.createElement("style");
+  style.textContent =
+    ".row { display: contents } .gone { display: none } .unseen { visibility: hidden }";
+  bodyRoot(item).append(style);
+  readAloudControl(item)?.click();
+  await expect
+    .poll(() => spoken.map(({ text }) => text))
+    .toEqual(["Mars", "Hint", "Note", "It is red"]);
+});
+
+test("read-aloud speaks the words on either side of a line break apart", async () => {
+  const { spoken } = await readItem(
+    "<p>Two moons<br/>orbit Mars</p>",
+    READS_ALOUD,
+  );
+  expect(spoken.map(({ text }) => text)).toEqual(["Two moons orbit Mars"]);
+});
+
 test("read-aloud speaks the modal feedback that a read-only item shows after its body", async () => {
   const spoken = recordSpeech();
   const item = placeItem(PRAISED);
   item.readOnly = true;
-  item.supports = spokenOn(readAloudWith());
+  item.supports = READS_ALOUD;
   await item.updateComplete;
   await userEvent.click(readAloudControl(item) ?? item);
   await expect
     .poll(() => spoken.map(({ text }) => text))
     .toEqual(["Mars", "Well done"]);
 });
-
-/** The supports that read aloud, at the defaults. */
-const READS_ALOUD = spokenOn(readAloudWith());
 
 /** player/accessibility#Feedback read aloud */
 test("modal feedback in its dialog and test feedback each offer a control that reads them aloud, and none without the support", async () => {

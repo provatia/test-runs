@@ -1,8 +1,8 @@
 # The proxy that publishes the installation of compose.yaml, after which
 # this file is given, over HTTPS at kernel.<domain>, lti.<domain>, and
 # exams.<domain>, with the bounds of docs/installing.md, "In front of the
-# services". The services themselves stay
-# unpublished, so that nothing goes round the bounds.
+# services". The services themselves stay unpublished, so that nothing goes
+# round the bounds.
 services:
   kernel:
     ports: !reset []
@@ -40,7 +40,8 @@ services:
     tmpfs:
       - /run
     restart: unless-stopped
-    # As compose.yaml gives the others.
+    # It logs only what stops it, for which the 100 MB that this driver keeps
+    # by default are enough.
     logging:
       driver: local
     read_only: true
@@ -50,9 +51,14 @@ services:
     cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
     security_opt: [no-new-privileges:true]
     depends_on:
-      - kernel
-      - lti-tool
-      - platform
+      kernel:
+        condition: service_started
+      platform:
+        condition: service_started
+      # Not where its profile is off.
+      lti-tool:
+        condition: service_started
+        required: false
 
 volumes:
   proxy:

@@ -19,24 +19,6 @@ const DETAIL: &str = "must not hold the control character U+0000";
 /// The middleware that refuses a request whose query gives a parameter a
 /// value that holds U+0000, naming the parameter, with the service's error
 /// `E`.
-///
-/// # Examples
-///
-/// ```
-/// use axum::{Router, middleware, routing::get};
-/// # use axum::http::StatusCode;
-/// # use axum::response::{IntoResponse, Response};
-/// # use provatia_api::RequestError;
-/// # struct ServiceError;
-/// # impl From<RequestError> for ServiceError { fn from(_: RequestError) -> Self { Self } }
-/// # impl IntoResponse for ServiceError {
-/// #     fn into_response(self) -> Response { StatusCode::UNPROCESSABLE_ENTITY.into_response() }
-/// # }
-///
-/// let router: Router = Router::new()
-///     .route("/content", get(async || "the item bank"))
-///     .route_layer(middleware::from_fn(provatia_api::refuse_null_characters::<ServiceError>));
-/// ```
 pub async fn refuse_null_characters<E>(request: Request, next: Next) -> Response
 where
     E: From<RequestError> + IntoResponse,

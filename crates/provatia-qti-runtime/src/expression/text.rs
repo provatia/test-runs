@@ -1,7 +1,7 @@
 //! The string operators, with QTI's NULL semantics.
 
 use provatia_qti::expression::StringMatch;
-use provatia_qti::{Single, VariableValue, composed};
+use provatia_qti::{Single, VariableValue, case_folded, composed};
 
 use super::boolean;
 
@@ -51,17 +51,9 @@ impl StringComparison {
         boolean(if self.case_sensitive {
             compare(&composed(whole), &composed(part))
         } else {
-            compare(&folded(whole), &folded(part))
+            compare(&case_folded(whole), &case_folded(part))
         })
     }
-}
-
-/// `text` in the form strings are compared in where case does not count: in
-/// lower case, a final sigma as any other, since `str::to_lowercase` writes
-/// the sigma that ends a word as `ς`, and then [`composed`], since `ǰ` is one
-/// character in lower case alone.
-pub(super) fn folded(text: &str) -> String {
-    composed(&text.to_lowercase().replace('ς', "σ")).into_owned()
 }
 
 #[cfg(test)]
@@ -72,6 +64,7 @@ mod tests {
         VariableValue::Single(Single::String(text.to_owned()))
     }
 
+    /// qti/item-processing#Answer in capital letters
     #[test]
     fn strings_match_entirely_or_by_containing_with_or_without_case() {
         let comparison = |case_sensitive, containing| StringComparison {
@@ -122,7 +115,7 @@ mod tests {
                 s(""),
                 VariableValue::Null,
             ),
-            // A sigma that ends a word, and the same one inside another.
+            // A sigma that ends a word.
             (
                 comparison(false, false),
                 s("ΟΔΟΣ"),
@@ -131,17 +124,30 @@ mod tests {
             ),
             (
                 comparison(false, true),
-                s("ΟΔΟΣΗΜΟ"),
-                s("ΟΔΟΣ"),
-                boolean(true),
+                s("Café"),
+                s("cafe"),
+                boolean(false),
             ),
-            // A letter with its accent as one character, which has a capital
-            // of two alone.
             (
                 comparison(false, false),
-                s("J\u{30C}"),
-                s("\u{1F0}"),
+                s("STRASSE"),
+                s("Straße"),
                 boolean(true),
+            ),
+            // An iota subscript, a mark that folds to a letter, typed before
+            // the accent and after it.
+            (
+                comparison(false, false),
+                s("α\u{345}\u{301}"),
+                s("ΆΙ"),
+                boolean(true),
+            ),
+            // The dotless i of Turkish is a letter of its own.
+            (
+                comparison(false, false),
+                s("ISPARTA"),
+                s("ısparta"),
+                boolean(false),
             ),
         ];
         for (comparison, first, second, result) in cases {

@@ -185,75 +185,41 @@ fn record(typed: &str) -> Vec<(Identifier, Single)> {
         Identifier::from_static("stringValue"),
         Single::String(typed.to_owned()),
     )];
-    let Some(number) = WrittenNumber::read(typed) else {
+    // `parse_double` also reads a number between spaces, and three names.
+    let written = typed.contains(|c: char| c.is_ascii_digit()) && typed.trim() == typed;
+    let Some(float) = parse_double(typed).filter(|_| written) else {
         return fields;
     };
-    let integer = |name: &'static str, value: Option<i64>| {
-        value.map(|value| (Identifier::from_static(name), Single::Integer(value)))
+    fields.push((Identifier::from_static("floatValue"), Single::Float(float)));
+
+    let (mantissa, exponent) = match typed.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
+        None => (typed, None),
     };
-    let float = parse_double(typed)
-        .map(|value| (Identifier::from_static("floatValue"), Single::Float(value)));
-    // Rust reads no integer with a point or an exponent, and "12." writes no
-    // fractional digit.
-    let whole = typed.trim_end_matches('.').parse().ok();
-    let left = i64::try_from(number.left.len()).ok();
-    let right = i64::try_from(number.right.len()).ok();
-    let ndp = right.and_then(|right| right.checked_sub(number.exponent.unwrap_or(0)));
-    let significant = format!("{}{}", number.left, number.right);
-    let nsf = i64::try_from(significant.trim_start_matches('0').len()).ok();
-    fields.extend(
-        [
-            float,
-            integer("integerValue", whole),
-            integer("leftDigits", left),
-            integer("rightDigits", right),
-            integer("ndp", ndp),
-            integer("nsf", nsf),
-            integer("exponent", number.exponent),
-        ]
-        .into_iter()
-        .flatten(),
-    );
+    let digits = mantissa.trim_start_matches(['+', '-']);
+    let (left, right) = digits.split_once('.').unwrap_or((digits, ""));
+    let significant = format!("{left}{right}");
+    let count = |digits: &str| i64::try_from(digits.len()).ok();
+    let exponent = exponent.map(|exponent| exponent.parse::<i64>().ok());
+    let integers = [
+        // Rust reads no integer with a point or an exponent, and "12."
+        // writes no fractional digit.
+        ("integerValue", typed.trim_end_matches('.').parse().ok()),
+        ("leftDigits", count(left)),
+        ("rightDigits", count(right)),
+        (
+            "ndp",
+            count(right)
+                .zip(exponent.unwrap_or(Some(0)))
+                .and_then(|(right, exponent)| right.checked_sub(exponent)),
+        ),
+        ("nsf", count(significant.trim_start_matches('0'))),
+        ("exponent", exponent.flatten()),
+    ];
+    fields.extend(integers.into_iter().filter_map(|(name, value)| {
+        Some((Identifier::from_static(name), Single::Integer(value?)))
+    }));
     fields
-}
-
-/// A number as a candidate wrote it, in the lexical space of `xs:double`
-/// less `INF`, `-INF`, and `NaN`: the digits left and right of the point,
-/// and the exponent.
-struct WrittenNumber<'t> {
-    left: &'t str,
-    right: &'t str,
-    exponent: Option<i64>,
-}
-
-impl<'t> WrittenNumber<'t> {
-    /// The number `typed` writes, or `None` when it writes none, or an
-    /// exponent outside the range of an integer.
-    fn read(typed: &'t str) -> Option<Self> {
-        let (mantissa, exponent) = match typed.split_once(['e', 'E']) {
-            Some((mantissa, exponent)) => (mantissa, Some(exponent)),
-            None => (typed, None),
-        };
-        let unsigned = mantissa.strip_prefix(['+', '-']).unwrap_or(mantissa);
-        let (left, right) = unsigned.split_once('.').unwrap_or((unsigned, ""));
-        if !digits(left) || !digits(right) || (left.is_empty() && right.is_empty()) {
-            return None;
-        }
-        let exponent = match exponent {
-            Some(exponent) => Some(exponent.parse().ok()?),
-            None => None,
-        };
-        Some(Self {
-            left,
-            right,
-            exponent,
-        })
-    }
-}
-
-/// Whether `text` holds only decimal digits.
-fn digits(text: &str) -> bool {
-    text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 #[cfg(test)]
@@ -353,6 +319,16 @@ mod tests {
                 ]
                 .concat(),
             ),
+            // The exponent is outside the range of an integer, so it and the
+            // number of decimal places are NULL.
+            (
+                "1e-99999999999999999999",
+                [
+                    vec![string("1e-99999999999999999999"), float(0.0)],
+                    integers(&[("leftDigits", 1), ("rightDigits", 0), ("nsf", 1)]),
+                ]
+                .concat(),
+            ),
         ];
         for (typed, expected) in cases {
             assert_eq!(fields(typed), expected, "{typed}");
@@ -363,18 +339,7 @@ mod tests {
     #[test]
     fn a_typed_string_that_is_no_number_gives_only_its_string() {
         for typed in [
-            "Mars",
-            "",
-            ".",
-            "1e",
-            "1e+",
-            "1e1.5",
-            "1e+-5",
-            "1.2.3",
-            "INF",
-            "NaN",
-            " 2",
-            "1e99999999999999999999",
+            "Mars", "", ".", "1e", "1e+", "1e1.5", "1e+-5", "1.2.3", "INF", "NaN", " 2",
         ] {
             assert_eq!(
                 fields(typed),

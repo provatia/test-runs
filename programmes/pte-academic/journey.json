@@ -12,7 +12,7 @@
               "quote": "If you arrive late you will not be allowed to take the test and you will lose your test fee."
             }
           ],
-          "demands": ["admission-closes-before-start"]
+          "demands": ["admission-closes"]
         },
         {
           "statement": "The Test Administrator checks who the candidate is, photographs them, and scans their palm before they sit down.",
@@ -112,7 +112,6 @@
               "quote": "You will be given an erasable whiteboard and two pens."
             }
           ],
-          "demands": [],
           "note": "TD speaks of a \"notepad and pencil\" in its place."
         }
       ]

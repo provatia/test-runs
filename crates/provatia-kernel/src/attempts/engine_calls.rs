@@ -23,7 +23,7 @@ use crate::cat_engines::{
 use crate::content::cache::ContentCache;
 use crate::database::{Database, Transaction, read_time, tenant_transaction};
 use crate::id::{AttemptId, TenantId};
-use crate::queue::{Lease, PartitionedQueue, ProcessingFailure, Queue};
+use crate::queue::{Lease, ProcessingFailure, Queue, QueueTable};
 
 /// The call queue of a database, whose calls are sent with a client of CAT
 /// engines and credentials opened with a key, and whose answers are applied
@@ -228,7 +228,7 @@ impl CatEngineCalls {
         let next = calls::next_try(call.first_failed_at, call.failures, now);
         let held = match next {
             Some(due) => calls::requeue(&mut transaction, lease, call, (now, due)).await?,
-            None => calls::delete_claimed(&mut transaction, lease).await?,
+            None => lease.delete(&mut transaction).await?,
         };
         if held {
             match stage {
@@ -266,20 +266,8 @@ impl CatEngineCalls {
 }
 
 impl Queue for CatEngineCalls {
-    const NAME: &'static str = "cat_engine_calls";
-
-    const CLAIM: &'static str = "SELECT tenant_id, call_id, claimed_until, engine
-                                 FROM provatia_claim_cat_engine_call(now(), $1, $2)";
-
-    const RELEASE: &'static str = "UPDATE cat_engine_calls SET claimed_until = NULL
-                                   WHERE call_id = $1 AND claimed_until = $2";
-
-    const FAIL: &'static str = "UPDATE cat_engine_calls
-                                SET processing_failures = processing_failures + 1,
-                                    claimed_until = now()
-                                        + least($3 * power(2, least(processing_failures, 30)), $4)
-                                WHERE call_id = $1 AND claimed_until = $2
-                                RETURNING processing_failures";
+    const TABLE: QueueTable = calls::QUEUE;
+    const WOKEN: bool = true;
 
     /// Sends the claimed call and records its answer, in a transaction that
     /// ends the call while the lease still holds it: a stage is applied to
@@ -300,7 +288,7 @@ impl Queue for CatEngineCalls {
             return Ok(());
         };
         transaction.commit().await?;
-        if !calls::extend(database, lease).await? {
+        if !lease.extend(database).await? {
             return Ok(());
         }
         let (engine, credentials) = self
@@ -313,7 +301,7 @@ impl Queue for CatEngineCalls {
                 return self.fail(database, lease, &call, (&failure, None)).await;
             }
         };
-        if !calls::extend(database, lease).await? {
+        if !lease.extend(database).await? {
             return Ok(());
         }
         if let (Some(attempt), Some(section)) = (call.attempt(), call.section.as_deref()) {
@@ -324,7 +312,7 @@ impl Queue for CatEngineCalls {
         match self.end(&authorized, &call).await {
             Ok(()) => {
                 let mut transaction = tenant_transaction(database, lease.tenant).await?;
-                if calls::delete_claimed(&mut transaction, lease).await? {
+                if lease.delete(&mut transaction).await? {
                     transaction.commit().await?;
                 }
                 Ok(())
@@ -335,16 +323,6 @@ impl Queue for CatEngineCalls {
             }
         }
     }
-}
-
-impl PartitionedQueue for CatEngineCalls {
-    /// A chosen value: each call holds a connection to its engine, and a
-    /// database connection only to load and record it.
-    const AT_ONCE: usize = 64;
-
-    /// A chosen value: an engine that never answers holds 8 calls of a
-    /// worker for their 40 seconds, and the other 56 go to other engines.
-    const PER_KEY: usize = 8;
 }
 
 /// A call to a CAT engine that the kernel cannot prepare, which its own

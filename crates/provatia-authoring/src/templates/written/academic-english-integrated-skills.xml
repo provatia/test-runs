@@ -445,20 +445,13 @@
   <qti-test-part identifier="speaking-and-writing" title="Speaking and Writing" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="5040"/>
-    <qti-assessment-section identifier="READ_ALOUD" title="Read Aloud" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="REPEAT_SENTENCE" title="Repeat Sentence" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="DESCRIBE_IMAGE" title="Describe Image" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="RETELL_LECTURE" title="Retell Lecture" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="SHORT_QUESTION" title="Answer Short Question" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="GROUP_DISCUSSION" title="Summarize Group Discussion" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="SITUATION" title="Respond to a Situation" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="READ_ALOUD" title="Read Aloud" visible="true"/>
+    <qti-assessment-section identifier="REPEAT_SENTENCE" title="Repeat Sentence" visible="true"/>
+    <qti-assessment-section identifier="DESCRIBE_IMAGE" title="Describe Image" visible="true"/>
+    <qti-assessment-section identifier="RETELL_LECTURE" title="Retell Lecture" visible="true"/>
+    <qti-assessment-section identifier="SHORT_QUESTION" title="Answer Short Question" visible="true"/>
+    <qti-assessment-section identifier="GROUP_DISCUSSION" title="Summarize Group Discussion" visible="true"/>
+    <qti-assessment-section identifier="SITUATION" title="Respond to a Situation" visible="true"/>
     <qti-assessment-section identifier="SUMMARIZE_TEXT" title="Summarize Written Text" visible="true">
       <qti-assessment-item-ref identifier="SUMMARIZE_TEXT-01" href="items/SUMMARIZE_TEXT-01.xml">
         <qti-time-limits max-time="600"/>
@@ -476,16 +469,11 @@
   <qti-test-part identifier="reading" title="Reading" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1380"/>
-    <qti-assessment-section identifier="DROPDOWN" title="Fill in the Blanks (Dropdown)" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="READING_SEVERAL" title="Multiple Choice, Multiple Answers" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="REORDER" title="Reorder Paragraph" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="WORD_BANK" title="Fill in the Blanks (Drag and Drop)" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="READING_ONE" title="Multiple Choice, Single Answer" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="DROPDOWN" title="Fill in the Blanks (Dropdown)" visible="true"/>
+    <qti-assessment-section identifier="READING_SEVERAL" title="Multiple Choice, Multiple Answers" visible="true"/>
+    <qti-assessment-section identifier="REORDER" title="Reorder Paragraph" visible="true"/>
+    <qti-assessment-section identifier="WORD_BANK" title="Fill in the Blanks (Drag and Drop)" visible="true"/>
+    <qti-assessment-section identifier="READING_ONE" title="Multiple Choice, Single Answer" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="listening" title="Listening" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
@@ -495,20 +483,13 @@
         <qti-time-limits max-time="600"/>
       </qti-assessment-item-ref>
     </qti-assessment-section>
-    <qti-assessment-section identifier="LISTENING_SEVERAL" title="Multiple Choice, Multiple Answers" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="TYPED_BLANKS" title="Fill in the Blanks (Type In)" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="CORRECT_SUMMARY" title="Highlight Correct Summary" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="LISTENING_ONE" title="Multiple Choice, Single Answer" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="MISSING_WORD" title="Select Missing Word" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="WRONG_WORDS" title="Highlight Incorrect Words" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="DICTATION" title="Write from Dictation" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="LISTENING_SEVERAL" title="Multiple Choice, Multiple Answers" visible="true"/>
+    <qti-assessment-section identifier="TYPED_BLANKS" title="Fill in the Blanks (Type In)" visible="true"/>
+    <qti-assessment-section identifier="CORRECT_SUMMARY" title="Highlight Correct Summary" visible="true"/>
+    <qti-assessment-section identifier="LISTENING_ONE" title="Multiple Choice, Single Answer" visible="true"/>
+    <qti-assessment-section identifier="MISSING_WORD" title="Select Missing Word" visible="true"/>
+    <qti-assessment-section identifier="WRONG_WORDS" title="Highlight Incorrect Words" visible="true"/>
+    <qti-assessment-section identifier="DICTATION" title="Write from Dictation" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="READ_ALOUD">

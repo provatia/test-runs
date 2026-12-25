@@ -59,7 +59,6 @@
         "quote": "The Speaking and Listening tests are the same in both the Academic and the General Training tests, but the Reading and Writing tests are different."
       }
     ],
-    "demands": [],
     "note": "What IELTS Academic's sheet says of the Speaking test, of Writing answers on paper, and of how the questions of a paper divide among the kinds holds here too. GTT, GTR, and GTW still name 10 minutes to transfer the answers of Listening to an answer sheet, which only the paper test had."
   },
   "total": { "$ref": "../ielts-academic/format.json#/total" },
@@ -93,8 +92,7 @@
                 "at": "Summary",
                 "quote": "Number of questions: 40"
               }
-            ],
-            "demands": []
+            ]
           },
           "parallelForms": {
             "$ref": "../ielts-academic/format.json#/parts/1/sections/0/parallelForms"
@@ -237,7 +235,6 @@
                   "quote": "Number of sections: 3; the total text length is 2150–2375 words"
                 }
               ],
-              "demands": [],
               "note": "The division of the 40 questions and of the 2,250 words among the five texts is the reference simulation's own."
             },
             {
@@ -251,8 +248,7 @@
                   "at": "Section 2",
                   "quote": "Section 2 contains two texts."
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [13],
@@ -266,8 +262,7 @@
                   "at": "Section 3",
                   "quote": "In Section 3, there is one long text."
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": {
@@ -343,8 +338,7 @@
                 "at": "Summary",
                 "quote": "Number of tasks: 2"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -410,7 +404,6 @@
                 "quote": "Task 2 contributes twice as much as Task 1 to the Writing score."
               }
             ],
-            "demands": [],
             "note": "9 for Task 1 and twice 9 for Task 2."
           },
           "scale": {

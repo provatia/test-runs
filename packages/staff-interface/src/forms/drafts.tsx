@@ -14,7 +14,7 @@ import type { Refusal } from "../api/refusal.tsx";
 import { Button, Notice } from "../components/index.ts";
 import { focusHeading } from "../heading.ts";
 import { useStrings } from "../locales/localization.tsx";
-import { type Request, useDrafts } from "./draft-store.tsx";
+import { type SaveRequest, useDrafts } from "./draft-store.tsx";
 
 /**
  * A state of a screen that is kept under `key` while it is another than the
@@ -100,7 +100,7 @@ interface Saving<Value, Stored> {
    */
   readonly requestOf: (
     draft: Value,
-  ) => Request & { readonly isPatch?: boolean };
+  ) => SaveRequest & { readonly isPatch?: boolean };
   /**
    * `draft` as a change of `stored`, which an earlier saving of it made, or
    * `undefined` where that takes no change: the draft then stays as it is.
@@ -153,7 +153,7 @@ export function useSavedDraft<Value, Stored>(
   const { draft, setDraft, isSaving, save } = useSentDraft(key, initial);
 
   /** The answer to `request`, which saves `whole`, if it was carried out. */
-  const send = async (whole: Value, request: Request) => {
+  const send = async (whole: Value, request: SaveRequest) => {
     const before = drafts.sent(key);
     const isRepeat =
       JSON.stringify([before?.path, before?.body]) ===
@@ -177,7 +177,7 @@ export function useSavedDraft<Value, Stored>(
    * its tag each time, so that one whose answer was lost is made again, and is
    * not refused for the change it made itself.
    */
-  const patch = async ({ path, body }: Request) => {
+  const patch = async ({ path, body }: SaveRequest) => {
     const read = await operation.answerTo<unknown>("GET", path);
     return read?.ok === true
       ? operation.answerTo<Stored>("PATCH", path, {

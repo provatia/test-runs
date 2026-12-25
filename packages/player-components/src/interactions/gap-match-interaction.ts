@@ -5,11 +5,7 @@ import { activates } from "./activation.js";
 import { referencedElements } from "./aria.js";
 import { associable, type Associable } from "./associations.js";
 import { CHOICES_POSITION_STYLES } from "./choices-position-styles.js";
-import {
-  GAP_FILLING_STYLES,
-  type GapChoice,
-  GapFilling,
-} from "./gap-filling.js";
+import { GAP_FILLING_STYLES, GapFilling } from "./gap-filling.js";
 import {
   INTERACTION_STYLES,
   InteractionElement,
@@ -18,8 +14,6 @@ import { slotted, slottedContent } from "./slotted.js";
 
 /** A gap of the passage, with the element that shows it. */
 interface Gap extends Associable {
-  /** Its element of the content. */
-  readonly element: Element;
   readonly shown: HTMLElement;
   /** Whether content names the gap, which keeps that name when empty. */
   readonly isNamed: boolean;
@@ -49,7 +43,7 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
     `,
   ];
 
-  #choices: ReadonlyMap<string, GapChoice> = new Map();
+  #choices: ReadonlyMap<string, Associable> = new Map();
   /** The gaps of the passage, by identifier, in the order of the text. */
   #gaps: ReadonlyMap<string, Gap> = new Map();
   /**
@@ -58,76 +52,79 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
    * reference reaches, and hidden.
    */
   #emptyLabel: HTMLElement = document.createElement("span");
-  #filling: GapFilling<GapChoice> = new GapFilling<GapChoice>(this);
+  #filling: GapFilling = new GapFilling(this, [], []);
 
   /**
-   * Renders the prompt, the content of the choices, and the passage as
-   * children of the component, which its slots show, makes each gap of the
-   * passage a control, and shows in each gap the choice it holds.
+   * Renders the prompt, the content of the choices, and the passage, each gap
+   * of which it makes a control.
    */
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      const children = [...this.interaction.children];
-      const choices = children.filter(
-        (child) =>
-          child.localName === "qti-gap-text" ||
-          child.localName === "qti-gap-img",
-      );
-      const prompt = this.promptContent();
-      const passage = slotted(
-        "div",
-        "passage",
-        this.context.renderChildren(this.interaction, [
-          ...children.filter((child) => child.localName === "qti-prompt"),
-          ...choices,
-        ]),
-      );
-      this.#choices = new Map(
-        choices.map((choice) => {
-          const part = { ...associable(choice), element: choice };
-          return [part.identifier, part];
-        }),
-      );
-      const gaps = new Map(
-        [...this.interaction.querySelectorAll("qti-gap")].map((gap) => [
-          gap.getAttribute("identifier") ?? "",
-          gap,
-        ]),
-      );
-      this.#gaps = new Map(
-        [
-          ...passage.querySelectorAll<HTMLElement>("[data-choice-identifier]"),
-        ].flatMap((shown) => {
-          const element = gaps.get(shown.dataset["choiceIdentifier"] ?? "");
-          return element === undefined
-            ? []
-            : [this.#gapOf(element, shown)].map(
-                (gap) => [gap.identifier, gap] as const,
-              );
-        }),
-      );
-      this.#emptyLabel = document.createElement("span");
-      this.#emptyLabel.slot = "empty";
-      this.#emptyLabel.hidden = true;
-      this.#emptyLabel.lang = this.locale.language;
-      this.#emptyLabel.textContent = this.locale.strings.gapMatch.empty;
-      this.#filling = new GapFilling<GapChoice>(this);
-      this.replaceChildren(
-        ...prompt,
-        ...[...this.#choices.values()].map((choice, index) =>
-          slottedContent(
-            "span",
-            `choice-${String(index)}`,
-            this.context.renderChildren(choice.element),
-            choice.element,
-          ),
+  protected override renderContent(): void {
+    const children = [...this.interaction.children];
+    const choices = children.filter(
+      (child) =>
+        child.localName === "qti-gap-text" || child.localName === "qti-gap-img",
+    );
+    const prompt = this.promptContent();
+    const passage = slotted(
+      "div",
+      "passage",
+      this.context.renderChildren(this.interaction, [
+        ...children.filter((child) => child.localName === "qti-prompt"),
+        ...choices,
+      ]),
+    );
+    this.#choices = new Map(
+      choices
+        .map((choice) => associable(choice))
+        .map((choice) => [choice.identifier, choice]),
+    );
+    const gaps = new Map(
+      [...this.interaction.querySelectorAll("qti-gap")].map((gap) => [
+        gap.getAttribute("identifier") ?? "",
+        gap,
+      ]),
+    );
+    this.#gaps = new Map(
+      [
+        ...passage.querySelectorAll<HTMLElement>("[data-choice-identifier]"),
+      ].flatMap((shown) => {
+        const element = gaps.get(shown.dataset["choiceIdentifier"] ?? "");
+        return element === undefined
+          ? []
+          : [this.#gapOf(element, shown)].map(
+              (gap) => [gap.identifier, gap] as const,
+            );
+      }),
+    );
+    this.#emptyLabel = document.createElement("span");
+    this.#emptyLabel.slot = "empty";
+    this.#emptyLabel.hidden = true;
+    this.#emptyLabel.lang = this.locale.language;
+    this.#emptyLabel.textContent = this.locale.strings.gapMatch.empty;
+    this.#filling = new GapFilling(
+      this,
+      [...this.#choices.values()],
+      [...this.#gaps.values()],
+    );
+    this.replaceChildren(
+      ...prompt,
+      ...[...this.#choices.values()].map((choice, index) =>
+        slottedContent(
+          "span",
+          `choice-${String(index)}`,
+          this.context.renderChildren(choice.element),
+          choice.element,
         ),
-        passage,
-        this.#emptyLabel,
-      );
-      this.groupHost("group");
-    }
-    if (changed.has("interaction") || changed.has("response")) {
+      ),
+      passage,
+      this.#emptyLabel,
+    );
+    this.groupHost("group");
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (!this.hasUpdated || changed.has("response")) {
       this.#fillGaps();
     }
   }
@@ -157,7 +154,6 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
     shown.tabIndex = 0;
     const gap = {
       ...associable(element),
-      element,
       matchMax: 1,
       shown,
       isNamed:
@@ -210,7 +206,6 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
     return html` ${this.promptTemplate()}
       <div class="layout">
         ${this.#filling.choicesTemplate(
-          [...this.#choices.values()],
           this.getRootNode() as Document | ShadowRoot,
           (stack) =>
             stack

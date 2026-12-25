@@ -3,7 +3,7 @@
  * their topic and their kind.
  */
 import type { ContentKind, QuestionKind } from "@provatia/platform-client";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { Select } from "../components/index.ts";
 import { useStrings } from "../locales/localization.tsx";
@@ -31,26 +31,21 @@ export function contentPath(kind: ContentKind, sought: Sought): string {
   return `/v1/content?${new URLSearchParams([["kind", kind], ...given]).toString()}`;
 }
 
-/** The search, which gives `onSearch` what is sought, from `initial` on. */
+/** The search for `sought`, which gives `onSearch` what is sought instead. */
 export function ContentSearch({
-  initial = ANYTHING,
+  sought,
   onSearch,
 }: {
-  readonly initial?: Sought;
+  readonly sought: Sought;
   readonly onSearch: (sought: Sought) => void;
 }): ReactNode {
   const { content: words } = useStrings();
   const topics = useTopics();
-  const [sought, setSought] = useState(initial);
-  const seek = (changed: Partial<Sought>) => {
-    const next = { ...sought, ...changed };
-    setSought(next);
-    onSearch(next);
-  };
   return (
     <SearchField
       label={words.titleContains}
-      onSearch={(title) => seek({ title })}
+      sought={sought.title}
+      onSearch={(title) => onSearch({ ...sought, title })}
     >
       {topics.length === 0 ? null : (
         <Select<string>
@@ -60,7 +55,7 @@ export function ContentSearch({
             ...topics.map((topic) => ({ value: topic, label: topic })),
           ]}
           value={sought.topic}
-          onChange={(topic) => seek({ topic })}
+          onChange={(topic) => onSearch({ ...sought, topic })}
         />
       )}
       <Select<Sought["question_kind"]>
@@ -72,7 +67,7 @@ export function ContentSearch({
           ).map(([value, label]) => ({ value, label })),
         ]}
         value={sought.question_kind}
-        onChange={(question_kind) => seek({ question_kind })}
+        onChange={(question_kind) => onSearch({ ...sought, question_kind })}
       />
     </SearchField>
   );

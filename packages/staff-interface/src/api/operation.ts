@@ -6,14 +6,14 @@
  * which would do the same twice, and waits its turn in a list, where it is of
  * another row. A change is made on what the screen read, and is refused when
  * someone changed it since, which the screen then reads again
- * (`specs/platform/staff-interface/actions` "An act is on what was shown").
+ * (`specs/platform/staff-interface/actions` "A colleague's change first").
  */
 import type { Answer, RequestOptions } from "@provatia/platform-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { hush } from "../toast.tsx";
+import { endOffer, hush } from "../toast.tsx";
 import { isUnconfirmed, request, requestFile } from "./api.ts";
-import { fileChanged, type Refusal } from "./refusal.tsx";
+import type { Refusal } from "./refusal.tsx";
 
 /**
  * The method of an operation's request; a `GET` asks for what is shown once
@@ -84,16 +84,16 @@ export interface Operation {
     path: string,
     sent?: Sent,
   ) => Promise<Answer<Value> | undefined>;
-  /** Sends a request whose answer is a file, as `send` does. */
+  /** Sends a request whose answer is a file, as `answerTo` does. */
   readonly sendForFile: (
     method: "GET" | "POST",
     path: string,
     sent?: Sent,
-  ) => Promise<CarriedOut<Blob> | undefined>;
+  ) => Promise<Answer<Blob> | undefined>;
   /**
    * Refuses the fields of the JSON pointers `fields` as the API would, for
-   * a value the screen cannot send, such as a date left half entered; with
-   * no field, forgets the last refusal.
+   * a value the screen cannot send, such as a context variable without a
+   * name; with no field, forgets the last refusal.
    */
   readonly refuse: (...fields: readonly string[]) => void;
   /** Refuses a file the screen found that the browser no longer reads. */
@@ -104,6 +104,14 @@ export interface Operation {
 interface Keyed {
   readonly content: Blob | undefined;
   readonly key: string;
+}
+
+/**
+ * The refusal of a file the browser no longer reads: it reads none that was
+ * changed or removed on the disk since it was chosen.
+ */
+function fileChanged(): Refusal {
+  return { ok: false, status: 0, problem: undefined, isFileChanged: true };
 }
 
 /** The refusal of a request whose fields `fields` are not valid. */
@@ -177,6 +185,7 @@ export function useOperation({
         isRefused.current = false;
       }
       requests.add(sent);
+      endOffer();
       setIsPending(true);
       const turn = last.current.then(send);
       last.current = turn;
@@ -260,13 +269,11 @@ export function useOperation({
     [answerTo],
   );
   const sendForFile = useCallback<Operation["sendForFile"]>(
-    async (method, path, { act, ...sent } = {}) =>
-      carriedOut(
-        await carryOut(JSON.stringify([method, path, sent.body]), async () =>
-          sent.file === undefined || (await isReadable(sent.file.content))
-            ? requestFile(method, path, sent, act)
-            : fileChanged(),
-        ),
+    (method, path, { act, ...sent } = {}) =>
+      carryOut(JSON.stringify([method, path, sent.body]), async () =>
+        sent.file === undefined || (await isReadable(sent.file.content))
+          ? requestFile(method, path, sent, act)
+          : fileChanged(),
       ),
     [carryOut],
   );

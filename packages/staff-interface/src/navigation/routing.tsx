@@ -3,6 +3,7 @@
  * through the History API without loading a page, so that the browser's
  * back and forward buttons move between screens.
  */
+import { moveFocus } from "@provatia/tokens/presses";
 import {
   type MouseEvent,
   type ReactNode,
@@ -16,6 +17,7 @@ import { moveOn } from "../heading.ts";
 import type { Language } from "../locales/locale.ts";
 import { useLanguage } from "../locales/localization.tsx";
 import { listenTo } from "../window-events.ts";
+import { keep, keptOf } from "./kept.ts";
 
 /**
  * The event a change of the address made here dispatches on the window, as
@@ -28,6 +30,32 @@ const NAVIGATED = "provatia-navigated";
 const MOVES = ["popstate", NAVIGATED];
 
 listenTo(MOVES, moveOn);
+
+/** The name a screen's entry keeps the link under that was followed from it. */
+const FOLLOWED = "followed";
+
+/** The name a screen's entry keeps the path under that it was opened from. */
+const OPENED_FROM = "opened from";
+
+/**
+ * The address of the link that was followed from the screen gone back to, until
+ * it has the focus, or the staff member has done something else.
+ */
+let followed: unknown;
+listenTo(["popstate"], () => {
+  followed = keptOf(FOLLOWED);
+});
+listenTo([NAVIGATED, "keydown", "pointerdown"], () => {
+  followed = undefined;
+});
+
+/** Gives `link`, as it is shown, the focus if it was followed from here. */
+function focusFollowed(link: HTMLAnchorElement | null): void {
+  if (followed !== undefined && link?.getAttribute("href") === followed) {
+    followed = undefined;
+    moveFocus(() => link.focus());
+  }
+}
 
 /**
  * Starts loading the code of the screen at a path, and its strings in a
@@ -62,9 +90,17 @@ export function useNearing(): (path: string) => void {
   };
 }
 
-/** Shows the screen of `path`, as a new entry of the history. */
+/**
+ * Shows the screen of `path`, as a new entry of the history unless it is the
+ * one shown, for which a browser makes none either.
+ */
 export function navigate(path: string): void {
-  window.history.pushState(null, "", path);
+  const { href } = window.location;
+  if (new URL(path, href).href !== href) {
+    const { pathname } = window.location;
+    window.history.pushState(null, "", path);
+    keep(OPENED_FROM, pathname);
+  }
   window.dispatchEvent(new Event(NAVIGATED));
 }
 
@@ -74,7 +110,7 @@ export function navigate(path: string): void {
  * the browser's button or by a link to that element.
  */
 export function leaveFrom(from: string, path: string): void {
-  window.history.replaceState(null, "", `#${from}`);
+  window.history.replaceState(window.history.state, "", `#${from}`);
   navigate(path);
 }
 
@@ -86,7 +122,7 @@ export function leaveFrom(from: string, path: string): void {
  */
 export function replaceQuery(query: URLSearchParams): void {
   window.history.replaceState(
-    null,
+    window.history.state,
     "",
     `${window.location.pathname}?${query.toString()}`,
   );
@@ -96,18 +132,25 @@ export function replaceQuery(query: URLSearchParams): void {
 /**
  * What a press of a link to the screen of `to` does: one with no modifier
  * key shows the screen in place; any other, such as one that opens a new
- * tab, is the browser's.
+ * tab, is the browser's. A link back, `isBack`, goes back to the screen where
+ * the one shown was opened from it. `onFollow` is called before.
  */
-function follow(to: string): (event: MouseEvent<HTMLAnchorElement>) => void {
+function follow(
+  to: string,
+  isBack = false,
+  onFollow?: () => void,
+): (event: MouseEvent<HTMLAnchorElement>) => void {
   return (event) => {
-    if (
-      event.button === 0 &&
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey
-    ) {
-      event.preventDefault();
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    onFollow?.();
+    const { pathname } = new URL(to, window.location.href);
+    if (isBack && keptOf(OPENED_FROM) === pathname) {
+      window.history.back();
+    } else {
+      keep(FOLLOWED, to);
       navigate(to);
     }
   };
@@ -148,13 +191,16 @@ export function useQuery(): URLSearchParams {
 /** A link to the screen of `to`. */
 export function Link({
   to,
+  isBack = false,
   isCurrent = false,
   onFollow,
   children,
 }: {
   readonly to: string;
-  /** What is done as the link is followed, before the screen is shown. */
-  readonly onFollow?: () => void;
+  /** Whether the link is to the screen above the one shown. */
+  readonly isBack?: boolean;
+  /** What is done before the link shows the screen in place of this one. */
+  readonly onFollow?: (() => void) | undefined;
   /** Whether the link is to the screen shown, which it then announces. */
   readonly isCurrent?: boolean;
   readonly children: ReactNode;
@@ -162,13 +208,11 @@ export function Link({
   const nearing = useNearing();
   return (
     <a
+      ref={focusFollowed}
       className="staff-link"
       href={to}
       aria-current={isCurrent ? "page" : undefined}
-      onClick={(event) => {
-        onFollow?.();
-        follow(to)(event);
-      }}
+      onClick={follow(to, isBack, onFollow)}
       onPointerEnter={() => nearing(to)}
       onFocus={() => nearing(to)}
     >

@@ -140,14 +140,16 @@ CALL provatia_isolate('quit_passwords');
 GRANT SELECT, INSERT, UPDATE (sealed_password) ON quit_passwords
     TO provatia_platform_organization;
 
--- A signature of the report of a closed examination by a staff member, with
--- the display name they had, which stays once theirs is removed, and the
--- SHA-256 digest of the report as it stood, without its signatures, by which
--- the report says whether it still holds what was signed. No role changes or
--- deletes one.
+-- A signature of the report of an examination or of a room of it by a staff
+-- member, with the display name they had, which stays once theirs is removed,
+-- and the SHA-256 digest of that report as it stood, without its signatures,
+-- by which the report says whether it still holds what was signed. No role
+-- changes or deletes one.
 CREATE TABLE report_signatures (
     organization_id uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
+    -- The room whose report was signed, or null for the whole.
+    room            text,
     staff_member_id uuid        NOT NULL,
     signer_name     text        NOT NULL,
     signed_at       timestamptz NOT NULL,

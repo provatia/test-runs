@@ -5,12 +5,12 @@ import { checkScreen, reach } from "@provatia/platform-testing/screen-check";
 
 import { BOARD_STRINGS } from "../../src/locales/board.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
-import { INDONESIAN } from "../../src/locales/indonesian.ts";
 import {
   CANDIDATE_NAME,
   enterCode,
   entryOf,
   expectPage,
+  PAGE_STRINGS,
   PAGES,
   pressStart,
   publishedExamination,
@@ -117,7 +117,7 @@ test("the start page tells the candidate their number and the board, whose row t
   await expect(page.getByText(CANDIDATE_NAME)).toHaveCount(0);
   await expect(page.getByText(examination.reference)).toHaveCount(0);
   await reach(page, page.getByRole("region", { name: examination.title }));
-  await checkScreen(page, { pages: ENGLISH, board: BOARD_STRINGS.en }, [
+  await checkScreen(page, { ...PAGE_STRINGS.en, board: BOARD_STRINGS.en }, [
     examination.title,
     number,
     "1",
@@ -187,7 +187,7 @@ test.describe("with a browser that prefers Indonesian", () => {
       "",
     );
     await expect(page.getByText(BOARD_STRINGS.id.empty)).toBeVisible();
-    await checkScreen(page, { pages: INDONESIAN, board: BOARD_STRINGS.id }, [
+    await checkScreen(page, { ...PAGE_STRINGS.id, board: BOARD_STRINGS.id }, [
       examination.title,
     ]);
   });

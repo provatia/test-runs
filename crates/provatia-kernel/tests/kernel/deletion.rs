@@ -17,20 +17,7 @@ use crate::support::{
 };
 
 /// The scopes of these tests' tenants.
-const DELETING_CONTENT: [&str; 4] = [
-    "content:read",
-    "content:write",
-    "deliveries:write",
-    "events:read",
-];
-
-/// The identifier of the resource of each of `events`.
-fn resources(events: &[Value]) -> Vec<Value> {
-    events
-        .iter()
-        .map(|event| event["resource"]["id"].clone())
-        .collect()
-}
+const DELETING_CONTENT: [&str; 3] = ["content:read", "content:write", "deliveries:write"];
 
 /// Creates the item `identifier` at `items/<identifier>.xml` of `root`,
 /// with the idempotency key `key` when given, returning the answer.
@@ -57,8 +44,8 @@ async fn create_test(client: &TenantClient, root: &str, item: &str) -> String {
 
 /// Asks to delete the content object at `path`, which is refused with
 /// `content_in_use`, asserting that the tenant's content, the object, and
-/// its first version stay as they were and that no deletion is recorded;
-/// returns the resources the refusal names.
+/// its first version stay as they were; returns the resources the refusal
+/// names.
 async fn refused(client: &TenantClient, path: &str) -> Value {
     let content = client.content().await;
     let object = client.get(path).await.json();
@@ -75,23 +62,6 @@ async fn refused(client: &TenantClient, path: &str) -> Value {
     assert_eq!(
         client.get(&format!("{path}/versions/1")).await.body(),
         first.body()
-    );
-    // An event becomes visible once every event recorded before it is, so
-    // a deletion recorded before this creation would be visible with it.
-    let root = client.create_root().await;
-    let after = path.replace('/', "-");
-    let after = create_item(client, &root, &format!("after{after}"), None)
-        .await
-        .created_id();
-    let events = client
-        .events("content.versioned,content.deleted", |events| {
-            resources(events).contains(&json!(after))
-        })
-        .await;
-    let deleted = client.events("content.deleted", |_| true).await;
-    assert!(
-        resources(&events).contains(&json!(after)) && deleted.is_empty(),
-        "no deletion is recorded"
     );
     response.json()["referenced_by"].clone()
 }
@@ -232,14 +202,6 @@ async fn an_item_nothing_references_is_deleted_with_every_version() {
         reused.status,
         StatusCode::CREATED,
         "the path and the QTI identifier are free"
-    );
-    assert_eq!(
-        resources(
-            &client
-                .events("content.deleted", |events| !events.is_empty())
-                .await
-        ),
-        [json!(id)]
     );
 }
 

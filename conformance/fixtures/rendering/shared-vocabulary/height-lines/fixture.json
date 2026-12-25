@@ -1,0 +1,37 @@
+{
+  "title": "The field of an extended text interaction is as many lines tall as its height class names",
+  "features": ["I-17", "I-19", "Q-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.3.1 Interaction Height",
+      "quote": "Input area is approximately 3 lines tall."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "role": "textbox",
+        "within": { "interaction": "SHORT" },
+        "lines": 3
+      },
+      {
+        "role": "textbox",
+        "within": { "interaction": "MIDDLE" },
+        "lines": 6
+      },
+      {
+        "role": "textbox",
+        "within": { "interaction": "LONG" },
+        "lines": 15
+      }
+    ]
+  }
+}

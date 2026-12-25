@@ -1,6 +1,6 @@
 {
   "title": "The card of a support offered as an option is not shown before the candidate turns the support on, beside that of one active from the start",
-  "features": ["I-14", "A-5", "A-28"],
+  "features": ["I-14", "A-5", "A-28", "A-47"],
   "sources": [
     {
       "document": "AccessForAll PNP 3.0 information model",

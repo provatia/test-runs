@@ -1,5 +1,7 @@
 /** The search of a list that a screen holds whole, as it is typed. */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+
+import { useKept } from "../../navigation/kept.ts";
 
 /** The entries of `entries` that a name or a number typed is in. */
 export function useFiltered<Value>(
@@ -10,7 +12,7 @@ export function useFiltered<Value>(
   readonly sought: string;
   readonly onSearch: (text: string) => void;
 } {
-  const [sought, setSought] = useState("");
+  const [sought, setSought] = useKept("sought", "");
   const found = useMemo(() => {
     const wanted = sought.toLocaleLowerCase();
     return wanted === ""

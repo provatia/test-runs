@@ -1,7 +1,7 @@
 //! The definition of enumerations written as tokens.
 
 /// Defines an enumeration whose values are written as tokens, as those of
-/// the QTI binding and of the content package schema are: the enum, its
+/// the QTI 3.0.1 XSD and of the content package schema are: the enum, its
 /// constant `ALL`, its methods `token` and `from_token`, and `Display`,
 /// which writes the token. The enum and its items have the visibility
 /// written before its name; a private enumeration may leave some of them
@@ -64,7 +64,7 @@ macro_rules! enumeration {
     };
 }
 
-/// Defines an enumeration of the QTI binding or the PNP profile with
+/// Defines an enumeration of the QTI 3.0.1 XSD or the PNP profile with
 /// [`enumeration!`](crate::enumeration), read from its token exactly: each
 /// type restricts `xs:string`, whose whitespace is part of the value, so a
 /// token written with whitespace around it matches none.

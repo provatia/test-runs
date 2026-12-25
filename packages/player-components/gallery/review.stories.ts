@@ -2,6 +2,7 @@ import type {
   AttemptReview,
   ItemKey,
   ResponseId,
+  ReviewedItem,
 } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
@@ -34,18 +35,36 @@ function render(story: Arguments): HTMLElement {
   return shown;
 }
 
+/** The item, answered as is correct, for one point. */
+const REVIEWED: ReviewedItem = {
+  item: "I1" as ItemKey,
+  number: 1,
+  markup: RED_PLANET,
+  stimuli: [],
+  portable_custom_interactions: [],
+  responses: {
+    ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceB" } },
+  },
+  correct_responses: {
+    ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceB" } },
+  },
+  outcomes: {
+    SCORE: { base: { float: 1 } },
+    MAXSCORE: { base: { float: 1 } },
+  },
+};
+
 /** Why the review has no story of a state of a control. */
 const NO_CONTROL =
   "The review takes no input: each item it shows is read-only.";
 
 /**
  * `<provatia-review>` shows what the kernel returns for the review of a
- * completed attempt: that the attempt is complete, the test feedback shown
- * at its end, and each item the review policy lets the candidate review,
- * under its number and read-only, with the candidate's
- * responses and their inline feedback, and, where the kernel returns
- * solutions, the item again with its correct responses, its score, and last
- * its explanation, the feedback blocks the kernel shows.
+ * completed attempt: the test feedback shown at its end, and each item the
+ * review policy lets the candidate review, under its number and read-only, with
+ * the candidate's responses and their inline feedback, and, where the kernel
+ * returns solutions, the item again with its correct responses, its score, and
+ * last its explanation, the feedback blocks the kernel shows.
  */
 const META: Meta<Arguments> = {
   title: "Shell/Review",
@@ -77,29 +96,40 @@ export const Default: Story = {};
  */
 export const Review: Story = {
   args: {
-    review: reviewOf(
-      [
+    review: reviewOf([REVIEWED], [2], [3]),
+  },
+};
+
+/**
+ * An essay whose score is still awaited, and a question that has its score: a
+ * notice says so first, and the essay in the place of its score.
+ */
+export const Awaited: Story = {
+  args: {
+    review: {
+      ...reviewOf([
         {
           item: "I1" as ItemKey,
           number: 1,
-          markup: RED_PLANET,
+          markup: itemMarkup(
+            `<qti-extended-text-interaction response-identifier="RESPONSE"><qti-prompt>Why does Mars look red?</qti-prompt></qti-extended-text-interaction>`,
+            `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>`,
+          ),
           stimuli: [],
           portable_custom_interactions: [],
           responses: {
-            ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceB" } },
+            ["RESPONSE" as ResponseId]: {
+              base: { string: "Its dust holds iron oxide, which is red." },
+            },
           },
-          correct_responses: {
-            ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceB" } },
-          },
-          outcomes: {
-            SCORE: { base: { float: 1 } },
-            MAXSCORE: { base: { float: 1 } },
-          },
+          correct_responses: { ["RESPONSE" as ResponseId]: { base: null } },
+          outcomes: {},
+          unsettled_outcomes: ["SCORE"],
         },
-      ],
-      [2],
-      [3],
-    ),
+        { ...REVIEWED, item: "I2" as ItemKey, number: 2 },
+      ]),
+      result_status: "pending_external_scoring",
+    },
   },
 };
 

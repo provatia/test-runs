@@ -1,0 +1,25 @@
+/**
+ * The strings of a score, in each language, as a result, the score board, and
+ * a score report show it.
+ */
+import type { Language } from "./locale.ts";
+
+/** The English strings of a score. */
+const ENGLISH = {
+  /** Names the score of a test that declares no outcome for candidates. */
+  score: "Score",
+  of: (maximum: string) => `of ${maximum}`,
+  yes: "Yes",
+  no: "No",
+};
+
+/** The strings of a score, by language. */
+export const SCORE_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
+  en: ENGLISH,
+  id: {
+    score: "Skor",
+    of: (maximum) => `dari ${maximum}`,
+    yes: "Ya",
+    no: "Tidak",
+  },
+};

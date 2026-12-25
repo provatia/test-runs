@@ -57,6 +57,26 @@ pub(super) fn declared_outcomes(
     )
 }
 
+/// The correct responses of `session` of `content`, by response identifier,
+/// each in the JSON binding of QTI values, NULL where a response has none;
+/// `None` before the session is closed.
+pub(super) fn correct_responses(
+    content: &ItemContent,
+    session: &ItemSession,
+) -> Option<BTreeMap<Identifier, Value>> {
+    let solution = session.solution(content)?;
+    let declared = content.item().response_declarations.iter();
+    Some(
+        declared
+            .filter_map(|declaration| {
+                let correct = solution.get(&declaration.identifier)?;
+                let bound = to_json(correct, declaration.cardinality);
+                Some((declaration.identifier.clone(), bound))
+            })
+            .collect(),
+    )
+}
+
 /// The outcomes `content` declares externally scored that await their score in
 /// `session`, in the order declared.
 pub(super) fn awaiting_scores(content: &ItemContent, session: &ItemSession) -> Vec<Identifier> {

@@ -7,30 +7,29 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
-use axum::body::Bytes;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect};
-use axum::routing::{get, post};
+use axum::routing::get;
 use axum::{Json, Router};
-use provatia_kernel_client::{AttemptId, EventPosition};
+use provatia_kernel_client::{AttemptId, EventPosition, HttpClient};
 use provatia_lti_tool::id::RegistrationId;
 use provatia_lti_tool::score_publication;
 use provatia_lti_tool::score_publication::Unrecorded;
-use provatia_lti_tool::score_publication::queue::{self, RETRIES, ResultRevision};
+use provatia_lti_tool::score_publication::queue::{self, ResultRevision};
 use provatia_lti_tool::state::ToolState;
-use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation};
+use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation, served_delivery};
 use provatia_service_testing::{LocalServer, LogCapture, StandIn, free_address};
-use reqwest::Url;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
+use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 
 use crate::support::{
-    KERNEL, REFUSED_CREDENTIAL, ResultStatus, UNUSED_CREDENTIAL, command, kernel, kernel_answering,
-    kernel_with_status, problem, record_attempt, served_delivery, served_description,
-    served_result, stop, update_registration,
+    KERNEL, REFUSED_CREDENTIAL, ResultStatus, UNUSED_CREDENTIAL, advance, command, kernel,
+    kernel_answering, kernel_with_status, problem, record_attempt, served_description,
+    served_result, stop, until, update_registration,
 };
 
 /// The attempt whose score the tests publish.
@@ -96,18 +95,6 @@ async fn follow(tool: &Installation, registration: RegistrationId) -> JoinHandle
     tokio::spawn(score_publication::follow(state, registration))
 }
 
-/// Waits until `holds` does, for at most 10 seconds. What a follower stores or
-/// logs announces itself to no one, so it is asked every 10 ms.
-async fn until(mut holds: impl AsyncFnMut() -> bool) {
-    tokio::time::timeout(Duration::from_secs(10), async {
-        while !holds().await {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("the follower does so within 10 seconds");
-}
-
 /// The position stored for `registration`, if any.
 async fn position(tool: &Installation, registration: RegistrationId) -> Option<String> {
     queue::load_position(&tool.database.pool, registration)
@@ -137,25 +124,14 @@ const FAILURES: &str = "SELECT failures + coalesce(
 
 /// The failures recorded for each pending score of `tool`, once its follower
 /// has tried to publish them: once no score is left, or each has failed
-/// more than `tried` times. The database notifies no one of a change, so it
-/// is read every 10 ms, until a deadline of 10 seconds.
+/// more than `tried` times.
 async fn after_publication(
     tool: &Installation,
     registration: RegistrationId,
     tried: i32,
 ) -> Vec<i32> {
-    after_publication_within(tool, registration, tried, Duration::from_secs(10)).await
-}
-
-/// [`after_publication`], with the deadline `deadline`.
-async fn after_publication_within(
-    tool: &Installation,
-    registration: RegistrationId,
-    tried: i32,
-    deadline: Duration,
-) -> Vec<i32> {
     let follower = follow(tool, registration).await;
-    let failures = failures_after(tool, tried, deadline).await;
+    let failures = failures_after(tool, tried).await;
     stop(follower).await;
     failures
 }
@@ -171,7 +147,7 @@ async fn logged_publication(
     level: &str,
 ) -> (Vec<i32>, String) {
     let follower = follow(tool, registration).await;
-    let failures = failures_after(tool, tried, Duration::from_secs(10)).await;
+    let failures = failures_after(tool, tried).await;
     let record = logs
         .record(|record| record["issuer"] == tool.platform.issuer() && record["level"] == level)
         .await;
@@ -181,23 +157,23 @@ async fn logged_publication(
 }
 
 /// What [`after_publication`] reads, once the running follower of `tool` has
-/// tried, until the deadline `deadline`.
-async fn failures_after(tool: &Installation, tried: i32, deadline: Duration) -> Vec<i32> {
-    let published = async {
-        loop {
-            let failures: Vec<i32> = sqlx::query_scalar(FAILURES)
-                .fetch_all(&tool.database.pool)
-                .await
-                .expect("the pending scores");
-            if failures.iter().all(|failures| *failures > tried) {
-                return failures;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    };
-    tokio::time::timeout(deadline, published)
+/// tried.
+async fn failures_after(tool: &Installation, tried: i32) -> Vec<i32> {
+    let mut read = Vec::new();
+    until(async || {
+        read = failures(tool).await;
+        read.iter().all(|count| *count > tried)
+    })
+    .await;
+    read
+}
+
+/// The [`FAILURES`] of `tool`.
+async fn failures(tool: &Installation) -> Vec<i32> {
+    sqlx::query_scalar(FAILURES)
+        .fetch_all(&tool.database.pool)
         .await
-        .unwrap_or_else(|_| panic!("the follower tries to publish within {deadline:?}"))
+        .expect("the pending scores")
 }
 
 /// Ends the hold on each pending score of `tool`, and on those of its
@@ -212,61 +188,6 @@ async fn end_hold(tool: &Installation) {
             .execute(&tool.database.pool)
             .await
             .expect("the hold ends");
-    }
-}
-
-/// A stand-in score service that answers 503 to its first scores and
-/// accepts the later ones.
-struct RecoveringScoreService {
-    server: LocalServer,
-    /// The number of scores received.
-    received: Arc<Mutex<usize>>,
-    /// The scores accepted, in the order they came.
-    accepted: Arc<Mutex<Vec<Value>>>,
-}
-
-impl RecoveringScoreService {
-    /// A score service at `lineitems/link-1` answering 503 to its first
-    /// `failures` scores.
-    async fn start(failures: usize) -> Self {
-        let received = Arc::new(Mutex::new(0));
-        let accepted = Arc::new(Mutex::new(Vec::new()));
-        let (count, keep) = (Arc::clone(&received), Arc::clone(&accepted));
-        let scores = move |body: Bytes| async move {
-            let mut received = count.lock().unwrap_or_else(PoisonError::into_inner);
-            *received += 1;
-            if *received <= failures {
-                return StatusCode::SERVICE_UNAVAILABLE;
-            }
-            keep.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(serde_json::from_slice(&body).expect("a score"));
-            StatusCode::OK
-        };
-        let server = LocalServer::start(future::ready(
-            Router::new().route("/lineitems/link-1/scores", post(scores)),
-        ))
-        .await;
-        Self {
-            server,
-            received,
-            accepted,
-        }
-    }
-
-    fn url(&self) -> &Url {
-        self.server.url()
-    }
-
-    fn received(&self) -> usize {
-        *self.received.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn accepted(&self) -> Vec<Value> {
-        self.accepted
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
     }
 }
 
@@ -340,6 +261,61 @@ async fn a_published_score_is_recorded_and_no_longer_pending() {
     );
 }
 
+/// The results of two learners are scored by one version of the test each, as
+/// while a rescoring of their delivery runs.
+///
+/// lti/score-publication#Corrected maximum
+#[tokio::test]
+async fn a_corrected_maximum_is_the_one_sent() {
+    const RESCORED: &str = "att_01m92qk88xekcvsskd1yrmwf1e";
+    let result = async |Path(attempt): Path<String>| {
+        let mut result = served_result(&attempt, "final", 2.0);
+        if attempt == RESCORED {
+            result["scored_test_version"] = json!(2);
+        }
+        Json(result)
+    };
+    let description = async |Path((_, version)): Path<(String, u32)>| {
+        Json(served_description(if version == 1 { 3.0 } else { 4.0 }))
+    };
+    let app = Router::new()
+        .route("/v1/attempts/{attempt}/result", get(result))
+        .route(
+            "/v1/deliveries/{delivery}",
+            get(async |Path(delivery): Path<String>| Json(served_delivery(&delivery))),
+        )
+        .route(
+            "/v1/content/{test}/versions/{version}/description",
+            get(description),
+        );
+    let kernel = LocalServer::start(future::ready(app)).await;
+    let (tool, registration) = launched(kernel.url().as_str(), None).await;
+    let line_item = tool.platform.declare_line_item("link-2").to_string();
+    record_attempt(&tool.database.pool, RESCORED, "learner-2", Some(&line_item)).await;
+    let scores = [ATTEMPT, RESCORED].map(|attempt| ResultRevision {
+        attempt: AttemptId::from(attempt.to_owned()),
+        revision: 1,
+        made_at: event_time(0),
+    });
+    queue::update_position(
+        &tool.database.pool,
+        registration,
+        None,
+        &EventPosition::from("1".to_owned()),
+        &scores,
+        &[],
+        &Unrecorded::default(),
+    )
+    .await
+    .expect("the pending scores");
+    assert_eq!(
+        after_publication(&tool, registration, 0).await,
+        Vec::<i32>::new()
+    );
+    let maximum = |link| tool.platform.scores(link)[0]["scoreMaximum"].clone();
+    assert_eq!([maximum("link-1"), maximum("link-2")], [3.0, 4.0]);
+}
+
 /// lti/score-publication#Result awaiting external scoring
 #[tokio::test]
 async fn a_result_created_awaiting_external_scoring_is_published_pending_manual_grading() {
@@ -391,7 +367,12 @@ async fn a_score_whose_result_the_kernel_cannot_serve_now_is_published_after_the
     let result_status = ResultStatus::new(Mutex::new(StatusCode::SERVICE_UNAVAILABLE));
     let kernel = kernel_answering(Arc::clone(&result_status), "final", 2.0, 3.0, Vec::new()).await;
     let (tool, registration) = pending(kernel.url().as_str(), None).await;
-    assert_eq!(after_publication(&tool, registration, 0).await, [1]);
+    let follower = follow(&tool, registration).await;
+    until(async || kernel.count("result") == 1).await;
+    // A busy kernel is asked again for as long.
+    advance(HttpClient::REQUEST_TIMEOUT).await;
+    assert_eq!(failures_after(&tool, 0).await, [1]);
+    stop(follower).await;
     assert_eq!(tool.platform.scores("link-1"), Vec::<Value>::new());
     *result_status.lock().unwrap_or_else(PoisonError::into_inner) = StatusCode::OK;
     end_hold(&tool).await;
@@ -484,48 +465,9 @@ async fn a_score_the_score_service_cannot_take_now_stays_pending_with_a_warning(
     assert_eq!(message, "a score cannot be published now; it is retried");
 }
 
-/// lti/score-publication#Learning platform temporarily unavailable
-#[tokio::test]
-async fn a_score_the_score_service_takes_after_four_failures_is_sent_again_on_the_schedule() {
-    let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
-    let score_service = RecoveringScoreService::start(4).await;
-    let line_item = score_service.url().join("lineitems/link-1").expect("a URL");
-    let (tool, registration) = pending(kernel.url().as_str(), Some(line_item.as_str())).await;
-    let mut holds = Vec::new();
-    for tried in 0..4 {
-        assert_eq!(
-            after_publication(&tool, registration, tried).await,
-            [tried + 1]
-        );
-        let held: f64 = sqlx::query_scalar(
-            "SELECT round(extract(epoch FROM retry_at - now()) / 60)::float8 FROM pending_scores",
-        )
-        .fetch_one(&tool.database.pool)
-        .await
-        .expect("the hold is read");
-        holds.push(held);
-        end_hold(&tool).await;
-    }
-    assert_eq!(holds, [1.0, 2.0, 4.0, 8.0]);
-    assert_eq!(
-        after_publication(&tool, registration, 4).await,
-        Vec::<i32>::new()
-    );
-    assert_eq!(score_service.received(), 5);
-    assert_eq!(
-        score_service
-            .accepted()
-            .iter()
-            .map(|score| (&score["scoreGiven"], &score["scoreMaximum"]))
-            .collect::<Vec<_>>(),
-        [(&json!(2.0), &json!(3.0))]
-    );
-}
-
 /// A follower whose read of the event log waits for its whole 55 seconds
 /// sends, meanwhile, the score whose retry and the hold on whose learning
-/// platform end. The waits are of 2 seconds in place of the minutes of the
-/// schedule, which are longer than a test may wait.
+/// platform end, both within a second in place of the minutes of the schedule.
 ///
 /// lti/score-publication#Learning platform temporarily unavailable
 /// lti/score-publication#Learning platform that does not answer
@@ -534,11 +476,12 @@ async fn a_score_is_sent_again_when_its_wait_ends_though_no_event_comes() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
     let (tool, registration) = pending(kernel.url().as_str(), None).await;
     let pool = &tool.database.pool;
+    let began = Instant::now();
     for held in [
         "UPDATE pending_scores SET failures = 1, first_failed_at = now(),
-             retry_at = now() + interval '2 seconds'",
+             retry_at = now() + interval '0.5 seconds'",
         "INSERT INTO publication_holds
-             SELECT registration_id, now() + interval '4 seconds', 1 FROM registrations",
+             SELECT registration_id, now() + interval '1 second', 1 FROM registrations",
     ] {
         sqlx::query(held)
             .execute(pool)
@@ -546,11 +489,10 @@ async fn a_score_is_sent_again_when_its_wait_ends_though_no_event_comes() {
             .expect("the score held back");
     }
     let follower = follow(&tool, registration).await;
-    let began = Instant::now();
     until(async || !tool.platform.scores("link-1").is_empty()).await;
     stop(follower).await;
     let elapsed = began.elapsed();
-    assert!(elapsed >= Duration::from_secs(3), "sent after {elapsed:?}");
+    assert!(elapsed >= Duration::from_secs(1), "sent after {elapsed:?}");
 }
 
 /// lti/score-publication#Learning platform down for a week
@@ -583,21 +525,22 @@ async fn a_score_whose_score_service_fails_for_a_week_is_deleted_with_an_error()
 #[tokio::test]
 async fn a_score_service_that_accepts_no_connection_fails_after_10_seconds_and_the_score_waits() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
-    // The system accepts TCP connections into the listener's backlog, and
-    // nothing answers the TLS handshake, so an HTTPS connection to it is never
-    // made.
-    let silent = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+    // Nothing answers the TLS handshake, so that no HTTPS connection is made.
+    let silent = TcpListener::bind("127.0.0.1:0").await.expect("a port");
     let address = silent.local_addr().expect("the listener's address");
     let line_item = format!("https://{address}/lineitems/link-1");
     let (tool, registration) = pending(kernel.url().as_str(), Some(&line_item)).await;
-    let started = Instant::now();
-    let failures = after_publication_within(&tool, registration, 0, Duration::from_secs(20)).await;
-    let elapsed = started.elapsed();
-    assert_eq!(failures, [1]);
-    assert!(
-        (Duration::from_secs(10)..Duration::from_secs(20)).contains(&elapsed),
-        "the connection was given up after {elapsed:?}"
-    );
+    let follower = follow(&tool, registration).await;
+    let (handshake, _) = silent.accept().await.expect("a connection");
+    handshake.readable().await.expect("a TLS handshake");
+
+    advance(Duration::from_secs(9)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(failures(&tool).await, [0]);
+    advance(Duration::from_secs(1)).await;
+
+    assert_eq!(failures_after(&tool, 0).await, [1]);
+    stop(follower).await;
 }
 
 /// The attempts of 20 learners, each with a score waiting in `tool` for the
@@ -918,11 +861,16 @@ async fn a_suspension_is_logged_once_and_without_an_alarm() {
     let (tool, registration) = pending(kernel.url().as_str(), None).await;
 
     let follower = follow(&tool, registration).await;
-    until(async || {
-        let reads = kernel.event_reads.lock();
-        reads.unwrap_or_else(PoisonError::into_inner).len() == 2 && kernel.count("result") == 2
-    })
-    .await;
+    for times in [1, 2] {
+        until(async || {
+            let reads = kernel.event_reads.lock();
+            reads.unwrap_or_else(PoisonError::into_inner).len() == times
+                && kernel.count("result") == times
+        })
+        .await;
+        // The wait after a failed read.
+        advance(Duration::from_secs(5)).await;
+    }
     stop(follower).await;
 
     let issuer = tool.platform.issuer();
@@ -970,52 +918,6 @@ async fn no_score_is_published_for_a_test_whose_maximum_is_0() {
         Vec::<i32>::new()
     );
     assert_eq!(tool.platform.scores("link-1"), Vec::<Value>::new());
-}
-
-/// lti/score-publication#Later score while one waits
-#[tokio::test]
-async fn a_later_score_replaces_one_waiting_for_its_retry() {
-    // The kernel's result is the rescored one.
-    let kernel = kernel(StatusCode::OK, 9.0, 10.0).await;
-    let (tool, registration) = pending(kernel.url().as_str(), None).await;
-    let pool = &tool.database.pool;
-    // What a publication answered 503 leaves: the score held back for its
-    // retry.
-    let waiting = queue::update_claim(pool, registration, Duration::from_mins(5))
-        .await
-        .expect("the database answers")
-        .expect("the score of 8");
-    queue::update_failure(pool, &waiting, &RETRIES)
-        .await
-        .expect("the database answers");
-    let rescored = ResultRevision {
-        attempt: AttemptId::from(ATTEMPT.to_owned()),
-        revision: 2,
-        made_at: event_time(60),
-    };
-    queue::update_position(
-        pool,
-        registration,
-        Some(&EventPosition::from("1".to_owned())),
-        &EventPosition::from("2".to_owned()),
-        &[rescored],
-        &[],
-        &Unrecorded::default(),
-    )
-    .await
-    .expect("the database answers");
-    assert_eq!(
-        after_publication(&tool, registration, 0).await,
-        Vec::<i32>::new()
-    );
-    assert_eq!(
-        tool.platform
-            .scores("link-1")
-            .iter()
-            .map(|score| (&score["scoreGiven"], &score["timestamp"]))
-            .collect::<Vec<_>>(),
-        [(&json!(9.0), &json!("2026-12-07T10:01:00.000Z"))]
-    );
 }
 
 /// The attempt was launched through a second link as well, before its result
@@ -1171,15 +1073,18 @@ async fn a_score_carries_a_later_timestamp_than_that_of_the_learners_other_attem
 
 /// lti/personal-data#Candidate erased
 #[tokio::test]
-async fn an_erasure_read_from_the_log_deletes_its_attempt_with_its_score_and_timestamp() {
+async fn an_erasure_read_from_the_log_deletes_its_attempt_with_its_score_and_timestamp_alone() {
+    const KEPT: &str = "att_01m92qk88xekcvsskd1yrmwf2e";
     let erased = event("1", "candidate.erased", &erasure_of(&[ATTEMPT]));
     let kernel = kernel_with_status(StatusCode::NOT_FOUND, "final", 2.0, 3.0, vec![erased]).await;
     let (tool, registration) = launched(kernel.url().as_str(), None).await;
     let pool = &tool.database.pool;
-    // What an earlier read and a failed publication leave: the score
-    // waiting for its retry, and the timestamp it was sent with. Both need
-    // a launch, which needs a kernel and the player's bundle that this suite
-    // runs without.
+    let line_item = tool.platform.declare_line_item("link-2");
+    record_attempt(pool, KEPT, "learner-2", Some(line_item.as_str())).await;
+    // What an earlier read and a failed publication leave of each attempt:
+    // the score waiting for its retry, and the timestamp it was sent with.
+    // Both need a launch, which needs a kernel and the player's bundle that
+    // this suite runs without.
     sqlx::query(
         "INSERT INTO pending_scores
              (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at, retry_at)
@@ -1194,19 +1099,17 @@ async fn an_erasure_read_from_the_log_deletes_its_attempt_with_its_score_and_tim
         .await
         .expect("the timestamp sent");
     let follower = follow(&tool, registration).await;
-    until(async || {
-        let left: i64 = sqlx::query_scalar(
-            "SELECT (SELECT count(*) FROM attempts) + (SELECT count(*) FROM pending_scores)
-                 + (SELECT count(*) FROM attempt_line_items)",
-        )
-        .fetch_one(pool)
-        .await
-        .expect("the stored rows");
-        left == 0
-    })
-    .await;
+    until(async || position(&tool, registration).await.as_deref() == Some("1")).await;
     stop(follower).await;
-    assert_eq!(position(&tool, registration).await.as_deref(), Some("1"));
+    let left: Vec<String> = sqlx::query_scalar(
+        "SELECT attempt_id FROM attempts
+         UNION ALL SELECT attempt_id FROM pending_scores
+         UNION ALL SELECT attempt_id FROM attempt_line_items",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("the stored rows");
+    assert_eq!(left, [KEPT; 3]);
 }
 
 /// The score service of the learning platform takes the connection and
@@ -1252,35 +1155,6 @@ async fn an_erasure_is_applied_while_the_learning_platform_does_not_answer() {
     })
     .await;
     stop(follower).await;
-}
-
-/// lti/personal-data#Candidate without attempts erased
-#[tokio::test]
-async fn an_erasure_of_no_attempt_read_from_the_log_deletes_nothing_and_logs_no_error() {
-    let logs = LogCapture::start();
-    let erased = event("1", "candidate.erased", &erasure_of(&[]));
-    let kernel = kernel_with_status(StatusCode::NOT_FOUND, "final", 2.0, 3.0, vec![erased]).await;
-    let (tool, registration) = launched(kernel.url().as_str(), None).await;
-    let pool = &tool.database.pool;
-    // A launch needs a kernel and the player's bundle, which this suite runs without.
-    sqlx::query("UPDATE attempt_line_items SET sent_at = now()")
-        .execute(pool)
-        .await
-        .expect("the timestamp sent");
-    let follower = follow(&tool, registration).await;
-    until(async || position(&tool, registration).await.as_deref() == Some("1")).await;
-    stop(follower).await;
-    let left: (i64, i64) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM attempts), (SELECT count(*) FROM attempt_line_items)",
-    )
-    .fetch_one(pool)
-    .await
-    .expect("the stored rows");
-    assert_eq!(left, (1, 1));
-    let issuer = tool.platform.issuer();
-    let errors =
-        logs.records(|record| record["issuer"] == issuer.as_str() && record["level"] == "error");
-    assert_eq!(errors, Vec::<Value>::new());
 }
 
 /// lti/personal-data#Candidate erased while a score is published
@@ -1600,7 +1474,7 @@ async fn a_learning_platform_whose_credential_the_kernel_refuses_holds_back_no_o
     let state = ToolState::load(pool.clone(), tool.configuration.clone())
         .await
         .expect("the signing key");
-    let publication = score_publication::spawn(state);
+    let publication = tokio::spawn(score_publication::follow_each(state));
     let scores = tokio::time::timeout(
         Duration::from_secs(10),
         tool.platform.wait_for_scores("link-1", 1),

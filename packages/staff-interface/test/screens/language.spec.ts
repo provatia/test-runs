@@ -33,7 +33,7 @@ test.describe("with a browser that prefers English", () => {
     await page.getByRole("link", { name: DISPLAY_NAME }).click();
     await page.getByRole("combobox", { name: "Language" }).selectOption("id");
     await page
-      .getByRole("button", { name: INDONESIAN.account.signOut })
+      .getByRole("button", { name: INDONESIAN.account.signOut, exact: true })
       .press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
 

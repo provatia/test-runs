@@ -12,7 +12,7 @@ pub(crate) fn kernel_with_results(results: MethodRouter) -> Router {
     let description = json!({
         "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
         "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
-        "adaptive_sections": [], "features": [], "vendor_extensions": [], "misfit_rules": [],
+        "adaptive_sections": [], "features": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
         "items": [],
     });
     Router::new()
@@ -20,9 +20,9 @@ pub(crate) fn kernel_with_results(results: MethodRouter) -> Router {
         .fallback(async move || Json(description))
 }
 
-/// A page of the final results, each of no outcome, of the attempts that the
-/// request names.
-pub(crate) fn final_results(RawQuery(query): RawQuery) -> Json<Value> {
+/// A page of the final results of the attempts that the request names, each
+/// with the `SCORE` that `score` gives its attempt.
+pub(crate) fn final_results(RawQuery(query): RawQuery, score: impl Fn(&str) -> f64) -> Json<Value> {
     let mut asked = Url::parse("http://kernel.example").expect("a URL");
     asked.set_query(query.as_deref());
     let results: Vec<Value> = asked
@@ -30,10 +30,13 @@ pub(crate) fn final_results(RawQuery(query): RawQuery) -> Json<Value> {
         .filter(|(name, _)| name == "attempts")
         .flat_map(|(_, attempts)| attempts.split(',').map(str::to_owned).collect::<Vec<_>>())
         .map(|attempt| {
+            let score = score(&attempt);
             json!({
-                "attempt": attempt, "delivery": "dlv_1", "status": "final", "revision": 1,
+                "attempt": attempt, "delivery": "dlv_1", "scored_test_version": 1,
+                "status": "final", "revision": 1,
                 "reason": "completion", "revised_at": "2027-01-11T09:41:07Z",
-                "created_at": "2027-01-11T09:41:07Z", "test_outcomes": {},
+                "created_at": "2027-01-11T09:41:07Z",
+                "test_outcomes": { "SCORE": { "base": { "float": score } } },
             })
         })
         .collect();

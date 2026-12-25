@@ -157,17 +157,12 @@ export interface Validity extends Question {
   readonly message: string;
 }
 
-/** The answer to `Read`: what `getResponse` and `getState` return. */
+/**
+ * The answer to `Read` and to `Complete`: what `getResponse` and `getState`
+ * return, before `oncompleted` runs.
+ */
 export interface Current extends Question, Reported {
   readonly type: "current";
-}
-
-/**
- * The answer to `Complete`: what `getResponse` and `getState` returned
- * before `oncompleted` ran.
- */
-export interface Completed extends Question, Reported {
-  readonly type: "completed";
 }
 
 /** The height of the frame's content, in CSS pixels. */
@@ -199,7 +194,6 @@ export type FrameMessage =
   | Done
   | Validity
   | Current
-  | Completed
   | Size
   | Unloaded
   | Unregistered
@@ -292,9 +286,7 @@ function requestOf(
   message: Readonly<Record<string, unknown>>,
 ): number | undefined {
   const { request } = message;
-  return typeof request === "number" && Number.isSafeInteger(request)
-    ? request
-    : undefined;
+  return Number.isSafeInteger(request) ? (request as number) : undefined;
 }
 
 /**
@@ -326,8 +318,7 @@ export function frameMessage(data: unknown): FrameMessage | undefined {
         ? { type, request, valid, message: text.slice(0, MAX_TEXT_LENGTH) }
         : undefined;
     }
-    case "current":
-    case "completed": {
+    case "current": {
       const request = requestOf(message);
       return request === undefined
         ? undefined

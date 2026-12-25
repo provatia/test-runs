@@ -30,17 +30,17 @@
     {
       "type": "order",
       "interaction": "ORDER_PICTURE",
-      "choices": ["H2", "H1"]
+      "choices": ["O2", "O1"]
     },
     {
       "type": "associate",
       "interaction": "ASSOCIATE_PICTURE",
-      "pair": ["H1", "H2"]
+      "pair": ["A1", "A2"]
     },
     {
       "type": "associate",
       "interaction": "GAPS_PICTURE",
-      "pair": ["G", "H2"]
+      "pair": ["G1", "P2"]
     },
     {
       "type": "point",
@@ -63,22 +63,22 @@
     {
       "type": "select",
       "interaction": "HOTSPOT_OBJECT",
-      "choice": "H2"
+      "choice": "H4"
     },
     {
       "type": "order",
       "interaction": "ORDER_OBJECT",
-      "choices": ["H2", "H1"]
+      "choices": ["O4", "O3"]
     },
     {
       "type": "associate",
       "interaction": "ASSOCIATE_OBJECT",
-      "pair": ["H1", "H2"]
+      "pair": ["A3", "A4"]
     },
     {
       "type": "associate",
       "interaction": "GAPS_OBJECT",
-      "pair": ["G", "H2"]
+      "pair": ["G2", "P4"]
     },
     {
       "type": "point",
@@ -108,17 +108,17 @@
       },
       "ORDER_PICTURE": {
         "list": {
-          "identifier": ["H2", "H1"]
+          "identifier": ["O2", "O1"]
         }
       },
       "ASSOCIATE_PICTURE": {
         "base": {
-          "pair": ["H1", "H2"]
+          "pair": ["A1", "A2"]
         }
       },
       "GAPS_PICTURE": {
         "list": {
-          "directedPair": [["G", "H2"]]
+          "directedPair": [["G1", "P2"]]
         }
       },
       "POINT_PICTURE": {
@@ -140,22 +140,22 @@
       },
       "HOTSPOT_OBJECT": {
         "base": {
-          "identifier": "H2"
+          "identifier": "H4"
         }
       },
       "ORDER_OBJECT": {
         "list": {
-          "identifier": ["H2", "H1"]
+          "identifier": ["O4", "O3"]
         }
       },
       "ASSOCIATE_OBJECT": {
         "base": {
-          "pair": ["H1", "H2"]
+          "pair": ["A3", "A4"]
         }
       },
       "GAPS_OBJECT": {
         "list": {
-          "directedPair": [["G", "H2"]]
+          "directedPair": [["G2", "P4"]]
         }
       },
       "POINT_OBJECT": {

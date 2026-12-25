@@ -46,17 +46,6 @@ An examination SHALL state as `answers_final_when_chosen` whether the first opti
 - **WHEN** a candidate of an examination whose answers are final when chosen confirms the option B of question 3, and then chooses C
 - **THEN** question 3 keeps the answer B
 
-### Requirement: Exposure limit
-An examination MAY state as `exposure_limit_percent` a whole number from 1 to 99, which publication SHALL give to its delivery (`specs/kernel/deliveries` "Exposure limit"), and the assessment platform SHALL refuse another value with 422, naming `exposure_limit_percent`.
-
-#### Scenario: Two candidates of one examination
-- **WHEN** an examination whose test selects 4 of 10 items in its one section states `exposure_limit_percent` 40, and its first two candidates start
-- **THEN** the two attempts present no item in common
-
-#### Scenario: Exposure limit out of range
-- **WHEN** an administrator creates an examination with `exposure_limit_percent` 0
-- **THEN** the assessment platform refuses with 422, naming `exposure_limit_percent`
-
 ### Requirement: Supports offered to every candidate
 An examination MAY state as `offered_supports` a PNP document of at most 8,192 bytes of UTF-8 that only offers supports as options, and SHALL refuse one that activates or prohibits a support or declares additional testing time, naming it. Each attempt SHALL start with the candidate record's PNP document, to which each support the examination's offers is added as an option, with its parameters, unless the candidate's names that support; a change SHALL apply to the attempts started after it.
 

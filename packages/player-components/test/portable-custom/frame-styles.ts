@@ -1,9 +1,8 @@
 /**
- * The styles the document of a portable custom interaction's frame
- * computes, and the width of its vertical scroll bar, which the page
- * cannot read, since the frame's origin is
- * opaque: a command of the Vitest project of portable custom interactions,
- * run in Node.js, where Playwright reaches into the frame.
+ * The styles the document of a portable custom interaction's frame computes,
+ * and the width of its vertical scroll bar, which the page cannot read, since
+ * the frame's origin is opaque: a command of the Vitest project of portable
+ * custom interactions, run in Node.js, where Playwright reaches into the frame.
  */
 import type { Frame } from "playwright";
 import type { BrowserCommand, BrowserCommandContext } from "vitest/node";

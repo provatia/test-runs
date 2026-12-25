@@ -24,10 +24,11 @@ import { TABLE } from "@provatia/tokens/parts/table";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 
 import { BOARD_STRINGS } from "./locales/board.ts";
-import type { Locale } from "./locales/locale.ts";
+import type { Language } from "./locales/locale.ts";
+import { SCORE_STRINGS } from "./locales/score.ts";
 import { LANGUAGE_STYLES } from "./page/language.ts";
 import { shownValue } from "./page/outcome-value.ts";
-import { PageLocale } from "./page/page-locale.ts";
+import { PageLanguage } from "./page/page-language.ts";
 
 /** How often the board is read while the page is shown. */
 const REFRESH_MILLISECONDS = 10_000;
@@ -117,10 +118,10 @@ class ProvatiaScoreBoard extends LitElement {
   declare shown: Shown;
   declare page: number;
 
-  /** The locale of the page. */
-  readonly #locale = new PageLocale(
-    this,
+  /** The language of the page. */
+  readonly #language = new PageLanguage(
     (language) => BOARD_STRINGS[language].title,
+    () => this.requestUpdate(),
   );
 
   /** Calls off the next reading, or the one under way. */
@@ -143,24 +144,24 @@ class ProvatiaScoreBoard extends LitElement {
     this.#callOff();
   }
 
-  override render(): TemplateResult | typeof nothing {
+  override render(): TemplateResult {
     const { shown } = this;
-    const locale = this.#locale.value;
-    if (locale === undefined || shown.kind === "reading") {
-      return nothing;
+    if (shown.kind === "reading") {
+      // What stands in the element, for a page that does not open.
+      return html`<slot></slot>`;
     }
     return html`<div class="page">
-      ${this.#locale.choice()}
-      <main>${this.#content(shown, locale)}</main>
+      ${this.#language.choice()}
+      <main>${this.#content(shown, this.#language.shown)}</main>
     </div>`;
   }
 
   /** What the page says of `shown`. */
   #content(
     shown: Exclude<Shown, { readonly kind: "reading" }>,
-    locale: Locale,
+    language: Language,
   ): TemplateResult {
-    const words = BOARD_STRINGS[locale.language];
+    const words = BOARD_STRINGS[language];
     if (shown.kind === "gone") {
       return html`<h1>${words.gone.title}</h1>
         <p>${words.gone.explanation}</p>`;
@@ -188,18 +189,16 @@ class ProvatiaScoreBoard extends LitElement {
           ? nothing
           : html`<p>
               ${words.awaitingMarks(
-                new Intl.NumberFormat(locale.language).format(
-                  board.awaiting_marking,
-                ),
+                new Intl.NumberFormat(language).format(board.awaiting_marking),
               )}
             </p>`
       }
       ${
         board.rows.length === 0
           ? html`<p>${words.empty}</p>`
-          : this.#table(board, locale)
+          : this.#table(board, language)
       }
-      ${this.#pages(board, locale)}`;
+      ${this.#pages(board, language)}`;
   }
 
   /** Reads the page of the board shown, and again while the page is shown. */
@@ -243,8 +242,9 @@ class ProvatiaScoreBoard extends LitElement {
   }
 
   /** The board's rows, a value under the label of its outcome. */
-  #table(board: ScoreBoard, { language, strings }: Locale): TemplateResult {
+  #table(board: ScoreBoard, language: Language): TemplateResult {
     const number = new Intl.NumberFormat(language);
+    const words = SCORE_STRINGS[language];
     return html`<div
       class="provatia-table-region"
       role="region"
@@ -260,14 +260,14 @@ class ProvatiaScoreBoard extends LitElement {
                 html`<th scope="col">
                   ${
                     label === undefined
-                      ? strings.result.score
+                      ? words.score
                       : html`<span lang="">${label}</span>`
                   }
                   ${
                     maximum == null
                       ? nothing
                       : html`<span class="of"
-                          >${strings.result.of(number.format(maximum))}</span
+                          >${words.of(number.format(maximum))}</span
                         >`
                   }
                 </th>`,
@@ -285,7 +285,7 @@ class ProvatiaScoreBoard extends LitElement {
                       ${
                         value === null
                           ? "–"
-                          : shownValue(value, language, strings.result)
+                          : shownValue(value, language, words)
                       }
                     </td>`,
                 )}
@@ -299,7 +299,7 @@ class ProvatiaScoreBoard extends LitElement {
   /** A control to each other page, where there are several. */
   #pages(
     board: ScoreBoard,
-    { language }: Locale,
+    language: Language,
   ): TemplateResult | typeof nothing {
     const words = BOARD_STRINGS[language];
     if (board.pages < 2) {

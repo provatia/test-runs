@@ -16,20 +16,6 @@ const RANDOM_BYTES: usize = 32;
 /// # Panics
 ///
 /// Panics if the operating system cannot supply random bytes.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::{Id, secret_digest, secret_owner, new_secret};
-///
-/// provatia_api::resource!(Tenant, "ten", "a tenant", "TenantId");
-///
-/// let tenant = Id::<Tenant>::generate();
-/// let secret = new_secret(tenant);
-/// assert!(secret.starts_with(&format!("{tenant}_")));
-/// assert_eq!(secret_owner::<Tenant>(&secret), Some(tenant));
-/// assert_eq!(secret_digest(&secret).len(), 32);
-/// ```
 #[must_use]
 pub fn new_secret<R: Resource>(owner: Id<R>) -> String {
     let mut random = [0u8; RANDOM_BYTES];
@@ -67,6 +53,7 @@ mod tests {
     fn a_secret_names_its_owner_and_no_other_resource() {
         let owner = Id::<Owner>::generate();
         let secret = new_secret(owner);
+        assert_eq!(secret.len(), format!("{owner}_").len() + 64);
         assert_eq!(secret_owner::<Owner>(&secret), Some(owner));
         assert_eq!(secret_owner::<Other>(&secret), None);
         assert_ne!(new_secret(owner), secret);

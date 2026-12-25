@@ -22,6 +22,7 @@ use time::OffsetDateTime;
 
 use super::totp::{self, TotpSecret};
 use super::{device_cookies, sessions};
+use crate::access::Role;
 use crate::id::{OrganizationId, StaffMemberId, resource};
 use crate::queue::{self, Kind};
 
@@ -223,7 +224,8 @@ pub(crate) async fn store_password(
 /// sign-in link of `secret` was issued for, once they have set a password:
 /// a new secret, sealed under `key`, waits on the link until a code
 /// confirms it, in place of any earlier one. Returns the secret, to
-/// disclose, and the staff member's email address, to name the account.
+/// disclose, the staff member's email address, to name the account, and
+/// their roles.
 ///
 /// # Errors
 ///
@@ -234,10 +236,10 @@ pub(crate) async fn start_enrollment(
     key: &SealingKeys,
     organization: OrganizationId,
     secret: &str,
-) -> Result<(TotpSecret, String), LinkError> {
+) -> Result<(TotpSecret, String, Vec<Role>), LinkError> {
     let staff_member = usable(transaction, secret).await?;
-    let (email_address, has_password): (String, bool) = sqlx::query_as(
-        "SELECT email_address, password_hash IS NOT NULL FROM staff_members
+    let (email_address, roles, has_password): (String, Vec<Role>, bool) = sqlx::query_as(
+        "SELECT email_address, roles, password_hash IS NOT NULL FROM staff_members
          WHERE staff_member_id = $1",
     )
     .bind(staff_member)
@@ -253,13 +255,14 @@ pub(crate) async fn start_enrollment(
         .bind(key.seal(totp_secret.as_bytes(), &context))
         .execute(transaction)
         .await?;
-    Ok((totp_secret, email_address))
+    Ok((totp_secret, email_address, roles))
 }
 
 /// Completes the enrolment started through the sign-in link of `secret`
 /// when `code` is a code its secret gives at the time step `step`: the
 /// secret becomes the staff member's, the code's step the last accepted,
-/// and the link is used up.
+/// and the link is used up. Returns whether the staff member is active, as
+/// one whom a reset link reached while deactivated is not.
 ///
 /// # Errors
 ///
@@ -274,7 +277,7 @@ pub(crate) async fn confirm_enrollment(
     secret: &str,
     code: &str,
     step: u64,
-) -> Result<(), LinkError> {
+) -> Result<bool, LinkError> {
     let staff_member = usable(transaction, secret).await?;
     let sealed: Option<Vec<u8>> =
         sqlx::query_scalar("SELECT totp_secret FROM sign_in_links WHERE secret_digest = $1")
@@ -290,19 +293,20 @@ pub(crate) async fn confirm_enrollment(
         .accepted_step(code, step, None)
         .and_then(|step| i64::try_from(step).ok())
         .ok_or(LinkError::WrongCode)?;
-    sqlx::query(
-        "UPDATE staff_members SET totp_secret = $2, totp_last_step = $3 WHERE staff_member_id = $1",
+    let is_active = sqlx::query_scalar(
+        "UPDATE staff_members SET totp_secret = $2, totp_last_step = $3 WHERE staff_member_id = $1
+         RETURNING deactivated_at IS NULL",
     )
     .bind(staff_member)
     .bind(&sealed)
     .bind(accepted)
-    .execute(&mut *transaction)
+    .fetch_one(&mut *transaction)
     .await?;
     sqlx::query("DELETE FROM sign_in_links WHERE secret_digest = $1")
         .bind(secret_digest(secret))
         .execute(transaction)
         .await?;
-    Ok(())
+    Ok(is_active)
 }
 
 /// Deletes the sign-in link of `staff_member`, of the organisation

@@ -177,6 +177,36 @@ async fn an_attempt_with_a_pnp_document_sends_it_when_it_creates_its_engine_sess
 }
 
 /// kernel/candidate-session#Version after a stage arrives
+/// kernel/adaptive-delivery#Stages of one item each
+#[tokio::test]
+async fn each_stage_is_asked_for_as_soon_as_the_candidate_moves_on() {
+    let engine = TestCatEngine::start().await;
+    let pool = ["Q1", "Q2", "Q3", "Q4", "Q5"];
+    let mut section = adaptive_section("S1", engine.url().as_str(), &pool);
+    section.settings = Some(SectionSettings {
+        stages: pool.iter().map(|item| vec![(*item).to_owned()]).collect(),
+        ..two_stages(&pool)
+    });
+    let attempt = adaptive_attempt(&[&engine], &[section], None).await;
+    presented(&attempt, None).await;
+    let mut waited = Duration::ZERO;
+    for (item, next) in pool.iter().zip(&pool[1..]) {
+        let moved = answer_and_move(&attempt, item).await;
+        assert_eq!(moved["awaiting_stage"], true, "{moved}");
+        let left = Instant::now();
+        let arrived = attempt
+            .follow(moved["version"].as_i64(), WAIT_SECONDS)
+            .await;
+        waited += left.elapsed();
+        assert_eq!(arrived["position"], *next);
+    }
+    // Four looks of the worker, one a second, would take 3 s or more.
+    assert!(
+        waited < Duration::from_secs(2),
+        "the four stages took {waited:?}"
+    );
+}
+
 /// kernel/candidate-session#Reason after a stage arrives
 #[tokio::test]
 async fn a_waiting_request_returns_with_the_next_item_when_the_held_stage_is_answered() {

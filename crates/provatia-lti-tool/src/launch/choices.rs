@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use provatia_kernel_client::AttemptId;
 use reqwest::Url;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use super::LearnerLaunch;
 use super::attempts::LaunchedAttempt;
@@ -110,25 +110,23 @@ pub(super) async fn load(pool: &PgPool, id: &str) -> Result<Option<Choice>, sqlx
     row.map(ChoiceRow::into_choice).transpose()
 }
 
-/// Stores that the choice `id`, of a launch through the learning platform of
-/// `registration_id`, started `attempt`.
+/// Stores that the choice `id` started `attempt`, through `connection`,
+/// which acts for the registration of its launch.
 ///
 /// # Errors
 ///
 /// Returns a failure of the database.
 pub(super) async fn update_started(
-    pool: &PgPool,
+    connection: &mut PgConnection,
     id: &str,
-    registration_id: RegistrationId,
     attempt: &AttemptId,
 ) -> Result<(), sqlx::Error> {
-    let mut transaction = registration_transaction(pool, registration_id).await?;
     sqlx::query("UPDATE launch_choices SET started_attempt_id = $2 WHERE choice_id = $1")
         .bind(id)
         .bind(attempt.as_str())
-        .execute(&mut *transaction)
-        .await?;
-    transaction.commit().await
+        .execute(connection)
+        .await
+        .map(drop)
 }
 
 /// A choice as its row and that of its attempt read.

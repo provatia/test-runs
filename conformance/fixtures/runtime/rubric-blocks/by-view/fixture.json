@@ -14,8 +14,8 @@
     }
   ],
   "scenarios": [
-    "qti/test-processing#Candidate view",
-    "qti/test-processing#Rubric blocks of the test and its test part"
+    "qti/content-inspection#Candidate view",
+    "qti/content-inspection#Rubric blocks of the test and its test part"
   ],
   "subject": { "test": "test.xml" },
   "session": {

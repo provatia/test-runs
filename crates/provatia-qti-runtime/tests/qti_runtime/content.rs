@@ -1,6 +1,5 @@
-//! The content a test session runs with: one that presents no item, one that
-//! is not the session's, the context its items declare, and an included
-//! section.
+//! The content a test session runs with: one that is not the session's, the
+//! context its items declare, and an included section.
 
 use std::collections::BTreeMap;
 
@@ -15,23 +14,6 @@ use provatia_qti_runtime::{
 use serde_json::json;
 
 use crate::support::{at, choice, individual, individual_with, key};
-
-/// qti/test-processing#Test whose only section references no item
-#[test]
-fn a_test_that_presents_no_item_has_no_content_and_so_no_session() {
-    let test = AssessmentTest::read(
-        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="empty" title="Empty">
-             <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
-               <qti-assessment-section identifier="S1" title="Empty" visible="true"/>
-             </qti-test-part>
-           </qti-assessment-test>"#,
-    )
-    .expect("the test reads");
-    assert_eq!(
-        TestContent::new(test, &BTreeMap::new(), BTreeMap::new()).map(drop),
-        Err(TestContentError::NoItems)
-    );
-}
 
 /// Reading a test with its section documents rejects one that includes
 /// itself; a caller may build the content without that.
@@ -62,8 +44,8 @@ fn a_section_document_that_includes_itself_gives_no_content() {
 #[test]
 fn an_input_with_content_that_is_not_the_sessions_is_rejected_and_changes_nothing() {
     let content = individual();
-    let [i1, i2] = [1, 2]
-        .map(|n| format!(r#"<qti-assessment-item-ref identifier="I{n}" href="item-{n}.xml"/>"#));
+    let [i1, i2] =
+        [1, 2].map(|n| format!(r#"<qti-assessment-item-ref identifier="I{n}" href="item.xml"/>"#));
     let first_only = individual_with(|test| test.replace(&i2, ""));
     let reordered =
         individual_with(|test| test.replace(&i1, "@").replace(&i2, &i1).replace('@', &i2));
@@ -119,9 +101,7 @@ fn an_item_takes_the_context_value_supplied_for_a_variable_it_declares() {
     let content = |base_type: &str| {
         let test = individual_with(|test| declare(&test, "string", "<qti-outcome-declaration"));
         let item = declare(
-            include_str!(
-                "../../../../conformance/fixtures/runtime/submission/individual/item-1.xml"
-            ),
+            include_str!("../../../../conformance/fixtures/runtime/submission/individual/item.xml"),
             base_type,
             "<qti-response-declaration",
         );
@@ -136,15 +116,11 @@ fn an_item_takes_the_context_value_supplied_for_a_variable_it_declares() {
     let supplied = VariableValue::Single(Single::String("EU".to_owned()));
     let created = |content: &TestContent| {
         let setup = TestSetup {
-            seed: 3,
             context: Context {
                 variables: BTreeMap::from([(region.clone(), supplied.clone())]),
                 ..Context::default()
             },
-            additional_time: None,
-            unit_additional_time: BTreeMap::new(),
-            exposure: None,
-            part_schedule: BTreeMap::new(),
+            ..TestSetup::new(3)
         };
         TestSession::with_setup(content, at(0), setup)
     };
@@ -174,16 +150,12 @@ fn a_test_session_gives_its_items_its_context_and_takes_only_declared_variables(
     let region = Identifier::from_static("REGION");
     let string = |text: &str| VariableValue::Single(Single::String(text.to_owned()));
     let setup = |variables: BTreeMap<Identifier, VariableValue>| TestSetup {
-        seed: 3,
         context: Context {
             candidate_identifier: Some("candidate-17".to_owned()),
             variables,
             ..Context::default()
         },
-        additional_time: None,
-        unit_additional_time: BTreeMap::new(),
-        exposure: None,
-        part_schedule: BTreeMap::new(),
+        ..TestSetup::new(3)
     };
     let session = TestSession::with_setup(
         &content,
@@ -256,54 +228,6 @@ fn a_test_session_gives_its_items_its_context_and_takes_only_declared_variables(
     );
 }
 
-/// The reference `M` includes a section document whose section is `S2`, so
-/// its item is in both, and what limits either limits the item.
-#[test]
-fn an_item_of_an_included_section_is_in_the_section_and_in_its_reference() {
-    let test = AssessmentTest::read(
-        &include_str!("../../../../conformance/fixtures/runtime/submission/individual/test.xml")
-            .replace(
-                r#"<qti-assessment-item-ref identifier="I2" href="item-2.xml"/>"#,
-                r#"<qti-assessment-section-ref identifier="M" href="s2.xml"/>
-                   <qti-assessment-item-ref identifier="I3" href="item-1.xml"/>"#,
-            ),
-    )
-    .expect("the test reads");
-    let section = AssessmentSection::read(
-        r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="S2" title="Two" visible="true">
-             <qti-assessment-item-ref identifier="I2" href="item-2.xml"/>
-           </qti-assessment-section>"#,
-    )
-    .expect("the section reads");
-    let fixture = individual();
-    let item = |reference: &'static str, of: &'static str| {
-        let item = fixture
-            .item(&Identifier::from_static(of))
-            .expect("the fixture has the item");
-        (Identifier::from_static(reference), item.item().clone())
-    };
-    let items = [item("I1", "I1"), item("I2", "I2"), item("I3", "I1")];
-    let content = TestContent::new(
-        test,
-        &BTreeMap::from([(Identifier::from_static("M"), section)]),
-        BTreeMap::from(items),
-    )
-    .expect("the runtime runs the test");
-    let mut session = TestSession::new(&content, at(0), 3);
-    let parent = ("S1", Some("Questions"), true);
-    let included = [parent, ("M", None, true), ("S2", Some("Two"), true)];
-    for expected in [&included[..1], &included, &included[..1]] {
-        let units = session.timed_units(&content, at(0));
-        let sections: Vec<(&str, Option<&str>, bool)> = units[2..units.len() - 1]
-            .iter()
-            .map(|unit| (unit.identifier.as_str(), unit.title, unit.visible))
-            .collect();
-        assert_eq!(sections, expected);
-        // The last item has none after it.
-        let _moved = session.navigate(&content, at(0), Move::Next);
-    }
-}
-
 /// A percentage of an area is of the image its response is given on, whose
 /// size its file gives.
 #[test]
@@ -345,7 +269,7 @@ fn an_area_in_percentages_needs_the_image_file_of_its_graphic_interaction() {
         let item = AssessmentItem::read(&format!(
             r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="area" title="Mars" time-dependent="false">
                  <qti-response-declaration identifier="RESPONSE" cardinality="{cardinality}" base-type="{base_type}"/>
-                 <qti-item-body>{body}</qti-item-body>
+                 <qti-item-body><p><img src="olympus.png" alt="Olympus Mons"/></p>{body}</qti-item-body>
                  <qti-response-processing><qti-response-condition><qti-response-if>
                    <qti-inside shape="rect" coords="0,0,50%,50%"><qti-variable identifier="RESPONSE"/></qti-inside>
                    <qti-exit-response/>

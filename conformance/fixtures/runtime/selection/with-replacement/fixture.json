@@ -1,6 +1,6 @@
 {
   "title": "A section that selects five times with replacement from its one templated item presents five instances of it, each with an item session of its own",
-  "features": ["S-3"],
+  "features": ["S-3", "I-3", "I-5"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",

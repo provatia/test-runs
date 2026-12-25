@@ -7,7 +7,8 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 use axum::http::HeaderValue;
 use provatia_api::MAX_PACKAGE_BYTES;
-use provatia_service::notifications::{Listener, Waiting};
+use provatia_service::Background;
+use provatia_service::notifications::{self, Waiting};
 use provatia_service::sealing::SealingKeys;
 use reqwest::Url;
 use sqlx::PgPool;
@@ -15,29 +16,29 @@ use tokio::sync::Semaphore;
 
 use crate::configuration::Configuration;
 use crate::database::Database;
-use crate::following::{Follower, Following};
+use crate::following::{Following, follow_every_organization};
 use crate::id::OrganizationId;
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::numbering::Numberings;
 use crate::kernel::open_attempts::Readings;
 use crate::kernel::{Kernel, Tenant};
-use crate::metrics::{Gauges, Lags};
+use crate::metrics::{Lags, start_gauges};
 use crate::notifications::Subject;
 use crate::score_reports::document::ReportFonts;
 use crate::staff::passwords::Hashing;
 use crate::turns::SharedTurns;
-use crate::worker::Worker;
+use crate::worker::process_due;
 use crate::{pictures, results};
 
-/// What the endpoints share: the database and its outbox, the requests
-/// waiting for its changes and the listener that wakes them, the follower
-/// of the kernel's events, the worker of the queue, the gauges, the key the
-/// secrets it holds are sealed under, the assessment platform's own origin
-/// and the staff interface's base URL, the kernel, and what it answered that
-/// is kept: the descriptions of content, the numbers of the items of
-/// tests, and the open attempts of the examinations observed; the bytes of
-/// packages held at once; and the passwords hashed and the photos made at
-/// once.
+/// What the endpoints share: the database and its outbox; the requests
+/// waiting for its changes; what goes on beside the requests until the last
+/// clone is dropped, which wakes those that wait, follows the kernel's events,
+/// processes the queue, and reads the gauges; the key the secrets it holds are
+/// sealed under; the assessment platform's own origin and the staff
+/// interface's base URL; the kernel, and what it answered that is kept: the
+/// descriptions of content, the numbers of the items of tests, and the open
+/// attempts of the examinations observed; the bytes of packages held at once;
+/// and the passwords hashed and the photos made at once.
 /// A clone shares them: the router makes several for each request.
 #[derive(Debug, Clone)]
 pub struct ApiState(Arc<Shared>);
@@ -47,10 +48,7 @@ pub struct ApiState(Arc<Shared>);
 pub struct Shared {
     pub(crate) database: Database,
     pub(crate) waiting: Arc<Waiting<Subject>>,
-    _listener: Listener,
-    _follower: Follower,
-    _worker: Worker,
-    _gauges: Option<Gauges>,
+    _background: Vec<Background>,
     pub(crate) secret_keys: SealingKeys,
     pub(crate) origin: HeaderValue,
     pub(crate) public_url: PublicUrl,
@@ -104,7 +102,8 @@ impl ApiState {
         report_fonts: ReportFonts,
     ) -> Result<Self, sqlx::Error> {
         let waiting = Arc::default();
-        let listener = Listener::start(&pool, Subject::CHANNELS, Arc::clone(&waiting)).await?;
+        let listening =
+            notifications::listen(&pool, Subject::CHANNELS, Arc::clone(&waiting)).await?;
         let database = Database::open(pool).await?;
         let kernel = Kernel::new(
             configuration.kernel_url.clone(),
@@ -113,26 +112,26 @@ impl ApiState {
         let lags = Lags::default();
         let descriptions = Arc::new(Descriptions::default());
         let numberings = Arc::new(Numberings::default());
-        // Without an endpoint nothing reads the gauges.
-        let gauges = configuration
-            .otlp_endpoint
-            .as_ref()
-            .map(|_| Gauges::start(database.pool().clone(), lags.clone()));
-        let follower = Follower::start(Following {
+        let following = Following {
             database: database.clone(),
             kernel: kernel.clone(),
             descriptions: Arc::clone(&descriptions),
             numberings: Arc::clone(&numberings),
-            lags,
-        });
-        let worker = Worker::start(database.clone(), kernel.clone());
+            lags: lags.clone(),
+        };
+        let mut background = vec![
+            listening,
+            Background::start(follow_every_organization(following)),
+            Background::start(process_due(database.clone(), kernel.clone())),
+        ];
+        // Without an endpoint nothing reads the gauges.
+        if configuration.otlp_endpoint.is_some() {
+            background.push(start_gauges(database.pool().clone(), lags));
+        }
         Ok(Self(Arc::new(Shared {
             database,
             waiting,
-            _listener: listener,
-            _follower: follower,
-            _worker: worker,
-            _gauges: gauges,
+            _background: background,
             secret_keys: configuration.secret_keys.clone(),
             origin: HeaderValue::try_from(configuration.public_url.origin().ascii_serialization())
                 .expect("an origin is a header value"),

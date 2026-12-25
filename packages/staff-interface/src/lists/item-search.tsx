@@ -1,6 +1,6 @@
 /**
  * The search of the item bank for items, each with the buttons of what is
- * done with it, as an assembly takes items and a rescoring one.
+ * done with it, as an assembly takes items and an exchange one.
  */
 import type { ListedContent } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
@@ -13,20 +13,19 @@ import {
   contentPath,
   ContentSearch,
   isOfQuestions,
-  type Sought,
 } from "./content-search.tsx";
 import { Listing } from "./listing.tsx";
 import { QuestionNote } from "./question-note.tsx";
 
 /** The search. */
 export function ItemSearch({
-  initial = ANYTHING,
+  topic = "",
   actionsOf,
   saidOf,
   children,
 }: {
-  /** What is sought until another search is made. */
-  readonly initial?: Sought;
+  /** The topic sought until another search is made. */
+  readonly topic?: string;
   /** The buttons of `item`; another function shows every row again. */
   readonly actionsOf: (item: ListedContent) => ReactNode;
   /** What the row of an item says besides its kinds and its topic. */
@@ -41,7 +40,7 @@ export function ItemSearch({
   ) => ReactNode;
 }): ReactNode {
   const { content: words } = useStrings();
-  const [sought, setSought] = useState(initial);
+  const [sought, setSought] = useState({ ...ANYTHING, topic });
   const found = usePages<ListedContent>(contentPath("item", sought));
   const row = useCallback(
     (item: ListedContent) => (
@@ -53,7 +52,7 @@ export function ItemSearch({
   );
   return (
     <>
-      <ContentSearch initial={initial} onSearch={setSought} />
+      <ContentSearch sought={sought} onSearch={setSought} />
       {children?.(found.rows ?? [], found.isOfEarlierList)}
       <Listing
         label={words.found}

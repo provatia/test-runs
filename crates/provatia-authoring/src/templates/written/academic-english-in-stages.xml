@@ -72,8 +72,7 @@
   <qti-test-part identifier="reading-router" title="Reading, module 1" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1260"/>
-    <qti-assessment-section identifier="READING1" title="Reading, module 1" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="READING1" title="Reading, module 1" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="reading-lower" title="Reading, lower module" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -86,8 +85,7 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="540"/>
-    <qti-assessment-section identifier="READING2L" title="Reading, lower module" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="READING2L" title="Reading, lower module" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="reading-upper" title="Reading, upper module" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -100,8 +98,7 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="540"/>
-    <qti-assessment-section identifier="READING2U" title="Reading, upper module" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="READING2U" title="Reading, upper module" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="listening-router" title="Listening, module 1" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
@@ -303,10 +300,8 @@
   <qti-test-part identifier="speaking" title="Speaking" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="480" allow-late-submission="true"/>
-    <qti-assessment-section identifier="REPEAT" title="Listen and Repeat" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="INTERVIEW" title="Take an Interview" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="REPEAT" title="Listen and Repeat" visible="true"/>
+    <qti-assessment-section identifier="INTERVIEW" title="Take an Interview" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="READING1">

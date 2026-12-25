@@ -13,6 +13,10 @@ pub(crate) async fn complete(request: Request, next: Next) -> Response {
     if request.method().is_safe() {
         return next.run(request).await;
     }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the whole request goes on in it, with the layer that ends its silence"
+    )]
     let handled = tokio::spawn(next.run(request).with_current_context());
     match handled.await {
         Ok(response) => response,

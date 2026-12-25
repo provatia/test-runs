@@ -8,8 +8,9 @@ use std::collections::{HashMap, HashSet};
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::{InvalidField, RequestError, json_pointer};
 use provatia_kernel_client::{Client, ItemId, PlacedSection, Root};
-use provatia_qti::{Identifier, decimal};
+use provatia_qti::Identifier;
 
+use super::paper_points::PaperPoints;
 use super::qti_document::{self, Maxima, PlacedSet, TopicScores, extents};
 use super::{AssembledVersion, Assembly, PartSection, ScoreScale, ShownEach};
 use crate::api::authenticated::Authenticated;
@@ -65,8 +66,14 @@ pub(crate) async fn assemble(
     let item_maxima = score_maxima(state, client, organization, &items).await?;
     let topics = topic_scores(client, (&assembly, &sets), &items, &item_maxima).await?;
     let maxima = Maxima::of(&assembly, &sets, &item_maxima);
+    let points = PaperPoints::of(&assembly, &sets, &item_maxima);
     let mut refused = pass_scores_beyond(&assembly, &maxima);
-    refused.extend(without_a_share(&assembly, &sets, &item_maxima));
+    refused.extend(without_a_share(
+        &assembly,
+        &sets,
+        &item_maxima,
+        points.as_ref(),
+    ));
     refused.extend(scores_beyond(&assembly, topics.as_ref()));
     if !refused.is_empty() {
         return Err(RequestError::Invalid(refused).into());
@@ -93,12 +100,16 @@ pub(crate) async fn assemble(
         once,
         written,
         async |transaction, (test, version)| {
+            // Out of 100, every paper is worth the same.
+            let unequal = points.as_ref().filter(|points| {
+                assembly.score_scale == ScoreScale::Points && !points.sections.is_empty()
+            });
             let assembled = AssembledVersion {
                 version: i32::try_from(version).unwrap_or(i32::MAX),
                 qti_identifier: qti_identifier.to_string(),
                 assembly,
             };
-            super::insert(transaction, organization, test, &assembled).await
+            super::insert(transaction, organization, test, &assembled, unequal).await
         },
     )
     .await
@@ -325,26 +336,23 @@ fn pass_scores_beyond(assembly: &Assembly, maxima: &Maxima) -> Vec<InvalidField>
 /// What keeps the score of `assembly` from being out of 100, where it states
 /// that: each item that declares no maximum, or else that a candidate could be
 /// given items that hold no point together. The assembly holds the question
-/// sets `sets`, and the `SCORE`s of its items declare `maxima`, in its order.
+/// sets `sets`, the `SCORE`s of its items declare `maxima`, in its order, and
+/// its papers are worth `points`, where every item declares one.
 fn without_a_share(
     assembly: &Assembly,
     sets: &[PlacedSet],
     maxima: &[Option<f64>],
+    points: Option<&PaperPoints>,
 ) -> Vec<InvalidField> {
     let mut refused = Vec::new();
     if assembly.score_scale == ScoreScale::Points {
         return refused;
     }
-    let mut maxima = maxima.iter().copied();
-    // What a candidate is given where each section selects those of the
-    // fewest points.
-    let mut fewest: Vec<f64> = Vec::new();
+    let mut maxima = maxima.iter();
     let sections = pointed(assembly).zip(extents(assembly, sets));
-    for ((pointer, section), (count, select)) in sections {
-        let mut known = Vec::new();
+    for ((pointer, section), (count, _)) in sections {
         for (place, maximum) in maxima.by_ref().take(count).enumerate() {
-            if let Some(maximum) = maximum {
-                known.push(maximum);
+            if maximum.is_some() {
                 continue;
             }
             refused.push(match section {
@@ -361,13 +369,8 @@ fn without_a_share(
                 ),
             });
         }
-        known.sort_by(f64::total_cmp);
-        let given = select.map_or(count, |select| {
-            usize::try_from(select).expect("a section selects one item or more")
-        });
-        fewest.extend(known.into_iter().take(given));
     }
-    if refused.is_empty() && decimal::sum(&fewest) <= 0.0 {
+    if points.is_some_and(|points| points.least <= 0.0) {
         refused.push(InvalidField::new(
             "/score_scale",
             "must be points, since a candidate could be given items that hold no point together",

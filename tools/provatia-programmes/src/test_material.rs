@@ -7,20 +7,36 @@ use provatia_qti::{Cardinality, binding};
 use provatia_runtime_adapter::{OpenSession, apply, open};
 use serde_json::{Value, json};
 
+use crate::Result;
+use crate::cited::read;
 use crate::format_sheet::FormatSheet;
 use crate::package::files;
-use crate::sheets::{Programme, Schemas};
+use crate::sheets::{Demand, Demands, Programme};
 
-/// The schemas of `programmes/schemas`.
-pub(crate) fn schemas() -> Schemas {
-    Schemas::new(
-        include_str!("../../../programmes/schemas/format-sheet.schema.json"),
-        include_str!("../../../programmes/schemas/journey-sheet.schema.json"),
-        include_str!("../../../programmes/schemas/demands.schema.json"),
-        include_str!("../../../programmes/schemas/verdicts.schema.json"),
-        include_str!("../../../programmes/schemas/sheet-definitions.schema.json"),
-    )
-    .expect("the schemas compile")
+/// The JSON of a testing programme, which a test may change before it is
+/// read.
+pub(crate) struct Sheets {
+    pub(crate) name: String,
+    pub(crate) format: Value,
+    pub(crate) journey: Value,
+    pub(crate) verdicts: Value,
+}
+
+impl Sheets {
+    /// The testing programme that every sheet of it gives.
+    pub(crate) fn read(&self) -> Programme {
+        self.programme().expect("the sheets are read")
+    }
+
+    /// The testing programme, or what is wrong with its sheets.
+    pub(crate) fn programme(&self) -> Result<Programme> {
+        Programme::new(&self.name, &self.format, &self.journey, &self.verdicts)
+    }
+}
+
+/// The format sheet that `format` holds.
+pub(crate) fn sheet(format: &Value) -> FormatSheet {
+    read(format.clone()).expect("the sheet is read")
 }
 
 /// A citation of the document `document`, as a value's `cites`.
@@ -28,41 +44,67 @@ pub(crate) fn citation(document: &str) -> Value {
     json!([{ "document": document, "at": "p. 1" }])
 }
 
+/// `value` with a citation, or each of a list.
+pub(crate) fn cited(mut value: Value) -> Value {
+    match &mut value {
+        Value::Array(values) => {
+            for value in values {
+                value["cites"] = citation("HB");
+            }
+        }
+        value => value["cites"] = citation("HB"),
+    }
+    value
+}
+
+/// A part `identifier` of one section, `<identifier>1`, of 50 questions of
+/// four options.
+pub(crate) fn part(identifier: &str, seconds: u32) -> Value {
+    json!({
+        "identifier": identifier,
+        "title": identifier,
+        "timeLimit": {
+            "seconds": seconds,
+            "cites": citation("HB"),
+            "demands": ["time-limit-of-a-part"],
+        },
+        "sections": [{
+            "identifier": format!("{identifier}1"),
+            "title": identifier,
+            "questions": cited(json!({ "count": 50 })),
+            "questionKinds": cited(json!([{ "interaction": "choice", "choices": 4 }])),
+            "scoring": cited(json!({ "correct": 1, "incorrect": 0, "unanswered": 0 })),
+            "maximum": cited(json!({ "points": 50 })),
+        }],
+    })
+}
+
+/// The format sheet of [`programme`] with each value of `changes` at its JSON
+/// Pointer, which adds to a list where it ends in `-`; NULL takes away what
+/// stands there.
+pub(crate) fn changed(changes: Value) -> Value {
+    let mut format = programme().format;
+    let Value::Object(changes) = changes else {
+        panic!("the changes by their places");
+    };
+    for (place, value) in changes {
+        let (holder, member) = place.rsplit_once('/').expect("a JSON Pointer");
+        match format.pointer_mut(holder).expect("a place of the sheet") {
+            Value::Array(list) => list.push(value),
+            Value::Object(members) if value.is_null() => {
+                members.remove(member);
+            }
+            object => object[member] = value,
+        }
+    }
+    format
+}
+
 /// A testing programme of two parts, with a journey sheet of one
 /// statement and a verdict on each demand they name, that every check
 /// passes.
-pub(crate) fn programme() -> Programme {
-    let part = |identifier: &str, seconds: u32| {
-        json!({
-            "identifier": identifier,
-            "title": identifier,
-            "timeLimit": {
-                "seconds": seconds,
-                "cites": citation("HB"),
-                "demands": ["time-limit-of-a-part"],
-            },
-            "sections": [{
-                "identifier": format!("{identifier}1"),
-                "title": identifier,
-                "questions": { "count": 50, "cites": citation("HB"), "demands": [] },
-                "questionKinds": [{
-                    "interaction": "choice",
-                    "choices": 4,
-                    "cites": citation("HB"),
-                    "demands": [],
-                }],
-                "scoring": {
-                    "correct": 1,
-                    "incorrect": 0,
-                    "unanswered": 0,
-                    "cites": citation("HB"),
-                    "demands": [],
-                },
-                "maximum": { "points": 50, "cites": citation("HB"), "demands": [] },
-            }],
-        })
-    };
-    Programme {
+pub(crate) fn programme() -> Sheets {
+    Sheets {
         name: "toefl-itp".to_owned(),
         format: json!({
             "programme": "TOEFL ITP",
@@ -74,12 +116,11 @@ pub(crate) fn programme() -> Programme {
                     "read": "2026-12-18",
                 },
             },
-            "edition": { "edition": "2026", "cites": citation("HB"), "demands": [] },
+            "edition": { "edition": "2026", "cites": citation("HB") },
             "total": {
                 "rule": "sum",
                 "maximum": 100,
                 "cites": citation("HB"),
-                "demands": [],
             },
             "parts": [part("listening", 2550), part("reading", 3300)],
             "reported": [
@@ -87,7 +128,6 @@ pub(crate) fn programme() -> Programme {
                     "score": "The total",
                     "read": [{ "outcome": "SCORE", "label": "Total" }],
                     "cites": citation("HB"),
-                    "demands": [],
                 },
             ],
             "unreported": [{
@@ -138,11 +178,17 @@ pub(crate) fn template_list(parts: &[Value]) -> Value {
 }
 
 /// The demands that the sheets of `programme` name.
-pub(crate) fn demands() -> Value {
-    json!({
+pub(crate) fn demands() -> Demands {
+    let demands = json!({
         "time-limit-of-a-part": { "statement": "A part ends at its time limit." },
         "recording-plays-once-by-itself": { "statement": "A recording plays once." },
-    })
+    });
+    read(demands).expect("the demands")
+}
+
+/// The demand that `demand` states.
+pub(crate) fn demand(demand: Value) -> Demand {
+    read(demand).expect("a demand")
 }
 
 /// Puts a page of instructions between the parts of `format`, that of
@@ -151,14 +197,14 @@ pub(crate) fn add_instructions(format: &mut Value) {
     let page = json!({
         "identifier": "before-reading",
         "title": "before reading",
-        "minimumTime": { "seconds": 60, "demands": [] },
-        "navigation": { "mode": "linear", "demands": [] },
+        "minimumTime": { "seconds": 60, "cites": citation("HB") },
+        "navigation": { "mode": "linear", "cites": citation("HB") },
         "sections": [{
             "identifier": "BEFORE_READING",
             "title": "before reading",
-            "questions": { "count": 1, "demands": [] },
-            "questionKinds": [{ "interaction": "instructions", "demands": [] }],
-            "scoring": { "counted": false, "demands": [] },
+            "questions": { "count": 1, "cites": citation("HB") },
+            "questionKinds": [{ "interaction": "instructions", "cites": citation("HB") }],
+            "scoring": { "counted": false, "cites": citation("HB") },
         }],
     });
     let parts = format["parts"].as_array_mut().expect("the parts");
@@ -167,21 +213,14 @@ pub(crate) fn add_instructions(format: &mut Value) {
 
 /// The error with which the writer refuses the format sheet `format`.
 pub(crate) fn files_error(format: &Value) -> String {
-    files(
-        "toefl-itp",
-        &FormatSheet::new(format).expect("the sheet is read"),
-    )
-    .expect_err("the writer refuses the sheet")
-    .to_string()
+    files("toefl-itp", &sheet(format))
+        .expect_err("the writer refuses the sheet")
+        .to_string()
 }
 
 /// The text of the file `path` of the package written from `format`.
 pub(crate) fn written_file(format: &Value, path: &str) -> String {
-    let files = files(
-        "toefl-itp",
-        &FormatSheet::new(format).expect("the sheet is read"),
-    )
-    .expect("the package is written");
+    let files = files("toefl-itp", &sheet(format)).expect("the package is written");
     String::from_utf8(files[path].clone()).expect("text")
 }
 
@@ -214,10 +253,3 @@ pub(crate) fn scores_of(document: &str, answers: &[Value]) -> Vec<f64> {
     });
     scored.collect()
 }
-
-/// The response processing of an item that only shows its explanation.
-pub(crate) const EXPLAINED_ALONE: &str = r#"  <qti-response-processing>
-    <qti-set-outcome-value identifier="FEEDBACK">
-      <qti-base-value base-type="identifier">EXPLANATION</qti-base-value>
-    </qti-set-outcome-value>
-  </qti-response-processing>"#;

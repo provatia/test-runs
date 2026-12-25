@@ -459,6 +459,7 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
 /// platform/score-reports#Score corrected after the report
 /// platform/score-reports#Report replaced after a correction
 /// platform/score-reports#Withdrawn report
+/// platform/results#Report replaced after a correction
 #[tokio::test]
 async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected() {
     let mut members = with_reports();
@@ -485,18 +486,16 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     published.mark_essays(1).await;
     let first = issued(&published, &administrator, entry).await;
 
-    // Read from the database: no endpoint says that the end of a
-    // rescoring, which follows the revisions of its results, is applied,
-    // nor that the reports it queued were checked.
+    // Read from the database: no endpoint says that the reports a rescoring
+    // queued were checked.
     let pool = &published.instance.database.pool;
     crate::rescoring::rescore_essay(&published, &administrator, 10).await;
     within(ISSUED_WITHIN, || async {
-        let (rescored, due): (bool, i64) =
-            sqlx::query_as("SELECT rescored, (SELECT count(*) FROM due_reports) FROM examinations")
-                .fetch_one(pool)
-                .await
-                .expect("the examination");
-        rescored && due == 0
+        let due: i64 = sqlx::query_scalar("SELECT count(*) FROM due_reports")
+            .fetch_one(pool)
+            .await
+            .expect("the reports due");
+        due == 0
     })
     .await;
     let kept = listed(&published, &administrator).await;
@@ -514,6 +513,7 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
         .instance
         .read(&format!("/v1/attempts/{attempt}/result"), &administrator)
         .await;
+    assert_eq!(result["report_number"], first.as_str());
     let response = result["items"]
         .as_array()
         .expect("the items")
@@ -540,6 +540,11 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     assert_eq!(reports[1]["state"], "issued");
     let second = text(&reports[1]["number"]);
     assert_ne!(second, first);
+    let result = published
+        .instance
+        .read(&format!("/v1/attempts/{attempt}/result"), &administrator)
+        .await;
+    assert_eq!(result["report_number"], second.as_str());
     let (_, withdrawn) = look_up(&published, &first).await;
     assert_eq!(
         withdrawn,
@@ -554,7 +559,7 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
 
 /// platform/score-reports#Name corrected after the report
 #[tokio::test]
-async fn a_name_corrected_by_an_import_withdraws_the_report_and_issues_another() {
+async fn an_import_that_replaces_a_name_withdraws_the_report_and_issues_another() {
     let published = Published::by_administrator((&content::files(), 1), &with_reports()).await;
     let administrator = published.session.clone();
     let entry = published.entry();
@@ -562,9 +567,10 @@ async fn a_name_corrected_by_an_import_withdraws_the_report_and_issues_another()
     let first = issued(&published, &administrator, entry).await;
     let reference = published.entries().await[0]["reference"].clone();
 
+    let path = "/v1/candidate-records/import?replace_names=true";
     let renamed = published
         .instance
-        .with_session(Method::POST, "/v1/candidate-records/import", &administrator)
+        .with_session(Method::POST, path, &administrator)
         .header(CONTENT_TYPE, "text/csv")
         .body(format!(
             "reference,name,groups\n{},Budi Santoso,\n",
@@ -573,6 +579,7 @@ async fn a_name_corrected_by_an_import_withdraws_the_report_and_issues_another()
         .send_checked()
         .await;
     assert_eq!(renamed.status(), StatusCode::OK, "{}", renamed.text());
+    assert_eq!(renamed.json::<Value>()["score_reports"], 1);
 
     let reports = reports_once(&published, &administrator, entry, |reports| {
         reports.len() == 2 && reports[1]["state"] == "issued"

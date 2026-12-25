@@ -1,5 +1,5 @@
 {
-  "admission-closes-before-start": {
+  "admission-closes": {
     "statement": "No candidate starts after the time of admission has passed."
   },
   "answer-locked-once-chosen": {
@@ -56,7 +56,7 @@
     "statement": "Before the test the candidate hears a sound, and records and plays back a sample of their voice."
   },
   "different-items-per-examination": {
-    "statement": "Staff are told when two examinations would present the same items, other than those listed for linking."
+    "statement": "Staff are told when two examinations would present the same items."
   },
   "directions-in-candidates-language": {
     "statement": "The candidate opens the directions of a question in their own language beside it."
@@ -114,9 +114,6 @@
   },
   "instructions-before-the-next-part": {
     "statement": "After a part ends, the candidate reads the instructions of the next for a set time, and its own time runs only once they go on from them."
-  },
-  "item-exposure-limit": {
-    "statement": "No question is presented to more than a set share of an examination's attempts while others remain."
   },
   "kinds-of-question": {
     "statement": "Each kind of question the programme sets is presented as it sets it and can be answered."

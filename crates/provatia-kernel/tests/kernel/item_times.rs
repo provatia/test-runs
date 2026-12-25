@@ -2,6 +2,8 @@
 //! move the kernel makes, and the end it offers where a minimum time holds
 //! that move back.
 
+use std::time::Duration;
+
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
@@ -146,17 +148,18 @@ async fn a_move_from_the_item_whose_time_ended_after_the_kernel_moved_on_is_refu
 /// kernel/candidate-session#Suspended when the item's time would end
 #[tokio::test]
 async fn an_item_whose_time_would_end_during_a_suspension_moves_on_after_the_resumption() {
-    let attempt = presented(&timed_items([Some(2), None, None])).await;
+    let attempt =
+        CandidateAttempt::start_with_own_clock(&timed_items([Some(600), None, None])).await;
+    assert_eq!(attempt.view().await["item"], "I1");
     let client = &attempt.tenant.client;
     let suspended = intervene(client, &attempt.id, "suspension", None).await;
     assert_eq!(suspended.status, StatusCode::OK, "{}", suspended.text());
-    // The passage of the item's time is the scenario's condition, so the
-    // test sleeps.
-    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    attempt.pass(Duration::from_hours(1)).await;
     assert_eq!(attempt.follow(None, 0).await["position"], "I1");
     let resumed = intervene(client, &attempt.id, "resumption", None).await;
     assert_eq!(resumed.status, StatusCode::OK, "{}", resumed.text());
     assert_eq!(attempt.view().await["item_state"], "interacting");
+    attempt.pass(Duration::from_mins(10)).await;
     assert_eq!(moved_by_time(&attempt).await.0, Some(1));
 }
 

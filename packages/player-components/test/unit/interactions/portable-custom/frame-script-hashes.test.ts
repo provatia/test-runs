@@ -12,7 +12,7 @@ async function hashSource(script: string): Promise<string> {
   return `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`;
 }
 
-test("the hashes are those of the scripts the frame's document holds inline", async () => {
+test("the hashes are those of what the frame's document runs inline", async () => {
   const document = new DOMParser().parseFromString(
     frameDocument(
       "https://kernel.example/v1/assets/grant/",
@@ -24,7 +24,7 @@ test("the hashes are those of the scripts the frame's document holds inline", as
   const scripts = [...document.querySelectorAll("script")].map(
     (script) => script.textContent,
   );
-  expect(scripts).toHaveLength(2);
+  expect(scripts).toHaveLength(1);
   expect(await Promise.all(scripts.map(hashSource))).toEqual(
     FRAME_SCRIPT_HASHES,
   );

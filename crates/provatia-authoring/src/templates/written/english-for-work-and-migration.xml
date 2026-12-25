@@ -78,20 +78,15 @@
   <qti-test-part identifier="listening" title="Listening" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1800"/>
-    <qti-assessment-section identifier="LISTENING1" title="Listening, Part 1" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="LISTENING2" title="Listening, Part 2" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="LISTENING3" title="Listening, Part 3" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="LISTENING4" title="Listening, Part 4" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="LISTENING1" title="Listening, Part 1" visible="true"/>
+    <qti-assessment-section identifier="LISTENING2" title="Listening, Part 2" visible="true"/>
+    <qti-assessment-section identifier="LISTENING3" title="Listening, Part 3" visible="true"/>
+    <qti-assessment-section identifier="LISTENING4" title="Listening, Part 4" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="reading" title="Reading" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3600"/>
-    <qti-assessment-section identifier="READING" title="Reading" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="READING" title="Reading" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="writing" title="Writing" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>

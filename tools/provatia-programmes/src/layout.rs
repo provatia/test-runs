@@ -1,6 +1,8 @@
 //! The items of a section of a format sheet: which questions each holds,
 //! of which kind, and what it shares with those beside it.
 
+use std::num::NonZeroUsize;
+
 use provatia_qti::decimal;
 
 use crate::Result;
@@ -40,6 +42,7 @@ impl Section {
                 .sharing
                 .iter()
                 .flat_map(|of| &of.questions)
+                .map(|questions| questions.get())
                 .sum::<usize>()
                 != count
         {
@@ -49,6 +52,7 @@ impl Section {
             .question_kinds
             .iter()
             .filter_map(|kind| kind.count)
+            .map(NonZeroUsize::get)
             .sum();
         let in_turn = self.question_kinds.iter().all(|kind| kind.count.is_none());
         if !in_turn
@@ -60,9 +64,9 @@ impl Section {
         let mut first = 0;
         let mut kinds = self.question_kinds.iter().cycle();
         while let Some(kind) = kinds.next().filter(|_| first < count) {
-            let end = first + kind.count.unwrap_or(kind.together.unwrap_or(1));
+            let questions = kind.together();
+            let end = first + kind.count.map_or(questions, NonZeroUsize::get);
             while first < end {
-                let questions = kind.together.unwrap_or(1);
                 let last = first + questions;
                 let group = groups.iter().rfind(|group| group.first <= first);
                 let group = group.filter(|group| first < group.first + group.questions);
@@ -96,10 +100,9 @@ impl Section {
     /// The most points of its item `item`, and what they count for.
     pub(crate) fn most_of(&self, item: Item<'_>) -> Result<(f64, f64)> {
         let questions = f64::from(u32::try_from(item.questions)?);
-        let weights = self.question_weights.as_ref().map(|of| &of.weights);
         Ok((
             decimal::product(&[self.scoring.most(item.kind), questions]),
-            weights.map_or(1.0, |weights| weights[item.first % weights.len()]),
+            self.weight(item.first).unwrap_or(1.0),
         ))
     }
 
@@ -108,7 +111,7 @@ impl Section {
         let mut first = 0;
         let mut groups = Vec::new();
         for sharing in &self.sharing {
-            for &questions in &sharing.questions {
+            for questions in sharing.questions.iter().map(|questions| questions.get()) {
                 groups.extend(sharing.shares.map(|shares| Group {
                     first,
                     questions,
@@ -127,18 +130,16 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::test_material::{cited, programme, sheet};
 
     /// The section of 6 questions with `kinds` and `sharing`.
     fn section(kinds: &Value, sharing: &Value) -> Section {
-        serde_json::from_value(json!({
-            "identifier": "S",
-            "title": "S",
-            "questions": { "count": 6 },
-            "questionKinds": kinds,
-            "sharing": sharing,
-            "scoring": { "correct": 1, "incorrect": 0, "unanswered": 0 },
-        }))
-        .expect("a section")
+        let mut format = programme().format;
+        let section = &mut format["parts"][0]["sections"][0];
+        section["questions"]["count"] = json!(6);
+        section["questionKinds"] = kinds.clone();
+        section["sharing"] = sharing.clone();
+        sheet(&format).parts.remove(0).sections.remove(0)
     }
 
     /// The first question, the number of questions, and the first question
@@ -160,11 +161,10 @@ mod tests {
     #[test]
     fn kinds_that_count_follow_one_another_and_share_by_group() {
         let section = section(
-            &json!([
-                { "interaction": "completeWords", "count": 3, "together": 3 },
-                { "interaction": "choice", "choices": 4, "count": 3 },
-            ]),
-            &json!([{ "questions": [3] }, { "questions": [2, 1], "shares": "passage" }]),
+            &cited(
+                json!([{ "interaction": "completeWords", "count": 3, "together": 3 }, { "interaction": "choice", "choices": 4, "count": 3 }]),
+            ),
+            &cited(json!([{ "questions": [3] }, { "questions": [2, 1], "shares": "passage" }])),
         );
         assert_eq!(
             places(&section),
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn kinds_without_counts_go_in_turn() {
         let section = section(
-            &json!([{ "interaction": "match" }, { "interaction": "textEntry" }]),
+            &cited(json!([{ "interaction": "match" }, { "interaction": "textEntry" }])),
             &json!([]),
         );
         let items = section.items().expect("the items");
@@ -193,22 +193,25 @@ mod tests {
     fn counts_that_do_not_make_the_section_are_refused() {
         // programmes/coverage#Groups that leave a question out
         for (kinds, sharing) in [
-            (json!([{ "interaction": "choice", "count": 5 }]), json!([])),
             (
-                json!([{ "interaction": "choice", "count": 6 }, { "interaction": "match" }]),
+                cited(json!([{ "interaction": "choice", "count": 5 }])),
                 json!([]),
             ),
             (
-                json!([{ "interaction": "choice" }]),
-                json!([{ "questions": [5], "shares": "passage" }]),
-            ),
-            (
-                json!([{ "interaction": "matching", "together": 4 }]),
+                cited(json!([{ "interaction": "choice", "count": 6 }, { "interaction": "match" }])),
                 json!([]),
             ),
             (
-                json!([{ "interaction": "matching", "together": 3 }]),
-                json!([{ "questions": [2, 4], "shares": "passage" }]),
+                cited(json!([{ "interaction": "choice" }])),
+                cited(json!([{ "questions": [5], "shares": "passage" }])),
+            ),
+            (
+                cited(json!([{ "interaction": "matching", "together": 4 }])),
+                json!([]),
+            ),
+            (
+                cited(json!([{ "interaction": "matching", "together": 3 }])),
+                cited(json!([{ "questions": [2, 4], "shares": "passage" }])),
             ),
         ] {
             assert!(

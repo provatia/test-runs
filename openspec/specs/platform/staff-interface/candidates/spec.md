@@ -6,6 +6,20 @@ Defines the screens of candidate records and of their groups.
 
 ## Requirements
 
+### Requirement: Copy for a candidate
+The screen of a candidate record SHALL offer the copy of `specs/platform/candidates` "Copy of what is held about a candidate" as a file to a staff member who may read every part of it, and SHALL say beside it that the results of an examination are in it once they are released.
+
+#### Scenario: Candidate who asks for their data
+- **WHEN** an administrator opens the candidate with the number `S-001` and presses "Download everything about them"
+- **THEN** the browser saves `S-001.zip`
+
+### Requirement: Access codes as a workbook
+The access codes of an examination SHALL be saved as an Excel workbook, with headings in the language of the interface and a row for each code that the staff member receives, in order of the candidates' numbers: the number, the name, the room, the entry's number, the code, and the link that enters with it.
+
+#### Scenario: Codes to be sent one by one
+- **WHEN** an invigilator saves in Indonesian the access codes of an examination, among them that of the candidate `0042` in the room "Lab 1"
+- **THEN** the workbook has the columns "Nomor", "Nama", "Ruang", "Nomor ujian", "Kode akses", and "Tautan", and the candidate's row holds the text 0042, "Lab 1", and the code as the slip shows it
+
 ### Requirement: Access needs in plain words
 The screen of a candidate record SHALL say the candidate's access needs in one line of plain words, such as "Half as much time again, larger text", and SHALL name what the PNP document states besides, and that it is kept. Once a change of the needs is saved, it SHALL offer to undo it.
 

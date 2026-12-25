@@ -32,6 +32,7 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
                 "/v1/content/{content}/versions/{version}/description",
             ),
             ("GET", "/v1/content/{content}/references"),
+            ("GET", "/v1/content/{content}/examinations"),
             ("GET", "/v1/question-files/{root}/{path}"),
             ("GET", "/v1/passages/{stimulus}"),
             ("GET", "/v1/question-sets/{section}"),
@@ -148,7 +149,9 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
         &[
             ("POST", "/v1/examinations/{examination}/publication"),
             ("POST", "/v1/examinations/{examination}/close"),
+            ("POST", "/v1/examinations/{examination}/room-change"),
             ("POST", "/v1/examinations/{examination}/entries"),
+            ("POST", "/v1/examinations/{examination}/entries/import"),
             ("DELETE", "/v1/examinations/{examination}/entries/{entry}"),
             ("PATCH", "/v1/examinations/{examination}/entries/{entry}"),
             (
@@ -238,10 +241,15 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
     (
         Scope::ResultsWrite,
         &[
+            ("GET", "/v1/examinations/{examination}/corrected-content"),
             ("POST", "/v1/examinations/{examination}/rescoring"),
             ("POST", "/v1/examinations/{examination}/cohort-scoring"),
             ("POST", "/v1/responses/{response}/corrections"),
             ("PUT", "/v1/attempts/{attempt}/result/outcomes/{outcome}"),
+            (
+                "PUT",
+                "/v1/examinations/{examination}/entries/{entry}/outcomes/{outcome}",
+            ),
         ],
     ),
     (
@@ -269,11 +277,16 @@ const OF_WITHDRAWALS: [Named; 2] = [
 ];
 
 /// The reading of an item as a candidate answered it, and of a file they
-/// uploaded, which needs `content:read` besides `results:read`.
+/// uploaded, which needs besides `results:read` either `content:read` or, once
+/// the examination is closed, `results:release`.
 const OF_WHAT_WAS_ANSWERED: [Named; 2] = [
     ("GET", "/v1/attempts/{attempt}/result/items/{item_key}"),
     ("GET", "/v1/attempts/{attempt}/files/{file}"),
 ];
+
+/// The copy of what is held about a candidate, which needs the scope of each
+/// part of it.
+const EXPORT_CANDIDATE: Named = ("GET", "/v1/candidate-records/{record}/export");
 
 /// The creation and the change of an examination, which need
 /// `examinations:write`, and besides `results:release` to release results
@@ -333,8 +346,11 @@ const OWN: [Named; 8] = [
 pub(crate) enum Needs {
     /// The scope.
     Scope(Scope),
+    /// The first scope, and either of the two others, of which a refusal names
+    /// the first.
+    AndEither(Scope, [Scope; 2]),
     /// Each of the scopes, the first asked for first.
-    Both([Scope; 2]),
+    Each(&'static [Scope]),
     /// Either of the scopes; a refusal names the first.
     Either([Scope; 2]),
     /// The second scope for a closed examination, and the first for any
@@ -355,10 +371,15 @@ impl Needs {
     fn described(self) -> BTreeSet<&'static str> {
         match self {
             Self::Scope(scope) | Self::StaffMember(scope) => BTreeSet::from([scope.name()]),
-            Self::Both(scopes) | Self::Either(scopes) | Self::ByState(scopes) => {
+            Self::Either(scopes) | Self::ByState(scopes) => {
                 scopes.iter().map(|scope| scope.name()).collect()
             }
-            Self::ByRequest(scopes) => scopes.iter().map(|scope| scope.name()).collect(),
+            Self::Each(scopes) | Self::ByRequest(scopes) => {
+                scopes.iter().map(|scope| scope.name()).collect()
+            }
+            Self::AndEither(first, [second, third]) => {
+                [first, second, third].map(Scope::name).into()
+            }
             Self::Administrator | Self::Own => BTreeSet::new(),
         }
     }
@@ -369,7 +390,8 @@ impl Needs {
     pub(crate) fn scopes(&self) -> &[Scope] {
         match self {
             Self::Scope(scope) | Self::StaffMember(scope) => std::slice::from_ref(scope),
-            Self::Both(scopes) => scopes,
+            Self::AndEither(first, _) => std::slice::from_ref(first),
+            Self::Each(scopes) => scopes,
             Self::ByState(scopes) => &scopes[..1],
             Self::ByRequest(scopes) => &scopes[..1],
             Self::Either(_) | Self::Administrator | Self::Own => &[],
@@ -379,15 +401,16 @@ impl Needs {
     /// The scope a refusal of `held` names, if it is refused for its
     /// scopes.
     pub(crate) fn refused(self, held: &[Scope]) -> Option<Scope> {
+        let lacking = |scopes: &[Scope]| {
+            let mut asked = scopes.iter();
+            asked.find(|scope| !held.contains(scope)).copied()
+        };
         match self {
-            Self::Either(scopes) => {
-                (!scopes.iter().any(|scope| held.contains(scope))).then_some(scopes[0])
+            Self::Either(scopes) | Self::AndEither(_, scopes) => {
+                let either = scopes.iter().any(|scope| held.contains(scope));
+                lacking(self.scopes()).or((!either).then_some(scopes[0]))
             }
-            _ => self
-                .scopes()
-                .iter()
-                .find(|scope| !held.contains(scope))
-                .copied(),
+            _ => lacking(self.scopes()),
         }
     }
 
@@ -403,9 +426,12 @@ impl Needs {
         };
         match self {
             Self::Scope(scope) => json!(each(&[scope])),
-            Self::Both(scopes) => json!(each(&scopes)),
+            Self::Each(scopes) => json!(each(scopes)),
             Self::ByState([first, second]) | Self::Either([first, second]) => {
                 json!([each(&[first]), each(&[second])].concat())
+            }
+            Self::AndEither(first, [second, third]) => {
+                json!([each(&[first, second]), each(&[first, third])].concat())
             }
             Self::ByRequest(scopes) => json!(each(&scopes[..1])),
             Self::StaffMember(scope) => json!([{ "staff_session": [scope.name()] }]),
@@ -429,7 +455,19 @@ fn table() -> BTreeMap<Named, Needs> {
         .flat_map(|(scope, named)| named.iter().map(move |named| (*named, Needs::Scope(scope))));
     let deletion = Needs::ByState([Scope::ExaminationsWrite, Scope::RecordsDelete]);
     let withdrawing = Needs::ByState([Scope::ExaminationsWrite, Scope::ResultsRelease]);
-    let answered = Needs::Both([Scope::ResultsRead, Scope::ContentRead]);
+    let answered = Needs::AndEither(
+        Scope::ResultsRead,
+        [Scope::ContentRead, Scope::ResultsRelease],
+    );
+    let copying = Needs::Each(&[
+        Scope::CandidatesRead,
+        Scope::AuditRead,
+        Scope::ExaminationsRead,
+        Scope::InvigilationRead,
+        Scope::ResultsRead,
+        Scope::ContentRead,
+        Scope::MarksRead,
+    ]);
     let stating = Needs::ByRequest(&[
         Scope::ExaminationsWrite,
         Scope::ResultsRelease,
@@ -441,6 +479,7 @@ fn table() -> BTreeMap<Named, Needs> {
         (DELETE_EXAMINATION, deletion),
         (START_PREVIEW, previewing),
         (SIGN_REPORT, signing),
+        (EXPORT_CANDIDATE, copying),
     ]
     .into_iter()
     .chain(OF_WITHDRAWALS.map(|named| (named, withdrawing)))

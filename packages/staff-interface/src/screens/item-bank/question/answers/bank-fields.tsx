@@ -9,7 +9,7 @@ import {
 import { Select } from "../../../../components/index.ts";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import type { Faults } from "../faults.ts";
-import { wordsOf } from "../words.ts";
+import { nameOf } from "../words.ts";
 import type { DraftBank, Place } from "./asked.ts";
 import { MAX_WORDS, shownWords, withWord } from "./bank.ts";
 import { Lines } from "./lines.tsx";
@@ -101,7 +101,7 @@ export function RightWord({
         { value: "", label: words.noWord },
         ...written.map(({ id, text }) => ({
           value: id,
-          label: wordsOf(text) || words.picture,
+          label: nameOf(text) || words.picture,
         })),
       ]}
       value={written.some(({ id }) => id === value) ? (value ?? "") : ""}

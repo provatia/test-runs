@@ -32,7 +32,6 @@ pub struct Captions {
     /// The path of the captions, a `WebVTT` file.
     pub file: String,
     /// Their language, as a language tag of BCP 47.
-    #[serde(serialize_with = "super::as_text")]
     #[schema(value_type = String, example = "id")]
     pub language: Language,
 }

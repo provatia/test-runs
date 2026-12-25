@@ -329,30 +329,43 @@ async fn an_access_token_is_asked_for_each_deployment_and_names_it() {
     );
 }
 
-/// The stand-in answers the token endpoint and the score service alike.
+/// The stand-in answers the token endpoint and the score service alike. A
+/// lifetime that is not stated, or that no clock reaches, serves one score.
+///
+/// lti/score-publication#Access token near its expiry
 #[tokio::test]
-async fn an_access_token_whose_lifetime_no_clock_reaches_serves_one_score() {
+async fn an_access_token_is_used_until_a_minute_before_its_stated_expiry() {
     let [key, _] = &*KEYS;
     let server = key_set_server(&[key]).await;
     let (_test_learning_platform, mut platform) = platform(&server).await;
-    let granted = json!({
-        "access_token": "a".repeat(32),
-        "token_type": "bearer",
-        "expires_in": u64::MAX,
-    });
-    let answering = StandIn::start(StatusCode::OK, "application/json", granted.to_string()).await;
-    platform.token_url = answering.url().join("token").expect("a URL");
-    let line_item = answering.url().join("lineitems/7").expect("a URL");
-    let tokens = AccessTokenCache::new();
-    for _ in 0..2 {
-        publish(&tokens, &platform, key, &line_item)
-            .await
-            .expect("a published score");
+    for (expires_in, is_used_again) in [
+        (json!(60), false),
+        (json!(90), true),
+        (Value::Null, false),
+        (json!(u64::MAX), false),
+    ] {
+        let granted = json!({
+            "access_token": "a".repeat(32),
+            "token_type": "bearer",
+            "expires_in": expires_in,
+        });
+        let answering =
+            StandIn::start(StatusCode::OK, "application/json", granted.to_string()).await;
+        platform.token_url = answering.url().join("token").expect("a URL");
+        let line_item = answering.url().join("lineitems/7").expect("a URL");
+        let tokens = AccessTokenCache::new();
+        for _ in 0..2 {
+            publish(&tokens, &platform, key, &line_item)
+                .await
+                .expect("a published score");
+        }
+        let expected: &[&str] = if is_used_again {
+            &["/token", "/lineitems/7/scores", "/lineitems/7/scores"]
+        } else {
+            &["/token", "/lineitems/7/scores"].repeat(2)
+        };
+        assert_eq!(answering.requests(), expected, "granted for {expires_in}");
     }
-    assert_eq!(
-        answering.requests(),
-        ["/token", "/lineitems/7/scores"].repeat(2)
-    );
 }
 
 /// lti/score-publication#Access token expired

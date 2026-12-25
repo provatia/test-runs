@@ -43,10 +43,7 @@
     "verdict": "met",
     "runs": ["pass.json", "fail.json"]
   },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["pass.json", "fail.json"]
-  },
+  "part-score": { "verdict": "met", "runs": ["pass.json", "fail.json"] },
   "quota-cut-by-rank": {
     "verdict": "met",
     "runs": ["browser: cut with a tie at it"]
@@ -71,8 +68,5 @@
     "verdict": "met",
     "runs": ["pass.json", "fail.json"]
   },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  }
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
 }

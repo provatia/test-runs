@@ -409,8 +409,14 @@ async fn no_log_or_telemetry_holds_what_it_may_not() {
     {
         assert!(kernel.registers(planted), "{planted} is scanned for");
     }
-    kernel.stop().await;
+    let lines = kernel.stop().await;
 
+    let issuing = lines
+        .iter()
+        .map(|line| serde_json::from_str::<Value>(line).expect("each line is a JSON record"))
+        .find(|record| record["route"] == "/v1/tenants/{tenant}/credentials")
+        .expect("the operator's request is logged");
+    assert_eq!(issuing["tenant"], tenant, "{issuing}");
     let save = "POST /v1/attempts/{attempt}/items/{item_key}/responses";
     assert!(
         kernel

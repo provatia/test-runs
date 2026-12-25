@@ -1,5 +1,6 @@
 {
   "title": "A candidate of the General Training form meets its Reading after Listening, and its Writing after that; 18 right answers of its Reading give the band 4.5, where those of Academic Reading give 5.5, and the overall band is that of the three papers taken",
+  "scenarios": ["programmes/coverage#One form chosen"],
   "session": {
     "at": "2027-03-13T09:00:00+07:00",
     "seed": 1,
@@ -38,22 +39,9 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:03+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-03-13T09:00:04+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "READING_GENERAL": "A......................................."
       }
     },
     {
@@ -145,31 +133,9 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:11+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING_GENERAL-21"
-        }
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:12+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-03-13T09:00:13+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "READING_GENERAL": "....................A..................."
       }
     },
     {

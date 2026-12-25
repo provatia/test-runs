@@ -1,11 +1,7 @@
 {
-  "title": "When an item's time limits allow late submission, its session stays open past its maximum time, accepts a response, and closes with the submission that follows",
+  "title": "When an item's time limits allow late submission, its session stays open past its maximum time, accepts a response, and closes with the submission that follows, whatever attempts it has left",
   "features": ["I-16"],
   "sources": [
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
-    },
     {
       "document": "QTI 3 Conformance Certification Guide",
       "section": "A.3 QTI 3.0 Items, I-16 Time Limits"
@@ -21,6 +17,7 @@
       "quote": "The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted."
     }
   ],
+  "interpretations": ["INT-137"],
   "scenarios": ["qti/test-processing#Late submission allowed"],
   "subject": {
     "test": "test.xml"

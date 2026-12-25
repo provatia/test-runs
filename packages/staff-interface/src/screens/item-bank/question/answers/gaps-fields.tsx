@@ -5,7 +5,7 @@ import { useFieldIds } from "../../../../components/field-parts.tsx";
 import { Button, Checkbox, Select } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
-import { isBlank, placesOf, wordsOf } from "../words.ts";
+import { isBlank, nameOf, placesOf } from "../words.ts";
 import { type DraftGap, MAX_OPTIONS, written } from "./asked.ts";
 import { Bank, BankRows, RightWord } from "./bank-fields.tsx";
 import {
@@ -172,7 +172,7 @@ export function Gaps(props: AnswersProps): ReactNode {
             const right = rightOf(gaps, id);
             const name = isBlank(right)
               ? words.gap
-              : wordsOf(right) || words.picture;
+              : nameOf(right) || words.picture;
             return (
               <div key={id} ref={rowRef} id={place(`gap-${id}`)}>
                 <Details

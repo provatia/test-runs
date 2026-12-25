@@ -261,7 +261,7 @@ impl<'a> Pages<'a> {
             frame_scripts.sources()
         );
         let page = self.page(self.text(Text::Assessment), &head, &body);
-        with_policy(no_store(Html(page)), &policy)
+        served(page, &policy)
     }
 
     /// The page that shows a user who takes no attempt, such as an instructor,
@@ -272,13 +272,6 @@ impl<'a> Pages<'a> {
         delivery: &Delivery,
         attempt_limit: Option<NonZeroU32>,
     ) -> Response {
-        let review = REVIEW_POLICIES
-            .iter()
-            .find(|(policy, _)| *policy == delivery.review_policy)
-            .map_or_else(
-                || delivery.review_policy.as_str(),
-                |(_, label)| self.text(*label),
-            );
         let limit = attempt_limit.map_or_else(
             || self.text(Text::NoLimit).to_owned(),
             |limit| limit.get().to_string(),
@@ -288,7 +281,7 @@ impl<'a> Pages<'a> {
              <dt>{}</dt><dd>{}</dd>\n</dl>\n</main>",
             escape(&delivery.title),
             self.text(Text::SeenAfterAttempt),
-            escape(review),
+            self.review(delivery),
             self.text(Text::AttemptLimit),
             escape(&limit)
         );
@@ -365,8 +358,14 @@ impl<'a> Pages<'a> {
         )
         .expect("writing to a string succeeds");
         for delivery in &picker.deliveries.data {
-            let choice = ("delivery", delivery.id.as_str());
-            self.choice(&mut body, choice, &delivery.title, None);
+            let value = ("delivery", delivery.id.as_str());
+            let description = self.description(delivery);
+            choice(
+                &mut body,
+                value,
+                &delivery.title,
+                (Some(&description), true),
+            );
         }
         if picker.deliveries.data.is_empty() {
             self.paragraph(&mut body, Text::NoOpenDelivery);
@@ -398,8 +397,9 @@ impl<'a> Pages<'a> {
         .expect("writing to a string succeeds");
         for test in &picker.tests.data {
             let needs_marker = test.external_scored.contains(&ExternalScored::Human);
-            let reason = needs_marker.then_some(Text::NeedsMarker);
-            self.choice(&mut body, ("test", test.id.as_str()), &test.title, reason);
+            let reason = needs_marker.then(|| self.text(Text::NeedsMarker));
+            let value = ("test", test.id.as_str());
+            choice(&mut body, value, &test.title, (reason, !needs_marker));
         }
         if picker.tests.data.is_empty() {
             let none = picker.title.map_or(Text::NoTest, |_| Text::NoTestMatches);
@@ -542,36 +542,27 @@ impl<'a> Pages<'a> {
         writeln!(body, "<p>{}</p>", self.text(text)).expect("writing to a string succeeds");
     }
 
-    /// Appends to `body` a radio button named `name` choosing `value`,
-    /// labelled with `title`, a delivery's or a test's; or, with a `reason`,
-    /// one that cannot be chosen, and the reason.
-    fn choice(
-        self,
-        body: &mut String,
-        (name, value): (&str, &str),
-        title: &str,
-        reason: Option<Text>,
-    ) {
-        let value = escape(value);
-        let state = reason.map_or_else(
-            || "required".to_owned(),
-            |_| format!("disabled aria-describedby=\"why-{value}\""),
-        );
-        writeln!(
-            body,
-            "<label class=\"choice\"><input class=\"provatia-check\" type=\"radio\" name=\"{name}\" value=\"{value}\" {state}> \
-             <span lang=\"\">{}</span></label>",
-            escape(title)
-        )
-        .expect("writing to a string succeeds");
-        if let Some(reason) = reason {
-            writeln!(
-                body,
-                "<p class=\"provatia-field-description\" id=\"why-{value}\">{}</p>",
-                self.text(reason)
+    /// What a learner sees after an attempt of `delivery`.
+    fn review(self, delivery: &Delivery) -> &'static str {
+        REVIEW_POLICIES
+            .iter()
+            .find(|(policy, _)| *policy == delivery.review_policy)
+            .map_or_else(
+                || delivery.review_policy.as_str(),
+                |(_, label)| self.text(*label),
             )
-            .expect("writing to a string succeeds");
-        }
+    }
+
+    /// What tells `delivery` from another of the same test, whose title both
+    /// have.
+    fn description(self, delivery: &Delivery) -> String {
+        format!(
+            "{}: {}. {}: {} UTC.",
+            self.text(Text::SeenAfterAttempt),
+            self.review(delivery),
+            self.text(Text::Created),
+            delivery.created_at.date()
+        )
     }
 
     /// Appends to `body` a link, with `label`, to the page of `list` after
@@ -621,10 +612,7 @@ impl<'a> Pages<'a> {
     /// tool's stylesheet, under the content security policy `policy`, and not
     /// stored.
     fn styled(self, title: &str, body: &str, policy: &str) -> Response {
-        with_policy(
-            no_store(Html(self.page(title, &self.stylesheets(), body))),
-            policy,
-        )
+        served(self.page(title, &self.stylesheets(), body), policy)
     }
 
     /// The links to the player's tokens and to the tool's stylesheet.
@@ -664,31 +652,57 @@ fn storage_attributes(storage: &PlatformStorage<'_>) -> String {
     )
 }
 
-/// `response`, a page, with the content security policy `policy`, and a
-/// referrer policy that tells a learning platform the tool's origin and no
-/// address: a browser leaves the origin out of a form posted there under the
-/// stricter one of the tool's other responses.
-fn with_policy(mut response: Response, policy: &str) -> Response {
+/// The response that serves `page`, which no browser stores, under the content
+/// security policy `policy`, and a referrer policy that tells a learning
+/// platform the tool's origin and no address: a browser leaves the origin out
+/// of a form posted there under the stricter one of the tool's other
+/// responses.
+fn served(page: String, policy: &str) -> Response {
     let policy =
         HeaderValue::from_str(policy).expect("the policy is ASCII: an origin serialises so");
-    response
-        .headers_mut()
-        .insert(header::CONTENT_SECURITY_POLICY, policy);
-    response.headers_mut().insert(
-        header::REFERRER_POLICY,
-        HeaderValue::from_static("strict-origin"),
-    );
-    response
+    let headers = [
+        (header::CONTENT_SECURITY_POLICY, policy),
+        (
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("strict-origin"),
+        ),
+        (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+    ];
+    (headers, Html(page)).into_response()
 }
 
-/// `response` with a header that keeps browsers and proxies from storing
-/// it.
-fn no_store(response: impl IntoResponse) -> Response {
-    let mut response = response.into_response();
-    response
-        .headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    response
+/// Appends to `body` a radio button named `name` choosing `value`, labelled
+/// with `title`, a delivery's or a test's, with the description that stands
+/// under it, if it has one, and whether it may be chosen.
+fn choice(
+    body: &mut String,
+    (name, value): (&str, &str),
+    title: &str,
+    (description, may_be_chosen): (Option<&str>, bool),
+) {
+    let value = escape(value);
+    let state = if may_be_chosen {
+        "required"
+    } else {
+        "disabled"
+    };
+    let described = description.map_or_else(String::new, |_| {
+        format!(" aria-describedby=\"about-{value}\"")
+    });
+    writeln!(
+        body,
+        "<label class=\"choice\"><input class=\"provatia-check\" type=\"radio\" name=\"{name}\" value=\"{value}\" {state}{described}> \
+         <span lang=\"\">{}</span></label>",
+        escape(title)
+    )
+    .expect("writing to a string succeeds");
+    if let Some(description) = description {
+        writeln!(
+            body,
+            "<p class=\"provatia-field-description\" id=\"about-{value}\">{description}</p>"
+        )
+        .expect("writing to a string succeeds");
+    }
 }
 
 /// `text` with the characters that end an attribute value or begin markup
@@ -703,6 +717,7 @@ fn escape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use axum::body::to_bytes;
+    use provatia_lti_tool_testing::served_delivery;
     use serde_json::json;
 
     use super::*;
@@ -727,20 +742,10 @@ mod tests {
         (taken, left): (u32, Option<u32>),
         choice: Option<(&str, Option<Text>)>,
     ) -> (Vec<String>, Vec<String>) {
-        let delivery = json!({
-            "id": "dlv_1",
-            "title": "Planets & moons",
-            "test": "tst_1",
-            "test_version": 1,
-            "state": state,
-            "review_policy": review_policy,
-            "end_waits_for_answers": false,
-            "answers_final_when_chosen": false,
-            "time_warning_minutes": 5,
-            "replacements": [],
-            "accepted_rescorings": [],
-            "created_at": "2026-12-05T09:00:00Z",
-        });
+        let mut delivery = served_delivery("dlv_1");
+        delivery["title"] = json!("Planets <b>& moons</b>");
+        delivery["state"] = json!(state);
+        delivery["review_policy"] = json!(review_policy);
         let standing = Standing {
             delivery: serde_json::from_value(delivery).expect("a delivery"),
             taken,
@@ -755,10 +760,20 @@ mod tests {
         let page = pages.standing(&standing, choice);
         let page = to_bytes(page.into_body(), usize::MAX).await;
         let page = String::from_utf8(page.expect("the page").to_vec()).expect("a page of text");
-        assert_eq!(texts(&page, "h1"), ["Planets &amp; moons"]);
+        assert_eq!(
+            texts(&page, "h1"),
+            ["Planets &lt;b&gt;&amp; moons&lt;/b&gt;"]
+        );
         let form = "<form method=\"post\" action=\"https://lti.example/launch/0f\">";
         assert_eq!(page.contains(form), choice.is_some(), "{page}");
         (texts(&page, "p"), texts(&page, "button"))
+    }
+
+    /// lti/launches#Page on a shared computer
+    #[test]
+    fn a_page_is_not_stored() {
+        let page = served(String::new(), STATIC_POLICY);
+        assert_eq!(page.headers()[header::CACHE_CONTROL], "no-store");
     }
 
     fn owned(texts: &[&str]) -> Vec<String> {

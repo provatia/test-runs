@@ -10,57 +10,67 @@
     "K56": {
       "title": "Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026 tentang Pedoman Penyelenggaraan Tes Kemampuan Akademik dan Asesmen Nasional",
       "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/39870.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "PROD": {
       "title": "Pusmendik, Produk Asesmen, Tes Kemampuan Akademik (TKA) Tahun 2026",
       "address": "https://pusmendik.kemendikdasmen.go.id/produk",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "SP639": {
       "title": "Siaran Pers 639/sipers/A6/VII/2026, Kemendikdasmen Kembali Buka Pendaftaran TKA untuk Jenjang SMA/SMK/MA/Sederajat Tahun 2026",
       "address": "https://www.kemendikdasmen.go.id/siaran-pers/15891-kemendikdasmen-kembali-buka-pendaftaran-tka-untuk-jenjang-smasmkmasederajat-tahun-2026",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "KA45": {
       "title": "Peraturan Kepala BSKAP Nomor 045/H/AN/2025 tentang Kerangka Asesmen Tes Kemampuan Akademik Jenjang SMA/MA dan SMK/MAK",
       "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/02467.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "TAK25": {
       "title": "Taklimat Media Hasil TKA SMA/MA/SMK/Sederajat dan Persiapan TKA SD-SMP, 22 December 2025",
       "address": "https://bpmpriau.kemendikdasmen.go.id/wp-content/uploads/2025/12/Taklimat-Media-TKA-Desember-2025.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "JT26": {
-      "title": "Petunjuk Teknis Penyelenggaraan TKA dan AN Tahun 2026",
+      "title": "Keputusan Kepala BKPDM Nomor 017/F/AN/2026 tentang Petunjuk Teknis Penyelenggaraan Tes Kemampuan Akademik dan Asesmen Nasional",
       "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/25346.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
+    },
+    "SE22": {
+      "title": "Surat Edaran Menteri Pendidikan Dasar dan Menengah Nomor 22 Tahun 2026 tentang Tes Kemampuan Akademik dan Asesmen Nasional Ulang untuk Mata Pelajaran Bahasa Inggris dan Survei Lingkungan Belajar, October 2026",
+      "address": "https://pusmendik.kemendikdasmen.go.id/uploads/publikasi/SE_Mendikdasmen_22_2026_TKA_AN_Ulang.pdf",
+      "read": "2026-12-25"
+    },
+    "PSKP": {
+      "title": "Toni Toharudin, Kepala BKPDM, Skor Baru TKA, Membaca Kemampuan Murid Lebih Baik, Pusat Strategi Kebijakan Pendidikan, 12 October 2026",
+      "address": "https://pskp.kemendikdasmen.go.id/gagasan/detail/skor-baru-tka-membaca-kemampuan-murid-lebih-baik",
+      "read": "2026-12-25"
     },
     "SIM": {
       "title": "Ayo Coba TKA, the simulation of Pusmendik: its start, login, and confirmation pages and their scripts",
       "address": "https://pusmendik.kemendikdasmen.go.id/tka/simulasi_tka/",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "KA1": {
       "title": "Peraturan Kepala BKPDM Nomor 1 Tahun 2026 tentang Kerangka Asesmen Tes Kemampuan Akademik Jenjang SMK/MAK (Program Keahlian)",
       "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/18108.pdf",
-      "read": "2026-12-22"
-    },
-    "JT25": {
-      "title": "Keputusan Kepala BSKAP Nomor 059/H/M/2025 tentang Petunjuk Teknis Penyelenggaraan Tes Kemampuan Akademik bagi Pelaksana Tingkat Pusat, Daerah, dan Satuan Pendidikan",
-      "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/60892.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "JABAR": {
       "title": "BBPMP Provinsi Jawa Barat, TKA 2026 Memasuki Tahap Gladi Bersih, Mekanisme Pelaksanaan Disempurnakan, 6 October 2026",
       "address": "https://bbpmpjabar.kemendikdasmen.go.id/tka-2026-memasuki-tahap-gladi-bersih-mekanisme-pelaksanaan-disempurnakan/",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
+    },
+    "SP1072": {
+      "title": "Siaran Pers 1072/sipers/A6/XII/2026, Hasil TKA 2026 Meningkat di Sebagian Besar Provinsi, Bahasa Inggris Catat Capaian Tertinggi",
+      "address": "https://www.kemendikdasmen.go.id/download/file/2391",
+      "read": "2026-12-25"
     },
     "KEPRI": {
       "title": "BPMP Provinsi Kepulauan Riau, Webinar Kemendikdasmen Bahas Persiapan TKA SMP 2026 dan Integrasi AN, 4 February 2026",
       "address": "https://bpmpkepri.kemendikdasmen.go.id/berita/webinar-kemendikdasmen-bahas-persiapan-tka-smp-2026-dan-integrasi-an",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     }
   },
   "edition": {
@@ -76,18 +86,16 @@
         "quote": "Hari 1 (Senin) — 105 Menit"
       }
     ],
-    "demands": [],
     "note": "K56, of 6 March 2026, and PROD disagree on the times of the SMA level: K56 gives 60 minutes to Bahasa Indonesia, 50 to Bahasa Inggris, 70 to Matematika, 50 to each chosen subject, 10 to the practice, and 20 to each survey. PROD gives 75, 75, 75, 60, 5, and 25. The sheet follows PROD: it is the ministry's schedule of the round itself, and SP639 of 28 July 2026, later than K56, says that the time was raised to 75 minutes. SMK/MAK takes the same test, with a twentieth subject to choose, its programme's own; the levels of SD/MI and SMP/MTs have a sheet of their own, in tka-sd-smp."
   },
   "total": {
     "rule": "sum",
     "maximum": 145,
-    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the five subjects a candidate takes into SCORE, which staff read.",
-    "demands": []
+    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the five subjects a candidate takes into SCORE, which staff read."
   },
   "reported": [
     {
-      "score": "The score of each subject taken, with its category where that is Istimewa",
+      "score": "The score of each subject taken, with its category",
       "read": [
         {
           "outcome": "BIN_COHORT",
@@ -95,7 +103,7 @@
         },
         {
           "outcome": "BIN_COHORT_LEVEL",
-          "label": "Predikat Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "BING_COHORT",
@@ -103,7 +111,7 @@
         },
         {
           "outcome": "BING_COHORT_LEVEL",
-          "label": "Predikat Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "MAT_COHORT",
@@ -111,7 +119,7 @@
         },
         {
           "outcome": "MAT_COHORT_LEVEL",
-          "label": "Predikat Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "MATL_COHORT",
@@ -119,7 +127,7 @@
         },
         {
           "outcome": "MATL_COHORT_LEVEL",
-          "label": "Predikat Matematika lanjutan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Matematika lanjutan, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "BINL_COHORT",
@@ -127,7 +135,7 @@
         },
         {
           "outcome": "BINL_COHORT_LEVEL",
-          "label": "Predikat Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "BINGL_COHORT",
@@ -135,7 +143,7 @@
         },
         {
           "outcome": "BINGL_COHORT_LEVEL",
-          "label": "Predikat Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "FIS_COHORT",
@@ -143,7 +151,7 @@
         },
         {
           "outcome": "FIS_COHORT_LEVEL",
-          "label": "Predikat Fisika, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Fisika, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "KIM_COHORT",
@@ -151,7 +159,7 @@
         },
         {
           "outcome": "KIM_COHORT_LEVEL",
-          "label": "Predikat Kimia, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Kimia, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "BIO_COHORT",
@@ -159,7 +167,7 @@
         },
         {
           "outcome": "BIO_COHORT_LEVEL",
-          "label": "Predikat Biologi, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Biologi, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "EKO_COHORT",
@@ -167,7 +175,7 @@
         },
         {
           "outcome": "EKO_COHORT_LEVEL",
-          "label": "Predikat Ekonomi, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Ekonomi, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "SOS_COHORT",
@@ -175,7 +183,7 @@
         },
         {
           "outcome": "SOS_COHORT_LEVEL",
-          "label": "Predikat Sosiologi, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Sosiologi, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "GEO_COHORT",
@@ -183,7 +191,7 @@
         },
         {
           "outcome": "GEO_COHORT_LEVEL",
-          "label": "Predikat Geografi, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Geografi, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "SEJ_COHORT",
@@ -191,7 +199,7 @@
         },
         {
           "outcome": "SEJ_COHORT_LEVEL",
-          "label": "Predikat Sejarah, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Sejarah, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "ANT_COHORT",
@@ -199,7 +207,7 @@
         },
         {
           "outcome": "ANT_COHORT_LEVEL",
-          "label": "Predikat Antropologi, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Antropologi, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "PPKN_COHORT",
@@ -207,7 +215,7 @@
         },
         {
           "outcome": "PPKN_COHORT_LEVEL",
-          "label": "Predikat PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "ARB_COHORT",
@@ -215,7 +223,7 @@
         },
         {
           "outcome": "ARB_COHORT_LEVEL",
-          "label": "Predikat Bahasa Arab, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Arab, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "JER_COHORT",
@@ -223,7 +231,7 @@
         },
         {
           "outcome": "JER_COHORT_LEVEL",
-          "label": "Predikat Bahasa Jerman, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Jerman, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "PRA_COHORT",
@@ -231,7 +239,7 @@
         },
         {
           "outcome": "PRA_COHORT_LEVEL",
-          "label": "Predikat Bahasa Prancis, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Prancis, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "JEP_COHORT",
@@ -239,7 +247,7 @@
         },
         {
           "outcome": "JEP_COHORT_LEVEL",
-          "label": "Predikat Bahasa Jepang, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Jepang, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "KOR_COHORT",
@@ -247,7 +255,7 @@
         },
         {
           "outcome": "KOR_COHORT_LEVEL",
-          "label": "Predikat Bahasa Korea, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Korea, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "MAN_COHORT",
@@ -255,7 +263,7 @@
         },
         {
           "outcome": "MAN_COHORT_LEVEL",
-          "label": "Predikat Bahasa Mandarin, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Mandarin, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "PKK_COHORT",
@@ -263,7 +271,7 @@
         },
         {
           "outcome": "PKK_COHORT_LEVEL",
-          "label": "Predikat Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "TKK_COHORT",
@@ -271,7 +279,7 @@
         },
         {
           "outcome": "TKK_COHORT_LEVEL",
-          "label": "Predikat Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)"
         }
       ],
       "cites": [
@@ -296,19 +304,7 @@
           "quote": "mendapatkan nilai 725,00 atau lebih"
         }
       ],
-      "demands": [],
-      "note": "A result and its report give the scores that hold a value: those of the five subjects a candidate took, each with its predikat where it is Istimewa."
-    },
-    {
-      "score": "The categories Baik, Memadai, and Kurang",
-      "leftOut": "The guide publishes no score at which any of the three begins.",
-      "cites": [
-        {
-          "document": "K56",
-          "at": "Bab X C angka 3"
-        }
-      ],
-      "demands": []
+      "note": "A result and its report give the scores that hold a value: those of the five subjects a candidate took, each with its category."
     }
   ],
   "unreported": [
@@ -344,38 +340,60 @@
         "PKK_COHORT",
         "TKK_COHORT"
       ],
-      "table": [[725, "Istimewa"]],
+      "table": [
+        [725, "Baik, predikat Istimewa"],
+        [600.01, "Baik"],
+        [400.01, "Memadai"],
+        [200, "Kurang"]
+      ],
       "cites": [
         {
           "document": "K56",
-          "at": "Bab X C angka 5",
-          "quote": "mendapatkan nilai 725,00 atau lebih"
+          "at": "Bab X C angka 3 and 5",
+          "quote": "Predikat istimewa diperuntukkan peserta jenjang SMA/MA/sederajat dan SMK/MAK yang mendapatkan nilai 725,00 atau lebih di masing-masing mata uji."
+        },
+        {
+          "document": "SP1072",
+          "at": "p. 1",
+          "quote": "Kurang untuk skor 200–400, Memadai untuk skor di atas 400 hingga 600, serta Baik untuk skor di atas 600 hingga 800"
         }
       ],
       "demands": ["level-from-score"],
-      "note": "K56 also names the categories Baik, Memadai, and Kurang (Bab X C angka 3) and publishes no cut between them, so a score below that of Istimewa is given without a category."
+      "note": "A score has two decimals, so the least above 400 is 400.01. SP1072 gives the predikat Istimewa above 725, within the category Baik; the sheet takes its least from K56, the decree."
     }
   ],
   "cohortScore": {
+    "method": {
+      "method": "irt_2pl",
+      "cites": [
+        {
+          "document": "PSKP",
+          "at": "Membaca Skor Baru",
+          "quote": "estimasi kemampuan peserta menggunakan IRT dua parameter"
+        }
+      ],
+      "demands": ["score-from-irt-model"]
+    },
+    "placement": {
+      "mean": 500,
+      "standardDeviation": 100,
+      "placeholder": "The ministry publishes neither the parameters of its items nor how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability at a mean of 500 and a standard deviation of 100, which put 200 and 800 three deviations away."
+    },
     "scale": {
       "minimum": 200,
       "maximum": 800,
-      "decimals": 2,
       "cites": [
         {
           "document": "K56",
           "at": "Bab X B angka 5",
           "quote": "Hasil TKA untuk jenjang SMA/MA/sederajat dan SMK/MAK dilaporkan dalam rentang nilai 200 (dua ratus) sampai dengan 800 (delapan ratus) dengan pembulatan 2 (dua) angka di belakang koma."
+        },
+        {
+          "document": "PSKP",
+          "at": "Membaca Skor Baru",
+          "quote": "Hasil penyetaraan tersebut kemudian dilaporkan dalam rentang yang baru, yaitu 200-800"
         }
-      ],
-      "demands": ["score-from-irt-model"]
-    },
-    "method": {
-      "method": "irt_2pl",
-      "mean": 500,
-      "standardDeviation": 100,
-      "placeholder": "TAK25 states that TKA of 2025 was scored by a two-parameter logistic model and scaled to 0 to 100; K56 states the scale of 200 to 800 for 2026 and no method, and the ministry publishes no item parameters. The reference simulation estimates the ability by that model and places it at a mean of 500 and a standard deviation of 100, which put 200 and 800 three deviations away.",
-      "demands": []
+      ]
     }
   },
   "parts": [
@@ -400,8 +418,7 @@
           "title": "Latihan",
           "questions": {
             "count": 3,
-            "placeholder": "No document of the ministry says what the practice holds; the reference simulation asks one question of each kind.",
-            "demands": []
+            "placeholder": "No document of the ministry says what the practice holds; the reference simulation asks one question of each kind."
           },
           "questionKinds": [
             {
@@ -415,7 +432,7 @@
                 },
                 {
                   "document": "K56",
-                  "at": "Bab IV C angka 6",
+                  "at": "Bab IV C huruf a angka 6",
                   "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
                 }
               ],
@@ -491,52 +508,9 @@
                 "at": "paragraph on the times",
                 "quote": "Bahasa Indonesia dan Bahasa Inggris juga memiliki durasi 75 menit untuk 30 butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [
             {
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
@@ -549,7 +523,6 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "demands": [],
               "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
             }
           ],
@@ -557,8 +530,7 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
+            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates."
           },
           "maximum": {
             "points": 30,
@@ -589,15 +561,13 @@
           "title": "Survei Karakter",
           "questions": {
             "count": 5,
-            "placeholder": "The ministry does not publish the number of questions of its surveys; the reference simulation asks five.",
-            "demands": []
+            "placeholder": "The ministry does not publish the number of questions of its surveys; the reference simulation asks five."
           },
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 4,
-              "placeholder": "The ministry does not publish the questions of its surveys; the reference simulation asks for one of four options.",
-              "demands": []
+              "placeholder": "The ministry does not publish the questions of its surveys; the reference simulation asks for one of four options."
             }
           ],
           "scoring": {
@@ -637,60 +607,8 @@
         {
           "identifier": "BING",
           "title": "Bahasa Inggris Wajib",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "JABAR",
-                "at": "paragraph on the times",
-                "quote": "Bahasa Indonesia dan Bahasa Inggris juga memiliki durasi 75 menit untuk 30 butir soal"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
+          "questions": { "$ref": "#/parts/1/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [
             {
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
@@ -704,22 +622,11 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "demands": [],
               "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
@@ -741,19 +648,8 @@
         {
           "identifier": "SULINGJAR",
           "title": "Survei Lingkungan Belajar",
-          "questions": {
-            "count": 5,
-            "placeholder": "The ministry does not publish the number of questions of its surveys; the reference simulation asks five.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "placeholder": "The ministry does not publish the questions of its surveys; the reference simulation asks for one of four options.",
-              "demands": []
-            }
-          ],
+          "questions": { "$ref": "#/parts/2/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/2/sections/0/questionKinds" },
           "scoring": {
             "counted": false,
             "cites": [
@@ -800,59 +696,10 @@
                 "quote": "Untuk Matematika, waktu pengerjaan meningkat dari 60 menit menjadi 75 menit untuk 25 butir soal."
               }
             ],
-            "demands": [],
             "note": "The plan of February 2026 gave every subject 30 (KEPRI)."
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": {
             "points": 25,
             "placeholder": "The subject's 25 questions at the placeholder scoring.",
@@ -904,64 +751,11 @@
                 "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
               }
             ],
-            "demands": [],
             "note": "K56, the frameworks, and JT26 state no number of questions. The 30 of each chosen subject rests on this plan of February 2026 and on the round of 2025, whose Biologi had 30 (TAK25, p. 4)."
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
@@ -986,11 +780,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(2) Bahasa Indonesia lanjutan"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1006,52 +796,9 @@
                 "at": "paragraph on SMA (kelas XII)",
                 "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
               }
-            ],
-            "demands": []
+            ]
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [
             {
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
@@ -1064,39 +811,18 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "demands": [],
               "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "bahasa-inggris-lanjutan",
       "title": "Bahasa Inggris lanjutan",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -1104,11 +830,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(3) Bahasa Inggris lanjutan"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1116,60 +838,8 @@
         {
           "identifier": "BINGL",
           "title": "Bahasa Inggris lanjutan",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [
             {
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
@@ -1183,39 +853,18 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "demands": [],
               "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "fisika",
       "title": "Fisika",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -1223,11 +872,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(4) Fisika"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1235,89 +880,17 @@
         {
           "identifier": "FIS",
           "title": "Fisika",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "kimia",
       "title": "Kimia",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -1325,11 +898,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(5) Kimia"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1337,89 +906,17 @@
         {
           "identifier": "KIM",
           "title": "Kimia",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "biologi",
       "title": "Biologi",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -1427,11 +924,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(6) Biologi"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1452,81 +945,18 @@
                 "at": "p. 4",
                 "quote": "total soal biologi sejumlah 30 butir"
               }
-            ],
-            "demands": []
+            ]
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "ekonomi",
       "title": "Ekonomi",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -1534,11 +964,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(7) Ekonomi"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1546,89 +972,17 @@
         {
           "identifier": "EKO",
           "title": "Ekonomi",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "sosiologi",
       "title": "Sosiologi",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -1636,11 +990,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(8) Sosiologi"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1648,89 +998,17 @@
         {
           "identifier": "SOS",
           "title": "Sosiologi",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "geografi",
       "title": "Geografi",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -1738,11 +1016,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(9) Geografi"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1750,89 +1024,17 @@
         {
           "identifier": "GEO",
           "title": "Geografi",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "sejarah",
       "title": "Sejarah",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -1840,11 +1042,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(10) Sejarah"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1852,89 +1050,17 @@
         {
           "identifier": "SEJ",
           "title": "Sejarah",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "antropologi",
       "title": "Antropologi",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -1942,11 +1068,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(11) Antropologi"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -1954,89 +1076,17 @@
         {
           "identifier": "ANT",
           "title": "Antropologi",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "pendidikan-pancasila",
       "title": "PPKn/Pendidikan Pancasila",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -2044,11 +1094,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(12) PPKn/Pendidikan Pancasila"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -2056,89 +1102,17 @@
         {
           "identifier": "PPKN",
           "title": "PPKn/Pendidikan Pancasila",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "bahasa-arab",
       "title": "Bahasa Arab",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -2146,11 +1120,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(13) Bahasa Arab"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -2158,89 +1128,17 @@
         {
           "identifier": "ARB",
           "title": "Bahasa Arab",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "bahasa-jerman",
       "title": "Bahasa Jerman",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -2248,11 +1146,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(14) Bahasa Jerman"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -2260,89 +1154,17 @@
         {
           "identifier": "JER",
           "title": "Bahasa Jerman",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "bahasa-prancis",
       "title": "Bahasa Prancis",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -2350,11 +1172,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(15) Bahasa Prancis"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -2362,89 +1180,17 @@
         {
           "identifier": "PRA",
           "title": "Bahasa Prancis",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "bahasa-jepang",
       "title": "Bahasa Jepang",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -2452,11 +1198,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(16) Bahasa Jepang"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -2464,89 +1206,17 @@
         {
           "identifier": "JEP",
           "title": "Bahasa Jepang",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "bahasa-korea",
       "title": "Bahasa Korea",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -2554,11 +1224,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(17) Bahasa Korea"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -2566,89 +1232,17 @@
         {
           "identifier": "KOR",
           "title": "Bahasa Korea",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "bahasa-mandarin",
       "title": "Bahasa Mandarin",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -2656,11 +1250,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(18) Bahasa Mandarin"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -2668,89 +1258,17 @@
         {
           "identifier": "MAN",
           "title": "Bahasa Mandarin",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "produk-kreatif-kewirausahaan",
       "title": "Produk/Projek Kreatif dan Kewirausahaan",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -2758,11 +1276,7 @@
             "at": "Bab IV A angka 3",
             "quote": "(19) Produk/Projek Kreatif dan Kewirausahaan"
           },
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 4",
-            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
-          }
+          { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
@@ -2770,89 +1284,17 @@
         {
           "identifier": "PKK",
           "title": "Produk/Projek Kreatif dan Kewirausahaan",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "pp. 8 and 9",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
-                },
-                {
-                  "document": "K56",
-                  "at": "Bab IV C angka 6",
-                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA45 give a question of one answer the options A to E."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "teori-kompetensi-kejuruan",
       "title": "Teori Kompetensi Kejuruan",
-      "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "PROD",
-            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
-            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
           {
@@ -2882,7 +1324,6 @@
                 "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
               }
             ],
-            "demands": [],
             "note": "KEPRI speaks of SMA, and no document gives the number for the subject of a programme of SMK/MAK."
           },
           "questionKinds": [
@@ -2897,7 +1338,7 @@
                 },
                 {
                   "document": "K56",
-                  "at": "Bab IV C angka 6",
+                  "at": "Bab IV C huruf a angka 6",
                   "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
                 },
                 {
@@ -2933,18 +1374,8 @@
               "demands": ["kinds-of-question"]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
       ]
     }

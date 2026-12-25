@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use provatia_qti::{AssessmentItem, Identifier};
 use provatia_qti_runtime::{
-    Context, Move, PartWindow, StageOutcomes, TestContent, TestInputError, TestSession, TestSetup,
+    Move, PartWindow, StageOutcomes, TestContent, TestInputError, TestSession, TestSetup,
 };
 
 use crate::support::{
@@ -57,10 +57,10 @@ fn read(content: &TestContent) -> String {
     let mut session = TestSession::new(content, at(0), 1);
     let mut read = Vec::new();
     while let Some(standing) = standing(&session, content) {
-        let place = session
-            .place(&key(&standing))
+        let position = session
+            .position_of(&key(&standing))
             .expect("the session presents the item");
-        let number = session.question_numbers(content)[place]
+        let number = session.question_numbers(content)[position]
             .clone()
             .unwrap_or_else(|| panic!("{standing} has a number"));
         let last = session.last_question_number(content);
@@ -444,12 +444,8 @@ fn the_questions_of_a_part_closed_before_the_start_are_counted() {
             (Identifier::from_static("english"), window(1_000)),
         ]);
         let setup = TestSetup {
-            seed: 1,
-            context: Context::default(),
-            additional_time: None,
-            unit_additional_time: BTreeMap::new(),
-            exposure: None,
             part_schedule,
+            ..TestSetup::new(1)
         };
         TestSession::with_setup(&content, at(start), setup).expect("the setup gives no context")
     };

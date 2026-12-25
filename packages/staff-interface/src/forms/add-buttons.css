@@ -7,6 +7,11 @@
   gap: var(--provatia-semantic-space-gap-small);
 }
 
+/* The margin of a text button reaches further out than the gap. */
+.staff-adding > .provatia-button:has(+ :not(:empty)) {
+  margin-inline-end: 0;
+}
+
 /* Of a list that is not full it says nothing, and takes no gap either. */
 .staff-adding > .provatia-field-description:empty {
   position: absolute;

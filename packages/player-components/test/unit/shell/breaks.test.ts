@@ -1,6 +1,6 @@
 import type { Breaks } from "@provatia/attempt-controller";
 import { pressEnterAt } from "@provatia/browser-testing/keys";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
@@ -12,6 +12,10 @@ import type {
 } from "../../../src/shell/breaks.ts";
 import "../../../src/shell/breaks.ts";
 import { partOf, placeInPage } from "../../placed-item.ts";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /** A candidate on no break, with ten minutes of breaks left. */
 const TEN_MINUTES: Breaks = { state: "none", secondsLeft: 600 };
@@ -49,6 +53,7 @@ test("a candidate without breaks is shown no control", async () => {
 });
 
 test("the control asks for a break by the keyboard, and does nothing until the break asked for has taken a second, after which it says that the time runs, and cancels it", async () => {
+  vi.useFakeTimers();
   const { control, asked } = await placeControl(TEN_MINUTES);
   expect(offered(control)).toEqual(["Take a break", true]);
   control.focus();
@@ -65,9 +70,9 @@ test("the control asks for a break by the keyboard, and does nothing until the b
   expect(told()).toBe("");
   // A second's count of the break left goes on with the wait.
   control.breaks = { ...TEN_MINUTES, state: "asked_for" };
-  await expect
-    .poll(() => offered(control), { timeout: 3000 })
-    .toEqual(["Cancel the break", true]);
+  await vi.advanceTimersByTimeAsync(1_000);
+  await control.updateComplete;
+  expect(offered(control)).toEqual(["Cancel the break", true]);
   expect(told()).toBe(
     "Your break has not started yet. Until it does, the time runs.",
   );
@@ -78,6 +83,18 @@ test("the control asks for a break by the keyboard, and does nothing until the b
   await control.updateComplete;
   expect(offered(control)).toEqual(["Take a break", true]);
   expect(told()).toBe("");
+});
+
+test("a break asked for can be taken back after its second also where the control has moved in the page meanwhile, as in the player's bar as the screen narrows", async () => {
+  vi.useFakeTimers();
+  const { control } = await placeControl({
+    state: "asked_for",
+    secondsLeft: 9,
+  });
+  document.body.append(control);
+  await vi.advanceTimersByTimeAsync(1_000);
+  await control.updateComplete;
+  expect(offered(control)).toEqual(["Cancel the break", true]);
 });
 
 test("once the time of breaks is used up, the control says so and asks for none", async () => {

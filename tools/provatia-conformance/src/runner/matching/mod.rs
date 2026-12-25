@@ -2,15 +2,16 @@
 //! expects, by the rules of the Expectations and Random choices sections of
 //! `conformance/README.md`.
 
+mod matcher;
+
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use serde_json::{Map, Value, json};
 
-use super::value::{
-    duration_lengths, field_value, identifiers, integers, list, null_or, pair, record,
-    single_number, strings,
-};
+use matcher::Matcher;
+
+use super::value::{duration_lengths, field_value, integers, list, null_or, pair, record};
 
 /// Members of an item or a test expectation whose arrays match as
 /// multisets, each element by the rules of any other value.
@@ -112,10 +113,11 @@ pub(crate) fn check(
     unordered: &Unordered,
     captures: &mut Captures,
 ) -> Result<(), String> {
-    if let Some(matcher) = expected.as_object().filter(|object| is_matcher(object)) {
-        return check_matcher(matcher, actual, location, unordered, captures);
-    }
     let actual = actual.ok_or_else(|| not_reported(location, expected))?;
+    if let Some(matcher) = Matcher::read(expected) {
+        let matcher = matcher.map_err(|problem| format!("{location}: {problem}"))?;
+        return check_matcher(&matcher, actual, location, unordered, captures);
+    }
     let (expected, actual) = (null_or(expected), null_or(actual));
     let (expected, actual): (&Value, &Value) = (&expected, &actual);
     if unordered.0.contains(location)
@@ -233,24 +235,14 @@ enum Step {
     Index(usize),
 }
 
-fn is_matcher(object: &Map<String, Value>) -> bool {
-    !object.is_empty() && object.keys().all(|key| key.starts_with('$'))
-}
-
 fn check_matcher(
-    matcher: &Map<String, Value>,
-    actual: Option<&Value>,
+    matcher: &Matcher,
+    actual: &Value,
     location: &Location,
     unordered: &Unordered,
     captures: &mut Captures,
 ) -> Result<(), String> {
-    let actual = actual.ok_or_else(|| {
-        not_reported(
-            location,
-            format_args!("a value matching {}", Value::Object(matcher.clone())),
-        )
-    })?;
-    if let Some(Value::String(name)) = matcher.get("$captured") {
+    if let Some(name) = &matcher.captured {
         let recorded = captures
             .0
             .get(name)
@@ -261,119 +253,11 @@ fn check_matcher(
         check(&recorded, Some(actual), location, unordered, captures)?;
         check(actual, Some(&recorded), location, unordered, captures)?;
     }
-    if let Some(range) = matcher.get("$range") {
-        let (low, high) = match range.as_array().map(Vec::as_slice) {
-            Some([low, high]) => (low.as_f64(), high.as_f64()),
-            _ => (None, None),
-        };
-        let (Some(low), Some(high)) = (low, high) else {
-            return Err(format!("{location}: $range must be two numbers"));
-        };
-        let number = single_number(actual).ok_or_else(|| {
-            format!("{location}: expected a single number in [{low}, {high}], reported {actual}")
-        })?;
-        if !(low..=high).contains(&number) {
-            return Err(format!(
-                "{location}: expected a number in [{low}, {high}], reported {number}"
-            ));
-        }
-    }
-    if let Some(candidates) = matcher.get("$permutationOf") {
-        check_permutation(
-            candidates,
-            matcher.get("$fixed"),
-            matcher.contains_key("$reordered"),
-            actual,
-            location,
-        )?;
-    }
-    if let Some(candidates) = matcher.get("$subsetOf") {
-        check_subset(
-            candidates,
-            matcher.get("$size"),
-            matcher.get("$includes"),
-            actual,
-            location,
-        )?;
-    }
-    if let Some(Value::String(name)) = matcher.get("$capture") {
+    matcher
+        .check(actual)
+        .map_err(|problem| format!("{location}: {problem}"))?;
+    if let Some(name) = &matcher.capture {
         captures.0.insert(name.clone(), actual.clone());
-    }
-    Ok(())
-}
-
-fn check_permutation(
-    candidates: &Value,
-    fixed: Option<&Value>,
-    reordered: bool,
-    actual: &Value,
-    location: &Location,
-) -> Result<(), String> {
-    let candidates = strings(candidates);
-    let reported = identifiers(actual)
-        .ok_or_else(|| format!("{location}: expected a list of identifiers, reported {actual}"))?;
-    let mut sorted_candidates = candidates.clone();
-    let mut sorted_reported = reported.clone();
-    sorted_candidates.sort_unstable();
-    sorted_reported.sort_unstable();
-    if sorted_candidates != sorted_reported {
-        return Err(format!(
-            "{location}: expected a permutation of {candidates:?}, reported {reported:?}"
-        ));
-    }
-    for identifier in fixed.map_or_default(strings) {
-        let authored = candidates
-            .iter()
-            .position(|candidate| *candidate == identifier);
-        let presented = reported
-            .iter()
-            .position(|candidate| *candidate == identifier);
-        if authored != presented {
-            return Err(format!(
-                "{location}: {identifier} is fixed at position {} of {candidates:?}, reported {reported:?}",
-                authored.map_or_else(|| "?".to_owned(), |index| index.to_string())
-            ));
-        }
-    }
-    if reordered && reported == candidates {
-        return Err(format!(
-            "{location}: expected another order than {candidates:?}"
-        ));
-    }
-    Ok(())
-}
-
-fn check_subset(
-    candidates: &Value,
-    size: Option<&Value>,
-    includes: Option<&Value>,
-    actual: &Value,
-    location: &Location,
-) -> Result<(), String> {
-    let candidates = strings(candidates);
-    let reported = identifiers(actual)
-        .ok_or_else(|| format!("{location}: expected a list of identifiers, reported {actual}"))?;
-    let mut distinct = reported.clone();
-    distinct.sort_unstable();
-    distinct.dedup();
-    if distinct.len() != reported.len() || !reported.iter().all(|item| candidates.contains(item)) {
-        return Err(format!(
-            "{location}: expected distinct identifiers drawn from {candidates:?}, reported {reported:?}"
-        ));
-    }
-    if let Some(size) = size.and_then(Value::as_u64)
-        && u64::try_from(reported.len()).ok() != Some(size)
-    {
-        return Err(format!(
-            "{location}: expected {size} identifiers, reported {reported:?}"
-        ));
-    }
-    for required in includes.map_or_default(strings) {
-        if !reported.contains(&required) {
-            return Err(format!(
-                "{location}: expected {required} among {reported:?}"
-            ));
-        }
     }
     Ok(())
 }
@@ -398,11 +282,9 @@ fn check_list(
         && check_multiset(&single(expected), &single(actual), location, captures)
 }
 
-/// Whether each value of `expected` matches a distinct value of `actual`,
-/// with none left over, in any order. Values are paired by augmenting
-/// paths, which find a pairing whenever one exists, since a match by
-/// tolerance or by matcher is not an equivalence; the captures of the
-/// pairing found are then recorded.
+/// Whether each value of `expected` matches a value of `actual` of its own,
+/// with none left over, in any order. Where a value matches several, as an
+/// expectation of fewer members may, each is tried in turn.
 fn check_multiset(
     expected: &[Value],
     actual: &[Value],
@@ -412,70 +294,21 @@ fn check_multiset(
     if expected.len() != actual.len() {
         return false;
     }
-    let matches: Vec<Vec<bool>> = expected
-        .iter()
-        .map(|expected_item| {
-            actual
-                .iter()
-                .map(|actual_item| {
-                    check(
-                        expected_item,
-                        Some(actual_item),
-                        location,
-                        &Unordered::default(),
-                        &mut captures.clone(),
-                    )
-                    .is_ok()
-                })
-                .collect()
-        })
-        .collect();
-    let mut partner: Vec<Option<usize>> = vec![None; actual.len()];
-    for expected_index in 0..expected.len() {
-        let mut visited = vec![false; actual.len()];
-        if !augment(expected_index, &matches, &mut partner, &mut visited) {
-            return false;
+    let Some((first, others)) = expected.split_first() else {
+        return true;
+    };
+    (0..actual.len()).any(|index| {
+        let mut left = actual.to_vec();
+        let candidate = left.remove(index);
+        let mut recorded = captures.clone();
+        let unordered = Unordered::default();
+        let paired = check(first, Some(&candidate), location, &unordered, &mut recorded).is_ok()
+            && check_multiset(others, &left, location, &mut recorded);
+        if paired {
+            *captures = recorded;
         }
-    }
-    partner
-        .iter()
-        .zip(actual)
-        .all(|(expected_index, actual_item)| {
-            expected_index.is_some_and(|expected_index| {
-                check(
-                    &expected[expected_index],
-                    Some(actual_item),
-                    location,
-                    &Unordered::default(),
-                    captures,
-                )
-                .is_ok()
-            })
-        })
-}
-
-/// Pairs the expected value `expected_index` with a reported value it
-/// matches, moving earlier pairings where that frees one.
-fn augment(
-    expected_index: usize,
-    matches: &[Vec<bool>],
-    partner: &mut [Option<usize>],
-    visited: &mut [bool],
-) -> bool {
-    for actual_index in 0..partner.len() {
-        if matches[expected_index][actual_index] && !visited[actual_index] {
-            visited[actual_index] = true;
-            let free = match partner[actual_index] {
-                None => true,
-                Some(other) => augment(other, matches, partner, visited),
-            };
-            if free {
-                partner[actual_index] = Some(expected_index);
-                return true;
-            }
-        }
-    }
-    false
+        paired
+    })
 }
 
 /// Whether two `pair` contents hold the same pairs, each pair in either
@@ -577,7 +410,7 @@ fn mismatch(location: &Location, expected: &Value, actual: &Value) -> String {
     format!("{location}: expected {expected}, reported {actual}")
 }
 
-fn not_reported(location: &Location, expected: impl fmt::Display) -> String {
+fn not_reported(location: &Location, expected: &Value) -> String {
     format!("{location}: expected {expected}, but it was not reported")
 }
 

@@ -385,6 +385,95 @@ async fn an_essay_items_description_lists_its_score_as_scored_by_a_person() {
     assert_eq!(description["question_kinds"], json!(["essay"]));
 }
 
+/// platform/item-bank#Package with a key that names no option
+/// platform/item-bank#Question with a calculator
+#[tokio::test]
+async fn an_import_and_a_description_say_what_will_not_work_in_a_question() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let item = |identifier: &str, key: &str, materials: &str| {
+        format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="{identifier}" title="{identifier}" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>{key}</qti-value></qti-correct-response></qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>{materials}
+  <qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-choice-interaction></qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>"#
+        )
+    };
+    let calculator = "<qti-companion-materials-info><qti-calculator><qti-calculator-type>scientific</qti-calculator-type><qti-description>A scientific calculator</qti-description></qti-calculator></qti-companion-materials-info>";
+    let files = package_of(
+        "faults",
+        &[
+            ("q1.xml".to_owned(), item("q1", "A", calculator)),
+            ("q2.xml".to_owned(), item("q2", "C", "")),
+            (
+                "q3.xml".to_owned(),
+                item("q3", "A</qti-value><qti-value>B", "").replace(
+                    r#"cardinality="single" base-type="identifier""#,
+                    r#"cardinality="multiple" base-type="identifier""#,
+                ),
+            ),
+        ],
+    );
+    let imported = import_package(&instance, &session, &files).await;
+    assert_eq!(
+        imported.status(),
+        StatusCode::CREATED,
+        "{}",
+        imported.text()
+    );
+    let imported = imported.json::<Value>();
+    let said: Vec<_> = imported["content"]
+        .as_array()
+        .expect("the import lists its content")
+        .iter()
+        .map(|item| {
+            (
+                item["qti_identifier"].as_str().expect("an identifier"),
+                item.get("key_fault").and_then(Value::as_str),
+                &item["companion_materials"],
+            )
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("faults", None, &json!([])),
+            ("q1", None, &json!(["calculator"])),
+            ("q2", Some("scores_nobody"), &json!([])),
+            ("q3", Some("scores_nobody"), &json!([])),
+        ]
+    );
+    let description = |at: usize| {
+        let item = imported["content"][at]["id"].as_str().expect("an item");
+        let path = format!("/v1/content/{item}/versions/1/description");
+        let (instance, session) = (&instance, &session);
+        async move { instance.read(&path, session).await }
+    };
+    let calculating = description(1).await;
+    assert_eq!(
+        (
+            calculating.get("key_fault"),
+            &calculating["companion_materials"]
+        ),
+        (
+            None,
+            &json!([{ "kind": "calculator", "title": "A scientific calculator" }])
+        )
+    );
+    let keyless = description(2).await;
+    assert_eq!(keyless["key_fault"], "scores_nobody");
+    assert_eq!(
+        keyless["unmatched_keys"],
+        json!([{ "variable": "RESPONSE", "values": ["C"], "options": ["A", "B"], "line": 2, "column": 3 }])
+    );
+    let too_many = description(3).await;
+    assert_eq!(
+        too_many["unmatched_keys"],
+        json!([{ "variable": "RESPONSE", "values": [], "most": 1, "options": ["A", "B"], "line": 2, "column": 3 }])
+    );
+}
+
 #[tokio::test]
 async fn a_description_names_each_element_left_to_a_vendor_and_where_it_is() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
@@ -910,21 +999,10 @@ async fn a_test_another_client_delivers_is_refused_naming_the_delivery() {
     let test = imported["content"][0]["id"].as_str().expect("the test");
     let delivery = kernel(&credential)
         .create_delivery(
-            &provatia_kernel_client::CreateDelivery {
-                test: &provatia_kernel_client::TestId::from(test.to_owned()),
-                test_version: 1,
-                title: None,
-                review_policy: provatia_kernel_client::ReviewPolicy::None,
-                ends_at: None,
-                end_waits_for_answers: false,
-                answers_final_when_chosen: false,
-                exposure_limit_percent: None,
-                break_seconds: None,
-                part_schedule: &[],
-                time_warning_minutes: None,
-                safe_exam_browser: None,
-                cat_engine_credentials: &[],
-            },
+            &provatia_kernel_client::CreateDelivery::of(
+                &provatia_kernel_client::TestId::from(test.to_owned()),
+                1,
+            ),
             "another-client-delivery",
         )
         .await

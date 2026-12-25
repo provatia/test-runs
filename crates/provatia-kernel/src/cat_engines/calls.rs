@@ -11,9 +11,9 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::sections::EngineAccess;
-use crate::database::{Database, Transaction};
+use crate::database::Transaction;
 use crate::id::{AttemptId, DeliveryId, TenantId};
-use crate::queue::{LEASE, Lease};
+use crate::queue::{LEASE, Lease, QueueTable};
 
 /// The wait after the first failure of a call in a row, which each further
 /// failure doubles.
@@ -29,9 +29,11 @@ const MAX_WAIT: time::Duration = time::Duration::seconds(30);
 /// does not recover" and "Failed ending calls").
 const RETRY_PERIOD: time::Duration = time::Duration::minutes(10);
 
-/// Extends a call's lease, as [`Lease::extend`] states.
-const EXTEND: &str = "UPDATE cat_engine_calls SET claimed_until = now() + $3
-                      WHERE call_id = $1 AND claimed_until = $2 RETURNING claimed_until";
+/// The queue of the calls.
+pub(crate) const QUEUE: QueueTable = QueueTable {
+    name: "cat_engine_calls",
+    id: "call_id",
+};
 
 /// A call to queue.
 #[derive(Debug)]
@@ -122,6 +124,7 @@ pub(crate) async fn insert(
     call: NewCall<'_>,
 ) -> Result<(), sqlx::Error> {
     insert_with_claim(transaction, tenant, call, None).await?;
+    transaction.wake_worker_after_commit();
     Ok(())
 }
 
@@ -137,46 +140,7 @@ pub(crate) async fn insert_claimed(
     let held = insert_with_claim(transaction, tenant, call, Some(row))
         .await?
         .expect("a call queued with a claim returns its claim");
-    Ok(Lease::of(tenant, row, held))
-}
-
-/// Extends `lease`, on a call [`insert_claimed`] queued, on `database`;
-/// whether it still held the call.
-pub(crate) async fn extend(database: &Database, lease: &mut Lease) -> Result<bool, sqlx::Error> {
-    lease.extend(database, EXTEND).await
-}
-
-/// Lets go of the call `lease` holds, which a worker then sends, if the
-/// lease still holds it; whether it did.
-pub(crate) async fn release(
-    transaction: &mut Transaction,
-    lease: &Lease,
-) -> Result<bool, sqlx::Error> {
-    let released = sqlx::query(
-        "UPDATE cat_engine_calls SET claimed_until = NULL WHERE call_id = $1 AND claimed_until = $2",
-    )
-    .bind(lease.row)
-    .bind(lease.held())
-    .execute(&mut **transaction)
-    .await?
-    .rows_affected();
-    Ok(released == 1)
-}
-
-/// Ends the call `lease` holds, whose answer its worker records in
-/// `transaction`; whether the lease still held it.
-pub(crate) async fn delete_claimed(
-    transaction: &mut Transaction,
-    lease: &Lease,
-) -> Result<bool, sqlx::Error> {
-    let deleted =
-        sqlx::query("DELETE FROM cat_engine_calls WHERE call_id = $1 AND claimed_until = $2")
-            .bind(lease.row)
-            .bind(lease.held())
-            .execute(&mut **transaction)
-            .await?
-            .rows_affected();
-    Ok(deleted == 1)
+    Ok(Lease::of(QUEUE, (tenant, row), held))
 }
 
 /// Deletes the calls `attempts` await stages from.
@@ -242,21 +206,17 @@ pub(crate) async fn requeue(
     call: &Call,
     (now, due): (OffsetDateTime, OffsetDateTime),
 ) -> Result<bool, sqlx::Error> {
-    let requeued = sqlx::query(
-        "UPDATE cat_engine_calls
-         SET failures = $3, first_failed_at = coalesce(first_failed_at, $4), due_at = $5,
-             claimed_until = NULL, processing_failures = 0
-         WHERE call_id = $1 AND claimed_until = $2",
-    )
-    .bind(lease.row)
-    .bind(lease.held())
-    .bind(call.failures.saturating_add(1))
-    .bind(now)
-    .bind(due)
-    .execute(&mut **transaction)
-    .await?
-    .rows_affected();
-    Ok(requeued == 1)
+    let requeued = lease
+        .update(
+            "failures = $3, first_failed_at = coalesce(first_failed_at, $4), due_at = $5,
+             claimed_until = NULL, processing_failures = 0",
+        )
+        .bind(call.failures.saturating_add(1))
+        .bind(now)
+        .bind(due)
+        .fetch_optional(&mut **transaction)
+        .await?;
+    Ok(requeued.is_some())
 }
 
 /// What a call asks of its engine.

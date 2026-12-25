@@ -1,23 +1,20 @@
 //! The operators, which compute a value from the values of other
 //! expressions (QTI 3.0.1 information model, section 2.11.3).
 
-use crate::element::{Child, ChildField, ElementType, element};
 use std::fmt;
 
 use super::Expression;
 use crate::diagnostics::Location;
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
-use crate::element::write::{Writer, WrittenAttributes};
+use crate::element::element;
 use crate::extension::ExtensionElement;
 use crate::simple_types::{
-    self, Coords, ExtensionAttribute, FromText, Identifier, IntOrIdentifier, Lexical,
-    NumberOrVariable, Shape, qti_enumeration,
+    self, Coords, ExtensionAttribute, FromText, Identifier, Lexical, NumberOrVariable, Shape,
+    qti_enumeration,
 };
-use crate::xml::{Element, QTI};
 
 crate::enumeration! {
     /// An operator of one or more operands and no attribute, whose token is
-    /// the name of its element (the binding's `Logic1toManyDType`).
+    /// the name of its element (the XSD's `Logic1toManyDType`).
     pub VariadicOperator {
         /// True when every operand is true.
         And = "qti-and",
@@ -38,7 +35,7 @@ crate::enumeration! {
 
 crate::enumeration! {
     /// An operator that builds a container of the values of any number of
-    /// operands, whose token is the name of its element (the binding's
+    /// operands, whose token is the name of its element (the XSD's
     /// `Logic0toManyDType`).
     pub ContainerOperator {
         /// A container of multiple cardinality.
@@ -50,7 +47,7 @@ crate::enumeration! {
 
 crate::enumeration! {
     /// An operator of two operands and no attribute, whose token is the name
-    /// of its element (the binding's `LogicPairDType`).
+    /// of its element (the XSD's `LogicPairDType`).
     pub BinaryOperator {
         /// Whether the first container holds the values of the second.
         Contains = "qti-contains",
@@ -87,7 +84,7 @@ crate::enumeration! {
 
 crate::enumeration! {
     /// An operator of one operand and no attribute, whose token is the name
-    /// of its element (the binding's `LogicSingleDType`).
+    /// of its element (the XSD's `LogicSingleDType`).
     pub UnaryOperator {
         /// The number of values of a container.
         ContainerSize = "qti-container-size",
@@ -209,7 +206,7 @@ qti_enumeration! {
 }
 
 /// The `tolerance` of `qti-equal`: its lower and upper bound, or one value
-/// for both, as written (the binding's `ToleranceList`). The list may be
+/// for both, as written (the XSD's `ToleranceList`). The list may be
 /// empty, as its list type admits; the absolute and relative modes need a
 /// value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -238,7 +235,7 @@ impl FromText for Tolerance {
 }
 
 /// One value of a [`Tolerance`]: the union of `xs:double` and `xs:string`
-/// the binding declares for it.
+/// the XSD declares for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToleranceValue {
     /// A number, as written.
@@ -326,7 +323,7 @@ element!(FieldValue at location [field_identifier] { operand });
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Index {
     /// The position, counted from 1.
-    pub n: IntOrIdentifier,
+    pub n: NumberOrVariable<i32>,
     /// The container.
     pub operand: Box<Expression>,
     /// Where it was read from.
@@ -355,7 +352,7 @@ element!(Inside at location [shape, coords] { operand });
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatternMatch {
     /// The regular expression, or `{` and `}` around the identifier of a
-    /// variable that holds it (the binding's `stringOrVariableRef`).
+    /// variable that holds it (the XSD's `stringOrVariableRef`).
     pub pattern: String,
     /// The string.
     pub operand: Box<Expression>,
@@ -399,7 +396,7 @@ impl PatternMatch {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Repeat {
     /// How many times the operands are evaluated.
-    pub number_repeats: IntOrIdentifier,
+    pub number_repeats: NumberOrVariable<i32>,
     /// The operands, at least one.
     pub operands: Vec<Expression>,
     /// Where it was read from.
@@ -474,35 +471,4 @@ pub struct CustomOperator {
     pub location: Location,
 }
 
-impl ElementType for CustomOperator {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let class = attributes.optional(reporter, "class");
-        let definition = attributes.optional(reporter, "definition");
-        let extensions = attributes.finish_with_namespaced_extensions(reporter, QTI);
-        let mut children = Children::new(reporter, element);
-        let operands = std::iter::from_fn(|| {
-            children.next_local()?;
-            Expression::read_next(reporter, &mut children)
-        });
-        let operands = read::all(operands.collect());
-        let content = ChildField::read_from(reporter, &mut children);
-        children.finish(reporter);
-        Ok(Self {
-            class: class?,
-            definition: definition?,
-            extensions,
-            operands: operands?,
-            content: content?,
-            location: Location::of(element),
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("class", self.class.as_ref())
-            .with_optional("definition", self.definition.as_ref())
-            .with_extensions(&self.extensions);
-        writer.children(name, attributes, &[&self.operands, &self.content]);
-    }
-}
+element!(CustomOperator at location [class, definition, ..extensions != QTI] { operands, content });

@@ -54,20 +54,28 @@
     { "type": "select", "interaction": "HOTSPOT", "choice": "First" },
     { "type": "select", "interaction": "HOTSPOT", "choice": "Second" },
     { "type": "select", "interaction": "HOTSPOT", "choice": "Third" },
-    { "type": "select", "interaction": "HOTTEXT", "choice": "Phobos" },
-    { "type": "select", "interaction": "HOTTEXT", "choice": "Deimos" },
-    { "type": "select", "interaction": "HOTTEXT", "choice": "Mars" },
-    { "type": "associate", "interaction": "MATCH", "pair": ["Phobos", "Mars"] },
-    { "type": "associate", "interaction": "MATCH", "pair": ["Io", "Jupiter"] },
+    { "type": "select", "interaction": "HOTTEXT", "choice": "HottextPhobos" },
+    { "type": "select", "interaction": "HOTTEXT", "choice": "HottextDeimos" },
+    { "type": "select", "interaction": "HOTTEXT", "choice": "HottextMars" },
     {
       "type": "associate",
       "interaction": "MATCH",
-      "pair": ["Titan", "Saturn"]
+      "pair": ["MatchPhobos", "MatchMars"]
+    },
+    {
+      "type": "associate",
+      "interaction": "MATCH",
+      "pair": ["Io", "MatchJupiter"]
+    },
+    {
+      "type": "associate",
+      "interaction": "MATCH",
+      "pair": ["Titan", "MatchSaturn"]
     },
     {
       "type": "order",
       "interaction": "ORDER",
-      "choices": ["Mercury", "Venus", "Earth"]
+      "choices": ["OrderMercury", "Venus", "OrderEarth"]
     }
   ],
   "expect": {
@@ -90,16 +98,18 @@
         }
       },
       "HOTSPOT": { "list": { "identifier": ["First", "Second"] } },
-      "HOTTEXT": { "list": { "identifier": ["Phobos", "Deimos"] } },
+      "HOTTEXT": {
+        "list": { "identifier": ["HottextPhobos", "HottextDeimos"] }
+      },
       "MATCH": {
         "list": {
           "directedPair": [
-            ["Phobos", "Mars"],
-            ["Io", "Jupiter"]
+            ["MatchPhobos", "MatchMars"],
+            ["Io", "MatchJupiter"]
           ]
         }
       },
-      "ORDER": { "list": { "identifier": ["Mercury", "Venus"] } }
+      "ORDER": { "list": { "identifier": ["OrderMercury", "Venus"] } }
     },
     "shown": [
       {

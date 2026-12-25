@@ -142,6 +142,7 @@ impl FromStr for ContentId {
             })
             .ok_or(ResourceIdError::WrongType {
                 expected: "an item, a test, a section, or a stimulus",
+                // The refusal adds the underscore of the last.
                 prefix: "itm_, tst_, sec_, or stm",
             })?;
         let uuid = base32_decode(rest).ok_or(ResourceIdError::Malformed)?;

@@ -1,7 +1,9 @@
-//! Rescorings of a delivery drawn at random beside the ends, the external
-//! scores, the reviews, and the readings of its attempts. Whatever is read
-//! meanwhile is scored by one answer key, and at the end each result is
-//! scored by the last, with the answer and the external score it was given.
+//! Rescorings of a delivery with versions of an item and of its test drawn at
+//! random beside the ends, the external scores, the reviews, and the readings
+//! of its attempts. Whatever is read meanwhile is scored by one answer key and
+//! one version of the test, and at the end each result is scored by the last
+//! of both, which it names, with the answer and the external score it was
+//! given.
 
 use std::time::Duration;
 
@@ -17,7 +19,7 @@ use tokio::task::JoinSet;
 use tokio::time::sleep;
 
 use crate::attempt_sequences::{EventLog, runner};
-use crate::rescoring::{red_planet, revise_item};
+use crate::rescoring::{delivered_test, red_planet, revise_item};
 use crate::support::documents::ESSAY;
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{CandidateAttempt, Checked, Tenant, TenantClient, attempt_uuid, float, poll};
@@ -41,6 +43,10 @@ const INSTANCES: usize = 3;
 /// The correct response of each version of the item `I1`, from the first.
 const KEYS: [&str; 3] = ["ChoiceB", "ChoiceA", "ChoiceC"];
 
+/// What each version of the test multiplies the sum of its items' scores by,
+/// from the first.
+const FACTORS: [u32; 3] = [1, 2, 3];
+
 /// A request, to the attempt of the number given among those started.
 #[derive(Debug, Clone, Copy)]
 enum Step {
@@ -53,6 +59,8 @@ enum Step {
     Read(usize),
     /// A rescoring with the version of `I1` at this place in [`KEYS`].
     Rescore(usize),
+    /// A rescoring with the version of the test at this place in [`FACTORS`].
+    RescoreTest(usize),
     /// Something else holds the attempt's row for [`HELD`], while the steps
     /// go on, so that a rescoring stops part-way through the delivery.
     Hold(usize),
@@ -69,6 +77,7 @@ fn step() -> impl Strategy<Value = Step> {
         3 => attempt.clone().prop_map(Step::Review),
         2 => attempt.prop_map(Step::Read),
         5 => (0..KEYS.len()).prop_map(Step::Rescore),
+        3 => (0..FACTORS.len()).prop_map(Step::RescoreTest),
         3 => (1usize..3).prop_map(Step::Hold),
     ]
 }
@@ -82,6 +91,7 @@ fn sequence() -> impl Strategy<Value = Vec<Vec<Step>>> {
         Step::Rescore(_) => Some((1, 0)),
         Step::Answer(attempt, _) => Some((2, *attempt)),
         Step::Score(attempt, _) => Some((3, *attempt)),
+        Step::RescoreTest(_) => Some((4, 0)),
         Step::End(_) | Step::Review(_) | Step::Read(_) | Step::Hold(_) => None,
     };
     let together = prop::collection::vec(step(), 1..5).prop_map(move |mut steps| {
@@ -130,6 +140,8 @@ struct Rescored<'t> {
     holds: JoinSet<()>,
     /// The place in [`KEYS`] of the version the delivery delivers.
     current: usize,
+    /// The place in [`FACTORS`] of the version of the test that scores it.
+    current_test: usize,
     attempts: Vec<Taken<'t>>,
 }
 
@@ -187,9 +199,13 @@ impl<'t> Rescored<'t> {
                 let path = format!("/v1/attempts/{}/result", taken(attempt)?.attempt.id);
                 self.client.get(&path).await
             }
-            Step::Rescore(version) => {
+            Step::Rescore(_) | Step::RescoreTest(_) => {
                 let path = format!("/v1/deliveries/{}/rescoring", self.delivery);
-                let body = json!({ "item": self.item, "version": version + 1 });
+                let body = match step {
+                    Step::RescoreTest(version) => json!({ "test_version": version + 1 }),
+                    Step::Rescore(version) => json!({ "item": self.item, "version": version + 1 }),
+                    _ => return None,
+                };
                 self.client.post_json(&path, &body, None).await
             }
         };
@@ -206,6 +222,11 @@ impl<'t> Rescored<'t> {
                 prop_assert_eq!(is_accepted, version != self.current, "{:?}: {}", step, body);
                 self.current = version;
             }
+            Step::RescoreTest(version) => {
+                let is_another = version != self.current_test;
+                prop_assert_eq!(is_accepted, is_another, "{:?}: {}", step, body);
+                self.current_test = version;
+            }
             _ if !is_accepted => {}
             Step::Answer(attempt, answer) => {
                 self.attempts[attempt].answer = Some(answer);
@@ -216,7 +237,7 @@ impl<'t> Rescored<'t> {
                 reviewed_key(&body)?;
             }
             Step::Read(attempt) => {
-                let revision = scored_by_one_key(&body)?;
+                let revision = scored_by_one_of_each(&body)?;
                 let read = &mut self.attempts[attempt].read;
                 prop_assert!(
                     *read <= revision,
@@ -302,18 +323,24 @@ impl<'t> Rescored<'t> {
             let id = &taken.attempt.id;
             let path = format!("/v1/attempts/{id}/result");
             let result = self.client.get(&path).await.json();
-            let revision = scored_by_one_key(&result)?;
+            let revision = scored_by_one_of_each(&result)?;
+            let score = f64::from(u8::from(taken.answer == Some(key)));
+            let points = f64::from(taken.points.unwrap_or_default());
             let expected = json!({
+                "total": (score + points) * f64::from(FACTORS[self.current_test]),
                 "answer": taken.answer,
-                "score": f64::from(u8::from(taken.answer == Some(key))),
-                "points": f64::from(taken.points.unwrap_or_default()),
+                "score": score,
+                "points": points,
                 "status": if taken.points.is_some() { "final" } else { "pending_external_scoring" },
+                "versions": [self.current + 1, self.current_test + 1],
             });
             let recorded = json!({
+                "total": result["test_outcomes"]["SCORE"]["base"]["float"],
                 "answer": result["items"][0]["responses"]["RESPONSE"]["base"]["identifier"],
                 "score": result["items"][0]["outcomes"]["SCORE"]["base"]["float"],
                 "points": result["items"][1]["outcomes"]["SCORE"]["base"]["float"],
                 "status": result["status"],
+                "versions": [result["items"][0]["scored_version"], result["scored_test_version"]],
             });
             prop_assert_eq!(recorded, expected, "{:#}", result);
             prop_assert_eq!(reviewed_key(&taken.attempt.review().await)?, key);
@@ -328,11 +355,27 @@ impl<'t> Rescored<'t> {
 }
 
 /// The revision of `result`, once the version that scored `I1` gives its
-/// response the score recorded.
-fn scored_by_one_key(result: &Value) -> Result<i64, TestCaseError> {
+/// response the score recorded, and the version of the test that scored it
+/// gives the scores of its items the total recorded.
+fn scored_by_one_of_each(result: &Value) -> Result<i64, TestCaseError> {
+    let place = |version: &Value| {
+        let version = version.as_u64().expect("a version");
+        usize::try_from(version).expect("a small number") - 1
+    };
+    let score = |of: &Value| of["SCORE"]["base"]["float"].as_f64().expect("a score");
+    let items: f64 = [0, 1]
+        .map(|item| score(&result["items"][item]["outcomes"]))
+        .iter()
+        .sum();
+    let factor = FACTORS[place(&result["scored_test_version"])];
+    prop_assert_eq!(
+        &result["test_outcomes"]["SCORE"],
+        &float(items * f64::from(factor)),
+        "{:#}",
+        result
+    );
     let item = &result["items"][0];
-    let version = item["scored_version"].as_u64().expect("a version");
-    let key = KEYS[usize::try_from(version).expect("a small number") - 1];
+    let key = KEYS[place(&item["scored_version"])];
     let is_correct = item["responses"]["RESPONSE"]["base"]["identifier"] == key;
     prop_assert_eq!(
         &item["outcomes"]["SCORE"],
@@ -359,38 +402,73 @@ fn reviewed_key(review: &Value) -> Result<String, TestCaseError> {
     Ok(key.expect("a choice is correct").to_owned())
 }
 
-/// kernel/results#Attempt open during rescoring
-/// kernel/results#Rescoring replaced by a later one
-#[test]
-fn every_result_is_scored_by_the_last_key_whatever_a_rescoring_runs_beside() {
-    let runtime = Runtime::new().expect("the runtime starts");
-    let files: Vec<(String, Vec<u8>)> = provatia_service_testing::content::files()
+/// The planets package with an essay as its second item, whose test shows its
+/// solutions and gives as its score `factor` times the sum of its items'.
+fn files_multiplying_by(factor: u32) -> Vec<(String, Vec<u8>)> {
+    let edits = [
+        (
+            "<qti-assessment-section ",
+            r#"<qti-item-session-control show-solution="true"/><qti-assessment-section "#
+                .to_owned(),
+        ),
+        (
+            "<qti-sum>",
+            format!(
+                r#"<qti-product><qti-base-value base-type="float">{factor}</qti-base-value><qti-sum>"#
+            ),
+        ),
+        ("</qti-sum>", "</qti-sum></qti-product>".to_owned()),
+    ];
+    provatia_service_testing::content::files()
         .into_iter()
         .map(|(name, bytes)| match name.as_str() {
             "items/item-2.xml" => (name, ESSAY.as_bytes().to_vec()),
             "test.xml" => {
-                let text = String::from_utf8_lossy(&bytes).replace(
-                    "<qti-assessment-section ",
-                    r#"<qti-item-session-control show-solution="true"/><qti-assessment-section "#,
-                );
-                (name, text.into_bytes())
+                let test = String::from_utf8(bytes).expect("the test is UTF-8");
+                let edited = edits.iter().fold(test, |test, (replaced, replacement)| {
+                    assert!(test.contains(replaced), "the test holds {replaced}");
+                    test.replace(replaced, replacement)
+                });
+                (name, edited.into_bytes())
             }
             _ => (name, bytes),
         })
-        .collect();
+        .collect()
+}
+
+/// kernel/results#Attempt open during rescoring
+/// kernel/results#Rescoring replaced by a later one
+#[test]
+fn every_result_is_scored_by_the_last_versions_whatever_a_rescoring_runs_beside() {
+    let runtime = Runtime::new().expect("the runtime starts");
     let (first, item, test) = runtime.block_on(async {
+        let files = files_multiplying_by(FACTORS[0]);
         let first = CandidateAttempt::start_of(Tenant::new(&EVERY_SCOPE).await, &files).await;
         let client = &first.tenant.client;
+        let delivered = delivered_test(&first, client).await;
+        let [test, root] = ["id", "root"].map(|member| delivered[member].as_str().expect("text"));
+        // Each version of the test pins the first of the item, so that the
+        // scoring and the key are drawn apart.
+        for factor in &FACTORS[1..] {
+            let files = files_multiplying_by(*factor);
+            let mut files = files.iter();
+            let (path, document) = files
+                .find(|(path, _)| path == "test.xml")
+                .expect("the test's file");
+            let document = str::from_utf8(document).expect("the test is UTF-8");
+            let stored = client
+                .create_version(test, root, path, document, None)
+                .await;
+            assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+        }
         let mut item = String::new();
         for key in &KEYS[1..] {
             (item, _) = revise_item(&first, client, "items/item-1.xml", &red_planet(key)).await;
         }
-        let path = format!("/v1/deliveries/{}", first.delivery);
-        let test = client.get(&path).await.json()["test"].clone();
+        let test = test.to_owned();
         (first, item, test)
     });
     let client = &first.tenant.client;
-    let test = test.as_str().expect("the delivery names its test");
     let _instances = runtime.block_on(join_all((1..INSTANCES).map(|_| first.tenant.serve_again())));
     let database = first.tenant.database();
     let log = Mutex::new(EventLog::default());
@@ -399,10 +477,11 @@ fn every_result_is_scored_by_the_last_key_whatever_a_rescoring_runs_beside() {
         let mut rescored = Rescored {
             client,
             item: &item,
-            delivery: client.deliver_test_with(test, &members).await,
+            delivery: client.deliver_test_with(&test, &members).await,
             database: database.clone(),
             holds: JoinSet::new(),
             current: 0,
+            current_test: 0,
             attempts: Vec::new(),
         };
         rescored.run(sequence).await?;

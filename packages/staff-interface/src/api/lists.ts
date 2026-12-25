@@ -1,7 +1,9 @@
 /** A list that a screen reads from the API, a page at a time or whole. */
+import type { Answer } from "@provatia/platform-client";
 import { useMemo, useState } from "react";
 
-import { type Page, readEvery, withParameter } from "./api.ts";
+import { useKept } from "../navigation/kept.ts";
+import { request } from "./api.ts";
 import {
   type Loaded,
   type Need,
@@ -10,6 +12,54 @@ import {
   useReading,
 } from "./loading.ts";
 import type { Refusal } from "./refusal.tsx";
+
+/** A page of a list of the API. */
+export interface ListPage<Value> {
+  readonly data: readonly Value[];
+  readonly next_cursor?: string;
+}
+
+/** `path` with the query parameter `name` set to `value`. */
+export function withParameter(
+  path: string,
+  name: string,
+  value: string,
+): string {
+  return `${path}${path.includes("?") ? "&" : "?"}${name}=${encodeURIComponent(value)}`;
+}
+
+/**
+ * Reads every entry of the list `path`, a page after another, each once its
+ * cursor is known. `onPage` is given the entries read so far. Answers with
+ * them, or with the refusal of a page.
+ */
+export async function readEvery<Value>(
+  path: string,
+  {
+    signal,
+    onPage,
+  }: {
+    readonly signal?: AbortSignal;
+    readonly onPage?: (entries: readonly Value[]) => void;
+  } = {},
+): Promise<Answer<readonly Value[]>> {
+  const entries: Value[] = [];
+  let cursor: string | undefined;
+  do {
+    const answer = await request<ListPage<Value>>(
+      "GET",
+      cursor === undefined ? path : withParameter(path, "cursor", cursor),
+      signal === undefined ? {} : { signal },
+    );
+    if (!answer.ok) {
+      return answer;
+    }
+    entries.push(...answer.value.data);
+    cursor = answer.value.next_cursor;
+    onPage?.([...entries]);
+  } while (cursor !== undefined);
+  return { ok: true, value: entries };
+}
 
 /** A list read whole. */
 export interface Every<Value> {
@@ -57,6 +107,9 @@ export interface Pages<Value> {
  */
 const PAGE_ROWS = 100;
 
+/** Nothing of a list, the same at each render. */
+const NONE: readonly never[] = [];
+
 /**
  * The list `rows`, which was read whole by `reading`, a page at a time from
  * the first of the list called `list`.
@@ -66,10 +119,10 @@ export function usePagedRows<Value>(
   rows: readonly Value[] | undefined,
   reading: Pick<Pages<Value>, "refusal" | "reload">,
 ): Pages<Value> {
-  const [shown, setShown] = useState({ list, page: 0 });
+  const [turned, turn] = useKept(`page of ${list}`, 0);
   const count = rows?.length ?? 0;
   const last = Math.max(0, Math.ceil(count / PAGE_ROWS) - 1);
-  const page = shown.list === list ? Math.min(shown.page, last) : 0;
+  const page = Math.min(turned, last);
   return {
     rows: useMemo(
       () => rows?.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS),
@@ -80,10 +133,8 @@ export function usePagedRows<Value>(
     reload: reading.reload,
     number: page + 1,
     hasOthers: last > 0,
-    onPrevious:
-      page === 0 ? undefined : () => setShown({ list, page: page - 1 }),
-    onNext:
-      page === last ? undefined : () => setShown({ list, page: page + 1 }),
+    onPrevious: page === 0 ? undefined : () => turn(page - 1),
+    onNext: page === last ? undefined : () => turn(page + 1),
   };
 }
 
@@ -96,14 +147,13 @@ export function usePages<Value>(
   path: string | undefined,
   need: Need = {},
 ): Pages<Value> & Pick<Loaded<Value>, "retry"> {
-  const [shown, setShown] = useState<{
-    readonly path: string | undefined;
-    /** The cursor of each page after the first, up to the one shown. */
-    readonly cursors: readonly string[];
-  }>({ path, cursors: [] });
-  const cursors = shown.path === path ? shown.cursors : [];
+  // The cursor of each page after the first, up to the one shown.
+  const [cursors, turn] = useKept<readonly string[]>(
+    `cursors of ${path ?? "no list"}`,
+    NONE,
+  );
   const cursor = cursors.at(-1);
-  const page = useLoaded<Page<Value>>(
+  const page = useLoaded<ListPage<Value>>(
     cursor === undefined || path === undefined
       ? path
       : withParameter(path, "cursor", cursor),
@@ -134,11 +184,11 @@ export function usePages<Value>(
     onPrevious:
       cursors.length === 0 || (page.isEarlier && page.refusal === undefined)
         ? undefined
-        : () => setShown({ path, cursors: cursors.slice(0, -1) }),
+        : () => turn(cursors.slice(0, -1)),
     onNext:
       next === undefined || page.isEarlier
         ? undefined
-        : () => setShown({ path, cursors: [...cursors, next] }),
+        : () => turn([...cursors, next]),
   };
 }
 
@@ -156,9 +206,6 @@ const readList = <Value>(
       );
     },
   });
-
-/** The entries of a list not read yet, the same at each render. */
-const NONE: readonly never[] = [];
 
 /**
  * Every entry of the list `path`, as they are read; none while it is

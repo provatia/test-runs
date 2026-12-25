@@ -9,8 +9,8 @@ import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import {
-  chooseFor,
   closeExamination,
+  giveNeeded,
   markEachQuestion,
   releaseOthers,
   signInStaff,
@@ -28,11 +28,7 @@ import {
   place,
   publishExamination,
 } from "../../steps/simulation.ts";
-import {
-  admissionRuns,
-  exposureLimitRun,
-  identityRuns,
-} from "../steps/delivery.ts";
+import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
 import { timeLeftRun } from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
@@ -104,7 +100,7 @@ export async function takeIelts(
     ).toBeVisible();
   });
   if (chosen !== undefined) {
-    await chooseFor(administrator, id, ani, ["CHOSEN_PARTS", chosen]);
+    await giveNeeded(administrator, id, ani, { parts: chosen });
   }
 
   const candidate = await newPage(browser);
@@ -153,9 +149,9 @@ export async function takeIelts(
     ).toHaveCount(2);
     await expectSaved(candidate);
     await open(candidate, [17, 20], LISTENING);
-    await expect(candidate.getByRole("group", { name: /^Butir/ })).toHaveCount(
-      4,
-    );
+    await expect(
+      candidate.getByRole("radiogroup", { name: /^Butir/ }),
+    ).toHaveCount(4);
   });
   await runs.run("recording plays once", async () => {
     const recording = candidate.locator("audio").first();
@@ -230,7 +226,13 @@ export async function takeIelts(
     await candidate.keyboard.press("Escape");
   });
   await runs.run("contrast for every candidate", async () => {
-    await expect(candidate.getByText("High contrast").first()).toBeVisible();
+    await candidate
+      .getByRole("button", { name: "Display", exact: true })
+      .click();
+    await expect(
+      candidate.getByRole("radio", { name: "High contrast" }),
+    ).toBeVisible();
+    await candidate.keyboard.press("Escape");
   });
   await endPart(candidate);
 
@@ -301,9 +303,5 @@ export async function takeIelts(
   await identityRuns(runs, browser, { programme, test }, [
     "photo beside the waiting entry",
   ]);
-  if (chosen === undefined) {
-    const section = "READING";
-    await exposureLimitRun(runs, browser, { programme, test, section });
-  }
   runs.write();
 }

@@ -1,6 +1,5 @@
 {
   "title": "In a test part that submits simultaneously, an item left for the next stage is scored in the results the CAT engine is sent, and its attempt stays open until the part ends",
-  "features": ["T-4"],
   "sources": [
     {
       "document": "CAT 1.0 implementation guide",

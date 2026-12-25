@@ -39,16 +39,18 @@ document.body.append(item);
 | Each event, such as `ResponseChangedEvent` | What they dispatch, and what an element of the host's dispatches in their place |
 | `Registry`, `defaultRegistry`, `interactionRenderer` | Showing a QTI element or an interaction with a renderer of the host's |
 | `Locale`, `loadLocale`, `shippedLanguage` | The words of the interface, which each component shows once its host gives it a locale: a shipped locale loads with a part of its own when asked for |
-| `initialSupports`, `toggledSupports`, `announcedTools` | The supports and tools of a PNP document, in a player of the host's own |
+| `initialSupports`, `announcedTools` | The supports and tools of a PNP document, in a player of the host's own |
 | `@provatia/player-components/breaks` | `<provatia-break-control>` and `<provatia-break>`, which the package's entry leaves out so that a page loads them only for an attempt that grants breaks |
 | `@provatia/player-components/part-schedule` | `<provatia-part-schedule>`, which the package's entry leaves out so that a page loads it only for an attempt that has a test part not yet open or closed before its start |
-| `@provatia/player-components/support-toggle` | `<provatia-support-toggle>`, which the package's entry leaves out so that a page loads it only for a candidate who has a support to turn on and off |
+| `@provatia/player-components/supports` | What a player of the host's own needs for a candidate with supports, which the package's entry leaves out so that a page loads it only for one: `DisplayOffer`, the sizes, the colours, and the font that they choose in a `<provatia-display>`, whose choices `loadDisplayPanel` loads; `toggledSupports`, the other supports, each turned on and off with a `<provatia-support-toggle>`; and `supportedVariant`, `VariantOverride`, and `surroundingColors`, the variant of the theme and the colours they ask of what stands around the item |
+| `@provatia/player-components/formula-on-one-line` | `formulaOnOneLine`, for a page that names a question or an answer by its words: an element of MathML as people type it on one line |
 | `@provatia/player-components/last-volume` | `forgetVolume`, for a page on which another candidate may follow: the media shown from then on starts at the whole volume, whatever the candidate before set |
 | `@provatia/player-components/volume-control` | `<provatia-volume-control>`, which loads with the first audio or video of an item: a page that plays a sound before the test gives it as `media`, and the volume set there is that of the test |
+| `@provatia/player-components/content-styles` | `CONTENT_STYLES`, for a page that shows a text of an item outside a player, such as an editor, as candidates see it |
 
 | Module without a DOM | Exports |
 |---|---|
-| `@provatia/player-components/locales` | `ENGLISH` and `INDONESIAN`, whole |
+| `@provatia/player-components/locales` | `ENGLISH` and `INDONESIAN`, and `ENGLISH_LATER` and `INDONESIAN_LATER`, the words of what `loadLaterComponents` loads |
 | `@provatia/player-components/languages` | `selectLanguage`, which chooses a language without loading a locale |
 | `@provatia/player-components/load-locale` | `loadLocale` and `shippedLanguage`, for a page that shows a component of the package's before it loads the rest |
 | `@provatia/player-components/frame-script-hashes` | `FRAME_SCRIPT_HASHES`, for a host's content security policy |
@@ -61,7 +63,7 @@ flowchart LR
   item -- "each QTI element" --> registry["Registry"]
   registry --> renderer["the element's renderer"]
   renderer -- "an interaction, its module<br/>loaded at first use" --> component["interaction component"]
-  component -- "ResponseDelayedEvent,<br/>ResponseChangedEvent,<br/>ResponseKeptEvent,<br/>MediaPlayedEvent" --> host
+  component -- "ResponseDelayedEvent,<br/>ResponseChangedEvent,<br/>ResponseKeptEvent,<br/>MediaPlayedEvent,<br/>RetrieveFileEvent" --> host
 ```
 
 | Module | Holds |
@@ -96,7 +98,7 @@ sequenceDiagram
   F-->>C: validity, shown when invalid
   I->>C: complete(), before other content replaces it
   C->>F: complete: oncompleted
-  F-->>C: completed
+  F-->>C: current
 ```
 
 The gallery, built with Storybook from `gallery/*.stories.ts` and the entry of [`@provatia/player`](../player/README.md), documents each component and shows each of its states, in the variants of the theme:
@@ -122,7 +124,7 @@ What the tests of the gallery hold every story to:
 | `visual.spec.ts` | Looks as its screenshot in `test/gallery/screenshots/`, in each variant, or in the light one alone where it shows a layout. `scripts/test-gallery.sh packages/player-components --update-snapshots` takes them again |
 | `accessibility.spec.ts` | Fails no axe-core rule of WCAG 2.2 level AA, in each variant. A result axe-core leaves open fails too, unless `test/wcag.ts` says why the criterion holds |
 | `rebranding.spec.ts` | Takes every colour and font from the semantic tokens |
-| `screen.spec.ts` | Fits 320 CSS pixels, with targets of 44 by 44 |
+| `screen.spec.ts` | Fits 320 CSS pixels, also with its text at 200 %, with nothing cut short or over something else, and with targets of 44 by 44 |
 | `drag.spec.ts` | Names in `data-drag-equivalent`, beside each element that starts a drag, the controls that do the same without one |
 | `documentation.spec.ts` | Is on its component's page |
 | `forced-colors.spec.ts` | Shows in forced colours what is selected, turned on, or matched, and what is not |

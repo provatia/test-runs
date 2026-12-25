@@ -6,8 +6,13 @@
  */
 import { css, html, type TemplateResult } from "lit";
 
-import { languageOf, LANGUAGES } from "../locales/load.ts";
-import type { FirstStrings, Language, Locale } from "../locales/locale.ts";
+import {
+  CHOICE_LABELS,
+  LANGUAGE_NAMES,
+  languageOf,
+  LANGUAGES,
+} from "../locales/languages.ts";
+import type { Language } from "../locales/locale.ts";
 import type { TabStorage } from "./tab-storage.ts";
 
 /** The key under which the tab keeps the language chosen. */
@@ -47,17 +52,17 @@ export const LANGUAGE_STYLES = css`
 `;
 
 /**
- * The choice of the language of a page in `locale`; `onChoose` is
+ * The choice of the language of a page in `language`; `onChoose` is
  * given the language chosen. It stands above the page, before what is read
  * in it.
  */
 export function languageChoice(
-  { language, strings }: Locale<FirstStrings>,
+  language: Language,
   onChoose: (chosen: Language) => void,
 ): TemplateResult {
   return html`<div class="language">
     <label class="provatia-field-label" for="language"
-      >${strings.language}</label
+      >${CHOICE_LABELS[language]}</label
     >
     <span class="provatia-select">
       <select
@@ -74,7 +79,7 @@ export function languageChoice(
               lang=${each}
               ?selected=${each === language}
             >
-              ${strings.languages[each]}
+              ${LANGUAGE_NAMES[each]}
             </option>`,
         )}
       </select>

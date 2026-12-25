@@ -267,7 +267,7 @@ async fn an_import_with_a_corrected_record_s_earlier_reference_creates_another()
 
     assert_eq!(
         imported.json::<Value>(),
-        json!({ "created": 1, "changed": 0, "unchanged": 0 })
+        json!({ "created": 1, "changed": 0, "unchanged": 0, "renamed": [], "score_reports": 0 })
     );
 }
 
@@ -535,8 +535,9 @@ async fn two_rooms() -> (Instance, String, String) {
     (instance, administrator, sari)
 }
 
-/// An import changes the name and the groups of a candidate record, which
-/// `specs/platform/assignments` "Operations within the assignments" bounds.
+/// An import changes the groups of a candidate record, and tells of a name it
+/// does not have, which `specs/platform/assignments` "Operations within the
+/// assignments" bounds.
 #[tokio::test]
 async fn an_import_by_a_room_s_invigilator_changes_no_candidate_record_of_another_room() {
     let (instance, administrator, sari) = two_rooms().await;
@@ -559,6 +560,6 @@ async fn an_import_by_a_room_s_invigilator_changes_no_candidate_record_of_anothe
     }
 
     assert_eq!(records().await, before);
-    let accepted = import(&sari, "2027-0042,Budi S.,Year 12").await;
+    let accepted = import(&sari, "2027-0042,Budi Santoso,Year 12").await;
     assert_eq!(accepted.status(), StatusCode::OK, "{}", accepted.text());
 }

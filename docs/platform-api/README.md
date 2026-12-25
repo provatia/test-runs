@@ -89,7 +89,7 @@ change() {
 
 ### Enrol and sign in
 
-The administrator sets a password with the invitation link, whose fragment is the secret the link's requests carry as a bearer token, enrols in two-step verification, and confirms the enrolment with the code their authenticator app shows for the key disclosed:
+The administrator sets a password with the invitation link, whose fragment is the secret the link's requests carry as a bearer token, enrols in two-step verification, and confirms the enrolment with the code their authenticator app shows for the key disclosed, which signs them in and sets the staff session's cookie:
 
 ```sh
 link=${PROVATIA_INVITATION_LINK#*#}
@@ -97,15 +97,9 @@ api "$PROVATIA_PLATFORM_URL/v1/sign-in-link/password" --header "Authorization: B
   --json '{"password": "lima belas huruf saja"}'
 enrollment=$(api --request POST "$PROVATIA_PLATFORM_URL/v1/sign-in-link/enrollment" --header "Authorization: Bearer $link")
 key=$(jq --raw-output '.secret' <<<"$enrollment")
-api "$PROVATIA_PLATFORM_URL/v1/sign-in-link/enrollment/confirmation" --header "Authorization: Bearer $link" \
-  --json "{\"code\": \"$(node scripts/lib/authenticator-code.ts "$key")\"}"
-```
-
-The sign-in takes the code of the next time step, since a code is accepted once, and sets the staff session's cookie:
-
-```sh
-session=$(api --dump-header - --output /dev/null "$PROVATIA_PLATFORM_URL/v1/sign-in" \
-  --json "{\"email_address\": \"rina@example.org\", \"password\": \"lima belas huruf saja\", \"code\": \"$(node scripts/lib/authenticator-code.ts "$key" --next)\"}" \
+session=$(api --dump-header - --output /dev/null "$PROVATIA_PLATFORM_URL/v1/sign-in-link/enrollment/confirmation" \
+  --header "Authorization: Bearer $link" \
+  --json "{\"code\": \"$(node scripts/lib/authenticator-code.ts "$key")\"}" \
   | tr -d '\r' | sed -n 's/^set-cookie: __Host-provatia-staff-session=\([^;]*\).*/\1/Ip')
 staff "$PROVATIA_PLATFORM_URL/v1/me" | jq '{display_name, roles}'
 ```

@@ -13,10 +13,6 @@ use thiserror::Error;
 /// strings, which the bundle's build writes.
 const FILE: &str = "frame-script-hashes.json";
 
-/// The longest file read, in bytes: a few hash sources, each of 53
-/// characters.
-const MAX_FILE_BYTES: u64 = 4096;
-
 /// The hash sources of the frame's inline scripts, each `'sha256-<base64>'`
 /// (Content Security Policy Level 3, section 2.3.1), checked to be so.
 #[derive(Debug)]
@@ -30,27 +26,15 @@ impl FrameScriptHashes {
     }
 }
 
-/// Reads the hash sources from the bundle in `directory`, off the
-/// asynchronous runtime's workers, since file reads block.
+/// Reads the hash sources from the bundle in `directory`.
 ///
 /// # Errors
 ///
-/// Returns why the file cannot be read, is longer than `MAX_FILE_BYTES`,
-/// or holds anything but an array of SHA-256 hash sources.
+/// Returns why the file cannot be read, or that it holds anything but an
+/// array of SHA-256 hash sources.
 pub async fn read(directory: &Path) -> Result<FrameScriptHashes, FrameScriptsError> {
-    let path = directory.join(FILE);
-    let bytes = tokio::task::spawn_blocking(move || {
-        let length = std::fs::metadata(&path)?.len();
-        if length > MAX_FILE_BYTES {
-            return Ok(None);
-        }
-        std::fs::read(&path).map(Some)
-    })
-    .await
-    .unwrap_or_else(|error| std::panic::resume_unwind(error.into_panic()))
-    .map_err(FrameScriptsError::Read)?
-    .ok_or(FrameScriptsError::TooLong)?;
-    let sources: Vec<String> = serde_json::from_slice(&bytes).map_err(FrameScriptsError::Json)?;
+    let file = tokio::fs::read(directory.join(FILE)).await?;
+    let sources: Vec<String> = serde_json::from_slice(&file)?;
     if sources.is_empty() || !sources.iter().all(|source| is_sha256_source(source)) {
         return Err(FrameScriptsError::NotHashes);
     }
@@ -81,13 +65,10 @@ pub fn asset_route(kernel: &Url) -> String {
 pub enum FrameScriptsError {
     /// A read of the file failed.
     #[error("the bundle's {} cannot be read", FILE)]
-    Read(#[source] std::io::Error),
-    /// Longer than `MAX_FILE_BYTES`.
-    #[error("the bundle's {} is longer than {} bytes", FILE, MAX_FILE_BYTES)]
-    TooLong,
+    Read(#[from] std::io::Error),
     /// No JSON array of strings.
     #[error("the bundle's {} is no JSON array of strings", FILE)]
-    Json(#[source] serde_json::Error),
+    Json(#[from] serde_json::Error),
     /// An empty array, or a string in it that is no SHA-256 hash source.
     #[error("the bundle's {} holds no list of SHA-256 hash sources", FILE)]
     NotHashes,

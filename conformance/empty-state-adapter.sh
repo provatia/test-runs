@@ -7,7 +7,7 @@ set -euo pipefail
 subject=item
 while IFS= read -r request; do
   case $request in
-    '{"open":'*'"subject":{"test":'*) subject='test' ;;
+    '{"open":'*'"test":'*) subject='test' ;;
     '{"open":'*) subject='item' ;;
   esac
   printf '{"report":{"%s":{}}}\n' "$subject"

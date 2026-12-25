@@ -10,7 +10,7 @@ use std::ops::ControlFlow;
 use provatia_qti::{Identifier, VariableValue};
 
 use super::scope::RunningVariables;
-use super::{TestContent, TestSession, item_subset};
+use super::{TestContent, TestSession};
 use crate::expression::{Expression, Work};
 use crate::processing::{Rule, set_outcome};
 use crate::random::Random;
@@ -26,27 +26,39 @@ impl TestSession {
     #[must_use]
     pub fn unsettled_outcomes<'c>(&self, content: &'c TestContent) -> Vec<&'c Identifier> {
         let declared = content.test().outcome_declarations.iter();
-        let declared = declared.map(|declaration| &declaration.identifier);
-        if self.outcome_processing_stopped() {
-            return declared.collect();
-        }
+        declared
+            .map(|declaration| &declaration.identifier)
+            .filter(|outcome| self.is_unsettled(outcome))
+            .collect()
+    }
+
+    /// Whether the value of the test's outcome `outcome` rests on a score
+    /// still awaited.
+    pub(super) fn is_unsettled(&self, outcome: &Identifier) -> bool {
+        self.outcome_processing_stopped || self.unsettled.contains(outcome)
+    }
+
+    /// Finds which of the outcomes that a run of the outcome processing of
+    /// `content` has set rest on a score still awaited, every item holding a
+    /// session.
+    pub(super) fn find_unsettled(&mut self, content: &TestContent) {
+        self.unsettled = BTreeSet::new();
         let awaiting = self.awaiting_external_test_scores(content);
         let awaits_item = self.items.iter().any(|(&position, instance)| {
             let item = instance
                 .session
                 .as_ref()
                 .zip(self.place_at(content, position));
-            item.is_some_and(|(item, place)| item_subset::awaited(item, place).next().is_some())
+            item.is_some_and(|(item, place)| !item.unsettled_outcomes(&place.item).is_empty())
         });
-        if awaiting.is_empty() && !awaits_item {
-            return Vec::new();
+        if self.outcome_processing_stopped || awaiting.is_empty() && !awaits_item {
+            return;
         }
-        let mut session = self.clone();
-        session.derive_sessions(content);
-        session.reset_outcomes(content);
+        let outcomes = self.outcomes.clone();
+        self.reset_outcomes(content);
         let mut follower = Follower {
-            random: Random::new(session.random),
-            session,
+            random: self.outcome_draws(),
+            session: self,
             content,
             work: Work::new(),
             unsettled: awaiting.into_iter().cloned().collect(),
@@ -54,16 +66,16 @@ impl TestSession {
         };
         // Either way the rules are followed.
         let _ = follower.follow(content.outcome_rules());
-        declared
-            .filter(|outcome| follower.unsettled.contains(*outcome))
-            .collect()
+        let unsettled = follower.unsettled;
+        self.outcomes = outcomes;
+        self.unsettled = unsettled;
     }
 }
 
 /// Follows the outcome rules of `content` as they run on `session`.
-struct Follower<'c> {
-    session: TestSession,
-    content: &'c TestContent,
+struct Follower<'f> {
+    session: &'f mut TestSession,
+    content: &'f TestContent,
     random: Random,
     work: Work,
     /// The outcomes whose value so far rests on an awaited score.
@@ -128,7 +140,7 @@ impl Follower<'_> {
     /// on an awaited score.
     fn evaluate(&self, expression: &Expression, reads_unsettled: &Cell<bool>) -> VariableValue {
         expression.evaluate(&RunningVariables {
-            session: &self.session,
+            session: self.session,
             content: self.content,
             random: &self.random,
             work: &self.work,

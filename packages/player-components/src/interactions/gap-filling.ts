@@ -31,87 +31,91 @@ export const GAP_FILLING_STYLES = [
   `,
 ];
 
-/** A choice that fills gaps, as a component shows it. */
-export interface GapChoice extends Associable {
-  /** The choice's QTI element. */
-  readonly element: Element;
-}
-
 /**
  * What the gap match and the graphic gap match interaction share: the
  * candidate fills their gaps, the gaps of a passage or the hotspots of an
  * image, with their choices. A choice is dragged onto a gap with a mouse
  * or a pen, or by its handle with a touch; without dragging, the candidate
  * presses a choice and then a gap. A gap that takes one choice has the
- * choice it holds replaced, and pressing a gap with no choice picked
- * empties it. A choice that can fill no further gap, or any while the
- * interaction is read-only, is marked `aria-disabled` and refuses its
- * activation, with the message of the maximum once `max-associations`
- * choices are placed; a choice placed in a gap the rules do not allow it
- * in is refused with the message of an unpairable choice. While a choice
- * is dragged, the gap under the pointer is its drop target.
+ * choice it holds replaced, and pressing a gap with no choice picked takes
+ * out the choice placed there last, which a live region tells. A choice that
+ * fills as many gaps as it may, or any while the interaction is read-only, is
+ * marked `aria-disabled` and refuses its activation; a choice that a gap does
+ * not take is refused with the reason, and stays picked. While a choice is
+ * dragged, the gap under the pointer is its drop target.
  */
-export class GapFilling<Choice extends GapChoice> {
+export class GapFilling {
   /** The choice picked, waiting for a gap. */
-  picked: Choice | undefined;
+  picked: Associable | undefined;
   /** Whether a choice is being dragged. */
   isDragging = false;
   /** The gap under the pointer of the choice being dragged, if any. */
   dropTarget: Associable | undefined;
 
   readonly #host: InteractionElement;
+  readonly #choices: readonly Associable[];
+  readonly #gaps: readonly Associable[];
   /**
    * Whether the drag that the last press of a pointer started placed its
    * choice, so that the click ending it is not a press of the choice.
    */
   #wasDropped = false;
 
-  constructor(host: InteractionElement) {
+  constructor(
+    host: InteractionElement,
+    choices: readonly Associable[],
+    gaps: readonly Associable[],
+  ) {
     this.#host = host;
+    this.#choices = choices;
+    this.#gaps = gaps;
   }
 
   /** The choices placed, each a pair of a choice and the gap it fills. */
   get filling(): Associations {
-    return Associations.of(
-      this.#host.response,
-      this.#host.interaction,
-      this.#host.declaration?.cardinality,
-      true,
-    );
+    return Associations.of(this.#host, "directedPair", [
+      ...this.#choices,
+      ...this.#gaps,
+    ]);
   }
 
   /**
-   * Places the choice picked in `gap`, or, with no choice picked, empties
-   * the gap, unless the interaction is read-only.
+   * Places the choice picked in `gap`, or, with no choice picked, takes out
+   * the choice placed there last, unless the interaction is read-only.
    */
   pressGap(gap: Associable): void {
     if (this.#host.readOnly) {
       return;
     }
-    const picked = this.picked;
-    const filling = this.filling;
-    if (picked !== undefined) {
-      this.picked = undefined;
-      this.#place(picked, gap);
-      this.#host.requestUpdate();
-    } else if (filling.of(gap.identifier).length > 0) {
-      this.#host.respond(filling.without(gap.identifier).response());
+    if (this.picked !== undefined) {
+      this.#place(this.picked, gap);
+      return;
     }
+    const { filling } = this;
+    const last = filling.pairs.findLast(
+      ([, filled]) => filled === gap.identifier,
+    );
+    if (last === undefined) {
+      return;
+    }
+    this.#host.respond(filling.without((pair) => pair === last).response());
+    const { name } =
+      this.#choices.find(({ identifier }) => identifier === last[0]) ?? gap;
+    this.#host.tell(({ strings }) => strings.gapMatch.takenOut(name));
   }
 
   /**
-   * The group of the buttons of `choices`, each showing the content its
+   * The group of the buttons of the choices, each showing the content its
    * slot `choice-<index>` holds, under the hidden label `choices-label`.
    * `gapAt` finds the gap among the elements of `root` under a dragged
    * choice's pointer, topmost first.
    */
   choicesTemplate(
-    choices: readonly Choice[],
     root: DocumentOrShadowRoot,
     gapAt: (stack: readonly Element[]) => Associable | undefined,
   ) {
     const { interaction, locale, readOnly } = this.#host;
-    const filling = this.filling;
+    const { filling } = this;
     return html`<span id="choices-label" lang=${locale.language} hidden>
         ${locale.strings.gapMatch.choices}
       </span>
@@ -125,7 +129,7 @@ export class GapFilling<Choice extends GapChoice> {
           }
         })}
       >
-        ${choices.map(
+        ${this.#choices.map(
           (choice, index) =>
             html`<button
               id=${`choice-${String(index)}`}
@@ -134,7 +138,7 @@ export class GapFilling<Choice extends GapChoice> {
               aria-label=${choice.element.getAttribute("object-label") ?? nothing}
               aria-pressed=${String(this.picked === choice)}
               aria-disabled=${
-                readOnly || !filling.mayTakePart(choice) ? "true" : nothing
+                readOnly || filling.isUsedUp(choice) ? "true" : nothing
               }
               ${ref((button) => {
                 if (button !== undefined) {
@@ -164,20 +168,26 @@ export class GapFilling<Choice extends GapChoice> {
   }
 
   /**
-   * Places `choice` in `gap` where the rules allow the two together, and
-   * otherwise refuses it with the message of an unpairable choice.
+   * Places `choice` in `gap`, where it changes nothing if it is there already,
+   * or refuses it with the reason, and leaves it picked if it was.
    */
-  #place(choice: Choice, gap: Associable): void {
-    const filled = this.filling.with(choice, gap, true);
-    if (filled === undefined) {
-      this.#host.refuse("unpairable");
-    } else {
-      this.#host.respond(filled.response());
+  #place(choice: Associable, gap: Associable): void {
+    const { filling } = this;
+    const isThere = filling.has(choice, gap);
+    const refusal = isThere ? undefined : filling.refusalOf(choice, gap, gap);
+    if (refusal !== undefined) {
+      this.#host.refuse(refusal);
+      return;
+    }
+    this.picked = undefined;
+    this.#host.requestUpdate();
+    if (!isThere) {
+      this.#host.respond(filling.with(choice, gap, gap).response());
     }
   }
 
   /** Picks `choice`, or puts it down when it is the one picked. */
-  #press(event: MouseEvent, choice: Choice): void {
+  #press(event: MouseEvent, choice: Associable): void {
     // A click of the keyboard or of assistive technology ends no drag.
     if (this.#wasDropped && event.detail > 0) {
       this.#wasDropped = false;
@@ -191,20 +201,20 @@ export class GapFilling<Choice extends GapChoice> {
   }
 
   /**
-   * Whether the candidate may pick or drag `choice`: the interaction is not
-   * read-only, and the choice may fill a further gap; otherwise the component
-   * says that no more choices may be placed, or that this one is used up.
+   * Whether the candidate may pick or drag `choice`, also where every gap is
+   * filled, since it may replace another: the interaction is not read-only,
+   * and the choice may fill a further gap, or the component says that it is
+   * used up.
    */
-  #mayMove(choice: Choice): boolean {
+  #mayMove(choice: Associable): boolean {
     if (this.#host.readOnly) {
       return false;
     }
-    const filling = this.filling;
-    const mayMove = filling.mayTakePart(choice);
-    if (!mayMove) {
-      this.#host.refuse(filling.isFull ? "max_associations" : "used_up");
+    const isUsedUp = this.filling.isUsedUp(choice);
+    if (isUsedUp) {
+      this.#host.refuse(({ strings }) => strings.gapMatch.usedUp);
     }
-    return mayMove;
+    return !isUsedUp;
   }
 
   /**
@@ -214,7 +224,7 @@ export class GapFilling<Choice extends GapChoice> {
    */
   #drag(
     event: PointerEvent,
-    choice: Choice,
+    choice: Associable,
     root: DocumentOrShadowRoot,
     gapAt: (stack: readonly Element[]) => Associable | undefined,
   ): void {

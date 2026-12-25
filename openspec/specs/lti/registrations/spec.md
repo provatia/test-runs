@@ -42,6 +42,10 @@ The tool SHALL refuse a user name or a password in every address it is given but
 - **WHEN** an operator registers a learning platform whose token endpoint is given as `https://tool:secret@platform.example/token`
 - **THEN** the command exits with status 2, and no learning platform is registered
 
+#### Scenario: Password in a URL of a message
+- **WHEN** a launch carries the `lineitem` `https://:secret@platform.example/lineitems/7`, and a deep linking request the `deep_link_return_url` `https://tool@platform.example/return`
+- **THEN** the tool refuses each
+
 ### Requirement: Scopes of a registration's API credential
 The commands that register a learning platform and that change a registration's API credential SHALL ask the kernel for the credential, and SHALL refuse one that the kernel does not return with each of `content:read`, `deliveries:read`, `deliveries:write`, `attempts:read`, `attempts:write`, `events:read`, and `results:read`, naming every one it lacks and changing nothing. They SHALL refuse one with any other scope too, saying that it is another client's.
 
@@ -53,12 +57,19 @@ The commands that register a learning platform and that change a registration's 
 - **WHEN** an operator registers a learning platform with an API credential that carries every scope the tool uses, and `content:write` and `results:score` too
 - **THEN** the command fails naming these two, says that the credential is another client's and that the tool needs one of a tenant that holds no examinations, and the learning platform is not registered
 
+### Requirement: Registrations listed
+A command of the tool's executable SHALL print each registration, as a JSON object on a line, with its issuer, client identifier, tenant, endpoints, audience of client assertions, and deployments, each with the number of links bound in it, and nothing of its API credential.
+
+#### Scenario: Registrations listed
+- **WHEN** an operator lists two registrations with the deployments `deployment-1` and `deployment-2` each, and a link is bound in `deployment-1` of the first
+- **THEN** the command prints both with their endpoints, 1 link for that deployment, and 0 for the three others
+
 ### Requirement: Changing and removing a registration
-Through commands of its executable, the tool SHALL let an operator change a registration's deployment identifiers, key set URL, authorisation and token endpoints, audience of client assertions, and API credential, refusing an API credential of another tenant than the registration's and deleting the resource links of a deployment the change leaves out, and remove a registration, deleting everything the tool stores about the learning platform and refusing its messages afterwards.
+Commands of the tool's executable SHALL change a registration's deployment identifiers, key set URL, authorisation and token endpoints, audience of client assertions, and API credential, refusing one of another tenant than the registration's, and SHALL remove a registration with everything the tool stores about the learning platform, refusing its messages afterwards. A deployment that a change leaves out SHALL be deleted with the links bound in it, and printed with their number.
 
 #### Scenario: Registration changed
 - **WHEN** an operator changes a registration with deployments `deployment-1` and `deployment-2`, and a link bound in `deployment-1`, to deployments `deployment-2` and `deployment-3`, a new token endpoint, and a new API credential of its tenant
-- **THEN** the registration holds the new deployments, token endpoint, and credential, keeps its key set URL, and the link is deleted
+- **THEN** the registration holds the new deployments, token endpoint, and credential, keeps its key set URL, and the command prints that `deployment-1` is deleted with 1 link
 
 #### Scenario: Deployment added
 - **WHEN** an operator adds a deployment to a registration that lacked it
@@ -73,7 +84,7 @@ Through commands of its executable, the tool SHALL let an operator change a regi
 - **THEN** a login request from the learning platform is refused, and the tool holds none of its deployments, links, or waiting logins
 
 ### Requirement: Binding a resource link by command
-The tool SHALL let an operator bind a resource link, named by its learning platform, deployment, and resource link identifier, to a delivery of the learning platform's tenant, with an attempt limit when the operator gives one, through a command of its executable, SHALL refuse a delivery the tenant does not have, and SHALL replace the delivery of a link bound again, keeping its attempt limit unless the operator gives one.
+The tool SHALL let an operator bind a resource link, named by its learning platform, deployment, and resource link identifier, to a delivery of the learning platform's tenant, with an attempt limit when the operator gives one, through a command of its executable, SHALL refuse a deployment the registration does not name and a delivery the tenant does not have, and SHALL replace the delivery of a link bound again, keeping its attempt limit unless the operator gives one.
 
 #### Scenario: Link bound by command
 - **WHEN** an operator binds resource link `200d101f` of deployment `deployment-1` to delivery `dlv_01` of the learning platform's tenant, and a learner then launches that link
@@ -83,8 +94,16 @@ The tool SHALL let an operator bind a resource link, named by its learning platf
 - **WHEN** an operator binds a resource link to a delivery identifier the learning platform's tenant does not have
 - **THEN** the command fails naming the delivery and binds nothing
 
+#### Scenario: Link of a deployment that is not registered
+- **WHEN** an operator binds a resource link of a deployment that the learning platform's registration does not name
+- **THEN** the command exits with status 2, says that the deployment is not registered, and binds nothing
+
 #### Scenario: Link bound again
 - **WHEN** an operator binds a link bound to delivery `dlv_01` to delivery `dlv_02`
+- **THEN** a later launch of the link starts its attempt in delivery `dlv_02`
+
+#### Scenario: Link bound from a machine whose clock is behind
+- **WHEN** a launch binds a link to delivery `dlv_01`, and an operator binds it to `dlv_02` on a machine whose clock is a minute behind
 - **THEN** a later launch of the link starts its attempt in delivery `dlv_02`
 
 #### Scenario: Attempt limit kept when bound again

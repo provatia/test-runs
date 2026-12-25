@@ -10,7 +10,6 @@ import type {
   ExaminationInFull,
   Intervened,
   ObservedEntry,
-  Scope,
 } from "@provatia/platform-client";
 import { type ReactNode, useMemo, useState } from "react";
 
@@ -26,15 +25,18 @@ import {
   Popover,
   Select,
 } from "../../../components/index.ts";
-import { useStrings } from "../../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
-import { Link } from "../../../navigation/routing.tsx";
-import { shownRemaining } from "../../../time/shown.ts";
+import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { shownRemaining, shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
 import { QuitPassword } from "../quit-password.tsx";
+import { coversWhole, type Reach } from "../reach.ts";
+import { hoursOf, reportOf } from "../rooms/rooms.ts";
 import { Behind } from "./behind.tsx";
+import { CommonEnd } from "./common-end.tsx";
 import { Everyone } from "./everyone.tsx";
 import { TimeChoice } from "./give-time.tsx";
 import { type Abilities, Needs, Reason } from "./needs.tsx";
@@ -94,7 +96,7 @@ function Room({
   examination,
   observed,
   unread,
-  scopes,
+  me,
   arePhotosHeld,
   room,
   onRoomChosen,
@@ -104,7 +106,7 @@ function Room({
   readonly observed: ObservedRoom;
   /** Why the last reading of it did not succeed, if it did not. */
   readonly unread: Refusal | undefined;
-  readonly scopes: readonly Scope[];
+  readonly me: Reach;
   /** Whether the organisation holds its candidates' photos. */
   readonly arePhotosHeld: boolean;
   /** The room whose entries alone are shown, or `""` for every room. */
@@ -112,13 +114,20 @@ function Room({
   readonly onRoomChosen: (room: string) => void;
   readonly onChanged: () => void;
 }): ReactNode {
-  const { invigilation: words, quitPassword } =
-    examinationsStrings.useStrings();
+  const {
+    invigilation: words,
+    moves,
+    quitPassword,
+    report: reportWords,
+    rooms: roomWords,
+  } = examinationsStrings.useStrings();
+  const language = useLanguage();
   const say = useToast();
   const everyone = useOperation();
   const [left, setLeft] = useState(NOBODY);
   const [unchanged, setUnchanged] = useState(NOBODY);
   const { id } = examination;
+  const { scopes } = me;
   const path = `/v1/examinations/${id}`;
   const isOpen = examination.state === "published";
   const abilities: Abilities = {
@@ -141,6 +150,7 @@ function Room({
     onBreak +
     counts.not_started +
     counts.absent +
+    counts.refused +
     counts.completed +
     counts.withdrawn;
   const needs = useMemo(() => [...suspended, ...waiting], [suspended, waiting]);
@@ -196,6 +206,23 @@ function Room({
     counts.completed > 0 && counts.completed + counts.withdrawn === total;
   const [highlighted, rest] = words.needYou(needing);
   const longest = counts.longest_remaining_seconds ?? 0;
+  // Who has no assignment here is shown nobody.
+  const isUnassigned = isOpen && total === 0 && examination.entries > 0;
+  const [only, ...others] = examination.rooms;
+  /** The room chosen, or the only one the staff member covers. */
+  const inView =
+    room !== ""
+      ? room
+      : others.length === 0 && !coversWhole(me, examination)
+        ? only?.name
+        : undefined;
+  const hours = hoursOf(examination, inView ?? null);
+  // The examination goes on elsewhere once a room of it is over.
+  const isRoomOver =
+    isOpen &&
+    inView !== undefined &&
+    Date.parse(hours.closes_at) <= Date.now() &&
+    needing + pausable + paused + counts.not_started === 0;
 
   return (
     <Page
@@ -203,6 +230,10 @@ function Room({
       heading={
         !isOpen ? (
           words.title
+        ) : isUnassigned ? (
+          words.nobodyYours
+        ) : isRoomOver ? (
+          words.allFinished
         ) : needing === 0 ? (
           areAllPaused ? (
             words.allPaused(paused)
@@ -221,24 +252,44 @@ function Room({
       lead={
         // That the room is over is said as it comes; the counts, which change
         // with every reading, are not.
-        <p>
-          <span role="status">
-            {!isOpen
-              ? words.notOpen[
-                  examination.state === "draft" ? "draft" : "closed"
-                ]
-              : haveAllFinished
-                ? words.mayClose
-                : null}
-          </span>
-          {isOpen && !haveAllFinished
-            ? `${words.writingCount(writing, total)}${
-                longest === 0
-                  ? ""
-                  : ` ${words.longest(shownRemaining(longest))}`
-              }`
-            : null}
-        </p>
+        <>
+          <p>
+            <span role="status">
+              {!isOpen
+                ? words.notOpen[
+                    examination.state === "draft" ? "draft" : "closed"
+                  ]
+                : isRoomOver
+                  ? words.roomIsOver
+                  : haveAllFinished
+                    ? words.mayClose
+                    : isUnassigned
+                      ? words.askForRoom
+                      : null}
+            </span>
+            {isOpen && !haveAllFinished && !isRoomOver && !isUnassigned
+              ? `${words.writingCount(writing, total)}${
+                  longest === 0
+                    ? ""
+                    : ` ${words.longest(shownRemaining(longest))}`
+                }`
+              : null}
+          </p>
+          {isRoomOver ? (
+            <ActionLink to={`/examinations/${id}${reportOf(inView)}`}>
+              {reportWords.heading(inView)}
+            </ActionLink>
+          ) : !isOpen || hours === examination ? null : (
+            <p>
+              {roomWords.startWindow(
+                shownWindow(hours.opens_at, hours.closes_at, language),
+              )}
+            </p>
+          )}
+          {isOpen && !haveAllFinished && !isRoomOver ? (
+            <CommonEnd examination={examination} me={me} />
+          ) : null}
+        </>
       }
       actions={
         abilities.isIntervening && pausable + paused > 0 ? (
@@ -264,7 +315,7 @@ function Room({
                 {words.resumeEveryone(paused)}
               </Button>
             )}
-            {longest === 0 ? null : (
+            {longest === 0 || counts.timed_units.length === 0 ? null : (
               <>
                 <p>{words.timeForEveryone}</p>
                 <TimeChoice
@@ -280,6 +331,17 @@ function Room({
                 />
               </>
             )}
+            {scopes.includes("examinations:write") ? (
+              <ActionLink
+                to={`/examinations/${id}/invigilation/move${
+                  room === ""
+                    ? ""
+                    : `?${new URLSearchParams({ room }).toString()}`
+                }`}
+              >
+                {moves.severalToAnother}
+              </ActionLink>
+            ) : null}
           </Popover>
         ) : undefined
       }
@@ -289,7 +351,10 @@ function Room({
           label={words.room}
           options={[
             { value: "", label: words.everyRoom },
-            ...examination.rooms.map((each) => ({ value: each, label: each })),
+            ...examination.rooms.map(({ name }) => ({
+              value: name,
+              label: name,
+            })),
           ]}
           value={room}
           onChange={onRoomChosen}
@@ -375,17 +440,16 @@ function useRoomChosen(id: string): readonly [string, (room: string) => void] {
 }
 
 /**
- * The room of the examination `id`, for a staff member whose scopes are
- * `scopes`, in an organisation that holds its candidates' photos where
- * `arePhotosHeld`.
+ * The room of the examination `id`, for `me`, in an organisation that holds
+ * its candidates' photos where `arePhotosHeld`.
  */
 export function Invigilation({
   id,
-  scopes,
+  me,
   arePhotosHeld,
 }: {
   readonly id: string;
-  readonly scopes: readonly Scope[];
+  readonly me: Reach;
   readonly arePhotosHeld: boolean;
 }): ReactNode {
   const strings = useStrings();
@@ -395,7 +459,8 @@ export function Invigilation({
   });
   const [chosen, setChosen] = useRoomChosen(id);
   // A room that no entry is in any more is not one to choose.
-  const room = examination.value?.rooms.includes(chosen) === true ? chosen : "";
+  const isHeld = examination.value?.rooms.some(({ name }) => name === chosen);
+  const room = isHeld === true ? chosen : "";
   const { value, refusal, reload } = useObservedRoom(
     id,
     room === "" ? undefined : room,
@@ -417,7 +482,7 @@ export function Invigilation({
       examination={examination.value}
       observed={value}
       unread={refusal}
-      scopes={scopes}
+      me={me}
       arePhotosHeld={arePhotosHeld}
       room={room}
       onRoomChosen={setChosen}

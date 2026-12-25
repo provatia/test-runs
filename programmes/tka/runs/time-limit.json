@@ -28,21 +28,8 @@
     },
     {
       "at": "2026-10-26T07:00:15+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-10-26T07:00:20+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "BIN": "A............................."
       }
     },
     {
@@ -114,21 +101,8 @@
     },
     {
       "at": "2026-10-26T08:15:55+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-10-26T08:16:00+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "FIS": "A............................."
       }
     },
     {

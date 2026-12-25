@@ -38,7 +38,7 @@
     "expect": {
       "test": {
         "remaining": {
-          "unlimited": null,
+          "additional-time-unlimited": null,
           "S1": null
         }
       }
@@ -71,7 +71,7 @@
             "item": "I1"
           },
           "remaining": {
-            "unlimited": null,
+            "additional-time-unlimited": null,
             "S1": null
           }
         }

@@ -85,10 +85,9 @@ export type CandidateSession = Omit<Schemas["CandidateSession"], StatusMember> &
   AttemptStatus;
 
 /**
- * The supports an attempt's PNP document names in its support sets, each
- * by the name of its element: `active` from the start, `offered` for the
- * candidate to turn on, and `prohibited`, which neither of the others
- * holds.
+ * The supports an attempt's PNP document names, each by the name of its
+ * element: `active` from the start, `offered` for the candidate to turn on,
+ * and `prohibited`, which neither of the others holds.
  */
 export type Supports = Schemas["Supports"];
 

@@ -130,7 +130,7 @@ refused 422 invalid_request "$PROVATIA_URL/v1/attempts/$proctored/time" \
 
 ## Terminating an attempt
 
-`POST /v1/attempts/<attempt>/termination` completes an open attempt, suspended or not, with the responses recorded so far: every item session closes, the responses of items not submitted are processed, outcome processing runs, and the [result](results.md#the-result-of-an-attempt) is created. The candidate's position changes with `position_change` `terminated`, and `attempt.completed` names the credential. A completed attempt is refused with `attempt_not_in_progress`:
+`POST /v1/attempts/<attempt>/termination` completes an open attempt, suspended or not, with the responses recorded so far: every item session closes, the responses of items not submitted are processed, outcome processing runs, and the [result](results.md#the-result-of-an-attempt) is created. The candidate's position changes with `position_change` `terminated`, and `attempt.completed` names the credential. It also ends an attempt whose stored order of items or position is not one its test can give, and whose candidate gets a 500 to every request. A completed attempt is refused with `attempt_not_in_progress`:
 
 ```sh
 api --request POST "$PROVATIA_URL/v1/attempts/$proctored/termination" \

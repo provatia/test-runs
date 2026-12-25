@@ -27,6 +27,7 @@ export function FileButton({
   label,
   path,
   body,
+  made,
   name,
   rules = {},
   variant = "secondary",
@@ -36,6 +37,8 @@ export function FileButton({
   readonly path: string;
   /** What the file is made of, for one a `POST` asks for. */
   readonly body?: object;
+  /** Makes the file that is saved, where it is not the answer itself. */
+  readonly made?: (answer: Blob) => Promise<Blob>;
   /** The name the file is saved under. */
   readonly name: string;
   /** What each member of `body` must be, by its pointer. */
@@ -48,8 +51,11 @@ export function FileButton({
     const answer = await (body === undefined
       ? saving.sendForFile("GET", path)
       : saving.sendForFile("POST", path, { body }));
-    if (answer !== undefined) {
-      saveFile(answer.value, name);
+    if (answer?.ok === true) {
+      saveFile(
+        made === undefined ? answer.value : await made(answer.value),
+        name,
+      );
       place.current?.closest<HTMLElement>("[popover]")?.hidePopover();
     }
   };

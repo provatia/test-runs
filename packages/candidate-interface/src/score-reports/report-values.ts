@@ -8,8 +8,9 @@
 import type { CandidateOutcome } from "@provatia/platform-client";
 import { html, type TemplateResult } from "lit";
 
-import type { Language, Locale, Strings } from "../locales/locale.ts";
+import type { Language } from "../locales/locale.ts";
 import { REPORT_STRINGS } from "../locales/report.ts";
+import { SCORE_STRINGS } from "../locales/score.ts";
 import { shownValue } from "../page/outcome-value.ts";
 import { valueList } from "../page/value-list.ts";
 
@@ -57,13 +58,12 @@ export function shownInstant(instant: string, language: Language): string {
 function valueOf(
   { value, maximum }: CandidateOutcome,
   language: Language,
-  strings: Strings["result"],
 ): string {
-  const shown =
-    value === undefined ? "–" : shownValue(value, language, strings);
+  const words = SCORE_STRINGS[language];
+  const shown = value === undefined ? "–" : shownValue(value, language, words);
   return maximum === undefined
     ? shown
-    : `${shown} ${strings.of(new Intl.NumberFormat(language).format(maximum))}`;
+    : `${shown} ${words.of(new Intl.NumberFormat(language).format(maximum))}`;
 }
 
 /**
@@ -95,7 +95,7 @@ function written(text: string): TemplateResult {
 
 /** What `report` shows: its values, its outcomes, and when it was issued. */
 export function reportValues(
-  { language, strings }: Locale,
+  language: Language,
   report: ShownReport,
 ): TemplateResult {
   const words = REPORT_STRINGS[language];
@@ -109,9 +109,9 @@ export function reportValues(
     ${valueList(
       report.outcomes.map((outcome) => [
         outcome.label === undefined
-          ? strings.result.score
+          ? SCORE_STRINGS[language].score
           : written(outcome.label),
-        valueOf(outcome, language, strings.result),
+        valueOf(outcome, language),
       ]),
     )}
     <p>${`${words.issued}: ${shownInstant(report.issued_at, language)}`}</p>`;

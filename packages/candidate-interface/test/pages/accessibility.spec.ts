@@ -7,13 +7,12 @@ import {
   INDONESIAN_LATER as PLAYER_INDONESIAN_LATER,
 } from "@provatia/player-components/locales";
 
-import { ENGLISH } from "../../src/locales/english.ts";
-import { INDONESIAN } from "../../src/locales/indonesian.ts";
 import {
   admitEvery,
   CANDIDATE_NAME,
   closeAndRelease,
-  ORGANIZATION,
+  dataOf,
+  PAGE_STRINGS,
   PAGES,
   publishedExamination,
   test,
@@ -23,12 +22,12 @@ import {
 const LANGUAGES = [
   {
     browserLocale: "en-US",
-    strings: ENGLISH,
+    shown: PAGE_STRINGS.en,
     player: { ...PLAYER_ENGLISH.strings, later: PLAYER_ENGLISH_LATER },
   },
   {
     browserLocale: "id-ID",
-    strings: INDONESIAN,
+    shown: PAGE_STRINGS.id,
     player: { ...PLAYER_INDONESIAN.strings, later: PLAYER_INDONESIAN_LATER },
   },
 ] as const;
@@ -43,11 +42,9 @@ const CONTENT = [
   "Three",
 ];
 
-/** A time as the pages show it, in either language. */
-const TIME =
-  /^(\w+ \d{1,2}, 2\d{3}, \d{2}:\d{2}|\d{1,2} \w+ 2\d{3}, \d{2}\.\d{2})$/;
+for (const { browserLocale, shown, player } of LANGUAGES) {
+  const strings = shown.pages;
 
-for (const { browserLocale, strings, player } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
@@ -56,17 +53,11 @@ for (const { browserLocale, strings, player } of LANGUAGES) {
     }) => {
       const examination = await publishedExamination("score_and_responses");
       const heading = page.getByRole("heading", { level: 1 });
-      const data = [
-        // The score of the result.
-        "1",
-        CANDIDATE_NAME,
-        examination.reference,
-        examination.title,
-        ORGANIZATION,
-        TIME,
-      ];
       const check = (more: readonly string[] = []) =>
-        checkScreen(page, { pages: strings, player }, [...data, ...more]);
+        checkScreen(page, { ...shown, player }, [
+          ...dataOf(examination),
+          ...more,
+        ]);
       /** Reaches `control` and presses `key` on it. */
       const press = async (control: Locator, key = "Enter") => {
         await reach(page, control);
@@ -146,14 +137,7 @@ for (const { browserLocale, strings, player } of LANGUAGES) {
       const heading = page.getByRole("heading", { level: 1 });
       const words = strings.choice;
       const check = () =>
-        checkScreen(page, { pages: strings, player }, [
-          // The score of the result, of no answer.
-          "0",
-          CANDIDATE_NAME,
-          examination.reference,
-          examination.title,
-          ORGANIZATION,
-        ]);
+        checkScreen(page, { ...shown, player }, dataOf(examination));
       const press = async (control: Locator) => {
         await reach(page, control);
         await page.keyboard.press("Enter");

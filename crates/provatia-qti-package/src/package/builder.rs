@@ -9,6 +9,7 @@ use provatia_qti::{Identifier, xml};
 
 use super::inclusion::included_files;
 use super::memory::Memory;
+use super::reading::count_manifest;
 use super::{Package, text_of};
 use crate::archive::{Limits, PackagedFile};
 use crate::manifest::{
@@ -239,7 +240,10 @@ impl PackageBuilder {
             metadata: self.metadata.clone(),
             resources,
         };
-        let memory = Memory::new(limits.document_memory_bytes);
+        let mut memory = Memory::new(limits.document_memory_bytes);
+        // Reading the archive refuses what passes the limit, but only once all
+        // of it was held.
+        count_manifest(&manifest.to_xml(), &mut memory)?;
         let mut package = Package::from_parts(manifest, self.files.clone(), limits, memory)?;
         package.depend();
         package.complete_metadata();

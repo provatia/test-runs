@@ -24,7 +24,7 @@ use provatia_authoring::questions::typed::{Accepted, Typed};
 use provatia_authoring::questions::videos::{Captions, Video};
 use provatia_authoring::questions::words::Words;
 use provatia_authoring::questions::{Answers, Asked, Common, Question};
-use provatia_qti::Identifier;
+use provatia_qti::{Identifier, Language};
 
 use crate::support::{answer_option, identifier, picture, points, three, three_places};
 
@@ -58,13 +58,20 @@ fn any_blocks() -> impl Strategy<Value = Text> {
     subsequence(BLOCKS.to_vec(), 1..4).prop_map(|blocks| blocks.concat().parse().expect("a text"))
 }
 
-/// Options `prefix` 1, 2, and so on, as many as `count` says.
+/// A language, or the lack of one that an imported item may have.
+fn any_language() -> impl Strategy<Value = Option<Language>> {
+    let tags = select(vec![Some("en"), Some("ar"), Some("ja"), None]);
+    tags.prop_map(|tag| tag.map(|tag| tag.parse().expect("a language")))
+}
+
+/// Options `prefix` 1, 2, and so on, as many as `count` says, no two alike.
 fn any_options(
     prefix: &'static str,
     count: std::ops::Range<usize>,
 ) -> impl Strategy<Value = Vec<AnswerOption>> {
-    prop::collection::vec(select(LINES.to_vec()), count).prop_map(move |lines| {
-        let numbered = lines.iter().enumerate();
+    let lines = Just(LINES.to_vec()).prop_shuffle();
+    (lines, count).prop_map(move |(lines, count)| {
+        let numbered = lines.iter().take(count).enumerate();
         numbered
             .map(|(index, line)| answer_option(&format!("{prefix}{}", index + 1), line))
             .collect()
@@ -123,7 +130,7 @@ fn any_several_answers() -> impl Strategy<Value = (Option<Points>, Answers)> {
         .prop_map(|((options, right), (points_for, points), choose)| {
             let answers = SeveralAnswers {
                 points_for,
-                choose: letting(&choose, points_for, &right),
+                choose: letting(&choose, points_for, &right, options.len()),
                 options,
                 right,
             };
@@ -151,6 +158,7 @@ fn any_statements() -> impl Strategy<Value = (Option<Points>, Answers)> {
                             .collect();
                         right.sort();
                         right.dedup();
+                        right.truncate(if as_pairs { 2 } else { 1 });
                         Statement { statement, right }
                     })
                     .collect();
@@ -158,6 +166,8 @@ fn any_statements() -> impl Strategy<Value = (Option<Points>, Answers)> {
                     .iter()
                     .flat_map(|statement| statement.right.clone())
                     .collect();
+                let has_several = right.len() > statements.len();
+                let most = statements.len() * if has_several { columns.len() } else { 1 };
                 let columns = columns
                     .into_iter()
                     .map(|column| Column { column, takes })
@@ -167,7 +177,7 @@ fn any_statements() -> impl Strategy<Value = (Option<Points>, Answers)> {
                     columns,
                     as_pairs,
                     points_for,
-                    choose: letting(&choose, points_for, &right),
+                    choose: letting(&choose, points_for, &right, most),
                 };
                 (Some(points), Answers::Statements(answers))
             },
@@ -198,16 +208,17 @@ fn any_typed() -> impl Strategy<Value = (Option<Points>, Answers)> {
     })
 }
 
-/// `choose`, letting a candidate choose all that is `right`, and no more
-/// where `points_for` takes nothing away for a wrong one, and asking for no
-/// more than that.
-fn letting(choose: &HowMany, points_for: PointsFor, right: &[Identifier]) -> HowMany {
+/// `choose`, letting a candidate choose all that is `right`, and `most` at
+/// most, or no more than those where `points_for` takes nothing away for a
+/// wrong one, and asking for no more than those.
+fn letting(choose: &HowMany, points_for: PointsFor, right: &[Identifier], most: usize) -> HowMany {
+    let most = most.try_into().expect("a count");
     let right = right.len().try_into().expect("a count");
     HowMany {
         least: choose.least.map(|least: u32| least.min(right)),
         greatest: match points_for {
             PointsFor::EachRight => Some(right),
-            _ => choose.greatest.map(|greatest| greatest.max(right)),
+            _ => choose.greatest.map(|greatest| greatest.clamp(right, most)),
         },
         text: choose.text.clone(),
     }
@@ -271,7 +282,7 @@ fn any_words() -> impl Strategy<Value = (Option<Points>, Answers)> {
         .prop_map(|(right, points_for, points, choose)| {
             let answers = Words {
                 points_for,
-                choose: letting(&choose, points_for, &right),
+                choose: letting(&choose, points_for, &right, 3),
                 right,
             };
             (Some(points), Answers::Words(answers))
@@ -291,7 +302,7 @@ fn any_places() -> impl Strategy<Value = (Option<Points>, Answers)> {
                 picture: picture(),
                 places: three_places(),
                 points_for,
-                choose: letting(&choose, points_for, &right),
+                choose: letting(&choose, points_for, &right, 3),
                 right,
             };
             (Some(points), Answers::Places(answers))
@@ -425,8 +436,13 @@ fn any_parts() -> impl Strategy<Value = (Option<Points>, Answers)> {
                         }
                     }
                     Answers::Typed(answers) => answers.wrong_costs = Points::ZERO,
-                    Answers::Gaps(answers) => answers.points_for = PointsFor::All,
-                    _ => {}
+                    Answers::SeveralAnswers(SeveralAnswers { points_for, .. })
+                    | Answers::Statements(Statements { points_for, .. })
+                    | Answers::Gaps(Gaps { points_for, .. })
+                    | Answers::Words(Words { points_for, .. })
+                    | Answers::Places(Places { points_for, .. })
+                    | Answers::Labels(Labels { points_for, .. }) => *points_for = PointsFor::All,
+                    Answers::Essay(_) | Answers::Spoken(_) | Answers::Parts(_) => {}
                 }
             }
             let is_choice = matches!(answers, Answers::OneAnswer(_));
@@ -571,7 +587,7 @@ pub(crate) fn any_question() -> impl Strategy<Value = Question> {
             any::<bool>(),
         ),
         (any_look(), option::of(any_blocks())),
-        (select(vec!["en", "ar", "ja"]), option::of(1u32..=999)),
+        (any_language(), option::of(1u32..=999)),
     )
         .prop_map(
             |(
@@ -618,7 +634,7 @@ pub(crate) fn any_question() -> impl Strategy<Value = Question> {
                 Question {
                     common: Common {
                         title: "Red & \"hot\" <planet>".to_owned(),
-                        language: language.parse().expect("a language"),
+                        language,
                         passage: has_passage.then(|| PassageReference {
                             identifier: identifier("mars"),
                             href: "mars.xml".to_owned(),
@@ -642,13 +658,19 @@ pub(crate) fn any_question() -> impl Strategy<Value = Question> {
 }
 
 pub(crate) fn any_passage() -> impl Strategy<Value = Passage> {
-    let parts = (any_blocks(), any_sound(), any_video(), any_help());
-    parts.prop_map(|(text, sound, (video, played), help)| {
+    let parts = (
+        any_language(),
+        any_blocks(),
+        any_sound(),
+        any_video(),
+        any_help(),
+    );
+    parts.prop_map(|(language, text, sound, (video, played), help)| {
         let text =
             format!("<audio src=\"media/mars.mp3\" autoplay=\"autoplay\"/>{played}{HELPED}{text}");
         Passage {
             title: "The rivers of Mars".to_owned(),
-            language: "ar".parse().expect("a language"),
+            language,
             text: text.parse().expect("a text"),
             sounds: Some(sound)
                 .filter(Sound::is_described)

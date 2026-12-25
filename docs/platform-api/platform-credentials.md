@@ -40,7 +40,7 @@ refused 403 missing_scope "$PROVATIA_PLATFORM_URL/v1/candidate-records" --header
 ```
 
 ```json
-8
+9
 ```
 
 ## Listing, retrieving, and revoking

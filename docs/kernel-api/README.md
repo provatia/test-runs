@@ -7,7 +7,7 @@ The kernel's HTTP API, for clients: launch tools, authoring tools, proctoring to
 | [Conventions](conventions.md) | Paths, secrets and scopes, identifiers, representation, pagination, idempotency, errors, and the OpenAPI description |
 | [Content](content.md) | Roots, documents and their versions, assets, packages, exports, descriptions, deletion |
 | [Assets](assets.md) | Asset URLs that candidates' browsers load |
-| [Deliveries](deliveries.md) | Making a test version available to candidates, and rescoring it |
+| [Deliveries](deliveries.md) | Making a test version available to candidates, rescoring it, and what was corrected since |
 | [Attempts](attempts.md) | Starting, observing, suspending, resuming, and terminating attempts, granting time, limiting a candidate's attempts, candidate session tokens, the review policy of one attempt, the activity trail, erasing a candidate |
 | [Accommodations](accommodations.md) | Starting an attempt with a candidate's PNP document: additional testing time, the supports and catalog cards the candidate is given, and the document returned |
 | [Candidate endpoints](candidate.md) | What a candidate's player does during an attempt |

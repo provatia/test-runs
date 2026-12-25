@@ -25,6 +25,13 @@ The player SHALL run a portable custom interaction as the QTI 3 Best Practices a
 - **WHEN** the candidate moves away from an item with a portable custom interaction
 - **THEN** the player calls the instance's `oncompleted` before removing it
 
+### Requirement: State without a response
+Where the state of a portable custom interaction changes and its response does not, as when it gives the one it starts in, the player SHALL record that state alone. The response may be a default of the content, which is an answer only once the candidate has given it.
+
+#### Scenario: Default left as it is
+- **WHEN** an interaction whose response has the default `Phobos` gives the state it starts in, and the candidate leaves it as it is
+- **THEN** the kernel records that state and no response, so that the question counts as not answered
+
 ### Requirement: Response read before leaving
 The player SHALL read the response and state of each portable custom interaction of the item on screen before the candidate leaves the item, and of an interaction before calling its `oncompleted`, and SHALL record for the item that showed the interaction those that changed since it last reported them.
 
@@ -40,11 +47,15 @@ The player SHALL give up a module location that has not delivered its module wit
 - **THEN** the player loads the module from the fallback location
 
 ### Requirement: Interaction display
-The player SHALL size a portable custom interaction to the size its content reports.
+The player SHALL show a portable custom interaction as high as its content is, and as high as it becomes. A height that the content takes from the viewport SHALL be one of the page's viewport.
 
 #### Scenario: Sized to its content
-- **WHEN** a portable custom interaction reports a content height of 480 CSS pixels
+- **WHEN** the content of a portable custom interaction is 480 CSS pixels high
 - **THEN** the player shows it 480 CSS pixels high, without a scroll bar of its own
+
+#### Scenario: Content sized by the viewport
+- **WHEN** a portable custom interaction gives its content a height of `80vh` on a page whose viewport is 800 CSS pixels high
+- **THEN** the player shows it 640 CSS pixels high, and it stays so high
 
 ### Requirement: Interaction constructed again after a markup change
 The player SHALL construct a portable custom interaction again, with its last reported state, when the interaction markup it was given changes after response processing.

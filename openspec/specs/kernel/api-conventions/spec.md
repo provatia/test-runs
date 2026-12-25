@@ -30,3 +30,10 @@ Provatia SHALL provide a TypeScript client library of every candidate endpoint a
 #### Scenario: Refusal reported by the TypeScript client library
 - **WHEN** a candidate's save sent through the TypeScript client library states an item session revision that is no longer current
 - **THEN** the library reports the refusal with the code `stale_revision`
+
+### Requirement: Errors of the Rust client library
+An error of the Rust client library SHALL hold no candidate identifier, since a service logs it.
+
+#### Scenario: Attempts of a candidate while the kernel cannot be reached
+- **WHEN** a launch tool lists the attempts of the candidate `candidate-7f3a` through the Rust client library, and the kernel cannot be reached
+- **THEN** the error the library returns does not hold `candidate-7f3a`

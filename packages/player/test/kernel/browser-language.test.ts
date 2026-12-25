@@ -14,7 +14,11 @@ import { expect, onTestFinished, test } from "vitest";
 // Defines the player.
 import "../../src/index.ts";
 
-import { interceptRequests, openPlayer } from "./placed-player.ts";
+import {
+  interceptRequests,
+  openPlayer,
+  requestedLocales,
+} from "./placed-player.ts";
 
 /** Has the browser prefer Indonesian until the test finishes. */
 function preferIndonesian(): void {
@@ -25,14 +29,6 @@ function preferIndonesian(): void {
   onTestFinished(() => {
     Reflect.deleteProperty(navigator, "languages");
   });
-}
-
-/** The locales whose modules the page has requested, by file name. */
-function requestedLocales(): string[] {
-  return performance
-    .getEntriesByType("resource")
-    .map(({ name }) => /\/locales\/(english|indonesian)\./.exec(name)?.[1])
-    .filter((locale) => locale !== undefined);
 }
 
 /** The language of the words `player` shows, as its own elements state it. */

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use base64::Engine as _;
 use base64::display::Base64Display;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use provatia_qti::{BaseType, BaseValue, Cardinality, Identifier, Single, VariableValue};
+use provatia_qti::{BaseType, Cardinality, Identifier, Single, VariableValue};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
@@ -331,9 +331,7 @@ fn outcome_value(outcome: &Value) -> Option<(Identifier, VariableValue)> {
     };
     let single = |entry: &Value, base_type: BaseType| -> Option<Single> {
         let text = entry.get("value")?.as_str()?;
-        BaseValue::parse(base_type, text)
-            .ok()
-            .map(|value| Single::from(&value))
+        Single::parse(base_type, text).ok()
     };
     let singles = || -> Option<Vec<Single>> {
         if entries.is_empty() {

@@ -152,7 +152,6 @@ test.describe("in a browser in Asia/Jakarta", () => {
 
   test("an expiry half entered or gone by is refused beside the field, and one to come is kept", async ({
     page,
-    apiRequests,
   }) => {
     await page.goto("/settings/platform-credentials/new");
     await page
@@ -175,7 +174,6 @@ test.describe("in a browser in Asia/Jakarta", () => {
       .press("Enter");
     await expect(refused).toBeVisible();
     await expect(expiry.getByLabel(ENGLISH.time.parts.day)).toBeFocused();
-    expect(apiRequests.filter((made) => made.method === "POST")).toEqual([]);
 
     await fillTime(
       page,

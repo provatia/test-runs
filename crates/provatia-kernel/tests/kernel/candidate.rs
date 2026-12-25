@@ -184,7 +184,7 @@ async fn the_current_item_is_json_with_markup_revision_responses_moves_and_asset
         .expect("the asset URLs' validity is a whole number of seconds");
     assert!(
         (3600..=7200).contains(&valid_seconds),
-        "more than the hour's window and at most two: {valid_seconds}"
+        "one hour to two: {valid_seconds}"
     );
 
     let markup = view["markup"].as_str().expect("the markup is given");
@@ -479,7 +479,8 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
                     "planets",
                     &format!(
                         r#"<qti-rubric-block view="candidate" use="instructions">
-                             <qti-content-body><p>Read the passage first.</p></qti-content-body>
+                             <qti-content-body><p>Read the passage first.</p>Points so far: </qti-content-body>
+                             <qti-printed-variable identifier="POINTS"/>
                            </qti-rubric-block>
                            <qti-rubric-block view="scorer" use="scoring">
                              <qti-content-body><p>Accept only Mars.</p></qti-content-body>
@@ -487,6 +488,10 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
                            {}"#,
                         item_ref("I1", "items/q1.xml")
                     ),
+                )
+                .replace(
+                    "<qti-test-part",
+                    r#"<qti-outcome-declaration identifier="POINTS" cardinality="single" base-type="integer"/><qti-test-part"#,
                 ),
             ),
         ];
@@ -516,7 +521,10 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
         .expect("the view lists the rubric blocks");
     assert_eq!(rubric_blocks.len(), 1, "{view}");
     let rubric = rubric_blocks[0].as_str().expect("a rubric block is markup");
-    assert!(rubric.contains("Read the passage first."), "{rubric}");
+    assert!(
+        rubric.contains("<p>Read the passage first.</p>Points so far: 0</qti-content-body>"),
+        "{rubric}"
+    );
 }
 
 /// kernel/candidate-session#Rubric blocks of a section document
@@ -1049,18 +1057,16 @@ async fn a_linear_part_holds_the_candidate_at_an_item_that_may_not_be_left() {
 
 /// The end of the test, and of its last part, before the test's minimum
 /// time is refused with the seconds until it has passed, and leaves the
-/// attempt as it was; once they have, the end completes the attempt. The
-/// passage of time is the condition of the test.
+/// attempt as it was; once they have, the end completes the attempt.
 ///
 /// kernel/candidate-session#End before the minimum time
 /// kernel/candidate-session#End once the minimum time has passed
 #[tokio::test]
 async fn an_end_before_the_minimum_time_is_refused_with_the_seconds_left() {
-    let timed = timed_planets(r#"<qti-time-limits min-time="3"/>"#, "");
-    let attempt = CandidateAttempt::start_of_package(&timed).await;
+    let timed = timed_planets(r#"<qti-time-limits min-time="600"/>"#, "");
+    let attempt = CandidateAttempt::start_with_own_clock(&timed).await;
     attempt.item().await;
     let before = attempt_state(&attempt).await;
-    let mut least = f64::MAX;
     for held in [
         attempt.end().await,
         attempt.move_from("I1", "end_test_part").await,
@@ -1071,13 +1077,12 @@ async fn an_end_before_the_minimum_time_is_refused_with_the_seconds_left() {
         );
         let seconds = held.json()["seconds_until_allowed"].as_f64();
         assert!(
-            seconds.is_some_and(|seconds| seconds > 0.0 && seconds <= 3.0),
+            seconds.is_some_and(|seconds| seconds > 0.0 && seconds <= 600.0),
             "{seconds:?}"
         );
-        least = least.min(seconds.unwrap_or_default());
     }
     assert_eq!(attempt_state(&attempt).await, before);
-    tokio::time::sleep(Duration::from_secs_f64(least)).await;
+    attempt.pass(Duration::from_mins(10)).await;
     let ended = attempt.end().await;
     assert_eq!(
         (ended.status, &ended.json()["state"]),

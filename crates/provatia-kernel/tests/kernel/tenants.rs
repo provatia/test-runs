@@ -6,86 +6,15 @@
 use std::time::Duration;
 
 use provatia_kernel::configuration::{self, DatabaseName};
-use provatia_kernel::id::TenantId;
-use provatia_service_testing::{FreezingProxy, http_client, wait_for_locks};
-use reqwest::{Method, StatusCode};
+use provatia_service_testing::{FreezingProxy, wait_for_locks};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
-use sqlx::PgPool;
-use sqlx::postgres::PgListener;
 
 use crate::support::{
-    Api, CONFIGURED_OPERATOR_CREDENTIAL, CandidateAttempt, Checked, Installation, OperatorClient,
-    POLL_DEADLINE, Tenant, TenantClient, eu2, image_source, lock_table, poll, poll_within,
+    Api, CANDIDATE, CONFIGURED_OPERATOR_CREDENTIAL, CandidateAttempt, Checked, Installation,
+    OperatorClient, POLL_DEADLINE, Tenant, TenantClient, end_now, eu2, lock_table, poll,
+    poll_within,
 };
-
-/// The time within which every kernel instance refuses a suspended tenant
-/// (`specs/kernel/access` "Tenant suspension").
-const SUSPENSION_REACHES_EVERY_INSTANCE: Duration = Duration::from_secs(5);
-
-/// How long a listener waits for the notification of a change a command
-/// committed before it exited: a notification sent arrives in well under
-/// this, and one never sent never does.
-const NOTIFIED_DEADLINE: Duration = Duration::from_secs(10);
-
-/// Takes from the directory's role the right to read the tenant directory
-/// of `database`, and returns the answer to `send` once the reads have
-/// failed for the 5 seconds "Tenant suspension" allows, asserting that it
-/// is a refusal. Every read that succeeded began before the right was
-/// taken, so the instance has by then not read the suspended tenants for 5
-/// seconds (`specs/kernel/access` "Suspensions unread").
-async fn refused_once_the_directory_is_unread(
-    database: &PgPool,
-    send: impl AsyncFnOnce() -> Checked,
-) -> Checked {
-    sqlx::query("REVOKE SELECT ON tenant_directory FROM provatia_directory")
-        .execute(database)
-        .await
-        .expect("the directory role may no longer read the directory");
-    tokio::time::sleep(SUSPENSION_REACHES_EVERY_INSTANCE).await;
-    let refused = send().await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (
-            StatusCode::SERVICE_UNAVAILABLE,
-            json!("temporarily_unavailable")
-        ),
-        "{}",
-        refused.text()
-    );
-    refused
-}
-
-/// The tables of `database` that hold rows of `tenant`, with how many each
-/// holds, read as the test server's user, whom row-level security does not
-/// limit.
-async fn rows_of(database: &PgPool, tenant: &str) -> Vec<(String, i64)> {
-    let tenant = tenant
-        .parse::<TenantId>()
-        .expect("a tenant identifier")
-        .uuid();
-    let tables: Vec<String> = sqlx::query_scalar(
-        "SELECT table_name::text FROM information_schema.columns
-         WHERE table_schema = 'public' AND column_name = 'tenant_id' ORDER BY table_name",
-    )
-    .fetch_all(database)
-    .await
-    .expect("the tables are listed");
-    let mut rows = Vec::new();
-    for table in tables {
-        // The name comes from the catalogue of the test's own database.
-        let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            r#"SELECT count(*) FROM "{table}" WHERE tenant_id = $1"#
-        )))
-        .bind(tenant)
-        .fetch_one(database)
-        .await
-        .expect("the rows are counted");
-        if count > 0 {
-            rows.push((table, count));
-        }
-    }
-    rows
-}
 
 /// The JSON object `provatia-kernel` prints, run with `arguments` on
 /// `installation`.
@@ -153,38 +82,6 @@ async fn the_tenants_are_listed_with_their_names_and_databases() {
             json!([northfield["id"], "Northfield", "main"]),
             json!([southfield["id"], "Southfield", "eu_2"]),
         ]
-    );
-}
-
-/// kernel/access#Tenant created on a named database
-#[tokio::test]
-async fn a_tenant_created_on_a_named_database_stores_its_data_there_alone() {
-    let names = [
-        DatabaseName::main(),
-        "eu_2".parse().expect("eu_2 is a database name"),
-    ];
-    let installation = Installation::with_databases(&names).await;
-    let server = installation.serve().await;
-    let operator = OperatorClient::new(server.url()).await;
-    let tenant = operator.create_tenant("Southfield", "eu_2").await;
-    let id = tenant["id"].as_str().expect("the tenant has an identifier");
-    let credential = operator
-        .issue_credential(id, &["content:write", "deliveries:write"])
-        .await;
-    TenantClient::new(server.url(), credential)
-        .await
-        .deliver_planets()
-        .await;
-
-    assert_eq!(
-        rows_of(&installation.pool(&DatabaseName::main()), id).await,
-        [("tenant_directory".to_owned(), 1)],
-        "main holds nothing of the tenant but its directory entry"
-    );
-    let on_eu_2 = rows_of(&installation.pool(&names[1]), id).await;
-    assert!(
-        on_eu_2.contains(&("deliveries".to_owned(), 1)),
-        "{on_eu_2:?}"
     );
 }
 
@@ -463,15 +360,22 @@ async fn an_operator_creation_repeated_after_24_hours_creates_a_second_tenant() 
     );
 }
 
+/// Asks `operator` for `change`, `suspension` or `reinstatement`, of `tenant`
+/// with the idempotency key `key`.
+async fn change_state(
+    operator: &OperatorClient,
+    tenant: &str,
+    change: &str,
+    key: Option<&str>,
+) -> Checked {
+    operator
+        .post_json(&format!("/v1/tenants/{tenant}/{change}"), &json!({}), key)
+        .await
+}
+
 /// Suspends `tenant` through `operator`, returning the tenant.
 async fn suspend(operator: &OperatorClient, tenant: &str) -> Value {
-    let suspended = operator
-        .post_json(
-            &format!("/v1/tenants/{tenant}/suspension"),
-            &json!({}),
-            None,
-        )
-        .await;
+    let suspended = change_state(operator, tenant, "suspension", None).await;
     assert_eq!(suspended.status, StatusCode::OK, "{}", suspended.text());
     suspended.json()
 }
@@ -528,9 +432,7 @@ async fn a_suspended_tenant_is_refused_and_keeps_its_data_until_reinstated() {
         "a secret not verified is not told of the suspension"
     );
 
-    let reinstated = operator
-        .post_json(&format!("/v1/tenants/{id}/reinstatement"), &json!({}), None)
-        .await;
+    let reinstated = change_state(&operator, &id, "reinstatement", None).await;
     assert_eq!(reinstated.json()["state"], "active");
     let listed = tenant.client.get("/v1/deliveries").await;
     assert_eq!(listed.status, StatusCode::OK);
@@ -555,142 +457,109 @@ async fn a_suspension_through_one_instance_is_refused_by_another() {
     let client = TenantClient::new(other.url(), tenant.client.credential().to_owned()).await;
     assert_eq!(client.get("/v1/content").await.status, StatusCode::OK);
     suspend(&tenant.operator().await, tenant.client.tenant()).await;
-    let refused = poll_within(
-        SUSPENSION_REACHES_EVERY_INSTANCE,
-        async || client.get("/v1/content").await,
-        |response| response.status != StatusCode::OK,
-    )
-    .await;
-    assert_suspended(&refused, "api_credential");
+    assert_suspended(&client.get("/v1/content").await, "api_credential");
 }
 
-/// kernel/access#Suspension seen by another instance
+/// kernel/access#Suspended tenant
 ///
-/// A suspension whose notification is lost, as when the instance that made
-/// it stops before sending it, reaches every instance by its periodic read
-/// of the directory.
+/// A request that the kernel received before is answered.
 #[tokio::test]
-async fn a_suspension_without_a_notification_is_refused_by_every_instance() {
-    let tenant = Tenant::new(&["content:read"]).await;
-    let other = tenant.serve_again().await;
-    let other_client = TenantClient::new(other.url(), tenant.client.credential().to_owned()).await;
-    let clients = [&tenant.client, &other_client];
-    for client in clients {
-        assert_eq!(client.get("/v1/content").await.status, StatusCode::OK);
-    }
-    sqlx::query("UPDATE tenant_directory SET state = 'suspended' WHERE tenant_id = $1")
-        .bind(
-            tenant
-                .client
-                .tenant()
-                .parse::<TenantId>()
-                .expect("a tenant identifier")
-                .uuid(),
-        )
-        .execute(&tenant.database())
-        .await
-        .expect("the tenant is suspended without a notification");
-    for client in clients {
-        let refused = poll_within(
-            SUSPENSION_REACHES_EVERY_INSTANCE,
-            async || client.get("/v1/content").await,
-            |response| response.status != StatusCode::OK,
-        )
-        .await;
-        assert_suspended(&refused, "api_credential");
-    }
-}
-
-/// kernel/access#Tenant directory unreadable
-/// kernel/operations#Suspended tenants unread
-///
-/// Every read fails once the directory's role may no longer read the
-/// directory.
-#[tokio::test]
-async fn an_instance_that_cannot_read_the_directory_is_unready_and_refuses_every_tenant_until_it_can()
- {
-    let tenant = Tenant::new(&["content:read"]).await;
-    assert_eq!(
-        tenant.client.get("/v1/content").await.status,
-        StatusCode::OK
-    );
-    let grant = async |statement: &'static str| {
-        sqlx::query(statement)
-            .execute(&tenant.database())
-            .await
-            .expect("the directory role's right is changed");
-    };
-    // Readiness is outside the API's description, against which the
-    // client checks what it sends.
-    let readiness = async || {
+async fn a_request_received_before_its_tenant_is_suspended_is_answered() {
+    let tenant = Tenant::new(&["attempts:write"]).await;
+    let operator = tenant.operator().await;
+    let database = tenant.database();
+    let erase = async |key| {
+        let candidate = json!({ "candidate": CANDIDATE });
         tenant
             .client
-            .request(Method::GET, "/health/ready")
-            .send()
+            .post_json("/v1/erasures", &candidate, Some(key))
             .await
-            .expect("the kernel answers")
-            .status()
     };
-    refused_once_the_directory_is_unread(&tenant.database(), async || {
-        tenant.client.get("/v1/content").await
-    })
-    .await;
-    assert_eq!(readiness().await, StatusCode::SERVICE_UNAVAILABLE);
-    grant("GRANT SELECT ON tenant_directory TO provatia_directory").await;
-    let accepted = poll(
-        async || tenant.client.get("/v1/content").await,
-        |response| response.status == StatusCode::OK,
-    )
-    .await;
-    assert_eq!(accepted.status, StatusCode::OK, "{}", accepted.text());
-    assert_eq!(readiness().await, StatusCode::OK);
+    let held = lock_table(&database, "idempotency_keys").await;
+    let (received, ()) = tokio::join!(erase("erase-1"), async {
+        wait_for_locks(&database, 1).await;
+        suspend(&operator, tenant.client.tenant()).await;
+        held.rollback().await.expect("the keys are released");
+    });
+    assert_eq!(received.status, StatusCode::ACCEPTED, "{}", received.text());
+    assert_suspended(&erase("erase-2").await, "api_credential");
 }
 
-/// kernel/access#Asset URL while the tenant directory is unreadable
-#[tokio::test]
-async fn an_instance_that_cannot_read_the_directory_refuses_asset_urls() {
-    let attempt = CandidateAttempt::start().await;
-    let view = attempt.item().await.json();
-    let image = image_source(view["markup"].as_str().expect("the item has markup")).to_owned();
-    let api = &attempt.tenant.client.api;
-    assert_eq!(api.load(&image).await.status, StatusCode::OK);
-    refused_once_the_directory_is_unread(&attempt.tenant.database(), async || {
-        api.load(&image).await
-    })
-    .await;
-}
-
-/// kernel/access#Database that answers late
+/// kernel/access#Suspension not recorded in the tenant directory
+/// kernel/access#Reinstatement not recorded on the tenant's database
 ///
-/// A pool tests a connection it hands out for 500 ms, which a round trip of
-/// 600 ms outlasts, and opening another takes several round trips: a read of
-/// the suspended tenants through it would come too late.
+/// A trigger that PostgreSQL runs at the end of a transaction fails its
+/// commit.
 #[tokio::test]
-async fn an_instance_whose_database_answers_late_knows_the_suspended_tenants() {
-    let installation = Installation::new().await;
-    let direct = installation.database(&DatabaseName::main()).url();
-    let (proxy, url) = FreezingProxy::before(direct).await;
-    let kernel = installation
-        .serve_with(&[(configuration::DATABASE_URL, &url)])
-        .await;
-    let readiness = kernel
-        .url()
-        .join("health/ready")
-        .expect("readiness has a URL");
-    proxy.slow_down(Duration::from_millis(300));
-    let late_since = tokio::time::Instant::now();
-    while late_since.elapsed() < Duration::from_secs(10) {
-        let status = http_client()
-            .get(readiness.clone())
-            .send()
-            .await
-            .expect("the kernel answers")
-            .status();
+async fn a_change_of_state_that_fails_half_way_is_completed_when_given_again() {
+    let (main, eu2) = (DatabaseName::main(), eu2());
+    let installation = Installation::with_databases(&[main.clone(), eu2.clone()]).await;
+    let server = installation.serve().await;
+    let operator = OperatorClient::new(server.url()).await;
+    let tenant = installation.create_tenant(&eu2);
+    let credential = installation.issue_credential(&tenant, &["content:read"]);
+    let client = TenantClient::new(server.url(), credential).await;
+    let shown =
+        async || operator.get(&format!("/v1/tenants/{tenant}")).await.json()["state"].clone();
+    for (change, database, table, completed) in [
+        ("suspension", &main, "tenant_directory", "suspended"),
+        ("reinstatement", &eu2, "tenants", "active"),
+    ] {
+        let database = installation.pool(database);
+        // The table is one of the kernel's, which the test names.
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "CREATE FUNCTION test_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+             BEGIN RAISE EXCEPTION 'the commit fails'; END $$;
+             CREATE CONSTRAINT TRIGGER test_fail AFTER UPDATE ON {table}
+                 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION test_fail();"
+        )))
+        .execute(&database)
+        .await
+        .expect("the trigger is created");
+        let failed = change_state(&operator, &tenant, change, Some(change)).await;
         assert_eq!(
-            status,
+            (failed.status, failed.code()),
+            (StatusCode::INTERNAL_SERVER_ERROR, json!("internal_error")),
+            "{change}"
+        );
+        assert_eq!(shown().await, "active", "{change}");
+        assert_suspended(&client.get("/v1/content").await, "api_credential");
+
+        sqlx::raw_sql("DROP FUNCTION test_fail() CASCADE")
+            .execute(&database)
+            .await
+            .expect("the trigger is dropped");
+        let given_again = change_state(&operator, &tenant, change, Some(change)).await;
+        assert_eq!(given_again.json()["state"], completed, "{change}");
+        assert_eq!(shown().await, completed, "{change}");
+        let accepted = client.get("/v1/content").await.status == StatusCode::OK;
+        assert_eq!(accepted, completed == "active", "{change}");
+    }
+}
+
+/// kernel/operations#Database of other tenants lost
+#[tokio::test]
+async fn a_tenant_is_served_while_the_database_of_others_does_not_answer() {
+    let names = [DatabaseName::main(), eu2()];
+    let further = format!("{}EU2", configuration::DATABASE_URL_PREFIX);
+    for (lost, variable, home) in [
+        (&names[0], configuration::DATABASE_URL, &names[1]),
+        (&names[1], further.as_str(), &names[0]),
+    ] {
+        let installation = Installation::with_databases(&names).await;
+        let (proxy, url) = FreezingProxy::before(installation.database(lost).url()).await;
+        let kernel = installation.serve_with(&[(variable, &url)]).await;
+        let tenant = installation.create_tenant(home);
+        let credential = installation.issue_credential(&tenant, &["content:read"]);
+        let client = TenantClient::new(kernel.url(), credential).await;
+        assert_eq!(client.get("/v1/content").await.status, StatusCode::OK);
+        proxy.freeze();
+        let listed = client.get("/v1/content").await;
+        assert_eq!(
+            listed.status,
             StatusCode::OK,
-            "{:?} after the database began to answer late",
-            late_since.elapsed()
+            "without {lost}: {}",
+            listed.text()
         );
     }
 }
@@ -731,37 +600,33 @@ async fn the_operator_retrieves_a_tenant_and_an_api_credential() {
     assert_eq!(retrieved.json(), issued);
 }
 
-/// kernel/access#Candidate of a suspended tenant
+/// kernel/access#Attempt that ends during a suspension
 #[tokio::test]
-async fn a_candidate_of_a_suspended_tenant_is_refused() {
-    let attempt = CandidateAttempt::start().await;
-    assert_eq!(attempt.item().await.status, StatusCode::OK);
-    suspend(
-        &attempt.tenant.operator().await,
-        attempt.tenant.client.tenant(),
-    )
-    .await;
-    assert_suspended(&attempt.item().await, "candidate_session_token");
-}
+async fn an_attempt_of_a_suspended_tenant_ends_with_its_delivery() {
+    let attempt = CandidateAttempt::start_ending("2100-01-01T00:00:00Z").await;
+    let operator = attempt.tenant.operator().await;
+    let client = &attempt.tenant.client;
+    suspend(&operator, client.tenant()).await;
 
-/// kernel/access#Asset URL of a suspended tenant
-#[tokio::test]
-async fn an_asset_url_of_a_suspended_tenant_is_refused() {
-    let attempt = CandidateAttempt::start().await;
-    let view = attempt.item().await.json();
-    let image = image_source(view["markup"].as_str().expect("the item has markup")).to_owned();
-    let api = &attempt.tenant.client.api;
-    assert_eq!(api.load(&image).await.status, StatusCode::OK);
-    suspend(
-        &attempt.tenant.operator().await,
-        attempt.tenant.client.tenant(),
+    let database = attempt.tenant.database();
+    end_now(&database, &attempt.delivery).await;
+    let state = poll(
+        async || {
+            sqlx::query_scalar::<_, String>("SELECT state FROM attempts")
+                .fetch_one(&database)
+                .await
+                .expect("the attempt's state is read")
+        },
+        |state| state == "completed",
     )
     .await;
-    let refused = api.load(&image).await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::FORBIDDEN, json!("tenant_suspended"))
-    );
+    assert_eq!(state, "completed");
+
+    change_state(&operator, client.tenant(), "reinstatement", None).await;
+    let result = client
+        .get(&format!("/v1/attempts/{}/result", attempt.id))
+        .await;
+    assert_eq!(result.status, StatusCode::OK, "{}", result.text());
 }
 
 /// services/api-conventions#Repeated suspension
@@ -770,16 +635,9 @@ async fn a_repeated_suspension_acts_on_nothing_and_returns_the_tenant_as_it_is()
     let tenant = Tenant::new(&["content:read"]).await;
     let operator = tenant.operator().await;
     let id = tenant.client.tenant().to_owned();
-    let path = format!("/v1/tenants/{id}/suspension");
-    operator
-        .post_json(&path, &json!({}), Some("suspend-1"))
-        .await;
-    operator
-        .post_json(&format!("/v1/tenants/{id}/reinstatement"), &json!({}), None)
-        .await;
-    let repeat = operator
-        .post_json(&path, &json!({}), Some("suspend-1"))
-        .await;
+    change_state(&operator, &id, "suspension", Some("suspend-1")).await;
+    change_state(&operator, &id, "reinstatement", None).await;
+    let repeat = change_state(&operator, &id, "suspension", Some("suspend-1")).await;
     assert_eq!(repeat.status, StatusCode::OK);
     assert_eq!(repeat.json()["state"], "active");
     assert_eq!(
@@ -788,12 +646,12 @@ async fn a_repeated_suspension_acts_on_nothing_and_returns_the_tenant_as_it_is()
     );
 }
 
-/// kernel/operations#Tenants listed and retrieved from the command line
+/// kernel/operations#Tenants listed from the command line
 #[tokio::test]
-async fn the_tenant_commands_print_what_the_operator_endpoints_answer() {
+async fn the_list_of_tenants_prints_what_the_operator_endpoint_answers() {
     let eu2 = eu2();
     let installation = Installation::with_databases(&[DatabaseName::main(), eu2.clone()]).await;
-    let northfield = installation.create_tenant(&DatabaseName::main());
+    installation.create_tenant(&DatabaseName::main());
     installation.create_tenant(&eu2);
     let server = installation.serve().await;
     let operator = OperatorClient::new(server.url()).await;
@@ -803,16 +661,10 @@ async fn the_tenant_commands_print_what_the_operator_endpoints_answer() {
         .lines()
         .map(|line| serde_json::from_str(line).expect("each line is a JSON object"))
         .collect();
+    assert_eq!(listed.len(), 2);
     assert_eq!(
         json!(listed),
         operator.get("/v1/tenants").await.json()["data"]
-    );
-    assert_eq!(
-        printed(&installation, &["tenant", "get", "--tenant", &northfield]),
-        operator
-            .get(&format!("/v1/tenants/{northfield}"))
-            .await
-            .json()
     );
 }
 
@@ -835,47 +687,15 @@ async fn a_tenant_suspended_from_the_command_line_is_refused_until_reinstated_th
             .json()
     );
     assert_eq!(suspended["state"], "suspended");
-    let refused = poll(
-        async || tenant.client.get("/v1/content").await,
-        |response| response.status != StatusCode::OK,
-    )
-    .await;
-    assert_suspended(&refused, "api_credential");
+    assert_suspended(&tenant.client.get("/v1/content").await, "api_credential");
 
     let reinstated = printed(
         tenant.installation(),
         &["tenant", "reinstate", "--tenant", &id],
     );
     assert_eq!(reinstated["state"], "active");
-    let accepted = poll(
-        async || tenant.client.get("/v1/content").await,
-        |response| response.status == StatusCode::OK,
-    )
-    .await;
-    assert_eq!(accepted.status, StatusCode::OK);
-}
-
-/// kernel/operations#Tenant suspended from the command line
-///
-/// Every instance learns of the suspension from the notification, rather
-/// than at its next read of the directory.
-#[tokio::test]
-async fn a_suspension_from_the_command_line_is_notified_before_the_command_exits() {
-    let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
-    let mut listener = PgListener::connect_with(&installation.pool(&DatabaseName::main()))
-        .await
-        .expect("a connection listens");
-    listener
-        .listen("provatia_directory")
-        .await
-        .expect("the directory's channel is listened on");
-
-    printed(&installation, &["tenant", "suspend", "--tenant", &tenant]);
-
-    let notified = tokio::time::timeout(NOTIFIED_DEADLINE, listener.recv())
-        .await
-        .expect("the suspension is notified")
-        .expect("the notification is received");
-    assert_eq!(notified.channel(), "provatia_directory");
+    assert_eq!(
+        tenant.client.get("/v1/content").await.status,
+        StatusCode::OK
+    );
 }

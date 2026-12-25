@@ -191,19 +191,39 @@ test("a role and a name content gives the interaction override those the compone
 test("once max-choices are selected, the others stay focusable, are marked aria-disabled, and refuse activation", async () => {
   const item = placeItem(
     itemMarkup(
-      '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-choice-interaction>',
+      `<qti-choice-interaction response-identifier="RESPONSE" max-choices="2">${choicesOf(["H", "He", "C"])}</qti-choice-interaction>`,
       MULTIPLE,
     ),
   );
   const responses: Record<string, QtiValue> = {
-    RESPONSE: { list: { identifier: ["A"] } },
+    RESPONSE: { list: { identifier: ["H", "He"] } },
   };
   item.responses = responses;
-  const [, other] = await controls(item);
+  const [, , other] = await controls(item);
   expect(other?.disabled).toBe(false);
   expect(other?.getAttribute("aria-disabled")).toBe("true");
   other?.click();
   expect(other?.checked).toBe(false);
+});
+
+/**
+ * player/rendering#One choice replaced
+ * INT-130
+ */
+test("one choice of a response that may hold several is a radio button, which the next choice replaces", async () => {
+  const { component, reported } = await placeInteraction(
+    itemMarkup(
+      `<qti-choice-interaction response-identifier="RESPONSE">${choicesOf(["H", "He"])}</qti-choice-interaction>`,
+      MULTIPLE,
+    ),
+    "provatia-choice-interaction",
+  );
+  expect(inputOf(component, "H").type).toBe("radio");
+  await userEvent.click(inputOf(component, "H"));
+  await userEvent.click(inputOf(component, "He"));
+  expect(reported.get("RESPONSE")).toEqual({ list: { identifier: ["He"] } });
+  await component.updateComplete;
+  expect(inputOf(component, "H").checked).toBe(false);
 });
 
 /**
@@ -449,6 +469,23 @@ test("masked choices keep their radio buttons in one group, each named by its pl
   ]);
   await userEvent.click(inputOf(component, "Venus"));
   expect(reported.get("RESPONSE")).toEqual({ base: { identifier: "Venus" } });
+});
+
+/** player/accessibility#Masked choice revealed by a double click */
+test("a double click on the control that reveals a masked choice does not select it", async () => {
+  const { component, reported } = await placeInteraction(
+    itemMarkup(
+      `<qti-choice-interaction response-identifier="RESPONSE">${choicesOf(["Mars", "Venus"])}</qti-choice-interaction>`,
+      RESPONSE_DECLARATION,
+    ),
+    "provatia-choice-interaction",
+    { supports: turnedOn(["answer-masking"]) },
+  );
+  await userEvent.dblClick(
+    partOf(component, '[data-reveal="Venus"]', "control revealing Venus"),
+  );
+  expect(inputOf(component, "Venus").checked).toBe(false);
+  expect(reported).toEqual(new Map());
 });
 
 /** player/accessibility#Masked choice revealed by a key pressed twice */

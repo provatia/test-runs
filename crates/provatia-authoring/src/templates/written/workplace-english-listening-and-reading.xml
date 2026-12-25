@@ -214,26 +214,18 @@
   <qti-test-part identifier="listening" title="Listening" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2700"/>
-    <qti-assessment-section identifier="PHOTOGRAPHS" title="Photographs" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="QUESTION_RESPONSE" title="Question-Response" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="CONVERSATIONS" title="Conversations" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="TALKS" title="Talks" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="PHOTOGRAPHS" title="Photographs" visible="true"/>
+    <qti-assessment-section identifier="QUESTION_RESPONSE" title="Question-Response" visible="true"/>
+    <qti-assessment-section identifier="CONVERSATIONS" title="Conversations" visible="true"/>
+    <qti-assessment-section identifier="TALKS" title="Talks" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="reading" title="Reading" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="4500"/>
-    <qti-assessment-section identifier="INCOMPLETE_SENTENCES" title="Incomplete Sentences" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="TEXT_COMPLETION" title="Text Completion" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="SINGLE_PASSAGES" title="Single Passages" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="MULTIPLE_PASSAGES" title="Multiple Passages" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="INCOMPLETE_SENTENCES" title="Incomplete Sentences" visible="true"/>
+    <qti-assessment-section identifier="TEXT_COMPLETION" title="Text Completion" visible="true"/>
+    <qti-assessment-section identifier="SINGLE_PASSAGES" title="Single Passages" visible="true"/>
+    <qti-assessment-section identifier="MULTIPLE_PASSAGES" title="Multiple Passages" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="LISTENING">

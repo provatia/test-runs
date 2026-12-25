@@ -10,8 +10,13 @@ import type * as PlayerComponents from "@provatia/player-components";
 import { expect, test, vi } from "vitest";
 import { commands } from "vitest/browser";
 
-import { AttemptCompletedEvent, PlayerFailedEvent } from "../../src/index.ts";
-import { candidateClient, moveTo, placePlayer } from "./placed-player.ts";
+import { AttemptCompletedEvent } from "../../src/index.ts";
+import {
+  candidateClient,
+  failuresOf,
+  moveTo,
+  placePlayer,
+} from "./placed-player.ts";
 
 vi.mock(import("@provatia/player-components"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -25,10 +30,7 @@ test("a client's end of an attempt whose comment has not loaded reaches the cand
     await commands.startAttemptWithBreaks();
   await moveTo(candidateSessionToken, "SPOKEN");
   const element = placePlayer(candidateSessionToken);
-  const failures: Error[] = [];
-  element.addEventListener(PlayerFailedEvent.type, ({ error }) => {
-    failures.push(error);
-  });
+  const failures = failuresOf(element);
   let end: AttemptCompletedEvent | undefined;
   element.addEventListener(AttemptCompletedEvent.type, (event) => {
     end = event;

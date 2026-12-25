@@ -15,6 +15,8 @@ export const ENGLISH_RECORDING = {
   recording: (seconds: number) =>
     `Recording. Speak now, for up to ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}.`,
   recorded: "Your answer is recorded.",
+  empty:
+    "Nothing was recorded. Check your microphone, then press Ask again to record once more.",
   unrecorded: "No answer was recorded.",
   lost: "Your earlier recording was not saved, so you record again.",
   preparationLeft: "Preparation left",

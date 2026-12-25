@@ -1,5 +1,4 @@
 import { ICON } from "@provatia/tokens/parts/icon";
-import { BUTTON } from "@provatia/tokens/parts/button";
 import { PICK } from "@provatia/tokens/parts/pick";
 import { css, html, nothing, type PropertyValues } from "lit";
 import { ref } from "lit/directives/ref.js";
@@ -13,12 +12,6 @@ import {
 import { Pairing, PAIRING_STYLES } from "./pairing.js";
 import { slotted, slottedContent } from "./slotted.js";
 
-/** A choice of the associate interaction, as the component shows it. */
-interface AssociateChoice extends Associable {
-  /** The choice's QTI element, whose content its rows render. */
-  readonly element: Element;
-}
-
 /**
  * The associate interaction: the candidate pairs its choices as a
  * {@link Pairing} pairs them. A choice that can take part in no further
@@ -30,7 +23,6 @@ interface AssociateChoice extends Associable {
 class ProvatiaAssociateInteraction extends InteractionElement {
   static override styles = [
     INTERACTION_STYLES,
-    BUTTON,
     PICK,
     ICON,
     PAIRING_STYLES,
@@ -46,33 +38,26 @@ class ProvatiaAssociateInteraction extends InteractionElement {
     `,
   ];
 
-  /** The choices, by identifier, in the order of the content. */
-  #choices: ReadonlyMap<string, AssociateChoice> = new Map();
-  readonly #pairing: Pairing<AssociateChoice> = new Pairing<AssociateChoice>(
-    this,
-  );
+  #pairing: Pairing = new Pairing(this, []);
 
-  /**
-   * Renders the prompt and the content of the choices as children of the
-   * component, which its slots show, and the content of each pair made.
-   */
+  protected override renderContent(): void {
+    const choices = [...this.interaction.children]
+      .filter((child) => child.localName === "qti-simple-associable-choice")
+      .map((choice) => associable(choice));
+    this.#pairing = new Pairing(this, choices);
+    this.replaceChildren(
+      ...this.promptContent(),
+      ...choices.map((choice, index) =>
+        this.#content(choice, `choice-${String(index)}`, true),
+      ),
+    );
+    this.groupHost("group");
+  }
+
+  /** Renders the content of the choices of each pair made. */
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      const choices = [...this.interaction.children]
-        .filter((child) => child.localName === "qti-simple-associable-choice")
-        .map((choice) => ({ ...associable(choice), element: choice }));
-      this.#choices = new Map(
-        choices.map((choice) => [choice.identifier, choice]),
-      );
-      this.replaceChildren(
-        ...this.promptContent(),
-        ...choices.map((choice, index) =>
-          this.#content(choice, `choice-${String(index)}`, true),
-        ),
-      );
-      this.groupHost("group");
-    }
-    if (changed.has("interaction") || changed.has("response")) {
+    super.willUpdate(changed);
+    if (!this.hasUpdated || changed.has("response")) {
       for (const shown of this.querySelectorAll('[slot^="pair-"]')) {
         shown.remove();
       }
@@ -80,7 +65,7 @@ class ProvatiaAssociateInteraction extends InteractionElement {
         ...this.#pairing.associations.pairs.flatMap((pair, index) =>
           pair.map((identifier, side) =>
             this.#content(
-              this.#choices.get(identifier),
+              this.#pairing.choices.get(identifier),
               `pair-${String(index)}-${String(side)}`,
               false,
             ),
@@ -96,7 +81,7 @@ class ProvatiaAssociateInteraction extends InteractionElement {
    * `isFirst`, in the list of choices and not in a pair.
    */
   #content(
-    choice: AssociateChoice | undefined,
+    choice: Associable | undefined,
     name: string,
     isFirst: boolean,
   ): HTMLElement {
@@ -111,33 +96,18 @@ class ProvatiaAssociateInteraction extends InteractionElement {
         );
   }
 
-  /**
-   * Undoes the pair at `index` and focuses the control that takes the
-   * place of its own: the next pair's, else the previous pair's, else the
-   * first choice.
-   */
-  #remove(index: number): void {
-    if (this.#pairing.remove(index)) {
-      this.focusAfterUpdate(
-        `#remove-${String(index)}`,
-        `#remove-${String(index - 1)}`,
-        ".choices button",
-      );
-    }
-  }
-
   protected override render() {
     const associations = this.#pairing.associations;
     return html` ${this.promptTemplate()}
       <div class="choices">
-        ${[...this.#choices.values()].map(
+        ${[...this.#pairing.choices.values()].map(
           (choice, index) =>
             html`<button
               class="provatia-pick"
               data-choice-identifier=${choice.identifier}
               aria-pressed=${String(this.#pairing.picked === choice)}
               aria-disabled=${
-                this.readOnly || !associations.mayTakePart(choice)
+                this.readOnly || associations.refusalOf(choice) !== undefined
                   ? "true"
                   : nothing
               }
@@ -155,7 +125,6 @@ class ProvatiaAssociateInteraction extends InteractionElement {
       ${this.#pairing.pairsTemplate(
         (_, index, place) =>
           html`<slot name=${`pair-${String(index)}-${String(place)}`}></slot>`,
-        (index) => this.#remove(index),
       )}
       ${this.messagesTemplate()}`;
   }

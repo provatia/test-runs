@@ -30,6 +30,8 @@ pub(crate) use pattern::{Pattern, Patterns};
 pub(crate) use scope::{ItemScope, Scope};
 pub(crate) use work::Work;
 
+use std::collections::BTreeSet;
+
 use area::Area;
 use arithmetic::{Aggregate, Arithmetic, Conversion, Divisors};
 use container::ContainerOperation;
@@ -140,6 +142,13 @@ impl Expression {
             self,
             Expression::RandomInteger(_) | Expression::RandomFloat(_) | Expression::Random(_)
         ) || self.operands().iter().any(Self::draws)
+    }
+
+    /// Whether it reads the value of one of `variables`; one that only an
+    /// attribute names is left out.
+    pub(crate) fn reads(&self, variables: &BTreeSet<&Identifier>) -> bool {
+        matches!(self, Expression::Variable(identifier) if variables.contains(identifier))
+            || self.operands().iter().any(|it| it.reads(variables))
     }
 
     /// The expressions whose values it is computed from.

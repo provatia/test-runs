@@ -1,8 +1,7 @@
 //! The regular expressions of XML Schema Part 2: Datatypes (Second
 //! Edition), Appendix F (<https://www.w3.org/TR/xmlschema-2/#regexs>), in
 //! which a schema's pattern facets, `qti-pattern-match`, and the
-//! `pattern-mask` attribute are written, read into a tree that a matcher is
-//! built from.
+//! `pattern-mask` attribute are written.
 //!
 //! The grammar is read here, so that a construct of another dialect, such
 //! as a lazy quantifier or `\b`, is rejected rather than given that
@@ -10,66 +9,93 @@
 //! \[10\] makes them, rather than anchors. `\p{..}` takes its general
 //! categories from `regex_syntax`'s tables, of a later Unicode version than
 //! the 3.1 that Appendix F cites, which Appendix F encourages implementors to
-//! support (interpretation INT-050). `regex_syntax` has no block property,
-//! so a block escape takes the ranges of Appendix F's own table, and `\i`
-//! and `\c` take those of the XML 1.0 character classes Appendix F names.
+//! support, and `\i` and `\c` take the characters of names from the fifth
+//! edition of XML 1.0, as identifiers do (interpretation INT-050).
+//! `regex_syntax` has no block property, so a block escape takes the ranges
+//! of Appendix F's own table.
+//!
+//! What is read is matched by `regex_automata`, whose engines "guarantee
+//! worst case `O(m * n)` time complexity for all searches", `m` the size of
+//! the regular expression and `n` the length of the text (its crate
+//! documentation), so a match never backtracks.
 
 mod block;
 mod class;
-mod name;
 mod parse;
 
 use std::str::FromStr;
-use std::sync::Arc;
 
-use regex_syntax::hir::{ClassUnicode, ClassUnicodeRange};
+use regex_automata::meta::Regex;
+use regex_syntax::hir::{Hir, Look};
 use thiserror::Error;
-
-use crate::xml;
 
 use parse::{MAX_CHARACTERS, MAX_NESTING};
 
-/// A regular expression of Appendix F, as a tree: the language it denotes
-/// is the set of whole strings it matches, since Appendix F anchors every
-/// regular expression at both ends.
+/// A regular expression of Appendix F, which matches whole strings:
+/// Appendix F anchors every one at both ends.
 ///
 /// ```
 /// use provatia_qti::RegularExpression;
 ///
-/// let expression: RegularExpression = "[0-9]{4}".parse()?;
-/// let RegularExpression::Repeat { expression: digit, min: 4, max: Some(4) } = expression else {
-///     panic!("a counted repetition");
-/// };
-/// let RegularExpression::Class(digits) = *digit else {
-///     panic!("a character class");
-/// };
-/// assert_eq!(digits.ranges().collect::<Vec<_>>(), [('0', '9')]);
+/// let year: RegularExpression = "[0-9]{4}".parse()?;
+/// assert_eq!((year.positions(), year.maximum_length()), (4, Some(4)));
+/// let year = year.automaton(1 << 20).expect("the automaton takes less than 1 MiB");
+/// assert!(year.matches("1969"));
+/// assert!(!year.matches("19690"));
 ///
 /// let error = "a**".parse::<RegularExpression>().expect_err("* quantifies nothing");
 /// assert_eq!(error.to_string(), "the pattern breaks the syntax of XML Schema regular expressions at character offset 2");
 /// # Ok::<(), provatia_qti::RegularExpressionError>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RegularExpression {
-    /// One character of the class: a normal character, a character class
-    /// escape or expression, or the wildcard `.`.
-    Class(CharacterClass),
-    /// The pieces of a branch, matched one after another; none, the empty
-    /// string. A branch of one piece is that piece.
-    Sequence(Vec<RegularExpression>),
-    /// The branches of a regular expression, at least two, any one of which
-    /// matches.
-    Choice(Vec<RegularExpression>),
-    /// An atom with a quantifier.
-    Repeat {
-        /// The atom: a class, or the expression of a group.
-        expression: Box<RegularExpression>,
-        /// The least number of times it is matched.
-        min: u32,
-        /// The greatest, never less than `min`, or `None` when the
-        /// repetition has no end.
-        max: Option<u32>,
-    },
+#[derive(Debug, Clone)]
+pub struct RegularExpression {
+    hir: Hir,
+    positions: usize,
+}
+
+impl RegularExpression {
+    /// Its positions: the occurrences of characters and classes once each
+    /// repetition is unrolled as Appendix F defines it, `S{n,m}` to `m`
+    /// occurrences of `S` and `S{n,}`, which is `S{n}S*`, to `n + 1`. The
+    /// work of a match grows with them.
+    #[must_use]
+    pub fn positions(&self) -> usize {
+        self.positions
+    }
+
+    /// The bytes of the longest string it matches, or `None` when it
+    /// matches strings of any length.
+    #[must_use]
+    pub fn maximum_length(&self) -> Option<usize> {
+        self.hir.properties().maximum_len()
+    }
+
+    /// What matches it, or `None` when that takes more than `limit` bytes.
+    #[must_use]
+    pub fn automaton(&self, limit: usize) -> Option<Automaton> {
+        let anchored = Hir::concat(vec![
+            Hir::look(Look::Start),
+            self.hir.clone(),
+            Hir::look(Look::End),
+        ]);
+        // Only the PikeVM runs, whatever engines the features of another
+        // crate of a build enable, so that a limit means the same in every
+        // build.
+        let config = Regex::config()
+            .nfa_size_limit(Some(limit))
+            .hybrid(false)
+            .dfa(false)
+            .onepass(false)
+            .backtrack(false);
+        Regex::builder()
+            .configure(config)
+            .build_from_hir(&anchored)
+            // One expression without capturing groups or word boundaries
+            // meets only the size limit of the NFA compiler's failures.
+            .ok()
+            .map(Automaton)
+            .filter(|automaton| automaton.memory_usage() <= limit)
+    }
 }
 
 impl FromStr for RegularExpression {
@@ -82,61 +108,22 @@ impl FromStr for RegularExpression {
     }
 }
 
-/// A set of characters, which a character class identifies.
-///
-/// Appendix F identifies XML characters only: a negative character group
-/// "contains all XML characters that are not" in its group. A set here
-/// spans every Unicode scalar value instead, so that a complement holds the
-/// other characters too; the two agree on a string of XML characters, which
-/// a document's attribute values are, and [`CharacterClass::within_xml`]
-/// gives a set as Appendix F identifies it, for a string that may hold
-/// other characters.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CharacterClass(Arc<ClassUnicode>);
+/// What matches a [`RegularExpression`], in time that grows with its
+/// positions times the length of the text.
+#[derive(Debug, Clone)]
+pub struct Automaton(Regex);
 
-impl CharacterClass {
-    /// The set's characters, as ranges from the first to the last
-    /// character, inclusive, in ascending order, none overlapping or
-    /// adjacent to another.
-    pub fn ranges(&self) -> impl Iterator<Item = (char, char)> + '_ {
-        self.0.iter().map(|range| (range.start(), range.end()))
-    }
-
-    /// The XML characters of the set: production \[2\] `Char` of XML 1.0
-    /// (Second Edition), which Appendix F cites.
+impl Automaton {
+    /// Whether the whole of `text` matches.
     #[must_use]
-    pub fn within_xml(&self) -> CharacterClass {
-        let mut set = self.clone();
-        Arc::make_mut(&mut set.0).intersect(&CharacterClass::of(&xml::CHARACTERS).0);
-        set
+    pub fn matches(&self, text: &str) -> bool {
+        self.0.is_match(text)
     }
 
-    /// The characters of `ranges`, each from its first to its last
-    /// character.
-    fn of(ranges: &[(char, char)]) -> CharacterClass {
-        CharacterClass(Arc::new(ClassUnicode::new(
-            ranges
-                .iter()
-                .map(|&(first, last)| ClassUnicodeRange::new(first, last)),
-        )))
-    }
-
-    /// The characters of `self` and of `other`.
-    fn union(mut self, other: &CharacterClass) -> CharacterClass {
-        Arc::make_mut(&mut self.0).union(&other.0);
-        self
-    }
-
-    /// The characters of `self` that are not in `other`.
-    fn difference(mut self, other: &CharacterClass) -> CharacterClass {
-        Arc::make_mut(&mut self.0).difference(&other.0);
-        self
-    }
-
-    /// The characters not in `self`.
-    fn complement(mut self) -> CharacterClass {
-        Arc::make_mut(&mut self.0).negate();
-        self
+    /// The heap memory it takes, in bytes.
+    #[must_use]
+    pub fn memory_usage(&self) -> usize {
+        self.0.memory_usage()
     }
 }
 
@@ -164,8 +151,7 @@ pub enum RegularExpressionError {
         MAX_NESTING
     )]
     Nesting,
-    /// A quantifier's count exceeds `u32::MAX`, the greatest a
-    /// [`RegularExpression::Repeat`] holds.
+    /// A quantifier's count exceeds `u32::MAX`.
     #[error("a quantifier of the pattern counts beyond {}", u32::MAX)]
     Count,
 }
@@ -185,84 +171,97 @@ mod tests {
         }
     }
 
-    /// The class of the pattern `source`, one character class.
-    fn class(source: &str) -> CharacterClass {
-        match read(source) {
-            RegularExpression::Class(class) => class,
-            other => panic!("{source} is one character class, not {other:?}"),
+    /// Asserts that each pattern matches the first strings of its case and
+    /// none of the second.
+    fn assert_matches(cases: &[(&str, &[&str], &[&str])]) {
+        for (source, matching, others) in cases {
+            let automaton = read(source).automaton(1 << 20).expect("it is small");
+            for text in *matching {
+                assert!(automaton.matches(text), "{source} on {text:?}");
+            }
+            for text in *others {
+                assert!(!automaton.matches(text), "{source} on {text:?}");
+            }
         }
     }
 
-    /// Asserts that the class of each pattern holds the characters of the
+    /// Asserts that each pattern, a class, matches each character of the
     /// first string of its case and none of the second.
     fn assert_classes(cases: &[(&str, &str, &str)]) {
-        for (source, members, others) in cases {
-            let class = class(source).within_xml();
-            let holds = |character: char| {
-                class
-                    .ranges()
-                    .any(|(first, last)| (first..=last).contains(&character))
-            };
-            for character in members.chars() {
-                assert!(holds(character), "{source} holds {character:?}");
-            }
-            for character in others.chars() {
-                assert!(!holds(character), "{source} does not hold {character:?}");
-            }
+        fn characters(text: &str) -> Vec<&str> {
+            text.split("")
+                .filter(|character| !character.is_empty())
+                .collect()
         }
-    }
-
-    fn character(character: char) -> RegularExpression {
-        RegularExpression::Class(CharacterClass::of(&[(character, character)]))
-    }
-
-    fn repeat(expression: RegularExpression, min: u32, max: Option<u32>) -> RegularExpression {
-        RegularExpression::Repeat {
-            expression: Box::new(expression),
-            min,
-            max,
+        for (source, members, others) in cases {
+            assert_matches(&[(source, &characters(members), &characters(others))]);
         }
     }
 
     #[test]
-    fn branches_pieces_and_groups_form_the_tree() {
-        use RegularExpression::{Choice, Sequence};
-        let cases = [
-            ("", Sequence(vec![])),
-            ("a", character('a')),
-            ("ab", Sequence(vec![character('a'), character('b')])),
-            ("a|", Choice(vec![character('a'), Sequence(vec![])])),
+    fn branches_pieces_and_groups_match_whole_strings() {
+        assert_matches(&[
+            // Branches, an empty branch, and the empty regular expression.
+            ("Mars|Venus", &["Mars", "Venus"], &["MarsVenus", "Mar", ""]),
+            ("Mars|", &["Mars", ""], &["M"]),
+            ("", &[""], &["a"]),
+            // Quantifiers.
+            ("ab?c", &["ac", "abc"], &["abbc"]),
+            ("ab*c", &["ac", "abc", "abbbc"], &["adc"]),
+            ("ab+c", &["abc", "abbc"], &["ac"]),
+            ("a{2}", &["aa"], &["a", "aaa"]),
+            ("a{2,}", &["aa", "aaaaa"], &["a"]),
+            ("a{1,3}", &["a", "aaa"], &["", "aaaa"]),
+            ("a{0,0}", &[""], &["a"]),
+            ("a{0}b", &["b"], &["ab"]),
+            // Groups.
+            ("(ab)+", &["ab", "abab"], &["", "aba"]),
+            ("(a|bc)d", &["ad", "bcd"], &["abcd", "d"]),
+            ("()", &[""], &["a"]),
+            ("(){3}", &[""], &["a"]),
+            // Anchoring at both ends, with the examples of Appendix F. A
+            // line end is no end, though the `^` and `$` of other dialects
+            // match beside one.
+            ("A.*Z", &["AZ", "A to Z"], &["xAZ", "AZx", "A\nZ"]),
+            (".*AAA.*", &["AAA", "xxAAAyy"], &["AAxA"]),
             (
-                "a|bc",
-                Choice(vec![
-                    character('a'),
-                    Sequence(vec![character('b'), character('c')]),
-                ]),
+                "Mars",
+                &["Mars"],
+                &["Mars\n", "Mars\r", "\nMars", "Mars\nMars"],
             ),
-            ("(a)", character('a')),
-            ("()", Sequence(vec![])),
-            ("a?", repeat(character('a'), 0, Some(1))),
-            ("a*", repeat(character('a'), 0, None)),
-            ("a+", repeat(character('a'), 1, None)),
-            ("a{2}", repeat(character('a'), 2, Some(2))),
-            ("a{2,}", repeat(character('a'), 2, None)),
-            ("a{0,3}", repeat(character('a'), 0, Some(3))),
             (
-                "(ab){4294967295}",
-                repeat(
-                    Sequence(vec![character('a'), character('b')]),
-                    u32::MAX,
-                    Some(u32::MAX),
-                ),
+                "Mars|Venus\\n",
+                &["Venus\n"],
+                &["Mars\nVenus", "Venus", "Venus\n\n"],
             ),
             // `^`, `$`, and `-` are normal characters.
-            ("^", character('^')),
-            ("$", character('$')),
-            ("-", character('-')),
-        ];
-        for (source, expected) in cases {
-            assert_eq!(read(source), expected, "{source}");
+            ("^a$|-", &["^a$", "-"], &["a"]),
+        ]);
+    }
+
+    #[test]
+    fn positions_count_each_repetition_unrolled() {
+        for (source, positions) in [
+            ("", 0),
+            ("a[bc]|.", 3),
+            ("a{1000}", 1_000),
+            ("(ab){0,500}", 1_000),
+            ("(a{10}){100}", 1_000),
+            // `S{n,}` is `S{n}S*`.
+            ("(ab){499,}", 1_000),
+            ("a*b?", 2),
+            ("(a|){0}", 0),
+            ("((a{4294967295}){4294967295}){2}", usize::MAX),
+        ] {
+            assert_eq!(read(source).positions(), positions, "{source}");
         }
+    }
+
+    #[test]
+    fn an_automaton_takes_no_more_than_its_limit() {
+        let letters = read(r"\p{L}{1,20}");
+        let automaton = letters.automaton(1 << 20).expect("it takes some 310 kB");
+        assert!(letters.automaton(automaton.memory_usage() - 1).is_none());
     }
 
     #[test]
@@ -282,10 +281,11 @@ mod tests {
             // Multi-character escapes.
             (r"\s", " \t\n\r", "\u{A0}a"),
             (r"\S", "a\u{A0}", " \n"),
-            (r"\i", "a_:\u{3007}", "1-.\u{1C5}\u{B7}"),
-            (r"\I", "1-", "a_"),
-            (r"\c", "a1-._:\u{300}\u{B7}", " !\u{1C5}"),
-            (r"\C", " !", "a1"),
+            (r"\i", "a_:\u{3007}ꦗ", "1-.\u{B7}×"),
+            (r"\I", "1-×", "a_ꦗ"),
+            // A word in the Javanese script, which Unicode 5.2 added.
+            (r"\c", "a1-._:\u{300}\u{B7}ꦗꦮ", " !×"),
+            (r"\C", " !×", "a1ꦗ"),
             (r"\d", "1\u{660}", "a\u{B2}"),
             (r"\D", "a\u{B2}", "1\u{660}"),
             (r"\w", "a1é$+", " -!_\u{2028}"),
@@ -314,7 +314,7 @@ mod tests {
     fn character_class_expressions_hold_the_characters_of_their_groups() {
         assert_classes(&[
             ("[abc]", "ac", "d"),
-            ("[a-c]", "abc", "d"),
+            ("[a-cx-x]", "abcx", "dy"),
             ("[^a-c]", "d\n", "ac"),
             ("[-a]", "-a", "b"),
             ("[a-]", "-a", "b"),
@@ -326,7 +326,7 @@ mod tests {
             (r"[\p{Lu}\p{Nd}]", "A1", "a"),
             (r"[\--/]", "-./", ",0"),
             // A character range holds XML characters only.
-            (r"[\n-\r]", "\n\r", "\u{B}\u{C}"),
+            (r"[\n-\r]", "\n\r", "\u{B}\u{C} "),
             // Character class subtraction.
             ("[a-z-[aeiou]]", "bz", "aeA"),
             ("[a-z-[b-y-[c]]]", "acz", "bdy"),
@@ -340,26 +340,10 @@ mod tests {
             ("[--[a]]", "-", "a"),
             // A negative group holds XML characters only.
             ("[^a]", "b", "\u{1}"),
+            // The two characters beside the surrogates, whose sets
+            // `regex_syntax` negates as if they lay between.
+            (r"[^\i\C]", "-1", "\u{D7FF}\u{E000}"),
         ]);
-    }
-
-    #[test]
-    fn a_class_spans_scalar_values_until_taken_within_xml() {
-        let other = class("[^a]");
-        assert_eq!(other.ranges().next(), Some(('\0', '`')));
-        assert_eq!(other.ranges().last(), Some(('b', char::MAX)));
-        let within: Vec<_> = other.within_xml().ranges().collect();
-        assert_eq!(
-            within,
-            [
-                ('\t', '\n'),
-                ('\r', '\r'),
-                (' ', '`'),
-                ('b', '\u{D7FF}'),
-                ('\u{E000}', '\u{FFFD}'),
-                ('\u{10000}', char::MAX),
-            ]
-        );
     }
 
     #[test]
@@ -404,16 +388,16 @@ mod tests {
             (r"[a-\d]", 3),
             ("[--a]", 2),
             ("[a--]", 3),
-            ("[a--b]", 3),
+            ("[!--b]", 3),
             ("[a-[b]c]", 6),
+            ("[-[a]]", 2),
             // Category and block names.
             (r"\p{Xx}", 3),
             (r"\p{Cs}", 3),
             (r"\p{IsKlingon}", 3),
             (r"\p{Lu", 5),
-            // Characters that are not XML characters.
+            // A character that is not an XML character.
             ("a\u{1}", 1),
-            ("[\u{1}]", 1),
         ];
         for (source, position) in cases {
             assert_eq!(
@@ -437,6 +421,12 @@ mod tests {
         read(&subtractions(MAX_NESTING));
         assert_eq!(
             failure(&subtractions(MAX_NESTING + 1)),
+            RegularExpressionError::Nesting
+        );
+        // What has closed nests no more, and what holds it still does.
+        read(&"(a)[a-[b]]".repeat(MAX_NESTING + 1));
+        assert_eq!(
+            failure(&format!("((a){})", groups(MAX_NESTING))),
             RegularExpressionError::Nesting
         );
         read(&"é".repeat(MAX_CHARACTERS));

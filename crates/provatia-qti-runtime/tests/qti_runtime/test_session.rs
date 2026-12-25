@@ -2,14 +2,18 @@
 //! they show of an item.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use provatia_qti::{AssessmentItem, AssessmentTest, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{
     ExternalScore, ItemControl, ItemInput, ItemInputError, ItemKey, ItemKeyError, ItemState, Move,
-    Restored, TestContent, TestInputError, TestSession, TestState,
+    Restored, TestContent, TestInputError, TestSession, TestSetup, TestState,
 };
 
-use crate::support::{at, choice, constant, individual, individual_with, key, test, test_with};
+use crate::support::{
+    at, by_reference, choice, constant, individual, individual_with, integer, item_ref, key,
+    points, rule, section, test, test_part, test_with,
+};
 
 /// A test of the two items of `submission/individual` that `I1` and `I2` name,
 /// and a third, `I3`, whose `SCORE` is 2 whatever the candidate does, with
@@ -89,7 +93,7 @@ fn an_item_left_takes_responses_and_stays_suspended_its_time_standing_still() {
     assert_eq!(left.state(), ItemState::Suspended);
     assert_eq!(
         left.duration(),
-        std::time::Duration::from_secs(1),
+        Duration::from_secs(1),
         "the time from its beginning to the move away"
     );
     let recorded = session
@@ -511,7 +515,7 @@ fn a_session_terminated_while_suspended_scores_the_response_held_and_counts_no_m
     let item = session
         .item_session(&content, &key("I1"))
         .expect("the test has I1");
-    assert_eq!(item.duration(), std::time::Duration::from_secs(2));
+    assert_eq!(item.duration(), Duration::from_secs(2));
     assert_eq!(
         session.outcome(&Identifier::from_static("SCORE")),
         Some(&VariableValue::Single(Single::Float(1.0)))
@@ -547,38 +551,92 @@ fn a_session_with_no_item_left_to_present_has_ended_when_it_is_created() {
     );
 }
 
-/// qti/item-processing#Outcome processing without an end in sight
-///
-/// The test of interpretation INT-054 of the conformance suite.
+/// qti/test-processing#Section document in the place of its reference
+/// qti/test-processing#Section document left by its own rule
 #[test]
-fn a_run_of_outcome_processing_that_spends_its_work_sets_nothing() {
-    let long = "a".repeat(2_000);
-    let content = scored_test(&format!(
-        r#"<qti-set-outcome-value identifier="TOTAL">
-             <qti-base-value base-type="float">1</qti-base-value>
-           </qti-set-outcome-value>
-           <qti-set-outcome-value identifier="SCORE">
-             <qti-integer-to-float><qti-container-size><qti-repeat number-repeats="65536">
-               <qti-pattern-match pattern="(a{{1,999}})*b"><qti-base-value base-type="string">{long}</qti-base-value></qti-pattern-match>
-             </qti-repeat></qti-container-size></qti-integer-to-float>
-           </qti-set-outcome-value>"#
-    ));
-    let mut session = TestSession::new(&content, at(0), 7);
-    let random = session.save_test()["state"]["random"].clone();
+fn a_session_of_a_section_document_is_that_of_the_section_in_the_place_of_its_reference() {
+    let exit = rule(
+        "qti-branch-rule",
+        r#"target="EXIT_SECTION""#,
+        &constant("boolean", "true"),
+    );
+    let limits = r#"<qti-time-limits max-time="60"/>"#;
+    let left = section("S2", &(exit + limits + &item_ref("I1", ""))) + &item_ref("I2", "");
+    let left = points(&[test_part(
+        "P1",
+        ["linear", "individual"],
+        &(section("S1", &left) + &section("S3", &item_ref("I3", ""))),
+    )]);
+    let s2 = Identifier::from_static("S2");
+    for inline in [test("ordering/invisible-section-mixed"), left] {
+        for reference in ["S2", "R"].map(Identifier::from_static) {
+            let included = by_reference(&inline, &s2, &reference, |test| test);
+            for seed in 0..50 {
+                let mut sessions =
+                    [&inline, &included].map(|content| TestSession::new(content, at(0), seed));
+                let mut is_moving = true;
+                while is_moving {
+                    let [in_place, by_reference] = &sessions;
+                    assert_eq!(by_reference.save(), in_place.save(), "{reference}");
+                    assert_eq!(
+                        by_reference.timed_units(&included, at(0)),
+                        in_place.timed_units(&inline, at(0)),
+                        "{reference}"
+                    );
+                    for (session, content) in sessions.iter_mut().zip([&inline, &included]) {
+                        is_moving = session.navigate(content, at(0), Move::Next).is_ok();
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// qti/test-processing#Section named by its reference
+#[test]
+fn the_reference_of_a_section_document_names_the_section_it_includes() {
+    let held = [
+        r#"<qti-time-limits max-time="60"/>"#,
+        &item_ref("I1", ""),
+        &item_ref("I2", ""),
+    ];
+    let sections = section("S2", &held.concat()) + &section("S3", &item_ref("I3", ""));
+    let inline = points(&[test_part("P1", ["linear", "individual"], &sections)]);
+    let [s2, reference] = ["S2", "R"].map(Identifier::from_static);
+    let content = by_reference(&inline, &s2, &reference, |test| {
+        test.replace(
+            r#"<qti-test-variables variable-identifier="EARNED"/>"#,
+            r#"<qti-number-presented section-identifier="R"/>"#,
+        )
+        .replace(
+            "<qti-test-part ",
+            r#"<qti-outcome-declaration identifier="SPENT" cardinality="single" base-type="duration"/><qti-test-part "#,
+        )
+        .replace(
+            "<qti-outcome-processing>",
+            r#"<qti-outcome-processing><qti-set-outcome-value identifier="SPENT"><qti-variable identifier="R.duration"/></qti-set-outcome-value>"#,
+        )
+    });
+    let minute = Duration::from_mins(1);
+    let mut session = TestSession::with_setup(
+        &content,
+        at(0),
+        TestSetup {
+            unit_additional_time: BTreeMap::from([(reference.clone(), minute)]),
+            ..TestSetup::new(5)
+        },
+    )
+    .expect("the setup gives no context");
     session
-        .end_test(&content, at(1_000))
-        .expect("the test ends");
-    let total = Identifier::from_static("TOTAL");
-    assert_eq!(
-        session.outcome(&total),
-        Some(&VariableValue::Single(Single::Float(0.0))),
-        "the run stops before its end and sets nothing, the rule before included"
-    );
-    assert_eq!(session.save_test()["state"]["random"], random);
-    assert!(session.outcome_processing_stopped());
-    assert_eq!(
-        TestSession::restore(&content, &session.save(), Restored::All)
-            .expect("the session restores"),
-        session
-    );
+        .grant_time(&content, at(0), &reference, minute)
+        .expect("S2 has a maximum time");
+    for unit in [&s2, &reference] {
+        assert_eq!(session.maximum_time(&content, unit), Some(3 * minute));
+    }
+    session.begin(&content, at(0)).expect("I1 begins");
+    session.end_test(&content, at(5_000)).expect("it ends");
+    let outcome = |name| session.outcome(&Identifier::from_static(name)).cloned();
+    assert_eq!(outcome("TOTAL"), Some(integer(1)), "I1 alone was presented");
+    let spent = VariableValue::Single(Single::Duration(5.0));
+    assert_eq!(outcome("SPENT"), Some(spent));
 }

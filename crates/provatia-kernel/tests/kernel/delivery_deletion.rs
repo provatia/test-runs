@@ -4,7 +4,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::support::documents::item_package;
-use crate::support::{CandidateAttempt, Tenant, attempt_uuid, poll};
+use crate::support::{BACKENDS, CandidateAttempt, Tenant, attempt_uuid, poll};
 
 /// The scopes of a client that deletes deliveries and reads them, their
 /// attempts, and the event log.
@@ -210,75 +210,77 @@ async fn a_delivery_created_closed_and_deleted_has_one_event_of_each() {
 /// kernel/deliveries#Removal completed
 #[tokio::test]
 async fn a_deleted_delivery_records_when_its_data_and_files_are_removed() {
-    let attempt = CandidateAttempt::start_of(
-        Tenant::new(&DELETING).await,
-        &item_package(
-            r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>"#,
-            r#"<qti-upload-interaction response-identifier="RESPONSE"/>"#,
-        ),
-    )
-    .await;
-    assert_eq!(attempt.item().await.status, StatusCode::OK);
-    let uploaded = attempt
-        .upload(
-            "I1",
-            ("upload-1", 0),
-            ("mars.txt", "text/plain"),
-            b"Mars is red.".to_vec(),
+    for backend in BACKENDS {
+        let attempt = CandidateAttempt::start_of(
+            Tenant::on_backend(backend, &DELETING).await,
+            &item_package(
+                r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>"#,
+                r#"<qti-upload-interaction response-identifier="RESPONSE"/>"#,
+            ),
         )
         .await;
-    assert_eq!(uploaded.status, StatusCode::OK, "{}", uploaded.text());
-    assert_eq!(attempt.end().await.status, StatusCode::OK);
-    let tenant = &attempt.tenant;
-    assert!(
-        tenant
-            .stored_objects()
-            .await
-            .iter()
-            .any(|object| object.contains(&attempt.id)),
-        "the file is stored under the attempt"
-    );
+        assert_eq!(attempt.item().await.status, StatusCode::OK);
+        let uploaded = attempt
+            .upload(
+                "I1",
+                ("upload-1", 0),
+                ("mars.txt", "text/plain"),
+                b"Mars is red.".to_vec(),
+            )
+            .await;
+        assert_eq!(uploaded.status, StatusCode::OK, "{}", uploaded.text());
+        assert_eq!(attempt.end().await.status, StatusCode::OK);
+        let tenant = &attempt.tenant;
+        assert!(
+            tenant
+                .stored_objects()
+                .await
+                .iter()
+                .any(|object| object.contains(&attempt.id)),
+            "the file is stored under the attempt"
+        );
 
-    let deleted = tenant
-        .client
-        .delete(&format!("/v1/deliveries/{}", attempt.delivery))
-        .await;
-    assert_eq!(deleted.status, StatusCode::ACCEPTED, "{}", deleted.text());
-    let events = tenant
-        .client
-        .events("delivery.deleted,delivery.removed", |events| {
-            events.len() == 2
-        })
-        .await;
-    assert_eq!(
-        (
-            &events[1]["type"],
-            &events[1]["resource"]["id"],
-            &events[1]["actor"]["kind"]
-        ),
-        (
-            &json!("delivery.removed"),
-            &json!(attempt.delivery),
-            &json!("kernel")
+        let deleted = tenant
+            .client
+            .delete(&format!("/v1/deliveries/{}", attempt.delivery))
+            .await;
+        assert_eq!(deleted.status, StatusCode::ACCEPTED, "{}", deleted.text());
+        let events = tenant
+            .client
+            .events("delivery.deleted,delivery.removed", |events| {
+                events.len() == 2
+            })
+            .await;
+        assert_eq!(
+            (
+                &events[1]["type"],
+                &events[1]["resource"]["id"],
+                &events[1]["actor"]["kind"]
+            ),
+            (
+                &json!("delivery.removed"),
+                &json!(attempt.delivery),
+                &json!("kernel")
+            )
+        );
+        let remaining: Vec<i64> = sqlx::query_scalar(
+            "SELECT count(*) FROM deliveries
+             UNION ALL SELECT count(*) FROM attempts
+             UNION ALL SELECT count(*) FROM candidate_files
+             UNION ALL SELECT count(*) FROM results
+             UNION ALL SELECT count(*) FROM bulk_jobs",
         )
-    );
-    let remaining: Vec<i64> = sqlx::query_scalar(
-        "SELECT count(*) FROM deliveries
-         UNION ALL SELECT count(*) FROM attempts
-         UNION ALL SELECT count(*) FROM candidate_files
-         UNION ALL SELECT count(*) FROM results
-         UNION ALL SELECT count(*) FROM bulk_jobs",
-    )
-    .fetch_all(&tenant.database())
-    .await
-    .expect("the rows are counted");
-    assert_eq!(remaining, [0; 5], "nothing of the delivery stays");
-    assert!(
-        !tenant
-            .stored_objects()
-            .await
-            .iter()
-            .any(|object| object.contains(&attempt.id)),
-        "the file is removed"
-    );
+        .fetch_all(&tenant.database())
+        .await
+        .expect("the rows are counted");
+        assert_eq!(remaining, [0; 5], "nothing of the delivery stays");
+        assert!(
+            !tenant
+                .stored_objects()
+                .await
+                .iter()
+                .any(|object| object.contains(&attempt.id)),
+            "the file is removed"
+        );
+    }
 }

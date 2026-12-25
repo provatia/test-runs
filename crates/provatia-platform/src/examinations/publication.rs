@@ -24,7 +24,9 @@ use utoipa::ToSchema;
 use super::endpoints::{ExaminationView, current, found, refuse_closed, unknown};
 use super::entries::{self, EntryQuery, EntrySettings};
 use super::part_schedule::{self, ScheduledPart};
-use super::{Examination, ExaminationState, access_codes, entry_numbers, held, linking};
+use super::{
+    Examination, ExaminationState, access_codes, entry_numbers, held, needs, shared_items,
+};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once};
@@ -267,7 +269,6 @@ impl Examination {
             end_waits_for_answers: self.settings.end_waits_for_answers,
             answers_final_when_chosen: self.settings.answers_final_when_chosen,
             time_warning_minutes: Some(self.settings.time_warning_minutes),
-            exposure_limit_percent: self.settings.exposure_limit_percent,
             break_seconds: self.settings.break_minutes.map(|minutes| 60 * minutes),
             safe_exam_browser: parts.keys.as_ref(),
             part_schedule: &parts.part_schedule,
@@ -433,7 +434,7 @@ pub(crate) async fn publish(
             // The test version is the one described, which the delivery key
             // that held above covers, and which a published examination
             // keeps.
-            linking::insert(transaction, organization, examination.id, &described).await?;
+            shared_items::insert(transaction, organization, examination.id, &described).await?;
             let published = super::update_delivery(
                 transaction,
                 examination.id,
@@ -454,9 +455,9 @@ pub(crate) async fn publish(
 /// Refuses to publish `draft`, whose tenant `client` asks, while its test
 /// declares a test outcome scored outside the kernel that none of its cohort
 /// scores targets, since nothing else would score it; or while its context
-/// values, its schedule of test parts, or the additional seconds or context
-/// values `settings` of one of its entries, name what its test does not
-/// hold, as when its test changed after they were given, each named as
+/// values, its schedule of test parts, or the additional seconds, context
+/// values, or scores `settings` of one of its entries, name what its test
+/// does not hold, as when its test changed after they were given, each named as
 /// `/entries/{entry}/context_values/X`. A change of the settings or of the
 /// test meanwhile is checked as it is made. Returns the description of the
 /// test version.
@@ -484,8 +485,14 @@ async fn refuse_unfit(
     ));
     for settings in settings {
         let at = ["entries", &settings.entry.to_string()];
-        faults.extend(held::unheld(&described, &settings.additional_seconds, &at));
+        faults.extend(held::untimed(&described, &settings.additional_seconds, &at));
         faults.extend(held::undeclared(&described, &settings.context_values, &at));
+        faults.extend(needs::unneeded(
+            &described,
+            &settings.outcomes,
+            &draft.settings.cohort_scores,
+            &at,
+        ));
     }
     if faults.is_empty() {
         Ok(described)
@@ -610,7 +617,8 @@ mod tests {
             state: ExaminationState::Draft,
             delivery: None,
             end_changes: 0,
-            rescored: false,
+            rescorings_ended: None,
+            scored_test_version: None,
             suspended: false,
             config_key: None,
             created_at: OPENS_AT,

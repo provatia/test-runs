@@ -3,9 +3,12 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="upper-secondary-advanced-indonesian" title="Upper secondary school: advanced Indonesian">
   <qti-outcome-declaration identifier="BINL_COHORT" view="candidate" interpretation="Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" external-scored="externalMachine"/>
-  <qti-outcome-declaration identifier="BINL_COHORT_LEVEL" view="candidate" interpretation="Predikat Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+  <qti-outcome-declaration identifier="BINL_COHORT_LEVEL" view="candidate" interpretation="Kategori Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="725" target-value="Istimewa"/>
+      <qti-interpolation-table-entry source-value="725" target-value="Baik, predikat Istimewa"/>
+      <qti-interpolation-table-entry source-value="600.01" target-value="Baik"/>
+      <qti-interpolation-table-entry source-value="400.01" target-value="Memadai"/>
+      <qti-interpolation-table-entry source-value="200" target-value="Kurang"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="30"/>
@@ -13,8 +16,7 @@
   <qti-test-part identifier="bahasa-indonesia-lanjutan" title="Bahasa Indonesia lanjutan" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3600"/>
-    <qti-assessment-section identifier="BINL" title="Bahasa Indonesia lanjutan" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="BINL" title="Bahasa Indonesia lanjutan" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="BINL">

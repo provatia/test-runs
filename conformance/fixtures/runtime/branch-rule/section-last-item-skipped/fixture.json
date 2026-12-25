@@ -3,7 +3,7 @@
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
-      "section": "5.23 \"BranchRule\" Class Description",
+      "section": "5.23 BranchRule Class Description",
       "quote": "A branch-rule is a simple expression attached to an assessment-item-ref, assessment-section or test-part that is evaluated after the item, section or part has been presented to the candidate."
     }
   ],

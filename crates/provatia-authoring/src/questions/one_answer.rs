@@ -93,8 +93,9 @@ impl OneAnswer {
         let has_own = entries.len() > 1;
         let options = options?.into_iter().map(|option| {
             let entry = entries.iter().find(|(key, _)| *key == option.id.as_str());
+            let points = entry.map_or(Points::ZERO, |(_, points)| *points);
             ScoredOption {
-                points: entry.map(|(_, points)| *points).filter(|_| has_own),
+                points: has_own.then_some(points),
                 option,
             }
         });
@@ -106,7 +107,11 @@ impl OneAnswer {
         let answers = Self {
             options: options.collect(),
             right,
-            wrong_costs: mapped.map_or_else(|| reading.cost_when_wrong(), |mapped| mapped.cost),
+            wrong_costs: match &mapped {
+                Some(_) if has_own => Points::ZERO,
+                Some(mapped) => mapped.cost,
+                None => reading.cost_when_wrong(),
+            },
         };
         Some((answers, points))
     }

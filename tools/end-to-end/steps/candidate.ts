@@ -18,6 +18,23 @@ export async function expectPage(page: Page, title: string): Promise<void> {
 }
 
 /**
+ * Checks the sound and the microphone on the start page, which shows Start
+ * once both are heard.
+ */
+export async function checkDevice(page: Page): Promise<void> {
+  const press = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await press("Play the sound");
+  await press("Yes, I heard it");
+  await press("Record");
+  // The 5 seconds recorded.
+  await expect(page.getByText("Your recording is playing.")).toBeVisible({
+    timeout: 10_000,
+  });
+  await press("Yes, I heard it");
+}
+
+/**
  * Presses Start on the start page of `name`, who is admitted, and expects
  * the first item.
  */

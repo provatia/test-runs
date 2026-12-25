@@ -7,7 +7,7 @@ use provatia_platform::id::EntryId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::support::{Published, sectioned, taken_attempt, timed_package};
+use crate::support::{Published, from_now, open_window, sectioned, taken_attempt, timed_package};
 
 /// Answers the choice of the item `I1` of `attempt` as its candidate, who
 /// holds `token`.
@@ -105,7 +105,7 @@ async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_stan
     assert_eq!(
         counts,
         json!({
-            "waiting": 1, "suspended": 1, "on_break": 0, "writing": 28, "not_started": 0, "absent": 0,
+            "waiting": 1, "suspended": 1, "on_break": 0, "writing": 28, "not_started": 0, "absent": 0, "refused": 0,
             "completed": 0, "withdrawn": 0,
             "longest_remaining_seconds": counts["longest_remaining_seconds"],
             "timed_units": ["timed"],
@@ -115,6 +115,82 @@ async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_stan
     assert!(
         longest.is_some_and(|longest| longest > 2_900.0 && longest <= 3_000.0),
         "{counts}"
+    );
+}
+
+/// platform/invigilation#Started late before a common end
+/// platform/invigilation#Time granted before a common end
+#[tokio::test]
+async fn nobody_has_more_time_left_than_until_the_end_of_the_examination() {
+    let mut members = open_window();
+    members["closes_at"] = json!(from_now(time::Duration::minutes(10)));
+    members["ends_at"] = json!(from_now(time::Duration::minutes(20)));
+    let without_limit = provatia_service_testing::content::files();
+    for (files, limited) in [(timed_package(1..=2, 3_000), true), (without_limit, false)] {
+        let published = Published::of_members((&files, 1), &members).await;
+        let entry = published.entry();
+        published.started(entry).await;
+        let path = format!("/v1/examinations/{}", published.examination);
+        if limited {
+            let granted = published
+                .instance
+                .post(
+                    &format!("{path}/entries/{entry}/time"),
+                    &published.session,
+                    &json!({ "seconds": 300 }),
+                )
+                .await;
+            assert_eq!(granted.status(), StatusCode::OK, "{}", granted.text());
+        }
+
+        let read = async |of: &str| -> Value {
+            let path = format!("{path}/{of}");
+            published.instance.read(&path, &published.session).await
+        };
+        let listed = read("observation").await["data"][0]["attempt"].clone();
+        let alone = read(&format!("entries/{entry}/observation")).await["attempt"].clone();
+        let counts = read("observation/counts").await;
+
+        let mut times = vec![
+            &listed["seconds_left"],
+            &alone["seconds_left"],
+            &counts["longest_remaining_seconds"],
+        ];
+        if limited {
+            times.push(&listed["remaining_times"][0]["seconds"]);
+        }
+        for left in times {
+            assert!(
+                left.as_f64()
+                    .is_some_and(|left| left > 1_100.0 && left <= 1_200.0),
+                "{listed}, {alone}, {counts}"
+            );
+        }
+    }
+}
+
+/// platform/invigilation#Admitted and not started
+#[tokio::test]
+async fn an_entry_admitted_and_not_started_is_not_counted_as_writing() {
+    let published = Published::with_entries(2).await;
+    for (entry, _) in &published.codes {
+        published.enter(*entry).await;
+    }
+    let admitted = published.admit(published.codes[0].0).await;
+    assert_eq!(admitted.status(), StatusCode::OK);
+
+    let path = format!(
+        "/v1/examinations/{}/observation/counts",
+        published.examination
+    );
+    let counts = published.instance.read(&path, &published.session).await;
+
+    assert_eq!(
+        counts,
+        json!({
+            "waiting": 1, "suspended": 0, "on_break": 0, "writing": 0, "not_started": 1,
+            "absent": 0, "refused": 0, "completed": 0, "withdrawn": 0, "timed_units": [],
+        })
     );
 }
 
@@ -197,6 +273,7 @@ async fn an_entry_is_observed_alone_as_its_examination_lists_it() {
         // The time left has run since.
         for seen in [&mut observed, &mut alone] {
             if let Some(attempt) = seen["attempt"].as_object_mut() {
+                attempt.remove("seconds_left").expect("the time left");
                 let left = attempt.remove("remaining_times").expect("the times");
                 assert_eq!(left[0]["identifier"], "timed");
             }

@@ -57,6 +57,33 @@ pub(crate) fn with_test(
         .collect()
 }
 
+/// The files of the planets package, whose test gives 25 for each correct
+/// answer and computes `NILAI_AKHIR`, as a selection of two stages does: 60
+/// parts of that `SCORE` over 500, and 40 of the score `SKD` over 550, which
+/// comes from elsewhere.
+pub(crate) fn second_stage_package() -> Vec<(String, Vec<u8>)> {
+    with_test(&provatia_service_testing::content::files(), |test| {
+        test.replace(
+            "<qti-test-part",
+            r#"<qti-outcome-declaration identifier="NILAI_AKHIR" view="candidate" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SKD" interpretation="Nilai SKD" cardinality="single" base-type="float" external-scored="externalMachine" normal-minimum="0" normal-maximum="550"/>
+  <qti-test-part"#,
+        )
+        .replace("<qti-sum>", r#"<qti-product><qti-base-value base-type="float">25</qti-base-value><qti-sum>"#)
+        .replace("</qti-sum>", "</qti-sum></qti-product>")
+        .replace(
+            "</qti-outcome-processing>",
+            r#"<qti-set-outcome-value identifier="NILAI_AKHIR">
+      <qti-sum>
+        <qti-product><qti-variable identifier="SKD"/><qti-base-value base-type="float">0.07272727272727272</qti-base-value></qti-product>
+        <qti-product><qti-variable identifier="SCORE"/><qti-base-value base-type="float">0.12</qti-base-value></qti-product>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>"#,
+        )
+    })
+}
+
 /// The files of the adaptive package, `content/adaptive`, whose sections
 /// `engine` selects, answering each stage at once.
 pub(crate) fn adaptive_package(engine: &TestCatEngine) -> Vec<(String, Vec<u8>)> {

@@ -68,16 +68,19 @@ function operationOf(options?: Parameters<typeof useOperation>[0]) {
       statuses.push(status);
     },
     refusal: () => held.operation?.refusal,
+    isPending: () => held.operation?.isPending,
   };
 }
 
-test("a second press of a form is left out while the first awaits its answer", async () => {
-  const { sent, press } = operationOf();
+test("a form is known to be sent until it is answered, and a second press is left out meanwhile", async () => {
+  const { sent, press, isPending } = operationOf();
   const first = press("Ani");
   expect(await press("Budi")).toBeUndefined();
   await expect.poll(() => sent.length).toBe(1);
+  expect(isPending()).toBe(true);
   sent[0]?.answer();
   expect(await first).toBeDefined();
+  await expect.poll(isPending).toBe(false);
   expect(sent.map(({ body }) => body)).toEqual([{ row: "Ani" }]);
 });
 

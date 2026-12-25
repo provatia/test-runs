@@ -3,7 +3,7 @@
 
 use std::cmp::Ordering;
 
-use provatia_qti::{BaseValue, LookupTable as Model, OutcomeDeclaration, Single, VariableValue};
+use provatia_qti::{LookupTable as Model, OutcomeDeclaration, Single, VariableValue};
 
 use crate::expression::Number;
 use crate::unsupported::ItemSupportError;
@@ -37,12 +37,10 @@ impl LookupTable {
         // A table's target and default values are `xs:string`, read as
         // written.
         let value = |text: &str| -> Result<Single, ItemSupportError> {
-            BaseValue::parse_as_written(base_type, text)
-                .map(|value| Single::from(&value))
-                .map_err(|_| ItemSupportError::LookupValue {
-                    variable: variable.clone(),
-                    value: text.to_owned(),
-                })
+            Single::parse_as_written(base_type, text).map_err(|_| ItemSupportError::LookupValue {
+                variable: variable.clone(),
+                value: text.to_owned(),
+            })
         };
         let default = |text: Option<&String>| text.map(|text| value(text)).transpose();
         Ok(match table {

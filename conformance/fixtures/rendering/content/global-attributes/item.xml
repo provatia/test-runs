@@ -2,53 +2,30 @@
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="rendering-content-global-attributes" title="Mars" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="MOON_1" cardinality="single" base-type="identifier"/>
-  <qti-response-declaration identifier="MOON_2" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="MOON" cardinality="single" base-type="identifier"/>
   <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
   <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier"/>
-  <qti-assessment-stimulus-ref identifier="passage-xml" href="passage-xml.xml" title="The passage on Mars"/>
-  <qti-assessment-stimulus-ref identifier="passage-lang" href="passage-lang.xml" title="The passage on its moons"/>
+  <qti-assessment-stimulus-ref identifier="passage" href="passage.xml" title="The passage on Mars"/>
   <qti-stylesheet href="marked.css" type="text/css"/>
   <qti-item-body id="body" class="marked" xml:lang="ms">
     <p id="planet-note">Each part names a fact about Mars.</p>
-    <qti-choice-interaction response-identifier="MOON_1" max-choices="1">
-      <qti-prompt id="prompt-xml" class="marked" xml:lang="id" dir="rtl" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The qti-prompt element" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">Which moon of Mars is the larger?</qti-prompt>
+    <qti-choice-interaction response-identifier="MOON" max-choices="1">
+      <qti-prompt id="moon-prompt" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-prompt element">Which moon of Mars is the larger?</qti-prompt>
       <qti-simple-choice identifier="Phobos">Phobos</qti-simple-choice>
       <qti-simple-choice identifier="Deimos">Deimos</qti-simple-choice>
     </qti-choice-interaction>
-    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-block-xml" class="marked" xml:lang="id" dir="rtl" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The qti-feedback-block element" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">
+    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-block" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-feedback-block element">
       <qti-content-body>
         <p>Phobos is the larger moon.</p>
       </qti-content-body>
     </qti-feedback-block>
-    <p>Mars is <qti-feedback-inline outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-inline-xml" class="marked" xml:lang="id" dir="rtl" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The qti-feedback-inline element" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">the fourth planet</qti-feedback-inline> and is <qti-template-inline template-identifier="UNIT" identifier="km" show-hide="show" id="template-inline-xml" class="marked" xml:lang="id" dir="rtl" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The qti-template-inline element" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">228 million km</qti-template-inline> from the Sun.</p>
-    <qti-template-block template-identifier="UNIT" identifier="km" show-hide="show" id="template-block-xml" class="marked" xml:lang="id" dir="rtl" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The qti-template-block element" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">
+    <p>Mars is <qti-feedback-inline outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-inline" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-feedback-inline element">the fourth planet</qti-feedback-inline> and is <qti-template-inline template-identifier="UNIT" identifier="km" show-hide="show" id="template-inline" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-template-inline element">228 million km</qti-template-inline> from the Sun.</p>
+    <qti-template-block template-identifier="UNIT" identifier="km" show-hide="show" id="template-block" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-template-block element">
       <qti-content-body>
         <p>Distances are given in kilometres.</p>
       </qti-content-body>
     </qti-template-block>
-    <qti-rubric-block view="candidate" use="instructions" id="rubric-block-xml" class="marked" xml:lang="id" dir="rtl" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The qti-rubric-block element" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">
-      <qti-content-body>
-        <p>Answer from the passage.</p>
-      </qti-content-body>
-    </qti-rubric-block>
-    <qti-choice-interaction response-identifier="MOON_2" max-choices="1">
-      <qti-prompt id="prompt-lang" lang="id">Which moon of Mars is the larger?</qti-prompt>
-      <qti-simple-choice identifier="Phobos">Phobos</qti-simple-choice>
-      <qti-simple-choice identifier="Deimos">Deimos</qti-simple-choice>
-    </qti-choice-interaction>
-    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-block-lang" lang="id">
-      <qti-content-body>
-        <p>Phobos is the larger moon.</p>
-      </qti-content-body>
-    </qti-feedback-block>
-    <p>Mars is <qti-feedback-inline outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-inline-lang" lang="id">the fourth planet</qti-feedback-inline> and is <qti-template-inline template-identifier="UNIT" identifier="km" show-hide="show" id="template-inline-lang" lang="id">228 million km</qti-template-inline> from the Sun.</p>
-    <qti-template-block template-identifier="UNIT" identifier="km" show-hide="show" id="template-block-lang" lang="id">
-      <qti-content-body>
-        <p>Distances are given in kilometres.</p>
-      </qti-content-body>
-    </qti-template-block>
-    <qti-rubric-block view="candidate" use="instructions" id="rubric-block-lang" lang="id">
+    <qti-rubric-block view="candidate" use="instructions" id="rubric-block" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-rubric-block element">
       <qti-content-body>
         <p>Answer from the passage.</p>
       </qti-content-body>

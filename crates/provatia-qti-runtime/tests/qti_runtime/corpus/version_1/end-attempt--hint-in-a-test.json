@@ -7,9 +7,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 13757245211066428519
               },
               "version": 1
@@ -18,9 +15,11 @@
             "session": {
               "state": {
                 "completionStatus": "unknown",
-                "durationMilliseconds": 5000,
-                "endedAttempt": "uncounted",
-                "interactingSince": 1767603610000,
+                "durationMilliseconds": 15000,
+                "furtherAttempts": 1,
+                "given": [
+                  "RESPONSE"
+                ],
                 "maxAttempts": 1,
                 "numAttempts": 1,
                 "outcomes": {
@@ -43,28 +42,42 @@
                       "boolean": true
                     }
                   },
-                  "RESPONSE": "null"
+                  "RESPONSE": {
+                    "single": {
+                      "string": "Mars"
+                    }
+                  }
                 },
                 "seed": 13757245211066428519,
-                "state": "interacting",
-                "stoppedInteracting": 1767603610000,
+                "state": "suspended",
+                "stoppedInteracting": 1767603620000,
                 "validateResponses": false
               },
               "version": 1
             }
+          },
+          "1": {
+            "instance": {
+              "state": {
+                "seed": 17911839290282890590
+              },
+              "version": 1
+            },
+            "reference": "I2",
+            "session": null
           }
         },
         "test": {
           "state": {
-            "clock": 1767603610000,
+            "clock": 1767603620000,
             "durationMilliseconds": {
-              "P1": 10000,
-              "S1": 10000
+              "P1": 20000,
+              "S1": 20000
             },
             "given": [
               [
                 0,
-                1
+                2
               ]
             ],
             "outcomes": {
@@ -74,20 +87,20 @@
                 }
               }
             },
-            "planLength": 1,
-            "position": 0,
+            "planLength": 2,
+            "position": 1,
             "processed": true,
             "random": 10451216379200822465,
             "state": "interacting",
             "suspended": false,
-            "testDurationMilliseconds": 10000,
+            "testDurationMilliseconds": 20000,
             "testGrantedMilliseconds": 0,
             "testPart": "P1"
           },
           "version": 1
         }
       },
-      "steps": 2,
+      "steps": 4,
       "versions": {}
     },
     {
@@ -96,9 +109,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 13757245211066428519
               },
               "version": 1
@@ -108,6 +118,7 @@
               "state": {
                 "completionStatus": "unknown",
                 "durationMilliseconds": 15000,
+                "furtherAttempts": 1,
                 "given": [
                   "RESPONSE"
                 ],
@@ -142,44 +153,92 @@
               },
               "version": 1
             }
+          },
+          "1": {
+            "instance": {
+              "state": {
+                "seed": 17911839290282890590
+              },
+              "version": 1
+            },
+            "reference": "I2",
+            "session": {
+              "state": {
+                "completionStatus": "unknown",
+                "durationMilliseconds": 15000,
+                "furtherAttempts": 1,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "ADVICE": "null",
+                  "SCORE": {
+                    "single": {
+                      "float": 1.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 17911839290282890590,
+                "responses": {
+                  "HINT": {
+                    "single": {
+                      "boolean": false
+                    }
+                  },
+                  "RESPONSE": {
+                    "single": {
+                      "string": "Mars"
+                    }
+                  }
+                },
+                "seed": 17911839290282890590,
+                "state": "closed",
+                "stoppedInteracting": 1767603640000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
           }
         },
         "test": {
           "state": {
             "durationMilliseconds": {
-              "P1": 20000,
-              "S1": 20000
+              "P1": 40000,
+              "S1": 40000
             },
             "given": [
               [
                 0,
-                1
+                2
               ]
             ],
             "outcomes": {
               "SCORE": {
                 "single": {
-                  "float": 1.0
+                  "float": 2.0
                 }
               }
             },
             "partsEnded": [
               "P1"
             ],
-            "planLength": 1,
-            "position": 0,
+            "planLength": 2,
+            "position": 1,
             "processed": true,
             "random": 10451216379200822465,
             "state": "closed",
             "suspended": false,
-            "testDurationMilliseconds": 20000,
+            "testDurationMilliseconds": 40000,
             "testGrantedMilliseconds": 0,
             "testPart": "P1"
           },
           "version": 1
         }
       },
-      "steps": 4,
+      "steps": 8,
       "versions": {}
     }
   ]

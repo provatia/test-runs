@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use axum::{Router, middleware};
 use provatia_api::{
-    MAX_DOCUMENT_READ_TIME, cors, described, read_limited, refuse_method, refuse_null_characters,
+    MAX_DOCUMENT_READ_TIME, cors, read_limited, refuse_method, refuse_null_characters,
 };
 use provatia_service::transactions::end_silent;
 use provatia_service::{headers, telemetry};
@@ -79,8 +79,9 @@ pub(crate) fn router(state: ApiState) -> Router {
 /// The router of every endpoint under `/v1`, and the description of the
 /// API.
 fn router_and_description() -> (Router<ApiState>, Description) {
-    let (router, mut description) =
-        described(OpenApiRouter::with_openapi(Api::openapi()).nest("/v1", endpoints()));
+    let (router, mut description) = provatia_api::router_and_description(
+        OpenApiRouter::with_openapi(Api::openapi()).nest("/v1", endpoints()),
+    );
     describe_problems(&mut description);
     (router, description)
 }
@@ -205,6 +206,7 @@ fn content_endpoints() -> OpenApiRouter<ApiState> {
         ))
         .routes(routes!(content::endpoints::get_version))
         .routes(routes!(content::references::list))
+        .routes(routes!(content::examinations::list))
         .routes(routes!(content::topics::list))
         .routes(routes!(content::endpoints::describe_version))
         .routes(routes!(content::packages::export))
@@ -254,6 +256,7 @@ fn examination_endpoints() -> OpenApiRouter<ApiState> {
             candidates::erasures::erase
         ))
         .routes(routes!(candidates::import::import))
+        .routes(routes!(candidates::export::export))
         .routes(routes!(
             candidates::photos::store,
             candidates::photos::remove
@@ -288,6 +291,7 @@ fn examination_endpoints() -> OpenApiRouter<ApiState> {
             examinations::entries::endpoints::list,
             examinations::entries::endpoints::add
         ))
+        .routes(routes!(examinations::entries::import::import))
         .routes(routes!(admission::endpoints::admit_entry))
         .routes(routes!(admission::endpoints::admit_every))
         .routes(routes!(admission::endpoints::refuse))
@@ -296,6 +300,8 @@ fn examination_endpoints() -> OpenApiRouter<ApiState> {
             examinations::entries::endpoints::delete,
             examinations::entries::endpoints::update
         ))
+        .routes(routes!(examinations::entries::given_scores::give))
+        .routes(routes!(examinations::room_change::change_room))
         .routes(routes!(examinations::withdrawals::withdraw))
         .routes(routes!(examinations::withdrawals::reinstate))
         .routes(routes!(examinations::moves::move_entry))
@@ -335,6 +341,7 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
             results::releases::count,
             results::releases::release
         ))
+        .routes(routes!(results::corrected_content::list))
         .routes(routes!(results::rescorings::rescore))
         .routes(routes!(cohort_scoring::endpoints::compute))
         .routes(routes!(results::endpoints::list_of_candidate_record))

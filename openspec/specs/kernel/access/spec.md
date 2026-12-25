@@ -150,7 +150,7 @@ The kernel SHALL expose operator endpoints to create, list, retrieve, suspend, a
 - **THEN** requests with its API credentials are accepted again
 
 ### Requirement: Tenant placement
-In an installation with several databases, the request that creates a tenant SHALL name the database that holds it, and the tenant's data SHALL be stored only on that database. A creation that fails SHALL leave no data of the tenant on that database, and one naming a database the installation does not configure SHALL be refused.
+In an installation with several databases, the request that creates a tenant SHALL name the database that holds it, and the tenant's data SHALL be stored only on that database. A creation that is refused SHALL leave no data of the tenant on that database, and one naming a database the installation does not configure SHALL be refused.
 
 #### Scenario: Tenant created on a named database
 - **WHEN** the operator creates a tenant on the database `eu_2` of an installation configured with `main` and `eu_2`, and the tenant creates a delivery
@@ -213,14 +213,14 @@ The kernel SHALL refuse with 422, naming `month`, a month whose first day in UTC
 - **THEN** the kernel refuses the first, naming `month`, and answers the second
 
 ### Requirement: Tenant suspension
-Within 5 seconds of a tenant's suspension, every kernel instance SHALL refuse every request made with the tenant's API credentials, candidate session tokens, or asset URLs as forbidden with the code `tenant_suspended`, a request whose secret is invalid being refused as unauthenticated instead, and the tenant's data SHALL be kept.
+From the answer to a tenant's suspension on, every kernel instance SHALL refuse every request it receives with the tenant's API credentials, candidate session tokens, or asset URLs as forbidden with the code `tenant_suspended`, a request whose secret is invalid being refused as unauthenticated instead. A request received before, such as one that waits for a change, SHALL be answered as an active tenant's.
 
 #### Scenario: Suspended tenant
 - **WHEN** a request to create a delivery is made with an API credential of a suspended tenant
 - **THEN** the kernel refuses it with 403 and the code `tenant_suspended`, and no delivery is created
 
 #### Scenario: Suspension seen by another instance
-- **WHEN** a tenant is suspended through one kernel instance and, 5 seconds later, a request with its API credential reaches another instance
+- **WHEN** a tenant is suspended through one kernel instance, and a request with its API credential then reaches another instance
 - **THEN** the other instance refuses the request
 
 #### Scenario: Asset URL of a suspended tenant
@@ -231,9 +231,27 @@ Within 5 seconds of a tenant's suspension, every kernel instance SHALL refuse ev
 - **WHEN** a candidate session token of a suspended tenant is used
 - **THEN** the kernel refuses the request with 403 and the code `tenant_suspended`
 
+### Requirement: What a suspension does not stop
+The kernel SHALL keep the data of a suspended tenant, and its times and its queued work SHALL go on: its attempts are completed, its deliveries close, and its candidates are erased as an active tenant's.
+
+#### Scenario: Attempt that ends during a suspension
+- **WHEN** the end of a delivery passes while its tenant is suspended
+- **THEN** its attempt is completed, and the tenant reads the result once it is reinstated
+
 #### Scenario: Data kept through suspension
 - **WHEN** a tenant holding two deliveries is suspended and then reinstated
 - **THEN** listing its deliveries returns the same two deliveries
+
+### Requirement: Suspension that fails half-way
+When a database fails while the kernel suspends or reinstates a tenant, the kernel SHALL show the tenant as suspended only while it refuses the tenant's requests, and SHALL complete the change when the same request is given again, with its idempotency key or without.
+
+#### Scenario: Suspension not recorded in the tenant directory
+- **WHEN** a tenant on the database `eu_2` is suspended, and `main` refuses the commit in the tenant directory
+- **THEN** the operator's request is answered with 500, and the tenant is shown as `active` while its requests are refused, until the suspension given again shows it as `suspended`
+
+#### Scenario: Reinstatement not recorded on the tenant's database
+- **WHEN** the tenant is reinstated, and `eu_2` refuses the commit
+- **THEN** the operator's request is answered with 500, and the tenant is shown as `active` while its requests are refused, until the reinstatement given again has them accepted
 
 ### Requirement: Tenant deletion
 The kernel SHALL delete a tenant at the operator's command line, and through no endpoint, with everything it holds of it: its entry in the tenant directory, API credentials, content, deliveries, attempts, results, events, and objects in the object store. It SHALL refuse, naming how many there are and changing nothing, while a delivery of the tenant is open or an attempt of it is not completed, unless the command says that they are deleted too.
@@ -246,6 +264,10 @@ The kernel SHALL delete a tenant at the operator's command line, and through no 
 - **WHEN** the operator deletes a tenant that has an open delivery
 - **THEN** the command fails, saying that 1 delivery is open, and the tenant's API credential is accepted as before
 
+#### Scenario: Delivery created as its tenant is deleted
+- **WHEN** the operator deletes a tenant with nothing open while the kernel stores a delivery that a client creates for it
+- **THEN** the command waits for the delivery and fails, saying that 1 delivery is open, and the client's request is answered with 201
+
 #### Scenario: Tenant with an open delivery deleted all the same
 - **WHEN** the operator deletes that tenant, and the command says that what is open is deleted too
 - **THEN** no database holds a row of the tenant but the record of its deletion
@@ -254,31 +276,20 @@ The kernel SHALL delete a tenant at the operator's command line, and through no 
 From the start of a tenant's deletion the kernel SHALL refuse its requests as those of a suspended tenant, show its state as `deleting`, and refuse to suspend it, to reinstate it, or to read its use. No transaction of the deletion SHALL grow with what the tenant holds. The command given again SHALL complete a deletion that was interrupted, and SHALL change nothing once the tenant is deleted. The log SHALL name the tenant by its identifier alone.
 
 #### Scenario: Deletion interrupted
-- **WHEN** a tenant's deletion stops once some of its rows are deleted, and the operator gives the command again
+- **WHEN** the deletion of a tenant with an open delivery stops once some of its rows are deleted, and the operator gives the command again without saying that what is open is deleted too
 - **THEN** the tenant is listed as `deleting` in between, reinstating it and reading its use are refused with 409 and the code `tenant_deleting`, and the second command deletes what is left
 
 #### Scenario: Deletion given again
 - **WHEN** the operator deletes a tenant that is already deleted
 - **THEN** the command succeeds and changes nothing
 
+#### Scenario: Row written during the deletion
+- **WHEN** a request accepted before a tenant's deletion began commits a row of it once the deletion has gone through that row's table
+- **THEN** the deletion ends with no row of the tenant left but the record of its deletion
+
 #### Scenario: Object written during the deletion
 - **WHEN** a request accepted before a tenant's deletion began writes an object of it after the deletion has ended
 - **THEN** the first collection that begins 45 minutes or more after the object was written removes it
-
-### Requirement: Suspensions unread
-A kernel instance that has not read the suspended tenants for the 5 seconds "Tenant suspension" allows cannot tell which tenants are suspended, so it SHALL refuse every request made with an API credential, a candidate session token, or an asset URL with 503 and the code `temporarily_unavailable` until a read succeeds. While its database answers each round trip within 1 second, as under load, the instance SHALL read the suspended tenants in time, and SHALL refuse no request so.
-
-#### Scenario: Tenant directory unreadable
-- **WHEN** a kernel instance's reads of the tenant directory fail for 5 seconds, and a request is then made with an API credential of an active tenant
-- **THEN** the instance refuses it with 503, and accepts the tenant's requests again once a read succeeds
-
-#### Scenario: Asset URL while the tenant directory is unreadable
-- **WHEN** a kernel instance's reads of the tenant directory fail for 5 seconds, and an asset URL of an active tenant is then loaded
-- **THEN** the instance refuses it with 503 and the code `temporarily_unavailable`
-
-#### Scenario: Database that answers late
-- **WHEN** the database of a kernel instance answers each round trip 600 ms after it is sent, for 10 seconds
-- **THEN** the instance stays ready throughout, knowing which tenants are suspended
 
 ### Requirement: Reading the API credential of a request
 The kernel SHALL return, to a request that carries an API credential and whatever its scopes, that API credential's identifier, tenant, scopes, and expiry, and no secret.

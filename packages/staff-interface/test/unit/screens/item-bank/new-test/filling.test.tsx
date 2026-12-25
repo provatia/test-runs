@@ -103,10 +103,10 @@ interface Bank {
 
 /** Answers for `bank` until the test finishes; returns the paths asked for. */
 function hold(bank: Bank): () => readonly string[] {
-  return answerRequests((path, body, key) => {
+  return answerRequests((path, body, headers) => {
     const { pathname, searchParams } = new URL(path, window.location.href);
     if (body !== undefined) {
-      return bank.create?.(body, key);
+      return bank.create?.(body, headers.get("idempotency-key"));
     }
     if (pathname.startsWith("/v1/test-templates/")) {
       const { templates = [CIVIL_SERVICE, ANOTHER, ENGLISH_FOR_GUIDES] } = bank;

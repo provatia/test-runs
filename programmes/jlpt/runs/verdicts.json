@@ -15,14 +15,8 @@
     "verdict": "met",
     "runs": ["browser: japanese in its font"]
   },
-  "overall-from-part-scores": {
-    "verdict": "met",
-    "runs": ["pass.json"]
-  },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["pass.json"]
-  },
+  "overall-from-part-scores": { "verdict": "met", "runs": ["pass.json"] },
+  "part-score": { "verdict": "met", "runs": ["pass.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: all scores read"]
@@ -39,8 +33,5 @@
     "verdict": "met",
     "runs": ["pass.json", "sectional-fail.json"]
   },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  }
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
 }

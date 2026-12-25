@@ -1,0 +1,74 @@
+[
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mrow><mn>12</mn><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow><annotation encoding=\"application/x-tex\">12\\frac{1}{2}</annotation></semantics></math>",
+    "line": "12 1/2"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mstyle displaystyle=\"true\"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mi>x</mi></mrow></math>",
+    "line": "1/2 x"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mn>2</mn></mfrac></math>",
+    "line": "(a+b)/2"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mfrac><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>x</mi></mfrac></math>",
+    "line": "(1/2)/x"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mfrac><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mn>1</mn><mo>)</mo><mo>+</mo><mo>(</mo><mi>b</mi><mo>+</mo><mn>2</mn><mo>)</mo></mrow><mn>2</mn></mfrac></math>",
+    "line": "((a+1)+(b+2))/2"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mfrac><mtext>jarak total</mtext><mtext>waktu</mtext></mfrac></math>",
+    "line": "(jarak total)/waktu"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msup><mi>x</mi><mn>2</mn></msup></math>",
+    "line": "x^2"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msup><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mo>)</mo></mrow><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msup></math>",
+    "line": "(a+b)^(n+1)"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><msub><mi>H</mi><mn>2</mn></msub><mi>O</mi></mrow></math>",
+    "line": "H_2O"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><msub><mi>a</mi><mi>n</mi></msub><mi>b</mi></mrow></math>",
+    "line": "a_n b"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msqrt><mn>2</mn></msqrt></math>",
+    "line": "√2"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msqrt><mi>a</mi><mo>+</mo><mi>b</mi></msqrt></math>",
+    "line": "√(a+b)"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mroot><mn>8</mn><mn>3</mn></mroot></math>",
+    "line": "8^(1/3)"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>i</mi></mrow></math>",
+    "line": "∑_(i=1)^n i"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mi>sin</mi><mo>⁡</mo><mspace width=\"0.1667em\"/><msup><mn>90</mn><mo>∘</mo></msup></mrow></math>",
+    "line": "sin 90∘"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mover accent=\"true\"><mrow><mi>A</mi><mi>B</mi></mrow><mo>→</mo></mover></math>",
+    "line": "(AB)→"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mi>f</mi><mfenced><mi>x</mi><mi>y</mi></mfenced></mrow></math>",
+    "line": "f(x,y)"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mo>(</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable><mo>)</mo></mrow></math>",
+    "line": "(1 2; 3 4)"
+  }
+]

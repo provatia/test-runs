@@ -29,7 +29,7 @@ In an examination whose `score_reports` is true, the assessment platform SHALL i
 - **THEN** no report exists for the 2 hours, and one is issued within 60 seconds of the mark
 
 ### Requirement: What a report holds
-A report SHALL hold its number, the organisation's name, the examination's title, the candidate's name and reference, the entry number, the date the attempt was completed, the outcomes a candidate reads of the result (`specs/platform/results-release` "Scores without a value") with their labels, values, and maxima, and the time it was issued, and nothing else of the result.
+A report SHALL hold its number, the organisation's name, the examination's title, the candidate's name and reference, the entry number, the date the attempt was completed, the outcomes a candidate reads of the result (`specs/platform/results-release` "Scores without a value") with their values, and with the labels and maxima of the version of the test that scored it, and the time it was issued, and nothing else of the result.
 
 #### Scenario: Report of SKD CPNS
 - **WHEN** the entry numbered 4817 of Budi Santoso, reference `2027-0042`, is released with `SCORE` 412 of 550, `TWK` 95 of 150, `TIU` 115 of 175, and `TKP` 202 of 225, all final
@@ -119,7 +119,7 @@ An operator SHALL revoke an organisation's earlier report key by the command of 
 - **THEN** the key set no longer holds the earlier key, the 300 reports keep their numbers and verify under the current key, and a statement forged under the earlier key verifies under no published key
 
 ### Requirement: Report withdrawn when its values change
-When a value that an issued report holds changes, by a mark, a correction of `specs/platform/marking` "Correcting a score", a rescoring, a change of its candidate record's name or reference, or a change of the examination's title, the assessment platform SHALL withdraw that report and issue another with a new number within 60 seconds. A withdrawn report SHALL keep its number and the time of its withdrawal, and nothing else.
+When a value, a label, or a range that an issued report holds changes, by a mark, a correction of `specs/platform/marking` "Correcting a score", a rescoring, a change of its candidate record's name or reference, or a change of the examination's title, the assessment platform SHALL withdraw that report and issue another with a new number within 60 seconds. A withdrawn report SHALL keep its number and the time of its withdrawal, and nothing else.
 
 #### Scenario: Score corrected after the report
 - **WHEN** an administrator corrects a score of a released result whose report shows `SCORE` 32, so that it becomes 33
@@ -128,6 +128,10 @@ When a value that an issued report holds changes, by a mark, a correction of `sp
 #### Scenario: Name corrected after the report
 - **WHEN** an administrator corrects the name "Budi Santosa" of a candidate record to "Budi Santoso", whose report is issued
 - **THEN** within 60 seconds the report shows as withdrawn, and a new report with another number holds "Budi Santoso"
+
+#### Scenario: Label corrected
+- **WHEN** an examination is rescored with a version of its test that labels the outcome `SCALED` "Skor TOEFL ITP" in place of "Skor", and changes no score
+- **THEN** within 60 seconds each issued report that shows `SCALED` is withdrawn, and the one issued in its place has the new label
 
 #### Scenario: Rescoring that changes no value of the report
 - **WHEN** a rescoring changes an item's outcome `RAW` that the examination does not give its candidates, and no value a report shows

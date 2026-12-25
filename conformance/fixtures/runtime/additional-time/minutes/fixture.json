@@ -34,7 +34,7 @@
     "expect": {
       "test": {
         "remaining": {
-          "minutes": 5400
+          "additional-time-minutes": 5400
         }
       }
     }
@@ -48,7 +48,7 @@
       "expect": {
         "test": {
           "remaining": {
-            "minutes": 5390
+            "additional-time-minutes": 5390
           }
         }
       }

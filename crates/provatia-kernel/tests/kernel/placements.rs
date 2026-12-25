@@ -330,7 +330,12 @@ async fn a_section_of_another_root_is_presented_with_its_own_items_before_and_af
     for (tenant, test) in [(tenant, created.created_id()), (other, copy)] {
         let described = format!("/v1/content/{test}/versions/1/description");
         let description = tenant.client.get(&described).await.json();
-        let items = json!(["earth", "mars", "saturn", "venus"]);
+        let items = json!([
+            { "qti_identifier": "earth", "title": "Earth" },
+            { "qti_identifier": "mars", "title": "mars" },
+            { "qti_identifier": "saturn", "title": "saturn" },
+            { "qti_identifier": "venus", "title": "venus" },
+        ]);
         assert_eq!(description["items"], items, "{description}");
         let attempt = CandidateAttempt::start_of_test(tenant, async |_| test).await;
         for (reference, fill) in [("I1", "green"), ("Q1", "red"), ("Q2", "gold")] {

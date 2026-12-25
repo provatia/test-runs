@@ -52,7 +52,6 @@ kernel=$(sed -n 's/^kernel: //p' "$work/printed")
 credential=$(sed -n 's/^API credential: //p' "$work/printed")
 delivery=$(sed -n 's/^delivery of the sample test: //p' "$work/printed")
 page=$(sed -n 's/^example host page: //p' "$work/printed")
-administrator=$(sed -n "s/^administrator's email address: //p" "$work/printed")
 invitation=$(sed -n "s/^administrator's invitation link: //p" "$work/printed")
 
 state=$(api --header "Authorization: Bearer $credential" "$kernel/v1/deliveries/$delivery" | jq --raw-output '.state')
@@ -65,5 +64,5 @@ api --header "Authorization: Bearer $credential" "$kernel/v1/deliveries/$deliver
 deliver_package content/sample "$kernel" "$credential" "$work" test.xml >/dev/null
 echo "the local start's API credential delivers the sample test, whose delivery starts an attempt"
 PROVATIA_URL=$kernel PROVATIA_CREDENTIAL=$credential PROVATIA_PAGE_URL=$page \
-  PROVATIA_ADMINISTRATOR=$administrator PROVATIA_INVITATION_LINK=$invitation \
+  PROVATIA_INVITATION_LINK=$invitation \
   pnpm --silent --filter @provatia/end-to-end test-local-start

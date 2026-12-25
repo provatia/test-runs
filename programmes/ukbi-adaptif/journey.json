@@ -59,11 +59,21 @@
               "at": "perangkat",
               "quote": "mikrofon untuk Seksi V Berbicara"
             }
-          ],
-          "demands": []
+          ]
         },
         {
-          "statement": "Mendengarkan, Merespons Kaidah, and Membaca adapt by stages: each holds four testlets, of the domains sintas, sosial, vokasional, and akademik, and the answers to one decide what follows it, so that the number of questions differs from candidate to candidate.",
+          "statement": "A candidate enters the test at the latest 30 minutes after its time.",
+          "cites": [
+            {
+              "document": "PU23",
+              "at": "p. 21",
+              "quote": "Batas waktu masuk bagi peserta dari waktu uji maksimal 30 menit."
+            }
+          ],
+          "demands": ["admission-closes"]
+        },
+        {
+          "statement": "Mendengarkan, Merespons Kaidah, and Membaca adapt by stages, with testlets of the domains sintas, sosial, vokasional, and akademik: a section begins at the second of eight levels, the answers to one testlet lead to an easier, an equal, or a harder one, and it ends at the second equal one in a row, so that the number of questions and the time differ from candidate to candidate.",
           "cites": [
             {
               "document": "MSAT",
@@ -71,31 +81,62 @@
               "quote": "Setiap modul mencakupi empat teslet yang terbagi atas teslet sintas, sosial, vokasional, dan akademik serta disajikan dalam jalur panel pengujian."
             },
             {
-              "document": "MSAT",
-              "at": "paragraph on MSAT",
-              "quote": "jumlah butir tiap peseta uji berbeda bergantung pada seberapa mampu ia mengerjalan modul"
-            },
-            {
               "document": "USP",
               "at": "p. 2",
               "quote": "multi stage adaptif testing (MSAT)"
+            },
+            {
+              "document": "PU23",
+              "at": "p. 3",
+              "quote": "Jawaban peserta atas lima butir soal tersebut akan menentukan jenis teslet uji selanjutnya yang akan diterima peserta uji, apakah dilanjutkan dengan karakteristik soal yang lebih mudah, setara, atau lebih sulit."
+            },
+            {
+              "document": "PU23",
+              "at": "p. 3",
+              "quote": "Pada saat peserta uji berada dalam jenjang teslet yang setara secara berturut-turut selama dua kali, tes berhenti untuk peserta uji tersebut."
+            },
+            {
+              "document": "PU23",
+              "at": "p. 3",
+              "quote": "setiap peserta akan mendapatkan jumlah soal dan waktu uji yang berbeda sesuai dengan estimasi kemampuannya."
+            },
+            {
+              "document": "PU23",
+              "at": "p. 3, and the drawing of p. 4",
+              "quote": "Berikut ini adalah contoh gambaran desain uji saat UKBI Adaptif berlangsung."
+            },
+            {
+              "document": "JS23",
+              "at": "p. 1",
+              "quote": "Peserta uji yang diestimasi tidak mampu mengerjakan teslet yang lebih sulit tidak akan melanjutkan ke teslet berikutnya."
             }
           ],
-          "demands": ["multistage-adaptive"]
+          "demands": ["multistage-adaptive"],
+          "note": "The reference simulation has one testlet of each domain in a section, and leads from it to the next domain or, as JS23 says of a candidate judged unable to do a harder testlet, out of the section."
         },
         {
-          "statement": "Each dialogue or monologue of Mendengarkan is followed by five questions.",
+          "statement": "Each dialogue or monologue of Mendengarkan is played once, and its five questions are answered while it plays.",
           "cites": [
             {
               "document": "UM",
               "at": "1",
               "quote": "Setiap dialog dan monolog terdiri atas 5 butir soal."
+            },
+            {
+              "document": "PU23",
+              "at": "p. 14",
+              "quote": "Setiap dialog atau monolog diperdengarkan hanya satu kali."
+            },
+            {
+              "document": "PU23",
+              "at": "p. 14",
+              "quote": "Soal harus dijawab sekaligus pada saat dialog atau monolog diperdengarkan."
             }
           ],
-          "demands": ["kinds-of-question"]
+          "demands": ["kinds-of-question", "recording-plays-once-by-itself"]
         },
         {
-          "statement": "In Merespons Kaidah the candidate first finds which of two marked parts of a sentence is wrong, and then chooses its correction of four options.",
+          "statement": "In Merespons Kaidah the candidate finds which of two marked parts is wrong, and chooses its correction of four options, two under each part: one choice names both.",
           "cites": [
             {
               "document": "UM",
@@ -106,9 +147,15 @@
               "document": "JT23",
               "at": "p. 8, huruf G",
               "quote": "Peuji memilih bagian yang salah di antara kedua pilihan bagian bergaris bawah"
+            },
+            {
+              "document": "PU23",
+              "at": "p. 15, and the screenshot of p. 25",
+              "quote": "Soal tertulis berupa kalimat yang direspons peserta dengan memilih opsi pengganti untuk bagian yang salah."
             }
           ],
-          "demands": ["kinds-of-question"]
+          "demands": ["kinds-of-question"],
+          "note": "The reference simulation lists the four options without the two marked parts."
         },
         {
           "statement": "Each task of Berbicara gives a time to prepare, and then a time in which the answer is recorded.",
@@ -122,6 +169,22 @@
           "demands": ["preparation-then-response"]
         },
         {
+          "statement": "The recording of a task of Berbicara opens at the end of the time to prepare, or sooner where the candidate begins it, and is made once.",
+          "cites": [
+            {
+              "document": "PU23",
+              "at": "p. 33",
+              "quote": "Namun, jika sudah siap untuk melakukan perekaman sebelum menit ke-8, Anda dapat mengeklik tombol Mulai Sekarang."
+            },
+            {
+              "document": "PU23",
+              "at": "p. 33",
+              "quote": "perekaman suara hanya dapat dilakukan satu kali, tanpa pengulangan"
+            }
+          ],
+          "note": "The recording of the reference simulation opens at the end of the time to prepare."
+        },
+        {
           "statement": "Paket 1 holds Mendengarkan, Merespons Kaidah, and Membaca; Paket 2 adds Menulis, and Paket 3 Berbicara.",
           "cites": [
             {
@@ -131,11 +194,66 @@
             }
           ],
           "demands": ["chosen-subjects-per-candidate"]
+        },
+        {
+          "statement": "The questions of a testlet stand under one another on one page, in Membaca beside their text, and the time left counts down above them.",
+          "cites": [
+            {
+              "document": "PU23",
+              "at": "p. 27, and its screenshots",
+              "quote": "Pada Seksi III Membaca soal akan muncul seperti dalam gambar berikut."
+            },
+            {
+              "document": "PU23",
+              "at": "p. 33, and its screenshot",
+              "quote": "Soal untuk berbicara akan muncul seperti berikut."
+            }
+          ],
+          "demands": ["remaining-time-shown"],
+          "note": "The reference simulation shows one question at a time."
+        },
+        {
+          "statement": "In Mendengarkan the time of each question is set, so that nobody leaves the section before it has passed; in Merespons Kaidah and Membaca the candidate goes on from a testlet once they have answered it.",
+          "cites": [
+            {
+              "document": "PU23",
+              "at": "p. 24",
+              "quote": "Waktu pengerjaan setiap soal tes mendengarkan sudah ditentukan sehingga Anda tidak dapat melompat ke seksi berikutnya meskipun Anda sudah menjawab semua soal."
+            },
+            {
+              "document": "PU23",
+              "at": "p. 26",
+              "quote": "Anda dapat langsung berlanjut ke paket soal berikutnya tanpa harus menunggu waktu berakhir"
+            },
+            {
+              "document": "PU23",
+              "at": "p. 27",
+              "quote": "Setiap paket soal pada Seksi III Membaca dapat diselesaikan tanpa harus menunggu waktu Seksi III Membaca selesai."
+            }
+          ],
+          "note": "PU23 gives no time of a question, so the reference simulation limits each testlet, and lets a candidate leave one of Mendengarkan sooner."
+        },
+        {
+          "statement": "At a technical fault the test stops; once it is mended, the candidate sees the last question answered and the time that has passed. One whose network or device failed may take the test again, free of charge, on a written statement with proof.",
+          "cites": [
+            {
+              "document": "PU23",
+              "at": "p. 24",
+              "quote": "proses ujian akan terhenti. Saat kendala telah teratasi, sistem akan menampilkan soal terakhir yang telah Anda isi dan waktu yang sudah dilewati."
+            },
+            {
+              "document": "PU23",
+              "at": "p. 35",
+              "quote": "Peserta yang mengalami kendala jaringan atau perangkat pada saat pengujian dapat melakukan pengujian ulang secara gratis."
+            }
+          ],
+          "demands": ["make-up-examination"],
+          "note": "PU23 does not say whether the minutes of the fault count."
         }
       ]
     },
     {
-      "screen": "Skor",
+      "screen": "Skor and Sertifikat",
       "statements": [
         {
           "statement": "The score of Paket 1 is known as soon as the test ends; that of Paket 2 and 3 once Menulis and Berbicara are rated.",
@@ -154,8 +272,13 @@
           "demands": ["score-shown-at-end", "marker-scored-response"]
         },
         {
-          "statement": "The score is estimated by item response theory, on a scale of 251 to 800.",
+          "statement": "The system estimates a candidate's ability from items analysed by item response theory, and the score lies between 251 and 800.",
           "cites": [
+            {
+              "document": "MSAT",
+              "at": "paragraph on the modules",
+              "quote": "jumlah soal yang sesuai dengan estimasi kemampuan yang dipotret oleh sistem MSAT"
+            },
             {
               "document": "USP",
               "at": "p. 2",
@@ -167,7 +290,8 @@
               "quote": "Terbatas (Skor 251-325)"
             }
           ],
-          "demands": ["scaled-ability-at-completion"]
+          "demands": ["scaled-ability-at-completion"],
+          "note": "Badan Bahasa does not say how the ability becomes the score."
         },
         {
           "statement": "The score gives one of seven levels, I to VII, each with its predikat, from Istimewa to Terbatas.",
@@ -179,6 +303,17 @@
             }
           ],
           "demands": ["level-from-score"]
+        },
+        {
+          "statement": "The certificate is issued at the end of the week, and the candidate downloads it from their account.",
+          "cites": [
+            {
+              "document": "UH",
+              "at": "Alur Pelaksanaan UKBI Adaptif, 8",
+              "quote": "Sertifikat diterbitkan pada hari Jumat, Sabtu, atau Minggu setiap pekan. b. Sertifikat dapat diunduh dari akun UKBI masing-masing peserta."
+            }
+          ],
+          "demands": ["report-downloaded-by-candidate"]
         }
       ]
     }

@@ -76,6 +76,19 @@ export function needsNobody({
   return admittedBy === "automatic" && waiting === 0;
 }
 
+/**
+ * Whether what `examination` awaits, while it is open, is that its codes are
+ * shared: its candidates enter by them alone, and none has.
+ */
+export function awaitsCodes(
+  examination: Pick<
+    ListedExamination,
+    "admitted_by" | "codes_used" | "entries_waiting"
+  >,
+): boolean {
+  return needsNobody(examination) && !examination.codes_used;
+}
+
 /** Until `closes`, or no longer, candidates start one that is running. */
 export function shownOpening(
   closes: string,

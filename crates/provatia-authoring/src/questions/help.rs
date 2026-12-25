@@ -1,7 +1,7 @@
 //! Help with words of a text: what a candidate whose access needs or whose
 //! examination allow it is given beside them.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use provatia_qti::{Identifier, Language};
 use serde::Serialize;
@@ -9,7 +9,7 @@ use utoipa::ToSchema;
 
 use super::catalogs;
 use super::texts::Text;
-use super::tree::{Element, Node};
+use super::tree::{Element, Node, every};
 
 /// The support that explains words.
 const EXPLANATION: &str = "glossary-on-screen";
@@ -50,7 +50,6 @@ pub struct Help {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Translation {
     /// The language, as a language tag of BCP 47.
-    #[serde(serialize_with = "super::as_text")]
     #[schema(value_type = String, example = "id")]
     pub language: Language,
     /// The words in it.
@@ -61,7 +60,6 @@ pub struct Translation {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct SignedVideo {
     /// The sign language, as a language tag of BCP 47.
-    #[serde(serialize_with = "super::as_text")]
     #[schema(value_type = String, example = "ase")]
     pub language: Language,
     /// The path of the video, an MP4 file.
@@ -124,8 +122,7 @@ impl Help {
 /// The help that the catalogs `info` hold with the words of each `span` of
 /// `body`, in the order of the catalogs.
 pub(super) fn read(body: &[Node], info: Option<&Element>) -> Vec<Help> {
-    let mut helped = BTreeSet::new();
-    collect_references(body, &mut helped);
+    let helped = named(body);
     catalogs::all(info)
         .filter(|catalog| {
             let id = catalog.attribute("id");
@@ -135,36 +132,11 @@ pub(super) fn read(body: &[Node], info: Option<&Element>) -> Vec<Help> {
         .collect()
 }
 
-/// The help that something in `body` refers to, and whether each reference to
-/// it is that of a `span`. What stands for a sound or a video is none.
-pub(super) fn named(body: &Element) -> BTreeMap<String, bool> {
-    let mut named = BTreeMap::new();
-    collect_named(body, &mut named);
-    named
-}
-
-/// Adds what the elements of `holder` refer to to `named`.
-fn collect_named(holder: &Element, named: &mut BTreeMap<String, bool>) {
-    for element in holder.elements() {
-        let reference = element
-            .attribute(catalogs::REFERENCE)
-            .filter(|_| !matches!(element.name.as_str(), "audio" | "video"));
-        if let Some(reference) = reference {
-            let is_of_spans = named.entry(reference.to_owned()).or_insert(true);
-            *is_of_spans &= element.name == "span";
-        }
-        collect_named(element, named);
-    }
-}
-
-/// Adds the catalog that each `span` of `nodes` refers to to `helped`.
-fn collect_references<'a>(nodes: &'a [Node], helped: &mut BTreeSet<&'a str>) {
-    for element in nodes.iter().filter_map(Node::element) {
-        if element.name == "span" {
-            helped.extend(element.attribute(catalogs::REFERENCE));
-        }
-        collect_references(&element.content, helped);
-    }
+/// The help that the `span`s of `body` name.
+pub(super) fn named(body: &[Node]) -> BTreeSet<String> {
+    let spans = every(body).filter(|element| element.name == "span");
+    let names = spans.filter_map(|span| span.attribute(catalogs::REFERENCE));
+    names.map(ToOwned::to_owned).collect()
 }
 
 /// The entry of a card in `language`.

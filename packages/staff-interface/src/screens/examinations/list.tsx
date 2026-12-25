@@ -17,6 +17,7 @@ import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
 import { shownWindow } from "../../time/shown.ts";
 import {
+  awaitsCodes,
   FOLLOWED_AFTER_MILLISECONDS,
   needsNobody,
   shownOpening,
@@ -112,6 +113,7 @@ function StageLink({
   const words = examinationsStrings.useStrings().examinations;
   const { id, title } = examination;
   const path = `/examinations/${id}`;
+  const writes = scopes.includes("examinations:write");
   const link = (
     to: string,
     text: string,
@@ -127,14 +129,13 @@ function StageLink({
   );
   switch (stage) {
     case "draft":
-      return scopes.includes("examinations:write")
-        ? link("", words.finish)
-        : null;
+      return writes ? link("", words.finish) : null;
     case "published":
-      return scopes.includes("examinations:write")
-        ? link("/access-codes", words.shareCodes)
-        : null;
+      return writes ? link("/access-codes", words.shareCodes) : null;
     case "running":
+      if (writes && awaitsCodes(examination)) {
+        return link("/access-codes", words.shareCodes);
+      }
       return needsNobody(examination)
         ? scopes.includes("results:read")
           ? link("/results", words.results, "text")

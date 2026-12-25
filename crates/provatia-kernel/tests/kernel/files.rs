@@ -4,16 +4,19 @@
 
 use std::time::Duration;
 
+use provatia_service_testing::pass_time;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::breaks::{pass, pnp_document};
+use crate::breaks::pnp_document;
 use crate::delivery_ends::hold_ends;
 use crate::support::documents::{
     IMAGE, ITEM_TYPE, PDF, TEST_TYPE, item_of, item_package, item_ref, package, test,
 };
 use crate::support::operations::EVERY_SCOPE;
-use crate::support::{CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, end_now, intervene};
+use crate::support::{
+    BACKENDS, Backend, CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, end_now, intervene,
+};
 
 /// The declaration of the response of a file interaction.
 const FILE_RESPONSE: &str =
@@ -35,7 +38,13 @@ pub(crate) fn upload_package(accepted: Option<&str>) -> Vec<(String, Vec<u8>)> {
 
 /// An attempt of [`upload_package`], its item presented.
 async fn uploading(accepted: Option<&str>) -> CandidateAttempt {
-    let attempt = CandidateAttempt::start_of_package(&upload_package(accepted)).await;
+    uploading_to(Backend::Filesystem, accepted).await
+}
+
+/// [`uploading`], with the files stored on `backend`.
+async fn uploading_to(backend: Backend, accepted: Option<&str>) -> CandidateAttempt {
+    let tenant = Tenant::on_backend(backend, &SCOPES).await;
+    let attempt = CandidateAttempt::start_of(tenant, &upload_package(accepted)).await;
     attempt.view().await;
     attempt
 }
@@ -111,7 +120,7 @@ async fn a_suspended_attempt_refuses_the_candidates_uploads_and_downloads() {
 /// kernel/breaks#File read after the limit
 #[tokio::test]
 async fn a_file_is_downloaded_once_the_break_has_reached_its_limit() {
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
     let (_, delivery) = tenant
         .client
         .deliver_with(&upload_package(None), &json!({ "break_seconds": 600 }))
@@ -141,7 +150,7 @@ async fn a_file_is_downloaded_once_the_break_has_reached_its_limit() {
         .execute(&tenant.database())
         .await
         .expect("the deadline is held");
-    pass(&tenant, &attempt.id, Duration::from_secs(601)).await;
+    pass_time(&tenant.database(), Duration::from_mins(10)).await;
     let downloaded = attempt
         .get(
             &format!(
@@ -193,60 +202,62 @@ async fn a_file_of_an_attempt_suspended_at_its_delivery_s_end_is_downloaded_afte
 /// kernel/candidate-session#Upload within limits
 #[tokio::test]
 async fn a_pdf_uploaded_to_an_interaction_accepting_pdf_is_recorded_and_retrieved() {
-    let attempt = uploading(Some("application/pdf")).await;
-    let uploaded = attempt
-        .upload(
-            "I1",
-            ("upload-1", 0),
-            ("report.pdf", "application/pdf"),
-            PDF.to_vec(),
-        )
-        .await;
-    let file = uploaded_file(&uploaded);
-    assert_eq!(
-        (&file["mime"], &file["name"]),
-        (&json!("application/pdf"), &json!("report.pdf"))
-    );
-    let id = file["id"].as_str().expect("the file has an identifier");
-    assert!(id.starts_with("fil_"), "{id}");
-    let view = attempt.item().await.json();
-    assert_eq!(view["responses"]["RESPONSE"]["base"]["file"], file);
-    let downloaded = attempt
-        .get(
-            &format!("/v1/attempts/{}/files/{id}", attempt.id),
-            &attempt.token,
-        )
-        .await;
-    assert_eq!(
-        (
-            downloaded.status,
-            downloaded.content_type(),
-            downloaded.body()
-        ),
-        (StatusCode::OK, "application/pdf", PDF)
-    );
+    for backend in BACKENDS {
+        let attempt = uploading_to(backend, Some("application/pdf")).await;
+        let uploaded = attempt
+            .upload(
+                "I1",
+                ("upload-1", 0),
+                ("report.pdf", "application/pdf"),
+                PDF.to_vec(),
+            )
+            .await;
+        let file = uploaded_file(&uploaded);
+        assert_eq!(
+            (&file["mime"], &file["name"]),
+            (&json!("application/pdf"), &json!("report.pdf"))
+        );
+        let id = file["id"].as_str().expect("the file has an identifier");
+        assert!(id.starts_with("fil_"), "{id}");
+        let view = attempt.item().await.json();
+        assert_eq!(view["responses"]["RESPONSE"]["base"]["file"], file);
+        let downloaded = attempt
+            .get(
+                &format!("/v1/attempts/{}/files/{id}", attempt.id),
+                &attempt.token,
+            )
+            .await;
+        assert_eq!(
+            (
+                downloaded.status,
+                downloaded.content_type(),
+                downloaded.body()
+            ),
+            (StatusCode::OK, "application/pdf", PDF)
+        );
 
-    let repeated = attempt
-        .upload(
-            "I1",
-            ("upload-1", 0),
-            ("report.pdf", "application/pdf"),
-            PDF.to_vec(),
-        )
-        .await;
-    assert_eq!(
-        repeated.json(),
-        uploaded.json(),
-        "a repeated upload is recorded once"
-    );
-    let kept = attempt
-        .tenant
-        .stored_objects()
-        .await
-        .into_iter()
-        .filter(|object| object.contains("/files/"))
-        .count();
-    assert_eq!(kept, 1, "the repeat's bytes are not kept");
+        let repeated = attempt
+            .upload(
+                "I1",
+                ("upload-1", 0),
+                ("report.pdf", "application/pdf"),
+                PDF.to_vec(),
+            )
+            .await;
+        assert_eq!(
+            repeated.json(),
+            uploaded.json(),
+            "a repeated upload is recorded once"
+        );
+        let kept = attempt
+            .tenant
+            .stored_objects()
+            .await
+            .into_iter()
+            .filter(|object| object.contains("/files/"))
+            .count();
+        assert_eq!(kept, 1, "the repeat's bytes are not kept");
+    }
 }
 
 /// An attempt at the recording interaction, whose module the content names.
@@ -375,8 +386,7 @@ async fn a_file_a_save_replaces_or_clears_is_no_longer_retrievable() {
 }
 
 /// A file of 21 MB declared by its length is refused before a byte of it
-/// is stored, and the kernel reads the rest of the body before it answers,
-/// so that the client, still sending, reads the refusal.
+/// is stored, and the client, still sending, reads the refusal.
 ///
 /// kernel/candidate-session#File too large
 #[tokio::test]

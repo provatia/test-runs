@@ -155,27 +155,16 @@ for (const { browserLocale, strings } of LANGUAGES) {
     test("staff members are imported, and their links saved twice, with the keyboard alone, passing the screen check", async ({
       page,
     }) => {
-      const { staffImport: words, csvImport } = strings;
+      const { staffImport: words, listEntry } = strings;
       await page.goto("/settings/staff-members");
-      await reach(page, page.getByRole("link", { name: csvImport.title }));
+      await reach(page, page.getByRole("link", { name: listEntry.title }));
       await page.keyboard.press("Enter");
       const heading = page.getByRole("heading", { level: 1 });
-      await expect(heading).toHaveText(csvImport.title);
-      const example = await page.locator(".staff-document").textContent();
-      const data = [
-        ...Object.values(DATA),
-        (example ?? "").trim(),
-        "staff.csv",
-        // The words of the file, and the API's of a fault.
-        /^[a-z]+$/,
-        /^must name one or more of /,
-      ];
-      /** Chooses a file of `rows` in the file chooser, and sends it. */
-      const send = async (...rows: readonly string[]) => {
-        await reach(
-          page,
-          page.getByRole("button", { name: strings.files.choose }),
-        );
+      await expect(heading).toHaveText(words.title);
+      const data = [...Object.values(DATA), "Lab 9"];
+      /** Chooses a list of `rows` with the button `name`, and enters it. */
+      const enter = async (name: string, ...rows: readonly string[]) => {
+        await reach(page, page.getByRole("button", { name, exact: true }));
         const chooser = page.waitForEvent("filechooser");
         await page.keyboard.press("Enter");
         const lines = ["name,email_address,roles,examination,room", ...rows];
@@ -186,10 +175,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
           mimeType: "text/csv",
           buffer: Buffer.from(lines.join("\n")),
         });
-        await reach(
-          page,
-          page.getByRole("button", { name: strings.files.import, exact: true }),
-        );
+        const submit = words.import(rows.length);
+        await reach(page, page.getByRole("button", { name: submit }));
+        await checkScreen(page, strings, data);
         await page.keyboard.press("Enter");
       };
       const rows = Array.from(
@@ -197,22 +185,22 @@ for (const { browserLocale, strings } of LANGUAGES) {
         () => `${uniqueName()},${uniqueEmailAddress()},marker,,`,
       );
 
-      await send(...rows, `${uniqueName()},${uniqueEmailAddress()},proctor,,`);
-      const faults = page.getByRole("table", { name: csvImport.faults });
-      await expect(faults.getByRole("row").nth(1)).toContainText(/^4roles/);
+      await enter(
+        listEntry.enter,
+        ...rows,
+        `${uniqueName()},${uniqueEmailAddress()},invigilator,,Lab 9`,
+      );
+      await expect(heading).toHaveText(listEntry.toCorrect(1));
+      await expect(
+        page.getByRole("table").getByRole("row").nth(1),
+      ).toContainText(`5${listEntry.headings.room}Lab 9`);
       await checkScreen(page, strings, data);
 
       const saved = page.waitForEvent("download");
       // Two rows of one person, who has one link.
-      await send(...rows, rows[0] ?? "");
+      await enter(listEntry.chooseCorrected, ...rows, rows[0] ?? "");
       const file = await saved;
-      expect(file.suggestedFilename()).toBe(`${words.linksFile}.csv`);
-      const text = await readFile(await file.path(), "utf8");
-      const links = text.match(/http:[^,]+/g) ?? [];
-      expect(links).toHaveLength(4);
-      for (const link of links) {
-        expect(link).toMatch(SIGN_IN_LINK);
-      }
+      expect(file.suggestedFilename()).toBe(`${words.linksFile}.xlsx`);
       const notice = page.getByRole("status").filter({ hasText: /\b3\b/ });
       await expect(notice).toBeVisible();
       await checkScreen(page, strings, data);
@@ -221,15 +209,15 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const savedAgain = page.waitForEvent("download");
       await reach(page, again);
       await page.keyboard.press("Enter");
-      expect(await readFile(await (await savedAgain).path(), "utf8")).toBe(
-        text,
+      expect(await readFile(await (await savedAgain).path())).toEqual(
+        await readFile(await file.path()),
       );
 
       await reach(page, page.getByRole("link", { name: words.toList }));
       await page.keyboard.press("Enter");
       await expect(heading).toHaveText(strings.staffMembers.title);
       await page.goBack();
-      await expect(heading).toHaveText(csvImport.title);
+      await expect(heading).toHaveText(words.title);
       await expect(again).toHaveCount(0);
     });
 
@@ -268,7 +256,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const actors = rows.getByRole("link");
 
       await page.goto(`/settings/audit-trail?actor=${id}`);
-      await expect(actors).toHaveText([name, name, name]);
+      await expect(actors).toHaveText([name, name, name, name]);
       await reach(page, actors.first());
       await page.keyboard.press("Enter");
       await expect(heading).toHaveText(name);
@@ -304,8 +292,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
         auditTrail.actions["staff.set_password"],
         auditTrail.actions["staff.start_enrollment"],
         auditTrail.actions["staff.enroll"],
+        auditTrail.actions["staff.sign_in"],
       ]);
-      await expect(actors).toHaveText([former, former, former]);
+      await expect(actors).toHaveText([former, former, former, former]);
       await reach(page, actors.first());
       await page.keyboard.press("Enter");
       await expect(heading).toHaveText(former);

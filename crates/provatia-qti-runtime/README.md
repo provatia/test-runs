@@ -80,8 +80,8 @@ Every item is documented where it is defined; `cargo doc --package provatia-qti-
 | To | Export |
 |---|---|
 | Build what a session runs, once for each test or item version | `ItemContent`, `TestContent`, `image_files` with `ImageFile` and `ItemImages` |
-| Run a session | `ItemSession` with `ItemSetup`; `TestSession` with `TestSetup`, `PartWindow`, and `Exposure`; `Context`, `Timestamp` |
-| Show a session | `Position`, `Moves`, `TimedUnit`, `Feedback`, `ShownRubricBlock`, `ItemControl` |
+| Run a session | `ItemSession` with `ItemSetup`; `TestSession` with `TestSetup` and `PartWindow`; `Context`, `Timestamp` |
+| Show a session | `Position`, `Moves`, `TimedUnit`, `Feedback`, `ItemControl` |
 | Store a session, and restore it with only the items an input needs | `SavedTestSession`, `Restored`, `ItemsNeeded`, `WholePlan`, `HeldKeys` |
 | Run an adaptive section | `StageRequest` |
 | Learn why something was rejected | An error for each subject, such as `TestInputError`, an enumeration of its causes |
@@ -137,7 +137,7 @@ Where QTI leaves a choice open, the [interpretation record](../../conformance/in
 | Items left | The item is suspended. Another window may still answer it, in a candidate session of no duration | Its duration counts the time spent on it alone |
 | Re-evaluation | The new version's template processing runs from the session's seed, and again with the values the session drew where the version draws others. A version that would still have shown the candidate something else is rejected | An answer is scored by the values the candidate saw |
 | Test feedback | That of an ended part stays visible until the test ends, and after | A client that asks after its next input still finds it |
-| Stages of an adaptive section | The items presented are a part of the session's plan, and the clock stands still while the session waits | The CAT engine decides them as the session runs |
+| Stages of an adaptive section | The items presented are a part of the session's plan | The CAT engine decides them as the session runs |
 
 ### Restoring some of the items
 
@@ -161,7 +161,7 @@ Outcome processing reads every item. A submission runs it at once, unless `TestC
 | `qti-repeat` | 65,536 rounds or values | NULL |
 | A template constraint that does not hold | 100 runs of template processing | Processing goes on after the constraint, the variables at their defaults |
 | A pattern | 1,024 characters, 1,000 positions, an automaton of 1 MiB; 4 MiB for an item, of which a template variable that holds a pattern reserves 1 MiB | The content is not built |
-| A pattern match | 2,000,000 positions times bytes (INT-053) | The run stops as at the limit above, and a pattern mask is not met |
+| A pattern match | 2,000,000 positions times bytes, and 10,000,000 for a pattern mask (INT-053) | The run stops as at the limit above, and a pattern mask is not met |
 | The variables one presentation prints | 1 MiB | A variable that would pass it prints nothing |
 
 ## Tests
@@ -171,4 +171,4 @@ Outcome processing reads every item. A submission runs it at once, unless `TestC
 | The behaviour of QTI, as another implementation would be judged | The [runtime fixtures](../../conformance/README.md#runtime-fixtures), run by the [runtime adapter](../../tools/provatia-runtime-adapter/README.md) |
 | Why an input is rejected, presentation, time, saving, and adaptive sections | `tests/qti_runtime/` |
 | The same inputs, times, and seed give the same session, also when it is saved and restored between them | `tests/qti_runtime/determinism.rs` and `replay.rs` |
-| Later builds restore what earlier ones saved | `tests/qti_runtime/corpus/version_1/`: sessions that together hold every field of the saved form. A change that adds a field or a kind of value adds one with `PROVATIA_WRITE_CORPUS=<fixture> cargo test --package provatia-qti-runtime corpus`. From the first release a file is never changed; before it, a change of the form writes every file again ([Compatibility](../../docs/releasing.md#compatibility)) |
+| Later builds restore what earlier ones saved | `tests/qti_runtime/corpus/version_1/`: sessions that together hold every field of the saved form, but for those that no fixture leaves in a session, which `saved.rs` holds. A change that adds a field or a kind of value adds one with `PROVATIA_WRITE_CORPUS=<fixture> cargo test --package provatia-qti-runtime corpus`. From the first release a file is never changed; before it, a change of the form writes every file again ([Compatibility](../../docs/releasing.md#compatibility)) |

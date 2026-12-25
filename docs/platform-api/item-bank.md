@@ -4,7 +4,7 @@ An organisation's item bank, which `specs/platform/item-bank` requires: the cont
 
 ## Importing a package
 
-`POST /v1/packages`, with `content:write`, takes a QTI 3 content package as `application/zip`, of at most 128 MiB, the kernel's bound, and imports it into the kernel with the organisation's API credential. A request repeated with its [`Idempotency-Key`](conventions.md#idempotency) imports nothing and is answered with what the first imported; one without a key imports the package again and adds versions. It answers with 201 and each content object the import created or gave a new version: its identifier, `kind`, QTI identifier, title, and version:
+`POST /v1/packages`, with `content:write`, takes a QTI 3 content package as `application/zip`, of at most 128 MiB, the kernel's bound, and imports it into the kernel with the organisation's API credential. A request repeated with its [`Idempotency-Key`](conventions.md#idempotency) imports nothing and is answered with what the first imported; one without a key imports the package again and adds versions. It answers with 201 and each content object the import created or gave a new version: its identifier, `kind`, QTI identifier, title, and version, and what of that version will not work, as the [kernel](../kernel-api/content.md#documents) states it: `key_fault`, where nobody can score on an item or its key holds an answer that no candidate can give, and `companion_materials`, the kinds of material it declares, which no candidate gets:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/packages" --header "Content-Type: application/zip" \
@@ -17,7 +17,8 @@ staff "$PROVATIA_PLATFORM_URL/v1/packages" --header "Content-Type: application/z
   "kind": "test",
   "qti_identifier": "examination-mars",
   "title": "Mars examination",
-  "version": 2
+  "version": 2,
+  "companion_materials": []
 }
 ```
 
@@ -144,6 +145,18 @@ staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/references" | jq '.data[0] | {ki
 { "kind": "test", "title": "Mars examination", "version": 2, "referenced_versions": [2] }
 ```
 
+A test that holds it through a question set names the set in `through`, with the versions that the set's own latest version holds: a later version of a question reaches such a test once the set holds it, and the test is changed after that.
+
+`GET /v1/content/{content}/examinations`, with `content:read`, lists the published and closed examinations whose test holds a question, whatever version of the test each offers, the latest published first. Each has the `versions` of the question that score it, when it opens, how many of its entries have `started`, and how many have a `released` result. One with an earlier version takes the latest by a [rescoring](results.md#rescoring-an-examination), which also gives it to whoever starts afterwards:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/examinations" | jq '.data[0] | {title, state, versions, started, released}'
+```
+
+```json
+{ "title": "Mars, examination hall", "state": "published", "versions": [1], "started": 1, "released": 0 }
+```
+
 ## Reading a content version
 
 `GET /v1/content/{content}/versions/{version}`, with `content:read`, answers with the version's QTI document, as `application/xml`, byte for byte as it was imported. The audit trail tells [who read](audit.md#reading-the-trail) a version of a question or a passage, here and wherever else the API answers with one:
@@ -152,7 +165,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/references" | jq '.data[0] | {ki
 staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/versions/1" | cmp - content/examination/items/essay.xml
 ```
 
-`GET /v1/content/{content}/versions/{version}/description` describes the version without executing it: its `title`; its `outcomes`, in the order declared, each with its `minimum` and `maximum` when declared and, when it is scored externally, who scores it as `external_scored`, `human` or `external_machine`; its `question_kinds`, those of a test being the [kinds](#kinds-of-question) of its questions; its `vendor_extensions`, each element of its document whose behaviour a vendor defines, by its name as `kind` with its `line` and `column`: a `qti-custom-interaction`, a `qti-custom-operator`, and a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace; its `misfit_rules`, each processing rule that never gives its `variable` a value, since it gives a value of the type `given` where the variable has the type `declared`, with its `line` and `column`; and, for a test, its `structure`, as the [kernel's](../kernel-api/content.md) gives it: its test parts and their sections, with their time limits in seconds and the items each holds, so that a test is compared with the format of a testing programme before an examination offers it:
+`GET /v1/content/{content}/versions/{version}/description` describes the version without executing it: its `title`; its `outcomes`, in the order declared, each with its `minimum` and `maximum` when declared and, when it is scored externally, who scores it as `external_scored`, `human` or `external_machine`; its `question_kinds`, those of a test being the [kinds](#kinds-of-question) of its questions; whether it, or a question of a test, `declares_context`, a variable whose value a preview or an examination gives; its `vendor_extensions`, each element of its document whose behaviour a vendor defines, by its name as `kind` with its `line` and `column`: a `qti-custom-interaction`, a `qti-custom-operator`, and a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace; its `misfit_rules`, each processing rule that never gives its `variable` a value, since it gives a value of the type `given` where the variable has the type `declared`, with its `line` and `column`; its `key_fault`, its `unmatched_keys`, and its `companion_materials`, as the [kernel's](../kernel-api/content.md#descriptions) gives them; and, for a test, its `structure`, as the [kernel's](../kernel-api/content.md) gives it: its test parts and their sections, with their time limits in seconds and the items each holds, so that a test is compared with the format of a testing programme before an examination offers it:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/versions/1/description" | jq '{title, outcomes, question_kinds}'
@@ -192,12 +205,14 @@ When the kernel does not answer, or answers with a failure of its own, a request
 
 An `id` in a question reaches the browser of the candidate, as do `uses`, `takes`, and the order of a list, so none of them should tell what is right: draw each `id` by chance where the order of writing would, as the staff interface does.
 
+Two options, statements, columns, choices of a gap, or words of a bank that read the same are refused, since no candidate can tell which of them counts. A word that belongs in two gaps stands in the `bank` once, and its `uses` says how often it may be used, as the `takes` of a column does.
+
 | `kind` | States beside them |
 |---|---|
 | `one_answer` | 2 to 20 `options`, each with an `id` that names it in a response and a `text` of one line; `right`, the `id` of the right one; and either `wrong_costs`, what a wrong answer takes away, or `points` in every option, in the place of the question's own |
 | `several_answers` | `options` as before; `right`, a list of 1 or more; `points_for`, `all` for the points where every choice is right, the default, `each` for the points of each right choice, of which a wrong one takes one away, or `each_right` for the points of each right choice alone; and `choose` |
 | `statements` | 1 to 20 `statements` and 2 to 5 `columns`, all with an `id` of their own and a `text`; `right`, a list of the one right column of each statement; `points_for`; and `choose`. With `as_pairs` as `true` they are shown as pairs to match in the place of a table: then there are up to 20 columns, and a statement may have several right ones. A column states as `takes` how many statements it takes, all of them when omitted |
-| `typed` | `answer`, `number` or `text`; 1 to 20 `accepted`, each a string: a number such as `"3.5"`, which is typed with a point or a comma, or a text of at most 200 characters, in any case and without the white space around it; and `wrong_costs` |
+| `typed` | `answer`, `number` or `text`; 1 to 20 `accepted`, each a string: a number such as `"1384.5"`, which is typed with a point or a comma before its decimals, and may be with its thousands parted, as `1.384,5`, or a text of at most 200 characters, in any case and without the white space around it, to which the other form of its apostrophes, straight or curly, is added while there are fewer than 20; and `wrong_costs` |
 | `essay` | `least_words` and `greatest_words`, each optional; and `guide`, a text that markers read beside each response and candidates never do |
 | `spoken` | `prepare_seconds`, 0 to 600, and `speak_seconds`, 1 to 600; and `guide` |
 | `gaps` | [Gaps](#places-in-a-text) of its text, and what fills them |
@@ -240,7 +255,7 @@ jq . <<<"$question"
 
 The question is version 1 of an item, a QTI document that the platform keeps no copy of, at `path` in `root`. A question that lacks something is refused with 422 and `invalid_request`, and `errors` names every member at fault, as `/right`; nothing is stored. A request repeated with its [`Idempotency-Key`](conventions.md#idempotency) stores nothing and is answered with the question the first stored; where the first failed on its way, the repeat finishes it. Each version is recorded as `content.write`, whose resource is written `<item>/versions/<n>`, with the event `content.versioned`.
 
-`GET /v1/questions/{item}`, with `content:read`, reads an item's latest version as a question, or the one that `version` names, whether it was written here or imported:
+`GET /v1/questions/{item}`, with `content:read`, reads an item's latest version as a question, or the one that `version` names, whether it was written here or imported. An imported one may lack its `language`, or what stands for a sound or a video, which a change of it has to state:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/questions/$(jq --raw-output .id <<<"$question")?version=1" | jq '.question.right'
@@ -342,7 +357,7 @@ A text is markup of the HTML that QTI takes: `<p>`, `<strong>`, `<em>`, `<sup>`,
 | `<img>` | Its `src`, a [file](#files), and in `alt` what it shows, or `alt=""` where it only decorates; the refusal of one without `alt` gives its number |
 | `<audio>` | Its `src`. It stands between the blocks, only in the text of a question or a passage, and one entry of `sounds` names it as `file`. Where words are marked, or gaps are filled from a bank, it stands before the first of them, as a `<video>` does |
 
-An entry of `sounds` states a `transcript`, a text for candidates whose access needs ask for it, or `tests_listening` as `true`, which tells whoever assigns access needs that there is none. For a question it may state `plays`, how often a candidate plays the sound, 1 to 10 times, `starts_by_itself`, and `repeats_by_itself`.
+The entries of `sounds` stand in any order. Each states a `transcript`, a text for candidates whose access needs ask for it, or `tests_listening` as `true`, which tells whoever assigns access needs that there is none. For a question it may state `plays`, how often a candidate plays the sound, 1 to 10 times, `starts_by_itself`, and `repeats_by_itself`.
 
 ### Passages
 
@@ -372,7 +387,7 @@ A question states its passage when it is created, and is stored in the root of t
 
 ### Videos and help with words
 
-A `video` stands in a text as an `audio` does, by itself and with nothing in it. `videos` holds an entry for each, by its `src` as `file`, with `captions`, the `file` and the `language` of a WebVTT file of the same root, or with `says_nothing` as `true`. A video with neither is refused.
+A `video` stands in a text as an `audio` does, by itself and with nothing in it. `videos` holds an entry for each, in any order, by its `src` as `file`, with `captions`, the `file` and the `language` of a WebVTT file of the same root, or with `says_nothing` as `true`. A video with neither is refused.
 
 `help` holds what stands for words of any text of the question or the passage, in 50 entries at most. A `span` around the words names it in `data-catalog-idref`. An entry has the `id` that the span names, and one or more of these:
 
@@ -649,7 +664,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/tests/$mars/question-exchanges" --json "$exchan
 
 ### The tests
 
-`GET /v1/tests`, with `examinations:write` or `content:read`, lists the tests by identifier, title, and latest version, a page at a time and limited to a `title` as `GET /v1/content` is, so that who creates an examination chooses a test without reading content, as "Tests named without their content" in `specs/platform/access` requires, and `GET /v1/tests/{test}` reads one of them alike. A test is a content object too, which `GET /v1/content/{content}` reads as it reads an item. Each holds too the outline of that version, from which its outcomes are chosen: as `outcomes`, the outcome variables it declares at test level, each with its `identifier`, its `label`, the `interpretation` the test gives it, `cardinality`, `base_type`, and declared `maximum`; as `parts`, its test parts in order, each with its `identifier`, `title`, and `sections`, those held by another included, each with its `identifier` and `title`; and as `declares_context_variables`, whether it or an item of it declares a [context variable](examinations.md#context-of-the-attempts) that the staff interface has a field for: a single string, integer, float, boolean, or identifier, or several identifiers, and never `QTI_CONTEXT`. A program that gives a value of another form reads the declarations in the version's [description](#reading-a-content-version). A test made from a [template](#test-templates) names it in `template`. No item and no document is given. The platform takes a version's outline from the kernel the first time a list shows it, and keeps it, since a version never changes, so that a list asks the kernel for its page of tests alone:
+`GET /v1/tests`, with `examinations:write` or `content:read`, lists the tests by identifier, and the title and the number of their latest version, the one created last first, a page at a time and limited to a `title` as `GET /v1/content` is, so that who creates an examination chooses a test without reading content, as "Tests named without their content" in `specs/platform/access` requires, and `GET /v1/tests/{test}` reads one of them alike. A test is a content object too, which `GET /v1/content/{content}` reads as it reads an item. Each holds too the outline of that version, from which its outcomes are chosen: as `outcomes`, the outcome variables it declares at test level, each with its `identifier`, its `label`, the `interpretation` the test gives it, `cardinality`, `base_type`, and declared `maximum`; as `parts`, its test parts in order, each with its `identifier`, `title`, and `sections`, those held by another included, each with its `identifier` and `title`; as `timed_units`, the test, its parts, and its sections that have a time limit, each with its `identifier`, `title`, and `maximum_seconds`, to which an [entry](examinations.md#context-of-the-attempts) can add time; as `device_check`, the [device check](examinations.md#creating-an-examination) that fits it, `sound_and_microphone` where a question of it records a spoken answer, `sound` where it plays a sound and records none, and `none` otherwise; and as `candidate_needs`, what it needs of each candidate beside their answers, as an [examination](examinations.md#context-of-the-attempts) says it. The [context variables](examinations.md#context-of-the-attempts) that it or an item of it declares are read in the version's [description](#reading-a-content-version). A test made from a [template](#test-templates) names it in `template`. No item and no document is given. The platform takes a version's outline from the kernel the first time a list shows it, and keeps it, since a version never changes, so that a list asks the kernel for its page of tests alone:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/tests?title=assembled" | jq '.data | map({id, title, version})'
@@ -664,7 +679,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/tests?title=assembled" \
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/tests/$assembled_id" | jq --exit-status '.version == 2' >/dev/null
 staff "$PROVATIA_PLATFORM_URL/v1/tests/$assembled_id?version=1" \
-  | jq --exit-status '.version == 2 and .declares_context_variables == false' >/dev/null
+  | jq --exit-status '.version == 2 and .candidate_needs == {parts: [], scores: []}' >/dev/null
 ```
 
 ## Test templates
@@ -763,7 +778,7 @@ staff --request POST "$PROVATIA_PLATFORM_URL/v1/previews/$(jq --raw-output '.id'
 
 ## Exporting content
 
-`POST /v1/exports`, with `content:read`, answers with the QTI content package the kernel exports, as `application/zip`, of a test version, with the sections, items, and stimuli it pins, named as `{ "test": ..., "test_version": ... }`, or of a set of up to 100 item versions, named as `{ "items": [{ "item": ..., "version": ... }] }`. Imported into the item bank of another organisation, the package creates the content it holds. A package holds at most 128 MiB, which two of the longest videos, or three of the longest sounds, already exceed: a request for more is refused with 422 and `invalid_request`. Its manifest states for each item what other programs search by: its interactions, who scores it, its topic, and [the rest that its document says](../kernel-api/content.md#exports). Each version the request names is recorded in the audit trail as `content.export`, whose resource is written `<content>/versions/<n>`:
+`POST /v1/exports`, with `content:read`, answers with the QTI content package the kernel exports, as `application/zip`, of a test version, with the sections, items, and stimuli it pins, named as `{ "test": ..., "test_version": ... }`, or of a set of up to 100 item versions, with the stimuli they refer to, named as `{ "items": [{ "item": ..., "version": ... }] }`. Imported into the item bank of another organisation, the package creates the content it holds. A package holds at most 128 MiB, which two of the longest videos, or three of the longest sounds, already exceed: a request for more is refused with 422 and `invalid_request`. Its manifest states for each item what other programs search by: its interactions, who scores it, its topic, and [the rest that its document says](../kernel-api/content.md#exports). Each version the request names is recorded in the audit trail as `content.export`, whose resource is written `<content>/versions/<n>`:
 
 ```sh
 test=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=test&title=mars" | jq --raw-output '.data[0].id')
@@ -804,7 +819,8 @@ jq '.referenced_by' <<<"$refused"
     "exm_01mabnsmtzeybsw650ak1v7459",
     "exm_01mabnsnp7ehs955mpy5cq9xzw",
     "exm_01mabnspnpekfa5vaavkn5y4z7",
-    "exm_01mabnsrdve8daees3j05p6rw9"
+    "exm_01mabnsrdve8daees3j05p6rw9",
+    "exm_01mapg3s6zf2wvq1m8x0k7d4ht"
   ],
   "test_versions": [
     { "test": "tst_01mabnsjd4e6sbdg07vs31w2ss", "version": 1 },

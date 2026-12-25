@@ -104,7 +104,7 @@ export const INDONESIAN: typeof ENGLISH = {
     width: "Lebar",
     height: "Tinggi",
     standsAt: (number, left, top, width, height) =>
-      `Tempat ${String(number)}: ${String(left)} dari kiri, ${String(top)} dari atas, lebar ${String(width)}, tinggi ${String(height)}.`,
+      `Tempat ${String(number)}: ${left.toLocaleString("id")} dari kiri, ${top.toLocaleString("id")} dari atas, lebar ${width.toLocaleString("id")}, tinggi ${height.toLocaleString("id")}.`,
   },
   parts: "Bagian",
   part: (number) => `Bagian ${String(number)}`,
@@ -138,15 +138,17 @@ export const INDONESIAN: typeof ENGLISH = {
   typed: "Peserta mengetik",
   typedNumber: "Angka",
   typedText: "Satu atau beberapa kata",
-  typedNumberDescription: "2,5 dan 2.5 dianggap angka yang sama.",
+  typedNumberDescription:
+    "2,5 dan 2.5 dianggap angka yang sama, begitu juga 1384,5 dan 1.384,5.",
   countsAs: (value, thousands) =>
     `Dihitung sebagai ${String(value).replace(".", ",")}. Untuk ${String(thousands)}, tulis angkanya saja.`,
   typedTextDescription:
-    "Huruf besar dan kecil dianggap sama. Tambahkan setiap ejaan yang Anda terima.",
+    "Huruf besar dan kecil dianggap sama, begitu juga bentuk apostrof. Tambahkan setiap ejaan yang Anda terima.",
   accepted: (number) =>
     number === 1 ? "Jawaban benar" : `Jawaban benar ${String(number)}`,
   addAccepted: "Terima jawaban lain",
   removeAccepted: (number) => `Hapus jawaban benar ${String(number)}`,
+  lengthOfEssay: "Panjang esai",
   leastWords: "Paling sedikit, dalam kata",
   greatestWords: "Paling banyak, dalam kata",
   wordsDescription:
@@ -332,6 +334,10 @@ export const INDONESIAN: typeof ENGLISH = {
     title: "judulnya",
     text: "isi teksnya",
     description: "keterangan gambar",
+    long: "teks yang lebih pendek",
+    playedTwice: "satu tempat saja untuk setiap suara dan video",
+    playedLate: "suara dan video di depan kata yang ditandai",
+    crowded: "rumpang atau kata bertanda yang lebih sedikit",
     transcript: "isi suaranya",
     captions: "takarir sebuah video",
     help: "bantuan untuk kata yang ditandai",
@@ -341,6 +347,8 @@ export const INDONESIAN: typeof ENGLISH = {
     marked: "isi pilihan yang ditandai benar",
     rights: "pilihan mana saja yang benar",
     optionPoints: "poin sebuah pilihan",
+    twin: "perbedaan antara dua baris yang sama bunyinya",
+    twinWord: "satu kata sebagai ganti dua kata yang sama bunyinya",
     columns: "sedikitnya dua pilihan untuk pernyataan",
     statements: "sebuah pernyataan",
     statement: "yang tepat untuk sebuah pernyataan",
@@ -375,6 +383,11 @@ export const INDONESIAN: typeof ENGLISH = {
   rules: {
     title: "Tulis judulnya.",
     text: "Tulis soalnya.",
+    long: "Tulis paling banyak 200 karakter.",
+    playedTwice: "Suara atau video ini sudah ada. Hapus yang di sini.",
+    playedLate:
+      "Letakkan setiap suara dan video sebelum rumpang atau kata bertanda yang pertama.",
+    crowded: "Tandai paling banyak 50 tempat di dalam teks.",
     transcript:
       "Tulis isi suaranya, atau nyatakan bahwa soal ini menguji kemampuan mendengar.",
     captions:
@@ -386,6 +399,8 @@ export const INDONESIAN: typeof ENGLISH = {
     marked: "Tulis pilihan ini, atau tandai yang lain.",
     rights: "Tandai semua pilihan yang benar.",
     optionPoints: "Isi 0 sampai 1000, paling banyak 2 angka desimal.",
+    twin: "Tulis teks lain, atau kosongkan.",
+    twinWord: "Satu kata boleh benar di beberapa tempat. Kosongkan yang ini.",
     columns: "Tulis sedikitnya dua pilihan.",
     statements: "Tulis sebuah pernyataan.",
     statement: "Pilih yang tepat untuk pernyataan ini.",

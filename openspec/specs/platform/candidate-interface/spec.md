@@ -21,7 +21,7 @@ The candidate interface SHALL make every request either to a candidate endpoint 
 - **THEN** every request the browser made is to a candidate endpoint of the assessment platform or of the kernel
 
 ### Requirement: Entry page
-The entry page SHALL take an access code, shown in the groups it is printed in, and SHALL enter with it as soon as it is whole, which it says beforehand, or when the candidate enters it by a control that the keyboard and assistive technology reach. It SHALL say, in the candidate's language, why a code is refused: that it is not known, when the examination opens, that no attempt is left, that the entry was withdrawn, or to which examination it was moved; and SHALL keep the code that was typed.
+The entry page SHALL take an access code, shown in the groups it is printed in, and SHALL enter with it as soon as it is whole, which it says beforehand, or when the candidate enters it by a control that the keyboard and assistive technology reach. It SHALL say, in the candidate's language, why a code is refused: that it is not known, when the examination opens, that no attempt is left, that staff ended the last or withdrew the entry, or where it was moved; and SHALL keep the code.
 
 #### Scenario: Code that enters itself
 - **WHEN** a candidate types the 12 symbols of an access code in small letters, or pastes it with its hyphens
@@ -33,11 +33,23 @@ The entry page SHALL take an access code, shown in the groups it is printed in, 
 
 #### Scenario: Too early
 - **WHEN** a candidate enters a valid access code 20 minutes before the examination opens at 08:00
-- **THEN** the page says that the examination opens at 08:00, in the candidate's time zone, and offers a control that tries the code again
+- **THEN** the page says that their turn is from 08:00, in the candidate's time zone, and offers a control that tries the code again
+
+#### Scenario: Code of a later session
+- **WHEN** a candidate of the room "Bandung 2", whose hours begin at 13:00, enters their access code at 08:00 of the same day
+- **THEN** the page says that their turn is from 13:00, in the room "Bandung 2", and offers a control that tries the code again
+
+#### Scenario: Session moved while its candidates wait to start
+- **WHEN** the hours of the room "Bandung 2" are moved from 08:00 to 13:00 after a candidate of it was admitted, who then presses Start
+- **THEN** no attempt starts, and the page says that their turn is from 13:00, in the room "Bandung 2", and takes the code again
+
+#### Scenario: Attempt ended by an invigilator
+- **WHEN** a candidate whose attempt an invigilator terminated enters the access code again
+- **THEN** the page says that the examination was ended for them, that the answers up to then are saved, and that they have no other attempt, and offers no control that tries again
 
 #### Scenario: Entry withdrawn
 - **WHEN** a candidate enters the access code of an entry that was withdrawn
-- **THEN** the page says that they were withdrawn from the examination, and to ask whoever gave them the code why, and does not say that the code is not known
+- **THEN** the page says that they are no longer registered for the examination, and to ask whoever gave them the code why, and says neither that the code is not known nor that they were expelled
 
 #### Scenario: Moved to another examination
 - **WHEN** a candidate whose entry was moved to "TKA susulan" enters the access code of the entry moved
@@ -47,8 +59,8 @@ The entry page SHALL take an access code, shown in the groups it is printed in, 
 Shown again, or online again, before the opening time it told, the entry page SHALL ask for that time anew, and SHALL keep the time told where it gets no answer.
 
 #### Scenario: Examination put off while the page slept
-- **WHEN** a candidate is told that the examination opens at 08:00, it is put off to 09:00 while their phone sleeps, and the phone wakes at 07:30
-- **THEN** the page says that the examination opens at 09:00, the candidate having pressed nothing
+- **WHEN** a candidate is told that their turn is from 08:00, the examination is put off to 09:00 while their phone sleeps, and the phone wakes at 07:30
+- **THEN** the page says that their turn is from 09:00, the candidate having pressed nothing
 
 ### Requirement: Access code in the address
 The entry page SHALL enter with the access code that the fragment of its address holds, as a printed QR code gives it, and SHALL take it out of the address.
@@ -61,11 +73,11 @@ The entry page SHALL enter with the access code that the fragment of its address
 For a code accepted after admission has ended or the examination is closed, the entry page SHALL say so and what `specs/platform/results-release` "What a candidate reads" gives.
 
 #### Scenario: After the end of admission
-- **WHEN** a candidate who has made no attempt enters the access code after the examination's `closes_at`
+- **WHEN** a candidate who has made no attempt enters the access code after the `closes_at` of the entry
 - **THEN** the page says that the examination no longer admits candidates, shows no score, and offers the entry page
 
 ### Requirement: Waiting page
-After an accepted access code of an examination that an invigilator admits, the candidate interface SHALL show the candidate's name and reference and the examination's title, and SHALL say that an invigilator will admit them and that the time of a new attempt begins only when they press Start after it, or that an open attempt goes on where it stopped. When the entry is admitted, it SHALL show the start page for a new attempt, and continue an open attempt with no action of the candidate.
+After an accepted access code of an examination that an invigilator admits, the candidate interface SHALL show the candidate's name and reference and the examination's title, and SHALL say that an invigilator will admit them and that they then press Start, or that an open attempt goes on where it stopped. When the entry is admitted, it SHALL show the start page for a new attempt, and continue an open attempt with no action of the candidate.
 
 #### Scenario: Admitted while waiting
 - **WHEN** a candidate waits and an invigilator admits the entry
@@ -169,11 +181,11 @@ Once its entry token has expired, 12 hours after its issue, the candidate interf
 - **THEN** the page asks for the access code again, as more than 12 hours have passed, and the access code opens the attempt with the responses given before
 
 ### Requirement: End of the attempt
-When the attempt is completed, the candidate interface SHALL say that every answer is saved only where the player reports that it is, and otherwise that those saved before the end are kept and one that had not arrived by then is not. Unless "Result at the end" applies, it SHALL say how the attempt ended and how the candidate learns their result, by the same access code or from the institution, as `candidates_read` decides. It SHALL discard its entry token once the page needs it no more.
+When the attempt is completed, the candidate interface SHALL say that every answer is saved only where the player reports that it is, and otherwise that those saved before the end are kept and one that had not arrived by then is not. Unless "Result at the end" applies, it SHALL say how the attempt ended. It SHALL discard its entry token once the page needs it no more.
 
 #### Scenario: Attempt ended by the candidate
-- **WHEN** a candidate ends an attempt of an examination whose candidates read `score` and whose results are released by staff
-- **THEN** the page says that all answers are saved, and that the same access code shows the result once it is released
+- **WHEN** a candidate ends an attempt at 09:42 on 16 January, of an examination that closes at 17:00, whose candidates read `score` and whose results are released by staff
+- **THEN** the page says that all answers are saved, that the same access code shows the result once it is released, on 16 January at 17:00 at the earliest, and whose attempt of which examination ended at 09:42
 
 #### Scenario: Result told by the institution
 - **WHEN** a candidate ends an attempt of an examination whose candidates read `nothing`
@@ -201,6 +213,17 @@ The candidate interface SHALL also say how an attempt ended that ended while the
 #### Scenario: Time up while the page slept
 - **WHEN** the maximum time of an attempt elapses while the candidate's phone sleeps, and the candidate looks at the page an hour later
 - **THEN** the page says that the time is up and that the responses saved are kept
+
+### Requirement: What follows an attempt
+The end page SHALL name the examination and the candidate, and SHALL say when the attempt ended, where it showed the end; how the candidate learns what is not there yet, by the same access code or from the institution, as `candidates_read` decides; from when at the earliest, until the examination closes; and how many attempts are left and until when one may start, unless staff terminated the last.
+
+#### Scenario: Solutions after the close
+- **WHEN** a candidate reads the result released as their attempt ended, in an examination that shows the solutions at its close, on 16 January at 17:00
+- **THEN** the page says that the same access code shows the solutions from then
+
+#### Scenario: Attempts left
+- **WHEN** a candidate ends the first of 2 attempts, in an examination whose `closes_at` is 22 January at 17:00
+- **THEN** the page says that one attempt is left, to be started by then with the same access code
 
 ### Requirement: Released result
 For an access code of a released entry, in an examination whose candidates read anything but `nothing`, the candidate interface SHALL show what `specs/platform/results-release` "What a candidate reads" gives, with the candidate's name: each outcome with its label, value, and declared maximum, and the rank and number ranked where given (`specs/platform/ranks`). It SHALL say that a result awaiting a mark may still change, and offer the review the examination allows, in the player's review mode.
@@ -244,11 +267,15 @@ A result SHALL show each comment that `specs/platform/results-release` "Comment 
 - **THEN** the page says that the score was corrected after the comment was written
 
 ### Requirement: Browser that cannot run the page
-Where its script has not run within 5 seconds, each page of the candidate interface, that of the score board and the lookup page of score reports included, SHALL say in English and in Indonesian to load it again, and which browsers it needs.
+Where its script has not run within 5 seconds, or its words have not loaded, each page of the candidate interface, that of the score board and the lookup page of score reports included, SHALL say in English and in Indonesian to load it again, and which browsers it needs.
 
 #### Scenario: Phone too old for the page
 - **WHEN** a candidate opens the page on a phone whose browser cannot run its script
 - **THEN** the page says after 5 seconds, in both languages, to load it again, and that it needs Chrome or Edge 135, Firefox 136, Safari 16.4, or later, and on an iPhone iOS 16.4 or later
+
+#### Scenario: Words that do not load
+- **WHEN** the connection fails after the page's script has loaded and before its words in the candidate's language have
+- **THEN** the page says after 5 seconds, in both languages, to load it again
 
 ### Requirement: Accessibility of the candidate pages
 The entry, waiting, start, end, and result pages SHALL conform to WCAG 2.2 level AA, SHALL be operable with a keyboard alone and announced by a screen reader, and SHALL need no horizontal scrolling in a viewport 320 CSS pixels wide, also with their text enlarged to 200%.
@@ -358,7 +385,7 @@ The files the entry page loads, its scripts and its stylesheet, SHALL be at most
 - **THEN** the scripts and the stylesheet the entry page loads are at most 14,900 bytes compressed with Brotli
 
 ### Requirement: Start page
-When the entry is admitted with no open attempt, the candidate interface SHALL show the candidate's name and reference, the examination's title, and Start, SHALL say that the time begins at the press, and SHALL start the attempt only at the press.
+When the entry is admitted with no open attempt, the candidate interface SHALL show the candidate's name and reference, the examination's title, and Start, and SHALL start the attempt only at the press.
 
 #### Scenario: Details confirmed and started
 - **WHEN** a candidate is admitted, reads their name, reference, and the examination's title on the start page for 3 minutes, and presses Start
@@ -375,6 +402,25 @@ When the entry is admitted with no open attempt, the candidate interface SHALL s
 #### Scenario: Start during a suspension of the examination
 - **WHEN** an invigilator suspends the examination at 09:30, and a candidate presses Start at 09:35
 - **THEN** the page says that the examination is suspended and shows no item, and Start starts the attempt once it is resumed
+
+### Requirement: What an attempt allows is said before it
+The start page, and the waiting page of a new attempt, SHALL say what `specs/platform/admission` "What an attempt allows" gives of it: the room, the time, the questions, the times of the test parts, until when it may start, when everyone stops, and, where there are several attempts, which one this is and which one a rank counts. They SHALL say that the time begins at the press of Start, and not where test parts follow the clock.
+
+#### Scenario: Time, questions, and the last start
+- **WHEN** a candidate with 12.5 minutes of additional time is admitted at 08:00 to a test of 100 minutes and 110 questions, which may be started until 08:30
+- **THEN** the start page says 112.5 minutes, 110 questions, and to start by 08:30, and that the time begins at the press of Start
+
+#### Scenario: Everyone stops at one time
+- **WHEN** the start page is shown in an examination whose `ends_at` is 12:30
+- **THEN** it says that everyone stops at 12:30, whenever they started
+
+#### Scenario: Parts that follow the clock
+- **WHEN** the start page is shown in an examination whose first part, "Reading", is open from 08:00 to 09:00
+- **THEN** it gives "Reading" those times, and does not say that the time begins at the press
+
+#### Scenario: Second attempt of a ranked examination
+- **WHEN** a candidate returns for the second of 3 attempts, in an examination whose rank counts the last
+- **THEN** the start page says that this is attempt 2 of 3, and that the rank counts the last one completed
 
 ### Requirement: Service suspended
 Where the assessment platform refuses a request of the candidate because the operator has suspended the organisation (`specs/platform/organisations` "Suspended organisation"), the page SHALL say that the service is suspended, that saved answers are kept, and to ask whoever gave the candidate the access code, and SHALL offer to try again. It SHALL NOT say why the service is suspended.
@@ -408,6 +454,17 @@ Where the examination's score board is on, the start page SHALL say, before Star
 #### Scenario: Own row found from the result
 - **WHEN** that candidate reads the result released at completion
 - **THEN** the page shows 4817 and a link that opens the board
+
+### Requirement: Result of an examination still open
+Before the close, the candidate interface SHALL show a rank as the one so far, with the time of the close, until which it may change; one still to come it SHALL name so, and ask for during 30 seconds without a press of the candidate. It SHALL say whether everyone's first or last attempt ranks them, where they may make several, and how many more the candidate may start with the same code. It SHALL offer a review that shows the solutions as one that does.
+
+#### Scenario: Practice test read at its end
+- **WHEN** a candidate ends the first of 3 attempts at "Latihan SKD CPNS", open until 31 March 2027, with 385 of 550, the 3rd of the 812 ranked by their first attempts, and may read the solutions with the result
+- **THEN** the page shows 385 of 550, "Rank 3 of 812 so far", that each person's first attempt decides it, that it may change until 31 March 2027, "See the answers and explanations", and that the candidate can take it 2 more times
+
+#### Scenario: Rank computed after the page
+- **WHEN** a candidate reads their result a second after they ended, and a computation 9 seconds later ranks them
+- **THEN** the page says that their rank is still to come, and then shows it without a press
 
 ### Requirement: Earlier results before another attempt
 In an examination whose results are released at completion, the start page and the waiting page SHALL show the released result of each earlier attempt of the entry, as "Released result" does.

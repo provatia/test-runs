@@ -4,8 +4,7 @@
 use std::fmt;
 use std::num::NonZeroU64;
 
-use super::FromText;
-use super::{Identifier, list, trimmed};
+use super::{FromText, Identifier, list, trimmed};
 
 /// An `xs:decimal` as written: digits with an optional sign and decimal
 /// point, such as `-1.5`, and no exponent.
@@ -57,60 +56,20 @@ impl FromText for Decimal {
     }
 }
 
-/// What only this crate can implement, so that [`Canonical`] may gain a
-/// method.
-pub trait Sealed {}
-
-/// A value with a canonical text form. Only the types of this crate and the
-/// numbers and booleans it reads implement it, and no other can.
-///
-/// ```compile_fail,E0277
-/// struct Weight(f64);
-///
-/// impl provatia_qti::Canonical for Weight {
-///     fn canonical(&self) -> String {
-///         self.0.to_string()
-///     }
-/// }
-/// ```
-pub trait Canonical: Sealed {
+/// A value with a canonical text form: the one `Display` writes, but for a
+/// number XML Schema writes otherwise.
+pub trait Canonical: fmt::Display {
     /// The canonical text of the value.
-    fn canonical(&self) -> String;
-}
-
-impl Sealed for bool {}
-
-impl Canonical for bool {
     fn canonical(&self) -> String {
         self.to_string()
     }
 }
 
-impl Sealed for i32 {}
-
-impl Canonical for i32 {
-    fn canonical(&self) -> String {
-        self.to_string()
-    }
-}
-
-impl Sealed for i64 {}
-
-impl Canonical for i64 {
-    fn canonical(&self) -> String {
-        self.to_string()
-    }
-}
-
-impl Sealed for u64 {}
-
-impl Canonical for u64 {
-    fn canonical(&self) -> String {
-        self.to_string()
-    }
-}
-
-impl Sealed for f64 {}
+impl Canonical for bool {}
+impl Canonical for i32 {}
+impl Canonical for i64 {}
+impl Canonical for u64 {}
+impl Canonical for Identifier {}
 
 impl Canonical for f64 {
     fn canonical(&self) -> String {
@@ -200,10 +159,11 @@ impl<T: FromText> FromText for Lexical<T> {
     }
 }
 
-/// A number, or the identifier of a template or outcome variable of single
-/// cardinality that holds one when the expression is evaluated: the
-/// binding's `integerOrVariableRef` for `i64` and `floatOrVariableRef` for
-/// `f64` (QTI 3.0.1 information model, section 2.7.2).
+/// A number, or the identifier of a variable of single cardinality that
+/// holds one when the expression is evaluated: a template or an outcome
+/// variable for the XSD's `integerOrVariableRef`, an `i64`, and
+/// `floatOrVariableRef`, an `f64` (QTI 3.0.1 information model, section
+/// 2.7.2), and any variable for the `i32` of `qti-index` and `qti-repeat`.
 #[derive(Debug, Clone)]
 pub enum NumberOrVariable<T> {
     /// The number, as written.
@@ -237,7 +197,7 @@ impl<T> fmt::Display for NumberOrVariable<T> {
     }
 }
 
-/// An `integerOrVariableRef`: the union of `xs:integer` and the binding's
+/// An `integerOrVariableRef`: the union of `xs:integer` and the XSD's
 /// `VariableStringDType`.
 impl FromText for NumberOrVariable<i64> {
     const EXPECTED: &'static str = "an integer, or the identifier of a variable";
@@ -247,7 +207,7 @@ impl FromText for NumberOrVariable<i64> {
     }
 }
 
-/// A `floatOrVariableRef`: the union of `xs:double` and the binding's
+/// A `floatOrVariableRef`: the union of `xs:double` and the XSD's
 /// `VariableStringDType`.
 impl FromText for NumberOrVariable<f64> {
     const EXPECTED: &'static str = "a number, or the identifier of a variable";
@@ -257,60 +217,15 @@ impl FromText for NumberOrVariable<f64> {
     }
 }
 
-/// An `xs:int`, or an identifier naming a variable that holds one: the
-/// binding's `IntOrIdentifier`.
-///
-/// ```
-/// use provatia_qti::{IntOrIdentifier, Identifier};
-///
-/// let item = provatia_qti::AssessmentItem::read(r#"
-///     <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-///         identifier="i" title="t" time-dependent="false">
-///       <qti-response-declaration identifier="RESPONSE" cardinality="ordered"
-///           base-type="identifier"/>
-///       <qti-outcome-declaration identifier="FIRST" cardinality="single"
-///           base-type="identifier"/>
-///       <qti-response-processing>
-///         <qti-set-outcome-value identifier="FIRST">
-///           <qti-index n="1"><qti-variable identifier="RESPONSE"/></qti-index>
-///         </qti-set-outcome-value>
-///       </qti-response-processing>
-///     </qti-assessment-item>"#)?;
-/// # let processing = item.response_processing.expect("the item has response processing");
-/// # let provatia_qti::ResponseRule::SetOutcomeValue(set) = &processing.rules[0] else {
-/// #     panic!("the rule sets FIRST")
-/// # };
-/// # let provatia_qti::expression::Expression::Index(index) = &set.expression else {
-/// #     panic!("FIRST is indexed")
-/// # };
-/// // `index` is the qti-index of the item's one rule.
-/// assert!(matches!(&index.n, IntOrIdentifier::Int(n) if *n.value() == 1));
-/// # Ok::<(), provatia_qti::DocumentError>(())
-/// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum IntOrIdentifier {
-    /// The number, as written.
-    Int(Lexical<i32>),
-    /// The variable that holds the number.
-    Identifier(Identifier),
-}
-
-impl fmt::Display for IntOrIdentifier {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            IntOrIdentifier::Int(number) => number.fmt(f),
-            IntOrIdentifier::Identifier(identifier) => identifier.fmt(f),
-        }
-    }
-}
-
-impl FromText for IntOrIdentifier {
-    const EXPECTED: &'static str = "an integer, or an identifier";
+/// The union of `xs:NCName`, which leaves out the whitespace around it, and
+/// `xs:int`.
+impl FromText for NumberOrVariable<i32> {
+    const EXPECTED: &'static str = "an integer, or the identifier of a variable";
 
     fn from_text(text: &str) -> Option<Self> {
         Identifier::from_text(text)
-            .map(IntOrIdentifier::Identifier)
-            .or_else(|| Lexical::from_text(text).map(IntOrIdentifier::Int))
+            .map(NumberOrVariable::Variable)
+            .or_else(|| Lexical::from_text(text).map(NumberOrVariable::Number))
     }
 }
 
@@ -397,7 +312,7 @@ impl FromText for f64 {
     }
 }
 
-/// An `xs:double` of at least 0, the binding's `NonNegativeDoubleDType`, as
+/// An `xs:double` of at least 0, the XSD's `NonNegativeDoubleDType`, as
 /// `normal-maximum` and the times of `qti-time-limits` are.
 pub(crate) struct NonNegative(pub(crate) Lexical<f64>);
 
@@ -412,7 +327,7 @@ impl FromText for NonNegative {
 }
 
 /// An `xs:double` greater than 0, as the `step` of a slider is read: the
-/// binding's `NonNegativeDoubleDType` admits 0, a step that moves the
+/// XSD's `NonNegativeDoubleDType` admits 0, a step that moves the
 /// control by no amount (interpretation INT-089 of the conformance suite).
 pub(crate) struct Positive(pub(crate) Lexical<f64>);
 

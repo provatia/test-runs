@@ -104,6 +104,17 @@ export function timer(component: Element): string | undefined {
 }
 
 /**
+ * Waits until `component` has recorded for a second. A recorder stopped as it
+ * starts hands nothing over.
+ */
+export async function recordASecond(component: Element): Promise<void> {
+  const atStart = timer(component);
+  await expect
+    .poll(() => timer(component), { timeout: PHASE_MILLISECONDS })
+    .not.toBe(atStart);
+}
+
+/**
  * Waits until the status of `component` says `text`, and returns each thing
  * it said until then, in order.
  */

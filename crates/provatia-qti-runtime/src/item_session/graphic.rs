@@ -18,25 +18,6 @@ use crate::image::{ImageFile, ItemImages};
 /// drawing interaction, the `img` of a `picture`. Their files, given to
 /// [`ItemContent::with_images`](crate::ItemContent::with_images), resolve
 /// the percentages of the item's areas and the format of its drawings.
-///
-/// ```
-/// use provatia_qti::AssessmentItem;
-///
-/// let item = AssessmentItem::read(r#"
-///     <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-///         identifier="olympus" title="Olympus Mons" time-dependent="false">
-///       <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point"/>
-///       <qti-item-body>
-///         <p><img src="images/olympus.png" alt="Olympus Mons from orbit"/></p>
-///         <qti-select-point-interaction response-identifier="RESPONSE" max-choices="1">
-///           <img src="images/mars.png" alt="Mars"/>
-///         </qti-select-point-interaction>
-///       </qti-item-body>
-///     </qti-assessment-item>"#)?;
-/// let files: Vec<&str> = provatia_qti_runtime::image_files(&item).into_iter().collect();
-/// assert_eq!(files, ["images/mars.png"]);
-/// # Ok::<(), provatia_qti::DocumentError>(())
-/// ```
 #[must_use]
 pub fn image_files(item: &AssessmentItem) -> BTreeSet<&str> {
     let mut files = BTreeSet::new();

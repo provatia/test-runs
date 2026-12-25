@@ -19,7 +19,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::candidate::{CandidateResult, candidate_results};
+use super::candidate::{CandidateResult, candidate_results, read_results};
 use super::releases;
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::last_completed;
@@ -106,9 +106,10 @@ pub(crate) async fn read(
     let last = last.clone();
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    let read = (&state, &client);
-    candidate_results(read, organization, &examination, (vec![last], None))
-        .await?
+    let last = vec![last];
+    let (description, results) =
+        read_results((&state, &client), organization, &examination, &last).await?;
+    candidate_results(&examination, (&description, results), (last, None))
         .pop()
         .map(Json)
         .ok_or_else(|| ApiError::not_found("the kernel holds the result no more"))

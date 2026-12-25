@@ -1,67 +1,79 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="item-counts" title="Counts">
+    identifier="outcome-processing-item-counts" title="Counts">
   <qti-outcome-declaration identifier="CORRECT_S1" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="CORRECT_HARD" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="CORRECT_OTHER" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="INCORRECT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="INCORRECT_S1" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="INCORRECT_HARD" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="INCORRECT_OTHER" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="PRESENTED" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="PRESENTED_EASY" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="PRESENTED_S1" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="PRESENTED_HARD" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="PRESENTED_OTHER" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="RESPONDED" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="RESPONDED_S1" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="RESPONDED_HARD" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="RESPONDED_OTHER" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="SELECTED" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="SELECTED_S1" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="SELECTED_HARD" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="SELECTED_OTHER" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="GRADE" cardinality="single" base-type="identifier"/>
-  <qti-outcome-declaration identifier="AFTER" cardinality="single" base-type="boolean">
-    <qti-default-value><qti-value>false</qti-value></qti-default-value>
-  </qti-outcome-declaration>
   <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
-    <qti-assessment-section identifier="S1" title="Choices" visible="true">
-      <qti-assessment-item-ref identifier="I1" href="item-1.xml" category="hard"/>
-      <qti-assessment-item-ref identifier="I2" href="item-2.xml"/>
+    <qti-assessment-section identifier="S1" title="First" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="item.xml" category="hard"/>
+      <qti-assessment-item-ref identifier="I2" href="item.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="item.xml"/>
     </qti-assessment-section>
-    <qti-assessment-section identifier="S2" title="More" visible="true">
-      <qti-assessment-item-ref identifier="I3" href="item-3.xml" category="easy"/>
+    <qti-assessment-section identifier="S2" title="Second" visible="true">
+      <qti-assessment-item-ref identifier="I4" href="item.xml" category="hard"/>
+      <qti-assessment-item-ref identifier="I5" href="item.xml"/>
+      <qti-assessment-item-ref identifier="I6" href="item.xml" category="easy"/>
     </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
-    <qti-outcome-processing-fragment>
-    <qti-set-outcome-value identifier="CORRECT_S1"><qti-number-correct section-identifier="S1"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="CORRECT_HARD"><qti-number-correct include-category="hard"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="CORRECT_OTHER"><qti-number-correct section-identifier="S1" exclude-category="hard"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="INCORRECT"><qti-number-incorrect section-identifier="S1"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="INCORRECT_HARD"><qti-number-incorrect include-category="hard"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="INCORRECT_OTHER"><qti-number-incorrect exclude-category="hard"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="PRESENTED"><qti-number-presented section-identifier="S1"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="PRESENTED_EASY"><qti-number-presented include-category="easy"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="PRESENTED_OTHER"><qti-number-presented exclude-category="easy"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="RESPONDED"><qti-number-responded section-identifier="S1"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="RESPONDED_HARD"><qti-number-responded include-category="hard"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="RESPONDED_OTHER"><qti-number-responded exclude-category="hard"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="SELECTED"><qti-number-selected section-identifier="S2"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="SELECTED_HARD"><qti-number-selected include-category="hard"/></qti-set-outcome-value>
-    <qti-set-outcome-value identifier="SELECTED_OTHER"><qti-number-selected exclude-category="hard"/></qti-set-outcome-value>
-    </qti-outcome-processing-fragment>
-    <qti-outcome-condition>
-      <qti-outcome-if>
-        <qti-gte><qti-variable identifier="CORRECT_S1"/><qti-base-value base-type="integer">2</qti-base-value></qti-gte>
-        <qti-set-outcome-value identifier="GRADE"><qti-base-value base-type="identifier">high</qti-base-value></qti-set-outcome-value>
-      </qti-outcome-if>
-      <qti-outcome-else-if>
-        <qti-gte><qti-variable identifier="CORRECT_S1"/><qti-base-value base-type="integer">1</qti-base-value></qti-gte>
-        <qti-set-outcome-value identifier="GRADE"><qti-base-value base-type="identifier">middle</qti-base-value></qti-set-outcome-value>
-      </qti-outcome-else-if>
-      <qti-outcome-else>
-        <qti-set-outcome-value identifier="GRADE"><qti-base-value base-type="identifier">low</qti-base-value></qti-set-outcome-value>
-      </qti-outcome-else>
-    </qti-outcome-condition>
-    <qti-exit-test/>
-    <qti-set-outcome-value identifier="AFTER"><qti-base-value base-type="boolean">true</qti-base-value></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CORRECT_S1">
+      <qti-number-correct section-identifier="S1"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CORRECT_HARD">
+      <qti-number-correct include-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CORRECT_OTHER">
+      <qti-number-correct exclude-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INCORRECT_S1">
+      <qti-number-incorrect section-identifier="S1"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INCORRECT_HARD">
+      <qti-number-incorrect include-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INCORRECT_OTHER">
+      <qti-number-incorrect exclude-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PRESENTED_S1">
+      <qti-number-presented section-identifier="S1"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PRESENTED_HARD">
+      <qti-number-presented include-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PRESENTED_OTHER">
+      <qti-number-presented exclude-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RESPONDED_S1">
+      <qti-number-responded section-identifier="S1"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RESPONDED_HARD">
+      <qti-number-responded include-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RESPONDED_OTHER">
+      <qti-number-responded exclude-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SELECTED_S1">
+      <qti-number-selected section-identifier="S1"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SELECTED_HARD">
+      <qti-number-selected include-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SELECTED_OTHER">
+      <qti-number-selected exclude-category="hard"/>
+    </qti-set-outcome-value>
   </qti-outcome-processing>
 </qti-assessment-test>

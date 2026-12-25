@@ -5,13 +5,15 @@
 
 /** What {@link storedSaves} reads, and what it writes first. */
 interface StoredSavesRequest {
-  /**
-   * The IndexedDB database, which a store of `@provatia/attempt-controller`
-   * created.
-   */
-  readonly database: string;
   /** The store of the database: `saves`, unless it names `highlights`. */
   readonly store?: "saves" | "highlights";
+  /**
+   * The IndexedDB database, which `@provatia/attempt-controller` created: the
+   * one in which it holds what `store` names on a candidate's device, unless a
+   * test gave it another. A device keeps the names, so a change of one would
+   * lose what it holds.
+   */
+  readonly database?: string;
   /** Records written to the store as they are, before it is read. */
   readonly put?: readonly unknown[];
 }
@@ -25,8 +27,8 @@ interface StoredSavesRequest {
  * in a page.
  */
 export function storedSaves({
-  database,
   store = "saves",
+  database = `provatia-${store}`,
   put = [],
 }: StoredSavesRequest): Promise<unknown[]> {
   return new Promise((resolve, reject) => {

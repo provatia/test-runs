@@ -55,22 +55,33 @@ While a list that is limited in another way is awaited, by words, a topic, a roo
 - **THEN** the questions shown before are dimmed and cannot be added, one by one or all together, the screen says after a second that it is loading, and the questions of "Planets" can be added once they come
 
 ### Requirement: Questions asked for as they are looked at
-The staff interface SHALL ask for a question, a passage, or the document of one only when a staff member opens it, and for a question of a result only once it is within one height of the window of what the screen shows, so that the audit trail names the questions that were looked at (`specs/platform/audit` "Reading of questions recorded").
+The staff interface SHALL ask for a question, a passage, or the document of one only when a staff member opens it, in a result too, so that the audit trail names the questions that were looked at (`specs/platform/audit` "Reading of questions recorded").
 
 #### Scenario: Result of many questions opened
-- **WHEN** an administrator opens the result of an attempt of 40 questions, and later scrolls to the last
-- **THEN** the staff interface asks for the first question at once, and for the last once the administrator has scrolled to it
+- **WHEN** an administrator opens the result of an attempt of 40 questions, and later the last of them
+- **THEN** the staff interface asks for no question at first, and then for the last alone
 
 ### Requirement: Code loaded when it is first shown
-The staff interface SHALL load the code of an area, of the player for a preview and for a response to mark, of the screen of a sign-in link, and of a QR code, and its strings of a language, when each is first shown, the player with the strings of its elements, and SHALL hold no string of a language it does not offer. When a screen's code or the strings do not load, it SHALL say so in the language of the interface, with a control that loads the page again.
+The staff interface SHALL load the code of an area, of the player for a preview and for a response to mark, of the screen of a sign-in link, and of a QR code, and its strings of a language, when each is first shown, the player with the strings of its elements, and SHALL hold no string of a language it does not offer.
 
 #### Scenario: First screen of a staff member
 - **WHEN** an administrator opens their own account in English, and then the item bank
 - **THEN** the first screen downloads the English strings, and no Indonesian ones, no code of the player, and no code of an area; the item bank's code is downloaded as its link is pointed at or it is opened, and its heading takes the focus
 
+### Requirement: Screen that does not load or fails
+When a screen's code or the strings of a language do not load, or a defect stops a screen as it is shown, the staff interface SHALL say so in the place of that screen, in the language of the interface, with a control that loads the page again, and SHALL keep the rest of the page and what was entered.
+
 #### Scenario: Area that does not load
 - **WHEN** a staff member opens an area whose code cannot be downloaded, and loads the page again once it can
 - **THEN** the interface says in its place that the page could not be loaded, announced by a screen reader, and shows the area after the control is pressed
+
+#### Scenario: Language chosen without a connection
+- **WHEN** a staff member with an incident half entered chooses another language, whose strings do not load
+- **THEN** the interface says so in that language, and the browser asks before the page is loaded again
+
+#### Scenario: Screen that fails as it is shown
+- **WHEN** a defect stops a screen of the item bank as a staff member opens it
+- **THEN** the interface says in its place that something failed on its side, announced by a screen reader, and the links to the other areas stay
 
 ### Requirement: Screens shown once their code has come
 The staff interface SHALL begin to load the code of a screen as a pointer comes onto a link to it or the focus does, and that of a response to mark as it is taken, and SHALL show the first screen of a page once its code has come, so that a screen whose code has come is shown at once, and not after the 300 ms with which React reveals a part it waited for.

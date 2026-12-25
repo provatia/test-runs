@@ -30,6 +30,8 @@ const RESULT: ResultOfOneAttempt = {
   attempt: "att_1",
   examination: "exm_1",
   examination_title: "Tryout SKD 3",
+  test_title: "SKD",
+  test_version: 1,
   entry: "ent_1",
   name: "Budi Santoso",
   reference: "2027-0042",
@@ -38,6 +40,7 @@ const RESULT: ResultOfOneAttempt = {
   withdrawn: false,
   withdrawals: [],
   status: "final",
+  candidate_outcomes: [],
   outcomes: [],
   sections_cut_short: [],
   engine_outcomes: [],
@@ -124,10 +127,10 @@ test("the candidate of a released result is withdrawn with a reason, which the r
     ["reinstatement", refuted],
   ]);
   expect(after.querySelector(".provatia-notice")).toBeNull();
-  const history = [...after.querySelectorAll("details .staff-written")];
+  const history = [...after.querySelectorAll(".staff-written")];
   expect(history.map(({ textContent }) => textContent)).toEqual([
-    recording,
     refuted,
+    recording,
   ]);
 });
 

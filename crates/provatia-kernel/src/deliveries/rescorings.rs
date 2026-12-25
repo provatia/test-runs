@@ -7,16 +7,23 @@ use crate::id::{AttemptId, DeliveryId, ItemId, TenantId};
 use serde_json::json;
 use uuid::Uuid;
 
-/// A rescoring of a delivery: the item version that replaces, from it on,
-/// the versions of its item the delivery's test version pins and earlier
-/// rescorings recorded.
-#[derive(Debug, Clone, Copy, sqlx::FromRow)]
+/// What a rescoring replaces, from it on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Replaced {
+    /// The versions of this item that the delivery's test version pins and
+    /// earlier rescorings recorded.
+    Item(ItemId),
+    /// The scoring of the delivery's test.
+    Scoring,
+}
+
+/// A rescoring of a delivery.
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct Replacement {
     /// The number of the rescoring, counted from 1.
     pub(crate) rescoring: i32,
-    #[sqlx(try_from = "Uuid")]
-    pub(crate) item: ItemId,
-    /// The number of the item version.
+    pub(crate) replaced: Replaced,
+    /// The number of the version of the item, or of the test.
     pub(crate) version: i32,
 }
 
@@ -51,26 +58,36 @@ pub(crate) async fn lock_for_rescoring(
     Ok(locked.map(|locked| (locked.delivery, locked.rescoring_job)))
 }
 
-/// Records `replacement`, the delivery's next rescoring, on `delivery`, of
-/// `tenant`, whose row is locked: the rescoring job `job` re-evaluates the
-/// `attempts` completed so far whose outcomes reflect an earlier rescoring,
-/// from the first.
+/// Records `asked`, the next rescoring asked for, on `delivery`, whose row is
+/// locked, after those of the `items` it brings with it, which the numbers
+/// before its own count: the rescoring job `job` re-evaluates the `attempts`
+/// completed so far whose outcomes reflect an earlier rescoring, from the
+/// first.
 pub(crate) async fn record_rescoring(
     transaction: &mut Transaction,
-    (tenant, delivery): (TenantId, DeliveryId),
-    replacement: Replacement,
+    delivery: DeliveryId,
+    (items, asked): (&[Replacement], Replacement),
     job: Uuid,
     attempts: i32,
 ) -> Result<(), sqlx::Error> {
+    let made = || items.iter().chain([&asked]);
+    let replaced = made().map(|made| match made.replaced {
+        Replaced::Item(item) => Some(item.uuid()),
+        Replaced::Scoring => None,
+    });
     sqlx::query(
-        "INSERT INTO delivery_replacements (tenant_id, delivery_id, rescoring, item_id, item_version)
-         VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO delivery_replacements
+           (tenant_id, delivery_id, rescoring, content_id, version, with_test)
+         SELECT tenant_id, delivery_id, made.rescoring, coalesce(made.item_id, test_id),
+                made.version, made.rescoring < $5
+         FROM deliveries, unnest($2::int[], $3::uuid[], $4::int[]) AS made (rescoring, item_id, version)
+         WHERE delivery_id = $1",
     )
-    .bind(tenant.uuid())
     .bind(delivery.uuid())
-    .bind(replacement.rescoring)
-    .bind(replacement.item.uuid())
-    .bind(replacement.version)
+    .bind(made().map(|made| made.rescoring).collect::<Vec<_>>())
+    .bind(replaced.collect::<Vec<_>>())
+    .bind(made().map(|made| made.version).collect::<Vec<_>>())
+    .bind(asked.rescoring)
     .execute(&mut **transaction)
     .await?;
     sqlx::query(
@@ -80,7 +97,7 @@ pub(crate) async fn record_rescoring(
          WHERE delivery_id = $1",
     )
     .bind(delivery.uuid())
-    .bind(replacement.rescoring)
+    .bind(asked.rescoring)
     .bind(job)
     .bind(attempts)
     .execute(&mut **transaction)
@@ -94,14 +111,23 @@ pub(crate) async fn list_replacements(
     delivery: DeliveryId,
     through: i32,
 ) -> Result<Vec<Replacement>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT rescoring, item_id AS item, item_version AS version FROM delivery_replacements
-         WHERE delivery_id = $1 AND rescoring <= $2 ORDER BY rescoring",
+    let recorded: Vec<(i32, Option<Uuid>, i32)> = sqlx::query_as(
+        "SELECT recorded.rescoring, nullif(recorded.content_id, delivery.test_id), recorded.version
+         FROM delivery_replacements recorded JOIN deliveries delivery USING (tenant_id, delivery_id)
+         WHERE recorded.delivery_id = $1 AND recorded.rescoring <= $2 ORDER BY recorded.rescoring",
     )
     .bind(delivery.uuid())
     .bind(through)
     .fetch_all(&mut **transaction)
-    .await
+    .await?;
+    Ok(recorded
+        .into_iter()
+        .map(|(rescoring, item, version)| Replacement {
+            rescoring,
+            replaced: item.map_or(Replaced::Scoring, |item| Replaced::Item(item.into())),
+            version,
+        })
+        .collect())
 }
 
 /// The number of the latest rescoring of `delivery`, its row locked FOR

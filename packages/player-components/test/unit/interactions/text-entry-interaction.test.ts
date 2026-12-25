@@ -166,7 +166,7 @@ test("the text as typed is reported before the number it reads as", async () => 
       `${single("integer")}${single("string").replace("RESPONSE", "TYPED")}`,
     ),
   );
-  const reports: [string, QtiValue][] = [];
+  const reports: [string, QtiValue | undefined][] = [];
   item.addEventListener(ResponseChangedEvent.type, (event) => {
     reports.push([event.identifier, event.value]);
   });
@@ -406,11 +406,24 @@ test("a number recorded in base 16 is shown in base 16", async () => {
   expect(field.value).toBe("ff");
 });
 
-/** player/rendering#Text that is no number */
+/**
+ * player/rendering#Text that is no number
+ * player/rendering#Whole number written with a mark of thousands
+ */
 test("text that is not the number asked for is said not to be saved, until it is changed", async () => {
   for (const [baseType, typed, text, next] of [
-    ["float", "3,7", ENGLISH.strings.answer.notNumber, "3.7"],
-    ["integer", "3.7", ENGLISH.strings.answer.notWhole, "3"],
+    [
+      "float",
+      "3,7",
+      "This is not a number, so it is not saved. Write a decimal with a point, as in 3.7.",
+      "3.7",
+    ],
+    [
+      "integer",
+      "1.540",
+      "This is not a whole number, so it is not saved. Write its digits alone, as in 1500.",
+      "1540",
+    ],
   ] as const) {
     const { item, field, reported } = await placeField(
       itemMarkup(

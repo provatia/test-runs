@@ -6,15 +6,21 @@ import { userEvent } from "vitest/browser";
 import { useKeys, useKeysSetting } from "../../src/keys.ts";
 import { showScreen } from "../support.tsx";
 
-/** A screen whose key 4 calls `onPress`, with what takes keys itself. */
-function Screen({ onPress }: { readonly onPress: () => void }): ReactNode {
+/** A screen whose key `taken` calls `onPress`, with what takes keys itself. */
+function Screen({
+  taken = "4",
+  onPress,
+}: {
+  readonly taken?: string;
+  readonly onPress: () => void;
+}): ReactNode {
   const [, setIsOn] = useKeysSetting();
   const isOn = useKeys((key) => {
-    const isFour = key === "4";
-    if (isFour) {
+    const isTaken = key === taken;
+    if (isTaken) {
       onPress();
     }
-    return isFour;
+    return isTaken;
   });
   return (
     <>
@@ -58,6 +64,32 @@ test("a key acts where no text is typed, over an answer that is read too", async
   expect(onPress).toHaveBeenCalledTimes(2);
 });
 
+test("Enter on a button presses that alone, and any other key acts there too", async () => {
+  const onPress = vi.fn();
+  const { show } = showScreen(<Screen taken="Enter" onPress={onPress} />);
+  await userEvent.keyboard("{Enter}");
+  expect(onPress).toHaveBeenCalledTimes(1);
+  shown("button").focus();
+  await userEvent.keyboard("{Enter}");
+  expect(shown("p").textContent).toBe("off");
+  expect(onPress).toHaveBeenCalledTimes(1);
+
+  await userEvent.keyboard("{Enter}");
+  show(<Screen onPress={onPress} />);
+  shown("button").focus();
+  await userEvent.keyboard("4");
+  expect(onPress).toHaveBeenCalledTimes(2);
+});
+
+test("a key that acts is taken from the browser, and no other", () => {
+  showScreen(<Screen onPress={() => undefined} />);
+  const isLeft = (key: string) =>
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    );
+  expect([isLeft("4"), isLeft("5")]).toEqual([false, true]);
+});
+
 test("the keys stay off in this browser once they are turned off", async () => {
   const onPress = vi.fn();
   showScreen(<Screen onPress={onPress} />);
@@ -65,7 +97,7 @@ test("the keys stay off in this browser once they are turned off", async () => {
   expect(shown("p").textContent).toBe("off");
   await userEvent.keyboard("4");
   expect(onPress).not.toHaveBeenCalled();
-  expect(localStorage.length).toBe(1);
+  expect(localStorage.getItem("provatia-keys-off")).not.toBeNull();
 });
 
 test("a key acts as soon as the screen shows it", async () => {

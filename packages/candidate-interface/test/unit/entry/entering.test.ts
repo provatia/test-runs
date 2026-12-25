@@ -3,6 +3,9 @@ import type { Entered } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
 import { enter } from "../../../src/entry/api.ts";
+import { shownSoon } from "../../../src/entry/pages.ts";
+import { ENGLISH } from "../../../src/locales/first/english.ts";
+import { INDONESIAN } from "../../../src/locales/first/indonesian.ts";
 import {
   ASKING,
   CHECKING,
@@ -90,6 +93,7 @@ test("a tab whose entry is not answered for keeps its token, and asks again at a
 /**
  * platform/safe-exam-browser#Code entered in an ordinary browser
  * platform/candidate-interface#Moved to another examination
+ * platform/candidate-interface#Attempt ended by an invigilator
  * platform/candidate-interface#Entry withdrawn
  */
 test("each refusal of an access code has its reason", async () => {
@@ -99,9 +103,13 @@ test("each refusal of an access code has its reason", async () => {
     [refused(422, "invalid_request"), { reason: "unknownCode" }],
     [refused(409, "entry_withdrawn"), { reason: "withdrawn" }],
     [refused(409, "attempt_limit_reached"), { reason: "noAttemptLeft" }],
+    [refused(409, "attempt_terminated"), { reason: "terminated" }],
     [
-      refused(409, "examination_not_open", { opens_at: opensAt }),
-      { reason: "notOpen", opensAt },
+      refused(409, "examination_not_open", {
+        opens_at: opensAt,
+        room: "Lab 2",
+      }),
+      { reason: "notOpen", opensAt, room: "Lab 2" },
     ],
     [
       refused(409, "entry_moved", {
@@ -132,6 +140,19 @@ test("each refusal of an access code has its reason", async () => {
     expect(views).toEqual([CHECKING, { ...ASKING, refusal }]);
     expect(token()).toBeUndefined();
   }
+});
+
+/** platform/candidate-interface#Code of a later session */
+test("whoever enters the code of a later session reads when it begins, and in which room", () => {
+  vi.setSystemTime(new Date(2027, 0, 16, 8));
+  const opensAt = new Date(2027, 0, 16, 13).toISOString();
+  expect([
+    ENGLISH.entry.notOpen(shownSoon(opensAt, "en"), "Bandung 2"),
+    INDONESIAN.entry.notOpen(shownSoon(opensAt, "id"), "Bandung 2"),
+  ]).toEqual([
+    "Your turn is from 13:00, in the room Bandung 2. Enter the code again then.",
+    "Giliran Anda mulai 13.00, di ruang Bandung 2. Masukkan kodenya lagi saat itu.",
+  ]);
 });
 
 /** platform/candidate-interface#Examination put off while the page slept */
@@ -200,7 +221,7 @@ test("an access code is sent as its symbols alone", async () => {
 });
 
 test("a code entered after the end of admission says so, and leaves no token", async () => {
-  for (const state of ["absent", "completed"] as const) {
+  for (const state of ["absent", "refused", "completed"] as const) {
     const { flow, views, endpoints, token } = tab();
     endpoints.enter.mockResolvedValueOnce(
       entered({ ...WAITING, state, admission_closed: true }),

@@ -4,7 +4,7 @@
       "screen": "Login",
       "statements": [
         {
-          "statement": "The candidate receives a login card before the first test, and logs in to the application with its username and password.",
+          "statement": "Before the first test the candidate receives a login card with their identity, photo, room, session, username, and password, and logs in to the application with it.",
           "cites": [
             {
               "document": "K56",
@@ -12,24 +12,18 @@
               "quote": "Mendapatkan kartu login sebelum memulai tes pada hari pertama pelaksanaan TKA dan AN."
             },
             {
+              "document": "JT26",
+              "at": "p. 8, definition 35",
+              "quote": "Kartu Login adalah kartu yang berisi identitas, pas foto, ruang, gelombang, sesi, username, dan password."
+            },
+            {
               "document": "SIM",
               "at": "login page",
               "quote": "Silakan login dengan menggunakan username dan password yang anda miliki"
             }
           ],
-          "demands": [],
-          "note": "An access code stands for the username and password in a simulation."
-        },
-        {
-          "statement": "Each candidate's login card shows their identity, photo, room, session, username, and password.",
-          "cites": [
-            {
-              "document": "JT26",
-              "at": "p. 8, definition 35",
-              "quote": "Kartu Login adalah kartu yang berisi identitas, pas foto, ruang, gelombang, sesi, username, dan password."
-            }
-          ],
-          "demands": ["slip-with-photo"]
+          "demands": ["slip-with-photo"],
+          "note": "An access code stands for the username and password."
         },
         {
           "statement": "Before the candidates enter the room, the invigilator checks that the photo on the login card, the photo on the participant card, and the candidate's face agree.",
@@ -44,6 +38,17 @@
             "candidate-photo-at-check-in",
             "identity-check-before-start"
           ]
+        },
+        {
+          "statement": "A candidate who comes late starts once the invigilator lets them in, until 15 minutes after the test began.",
+          "cites": [
+            {
+              "document": "K56",
+              "at": "Bab XII A angka 7 huruf c",
+              "quote": "toleransi keterlambatan maksimal 15 (lima belas) menit setelah tes dimulai dan dapat mengikuti tes setelah diizinkan oleh pengawas ruang"
+            }
+          ],
+          "demands": ["admission-closes", "identity-check-before-start"]
         }
       ]
     },
@@ -75,18 +80,18 @@
           "statement": "The token that opens the questions is a random code that changes at a set period; the proctor releases it and tells the invigilators.",
           "cites": [
             {
-              "document": "JT25",
-              "at": "p. 14, definition 53",
+              "document": "JT26",
+              "at": "p. 10, definition 59",
               "quote": "Token adalah sebuah kode acak yang berubah pada periode tertentu dan digunakan oleh peserta tes untuk mengakses soal."
             },
             {
-              "document": "JT25",
-              "at": "p. 39, tugas proktor angka 10",
+              "document": "JT26",
+              "at": "p. 36, Bab VI A angka 5 huruf d 10",
               "quote": "Merilis dan menginformasikan token kepada pengawas"
             }
           ],
           "demands": ["start-code", "staff-roles-of-an-examination"],
-          "note": "The proctor operates the application and releases the token; the invigilator watches at most 20 candidates (JT25 p. 40). Provatia's coordinator and invigilator take these roles."
+          "note": "The proctor operates the application and releases the token; the invigilator watches at most 20 candidates (JT26, p. 37). Provatia's coordinator and invigilator take these roles."
         }
       ]
     },
@@ -217,62 +222,23 @@
             },
             {
               "document": "JT26",
-              "at": "definition 42",
+              "at": "p. 8, definition 42",
               "quote": "Sedangkan akses komputer klien ketika pelaksanaan tidak memerlukan koneksi internet."
             }
           ],
-          "demands": ["offline-delivery"],
-          "note": "A school's own server is left out of this change; each computer answering alone, which offline-delivery states, stays outside."
-        },
-        {
-          "statement": "The centre opens and closes synchronisation for each school by its schedule, and the province unlocks a proctor's computer so that another can synchronise in its place.",
-          "cites": [
-            {
-              "document": "JT25",
-              "at": "p. 37, tugas pusat huruf e",
-              "quote": "Mengaktifkan dan menonaktifkan akses sinkronisasi untuk satuan pendidikan moda semi daring sesuai jadwal yang telah ditentukan"
-            },
-            {
-              "document": "JT25",
-              "at": "p. 38, tugas provinsi huruf e",
-              "quote": "Melakukan unlock sinkronisasi dan serial number pada ID Proktor untuk moda semi daring"
-            }
-          ],
-          "demands": []
-        },
-        {
-          "statement": "A school without internet on the day takes the test semi daring with an offline token, once every candidate and session is synchronised.",
-          "cites": [
-            {
-              "document": "JT25",
-              "at": "p. 42, huruf C angka 3 and 4",
-              "quote": "Setelah permohonan disetujui, proktor dapat melihat token offline melalui laman Manajemen TKA pada menu sekolah blank spot"
-            }
-          ],
-          "demands": []
-        },
-        {
-          "statement": "After each session the proctor uploads the candidates' responses from the proctor's computer to the centre, and keeps a backup file of them on external storage.",
-          "cites": [
-            {
-              "document": "JT25",
-              "at": "p. 45, angka 2",
-              "quote": "Khusus untuk pelaksanaan moda semi daring, proktor mengunggah respon peserta pada setiap sesi ke peladen (server) pusat."
-            },
-            {
-              "document": "JT25",
-              "at": "p. 14, definition 54",
-              "quote": "File Backup Source adalah file hasil proses duplikasi atau salinan dari kumpulan data hasil test yang disimpan dalam media penyimpanan eksternal."
-            }
-          ],
-          "demands": []
-        },
+          "demands": ["offline-delivery"]
+        }
+      ]
+    },
+    {
+      "screen": "Berita acara and TKA susulan",
+      "statements": [
         {
           "statement": "The proctor marks the absent candidates, and fills in, signs, and uploads the report and the attendance list of the session.",
           "cites": [
             {
-              "document": "JT25",
-              "at": "p. 39, tugas proktor angka 14 and 15",
+              "document": "JT26",
+              "at": "p. 37, Bab VI A angka 5 huruf d 14 and 15",
               "quote": "Mengisi, mencetak, menandatangani, dan mengunggah berita acara, dan daftar hadir"
             },
             {
@@ -284,12 +250,12 @@
           "demands": ["examination-report"]
         },
         {
-          "statement": "A candidate who could not take the test at its time because of a technical fault, such as a power cut, a network fault, or a broken device, takes it in a make-up session.",
+          "statement": "A candidate who could not take the test at its time, because of a technical fault, an illness, or a disaster, takes it in a make-up session.",
           "cites": [
             {
-              "document": "JT25",
-              "at": "p. 44, angka 2",
-              "quote": "dapat mengikuti TKA melalui TKA susulan"
+              "document": "JT26",
+              "at": "p. 41, Bab VI E angka 2",
+              "quote": "karena kendala teknis (misalnya gangguan listrik, gangguan jaringan, atau kerusakan perangkat), kendala non-teknis (misalnya sakit atau hal lain berdasarkan pedoman penyelenggaraan TKA dan AN), maupun karena kondisi force majeur (bencana alam, keadaan darurat, atau hal lain di luar kendali peserta dan satuan pendidikan), dapat mengikuti TKA dan AN melalui TKA dan AN susulan"
             },
             {
               "document": "K56",
@@ -298,6 +264,23 @@
             }
           ],
           "demands": ["make-up-examination"]
+        },
+        {
+          "statement": "After a fault that stopped many candidates at once, the ministry holds the subject again on another day: those who could not finish take it again, and those sure to have finished may choose not to.",
+          "cites": [
+            {
+              "document": "SE22",
+              "at": "angka 5 huruf b",
+              "quote": "Peserta yang terdampak kendala teknis dan belum menyelesaikan mata pelajaran Bahasa Inggris dan/atau Survei Lingkungan Belajar dapat mengikuti TKA dan AN ulang dimaksud."
+            },
+            {
+              "document": "SE22",
+              "at": "angka 5 huruf c",
+              "quote": "dapat memilih untuk tidak mengikuti TKA dan AN ulang dimaksud"
+            }
+          ],
+          "demands": ["make-up-examination"],
+          "note": "Bahasa Inggris and its survey of 27 October 2026 were held again on 30 October."
         }
       ]
     },
@@ -305,7 +288,7 @@
       "screen": "Hasil",
       "statements": [
         {
-          "statement": "No score is shown at the test; the results are announced on a day weeks later, and the candidate receives through their school a certificate of each subject's score, from 200 to 800 to two decimals.",
+          "statement": "No score is shown at the test. The results are announced on a day weeks later, a score of each subject: the candidate reads them on the ministry's page, and receives a certificate of them through their school.",
           "cites": [
             {
               "document": "PROD",
@@ -313,44 +296,70 @@
               "quote": "Pengumuman Hasil TKA Tahun 2026 Penerbitan SHTKA Resmi"
             },
             {
+              "document": "SP1072",
+              "at": "p. 2",
+              "quote": "Hasil TKA 2026 dapat diakses secara mandiri oleh murid mulai Rabu, 23 Desember 2026"
+            },
+            {
               "document": "K56",
               "at": "Bab X D angka 1 and 2",
               "quote": "Kementerian mengumumkan hasil TKA sesuai dengan jadwal yang telah ditetapkan."
             },
             {
-              "document": "K56",
-              "at": "Bab X B angka 5",
-              "quote": "dilaporkan dalam rentang nilai 200 (dua ratus) sampai dengan 800 (delapan ratus) dengan pembulatan 2 (dua) angka di belakang koma"
+              "document": "JT26",
+              "at": "p. 8, definition 37",
+              "quote": "sertifikat yang berisi nilai TKA serta kategori nilai setiap mata pelajaran"
+            },
+            {
+              "document": "JT26",
+              "at": "p. 44, Bab VII C angka 3 huruf f",
+              "quote": "Satuan pendidikan mendistribusikan SHTKA dalam bentuk cetak dan dokumen digital kepada murid yang telah menempuh TKA."
             }
           ],
           "demands": [
             "results-released-later",
-            "part-scores-shown-to-candidate",
-            "score-from-irt-model"
+            "part-scores-shown-to-candidate"
           ]
         },
         {
-          "statement": "The certificate carries a QR code that verifies it offline or online, and a code of its own, different for each candidate, by which it is also verified.",
+          "statement": "The certificate carries a QR code that shows the result to whoever scans it, and a code of its own, by which anyone may look it up, with the participant number, on the ministry's page.",
           "cites": [
             {
-              "document": "TAK25",
-              "at": "p. 20",
-              "quote": "Di bagian bawah lembar SHTK terdapat Barcode (QRcode) yang berfungsi untuk memverifikasi keabsahan SHTKA baik secara luring maupun daring."
+              "document": "JT26",
+              "at": "p. 43, Bab VII C angka 2 huruf f",
+              "quote": "terdapat QR code yang dapat dipindai menggunakan aplikasi QR code reader yang langsung dapat menampilkan hasil sebagai verifikasi keaslian dari SHTKA"
             },
             {
-              "document": "TAK25",
-              "at": "p. 20",
-              "quote": "Setiap SHTKA mempunyai kode unik yang berbeda antar murid. Kode ini juga dapat digunakan untuk Verifikasi SHTKA."
+              "document": "JT26",
+              "at": "p. 45, Bab VII F angka 3",
+              "quote": "memasukkan nomor peserta Tes Kemampuan Akademik (TKA) dan kode unik SHTKA yang tertera pada dokumen"
             }
           ],
           "demands": ["report-verified-by-code", "result-lookup-by-number"]
         },
         {
-          "statement": "Each score is reported with a category: Baik, Memadai, or Kurang, and Istimewa from 725.00.",
+          "statement": "The score of a subject is the ability that a two-parameter model estimates from the candidate's answers, on a scale of 200 to 800 to two decimals.",
           "cites": [
             {
               "document": "K56",
-              "at": "Bab X C angka 3"
+              "at": "Bab X B angka 5",
+              "quote": "dilaporkan dalam rentang nilai 200 (dua ratus) sampai dengan 800 (delapan ratus) dengan pembulatan 2 (dua) angka di belakang koma"
+            },
+            {
+              "document": "PSKP",
+              "at": "Mengapa Diperbarui",
+              "quote": "Dalam model dua parameter, pengolahan jawaban mempertimbangkan tingkat kesukaran dan daya pembeda soal."
+            }
+          ],
+          "demands": ["score-from-irt-model"]
+        },
+        {
+          "statement": "Each score is reported with a category: Kurang up to 400, Memadai up to 600, and Baik above, with the predikat Istimewa from 725.00.",
+          "cites": [
+            {
+              "document": "SP1072",
+              "at": "p. 1",
+              "quote": "Kurang untuk skor 200–400, Memadai untuk skor di atas 400 hingga 600, serta Baik untuk skor di atas 600 hingga 800"
             },
             {
               "document": "K56",

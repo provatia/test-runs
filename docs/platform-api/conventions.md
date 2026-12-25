@@ -40,6 +40,15 @@ refused 401 unauthenticated "$PROVATIA_PLATFORM_URL/v1/me"
 refused 401 unauthenticated "$PROVATIA_PLATFORM_URL/v1/entry" --header "Authorization: Bearer $link"
 ```
 
+The tabs of a browser share the staff session's cookie, so a tab that shows one staff member's screen may send its request after another has signed in in the next. A page therefore names whose screen it shows in the header `Provatia-Staff-Member`, and a request that names another staff member than the one signed in is refused in the same way:
+
+```sh
+refused 401 unauthenticated "$PROVATIA_PLATFORM_URL/v1/me" \
+  --cookie "__Host-provatia-staff-session=$session" --header "Provatia-Staff-Member: stf_01m9tjr2q8e4yv5s0w7n3xkc6b"
+```
+
+What a browser asks for by itself, such as a picture in a page, carries no such header, and is answered as the one signed in may read it.
+
 ## Requests from another origin
 
 A request with a staff session whose method is neither `GET` nor `HEAD` is refused with 403 and `cross_origin_request` unless its `Origin` header is the origin of the platform's public URL, `PROVATIA_PLATFORM_PUBLIC_URL`, so that a page of another site cannot act with a staff member's session:
@@ -79,11 +88,11 @@ The OpenAPI description names the scope of each operation in its security requir
 
 | Operation | Needs | Security requirements |
 |---|---|---|
-| Reading an item a candidate answered, or a file of their response | `results:read` and `content:read` | Both scopes in each |
+| Reading an item a candidate answered, or a file of their response | `results:read` and, besides, `content:read` or, once the examination is closed, `results:release` | Both scopes in each of the two |
 | Deleting an examination | `records:delete` for a closed one, `examinations:write` for any other | Each scope as an alternative |
 | Listing or reading the [tests](item-bank.md#the-tests) | `examinations:write` or `content:read`; a refusal names `examinations:write` | Each scope as an alternative |
 | [Withdrawing or reinstating](examinations.md#withdrawal) an entry | `results:release` in a closed examination, `examinations:write` in any other | Each scope as an alternative |
-| Creating or changing an examination | `examinations:write`, and besides `results:release` to set `candidates_may_cancel` or `score_reports` to true, `score_board`, or `results_released` or `solutions_shown` to `at_completion`, the last two but for a [practice examination](results.md#practice-examinations), and `content:read` to state cohort scores or `linking_items` | `examinations:write`; the 403 response names the other two |
+| Creating or changing an examination | `examinations:write`, and besides `results:release` to set `candidates_may_cancel` or `score_reports` to true, `score_board`, or `results_released` or `solutions_shown` to `at_completion`, the last two but for a [practice examination](results.md#practice-examinations), and `content:read` to state cohort scores | `examinations:write`; the 403 response names the other two |
 
 A request whose staff session's roles, or whose platform credential's scopes, lack a scope it needs is refused with 403 and `missing_scope`, naming the scope in `detail`. Whatever their roles, a staff member reads and changes [their own staff member](staff.md#ones-own-staff-member); only an administrator's staff session administers [the staff members](staff.md#staff-members) and [the platform credentials](platform-credentials.md), whatever the scopes, and any other request is refused with 403 and `administrator_required`. In an examination with [rooms](examinations.md#rooms), an invigilator or a coordinator who is not an administrator acts on the entries their [assignments](staff.md#assignments) cover alone, and is refused others with 403 and `not_assigned`; they release and read its start code, read its quit password of Safe Exam Browser, and read and sign its report, only with an assignment that covers one of its entries.
 
@@ -135,7 +144,7 @@ refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/candidate-records?starts_
   --cookie "__Host-provatia-staff-session=$session"
 ```
 
-A candidate's name and reference, a group's name, a room, and a staff member's email address are held in Unicode Normalization Form C, in which `é` is one code point, and are answered so, whichever way they were sent. A `starts_with` or a `room` that limits a list is read in the same form (`specs/platform/api-conventions` "One spelling of names").
+A candidate's name and reference, a group's name, a room, and a staff member's email address are held in Unicode Normalization Form C, in which `é` is one code point, and are answered so, whichever way they were sent. White space at either end of these, and of any other name or title, is taken off, as are characters without a width, such as U+200B, so a cell of a spreadsheet with a blank names nobody new; a name of nothing else is refused as an empty one is. A `starts_with` or a `room` that limits a list is read in the same form (`specs/platform/api-conventions` "One spelling of names").
 
 ## Changes
 
@@ -224,9 +233,10 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `examination_closed` | A change to a closed examination, or of an end that has passed |
 | 409 | `examination_published` | A [change](examinations.md#changing-an-examination) a published examination does not take, or its deletion or that of one of its entries |
 | 409 | `admission_closed` | A publication after the examination's `closes_at`, or an admission of an entry with no open attempt or a start of an attempt after it or during a close |
-| 409 | `examination_changed` | A publication of a draft that was changed while the kernel was asked for its delivery, a first release while what the candidates read was changed, or a withdrawal or reinstatement of an entry while the examination was closed; repeated, it acts on the examination as changed |
+| 409 | `examination_changed` | A publication of a draft that was changed while the kernel was asked for its delivery, a first release while what the candidates read was changed, a withdrawal or reinstatement of an entry while the examination was closed, or a move or an addition while what an entry takes along, or the test that takes it, was changed; repeated, it acts on the examination as changed |
 | 409 | `examination_not_published` | An operation of a published examination on a draft |
 | 409 | `examination_not_closed` | A release, a computation of cohort scores, or a read or a signature of the [report](invigilation.md#report-of-an-examination), before the close |
+| 409 | `room_not_finished` | A read or a signature of the [report](invigilation.md#report-of-an-examination) of a room whose hours are not over, or in which someone has not finished |
 | 409 | `result_not_final` | A release that names entries without a final result, each named in `errors`; the `reason` of each entry a release that names none leaves out; and a [computation of cohort scores](results.md#cohort-scores) asked for while attempts await a mark, which `attempts` names |
 | 409 | `cohort_scoring_in_progress` | A computation of cohort scores asked for while one of the examination is at work |
 | 409 | `no_cohort_scores` | A computation of cohort scores asked for an examination that states none |
@@ -235,10 +245,11 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `result_chosen` | A candidate's [choice](results.md#cancelling-a-result) other than the one they made of a result, or a read of the result to choose after it |
 | 409 | `choice_closed` | A candidate's first choice of a result, or a read of the result to choose, after the close, or where no result awaits a choice |
 | 409 | `results_released` | A change of what candidates read after the first release |
-| 409 | `examination_not_open` | An access code entered before the examination opens, at the problem's `opens_at` |
+| 409 | `examination_not_open` | An access code entered, or an attempt started, before the entry's hours, which begin at the problem's `opens_at`, in its `room` where it has one |
 | 409 | `configuration_not_served` | A download of the configuration of [Safe Exam Browser](examinations.md#safe-exam-browser) of an examination not taken in it, or after the close; or, without `examinations:write`, of a draft, or more than 30 minutes before the opening |
 | 409 | `no_quit_password` | A read of the [quit password](examinations.md#quit-password) of an examination not taken in Safe Exam Browser, or of a published one whose password was sealed under a [lost key](../operating.md#losing-a-key) |
 | 409 | `attempt_limit_reached` | An access code of an entry that has made as many attempts as its examination allows |
+| 409 | `attempt_terminated` | An access code of an entry whose last attempt staff [terminated](invigilation.md#terminating-an-attempt), which makes no other |
 | 409 | `entry_not_waiting` | An admission or a refusal of an entry that is not waiting |
 | 409 | `entry_waiting` | A withdrawal of an entry that is waiting |
 | 409 | `attempt_open` | A withdrawal of an entry whose attempt is open, or such an entry left waiting by an admission of every waiting entry |

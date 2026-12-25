@@ -1,16 +1,15 @@
 {
+  "admission-closes": {
+    "verdict": "met",
+    "runs": ["browser: no start after admission closes"]
+  },
   "candidate-photo-at-check-in": {
     "verdict": "met",
     "runs": ["browser: photo beside the waiting entry"]
   },
   "chosen-subjects-per-candidate": {
     "verdict": "met",
-    "runs": [
-      "scores.json",
-      "no-subject.json",
-      "smk-subject.json",
-      "browser: subjects of an entry"
-    ]
+    "runs": ["scores.json", "no-subject.json", "browser: subjects of an entry"]
   },
   "different-items-per-examination": {
     "verdict": "met",
@@ -62,7 +61,7 @@
   },
   "results-released-later": {
     "verdict": "met",
-    "runs": ["browser: result after release"]
+    "runs": ["browser: result comes later", "browser: result after release"]
   },
   "score-from-irt-model": {
     "verdict": "met",

@@ -1,6 +1,6 @@
 [package]
 name = "provatia-conformance"
-description = "Runs the conformance fixtures against an implementation and maintains the coverage matrix."
+description = "Checks the conformance suite and runs its fixtures against an implementation."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

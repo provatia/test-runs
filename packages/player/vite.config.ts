@@ -3,7 +3,10 @@ import { STYLESHEET } from "@provatia/tokens";
 import { defineConfig } from "vite";
 
 import { COMPACT_TEMPLATES } from "../../scripts/bundles/compact-templates.ts";
-import { PLAYER_LICENSES } from "../../scripts/bundles/bundled-files.ts";
+import {
+  bundledFile,
+  PLAYER_LICENSES,
+} from "../../scripts/bundles/bundled-files.ts";
 import { LATE_PARTS } from "../../scripts/bundles/late-parts.ts";
 
 /**
@@ -14,7 +17,7 @@ import { LATE_PARTS } from "../../scripts/bundles/late-parts.ts";
  * file, which names no other for the browser to ask for next.
  */
 const INITIAL_MODULES =
-  /\/player\/src\/index\.ts$|\/player-components\/dist\/(?:content\/response-values|interactions\/(?:activation|choice-selection|interaction-element|label-styles|vertical-writing-styles|vocabulary))\.js$|\/lit(?:-html)?\/directives\/ref\.js$/;
+  /\/player\/src\/index\.ts$|\/player-components\/dist\/(?:content\/response-values|interactions\/(?:aria|choice-selection|interaction-element|label-styles|vertical-writing-styles|vocabulary))\.js$|\/lit(?:-html)?\/directives\/ref\.js$/;
 
 // The bundle a page loads with one script element, as the LTI tool's
 // player page does: the entry module, which names what the bundle exports,
@@ -60,20 +63,10 @@ export default defineConfig({
     LATE_PARTS,
     COMPACT_TEMPLATES,
     PLAYER_LICENSES,
-    {
-      name: "provatia-tokens-stylesheet",
-      generateBundle() {
-        this.emitFile({
-          type: "asset",
-          fileName: "tokens.css",
-          source: STYLESHEET,
-        });
-        this.emitFile({
-          type: "asset",
-          fileName: "frame-script-hashes.json",
-          source: JSON.stringify(FRAME_SCRIPT_HASHES),
-        });
-      },
-    },
+    bundledFile("tokens.css", STYLESHEET),
+    bundledFile(
+      "frame-script-hashes.json",
+      JSON.stringify(FRAME_SCRIPT_HASHES),
+    ),
   ],
 });

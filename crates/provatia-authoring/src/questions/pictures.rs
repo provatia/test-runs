@@ -89,7 +89,8 @@ impl Picture {
             return None;
         };
         let mut size = |name: &str| {
-            let size = picture.attribute(name)?.trim().parse().ok();
+            let stated = picture.attribute(name);
+            let size = stated.and_then(|size| size.trim().parse().ok());
             if size.is_none() {
                 reading.lacks(&format!("{name} of img"));
             }

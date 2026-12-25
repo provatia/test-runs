@@ -1,5 +1,6 @@
 import type { Refusal, Snapshot } from "@provatia/attempt-controller";
 import type {
+  AttemptId,
   ItemKey,
   ItemView,
   ProblemCode,
@@ -8,11 +9,11 @@ import type {
 } from "@provatia/kernel-client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { movesWith, snapshotAt } from "../../../samples/attempts.ts";
 import { type ProvatiaNotices } from "../../../src/index.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import { placeInPage } from "../../placed-item.ts";
-import { movesWith, snapshotAt } from "../../shell.ts";
 
 /** The English words of the notices. */
 const STRINGS = ENGLISH.strings.notices;
@@ -105,6 +106,13 @@ test("a lost connection is told of until it is back and every answer is saved, a
   expect(await after(notices, snapshotAt("I1", { isHolding: true }))).toEqual([
     STRINGS.offline,
   ]);
+  // It is lost once more before the answer has arrived.
+  expect(
+    await after(
+      notices,
+      snapshotAt("I1", { isConnected: false, isHolding: true }),
+    ),
+  ).toEqual([STRINGS.offline]);
   expect(await after(notices, snapshotAt("I1"))).toEqual([STRINGS.online]);
   await vi.advanceTimersByTimeAsync(6_000);
   await notices.updateComplete;
@@ -206,6 +214,20 @@ test("what the candidate asked for is said to go on by itself once it has taken 
   expect(await after(notices, snapshotAt("I2"))).toEqual([STRINGS.online]);
 });
 
+test("what waits to be told is told also where the notices have moved in the page meanwhile", async () => {
+  const notices = await placed();
+  notices.asked = "move";
+  notices.snapshot = snapshotAt("I1", { isConnected: false });
+  await notices.updateComplete;
+  document.body.append(notices);
+  await vi.advanceTimersByTimeAsync(3_000);
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([STRINGS.offlineMove]);
+  expect(await after(notices, snapshotAt("I1", { isHolding: true }))).toEqual([
+    STRINGS.offlineMove,
+  ]);
+});
+
 /** player/shell#Page before the end that never loads */
 test("a page that has not loaded for 30 seconds is told, with what to do, unless this page alone holds an answer", async () => {
   const notices = await placed();
@@ -265,6 +287,18 @@ test("a part entered with less than 5 minutes is told with the minutes it has", 
       snapshotAt("I2", { timers: [left(3600), left(120, "section")] }),
     ),
   ).toEqual([STRINGS.minutesLeftFor(2, "Warm-up")]);
+});
+
+test("the minutes of each part are told where another of its title was told before, or holds it", async () => {
+  const minutes = (count: number) => STRINGS.minutesLeftFor(count, "Warm-up");
+  const second = { ...left(180, "section"), identifier: "S2" };
+  const at = (item: string, ...timers: readonly RemainingTime[]) =>
+    snapshotAt(item, { timers });
+  const notices = await placed(at("I1", left(240, "section")));
+  expect(told(notices)).toEqual([minutes(4)]);
+  expect(await after(notices, at("I2", second))).toEqual([minutes(3)]);
+  const nested = await placed(at("I1", left(240, "section"), second));
+  expect(told(nested)).toEqual([minutes(3), minutes(4)]);
 });
 
 /**
@@ -343,6 +377,21 @@ test("an answer refused as the attempt ended is told of once, with the place the
   ).toEqual([STRINGS.unsaved.ended({ first: 3, last: 3 })]);
 });
 
+test("of a second attempt its own refusals are told, and nothing of the first", async () => {
+  const notices = await placed(
+    snapshotAt("I1", { refusals: [refusalOf("I1", "item_not_open")] }),
+  );
+  expect(
+    await after(
+      notices,
+      snapshotAt("I2", {
+        attempt: "att_06hzp1s9q4d4m8qz7v3d5r8tvx" as AttemptId,
+        refusals: [refusalOf("I2", "attempt_not_in_progress")],
+      }),
+    ),
+  ).toEqual([STRINGS.unsaved.ended({ first: 2, last: 2 })]);
+});
+
 test("an answer that breaks a constraint, one no longer sent, and a suspension are told while they last", async () => {
   const RESPONSE = "RESPONSE" as ResponseId;
   const broken = {
@@ -350,7 +399,10 @@ test("an answer that breaks a constraint, one no longer sent, and a suspension a
   } as const;
   for (const [changed, text] of [
     [broken, STRINGS.invalid],
-    [{ hasUnsent: true, isHolding: true }, STRINGS.unsent],
+    [
+      { unsentItems: ["I1" as ItemKey], isHolding: true },
+      STRINGS.unsent({ first: 1, last: 1 }),
+    ],
     [{ state: "suspended" }, STRINGS.suspended],
   ] as const) {
     const notices = await placed();
@@ -392,12 +444,11 @@ test("a connection that is back with an answer no longer sent is not said to be 
   expect(
     await after(
       notices,
-      snapshotAt("I1", { isHolding: true, hasUnsent: true }),
+      snapshotAt("I1", { isHolding: true, unsentItems: ["I1" as ItemKey] }),
     ),
-  ).toEqual([STRINGS.unsent]);
+  ).toEqual([STRINGS.unsent({ first: 1, last: 1 })]);
 });
 
-/** player/shell#First question of a linear part */
 /** player/shell#Next before the minimum time */
 test.each([
   ["test_end", 1_200, "Tes baru bisa diakhiri 20 menit lagi."],
@@ -415,6 +466,7 @@ test.each([
   },
 );
 
+/** player/shell#First question of a linear part */
 test("the candidate is told that they cannot come back to a question, in both languages", async () => {
   const notices = await placed();
   expect(told(notices)).toEqual([]);
@@ -427,6 +479,27 @@ test("the candidate is told that they cannot come back to a question, in both la
   await notices.updateComplete;
   expect(told(notices)).toEqual([
     "Setelah lanjut dari sebuah soal, Anda tidak bisa kembali ke soal itu.",
+  ]);
+});
+
+/** player/shell#Two answers that could not be sent */
+test("each question with an answer that could not be sent is named, by its number or else by its title", async () => {
+  const unsentItems = ["I2", "I3"] as ItemKey[];
+  const item = {
+    item: "I1" as ItemKey,
+    number: 1,
+    moves: movesWith({ titles: { I3: "About you" } }),
+  } as ItemView;
+  const notices = await placed(snapshotAt("I1", { item, unsentItems }));
+  expect(told(notices)).toEqual([
+    "Your last answer to question 2 could not be sent. Give it again before you go on.",
+    "Your last answer to “About you” could not be sent. Give it again before you go on.",
+  ]);
+  notices.locale = INDONESIAN;
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([
+    "Jawaban terakhir Anda untuk soal 2 tidak bisa dikirim. Jawab sekali lagi sebelum melanjutkan.",
+    "Jawaban terakhir Anda untuk “About you” tidak bisa dikirim. Jawab sekali lagi sebelum melanjutkan.",
   ]);
 });
 

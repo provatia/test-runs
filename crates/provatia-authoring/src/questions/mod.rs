@@ -26,14 +26,15 @@ pub mod words;
 
 mod catalogs;
 mod direction;
+mod formulas;
 mod reading;
 mod scoring;
 mod tree;
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use provatia_qti::{AssessmentItem, DocumentError, Identifier, Language};
-use serde::{Serialize, Serializer};
+use serde::Serialize;
 use utoipa::ToSchema;
 
 use direction::is_right_to_left;
@@ -161,10 +162,11 @@ pub struct Common {
     #[schema(required = false, min_length = 1, max_length = 200)]
     pub title: String,
     /// The language of its texts, as a language tag of BCP 47, which also
-    /// gives the direction they run in.
-    #[serde(serialize_with = "as_text")]
-    #[schema(value_type = String, example = "en")]
-    pub language: Language,
+    /// gives the direction they run in. A request has to state it; only an
+    /// imported item may lack it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = String, required = false, example = "en")]
+    pub language: Option<Language>,
     /// The passage it is about, which the client names otherwise.
     #[serde(skip)]
     pub passage: Option<PassageReference>,
@@ -246,21 +248,27 @@ struct Written {
 }
 
 impl Question {
-    /// The document of the item `identifier` of the question. Parts that are
-    /// right each by itself can make an item that is not valid, such as two
-    /// texts that use one `id`, which the kernel refuses.
+    /// The document of the item `identifier` of the question. Members that
+    /// are right each by itself can make one that is not valid, such as two
+    /// texts that use one `id`: [`Question::read`] tells.
     #[must_use]
     pub fn document(&self, identifier: &Identifier) -> String {
-        let document = self.item(identifier).to_string();
-        AssessmentItem::read(&document).map_or(document, |item| item.to_xml())
+        self.written(identifier).0
     }
 
-    /// The help that its texts name, and whether each does so in a `span`
-    /// alone.
-    #[must_use]
-    pub fn named_help(&self) -> BTreeMap<String, bool> {
+    /// The document of the item `identifier` of the question, and what is
+    /// not valid of it.
+    fn written(&self, identifier: &Identifier) -> (String, Option<DocumentError>) {
+        tree::written(&self.item(identifier), |document| {
+            AssessmentItem::read(document).map(|item| item.to_xml())
+        })
+    }
+
+    /// The help that its texts name.
+    pub(crate) fn named_help(&self) -> BTreeSet<String> {
         let item = self.item(&Identifier::from_static("question"));
-        item.first("qti-item-body").map_or_default(help::named)
+        let body = item.first("qti-item-body");
+        body.map_or_default(|body| help::named(&body.content))
     }
 
     /// The item `identifier` of the question.
@@ -279,12 +287,12 @@ impl Question {
             Answers::Parts(parts) => parts.write(&ask, self.asked.points),
             answers => answers.write(&ask),
         };
-        let direction = is_right_to_left(&common.language).then_some("rtl");
+        let is_right_to_left = common.language.as_ref().is_some_and(is_right_to_left);
         let mut content = Vec::from_iter(common.instructions.as_ref().map(instructions));
         content.extend(sounds::written(written.body, &common.sounds));
         content.extend(common.explanation.as_ref().map(explanation));
         let body = Element::new("qti-item-body")
-            .with_optional("dir", direction)
+            .with_optional("dir", is_right_to_left.then_some("rtl"))
             .children(videos::written(content, &common.videos));
         let shown = explained.then(|| Node::Element(scoring::outcome(FEEDBACK, "identifier")));
         let passage = common.passage.as_ref().map(PassageReference::write);
@@ -300,7 +308,7 @@ impl Question {
             .with("title", &common.title)
             .with("adaptive", false)
             .with("time-dependent", false)
-            .with("xml:lang", common.language.as_str())
+            .with_optional("xml:lang", common.language.as_ref().map(Language::as_str))
             .with_optional("data-questions", common.questions)
             .children(written.responses.into_iter().map(Node::Element))
             .children(sounds::declarations(&common.sounds))
@@ -319,18 +327,11 @@ impl Question {
     /// Returns what stands in the way where writing the question again
     /// would give another item, so that something of it would be lost.
     pub fn read(document: &str) -> Result<Self, Vec<Obstacle>> {
-        let unreadable = |error: DocumentError| vec![Obstacle::Unreadable(error.to_string())];
-        let item = AssessmentItem::read(document).map_err(unreadable)?;
-        let held = Element::parse(&item.to_xml()).map_err(unreadable)?;
+        let item = AssessmentItem::read(document).map_err(|error| vec![error.into()])?;
+        let held = Element::parse(&item.to_xml()).map_err(|error| vec![error.into()])?;
         let question = Reading::question(&held)?;
-        let written = question.document(&item.identifier);
-        let written = Element::parse(&written).map_err(unreadable)?;
-        let obstacles = tree::obstacles(&held, &written);
-        if obstacles.is_empty() {
-            Ok(question)
-        } else {
-            Err(obstacles)
-        }
+        let written = question.written(&item.identifier);
+        tree::unless_lost(question, &held, written)
     }
 }
 
@@ -378,9 +379,4 @@ fn explanation(text: &Text) -> Node {
         .with("show-hide", "show")
         .child(content);
     Node::Element(block)
-}
-
-/// Writes `language` as its tag.
-fn as_text<S: Serializer>(language: &Language, serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(language.as_str())
 }

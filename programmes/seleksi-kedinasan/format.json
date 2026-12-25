@@ -51,7 +51,6 @@
         "at": "p. 6, huruf G angka 3"
       }
     ],
-    "demands": [],
     "note": "Each school sets its own further tests (P13, Pasal 15); the reference simulation takes that of PKN STAN."
   },
   "total": {
@@ -68,7 +67,7 @@
     "demands": ["overall-from-part-scores"]
   },
   "rank": {
-    "order": ["total", "TKP", "TIU", "TWK"],
+    "order": ["SCORE", "TKP", "TIU", "TWK"],
     "cites": [
       {
         "document": "P13",
@@ -106,8 +105,7 @@
           "at": "pp. 19 and 20, and Gambar 5",
           "quote": "kemudian akan tampil halaman nilai"
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The scores of the further tests of PKN STAN",
@@ -131,8 +129,7 @@
           "at": "pp. 7 and 8, huruf J",
           "quote": "Pengumuman terkait Kelulusan Akhir"
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "unreported": [
@@ -168,8 +165,7 @@
                 "at": "p. 6, Diktum KEEMPAT",
                 "quote": "TWK terdiri dari 30 (tiga puluh) butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -224,8 +220,7 @@
                 "at": "p. 6, Diktum KEEMPAT",
                 "quote": "TIU terdiri dari 35 (tiga puluh lima) butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -282,8 +277,7 @@
                 "at": "p. 6, Diktum KEEMPAT",
                 "quote": "TKP terdiri dari 45 (empat puluh lima) butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -343,8 +337,7 @@
           "title": "Tes Verbal",
           "questions": {
             "count": 5,
-            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
-            "demands": []
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring."
           },
           "questionKinds": [
             {
@@ -365,8 +358,7 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
-            "demands": []
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring."
           },
           "maximum": {
             "points": 5,
@@ -438,8 +430,7 @@
               "shares": "passage",
               "length": 300,
               "text": "en",
-              "placeholder": "PKN STAN names Reading Comprehension and publishes no question of it; the reference simulation gives its five questions one text.",
-              "demands": []
+              "placeholder": "PKN STAN names Reading Comprehension and publishes no question of it; the reference simulation gives its five questions one text."
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },

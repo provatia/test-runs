@@ -1,164 +1,81 @@
 //! The rules of response processing that score the responses of an item.
 
-use super::question::Response;
+use super::element::{Element, element, empty};
+use super::processing::{float, is_null, set, sum, variable};
+use super::question::{RESPONSE, Response};
 
-/// The rule that adds the expression `value` to the score.
-fn adds(value: &str) -> [String; 6] {
-    [
-        r#"        <qti-set-outcome-value identifier="SCORE">"#.to_owned(),
-        "          <qti-sum>".to_owned(),
-        r#"            <qti-variable identifier="SCORE"/>"#.to_owned(),
-        format!("            {value}"),
-        "          </qti-sum>".to_owned(),
-        "        </qti-set-outcome-value>".to_owned(),
-    ]
+/// The rule of the `branches` of a condition.
+fn condition(branches: impl IntoIterator<Item = Element>) -> Element {
+    element("qti-response-condition", branches)
 }
 
-/// The number `points`.
-fn number(points: f64) -> String {
-    format!(r#"<qti-base-value base-type="float">{points}</qti-base-value>"#)
+/// The rule that adds `value` to the score.
+fn add(value: Element) -> Element {
+    set("SCORE", sum([variable("SCORE"), value]))
+}
+
+/// Whether the response `identifier` is its correct value.
+fn is_correct(identifier: &str) -> Element {
+    let correct = empty(format!(r#"qti-correct identifier="{identifier}""#));
+    element("qti-match", [variable(identifier), correct])
+}
+
+/// What the mapping of the response `identifier` gives for it.
+fn mapped(identifier: &str) -> Element {
+    empty(format!(r#"qti-map-response identifier="{identifier}""#))
 }
 
 /// The rules that add `points` for each of `expressions` that is true.
 pub(super) fn add_where(
-    expressions: impl IntoIterator<Item = Vec<String>>,
+    expressions: impl IntoIterator<Item = Element>,
     points: f64,
-) -> Vec<String> {
-    let mut lines = Vec::new();
-    for expression in expressions {
-        lines.extend([
-            "    <qti-response-condition>".to_owned(),
-            "      <qti-response-if>".to_owned(),
-        ]);
-        lines.extend(expression.into_iter().map(|line| format!("        {line}")));
-        lines.extend(adds(&number(points)));
-        lines.extend([
-            "      </qti-response-if>".to_owned(),
-            "    </qti-response-condition>".to_owned(),
-        ]);
-    }
-    lines
+) -> Vec<Element> {
+    let rule =
+        |expression| condition([element("qti-response-if", [expression, add(float(points))])]);
+    expressions.into_iter().map(rule).collect()
 }
 
 /// The rules that add up what each of `responses` gives, 0 for one that is
 /// NULL: what its mapping gives, or, where it has none, `correct` for its
-/// correct value.
-pub(super) fn sum_of(responses: &[Response], correct: f64) -> Vec<String> {
-    let mut lines = Vec::new();
-    for Response {
-        identifier,
-        mapping,
-        ..
-    } in responses
-    {
-        lines.extend([
-            "    <qti-response-condition>".to_owned(),
-            "      <qti-response-if>".to_owned(),
-            "        <qti-is-null>".to_owned(),
-            format!(r#"          <qti-variable identifier="{identifier}"/>"#),
-            "        </qti-is-null>".to_owned(),
-            "      </qti-response-if>".to_owned(),
-        ]);
-        if mapping.is_some() {
-            lines.push("      <qti-response-else>".to_owned());
-            lines.extend(adds(&format!(
-                r#"<qti-map-response identifier="{identifier}"/>"#
-            )));
-            lines.push("      </qti-response-else>".to_owned());
+/// correct value, which is how the assessment platform writes the choices of
+/// one question and reads them again.
+pub(super) fn sum_of(responses: &[Response], correct: f64) -> Vec<Element> {
+    let rule = |response: &Response| {
+        let identifier = &response.identifier;
+        let answered = if response.mapping.is_some() {
+            element("qti-response-else", [add(mapped(identifier))])
         } else {
-            lines.push("      <qti-response-else-if>".to_owned());
-            lines.extend(matched_response(identifier, "        "));
-            lines.extend(adds(&number(correct)));
-            lines.push("      </qti-response-else-if>".to_owned());
-        }
-        lines.push("    </qti-response-condition>".to_owned());
-    }
-    lines
+            let points = add(float(correct));
+            element("qti-response-else-if", [is_correct(identifier), points])
+        };
+        condition([element("qti-response-if", [is_null(identifier)]), answered])
+    };
+    responses.iter().map(rule).collect()
 }
 
 /// The rules of the response processing template `map_response.xml` of
 /// QTI 3, written out so that the explanation's rule follows them: 0 for no
 /// response, and the mapping of the response otherwise.
-pub(super) fn map_response() -> Vec<String> {
-    [
-        "    <qti-response-condition>",
-        "      <qti-response-if>",
-        "        <qti-is-null>",
-        r#"          <qti-variable identifier="RESPONSE"/>"#,
-        "        </qti-is-null>",
-        r#"        <qti-set-outcome-value identifier="SCORE">"#,
-        r#"          <qti-base-value base-type="float">0.0</qti-base-value>"#,
-        "        </qti-set-outcome-value>",
-        "      </qti-response-if>",
-        "      <qti-response-else>",
-        r#"        <qti-set-outcome-value identifier="SCORE">"#,
-        r#"          <qti-map-response identifier="RESPONSE"/>"#,
-        "        </qti-set-outcome-value>",
-        "      </qti-response-else>",
-        "    </qti-response-condition>",
-    ]
-    .map(str::to_owned)
-    .to_vec()
+pub(super) fn map_response() -> Vec<Element> {
+    vec![condition([
+        element(
+            "qti-response-if",
+            [is_null(RESPONSE), set("SCORE", float(0.0))],
+        ),
+        element("qti-response-else", [set("SCORE", mapped(RESPONSE))]),
+    ])]
 }
 
 /// The rules of response processing that score `correct` for the correct
 /// response, 0 for none, and `incorrect` for another.
-pub(super) fn match_correct(correct: f64, incorrect: f64) -> Vec<String> {
-    match_all_correct(&["RESPONSE"], correct, incorrect)
-}
-
-/// The rules that score a question `correct` points where each of the
-/// `responses` is its correct value, 0 where the first is NULL, and
-/// `incorrect` otherwise.
-pub(super) fn match_all_correct(responses: &[&str], correct: f64, incorrect: f64) -> Vec<String> {
-    let set = |points: f64| {
-        [
-            r#"        <qti-set-outcome-value identifier="SCORE">"#.to_owned(),
-            format!("          {}", number(points)),
-            "        </qti-set-outcome-value>".to_owned(),
-        ]
-    };
-    let mut lines = vec![
-        "    <qti-response-condition>".to_owned(),
-        "      <qti-response-if>".to_owned(),
-        "        <qti-is-null>".to_owned(),
-        r#"          <qti-variable identifier="RESPONSE"/>"#.to_owned(),
-        "        </qti-is-null>".to_owned(),
-    ];
-    lines.extend(set(0.0));
-    lines.extend([
-        "      </qti-response-if>".to_owned(),
-        "      <qti-response-else-if>".to_owned(),
-    ]);
-    if let [response] = responses {
-        lines.extend(matched_response(response, "        "));
-    } else {
-        lines.push("        <qti-and>".to_owned());
-        for response in responses {
-            lines.extend(matched_response(response, "          "));
-        }
-        lines.push("        </qti-and>".to_owned());
-    }
-    lines.extend(set(correct));
-    lines.extend([
-        "      </qti-response-else-if>".to_owned(),
-        "      <qti-response-else>".to_owned(),
-    ]);
-    lines.extend(set(incorrect));
-    lines.extend([
-        "      </qti-response-else>".to_owned(),
-        "    </qti-response-condition>".to_owned(),
-    ]);
-    lines
-}
-
-/// The expression, indented by `indent`, that `response` is its correct
-/// value.
-fn matched_response(response: &str, indent: &str) -> [String; 4] {
-    [
-        format!("{indent}<qti-match>"),
-        format!(r#"{indent}  <qti-variable identifier="{response}"/>"#),
-        format!(r#"{indent}  <qti-correct identifier="{response}"/>"#),
-        format!("{indent}</qti-match>"),
-    ]
+pub(super) fn match_correct(correct: f64, incorrect: f64) -> Vec<Element> {
+    let score = |points| set("SCORE", float(points));
+    vec![condition([
+        element("qti-response-if", [is_null(RESPONSE), score(0.0)]),
+        element(
+            "qti-response-else-if",
+            [is_correct(RESPONSE), score(correct)],
+        ),
+        element("qti-response-else", [score(incorrect)]),
+    ])]
 }

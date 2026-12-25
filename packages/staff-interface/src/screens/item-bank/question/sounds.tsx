@@ -118,6 +118,7 @@ export function Sounds<Each extends Sound>({
             label={words.transcript}
             description={words.transcriptDescription}
             language={language}
+            isChecked={faults.isChecked}
             value={transcript ?? ""}
             onChange={(text) => change({ ...sound, transcript: text })}
             {...faults.at(at)}

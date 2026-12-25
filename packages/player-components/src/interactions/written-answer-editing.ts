@@ -9,14 +9,8 @@ import { html, type ReactiveControllerHost } from "lit";
 
 import { LoadedWords } from "../locales/loaded-words.js";
 import type { Locale } from "../locales/locale.js";
-
-/**
- * The pause that ends a run of typing or of deletion, which Undo takes back
- * at once: the one after which what is typed is given to the attempt
- * controller (`specs/player/rendering` "What is typed is given once for a
- * pause").
- */
-const RUN_PAUSE_MILLISECONDS = 1000;
+import { PAUSE_MILLISECONDS } from "./delayed-report.js";
+import type { Refusal } from "./interaction-element.js";
 
 /**
  * The changes Undo keeps. Chosen: each keeps the whole text of its field, so
@@ -84,6 +78,8 @@ interface EditedHost extends ReactiveControllerHost, HTMLElement {
   readonly locale: Locale;
   /** Whether the fields take no input, as while the attempt is suspended. */
   readonly readOnly: boolean;
+  /** Shows why text is refused, until the next accepted change. */
+  refuse(refusal: Refusal): void;
 }
 
 /**
@@ -104,8 +100,6 @@ export class WrittenAnswerEditing {
   #field: HTMLTextAreaElement | undefined;
   /** Whether that field had text selected as the candidate left it. */
   #hasSelection = false;
-  /** What the status region says last. */
-  #status = "";
   readonly #words: LoadedWords<"editing">;
 
   constructor(host: EditedHost) {
@@ -123,7 +117,9 @@ export class WrittenAnswerEditing {
     root.addEventListener("beforeinput", (event) => {
       this.#changing(event as InputEvent);
     });
-    for (const type of ["copy", "cut"] as const) {
+    // The browser's own commands do what the controls do, as its menu and the
+    // callout of a touch screen give them.
+    for (const type of ["copy", "cut", "paste"] as const) {
       root.addEventListener(type, (event) => {
         // The copy is kept in the box, and the system's clipboard keeps
         // what it held: a cancelled copy writes no item to it.
@@ -131,12 +127,10 @@ export class WrittenAnswerEditing {
         this.#edit(type, fieldOf(event));
       });
     }
-    for (const type of ["paste", "drop"]) {
-      root.addEventListener(type, (event) => {
-        event.preventDefault();
-        this.#say(this.#words.locale()?.strings.editing.outside ?? "");
-      });
-    }
+    root.addEventListener("drop", (event) => {
+      event.preventDefault();
+      this.#refuse();
+    });
     root.addEventListener("dragstart", (event) => event.preventDefault());
     root.addEventListener("focusin", (event) => {
       this.#field = fieldOf(event) ?? this.#field;
@@ -176,7 +170,7 @@ export class WrittenAnswerEditing {
 
   /**
    * The controls above the fields, named by the locale's words once they
-   * have loaded, and the status region that says what was refused.
+   * have loaded.
    */
   controls() {
     const locale = this.#words.locale();
@@ -193,32 +187,29 @@ export class WrittenAnswerEditing {
       redo: takesInput && this.#redo.length > 0,
     };
     return html`<div
-        part="editing"
-        class="editing"
-        role="group"
-        aria-label=${words.label}
-        lang=${locale.language}
-      >
-        ${(Object.keys(KEYS) as Edit[]).map(
-          (edit) =>
-            html`<button
-              type="button"
-              class="provatia-button"
-              aria-disabled=${isAvailable[edit] ? "false" : "true"}
-              aria-keyshortcuts=${KEYS[edit]}
-              @mousedown=${(event: Event) => {
-                // The field keeps the focus and its selection.
-                event.preventDefault();
-              }}
-              @click=${() => this.#edit(edit, this.#field ?? this.#fields()[0])}
-            >
-              ${words[edit]}
-            </button>`,
-        )}
-      </div>
-      <span class="announcement" role="status" lang=${locale.language}
-        >${this.#status}</span
-      >`;
+      part="editing"
+      class="editing"
+      role="group"
+      aria-label=${words.label}
+      lang=${locale.language}
+    >
+      ${(Object.keys(KEYS) as Edit[]).map(
+        (edit) =>
+          html`<button
+            type="button"
+            class="provatia-button"
+            aria-disabled=${isAvailable[edit] ? "false" : "true"}
+            aria-keyshortcuts=${KEYS[edit]}
+            @mousedown=${(event: Event) => {
+              // The field keeps the focus and its selection.
+              event.preventDefault();
+            }}
+            @click=${() => this.#edit(edit, this.#field ?? this.#fields()[0])}
+          >
+            ${words[edit]}
+          </button>`,
+      )}
+    </div>`;
   }
 
   /** The fields of the host, in order. */
@@ -236,7 +227,12 @@ export class WrittenAnswerEditing {
     ) {
       return;
     }
-    let edit = EDIT_OF_KEY[event.key.toLowerCase()];
+    // A layout without Latin letters, as an Arabic one, has the edits on the
+    // keys where a Latin one has these letters.
+    const letter = /^[a-z]$/iu.test(event.key)
+      ? event.key
+      : event.code.replace("Key", "");
+    let edit = EDIT_OF_KEY[letter.toLowerCase()];
     if (edit === undefined) {
       return;
     }
@@ -244,13 +240,6 @@ export class WrittenAnswerEditing {
       edit = "redo";
     }
     event.preventDefault();
-    if (this.#host.readOnly) {
-      return;
-    }
-    if (edit === "paste" && this.#clipboard === "") {
-      this.#say(this.#words.locale()?.strings.editing.outside ?? "");
-      return;
-    }
     this.#edit(edit, field);
   }
 
@@ -267,7 +256,7 @@ export class WrittenAnswerEditing {
     const kind = event.inputType;
     if (FROM_OUTSIDE.has(kind) || kind === "deleteByDrag") {
       event.preventDefault();
-      this.#say(this.#words.locale()?.strings.editing.outside ?? "");
+      this.#refuse();
     } else if (kind === "historyUndo" || kind === "historyRedo") {
       event.preventDefault();
       this.#edit(kind === "historyUndo" ? "undo" : "redo", field);
@@ -278,7 +267,10 @@ export class WrittenAnswerEditing {
     }
   }
 
-  /** Does `edit` in `field`; nothing where it has nothing to do. */
+  /**
+   * Does `edit` in `field`: nothing where it has nothing to do, but for a paste
+   * before anything of the box was copied, whose text is from outside it.
+   */
   #edit(edit: Edit, field: HTMLTextAreaElement | undefined): void {
     if (field === undefined || this.#host.readOnly) {
       return;
@@ -302,6 +294,7 @@ export class WrittenAnswerEditing {
     }
     if (edit === "paste") {
       if (this.#clipboard === "") {
+        this.#refuse();
         return;
       }
       this.#keep(field);
@@ -338,7 +331,7 @@ export class WrittenAnswerEditing {
       kind === undefined ||
       run?.kind !== kind ||
       run.index !== index ||
-      now - run.at > RUN_PAUSE_MILLISECONDS
+      now - run.at > PAUSE_MILLISECONDS
     ) {
       this.#undo = [...this.#undo, snapshotOf(field, index)].slice(
         -MAX_UNDO_STEPS,
@@ -367,13 +360,10 @@ export class WrittenAnswerEditing {
     this.#host.requestUpdate();
   }
 
-  /** Has the status region say `text`, again where it said it last. */
-  #say(text: string): void {
-    this.#status = "";
-    this.#host.requestUpdate();
-    void this.#host.updateComplete.then(() => {
-      this.#status = text;
-      this.#host.requestUpdate();
-    });
+  /** Shows that text from outside the box is refused. */
+  #refuse(): void {
+    this.#host.refuse(
+      () => this.#words.locale()?.strings.editing.outside ?? "",
+    );
   }
 }

@@ -62,12 +62,12 @@ export const MAX_STATE_BYTES = 65_536;
 export const UNKNOWN_MEDIA_TYPE = "application/octet-stream";
 
 /**
- * The upload speed of the reference device of `specs/player/performance`,
- * 750 kbit/s, in bits per millisecond: an upload waits for its file to be
- * sent at that speed besides {@link REQUEST_TIMEOUT_MILLISECONDS}, 3.6
- * minutes more for a file of {@link MAX_FILE_BYTES}.
+ * The slowest upload that is waited for, 100 kbit/s, in bits per
+ * millisecond: what each of 100 candidates has of the 10 Mbit/s they share. A
+ * browser does not tell how much of a request it has sent, so an upload whose
+ * connection hangs is given up only once its file could have arrived.
  */
-const UPLOAD_BITS_PER_MILLISECOND = 750;
+const UPLOAD_BITS_PER_MILLISECOND = 100;
 
 /**
  * How to reach the kernel as a candidate.
@@ -137,73 +137,97 @@ interface Content {
   readonly body: BodyInit;
 }
 
-/**
- * What an operation answers with: a JSON document, or a candidate file in
- * the media type of its upload.
- */
-type Answer = "json" | "file";
-
-/** A request to an endpoint of the attempt. */
-interface AttemptRequest {
+/** A request to the kernel. */
+interface KernelRequest {
   readonly method: "GET" | "POST";
-  /** The path after the attempt's, with its query. */
+  /** The path, with its query. */
   readonly path: string;
   readonly content?: Content;
-  /** What the operation answers with; JSON when omitted. */
-  readonly answer?: Answer;
   /**
-   * How long the request waits for the complete answer;
+   * What the operation answers with: a JSON document, or a candidate file in
+   * the media type of its upload; JSON when omitted.
+   */
+  readonly answer?: "json" | "file";
+  /**
+   * How long the request waits for its answer to begin;
    * {@link REQUEST_TIMEOUT_MILLISECONDS} when omitted.
    */
   readonly timeoutMilliseconds?: number;
 }
 
-/** `value` as the JSON body of a request. */
+/**
+ * `value` as the JSON body of a request. Half a surrogate pair and U+0000, one
+ * of which text copied from elsewhere may hold, go as U+FFFD: the kernel
+ * refuses a body with either, and so each later version of an answer with it.
+ */
 function jsonContent(value: unknown): Content {
-  return { type: "application/json", body: JSON.stringify(value) };
+  const body = JSON.stringify(value, (_name, held: unknown) =>
+    typeof held === "string"
+      ? held.toWellFormed().replaceAll("\0", "\ufffd")
+      : held,
+  );
+  return { type: "application/json", body };
 }
 
 /**
- * Sends one request and reads the kernel's answer, of the kind `answer`,
- * which must be complete within `timeoutMilliseconds`.
+ * Sends one request and reads the kernel's answer, which must begin within
+ * the time `request` gives it, and then go on arriving.
  */
 async function exchange<T>(
-  send: typeof fetch,
-  url: URL,
-  candidateSessionToken: string,
-  init: RequestInit,
-  answer: Answer,
-  timeoutMilliseconds: number,
-  options: RequestOptions,
+  { baseUrl, candidateSessionToken, fetch: send = fetch }: Connection,
+  {
+    method,
+    path,
+    content,
+    answer = "json",
+    timeoutMilliseconds = REQUEST_TIMEOUT_MILLISECONDS,
+  }: KernelRequest,
+  { signal }: RequestOptions = {},
 ): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${candidateSessionToken}`);
-  for (const [name, value] of Object.entries(safeExamBrowserHeaders())) {
-    headers.set(name, value);
-  }
   // A timer of the page, not AbortSignal.timeout, so that it is cleared
   // with the request and tests can advance it; and an event of the signal
   // given, not AbortSignal.any, which a browser the player serves may lack.
   const giveUp = new AbortController();
-  const timer = setTimeout(() => {
-    giveUp.abort(
-      new DOMException(
-        `the kernel did not answer within ${timeoutMilliseconds} ms`,
-        "TimeoutError",
-      ),
-    );
-  }, timeoutMilliseconds);
-  const abort = () => giveUp.abort(options.signal?.reason);
-  options.signal?.addEventListener("abort", abort);
-  if (options.signal?.aborted) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const giveUpAfter = (milliseconds: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      giveUp.abort(
+        new DOMException(
+          `nothing of the kernel's answer arrived for ${milliseconds} ms`,
+          "TimeoutError",
+        ),
+      );
+    }, milliseconds);
+  };
+  giveUpAfter(timeoutMilliseconds);
+  const abort = () => giveUp.abort(signal?.reason);
+  signal?.addEventListener("abort", abort);
+  if (signal?.aborted) {
     abort();
   }
   try {
-    const response = await send(url, {
-      ...init,
-      headers,
+    const answered = await send(new URL(path, baseUrl), {
+      method,
+      headers: {
+        Authorization: `Bearer ${candidateSessionToken}`,
+        ...safeExamBrowserHeaders(),
+        ...(content === undefined ? {} : { "Content-Type": content.type }),
+      },
+      body: content?.body ?? null,
       signal: giveUp.signal,
     });
+    const response = new Response(
+      answered.body?.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            giveUpAfter(REQUEST_TIMEOUT_MILLISECONDS);
+            controller.enqueue(chunk);
+          },
+        }),
+      ),
+      answered,
+    );
     const contentType = response.headers
       .get("Content-Type")
       ?.split(";")[0]
@@ -227,7 +251,7 @@ async function exchange<T>(
     throw new UnexpectedResponseError(response.status, contentType, retryAfter);
   } finally {
     clearTimeout(timer);
-    options.signal?.removeEventListener("abort", abort);
+    signal?.removeEventListener("abort", abort);
   }
 }
 
@@ -236,8 +260,8 @@ async function exchange<T>(
  * session token is for. Every operation either resolves with the kernel's
  * answer or rejects: with {@link ProblemError} when the kernel answers with
  * its problem document, with {@link UnexpectedResponseError} for any other
- * answer, with a `DOMException` named `TimeoutError` when the answer is not
- * complete within {@link REQUEST_TIMEOUT_MILLISECONDS} (a waiting request:
+ * answer, with a `DOMException` named `TimeoutError` when nothing of the
+ * answer arrives for {@link REQUEST_TIMEOUT_MILLISECONDS} (a waiting request:
  * its wait and {@link WAIT_MARGIN_MILLISECONDS}; an upload: also the time
  * its file takes to send), and otherwise with the error of `fetch`.
  *
@@ -272,21 +296,13 @@ export class CandidateClient {
    */
   readonly pnpDocument: string | undefined;
 
-  /** The supports the attempt's PNP document names in its support sets. */
+  /** The supports the attempt's PNP document names. */
   readonly supports: Supports;
 
-  readonly #baseUrl: URL;
-  readonly #candidateSessionToken: string;
-  readonly #fetch: typeof fetch;
+  readonly #connection: Connection;
 
-  private constructor(
-    connection: Connection,
-    session: CandidateSession,
-    send: typeof fetch,
-  ) {
-    this.#baseUrl = new URL(connection.baseUrl);
-    this.#candidateSessionToken = connection.candidateSessionToken;
-    this.#fetch = send;
+  private constructor(connection: Connection, session: CandidateSession) {
+    this.#connection = connection;
     this.attempt = session.attempt;
     this.pnpDocument = session.pnp_document;
     this.supports = session.supports;
@@ -298,23 +314,16 @@ export class CandidateClient {
    */
   static async connect(
     connection: Connection,
-    options: RequestOptions = {},
+    options?: RequestOptions,
   ): Promise<CandidateClient> {
-    // The global fetch is called as a function of its own: browsers refuse
-    // it when it is called as a method of another object.
-    const send =
-      connection.fetch ??
-      ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
-    const session = await exchange<CandidateSession>(
-      send,
-      new URL("/v1/candidate-session", connection.baseUrl),
-      connection.candidateSessionToken,
-      { method: "GET" },
-      "json",
-      REQUEST_TIMEOUT_MILLISECONDS,
-      options,
+    return new CandidateClient(
+      connection,
+      await exchange<CandidateSession>(
+        connection,
+        { method: "GET", path: "/v1/candidate-session" },
+        options,
+      ),
     );
-    return new CandidateClient(connection, session, send);
   }
 
   /**
@@ -348,8 +357,7 @@ export class CandidateClient {
    * drawing interaction of the presented item `item`, sent in the media
    * type `file.type` gives, or as {@link UNKNOWN_MEDIA_TYPE} where it gives
    * none. Besides {@link REQUEST_TIMEOUT_MILLISECONDS}, the request waits
-   * for the file to be sent at the 750 kbit/s upload of the reference device
-   * of `specs/player/performance`.
+   * for the file to be sent at 100 kbit/s.
    */
   upload(
     item: ItemKey,
@@ -533,27 +541,12 @@ export class CandidateClient {
     );
   }
 
-  #send<T>(request: AttemptRequest, options: RequestOptions = {}): Promise<T> {
-    const url = new URL(
-      `/v1/attempts/${encodeURIComponent(this.attempt)}${request.path}`,
-      this.#baseUrl,
-    );
-    const { content } = request;
-    const init: RequestInit =
-      content === undefined
-        ? { method: request.method }
-        : {
-            method: request.method,
-            headers: { "Content-Type": content.type },
-            body: content.body,
-          };
+  /** Sends `request`, whose path follows that of the attempt. */
+  #send<T>(request: KernelRequest, options?: RequestOptions): Promise<T> {
+    const attempt = `/v1/attempts/${encodeURIComponent(this.attempt)}`;
     return exchange<T>(
-      this.#fetch,
-      url,
-      this.#candidateSessionToken,
-      init,
-      request.answer ?? "json",
-      request.timeoutMilliseconds ?? REQUEST_TIMEOUT_MILLISECONDS,
+      this.#connection,
+      { ...request, path: attempt + request.path },
       options,
     );
   }

@@ -135,6 +135,6 @@ A change that gives a draft another test and states no cohort scores SHALL give 
 - **WHEN** a draft whose seven cohort scores an author changed to the mean 510 is given a test made from the template of UKBI Adaptif, and then its first test again
 - **THEN** it holds the one of UKBI Adaptif, and then the seven of the template of UTBK SNBT with the mean 500
 
-#### Scenario: Outcome that nothing scores any more
-- **WHEN** a draft of that test is given an imported test that declares the test outcome `PU_STD` `externalMachine`, and is published
-- **THEN** the publication is refused, naming `PU_STD`
+#### Scenario: Outcome that no cohort score sets any more
+- **WHEN** a draft of that test is given an imported test that declares the test outcome `PU_STD` `externalMachine`, a single float
+- **THEN** the draft holds no cohort score, and needs the score `PU_STD` of each candidate

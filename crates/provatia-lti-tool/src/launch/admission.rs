@@ -15,10 +15,29 @@ use crate::binding::Binding;
 /// The attempt a launch shows, or asks about, and what it shows.
 #[derive(Debug)]
 pub(super) struct Admitted {
-    pub(super) attempt: AttemptId,
+    pub(super) attempt: AdmittedAttempt,
+    pub(super) shown: Shown,
+}
+
+/// An attempt as the kernel gave it to a launch.
+#[derive(Debug)]
+pub(super) struct AdmittedAttempt {
+    pub(super) id: AttemptId,
     /// When the kernel started it.
     pub(super) created_at: OffsetDateTime,
-    pub(super) shown: Shown,
+    /// Whether it did so for this launch, so that it has no result yet.
+    pub(super) is_new: bool,
+}
+
+impl AdmittedAttempt {
+    /// `attempt`, which the kernel held before the launch.
+    fn held(attempt: &Attempt) -> Self {
+        Self {
+            id: attempt.id.clone(),
+            created_at: attempt.created_at,
+            is_new: false,
+        }
+    }
 }
 
 /// What a launch shows.
@@ -88,8 +107,7 @@ pub(super) async fn admit(
         }
         if !(standing.may_take_again() && has_chosen) {
             return Ok(Admitted {
-                attempt: latest.id.clone(),
-                created_at: latest.created_at,
+                attempt: AdmittedAttempt::held(latest),
                 shown: Shown::Standing(Box::new(standing)),
             });
         }
@@ -98,8 +116,10 @@ pub(super) async fn admit(
         .start_attempt(&binding.delivery, &StartAttempt::of(candidate))
         .await?;
     Ok(Admitted {
-        attempt: started.attempt.id,
-        created_at: started.attempt.created_at,
+        attempt: AdmittedAttempt {
+            is_new: true,
+            ..AdmittedAttempt::held(&started.attempt)
+        },
         shown: Shown::Player(started.candidate_session_token),
     })
 }
@@ -110,8 +130,7 @@ async fn show(kernel: &Client, attempt: &Attempt) -> Result<Admitted, RequestErr
         .issue_candidate_session_token(&attempt.id, EarlierTokens::Kept)
         .await?;
     Ok(Admitted {
-        attempt: attempt.id.clone(),
-        created_at: attempt.created_at,
+        attempt: AdmittedAttempt::held(attempt),
         shown: Shown::Player(token),
     })
 }
@@ -145,6 +164,7 @@ mod tests {
 
     use axum::http::StatusCode;
     use provatia_kernel_client::{ApiCredential, KernelUrl};
+    use provatia_lti_tool_testing::served_delivery;
     use provatia_service_testing::StandIn;
     use serde_json::{Value, json};
 
@@ -178,30 +198,21 @@ mod tests {
             })
             .collect();
         // One answer to every request, of which each takes what is its own.
-        let kernel = StandIn::start(
-            StatusCode::OK,
-            "application/json",
-            json!({
-                "data": attempts,
-                "token": "the candidate session token",
-                "id": "dlv_1",
-                "title": "Planets",
-                "test": "tst_1",
-                "test_version": 1,
-                "state": state,
-                "review_policy": policy,
-                "end_waits_for_answers": false,
-                "answers_final_when_chosen": false,
-                "time_warning_minutes": 5,
-                "replacements": [],
-                "accepted_rescorings": [],
-                "created_at": "2026-12-05T09:00:00Z",
-                "attempt": attempts.last(),
-                "candidate_session_token": { "token": "the candidate session token" },
-            })
-            .to_string(),
-        )
-        .await;
+        let mut answer = served_delivery("dlv_1");
+        for (member, value) in [
+            ("state", json!(state)),
+            ("review_policy", json!(policy)),
+            ("data", json!(attempts)),
+            ("attempt", json!(attempts.last())),
+            ("token", json!("the candidate session token")),
+            (
+                "candidate_session_token",
+                json!({ "token": "the candidate session token" }),
+            ),
+        ] {
+            answer[member] = value;
+        }
+        let kernel = StandIn::start(StatusCode::OK, "application/json", answer.to_string()).await;
         let client = Client::new(
             KernelUrl::new(kernel.url().clone()).expect("a base URL"),
             ApiCredential::new(format!(
@@ -241,7 +252,7 @@ mod tests {
         for (limit, has_chosen) in [(Some(1), false), (None, true)] {
             let states = ["completed", "in_progress"];
             let (admitted, requests) = admitted(&states, ("open", "none"), limit, has_chosen).await;
-            assert_eq!(admitted.attempt.as_str(), "att_2");
+            assert_eq!(admitted.attempt.id.as_str(), "att_2");
             assert!(matches!(admitted.shown, Shown::Player(_)));
             assert_eq!(requests, [ATTEMPTS, SHOW_SECOND]);
         }
@@ -256,7 +267,7 @@ mod tests {
                 let delivery = (state, "responses");
                 let (admitted, requests) =
                     admitted(&["completed"; 2], delivery, limit, has_chosen).await;
-                assert_eq!(admitted.attempt.as_str(), "att_2");
+                assert_eq!(admitted.attempt.id.as_str(), "att_2");
                 assert!(matches!(admitted.shown, Shown::Player(_)));
                 assert_eq!(requests, [ATTEMPTS, DELIVERY, SHOW_SECOND], "{state}");
             }
@@ -279,7 +290,7 @@ mod tests {
         ] {
             let (admitted, requests) =
                 admitted(&["completed"; 2], delivery, limit, has_chosen).await;
-            assert_eq!(admitted.attempt.as_str(), "att_2");
+            assert_eq!(admitted.attempt.id.as_str(), "att_2");
             let Shown::Standing(standing) = admitted.shown else {
                 panic!("{delivery:?} shows an attempt");
             };

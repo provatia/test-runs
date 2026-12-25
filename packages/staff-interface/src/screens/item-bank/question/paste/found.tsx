@@ -25,8 +25,17 @@ import {
 } from "./plain-question.ts";
 import type { Block, LeftOut } from "./reading.ts";
 
+/** A question that was saved, which may have changed here since. */
+interface SavedQuestion {
+  readonly item: string;
+  readonly version: number;
+  /** The content it was saved with, as a {@link Found} has it. */
+  readonly content: string;
+}
+
 /** What is entered of the questions, each known by its words. */
 export interface Entered {
+  readonly language: string;
   /** The root of their pictures, once one is stored. */
   readonly root?: string;
   readonly pictures: Pictures;
@@ -34,11 +43,18 @@ export interface Entered {
   readonly points: string;
   /** Those of one question, or of an option by its question and its letter. */
   readonly ownPoints: Readonly<Record<string, string>>;
+  /** What a wrong answer costs, where it may cost anything. */
+  readonly wrongCosts?: string | undefined;
   /** The right options chosen here. */
   readonly rights: Readonly<Record<string, string | undefined>>;
-  /** The items of the questions saved. */
-  readonly saved: Readonly<Record<string, string>>;
+  readonly saved: Readonly<Record<string, SavedQuestion>>;
 }
+
+/** A block that was read as a question. */
+type Asking = Extract<Block, { kind: "question" }>;
+
+/** Each block that holds one and the same question. */
+type Copies = readonly [Asking, ...Asking[]];
 
 /** A question that was read, and what is known of it here. */
 export interface Found {
@@ -48,16 +64,21 @@ export interface Found {
   readonly words: string;
   /** What its text says, or else what a picture of it shows. */
   readonly name: string;
-  readonly block: Extract<Block, { kind: "question" }>;
+  readonly block: Asking;
   /** Whether the text holds it more than once. */
   readonly isRepeated: boolean;
   /** It, with what was entered here where the text leaves it open. */
   readonly question: PlainQuestion;
-  /** Whether nobody has said yet what one of its pictures shows. */
+  /**
+   * Whether nobody has said yet what one of its pictures shows, or none of
+   * them shows anything where it holds nothing else.
+   */
   readonly isUndescribed: boolean;
   /** What it gives, unless each of its options gives points of its own. */
   readonly points: string | undefined;
-  /** The item it is saved as, if it is. */
+  /** All that is saved of it, by which a change since is known. */
+  readonly content: string;
+  /** The item it is saved as, if it is, as it stands here. */
   readonly item: string | undefined;
 }
 
@@ -66,38 +87,89 @@ function placeOf(words: string, id: string): string {
   return `${words} ${id}`;
 }
 
+/**
+ * What `copies` say together. An answer counts where they state no other, and
+ * so do the points of an option.
+ */
+function joined(copies: Copies): Asking {
+  const [first] = copies;
+  const said = (of: (copy: Asking) => string | undefined) => [
+    ...new Set(copies.map(of).filter((each) => each !== undefined)),
+  ];
+  const lines = (of: (question: PlainQuestion) => string | undefined) =>
+    said(({ question }) => of(question)).join("\n") || undefined;
+  const answers = said(({ question, unclear }) => question.right ?? unclear);
+  const [right] =
+    answers.length > 1 ? [] : said(({ question }) => question.right);
+  return {
+    ...first,
+    question: {
+      ...first.question,
+      options: first.question.options.map((option, index) => {
+        const points = said(({ question }) => question.options[index]?.points);
+        return { ...option, points: points.length > 1 ? undefined : points[0] };
+      }),
+      right,
+      guide: lines(({ guide }) => guide),
+      explanation: lines(({ explanation }) => explanation),
+    },
+    unclear: right === undefined ? answers.join(", ") || undefined : undefined,
+    leftOut: [...new Set(copies.flatMap(({ leftOut }) => leftOut))],
+  };
+}
+
 /** The questions of `blocks`, one of each that is there twice. */
 export function foundOf(
   blocks: readonly Block[],
-  { pictures, rights, points, ownPoints, saved }: Entered,
+  entered: Entered,
 ): readonly Found[] {
-  const found = new Map<string, Omit<Found, "number">>();
+  const { pictures, rights, ownPoints, saved } = entered;
+  const asked = new Map<string, Copies>();
   for (const block of blocks) {
     if (block.kind === "question") {
-      const { text, options, right } = block.question;
+      const { text, options } = block.question;
       const words = JSON.stringify([text, options.map((each) => each.text)]);
-      const scored = options.map((option) => ({
-        ...option,
-        points: option.points ?? ownPoints[placeOf(words, option.id)],
-      }));
-      const isByOption = options.some((each) => each.points !== undefined);
-      found.set(words, {
-        words,
-        name: nameOf(block.question, pictures),
-        block,
-        isRepeated: found.has(words),
-        question: isByOption
-          ? { ...block.question, options: scored, right: bestOf(scored) }
-          : { ...block.question, right: right ?? rights[words] },
-        isUndescribed: picturesOf(block.question).some(
-          (number) => pictures[number]?.alt === null,
-        ),
-        points: isByOption ? undefined : (ownPoints[words] ?? points),
-        item: saved[words],
-      });
+      const before = asked.get(words);
+      asked.set(words, before === undefined ? [block] : [...before, block]);
     }
   }
-  const all = [...found.values()];
+  const all = Array.from(asked, ([words, copies]) => {
+    const block = joined(copies);
+    const { question: read } = block;
+    const scored = read.options.map((option) => ({
+      ...option,
+      points: option.points ?? ownPoints[placeOf(words, option.id)],
+    }));
+    const isByOption = read.options.some((each) => each.points !== undefined);
+    const question = isByOption
+      ? { ...read, options: scored, right: bestOf(scored) }
+      : { ...read, right: read.right ?? rights[words] };
+    const points = isByOption
+      ? undefined
+      : (ownPoints[words] ?? entered.points);
+    const name = nameOf(question, pictures);
+    const shown = picturesOf(question).map((number) => pictures[number]);
+    const { language, wrongCosts } = entered;
+    const content = JSON.stringify([
+      question,
+      points,
+      wrongCosts,
+      language,
+      shown,
+    ]);
+    const { [words]: known } = saved;
+    return {
+      words,
+      name,
+      block,
+      isRepeated: copies.length > 1,
+      question,
+      isUndescribed: name === "" || shown.some((each) => each?.alt === null),
+      points,
+      content,
+      item: known?.content === content ? known.item : undefined,
+    };
+  });
   const numbers = all.flatMap(({ block: { number = [] } }) => number);
   const areNumbered = new Set(numbers).size === all.length;
   return all.map((each, index) => ({

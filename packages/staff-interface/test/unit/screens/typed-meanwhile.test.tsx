@@ -11,7 +11,6 @@ import { ENGLISH as ITEM_BANK } from "../../../src/locales/item-bank/english.ts"
 import { ENGLISH as SETTINGS } from "../../../src/locales/settings/english.ts";
 import { Account } from "../../../src/screens/account.tsx";
 import { CandidateRecordScreen } from "../../../src/screens/candidates/candidate-record.tsx";
-import { ImportCandidates } from "../../../src/screens/candidates/import.tsx";
 import { RegisterCandidate } from "../../../src/screens/candidates/register.tsx";
 import { IncidentForm } from "../../../src/screens/examinations/invigilation/incident-form.tsx";
 import { IdentityQuestion } from "../../../src/screens/identity/question.tsx";
@@ -196,7 +195,11 @@ test("the room of an assignment is asked for once the rooms of its examination a
   const labels = () =>
     [...host.querySelectorAll("label")].map(({ textContent }) => textContent);
   expect(labels()).not.toContain(words.room);
-  await rooms.give({ id: "exm_1", title: "Mars", rooms: ["Lab 2"] });
+  await rooms.give({
+    id: "exm_1",
+    title: "Mars",
+    rooms: [{ name: "Lab 2", entries: 20 }],
+  });
   await expect.poll(labels).toContain(words.room);
   expect((await fieldOf(host, words.room)).tagName).toBe("SELECT");
 });
@@ -228,7 +231,7 @@ test("a room chosen while another is assigned stays chosen", async () => {
             ],
           }
         : path.includes("/examinations")
-          ? { data: [] }
+          ? { data: [], rooms: [] }
           : member,
   );
   const examination = await fieldOf(host, words.examination);
@@ -264,13 +267,6 @@ test("the name of the next candidate typed while one is registered stays typed",
 });
 
 test.for<[string, ReactNode, string, string, unknown]>([
-  [
-    "a file of candidates",
-    <ImportCandidates />,
-    "/v1/candidate-records/import",
-    ENGLISH.files.import,
-    { created: 1, changed: 0, unchanged: 0 },
-  ],
   [
     "a package",
     <ImportPackage />,
@@ -335,7 +331,12 @@ test("a code typed anew while a sign-in link refuses one stays typed", async () 
     path.endsWith("/confirmation")
       ? refused.answer
       : path.endsWith("/enrollment")
-        ? { secret: "ABCD", key_uri: "otpauth://totp/a?secret=ABCD" }
+        ? {
+            organization_name: "Northfield",
+            roles: ["administrator"],
+            secret: "ABCD",
+            key_uri: "otpauth://totp/a?secret=ABCD",
+          }
         : new Response(null, { status: 204 }),
   );
   window.location.hash = "secret";

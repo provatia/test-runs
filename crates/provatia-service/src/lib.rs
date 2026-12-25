@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod background;
 pub mod bundle;
 mod command;
 mod configuration;
@@ -18,17 +19,19 @@ mod serve;
 mod service_database;
 pub mod telemetry;
 pub mod transactions;
+mod unread_body;
 
+pub use background::Background;
 pub use command::{RefusalError, read_secret_line, refused_if, run_command};
 pub use configuration::{
     ConfigurationError, ConfigurationFailure, Configured, DatabaseUrl, Variables,
-    is_host_without_user_information, is_web_url_without_user_information,
+    is_web_url_without_user_information,
 };
 pub use database::{
-    DATABASE_CONNECT_TIMEOUT, connect_options, is_database_unavailable, pool_attributes,
+    DATABASE_CONNECT_TIMEOUT, connect_options, is_database_unavailable, open_pool, pool_attributes,
     pool_options, within,
 };
-pub use process::{Process, Service, app};
+pub use process::{Process, ProcessStartError, Service, app};
 pub use serve::{ListenError, SHUTDOWN, Shutdown, TERMINATION_PERIOD};
 pub use service_database::ServiceDatabase;
 

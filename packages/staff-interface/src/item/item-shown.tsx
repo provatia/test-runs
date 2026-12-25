@@ -3,10 +3,15 @@
  * player's item renderer shows it, read-only.
  */
 // Defines the item renderer the screen shows.
-import { defaultRegistry, Registry } from "@provatia/player-components";
+import {
+  defaultRegistry,
+  Registry,
+  RetrieveFileEvent,
+} from "@provatia/player-components";
 import { NOTICE } from "@provatia/tokens/parts/notice";
 import { type ReactNode, useEffect, useRef } from "react";
 
+import { requestFile } from "../api/api.ts";
 import { useElementLocale } from "../language/element-locale.ts";
 import { useStrings } from "../locales/localization.tsx";
 
@@ -88,12 +93,27 @@ function namingGuides(name: string): Registry {
   return registry;
 }
 
+/** The file that `GET path` answers with; rejects where it is refused. */
+async function fileAt(path: string, signal: AbortSignal): Promise<Blob> {
+  const answer = await requestFile("GET", path, { signal });
+  if (!answer.ok) {
+    throw new Error(`the platform answered ${path} with ${answer.status}`);
+  }
+  return answer.value;
+}
+
 /** The item `answered`. */
 export function ItemShown({
   answered,
+  files,
   isSolution = false,
 }: {
   readonly answered: Answered;
+  /**
+   * The path of the API under which the files of a candidate's answer stand,
+   * each by its identifier: a drawing is shown from its file.
+   */
+  readonly files?: string;
   /** Whether its answer is the right one, to be marked as such. */
   readonly isSolution?: boolean;
 }): ReactNode {
@@ -101,7 +121,13 @@ export function ItemShown({
   const locale = useElementLocale();
   const { markingGuide: guide } = useStrings();
   useEffect(() => {
+    const leaving = new AbortController();
     const item = document.createElement("provatia-item");
+    if (files !== undefined) {
+      item.addEventListener(RetrieveFileEvent.type, (event) => {
+        event.bytes = fileAt(`${files}/${event.file}`, leaving.signal);
+      });
+    }
     item.registry = namingGuides(guide);
     item.base = answered.kernel_url;
     item.locale = locale;
@@ -113,7 +139,10 @@ export function ItemShown({
       item.status = "solution";
     }
     host.current?.replaceChildren(item);
-    return () => item.remove();
-  }, [answered, locale, guide, isSolution]);
+    return () => {
+      item.remove();
+      leaving.abort();
+    };
+  }, [answered, files, locale, guide, isSolution]);
   return <div ref={host} className="staff-response" />;
 }

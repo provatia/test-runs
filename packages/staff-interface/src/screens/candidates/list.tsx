@@ -3,7 +3,7 @@
  * register one, to import many, and to the groups.
  */
 import type { ListedCandidateRecord, Scope } from "@provatia/platform-client";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback } from "react";
 
 import { usePages } from "../../api/lists.ts";
 import { Row } from "../../components/index.ts";
@@ -13,8 +13,9 @@ import { SearchField } from "../../lists/search-field.tsx";
 import { useStrings } from "../../locales/localization.tsx";
 import {
   candidatesStrings,
-  csvImportStrings,
+  listEntryStrings,
 } from "../../locales/part-strings.ts";
+import { useKept } from "../../navigation/kept.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
 
@@ -26,8 +27,8 @@ export function Candidates({
 }): ReactNode {
   const strings = useStrings();
   const words = candidatesStrings.useStrings();
-  const importWords = csvImportStrings.useStrings();
-  const [sought, setSought] = useState("");
+  const importWords = listEntryStrings.useStrings();
+  const [sought, setSought] = useKept("sought", "");
   const records = usePages<ListedCandidateRecord>(
     sought === "" ? "/v1/candidate-records" : candidatesStarting(sought),
   );
@@ -62,7 +63,11 @@ export function Candidates({
     >
       <div className="staff-section">
         {sought === "" && records.rows?.length === 0 ? null : (
-          <SearchField label={words.startsWith} onSearch={setSought} />
+          <SearchField
+            label={words.startsWith}
+            sought={sought}
+            onSearch={setSought}
+          />
         )}
         <Listing
           label={strings.areas.candidates}

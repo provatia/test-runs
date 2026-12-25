@@ -45,16 +45,6 @@ pub struct StartAttempt<'a> {
 
 impl<'a> StartAttempt<'a> {
     /// An ordinary attempt for `candidate`, with no context.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::{CandidateId, StartAttempt};
-    ///
-    /// let candidate = CandidateId::from("candidate-7f3a".to_owned());
-    /// let start = StartAttempt::of(&candidate);
-    /// assert!(!start.preview && start.context_values.is_empty() && start.pnp_document.is_none());
-    /// ```
     #[must_use]
     pub const fn of(candidate: &'a CandidateId) -> Self {
         Self {
@@ -232,18 +222,6 @@ pub enum AttemptState {
 
 /// A candidate session token: the secret with which a candidate takes part
 /// in one attempt. Its `Debug` form omits the secret.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_kernel_client::CandidateSessionToken;
-///
-/// let token: CandidateSessionToken = serde_json::from_str(
-///     r#"{ "token": "<candidate session token>" }"#,
-/// )?;
-/// assert!(!format!("{token:?}").contains("candidate session token"));
-/// # Ok::<(), serde_json::Error>(())
-/// ```
 #[derive(Clone, Deserialize)]
 pub struct CandidateSessionToken {
     /// The token, which the candidate's requests carry as a bearer token.
@@ -497,5 +475,17 @@ impl Client {
             .post_once(&["erasures"], idempotency_key)
             .json(&json!({ "candidate": candidate }));
         self.send(request).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_candidate_session_token_is_written_to_no_log() {
+        let token: CandidateSessionToken =
+            serde_json::from_str(r#"{ "token": "a-secret" }"#).expect("a token");
+        assert_eq!(format!("{token:?}"), "CandidateSessionToken { .. }");
     }
 }

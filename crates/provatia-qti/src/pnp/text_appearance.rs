@@ -27,14 +27,17 @@ pub enum TextAppearanceSetting {
     BackgroundColor(HexColor),
     /// `font-color`: the colour of text.
     FontColor(HexColor),
-    /// `font-size`, in points; `None` when its element is empty, which
-    /// stands for the default 12.0.
+    /// `font-size`, below 6 as a multiple of the default size and from 6 in
+    /// points (interpretation INT-103 of the conformance suite); `None` when
+    /// its element is empty, which stands for the default 12.0.
     FontSize(Option<Lexical<f64>>),
     /// `font-face`: the font, by its name or its generic kind.
     FontFace(FontFace),
-    /// `line-spacing`: the space between lines.
+    /// `line-spacing`: the space between lines, as a multiple of the default
+    /// (interpretation INT-076).
     LineSpacing(Lexical<f64>),
-    /// `line-height`: the height of each line.
+    /// `line-height`: the height of each line, as a multiple of the default
+    /// (interpretation INT-076).
     LineHeight(Lexical<f64>),
     /// `letter-spacing`, in points.
     LetterSpacing(Lexical<f64>),

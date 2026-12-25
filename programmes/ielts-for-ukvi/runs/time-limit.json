@@ -69,22 +69,9 @@
       }
     },
     {
-      "at": "2027-03-13T09:30:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-03-13T09:30:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "READING_ACADEMIC": "A......................................."
       }
     },
     {

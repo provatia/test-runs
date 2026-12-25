@@ -1,6 +1,6 @@
 {
   "title": "Items of a test that share a stimulus each resolve their reference to the one stimulus, whose own files resolve relative to it",
-  "features": ["P-11", "I-4"],
+  "features": ["P-11", "I-4", "I-6"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",

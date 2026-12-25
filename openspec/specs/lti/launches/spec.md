@@ -51,6 +51,10 @@ Where a launch that asks before a further attempt names a line item its score go
 - **WHEN** a learner is asked after an attempt with a final score, once by a launch with a line item and once by one without
 - **THEN** the first page says that the new score replaces the one in the gradebook, even if it is lower, and the second says nothing of a gradebook
 
+#### Scenario: Test without a score
+- **WHEN** a learner is asked after an attempt of a test that declares no maximum for `SCORE`, by a launch with a line item
+- **THEN** the page says nothing of a gradebook
+
 #### Scenario: Latest attempt not yet marked
 - **WHEN** the result of the latest attempt awaits the mark of an essay, and the launch names a line item
 - **THEN** the page says that the answers are still being marked, and that only the new score goes to the gradebook
@@ -68,6 +72,10 @@ The tool SHALL keep the choice for 10 minutes, as long as a login, under a rando
 
 #### Scenario: Pressed again after the attempt
 - **WHEN** a learner chooses to take it again, completes that attempt within the 10 minutes, and their browser posts the choice once more
+- **THEN** the tool shows the attempt they completed, and starts none
+
+#### Scenario: Tool stopped after the attempt was started
+- **WHEN** the tool is stopped while it records an attempt that a choice started, the learner launches the link again and completes that attempt, and the choice is posted once more within the 10 minutes
 - **THEN** the tool shows the attempt they completed, and starts none
 
 ### Requirement: Attempt limit of a link
@@ -162,6 +170,13 @@ A resource link returned by deep linking SHALL name its choice by an identifier 
 - **WHEN** an operator then binds that link to a delivery
 - **THEN** its launch opens that delivery
 
+### Requirement: Pages a browser does not keep
+A page of the tool SHALL carry `Cache-Control: no-store`, which "Answers a browser does not keep" in `specs/services/operations` asks of no page: the player's page holds a candidate session token, which the next person at the same computer could read in the browser's cache.
+
+#### Scenario: Page on a shared computer
+- **WHEN** a browser receives a page of the tool
+- **THEN** it carries `Cache-Control: no-store`
+
 ### Requirement: Refusals say what to do next
 A page of the tool that refuses a login, a launch, a deep linking request, or a choice SHALL say what the person can do next, or whom to ask, since they stand in the learning platform's page with no other way on. It SHALL ask nobody to try again where only somebody else can mend the cause.
 
@@ -211,3 +226,18 @@ The tool SHALL show its pages, the player included, in English or Indonesian, wi
 #### Scenario: Player in the language of the launch
 - **WHEN** a learner is launched with the `locale` `id`
 - **THEN** the player's controls are in Indonesian
+
+### Requirement: Accessibility of the pages
+The pages that the tool draws itself, which are the picker of `specs/lti/deep-linking`, the page of a learner who has completed an attempt, and each refusal, SHALL conform to WCAG 2.2 level AA, SHALL be operable with a keyboard alone, and SHALL need no horizontal scrolling in a viewport 320 CSS pixels wide, also with their text enlarged to 200%.
+
+#### Scenario: Picker by keyboard
+- **WHEN** an instructor chooses a test in the picker with a keyboard alone, in a viewport 320 CSS pixels wide
+- **THEN** Tab reaches every control, each shows that it has the focus, nothing scrolls sideways, and the learning platform creates the link
+
+#### Scenario: Answers opened by keyboard
+- **WHEN** a learner who completed an attempt launches the link again and asks for their answers with a keyboard alone, in a viewport 320 CSS pixels wide
+- **THEN** nothing scrolls sideways, and the player shows the answers
+
+#### Scenario: Refusal in a narrow window
+- **WHEN** a learner whom the tool refuses the picker reads its page in a viewport 320 CSS pixels wide, with the text enlarged to 200%
+- **THEN** nothing scrolls sideways

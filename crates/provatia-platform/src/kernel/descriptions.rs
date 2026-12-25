@@ -8,9 +8,10 @@ use std::sync::Arc;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
-    AdaptiveSectionDescription, Client, ContentDescription, ContextVariableDescription, ItemId,
-    MisfitRuleDescription, OutcomeDescription, PartStructure, QtiIdentifier, RequestError,
-    SectionStructure, TestId, VendorExtensionDescription,
+    AdaptiveSectionDescription, Client, CompanionMaterialDescription, ContentDescription,
+    ContextVariableDescription, DescribedItem, ItemId, MisfitRuleDescription, OutcomeDescription,
+    PartStructure, QtiIdentifier, RequestError, SectionStructure, TestId, UnmatchedKeyDescription,
+    VendorExtensionDescription,
 };
 use quick_cache::Weighter;
 use quick_cache::sync::Cache;
@@ -140,10 +141,14 @@ impl Weighter<Key, Arc<ContentDescription>> for Bytes {
             outcomes,
             interactions,
             context_variables,
+            plays_sound: _,
             adaptive_sections,
             features,
             vendor_extensions,
             misfit_rules,
+            key_fault: _,
+            unmatched_keys,
+            companion_materials,
             structure,
             items,
             questions,
@@ -173,11 +178,23 @@ impl Weighter<Key, Arc<ContentDescription>> for Bytes {
                         + rule.declared.len()
                         + rule.given.len()
                 }))
-                .chain(
-                    items
-                        .iter()
-                        .map(|item| size_of::<QtiIdentifier>() + item.as_str().len()),
-                )
+                .chain(unmatched_keys.iter().map(|key| {
+                    let texts = key.values.iter().chain(&key.options);
+                    size_of::<UnmatchedKeyDescription>()
+                        + key.variable.as_str().len()
+                        + texts
+                            .map(|text| size_of::<String>() + text.len())
+                            .sum::<usize>()
+                }))
+                .chain(companion_materials.iter().map(|material| {
+                    size_of::<CompanionMaterialDescription>()
+                        + material.title.as_ref().map_or(0, String::len)
+                }))
+                .chain(items.iter().map(|item| {
+                    size_of::<DescribedItem>()
+                        + item.qti_identifier.as_str().len()
+                        + item.title.len()
+                }))
                 .chain(
                     questions.keys().map(|reference| {
                         size_of::<(QtiIdentifier, u32)>() + reference.as_str().len()
@@ -231,7 +248,7 @@ mod tests {
             "context_variables": [],
             "adaptive_sections": [],
             "features": [],
-            "items": [], "vendor_extensions": [], "misfit_rules": [],
+            "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
         });
         Arc::new(serde_json::from_value(description).expect("a description"))
     }

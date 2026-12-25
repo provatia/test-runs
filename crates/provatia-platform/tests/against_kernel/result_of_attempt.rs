@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::finding_content::passage_package;
 use crate::instance::SendChecked;
+use crate::release_at_completion::answer;
 use crate::support::{
     Published, drawing_bytes, end, open_window, taken_attempt, the_attempt, written_and_drawn,
 };
@@ -23,6 +24,7 @@ async fn score(published: &Published, attempt: &AttemptId, key: &str, score: f64
             attempt,
             &SupplyScores {
                 scorer: "stf_01m9tjr2q8e4yv5s0w7n3xkc6b",
+                explanation: None,
                 scores: &[OutcomeScore {
                     key: Some(key),
                     outcome: "SCORE",
@@ -77,18 +79,23 @@ async fn an_administrator_reads_the_revisions_the_responses_the_file_and_the_com
         .as_array()
         .expect("the revisions")
         .iter()
-        .map(|revision| (&revision["number"], &revision["reason"]))
+        .map(|revision| (&revision["number"], &revision["kind"]))
         .collect();
     assert_eq!(
         revisions,
         [
             (&json!(1), &json!("completion")),
-            (&json!(2), &json!("external_score")),
-            (&json!(3), &json!("external_score")),
-            (&json!(4), &json!("external_score_corrected")),
+            (&json!(2), &json!("mark")),
+            (&json!(3), &json!("mark")),
+            (&json!(4), &json!("correction")),
         ]
     );
     assert_eq!(result["revisions"][0]["revised_at"], result["completed_at"]);
+    assert_eq!(result["candidate_outcomes"], result["outcomes"]);
+    assert_eq!(
+        (&result["test_title"], &result["test_version"]),
+        (&json!("Mars examination"), &json!(1))
+    );
     let essay = item(&result, "ESSAY");
     assert_eq!(essay["number"], 3);
     assert_eq!(
@@ -123,6 +130,8 @@ async fn an_administrator_reads_the_revisions_the_responses_the_file_and_the_com
     assert_eq!(download.body(), drawing_bytes());
 }
 
+/// platform/results#Score that rests on answers not marked
+/// platform/results#Essay not marked among the items
 /// platform/results#Platform credential without the content
 /// platform/results#Result without the content scope
 #[tokio::test]
@@ -151,16 +160,97 @@ async fn a_credential_without_the_content_scope_reads_no_response_file_or_commen
     let mut without = whole.clone();
     for item in without["items"].as_array_mut().expect("the items") {
         let item = item.as_object_mut().expect("an item");
-        item.remove("responses");
-        item.remove("comment");
-        item.remove("marks");
+        for member in [
+            "title",
+            "chosen_labels",
+            "correct_labels",
+            "correct_responses",
+            "responses",
+            "comment",
+            "marks",
+        ] {
+            item.remove(member);
+        }
     }
     assert_eq!(answer.json::<Value>(), without);
     assert_eq!(without["status"], "awaiting_marking");
+    // The kernel counts each score awaited as 0, which nobody reads.
+    let awaited = json!([{ "identifier": "SCORE", "maximum": 12.0 }]);
+    assert_eq!(without["candidate_outcomes"], awaited);
+    assert_eq!(without["outcomes"], awaited);
+    let essay = item(&without, "ESSAY");
+    assert_eq!(
+        (&essay["maximum"], &essay["outcomes"]),
+        (&json!(5.0), &json!({}))
+    );
     assert_eq!(
         item(&without, "MOONS")["outcomes"]["SCORE"]["base"]["float"],
         0.0
     );
+}
+
+/// platform/results#Question never opened
+/// platform/results#Results role before and after the close
+/// platform/audit#Answers of a result read
+#[tokio::test]
+async fn the_results_role_reads_the_answers_of_a_result_once_no_candidate_can_meet_them() {
+    let files = provatia_service_testing::content::files();
+    let published = Published::by_administrator((&files, 1), &open_window()).await;
+    let entry_token = published.started(published.entry()).await;
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    answer(&token, &attempt, "I1", "ChoiceA").await;
+    end(&token, &attempt).await;
+    published.final_results(1).await;
+    let staff = published
+        .staff_session("tuti@example.org", &[Role::Results])
+        .await;
+    let instance = &published.instance;
+    let path = format!("/v1/attempts/{attempt}/result");
+    let question = format!("{path}/items/I1");
+
+    let open = instance.read(&path, &staff).await;
+    let refused = instance.get(&question, &staff).await;
+
+    let of_each = |result: &Value, member: &str| -> Vec<Value> {
+        let items = result["items"].as_array().expect("the items");
+        items.iter().map(|item| item[member].clone()).collect()
+    };
+    assert_eq!(of_each(&open, "number"), [1, 2, 3]);
+    assert_eq!(of_each(&open, "opened"), [true, false, false]);
+    assert_eq!(of_each(&open, "correct"), [false, false, false]);
+    assert_eq!(open["items"][0].get("correct_responses"), None, "{open}");
+    assert_eq!(open["items"][0].get("title"), None, "{open}");
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_eq!(refused.json::<Value>()["code"], "examination_not_closed");
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let closed = instance.read(&path, &staff).await;
+    let asked = instance.read(&question, &staff).await;
+
+    let first = &closed["items"][0];
+    assert_eq!(
+        (&first["responses"], &first["correct_responses"]),
+        (
+            &json!({ "RESPONSE": { "base": { "identifier": "ChoiceA" } } }),
+            &json!({ "RESPONSE": { "base": { "identifier": "ChoiceB" } } })
+        )
+    );
+    assert_eq!(closed["items"][1].get("correct_responses"), None);
+    let markup = asked["markup"].as_str().expect("the question");
+    assert!(markup.contains("qti-simple-choice"), "{markup}");
+    assert!(!markup.contains("qti-correct-response"), "{markup}");
+    let item = first["item"].as_str().expect("the item");
+    let bank = instance.get(&format!("/v1/content/{item}"), &staff).await;
+    assert_eq!(bank.status(), StatusCode::FORBIDDEN);
+    let read = instance
+        .read("/v1/audit-records?action=content.read", &published.session)
+        .await;
+    let mut read: Vec<&str> = (read["data"].as_array().expect("the records").iter())
+        .filter_map(|record| record["resource"].as_str())
+        .map(|resource| &resource[..4])
+        .collect();
+    read.sort_unstable();
+    assert_eq!(read, ["itm_", "tst_"]);
 }
 
 #[tokio::test]

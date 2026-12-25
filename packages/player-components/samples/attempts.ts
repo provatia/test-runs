@@ -3,20 +3,44 @@ import type { Snapshot } from "@provatia/attempt-controller";
 import type {
   AttemptId,
   AttemptReview,
+  AvailableMoves,
+  ItemKey,
   ItemView,
 } from "@provatia/kernel-client";
 
 const ATTEMPT = "att_06hzp1s9q4d4m8qz7v3d5r8tvw" as AttemptId;
 
+/** The items of a test part navigated in nonlinear mode. */
+export const ITEMS = ["I1", "I2", "I3", "I4"] as ItemKey[];
+
+/** The moves of the first of `ITEMS`, but for `changed`. */
+export function movesWith(changed: Partial<AvailableMoves>): AvailableMoves {
+  return {
+    next: true,
+    previous: false,
+    items: ITEMS,
+    first_number: 1,
+    answered: [],
+    chosen_labels: {},
+    without_interaction: [],
+    closed_unanswered: [],
+    end_test_part: false,
+    end_test: true,
+    next_submits: false,
+    next_needs_response: false,
+    next_ends_test: false,
+    ...changed,
+  };
+}
+
 /**
- * The snapshot of an attempt in progress, but for `changed`, at `item`, of
- * which the components read its key and its moves alone.
+ * The snapshot of an attempt in progress at `item` of `ITEMS`, but for
+ * `changed`. Of the item, the components read its key, its number, and its
+ * moves alone.
  */
-export function snapshotOf(
-  item: Pick<ItemView, "item" | "number"> & {
-    readonly moves: Partial<ItemView["moves"]>;
-  },
-  changed: Partial<Snapshot>,
+export function snapshotAt(
+  item: string,
+  changed: Partial<Snapshot> = {},
 ): Snapshot {
   return {
     attempt: ATTEMPT,
@@ -33,14 +57,18 @@ export function snapshotOf(
     untilOpening: undefined,
     breaks: undefined,
     timeWarningMinutes: 5,
-    item: item as ItemView,
+    item: {
+      item: item as ItemKey,
+      number: ITEMS.indexOf(item as ItemKey) + 1,
+      moves: movesWith({}),
+    } as ItemView,
     responses: {},
     states: {},
     comment: undefined,
     saves: {},
     isHolding: false,
     hasUnstored: false,
-    hasUnsent: false,
+    unsentItems: [],
     hasRefused: false,
     refusals: [],
     brokenConstraints: {},
@@ -73,6 +101,7 @@ export function reviewOf(
     remaining_times: [],
     time_warning_minutes: 5,
     asset_urls_valid_seconds: 5400,
+    result_status: "final",
     review_policy: items.length === 0 ? "none" : "responses_and_solutions",
     test_feedback: [FINISHED],
     items,

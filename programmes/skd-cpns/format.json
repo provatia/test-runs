@@ -79,8 +79,7 @@
         "at": "paragraph on the schedule",
         "quote": "Seleksi Kompetensi Dasar dengan Computer Assisted Test (CAT) dan Seleksi Kompetensi Bidang dilaksanakan pada Januari hingga Maret 2027."
       }
-    ],
-    "demands": []
+    ]
   },
   "total": {
     "rule": "sum",
@@ -95,7 +94,7 @@
     "demands": ["overall-from-part-scores"]
   },
   "rank": {
-    "order": ["total", "TKP", "TIU", "TWK"],
+    "order": ["SCORE", "TKP", "TIU", "TWK"],
     "cites": [
       {
         "document": "P18",
@@ -143,8 +142,7 @@
           "at": "home page",
           "quote": "Nilai ujian langsung keluar setelah peserta menyelesaikan seluruh soal."
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "unreported": [
@@ -164,22 +162,15 @@
             "document": "K674",
             "at": "Lampiran I huruf F angka 2, p. 18",
             "quote": "SKD dilaksanakan dengan sistem CAT BKN dalam durasi waktu sebagai berikut: a. 100 (seratus) menit"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"],
-        "note": "One limit covers the whole test; no document of the owners gives a time to a section."
-      },
-      "accommodatedTimeLimit": {
-        "seconds": 7800,
-        "for": "applicants with a visual sensory disability who apply under the special need of disability",
-        "cites": [
+          },
           {
             "document": "K674",
             "at": "Lampiran I huruf F angka 2, p. 18",
             "quote": "b. 130 (seratus tiga puluh) menit bagi pelamar penyandang disabilitas sensorik netra"
           }
         ],
-        "demands": ["extra-time-per-part"]
+        "demands": ["time-limit-of-a-part", "extra-time-per-part"],
+        "note": "One limit covers the whole test; no document of the owners gives a time to a section. Applicants with a visual sensory disability who apply under the special need of disability have 130 minutes."
       },
       "sections": [
         {
@@ -193,8 +184,7 @@
                 "at": "Lampiran I huruf F angka 3, p. 18",
                 "quote": "TWK terdiri dari 30 (tiga puluh) butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -259,8 +249,7 @@
                 "at": "Lampiran I huruf F angka 3, p. 18",
                 "quote": "TIU terdiri dari 35 (tiga puluh lima) butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -325,8 +314,7 @@
                 "at": "Lampiran I huruf F angka 3, p. 18",
                 "quote": "TKP terdiri dari 45 (empat puluh lima) butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [{ "$ref": "#/parts/0/sections/1/questionKinds/0" }],
           "scoring": {

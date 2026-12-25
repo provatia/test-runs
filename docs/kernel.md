@@ -16,7 +16,7 @@ An instance keeps no state of an attempt: whatever it caches it can read again.
 
 ## Tenants
 
-The tenant directory on `main` holds each tenant's name, state, and database. An API credential and a candidate session token begin with the tenant's identifier, so a request finds the tenant's database before it reads any of its data, and reads and writes that data there only. A tenant stays on the database it was created on.
+The tenant directory on `main` holds each tenant's name, state, and database. An API credential and a candidate session token begin with the tenant's identifier, so a request finds the tenant's database before it reads any of its data, and reads and writes that data there only. That database holds the tenant's state too, which the statement that finds the secret reads, so `main` is asked only for a tenant the instance has not served before. A tenant stays on the database it was created on.
 
 Three layers keep tenants apart, and each has tests that fail without it:
 
@@ -32,9 +32,9 @@ Three layers keep tenants apart, and each has tests that fail without it:
 
 ```mermaid
 flowchart LR
-  mark["Mark the tenant as deleting, and wait 5 seconds until every instance refuses it"] --> rows["Delete its rows: 10 attempts or deliveries, or 100 rows, a transaction"]
+  mark["Mark the tenant as deleting, from when on its requests are refused"] --> rows["Delete its rows: 10 attempts or deliveries, or 100 rows, a transaction"]
   rows --> objects["Remove its objects"]
-  objects --> entry["Replace its entry in the directory by its identifier and the time"]
+  objects --> entry["Replace its entry in the directory by its identifier"]
 ```
 
 - Read [what the tenant used](kernel-api/operator.md#reading-the-use-of-a-tenant) first, where you bill by it: the deletion takes the events and files it is counted by.
@@ -42,7 +42,7 @@ flowchart LR
 - A request that outlasts the deletion may still write an object. The [collection](#collection) removes it, knowing the tenant's identifier as a deleted one's.
 - Calls to CAT engines not yet sent are dropped, so an engine is not told that the sections of an open delivery ended. Close the deliveries first, and wait until their attempts are completed.
 - A backup taken before holds the tenant still, and one restored brings it back: delete the tenant again.
-- A tenant of 5,000 attempts with 200 entries in the trail of each took 14 seconds after the wait.
+- A tenant of 5,000 attempts with 200 entries in the trail of each took 14 seconds.
 
 ## Object store
 
@@ -125,24 +125,25 @@ The process gives most of what it freed back to Linux. While all were at work, a
 
 ## Growth
 
-No request of a candidate reads more as its delivery, its tenant, or the installation grows, and none sends more statements in a longer test. The tests of `growth.rs`, `content_growth.rs`, `tenant_growth.rs`, `tenant_usage.rs`, `work_growth.rs`, and `exposure.rs` in `crates/provatia-kernel/tests/kernel/` count both. With `n` the items of the test:
+No request of a candidate reads more as its delivery, its tenant, or the installation grows, and none sends more statements in a longer test. The tests of `growth.rs`, `content_growth.rs`, `tenant_growth.rs`, `tenant_usage.rs`, and `work_growth.rs` in `crates/provatia-kernel/tests/kernel/` count both. With `n` the items of the test:
 
 | Request | Rows of the database | Memory and CPU |
 |---|---|---|
 | Save, play, upload | Those of the item | The item, or the upload's parts in flight |
 | Retrieve, move, submit | Those of the items left and reached, and the key of each item from an index; `n` in a test that reads its outcomes before it ends, such as one with a pre-condition | The same |
 | Start, complete, review | `n` | `n` |
-| Start within an exposure limit | `n`, and the delivery's count of each item, locked until the attempt is stored, so that starts at once are drawn one after another; `exposure.rs` counts it after 1 and 20 attempts | `n` |
 | Waiting request | None while it waits | Constant |
 | Content list, topics | The page, through an index of the order, the kind, the topic, and the identifiers named; with `title`, `interactions`, or `interactions_except`, those of the kind and the topic in order until the page is full, 1,900 pages for a title that only one of 100,000 holds | The page |
 | What refers to a content object | The test versions that pin it, those before the latest included, and the items and sections that refer to it | The page |
+| Deliveries of an item | The test versions that pin it, and the deliveries of each | The page |
 | Description of a test | `n`, their documents 256 KiB at a time | What is described of each item, its section documents, and one item |
 | Deletion of content that is referenced, which is refused | Those of the deliveries and test versions that reference it, which `detail` counts | The same |
-| Import, export | The rows of the package's files | The archive, and the files read or stored at once |
+| Import, export | The rows of the package's files; for an export, also the manifest of each import they came from, 8 MiB at a time | The archive, and the files read or stored at once; for an export, also one of those manifests |
+| What was corrected since a delivery | `n`, and the latest version of each item and of the test | The documents of the test, and of the items on the page |
 | Rescoring, its request | The completed attempts of the delivery, counted in one index | The content of the test |
 | Rescoring, erasure, and deletion of a delivery, in the background | Those of the attempts, 10 at a time | Constant, or the content of the test |
 | The count of attempts in progress, every 5 seconds | Those not completed, through an index of them alone | Constant |
-| Event lag, every 5 seconds | One index entry for each event a credential has not read, up to 100,000 | Constant |
+| Event lag, every 5 seconds | The positions the credentials of each tenant read, and one event of each tenant: the one work of an idle installation that grows with its tenants, since the gauge says which of them is not read | The tenants whose log is read |
 | Use of a tenant, which its operator asks for | The starts of the month in an index of them alone, and the tenant's assets, documents, and candidate files, none of which the answer holds: a count kept at each start would have all who start at once wait for one row | Constant |
 | Deletion of expired records, every 30 minutes | Those that expired, and one event when none did | Constant |
 
@@ -226,21 +227,21 @@ Versions replaced by later ones stay, since each can be read, delivered, and exp
 
 ```mermaid
 flowchart LR
-  claim["Claim the row due first, for 60 s"] --> process["Process it, in transactions of its tenant"]
+  claim["Claim the row due longest, for 60 s"] --> process["Process it, in transactions of its tenant"]
   process -- succeeded --> done["Delete it, or store when it is due next"]
-  process -- failed --> wait["Claim it again after 1 s, then 2, up to 16 s"]
-  process -- "the instance stopped" --> ends["Claimed by another instance once the 60 s end"]
+  process -- failed --> wait["Claim it again after 1 s, then 2, up to 4 minutes"]
+  process -- "the instance is lost" --> ends["Claimed by another instance once the 60 s end"]
   wait --> claim
   ends --> claim
 ```
 
 - A row may be processed twice, so every step changes nothing when it is repeated.
-- A row that fails is logged as `a queued row was not processed`, with the queue, the tenant, the row, its `failures` in a row, and the causes, and is counted by `provatia.queue.failures`. It is tried until it succeeds: end the cause, and the work follows within 16 seconds.
+- A row that fails is logged as the warning `a queued row was not processed`, with the queue, the tenant, the row, its `failures` in a row, and the causes, and is counted by `provatia.queue.failures`. It is tried until it succeeds, beside the rows that have not failed, and holds up none of them: end the cause, and the work follows within 4 minutes.
 - A database server that is gone without closing its connections holds a worker up for [50 seconds](#limits), after which it claims and processes on a new one.
 
 ### Deadlines
 
-A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes; until then, a list of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would take about 9 ms more for each, close to a second a page after an examination, while the worker completed 3,001 in 4.8 seconds ([baseline](../performance/baseline.md)). A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
+A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes; until then, a list of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would take about 9 ms more for each, close to a second a page after an examination, while the worker completed 3,001 in 3.8 seconds ([baseline](../performance/baseline.md)). A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
 
 ### Bulk jobs
 
@@ -275,7 +276,7 @@ sequenceDiagram
 
 | When | The kernel |
 |---|---|
-| A call fails, or answers what the section cannot take | Logs a `warning`, and sends it again after 1 second, then twice the last wait, up to 30 seconds; the attempt waits, and its time stands still |
+| A call fails, or answers what the section cannot take | Logs a `warning`, and sends it again after 1 second, then twice the last wait, up to 30 seconds; the attempt waits, and its time stands still but for that of a scheduled test part |
 | It still fails 10 minutes after the first failure | Ends the section with the items presented, reports it in the result, and goes on with the test |
 | An engine does not answer | Holds at most 8 calls to it, so that no call to another engine waits |
 | An ending call fails for 10 minutes | Logs an `error` naming the engine and the call; nothing else changes |
@@ -296,8 +297,6 @@ Content never changes, so a cached version is never stale:
 | The roots of a test's items, for asset requests | 4 MiB |
 | Tenants' asset keys | 4,096 |
 | Tenants' databases | Every tenant looked up |
-| Identifiers no tenant has | 4,096, for 60 seconds |
-| Suspended tenants | All, read again on a notification and every second, each read one round trip on a connection of its own. An instance that could not read them for 5 seconds answers `temporarily_unavailable` until it can, which a database that answers each round trip within a second does not cause |
 
 ## Limits
 
@@ -313,7 +312,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Receiving a JSON body or a QTI document | 1 minute | `malformed_request` |
 | Receiving a package or a file | 10 minutes | `malformed_request` |
 | Sending an export | 10 minutes | The connection is closed before the length the response states |
-| A request to the object store | 10 seconds to connect, 10 minutes in all | `internal_error`, with the cause in the log |
+| A request to the object store | 10 seconds until a read, or the beginning of an upload, is answered; 10 minutes in all | `temporarily_unavailable`, with `Retry-After: 1`, and the cause in the log |
 | A call to a CAT engine or its token endpoint | 10 seconds to connect, 30 seconds for the answer | [CAT engines](#cat-engines) |
 | An export of telemetry | 10 seconds | It is tried again |
 
@@ -359,3 +358,5 @@ A package of a test and 5,000 items of the `qti-examples` corpus, 109 elements a
 | With LOM and QTI metadata for each item, and those references | 119 MB | 10,000 |
 
 One test refers to at most 14,000 items with a category and a weight, or 33,000 without, since a document holds at most 100,000 elements and attributes. The largest package of that corpus that validates holds 55 files, and counts 0.8 MB.
+
+An export counts in the same way. It reads the manifests of the imports that its content came from one after the other, and keeps of each the resources of the files it holds, so that a test whose items come from many large banks takes no more than one from a few. Of seven exports at the limits, one of 120 MB of files and 45 MB of metadata took the most, 496 MiB of the 512 that a package and its documents are given [above](#capacity).

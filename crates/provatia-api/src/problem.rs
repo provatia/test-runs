@@ -50,10 +50,9 @@ pub enum ProblemHeader {
 }
 
 /// The `Retry-After` of a 503 whose cause states no wait of its own. A
-/// service cannot foresee when its database answers again, or the kernel when
-/// it next reads the suspended tenants, which it tries every second, so it
-/// asks for the least wait in whole seconds (RFC 9110, section 10.2.3); a
-/// client lengthens its own pauses as repeats fail.
+/// service cannot foresee when its database answers again, so it asks for the
+/// least wait in whole seconds (RFC 9110, section 10.2.3); a client lengthens
+/// its own pauses as repeats fail.
 pub const UNAVAILABLE_RETRY_AFTER: Duration = Duration::from_secs(1);
 
 /// An error a `Bearer` challenge reports (RFC 6750, section 3.1).
@@ -67,13 +66,6 @@ pub enum BearerError {
 }
 
 /// The first [`MAX_ERRORS_LISTED`] of `entries`, and the number of the rest.
-///
-/// # Examples
-///
-/// ```
-/// let (listed, omitted) = provatia_api::capped(0..105);
-/// assert_eq!((listed.len(), omitted), (100, 5));
-/// ```
 pub fn capped<T>(entries: impl IntoIterator<Item = T>) -> (Vec<T>, usize) {
     let mut entries = entries.into_iter();
     let listed = entries.by_ref().take(MAX_ERRORS_LISTED).collect();
@@ -82,14 +74,6 @@ pub fn capped<T>(entries: impl IntoIterator<Item = T>) -> (Vec<T>, usize) {
 
 /// Adds to `detail`, a problem's, that `count` further problems were found
 /// and are not listed, when there are any.
-///
-/// # Examples
-///
-/// ```
-/// let mut detail = "the package is invalid".to_owned();
-/// provatia_api::note_omitted(&mut detail, 5);
-/// assert_eq!(detail, "the package is invalid; 5 more problems were found and are not listed");
-/// ```
 pub fn note_omitted(detail: &mut String, count: usize) {
     if count > 0 {
         // Writing to a string does not fail.
@@ -107,25 +91,6 @@ pub fn note_omitted(detail: &mut String, count: usize) {
 ///
 /// Panics if the realm or the scope of a challenge holds a character a
 /// header value cannot.
-///
-/// # Examples
-///
-/// ```
-/// use axum::http::{StatusCode, header};
-/// use provatia_api::{BearerError, ProblemHeader};
-/// use serde_json::json;
-///
-/// let response = provatia_api::problem_response(
-///     StatusCode::UNAUTHORIZED,
-///     json!({ "code": "unauthenticated" }),
-///     Some(ProblemHeader::Challenge { realm: "api_credential", error: Some(BearerError::InvalidToken) }),
-/// );
-/// assert_eq!(response.headers()[header::CONTENT_TYPE], "application/problem+json");
-/// assert_eq!(
-///     response.headers()[header::WWW_AUTHENTICATE],
-///     r#"Bearer realm="api_credential", error="invalid_token""#
-/// );
-/// ```
 #[must_use]
 pub fn problem_response(
     status: StatusCode,
@@ -172,19 +137,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_challenge_names_the_scope_missing() {
-        let response = problem_response(
-            StatusCode::FORBIDDEN,
-            serde_json::json!({}),
-            Some(ProblemHeader::Challenge {
-                realm: "api_credential",
-                error: Some(BearerError::InsufficientScope("content:read")),
-            }),
-        );
-        assert_eq!(
-            response.headers()[header::WWW_AUTHENTICATE],
-            r#"Bearer realm="api_credential", error="insufficient_scope", scope="content:read""#
-        );
+    fn a_challenge_names_what_is_wrong_with_the_token() {
+        for (error, named) in [
+            (None, ""),
+            (
+                Some(BearerError::InvalidToken),
+                r#", error="invalid_token""#,
+            ),
+            (
+                Some(BearerError::InsufficientScope("content:read")),
+                r#", error="insufficient_scope", scope="content:read""#,
+            ),
+        ] {
+            let realm = "api_credential";
+            let challenge = Some(ProblemHeader::Challenge { realm, error });
+            let response =
+                problem_response(StatusCode::FORBIDDEN, serde_json::json!({}), challenge);
+            assert_eq!(
+                response.headers()[header::WWW_AUTHENTICATE],
+                format!(r#"Bearer realm="api_credential"{named}"#)
+            );
+        }
     }
 
     #[test]
@@ -201,10 +174,19 @@ mod tests {
     }
 
     #[test]
-    fn nothing_is_noted_when_nothing_is_omitted() {
-        let mut detail = "the request is invalid".to_owned();
-        note_omitted(&mut detail, 0);
-        assert_eq!(detail, "the request is invalid");
-        assert_eq!(capped(0..3), (vec![0, 1, 2], 0));
+    fn a_list_is_cut_at_100_and_the_rest_counted() {
+        for (entries, listed, noted) in [
+            (100, 100, "invalid"),
+            (
+                105,
+                100,
+                "invalid; 5 more problems were found and are not listed",
+            ),
+        ] {
+            let (kept, omitted) = capped(0..entries);
+            let mut detail = "invalid".to_owned();
+            note_omitted(&mut detail, omitted);
+            assert_eq!((kept.len(), detail.as_str()), (listed, noted));
+        }
     }
 }

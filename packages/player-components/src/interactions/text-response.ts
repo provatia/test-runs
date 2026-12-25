@@ -44,17 +44,17 @@ function valueOf(
   declaration: ResponseDeclaration,
   base: number,
 ): string | number | undefined {
+  const written = text.trim();
   switch (declaration.baseType) {
     case "integer":
-      return integerOf(text.trim(), base);
+      return integerOf(written, base);
     case "float": {
-      const trimmed = text.trim();
-      if (!DOUBLE.test(trimmed)) {
+      if (!DOUBLE.test(written)) {
         return undefined;
       }
       // A float that is not finite is bound as its lexical form (INT-002).
-      const value = Number(trimmed.replace("INF", "Infinity"));
-      return Number.isFinite(value) ? value : trimmed;
+      const value = Number(written.replace("INF", "Infinity"));
+      return Number.isFinite(value) ? value : written;
     }
     default:
       return text;

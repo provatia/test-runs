@@ -61,23 +61,38 @@ impl Number {
     }
 
     /// The pattern of the ways to type the number: with a decimal point or
-    /// a decimal comma, and with zeros that say nothing.
+    /// a decimal comma, with zeros that say nothing, and with its thousands
+    /// parted by another mark than the one before its decimals. One mark
+    /// alone, as in `1.384`, is always that before decimals.
     fn pattern(&self) -> String {
         let (sign, digits) = match self.0.strip_prefix('-') {
             Some(digits) => ("[-−]", digits),
             None => ("\\+?", self.0.as_str()),
         };
-        match digits.split_once('.') {
-            Some(("0", decimals)) => format!("\\s*{sign}0*[.,]{decimals}0*\\s*"),
-            Some((whole, decimals)) => format!("\\s*{sign}0*{whole}[.,]{decimals}0*\\s*"),
-            None => format!("\\s*{sign}0*{digits}([.,]0*)?\\s*"),
-        }
+        let digits = match digits.split_once('.') {
+            Some(("0", decimals)) => format!("[.,]{decimals}0*"),
+            Some((whole, decimals)) if whole.len() > 3 => {
+                let [points, commas] = ["[.\\s]?", "[,\\s]?"].map(|mark| in_threes(whole, mark));
+                format!("({points},|{commas}\\.){decimals}0*")
+            }
+            Some((whole, decimals)) => format!("{whole}[.,]{decimals}0*"),
+            None => format!("{digits}([.,]0*)?"),
+        };
+        format!("\\s*{sign}0*{digits}\\s*")
     }
 
     /// The number whose pattern `pattern` is, if it is one's.
     fn of_pattern(pattern: &str) -> Option<Self> {
+        // Both ways to part the thousands hold the same digits.
+        let ways = pattern.split_once(",|").zip(pattern.split_once("\\.)"));
+        let one_way = ways.map_or_else(
+            || pattern.to_owned(),
+            |((whole, _), (_, decimals))| format!("{whole}[.,]{decimals}"),
+        );
         let digits = [
             ("([.,]0*)?", ""),
+            ("[.\\s]?", ""),
+            ("(", ""),
             ("\\s*", ""),
             ("\\+?", ""),
             ("[-−]", "-"),
@@ -85,7 +100,7 @@ impl Number {
             ("[.,]", "."),
         ]
         .iter()
-        .fold(pattern.to_owned(), |digits, (syntax, meant)| {
+        .fold(one_way, |digits, (syntax, meant)| {
             digits.replace(syntax, meant)
         });
         digits
@@ -207,13 +222,14 @@ impl Accepted {
         };
         let points = reading.points_of(identifier);
         let (accepted, points, cost) = if let Some(mapped) = Mapped::of(declaration) {
-            let keys = mapped.entries.iter().map(|(key, _)| *key);
+            let points = mapped.points();
+            let is_right = |(_, given): &&(_, Points)| Some(*given) == points;
+            let keys = mapped.entries.iter().filter(is_right).map(|(key, _)| *key);
             let accepted = if is_whole {
                 numbers(keys.map(|key| key.trim().parse().ok()).collect())
             } else {
                 Some(Self::Text(keys.map(ToOwned::to_owned).collect()))
             };
-            let points = mapped.entries.first().map(|(_, points)| *points);
             (accepted, points, mapped.cost)
         } else if is_whole {
             let right = right.iter().map(|value| value.parse().ok()).collect();
@@ -261,6 +277,13 @@ impl Typed {
         };
         Some((answers, points))
     }
+}
+
+/// The digits `whole`, parted by `mark` in threes from the last.
+fn in_threes(whole: &str, mark: &str) -> String {
+    let threes = whole.as_bytes().rchunks(3).rev();
+    let threes: Vec<_> = threes.map(String::from_utf8_lossy).collect();
+    threes.join(mark)
 }
 
 /// The blocks `body` with the field of the answer `response` at the end of the last
@@ -328,11 +351,15 @@ mod tests {
             ("-0.05", "-0.05"),
             ("-10.01", "-10.01"),
             ("100", "100"),
+            ("1000.05", "1000.05"),
+            ("-1234567.89", "-1234567.89"),
         ] {
             let number: Number = text.parse().expect("a number");
             assert_eq!(number.0, written);
             assert_eq!(Number::of_pattern(&number.pattern()), Some(number));
         }
+        let hundreds: Number = "384.5".parse().expect("a number");
+        assert_eq!(hundreds.pattern(), "\\s*\\+?0*384[.,]50*\\s*");
         assert_eq!(Number::of_pattern("[a-z]*"), None);
         let long = "1".repeat(31);
         for text in ["", "-", "3,5", "1.", ".5", "+1", "1e3", "−1", long.as_str()] {

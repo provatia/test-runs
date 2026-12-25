@@ -1,74 +1,254 @@
-//! What the commands read of a format sheet.
+//! The format sheet of a testing programme, `format.json`: the members it
+//! may have, what each may hold, and what it says.
 
-use std::iter;
+use std::collections::{BTreeMap, BTreeSet};
+use std::num::{NonZeroU32, NonZeroUsize};
+use std::{iter, slice};
 
+use jiff::civil::Date;
 use provatia_qti::decimal;
 use serde::Deserialize;
-use serde_json::Value;
+use serde::de::{Deserializer, Error, Unexpected};
 
-use crate::Result;
+use crate::cited::{Cited, listed};
 
-/// What the writer reads of a format sheet; `programmes/README.md`
-/// describes each member.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// The format of one edition of a testing programme, as its owner publishes
+/// it. It is replaced when the owner changes the format; where two documents
+/// of the owner disagree, it follows the later and notes the other.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct FormatSheet {
+    /// The name its owner gives the testing programme.
     pub(crate) programme: String,
+    pub(crate) owners: Vec<Owner>,
+    /// The documents of the owners that the two sheets cite, each by a key
+    /// such as `K674`.
+    pub(crate) documents: BTreeMap<String, Document>,
+    #[expect(dead_code, reason = "people read it")]
+    edition: Cited<Edition>,
     /// The time limit of the whole test, where its parts share one.
-    pub(crate) time_limit: Option<Seconds>,
-    /// The total; none in a template that keeps nothing of what it combines.
-    pub(crate) total: Option<Total>,
+    pub(crate) time_limit: Option<Cited<Seconds>>,
+    /// The score of the whole test; none in a template that keeps nothing of
+    /// what it combines.
+    pub(crate) total: Option<Cited<Total>>,
+    /// How the owner ranks candidates, where it does.
+    pub(crate) rank: Option<Cited<Rank>>,
+    /// What the owner reports of a result, in the order a candidate reads it.
+    pub(crate) reported: Vec<Cited<Reported>>,
+    /// The outcomes of the test that the owner reports no score for.
     #[serde(default)]
-    pub(crate) scores: Vec<Score>,
-    pub(crate) stages: Option<Stages>,
+    pub(crate) unreported: Vec<Unreported>,
+    pub(crate) cohort_score: Option<CohortScore>,
     #[serde(default)]
-    pub(crate) levels: Vec<Levels>,
+    pub(crate) scores: Vec<Cited<Score>>,
+    pub(crate) stages: Option<Cited<Stages>>,
+    #[serde(default)]
+    pub(crate) levels: Vec<Cited<Levels>>,
+    #[serde(deserialize_with = "listed")]
     pub(crate) parts: Vec<Part>,
-    pub(crate) cohort_score: Option<CohortSheet>,
-    #[serde(default)]
-    pub(crate) reported: Vec<Reported>,
 }
 
-/// What the owner reports of a result: the scores a candidate reads of it,
-/// in the order the test declares them, none where the simulation leaves it
-/// out.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Reported {
-    #[serde(default)]
-    pub(crate) read: Vec<CandidateScore>,
+/// A number above 0.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(try_from = "f64")]
+pub(crate) struct Positive(f64);
+
+impl Positive {
+    pub(crate) fn get(self) -> f64 {
+        self.0
+    }
 }
 
-/// A score a candidate reads: its outcome, and its label.
-#[derive(Debug, Deserialize)]
+impl TryFrom<f64> for Positive {
+    type Error = String;
+
+    fn try_from(number: f64) -> Result<Self, String> {
+        if number > 0.0 {
+            Ok(Self(number))
+        } else {
+            Err(format!(
+                "invalid value: `{number}`, expected a number above 0"
+            ))
+        }
+    }
+}
+
+/// An owner of the testing programme, and the hosts on which it publishes.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Owner {
+    #[expect(dead_code, reason = "people read it")]
+    name: String,
+    pub(crate) hosts: Vec<String>,
+}
+
+/// A document of an owner.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Document {
+    #[expect(dead_code, reason = "people read it")]
+    title: String,
+    pub(crate) address: String,
+    /// The day it was read.
+    #[expect(dead_code, reason = "people read it")]
+    read: Date,
+}
+
+/// The edition the sheet states, such as the regulation from which it holds.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Edition {
+    #[expect(dead_code, reason = "people read it")]
+    edition: String,
+}
+
+/// The outcomes by which the owner ranks candidates, each later one breaking
+/// the ties of those before. The suite `simulations` ranks an examination by
+/// them.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Rank {
+    #[serde(deserialize_with = "listed")]
+    pub(crate) order: Vec<String>,
+}
+
+/// How the test's score, `SCORE`, comes from those of its sections: the sum
+/// of the points of each that counts, or, of the scores it names, the sum or
+/// the mean, then multiplied, divided, and rounded.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Total {
+    pub(crate) rule: TotalRule,
+    /// The sections and scores it combines, each on its scale where it has a
+    /// conversion: a list for each form of the test, of which a candidate
+    /// takes one by the parts they choose.
+    #[serde(default, deserialize_with = "forms")]
+    pub(crate) of: Option<Vec<Vec<String>>>,
+    pub(crate) multiply: Option<Positive>,
+    pub(crate) divide: Option<Positive>,
+    /// The step it is rounded to, the half up.
+    pub(crate) round_to: Option<Positive>,
+    pub(crate) maximum: f64,
+    pub(crate) threshold: Option<Cited<Threshold>>,
+}
+
+/// The scores of each form of the test, which a sheet writes as one list
+/// where the test has one form.
+fn forms<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Vec<Vec<String>>>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(
+        untagged,
+        expecting = "the scores it combines, or a list of them for each form of the test"
+    )]
+    enum Of {
+        One(Vec<String>),
+        Each(Vec<Vec<String>>),
+    }
+    let of = Option::deserialize(deserializer)?.map(|of| match of {
+        Of::One(form) => vec![form],
+        Of::Each(forms) => forms,
+    });
+    match &of {
+        Some(forms) if forms.iter().any(Vec::is_empty) => {
+            Err(D::Error::invalid_value(Unexpected::Seq, &"one or more"))
+        }
+        _ => Ok(of),
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum TotalRule {
+    Sum,
+    Mean,
+}
+
+/// The least score with which a candidate passes, on its scale where it has
+/// a conversion.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Threshold {
+    pub(crate) minimum: f64,
+}
+
+/// A score the owner reports, in words, with the outcomes that a candidate
+/// reads of it, or the reason why the simulation leaves it out: what the
+/// owner's documents leave open begins with `Open: `.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(
+    untagged,
+    rename_all_fields = "camelCase",
+    deny_unknown_fields,
+    expecting = "a `score` with what is `read` of it, one outcome or more, or with why it is `leftOut`, and the `outcomes` that the test computes for it all the same"
+)]
+pub(crate) enum Reported {
+    Read {
+        #[expect(dead_code, reason = "people read it")]
+        score: String,
+        #[serde(deserialize_with = "listed")]
+        read: Vec<CandidateScore>,
+    },
+    LeftOut {
+        score: String,
+        left_out: String,
+        #[serde(default)]
+        outcomes: Vec<String>,
+    },
+}
+
+impl Reported {
+    /// What a candidate reads of it.
+    pub(crate) fn read(&self) -> &[CandidateScore] {
+        match self {
+            Self::Read { read, .. } => read,
+            Self::LeftOut { .. } => &[],
+        }
+    }
+}
+
+/// An outcome of the test that a candidate reads, and the label they read it
+/// by, which the test declares as its interpretation.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct CandidateScore {
     pub(crate) outcome: String,
     pub(crate) label: String,
 }
 
-/// A score computed over an examination's candidates for each section that
-/// counts, and each score of several sections.
-#[derive(Debug, Deserialize)]
-pub(crate) struct CohortSheet {
-    pub(crate) scale: CohortScale,
-    pub(crate) method: CohortMethod,
+/// Outcomes of the test that the owner reports no score for, and why.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Unreported {
+    pub(crate) outcomes: Vec<String>,
+    #[expect(dead_code, reason = "people read it")]
+    reason: String,
 }
 
-/// The scale of a cohort score, where it states its mean and deviation.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct CohortScale {
-    pub(crate) mean: Option<f64>,
-    pub(crate) standard_deviation: Option<f64>,
+/// A score computed over an examination's candidates for each score of
+/// several sections, and each other section that counts. It is an outcome,
+/// the identifier of the score or section followed by `_COHORT`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CohortScore {
+    pub(crate) method: Cited<CohortMethod>,
+    pub(crate) placement: Cited<Placement>,
+    /// The ends that no score leaves, where the owner states them.
+    pub(crate) scale: Option<Cited<Scale>>,
 }
 
-/// How a cohort score is computed, with the mean and deviation it is placed
-/// at where its scale states none.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// How a cohort score is computed.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct CohortMethod {
     pub(crate) method: CohortRule,
-    pub(crate) mean: Option<f64>,
-    pub(crate) standard_deviation: Option<f64>,
+}
+
+/// The mean and the standard deviation that a cohort score is placed on.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Placement {
+    pub(crate) mean: f64,
+    pub(crate) standard_deviation: Positive,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -79,186 +259,179 @@ pub(crate) enum CohortRule {
     Irt2pl,
 }
 
-/// The level each of the scores `of` gives: each row the least score of a
-/// level and its name, the least falling from row to row, and the name
-/// `below` the least of all, where the owner gives one.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Levels {
-    pub(crate) of: Vec<String>,
-    pub(crate) table: Vec<(f64, String)>,
-    pub(crate) below: Option<String>,
-}
-
-/// The final score across stages: the scores of earlier stages, which the
-/// context of the attempt holds, and the test's total, each weighed by its
-/// percent as a share of its maximum, on the scale's maximum.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Stages {
-    pub(crate) identifier: String,
-    pub(crate) earlier: Vec<Stage>,
-    pub(crate) percent: f64,
-    pub(crate) scale: StagesScale,
-}
-
-/// The score of an earlier stage, a context variable of its identifier.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Stage {
-    pub(crate) identifier: String,
-    pub(crate) maximum: f64,
-    pub(crate) percent: f64,
-}
-
-/// The greatest value of the final score across stages.
-#[derive(Debug, Deserialize)]
-pub(crate) struct StagesScale {
-    pub(crate) maximum: f64,
-}
-
 /// A score of several sections together, as their sum.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Score {
     pub(crate) identifier: String,
     pub(crate) sections: Vec<String>,
     pub(crate) maximum: f64,
-    pub(crate) scale: Option<Scale>,
-    pub(crate) conversion: Option<Conversion>,
-    pub(crate) threshold: Option<Threshold>,
+    pub(crate) scale: Option<Cited<Scale>>,
+    pub(crate) conversion: Option<Cited<Conversion>>,
+    pub(crate) threshold: Option<Cited<Threshold>>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Total {
-    pub(crate) rule: TotalRule,
-    /// The sections and scores it combines, where not the points of every
-    /// section that counts.
-    pub(crate) of: Option<Vec<String>>,
-    pub(crate) multiply: Option<f64>,
-    pub(crate) divide: Option<f64>,
-    pub(crate) round_to: Option<f64>,
+/// A score of the test beside its total: of a section with a maximum, or of
+/// several sections.
+pub(crate) struct ComponentScore<'a> {
+    pub(crate) identifier: &'a str,
+    pub(crate) sections: &'a [String],
     pub(crate) maximum: f64,
-    /// The least total with which a candidate passes.
-    pub(crate) threshold: Option<Threshold>,
+    pub(crate) scale: Option<&'a Cited<Scale>>,
+    pub(crate) conversion: Option<&'a Cited<Conversion>>,
+    pub(crate) threshold: Option<&'a Cited<Threshold>>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum TotalRule {
-    Sum,
-    Mean,
+/// The final score across stages, the outcome `identifier`: the scores of
+/// earlier stages and the test's total, each as its percent of its share of
+/// its maximum, on the scale; NULL where an earlier score is given as NULL.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Stages {
+    pub(crate) identifier: String,
+    pub(crate) earlier: Vec<Stage>,
+    /// The percent of the test's total.
+    pub(crate) percent: Positive,
+    pub(crate) scale: Cited<StagesScale>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// The score of an earlier stage, a test outcome that is given from outside
+/// the test, by whoever finds its title.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Stage {
+    pub(crate) identifier: String,
+    pub(crate) title: String,
+    pub(crate) maximum: Positive,
+    pub(crate) percent: Positive,
+}
+
+/// The greatest value of the final score across stages.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StagesScale {
+    pub(crate) maximum: Positive,
+}
+
+/// The levels that scores give by one table. A level is an outcome, the
+/// identifier of its score followed by `_LEVEL`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Levels {
+    /// The scores, each by the identifier of its outcome.
+    pub(crate) of: Vec<String>,
+    /// The least score of each level, falling from row to row, and its name.
+    #[serde(deserialize_with = "listed")]
+    pub(crate) table: Vec<(f64, String)>,
+    /// The name below the least of all, where the owner gives one.
+    pub(crate) below: Option<String>,
+}
+
+/// A test part.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Part {
     pub(crate) identifier: String,
     pub(crate) title: String,
-    pub(crate) time_limit: Option<Seconds>,
-    /// The time before which the candidate cannot end the part.
-    pub(crate) minimum_time: Option<Seconds>,
-    /// Present where the part is presented only to a candidate who chose
-    /// it, as the context variable `CHOSEN_PARTS` names.
-    pub(crate) chosen: Option<Chosen>,
-    /// Present where one recording serves every question of the part.
-    pub(crate) recording: Option<SharedRecording>,
-    pub(crate) navigation: Option<Navigation>,
-    pub(crate) routing: Option<Routing>,
+    /// Its time limit, where it has one of its own.
+    pub(crate) time_limit: Option<Cited<Seconds>>,
+    /// The time before which the candidate cannot end it.
+    pub(crate) minimum_time: Option<Cited<Seconds>>,
+    /// Present where a candidate takes it only if they chose it, as the
+    /// context variable `CHOSEN_PARTS` names.
+    pub(crate) chosen: Option<Cited<Mark>>,
+    /// Present where one recording serves all its questions.
+    pub(crate) recording: Option<Cited<Mark>>,
+    /// How a candidate moves within it, where not freely.
+    pub(crate) navigation: Option<Cited<Navigation>>,
+    /// Present where its points choose the part that follows.
+    pub(crate) routing: Option<Cited<Routing>>,
+    #[serde(deserialize_with = "listed")]
     pub(crate) sections: Vec<Section>,
 }
 
 impl Part {
     /// Whether a candidate only goes forward in it.
     pub(crate) fn is_linear(&self) -> bool {
-        matches!(
-            self.navigation,
-            Some(Navigation {
-                mode: NavigationMode::Linear
-            })
-        )
+        let mode = self.navigation.as_ref().map(|navigation| &navigation.mode);
+        matches!(mode, Some(NavigationMode::Linear))
     }
 }
 
-/// How a candidate moves within a part, where not freely.
-#[derive(Debug, Deserialize)]
+/// What is so by being there.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Mark {}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Seconds {
+    pub(crate) seconds: NonZeroU32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Navigation {
     pub(crate) mode: NavigationMode,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum NavigationMode {
+    /// A question once left does not open again.
     Linear,
 }
 
 /// The parts that follow a router part: the `upper` for a candidate whose
-/// points in it reach `at_least`, and the `lower` for any other, who goes on
-/// past the `upper` where there is none.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// points in its sections, and in those of the routers that route to it in
+/// turn, reach `at_least`, and the `lower` for any other, who goes on past
+/// the `upper` where there is none. Routers of one part share their least.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Routing {
     pub(crate) at_least: f64,
     pub(crate) upper: String,
     pub(crate) lower: Option<String>,
 }
 
-/// The mark of a part whose questions share one recording; its members are
-/// citations.
-#[derive(Debug, Deserialize)]
-pub(crate) struct SharedRecording {}
-
-/// The mark of a section whose questions each candidate is given in
-/// another order; its members are citations.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Shuffled {}
-
-/// The mark of a part that a candidate chooses; its members are citations.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Chosen {}
-
-#[derive(Debug, Deserialize)]
-pub(crate) struct Seconds {
-    pub(crate) seconds: u32,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// A section of a test part.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Section {
     pub(crate) identifier: String,
     pub(crate) title: String,
-    pub(crate) questions: Count,
-    pub(crate) time_limit: Option<Seconds>,
-    /// Present where each candidate is given the questions in another
-    /// order.
-    pub(crate) shuffled: Option<Shuffled>,
-    /// The versions of each question, of which each candidate is given
-    /// one.
-    pub(crate) parallel_forms: Option<Count>,
-    pub(crate) question_kinds: Vec<QuestionKind>,
-    /// What its questions share, from the first question to the last; none
-    /// share anything where it is absent.
-    #[serde(default)]
-    pub(crate) sharing: Vec<Sharing>,
-    pub(crate) scoring: Scoring,
-    pub(crate) maximum: Option<Points>,
-    pub(crate) question_weights: Option<Weights>,
+    pub(crate) questions: Cited<Questions>,
+    /// Its time limit, where it has one within its part's.
+    pub(crate) time_limit: Option<Cited<Seconds>>,
     /// The time limit of each question.
-    pub(crate) question_time_limit: Option<Seconds>,
-    /// The time before which no question of the section is left.
-    pub(crate) question_minimum_time: Option<Seconds>,
-    pub(crate) scale: Option<Scale>,
-    pub(crate) conversion: Option<Conversion>,
-    pub(crate) threshold: Option<Threshold>,
-}
-
-/// What each question's points count for in its section's, in turn.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Weights {
-    pub(crate) weights: Vec<f64>,
+    pub(crate) question_time_limit: Option<Cited<Seconds>>,
+    /// The time before which none of its questions is left.
+    pub(crate) question_minimum_time: Option<Cited<Seconds>>,
+    /// Present where each candidate is given its questions in another order.
+    pub(crate) shuffled: Option<Cited<Mark>>,
+    /// The versions of each question, of which each candidate is given one.
+    pub(crate) parallel_forms: Option<Cited<Versions>>,
+    /// Its kinds of question: each as many as it counts, after those of the
+    /// kind before, or the kinds in turn where none has a count.
+    #[serde(deserialize_with = "listed")]
+    pub(crate) question_kinds: Vec<Cited<QuestionKind>>,
+    /// What its questions share, from the first to the last.
+    #[serde(default)]
+    pub(crate) sharing: Vec<Cited<Sharing>>,
+    pub(crate) scoring: Cited<Scoring>,
+    /// What the points of its questions count for.
+    pub(crate) question_weights: Option<Cited<Weights>>,
+    /// Its greatest score. A section without one has no score of its own.
+    pub(crate) maximum: Option<Cited<Points>>,
+    pub(crate) scale: Option<Cited<Scale>>,
+    pub(crate) conversion: Option<Cited<Conversion>>,
+    pub(crate) threshold: Option<Cited<Threshold>>,
 }
 
 impl Section {
     /// Whether its answers count towards the test's scores.
     pub(crate) fn counted(&self) -> bool {
-        self.scoring.counted != Some(false)
+        !matches!(*self.scoring, Scoring::Uncounted { .. })
     }
 
     /// Whether it holds pages of instructions, and so no question.
@@ -269,34 +442,70 @@ impl Section {
 
     /// How many numbers of the test its questions take.
     pub(crate) fn numbered_questions(&self) -> usize {
-        if self.question_kinds.iter().any(QuestionKind::is_question) {
+        if self.question_kinds.iter().any(|kind| kind.is_question()) {
             self.questions.count
         } else {
             0
         }
     }
+
+    /// What the points of the question at `place`, from 0, count for.
+    pub(crate) fn weight(&self, place: usize) -> Option<f64> {
+        let weights = &self.question_weights.as_ref()?.weights;
+        let weight = weights.iter().cycle().nth(place);
+        weight.map(|weight| weight.get())
+    }
 }
 
-#[derive(Debug, Deserialize)]
-pub(crate) struct Count {
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Questions {
+    /// One or more in a sheet, and none in the template of a page of
+    /// instructions.
+    #[serde(deserialize_with = "above_0")]
     pub(crate) count: usize,
+}
+
+fn above_0<'de, D: Deserializer<'de>>(deserializer: D) -> Result<usize, D::Error> {
+    NonZeroUsize::deserialize(deserializer).map(NonZeroUsize::get)
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Versions {
+    pub(crate) count: NonZeroUsize,
+}
+
+/// What the points of each question count for, in turn.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Weights {
+    #[serde(deserialize_with = "listed")]
+    weights: Vec<Positive>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Points {
+    pub(crate) points: f64,
 }
 
 /// Groups of questions that follow one another in a section, each of which
 /// shares one passage, recording, or schedule, or nothing.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Sharing {
     /// The number of questions of each group.
-    pub(crate) questions: Vec<usize>,
+    pub(crate) questions: Vec<NonZeroUsize>,
     /// What each group shares.
     pub(crate) shares: Option<Shared>,
     /// The length of a passage: in words, or in characters in Japanese and
     /// Korean.
-    pub(crate) length: Option<usize>,
+    pub(crate) length: Option<NonZeroUsize>,
     /// The paragraphs of a passage, which are then lettered.
-    pub(crate) paragraphs: Option<usize>,
+    pub(crate) paragraphs: Option<NonZeroUsize>,
     /// The texts a passage consists of, where more than one.
-    pub(crate) texts: Option<usize>,
+    pub(crate) texts: Option<NonZeroUsize>,
     /// The language of a passage, where not Indonesian.
     pub(crate) text: Option<Language>,
     /// Whether the kanji of a passage carry their reading.
@@ -316,52 +525,70 @@ pub(crate) enum Shared {
     Schedule,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// A kind of question of a section.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct QuestionKind {
+    /// The name its owner gives the task, where the section has several.
+    #[expect(dead_code, reason = "people read it")]
+    task: Option<String>,
     pub(crate) interaction: Interaction,
-    /// How many questions of the section are of this kind, following those
-    /// of the kind before; the kinds go in turn where none says.
-    pub(crate) count: Option<usize>,
-    /// How many questions one item holds, where more than one.
-    pub(crate) together: Option<usize>,
-    /// The seconds of silence with which its recording begins.
-    #[serde(default)]
-    pub(crate) silent_seconds: u32,
+    /// How many questions of the section are of the kind.
+    pub(crate) count: Option<NonZeroUsize>,
+    /// How many questions one item holds, where more than one: the gaps of a
+    /// text, the rows of a table, or the questions on one screen. The item
+    /// states it, so that the player numbers and counts its questions.
+    together: Option<NonZeroUsize>,
     /// How many right answers one question has, where more than one, each
-    /// worth the points of a correct answer.
-    pub(crate) answers: Option<usize>,
-    pub(crate) choices: Option<usize>,
-    /// What the options of a choice are, where not words.
+    /// worth the points of a correct answer: the right options of a
+    /// `multipleChoice`, the gaps of `dropDowns`, of a `wordBank`, or of
+    /// `typedWords`, the pairs of neighbours of an `order`, the `wrongWords`,
+    /// or the words of a `dictation`.
+    answers: Option<NonZeroUsize>,
+    /// The options of a `choice` or a `multipleChoice`, the columns of a
+    /// `match`, the list of a `matching` or of `headings`, the words to move
+    /// of a `buildSentence` or a `wordBank`, the words offered for each gap
+    /// of `dropDowns`, or the paragraphs of an `order`.
+    choices: Option<NonZeroUsize>,
+    /// What the options of a `choice` are, where not words of their own.
     pub(crate) options: Option<Options>,
-    /// What the sentence of a choice asks about.
+    /// What the sentence above the options of a `choice` asks about.
     pub(crate) sentence: Option<Sentence>,
-    /// What a written or spoken answer answers to.
-    pub(crate) material: Option<Material>,
-    /// The most words of an answer in a gap.
-    pub(crate) word_limit: Option<usize>,
+    /// Whether it shows a figure.
     #[serde(default)]
     pub(crate) figure: bool,
+    /// Whether it plays a recording of its own.
     #[serde(default)]
     pub(crate) recording: bool,
-    /// The plays of the recording, where more than one.
-    pub(crate) plays: Option<u32>,
-    /// Who starts the recording, where it does not start by itself.
+    /// The plays of its recording, where more than one.
+    pub(crate) plays: Option<NonZeroU32>,
+    /// Who starts its recording, where it does not start by itself.
     pub(crate) started_by: Option<Starter>,
-    /// The language of a sentence the question shows, where not Indonesian.
+    /// The seconds of silence with which its recording begins, in which the
+    /// candidate reads the question.
+    #[serde(default)]
+    pub(crate) silent_seconds: u32,
+    /// What a written or spoken answer answers to.
+    pub(crate) material: Option<Material>,
+    /// The language of a sentence it shows, where not Indonesian.
     pub(crate) text: Option<Language>,
     /// Whether the kanji of the sentence carry their reading.
     #[serde(default)]
     pub(crate) furigana: bool,
-    /// The language of the directions, where not Indonesian, which are
+    /// The language of its directions, where not Indonesian, which are then
     /// translated into Indonesian for a candidate who asks for it.
     pub(crate) directions: Option<DirectionsLanguage>,
+    /// The most words of an answer in a gap of a `completeText`.
+    pub(crate) word_limit: Option<NonZeroUsize>,
+    /// What the field of an `extendedText` or a `dictation` counts.
     pub(crate) counter: Option<Counter>,
-    /// Where the text of a written answer may go.
+    /// Where the text of an `extendedText` may go, where not everywhere.
     pub(crate) clipboard: Option<Clipboard>,
-    /// The seconds a spoken answer is prepared and recorded for.
-    pub(crate) preparation_seconds: Option<u32>,
-    pub(crate) response_seconds: Option<u32>,
+    /// The seconds in which a `spokenAnswer` is prepared.
+    #[serde(default)]
+    pub(crate) preparation_seconds: u32,
+    /// The seconds for which a `spokenAnswer` is recorded.
+    pub(crate) response_seconds: Option<NonZeroU32>,
 }
 
 impl QuestionKind {
@@ -370,6 +597,20 @@ impl QuestionKind {
     pub(crate) fn is_question(&self) -> bool {
         self.interaction != Interaction::Instructions
             && self.material != Some(Material::Introduction)
+    }
+
+    /// How many questions one item holds.
+    pub(crate) fn together(&self) -> usize {
+        self.together.map_or(1, NonZeroUsize::get)
+    }
+
+    /// How many right answers one question has, where it says so.
+    pub(crate) fn answers(&self) -> Option<usize> {
+        self.answers.map(NonZeroUsize::get)
+    }
+
+    pub(crate) fn choices(&self) -> Option<usize> {
+        self.choices.map(NonZeroUsize::get)
     }
 
     /// Whether the options are figures of the package.
@@ -388,23 +629,56 @@ impl QuestionKind {
     }
 }
 
-/// Who starts a recording that does not start by itself.
-#[derive(Debug, Clone, Copy, Deserialize)]
+/// How a question is answered: what the candidate does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) enum Starter {
-    Candidate,
-}
-
-/// The language of directions translated into Indonesian.
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub(crate) enum DirectionsLanguage {
-    #[serde(rename = "en")]
-    English,
+pub(crate) enum Interaction {
+    /// Chooses one of several options.
+    Choice,
+    /// Chooses each of several options that is right.
+    MultipleChoice,
+    /// Answers each of three statements `Benar` or `Salah`.
+    Match,
+    /// Gives each question, a row of a table, an entry of one list.
+    Matching,
+    /// Moves a heading of a list to each paragraph.
+    Headings,
+    /// Fills in one gap with a whole number.
+    TextEntry,
+    /// Fills in the gaps of notes with words or a number.
+    CompleteText,
+    /// Types the second halves that words of a paragraph lack.
+    CompleteWords,
+    /// Moves words into the gaps of a reply.
+    BuildSentence,
+    /// Chooses the wrong one of four underlined parts of a sentence.
+    WrongPart,
+    /// Marks the words of a transcript that are not those heard.
+    WrongWords,
+    /// Fills each gap of a text from a list of its own.
+    DropDowns,
+    /// Moves words of one list into the gaps of a text.
+    WordBank,
+    /// Types the words that the text of a recording lacks.
+    TypedWords,
+    /// Moves paragraphs into the order of their text.
+    Order,
+    /// Types a sentence as it is heard.
+    Dictation,
+    /// Writes a text, which a marker scores.
+    ExtendedText,
+    /// Speaks an answer, which a marker scores.
+    SpokenAnswer,
+    /// None: a page that a candidate reads before the part that follows.
+    Instructions,
 }
 
 /// The options of a choice.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "`figures`, `heard`, or the words of the options, such as `True` and `False`"
+)]
 pub(crate) enum Options {
     Form(OptionForm),
     /// These words, such as `True`, `False`, and `Not given`.
@@ -432,6 +706,13 @@ pub(crate) enum Sentence {
     Starred,
     /// Of two speakers, with a blank that an option fills.
     Dialogue,
+}
+
+/// Who starts a recording that does not start by itself.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Starter {
+    Candidate,
 }
 
 /// What a written or spoken answer answers to.
@@ -473,6 +754,13 @@ pub(crate) enum Language {
     Korean,
 }
 
+/// The language of directions translated into Indonesian.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub(crate) enum DirectionsLanguage {
+    #[serde(rename = "en")]
+    English,
+}
+
 /// What the field of a written text counts.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -480,167 +768,210 @@ pub(crate) enum Counter {
     Words,
 }
 
-/// Where the text of a written answer may go: `Interaction`, nowhere but its
-/// own box.
+/// Where the text of a written answer may go.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Clipboard {
+    /// Nowhere but its own box.
     Interaction,
 }
 
-/// How a question is answered; `programmes/README.md` describes what the
-/// writer writes of each.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum Interaction {
-    Choice,
-    MultipleChoice,
-    Match,
-    Matching,
-    Headings,
-    TextEntry,
-    CompleteText,
-    CompleteWords,
-    BuildSentence,
-    WrongPart,
-    WrongWords,
-    Correction,
-    DropDowns,
-    WordBank,
-    TypedWords,
-    Order,
-    Dictation,
-    ExtendedText,
-    SpokenAnswer,
-    /// None: a page that a candidate reads before the part that follows.
-    Instructions,
+/// What the answers to the questions of a section give.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(
+    untagged,
+    rename_all_fields = "camelCase",
+    deny_unknown_fields,
+    expecting = "the points of `correct`, `incorrect`, and `unanswered` questions; the `weights` of the options and the points of `unanswered` questions; the points a marker gives, `markedOutOf`; the `traits` a marker gives points for; or `counted` false"
+)]
+pub(crate) enum Scoring {
+    /// Points for a right and for a wrong answer.
+    Answers {
+        correct: f64,
+        incorrect: f64,
+        unanswered: f64,
+    },
+    /// The points of each option, the best first.
+    Weights { weights: Vec<f64>, unanswered: f64 },
+    /// What a marker gives, so many points at most.
+    Marked { marked_out_of: Positive },
+    /// What a marker gives for each trait of a response.
+    Traits {
+        #[serde(deserialize_with = "listed")]
+        traits: Vec<Trait>,
+    },
+    /// Nothing, as in practice and in a survey.
+    Uncounted {
+        #[serde(rename = "counted", deserialize_with = "no")]
+        _counted: (),
+    },
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Scoring {
-    /// The most a marker gives a question, which the package leaves to be
-    /// scored by a person.
-    pub(crate) marked_out_of: Option<f64>,
-    /// The traits on which the owner's machine scores a response, which the
-    /// package leaves to a marker.
-    #[serde(default)]
-    pub(crate) traits: Vec<Trait>,
-    pub(crate) correct: Option<f64>,
-    pub(crate) incorrect: Option<f64>,
-    pub(crate) weights: Option<Vec<f64>>,
-    #[serde(default)]
-    pub(crate) unanswered: f64,
-    pub(crate) counted: Option<bool>,
+/// Reads `false`.
+fn no<'de, D: Deserializer<'de>>(deserializer: D) -> Result<(), D::Error> {
+    if bool::deserialize(deserializer)? {
+        return Err(D::Error::invalid_value(Unexpected::Bool(true), &"false"));
+    }
+    Ok(())
 }
 
 impl Scoring {
+    /// The points of a right and of a wrong answer, 0 where the section
+    /// scores otherwise.
+    pub(crate) fn of_answers(&self) -> (f64, f64) {
+        match self {
+            Self::Answers {
+                correct, incorrect, ..
+            } => (*correct, *incorrect),
+            _ => (0.0, 0.0),
+        }
+    }
+
+    /// The points of a question left unanswered.
+    pub(crate) fn of_no_answer(&self) -> f64 {
+        match self {
+            Self::Answers { unanswered, .. } | Self::Weights { unanswered, .. } => *unanswered,
+            Self::Marked { .. } | Self::Traits { .. } | Self::Uncounted { .. } => 0.0,
+        }
+    }
+
     /// Whether a marker gives the points.
     pub(crate) fn is_marked(&self) -> bool {
-        self.marked_out_of.is_some() || !self.traits.is_empty()
+        matches!(self, Self::Marked { .. } | Self::Traits { .. })
+    }
+
+    /// The traits a marker gives points for.
+    pub(crate) fn traits(&self) -> &[Trait] {
+        match self {
+            Self::Traits { traits } => traits,
+            _ => &[],
+        }
     }
 
     /// Whether a response can lose the points of its traits by one of them.
     pub(crate) fn has_decisive_trait(&self) -> bool {
-        self.traits.iter().any(|of| of.decisive)
-    }
-
-    /// The most points of the traits of a response together.
-    fn most_of_traits(&self) -> f64 {
-        let each: Vec<f64> = self.traits.iter().map(|of| of.maximum).collect();
-        decimal::sum(&each)
+        self.traits().iter().any(|of| of.decisive)
     }
 
     /// The most points of a question of `kind`.
     pub(crate) fn most(&self, kind: &QuestionKind) -> f64 {
-        if !self.traits.is_empty() {
-            return self.most_of_traits();
-        }
-        let best = self.weights.iter().flatten().copied().fold(0.0, f64::max);
-        let each = self.marked_out_of.or(self.correct).unwrap_or(best);
         #[expect(
             clippy::cast_precision_loss,
             reason = "a question has far fewer than 2^52 right answers"
         )]
-        let answers = kind.answers.unwrap_or(1) as f64;
-        decimal::product(&[each, answers])
+        let answers = kind.answers().unwrap_or(1) as f64;
+        match self {
+            Self::Answers { correct, .. } => decimal::product(&[*correct, answers]),
+            Self::Weights { weights, .. } => weights.iter().copied().fold(0.0, f64::max),
+            Self::Marked { marked_out_of } => marked_out_of.get(),
+            Self::Traits { traits } => of_traits(traits),
+            Self::Uncounted { .. } => 0.0,
+        }
     }
 }
 
+/// The most points of a response that has `traits`.
+fn of_traits(traits: &[Trait]) -> f64 {
+    let each: Vec<f64> = traits.iter().map(|of| of.maximum.get()).collect();
+    decimal::sum(&each)
+}
+
 /// A trait of a response, which a marker scores from 0 to its maximum.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Trait {
     /// The outcome of its score.
     pub(crate) outcome: String,
-    pub(crate) maximum: f64,
+    pub(crate) maximum: Positive,
     /// Whether a response given 0 in it scores nothing in any other.
     #[serde(default)]
     pub(crate) decisive: bool,
 }
 
-#[derive(Debug, Deserialize)]
-pub(crate) struct Points {
-    pub(crate) points: f64,
-}
-
-#[derive(Debug, Deserialize)]
-pub(crate) struct Threshold {
-    pub(crate) minimum: f64,
-}
-
 /// The scale the owner reports a score on.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Scale {
     pub(crate) minimum: f64,
     pub(crate) maximum: f64,
 }
 
-/// The table that converts points into a score on the scale: each row the
-/// least points and the score they give.
-#[derive(Debug, Deserialize)]
+/// How points become a score on its scale, which is an outcome, the
+/// identifier of the score or section followed by `_SCALED`.
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct Conversion {
-    #[serde(default)]
-    pub(crate) table: Vec<(f64, f64)>,
-    /// The step of the scores of a straight line, where the sheet states one
-    /// in place of a table.
-    round_to: Option<f64>,
+pub(crate) enum Conversion {
+    /// Rows of the least points and the score they give, falling to 0 points.
+    Table(Vec<(f64, f64)>),
+    /// In the place of a table that the owner keeps to itself, the step
+    /// between the scores of a straight line over the scale.
+    RoundTo(Positive),
 }
 
 impl Conversion {
-    /// Writes the table of the straight line, where the sheet states one: no
-    /// points give the least score of `scale` and `most` points its greatest,
-    /// and each score begins at the points, in hundredths, that round to it,
-    /// the half up.
-    fn draw(&mut self, most: f64, scale: &Scale) {
-        let Some(step) = self.round_to else { return };
+    /// The rows of its table for a score of `most` points at most on
+    /// `scale`. A straight line gives the least of the scale for no points
+    /// and its greatest for `most`, and each score begins at the points, in
+    /// hundredths, that round to it, the half up.
+    pub(crate) fn rows(&self, most: f64, scale: &Scale) -> Vec<(f64, f64)> {
+        let step = match self {
+            Self::Table(table) => return table.clone(),
+            Self::RoundTo(step) => step.get(),
+        };
         let steps = ((scale.maximum - scale.minimum) / step).ceil();
         let least = |at: f64| ((at - 0.5) * most * 100.0 / steps).ceil() / 100.0;
-        self.table = iter::successors(Some(steps), |at| Some(at - 1.0))
+        iter::successors(Some(steps), |at| Some(at - 1.0))
             .take_while(|at| *at > 0.0)
             .map(|at| (least(at), scale.minimum + at * step))
             .chain([(0.0, scale.minimum)])
-            .collect();
+            .collect()
     }
 }
 
 impl FormatSheet {
-    /// The format sheet `sheet`, which its schema has accepted.
-    pub(crate) fn new(sheet: &Value) -> Result<Self> {
-        let mut sheet = Self::deserialize(sheet)?;
-        let sections = sheet.parts.iter_mut().flat_map(|part| &mut part.sections);
-        let sections = sections.map(|section| {
-            let most = section.maximum.as_ref().map(|maximum| maximum.points);
-            (&mut section.conversion, most, &section.scale)
+    /// Its sections, in order.
+    pub(crate) fn sections(&self) -> impl Iterator<Item = &Section> {
+        self.parts.iter().flat_map(|part| &part.sections)
+    }
+
+    /// Its scores beside its total: those of its sections, and then those of
+    /// several.
+    pub(crate) fn component_scores(&self) -> Vec<ComponentScore<'_>> {
+        let sections = self.sections().filter_map(|of| {
+            Some(ComponentScore {
+                identifier: &of.identifier,
+                sections: slice::from_ref(&of.identifier),
+                maximum: of.maximum.as_ref()?.points,
+                scale: of.scale.as_ref(),
+                conversion: of.conversion.as_ref(),
+                threshold: of.threshold.as_ref(),
+            })
         });
-        let scores = sheet.scores.iter_mut();
-        let scores = scores.map(|score| (&mut score.conversion, Some(score.maximum), &score.scale));
-        for converted in sections.chain(scores) {
-            if let (Some(conversion), Some(most), Some(scale)) = converted {
-                conversion.draw(most, scale);
-            }
-        }
-        Ok(sheet)
+        let several = self.scores.iter().map(|of| ComponentScore {
+            identifier: &of.identifier,
+            sections: &of.sections,
+            maximum: of.maximum,
+            scale: of.scale.as_ref(),
+            conversion: of.conversion.as_ref(),
+            threshold: of.threshold.as_ref(),
+        });
+        sections.chain(several).collect()
+    }
+
+    /// The test parts, of those a candidate chooses, that the sections and
+    /// scores `form` come from.
+    pub(crate) fn choices<'a>(&'a self, form: &'a [String]) -> BTreeSet<&'a str> {
+        let sections = form.iter().flat_map(|name| {
+            let score = self.scores.iter().find(|score| score.identifier == *name);
+            score.map_or(slice::from_ref(name), |score| &score.sections)
+        });
+        let sections: BTreeSet<&String> = sections.collect();
+        let chosen = self.parts.iter().filter(|part| part.chosen.is_some());
+        let of_form = chosen.filter(|part| {
+            let mut own = part.sections.iter();
+            own.any(|section| sections.contains(&section.identifier))
+        });
+        of_form.map(|part| part.identifier.as_str()).collect()
     }
 
     /// The parts that route to the part `part`.
@@ -649,7 +980,7 @@ impl FormatSheet {
             |routing: &Routing| routing.upper == part || routing.lower.as_deref() == Some(part);
         let parts = self.parts.iter();
         parts
-            .filter(|router| router.routing.as_ref().is_some_and(leads))
+            .filter(|router| router.routing.as_deref().is_some_and(leads))
             .collect()
     }
 
@@ -670,9 +1001,9 @@ impl FormatSheet {
     pub(crate) fn join_traits(&mut self) {
         let sections = self.parts.iter_mut().flat_map(|part| &mut part.sections);
         for Section { scoring, .. } in sections {
-            if !scoring.traits.is_empty() {
-                scoring.marked_out_of = Some(scoring.most_of_traits());
-                scoring.traits.clear();
+            if let Scoring::Traits { traits } = &**scoring {
+                let marked_out_of = Positive(of_traits(traits));
+                **scoring = Scoring::Marked { marked_out_of };
             }
         }
     }
@@ -680,36 +1011,20 @@ impl FormatSheet {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
-    use super::FormatSheet;
-    use crate::test_material::programme;
+    use super::*;
 
     #[test]
     fn a_straight_line_gives_each_number_of_points_the_score_nearest_to_its_share() {
         // programmes/coverage#Neighbouring numbers of right answers
-        let mut format = programme().format;
-        let scale = json!({ "minimum": 5, "maximum": 495, "demands": [] });
-        let line = json!({ "roundTo": 5, "demands": [] });
-        let section = &mut format["parts"][0]["sections"][0];
-        section["maximum"]["points"] = json!(100);
-        section["scale"] = scale.clone();
-        section["conversion"] = line.clone();
-        format["scores"] = json!([{
-            "identifier": "BOTH", "sections": ["listening1", "reading1"], "maximum": 100,
-            "scale": scale, "conversion": line,
-        }]);
-        let sheet = FormatSheet::new(&format).expect("the sheet is read");
-        for conversion in [
-            &sheet.parts[0].sections[0].conversion,
-            &sheet.scores[0].conversion,
-        ] {
-            let table = &conversion.as_ref().expect("a conversion").table;
-            for points in 0..=100_u32 {
-                let row = table.iter().find(|(least, _)| *least <= f64::from(points));
-                let nearest = 5 + 5 * ((98 * points + 50) / 100);
-                assert_eq!(row.expect("a row").1, f64::from(nearest), "{points} points");
-            }
+        let scale = Scale {
+            minimum: 5.0,
+            maximum: 495.0,
+        };
+        let table = Conversion::RoundTo(Positive(5.0)).rows(100.0, &scale);
+        for points in 0..=100_u32 {
+            let row = table.iter().find(|(least, _)| *least <= f64::from(points));
+            let nearest = 5 + 5 * ((98 * points + 50) / 100);
+            assert_eq!(row.expect("a row").1, f64::from(nearest), "{points} points");
         }
     }
 }

@@ -12,6 +12,7 @@ export type {
   AttemptState,
   AttemptStatus,
   Connection,
+  FileId,
   ItemKey,
   ItemView,
   PositionChange,
@@ -29,18 +30,17 @@ export type { Move, OpenOptions, SnapshotListener } from "./controller.js";
 export {
   asError,
   ControllerClosedError,
+  ItemNotOnScreenError,
   NoDeviceStoreError,
-  NoItemOnScreenError,
-  OtherItemOnScreenError,
   StoreUnansweredError,
   UnreadableSavesError,
   UnsentResponseError,
 } from "./errors.js";
-export { fileValue } from "./file-response.js";
+export { fileValue, givenFile } from "./file-response.js";
+export type { GivenFile } from "./file-response.js";
 export type { Highlighting } from "./highlight-holding.js";
 export {
   forgetHighlights,
-  HIGHLIGHTS_DATABASE_NAME,
   MAX_HIGHLIGHTS,
   MAX_NOTE_LENGTH,
 } from "./highlights.js";
@@ -59,10 +59,5 @@ export type {
   SaveState,
   Snapshot,
 } from "./snapshot.js";
-export {
-  DEFAULT_DATABASE_NAME,
-  forgetHeldResponses,
-  indexedDbStore,
-  memoryStore,
-} from "./save-store.js";
+export { forgetHeldResponses, memoryStore } from "./save-store.js";
 export type { HeldSave, HeldSaves, SaveStore } from "./save-store.js";

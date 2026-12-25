@@ -1,4 +1,3 @@
-import { BUTTON } from "@provatia/tokens/parts/button";
 import { CHECK } from "@provatia/tokens/parts/check";
 import { FRAME } from "@provatia/tokens/parts/frame";
 import { css, html, nothing, type PropertyValues } from "lit";
@@ -12,14 +11,13 @@ import {
   referencedElements,
   SELECTION_STATES,
 } from "./aria.js";
-import { ChoiceSelection, isSelectionFull } from "./choice-selection.js";
+import { ChoiceSelection } from "./choice-selection.js";
 import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
 import { LABEL_STYLES } from "./label-styles.js";
 import { slottedContent } from "./slotted.js";
-
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
 import { numberedClass } from "./vocabulary.js";
 
@@ -111,30 +109,27 @@ function choiceContent(
 }
 
 /**
- * The choice interaction: the candidate selects one of its choices, or, when
- * it is bound to a response of multiple cardinality, up to `max-choices` of
- * them. Once that many are selected, the others cannot be: each stays in
- * the order of focus, marked `aria-disabled`, and refuses its activation
- * with the message of the maximum, so that the candidate reaches it and
- * learns that it is unavailable. Each
- * control carries the ARIA attributes its choice declares, but the role
- * and states it reports. A checkbox is also described by its choice's
- * place in the set, after the descriptions its choice declares: WAI-ARIA
- * 1.2 gives a checkbox no `aria-posinset`, while a radio button's place
- * comes from its group.
+ * The choice interaction: the candidate selects one of its choices, or up to
+ * `max-choices`, as a {@link ChoiceSelection} selects them. Once that many are
+ * selected, each other stays in the order of focus, marked `aria-disabled`, so
+ * that the candidate reaches it and learns that it is unavailable. Each
+ * control carries the ARIA attributes its choice declares, but the role and
+ * states it reports. A checkbox is also described by its choice's place in the
+ * set, after the descriptions its choice declares: WAI-ARIA 1.2 gives a
+ * checkbox no `aria-posinset`, while a radio button's place comes from its
+ * group.
  *
  * The classes of the QTI 3 shared vocabulary lay the choices out in
  * columns, label them, and hide their controls: with
  * `qti-input-control-hidden` a control is transparent, still focused and
  * read by assistive technology, and its choice shows the focus.
  *
- * While answer masking is on, the content of each choice the candidate
- * has not selected is hidden: its control stays in the group of choices,
- * in a label of a target's least size,
- * at its place in the set, named by its place, marked `aria-disabled`, and
- * refusing its activation, and a button beside it, `[data-reveal]` naming
- * the choice, reveals the content and moves the focus to the control; a
- * revealed choice stays revealed.
+ * While answer masking is on, the content of each choice is hidden until the
+ * candidate reveals or selects it: its control stays in the group of choices,
+ * in a label of a target's least size, at its place in the set, named by its
+ * place, marked `aria-disabled`, and refusing its activation, and a button
+ * beside it, `[data-reveal]` naming the choice, reveals the content and moves
+ * the focus to the control.
  */
 class ProvatiaChoiceInteraction extends InteractionElement {
   static override properties = {
@@ -144,7 +139,6 @@ class ProvatiaChoiceInteraction extends InteractionElement {
 
   static override styles = [
     INTERACTION_STYLES,
-    BUTTON,
     CHECK,
     FRAME,
     LABEL_STYLES,
@@ -298,8 +292,8 @@ class ProvatiaChoiceInteraction extends InteractionElement {
   declare finalOnceChosen: boolean;
 
   #choices: readonly Choice[] = [];
-  /** The choices the candidate revealed while answer masking is on. */
-  #revealed = new Set<string>();
+  /** The choices the candidate has revealed, or selected. */
+  readonly #revealed = new Set<string>();
   #layout: ChoiceLayout = { columns: 1, byColumn: false };
   readonly #selection: ChoiceSelection = new ChoiceSelection(this);
 
@@ -308,30 +302,29 @@ class ProvatiaChoiceInteraction extends InteractionElement {
     this.finalOnceChosen = false;
   }
 
-  /**
-   * Renders the interaction's prompt and the content of its choices as
-   * children of the component, which its slots show.
-   */
+  protected override renderContent(): void {
+    const choices = [...this.interaction.children].filter(
+      (child) => child.localName === "qti-simple-choice",
+    );
+    this.#choices = choices.map((choice, index) => ({
+      identifier: choice.getAttribute("identifier") ?? "",
+      slot: `choice-${String(index)}`,
+      element: choice,
+    }));
+    this.#layout = layoutOf(this.interaction, choices.length);
+    this.replaceChildren(
+      ...this.promptContent(),
+      ...choices.map((choice, index) =>
+        choiceContent(choice, index, this.context),
+      ),
+    );
+    this.groupHost(this.#selection.isOneOf ? "radiogroup" : "group");
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      const choices = [...this.interaction.children].filter(
-        (child) => child.localName === "qti-simple-choice",
-      );
-      this.#choices = choices.map((choice, index) => ({
-        identifier: choice.getAttribute("identifier") ?? "",
-        slot: `choice-${String(index)}`,
-        element: choice,
-      }));
-      this.#layout = layoutOf(this.interaction, choices.length);
-      this.replaceChildren(
-        ...this.promptContent(),
-        ...choices.map((choice, index) =>
-          choiceContent(choice, index, this.context),
-        ),
-      );
-      this.groupHost(
-        this.#selection.rules.allowsMultiple ? "group" : "radiogroup",
-      );
+    super.willUpdate(changed);
+    for (const identifier of this.#selection.selected) {
+      this.#revealed.add(identifier);
     }
   }
 
@@ -360,7 +353,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
    * control once it shows.
    */
   #reveal(identifier: string): void {
-    this.#revealed = new Set([...this.#revealed, identifier]);
+    this.#revealed.add(identifier);
     this.requestUpdate();
     this.focusAfterUpdate(
       `input[data-choice-identifier="${CSS.escape(identifier)}"]`,
@@ -368,13 +361,12 @@ class ProvatiaChoiceInteraction extends InteractionElement {
   }
 
   protected override render() {
-    const rules = this.#selection.rules;
+    const { isFull, isOneOf } = this.#selection;
     const selected = new Set(this.#selection.selected);
     const masks = this.supports.names.has("answer-masking");
-    const isFull = isSelectionFull(this.#selection.selected, rules);
     // A checkbox reports whether it is read-only, and its place; a radio
     // button, which takes no such state, keeps what content declares.
-    const states = rules.allowsMultiple ? CHECKBOX_STATES : CHOICE_STATES;
+    const states = isOneOf ? CHOICE_STATES : CHECKBOX_STATES;
     const { columns, byColumn } = this.#layout;
     const frame = this.interaction.classList.contains(
       "qti-input-control-hidden",
@@ -383,14 +375,14 @@ class ProvatiaChoiceInteraction extends InteractionElement {
       : "choice";
     const choice = (choice: Choice, place: number) => {
       const checked = selected.has(choice.identifier);
-      if (masks && !checked && !this.#revealed.has(choice.identifier)) {
+      if (masks && !this.#revealed.has(choice.identifier)) {
         // A control of its own, which the content's ARIA attributes, its
         // name among them, never reach while the choice is hidden.
         return html`<div class="choice" part="choice">
           <label class="masked">
             <input
               class="provatia-check"
-              type=${rules.allowsMultiple ? "checkbox" : "radio"}
+              type=${isOneOf ? "radio" : "checkbox"}
               name="choice"
               data-choice-identifier=${choice.identifier}
               aria-disabled="true"
@@ -414,7 +406,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
       return html`<label class=${frame} part="choice">
         <input
           class="provatia-check"
-          type=${rules.allowsMultiple ? "checkbox" : "radio"}
+          type=${isOneOf ? "radio" : "checkbox"}
           name="choice"
           data-choice-identifier=${choice.identifier}
           .checked=${checked}
@@ -423,9 +415,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
               ? "true"
               : nothing
           }
-          aria-readonly=${
-            this.readOnly && rules.allowsMultiple ? "true" : nothing
-          }
+          aria-readonly=${this.readOnly && !isOneOf ? "true" : nothing}
           ${ref((input) => {
             if (input !== undefined) {
               exposeAria(choice.element, input, this, states);
@@ -440,7 +430,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
             } else if (isFull && !checked) {
               event.preventDefault();
               this.refuse("max_choices");
-            } else if (checked && !rules.allowsMultiple) {
+            } else if (checked && isOneOf) {
               // No change follows: the candidate makes the choice shown, as
               // the default its author gave, their own.
               this.#selection.activate(choice.identifier);
@@ -451,14 +441,14 @@ class ProvatiaChoiceInteraction extends InteractionElement {
         <span class="choice-label" aria-hidden="true"></span>
         <slot name=${choice.slot}></slot>
         ${
-          rules.allowsMultiple
-            ? html`<span data-place=${place} hidden
+          isOneOf
+            ? nothing
+            : html`<span data-place=${place} hidden
                 >${this.locale.strings.choice.place(
                   place,
                   this.#choices.length,
                 )}</span
               >`
-            : nothing
         }
       </label>`;
     };
@@ -481,6 +471,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
             : this.#choices.map((shown, index) => choice(shown, index + 1))
         }
       </div>
+      ${isOneOf && !this.finalOnceChosen ? this.clearTemplate() : nothing}
       ${this.messagesTemplate()}`;
   }
 }

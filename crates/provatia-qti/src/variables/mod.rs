@@ -14,5 +14,4 @@ pub use mapping::{
     AreaMapEntry, AreaMapping, InterpolationTable, InterpolationTableEntry, LookupTable, MapEntry,
     Mapping, MappingAttributes, MatchTable, MatchTableEntry,
 };
-pub(crate) use value::Whitespace;
-pub use value::{BaseValue, Pair, Point, Value};
+pub use value::{Pair, Point, Value};

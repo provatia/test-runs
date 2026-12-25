@@ -2,8 +2,9 @@
  * The words of the player and its components in one language: those of
  * English, whose names and shape every other language has.
  */
-import type { AppliedSupport } from "../accessibility/active-supports.js";
+import type { ToggledSupport } from "../accessibility/toggled-supports.js";
 import type { ENGLISH_BREAKS } from "./breaks-english.js";
+import type { ENGLISH_DISPLAY } from "./display-english.js";
 import type { ENGLISH_EDITING } from "./editing-english.js";
 import type { ENGLISH_STRINGS } from "./english.js";
 import type { ENGLISH_FINAL_ANSWER } from "./final-answer-english.js";
@@ -25,11 +26,16 @@ export interface QuestionNumbers {
 export type TimeUnit = "minute" | "second";
 
 /**
- * The name of each support a candidate turns on and off, as a noun: that of
- * its `<provatia-support-toggle>`, and of the note in which the item renderer
- * presents the content of a catalog card of the support.
+ * The name of each support that has a `<provatia-support-toggle>` or a catalog
+ * card, as a noun: that of the toggle, and of the note in which the item
+ * renderer presents the content of the card.
  */
-export type SupportStrings = Readonly<Record<AppliedSupport, string>>;
+export type SupportStrings = Readonly<
+  Record<ToggledSupport | "high-contrast", string>
+>;
+
+/** The words of "Display", in which a candidate chooses size and colours. */
+export type DisplayStrings = typeof ENGLISH_DISPLAY;
 
 /** The words of the components that `loadLaterComponents` loads. */
 export type LaterStrings = typeof ENGLISH_LATER;
@@ -59,6 +65,7 @@ export type FinalAnswerStrings = typeof ENGLISH_FINAL_ANSWER;
  */
 export type Strings = typeof ENGLISH_STRINGS & {
   readonly supports?: SupportStrings;
+  readonly display?: DisplayStrings;
   readonly later?: LaterStrings;
   readonly recording?: RecordingStrings;
   readonly partSchedule?: PartScheduleStrings;

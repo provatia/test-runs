@@ -12,7 +12,9 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use provatia_service_testing::{FreezingProxy, LoggedStatement, wait_for_locks};
+use provatia_service_testing::{
+    FreezingProxy, LoggedStatement, database_now, pass_time, wait_for_locks,
+};
 
 use time::OffsetDateTime;
 
@@ -25,22 +27,18 @@ use crate::support::{
     time_left, waiting_for,
 };
 
-/// The time limit, in seconds, of the test in which a test presents an item
-/// and saves a response before the time elapses: ample for both on a
-/// loaded machine.
-const SAVING_LIMIT_SECONDS: u64 = 10;
+/// The maximum time of a test that a test here lets elapse by
+/// [`CandidateAttempt::pass`].
+const LIMIT: Duration = Duration::from_mins(10);
 
 /// The planets package, its test allowing 3 seconds.
 fn short_test() -> Vec<(String, Vec<u8>)> {
     timed_planets(r#"<qti-time-limits max-time="3"/>"#, "")
 }
 
-/// The planets package, its test allowing [`SAVING_LIMIT_SECONDS`].
-fn saving_test() -> Vec<(String, Vec<u8>)> {
-    timed_planets(
-        &format!(r#"<qti-time-limits max-time="{SAVING_LIMIT_SECONDS}"/>"#),
-        "",
-    )
+/// The planets package, its test allowing [`LIMIT`].
+fn limited_test() -> Vec<(String, Vec<u8>)> {
+    timed_planets(r#"<qti-time-limits max-time="600"/>"#, "")
 }
 
 /// The state the database `database` stores for the attempt `attempt`,
@@ -63,10 +61,10 @@ async fn stored_once_completed(database: &PgPool, attempt: &str, limit: Duration
 }
 
 /// The attempt's state, as its candidate reads it, once the kernel has
-/// completed it. The attempt's test allows at most [`SAVING_LIMIT_SECONDS`].
+/// completed it.
 async fn completed(attempt: &CandidateAttempt) -> Value {
-    let limit = Duration::from_secs(SAVING_LIMIT_SECONDS) + POLL_DEADLINE;
-    let stored = stored_once_completed(&attempt.tenant.database(), &attempt.id, limit).await;
+    let database = attempt.tenant.database();
+    let stored = stored_once_completed(&database, &attempt.id, POLL_DEADLINE).await;
     assert_eq!(stored, "completed", "the kernel completes it");
     attempt.follow(None, 0).await
 }
@@ -77,10 +75,12 @@ async fn completed(attempt: &CandidateAttempt) -> Value {
 #[tokio::test]
 async fn an_attempt_whose_test_time_elapses_is_completed_without_the_candidate() {
     let scopes: Vec<&str> = SCOPES.into_iter().chain(["events:read"]).collect();
-    let attempt = CandidateAttempt::start_of(Tenant::new(&scopes).await, &saving_test()).await;
+    let tenant = Tenant::with_clock_off(&scopes, "0 s").await;
+    let attempt = CandidateAttempt::start_of(tenant, &limited_test()).await;
     assert_eq!(attempt.item().await.status, StatusCode::OK);
     let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await;
     assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    attempt.pass(LIMIT).await;
     let state = completed(&attempt).await;
     assert_eq!(state["remaining_times"], json!([]));
     let result = attempt
@@ -137,25 +137,23 @@ async fn an_attempt_whose_test_time_elapses_is_completed_without_the_candidate()
 /// kernel/candidate-session#Time while disconnected
 #[tokio::test]
 async fn the_time_left_falls_while_the_candidate_sends_nothing() {
-    let attempt = CandidateAttempt::start_of_package(&timed_planets(
+    let attempt = CandidateAttempt::start_with_own_clock(&timed_planets(
         r#"<qti-time-limits max-time="1200"/>"#,
         "",
     ))
     .await;
+    let database = attempt.tenant.database();
     // Taken before the view is asked for, so that the time the kernel
     // counts between the view and the state falls within it.
-    let viewed = Instant::now();
+    let viewed = database_now(&database).await;
     let view = attempt.item().await.json();
     let before = time_left(&view, "planets").expect("the view reports the test's time left");
-    let later = poll(
-        async || attempt.follow(None, 0).await,
-        |state| time_left(state, "planets").is_some_and(|left| left <= before - 1.0),
-    )
-    .await;
-    let passed = viewed.elapsed().as_secs_f64();
+    attempt.pass(Duration::from_mins(1)).await;
+    let later = attempt.follow(None, 0).await;
+    let passed = (database_now(&database).await - viewed).as_seconds_f64();
     let after = time_left(&later, "planets").expect("the state reports the test's time left");
     assert!(
-        before - after >= 1.0 && before - after <= passed,
+        (60.0..=passed).contains(&(before - after)),
         "{before} s left, then {after} s after {passed} s"
     );
 }
@@ -254,9 +252,9 @@ async fn an_idle_attempt_on_each_of_two_databases_is_completed_when_its_time_ela
 /// selecting that row again for each row of the queue.
 #[tokio::test]
 async fn idle_attempts_whose_deadlines_pass_together_are_each_completed() {
-    let tenant = Tenant::new(&SCOPES).await;
+    let tenant = Tenant::with_clock_off(&SCOPES, "0 s").await;
     let database = tenant.database();
-    let (_, delivery) = tenant.client.deliver(&short_test()).await;
+    let (_, delivery) = tenant.client.deliver(&limited_test()).await;
     let mut attempts = Vec::new();
     for candidate in [
         "candidate-a1",
@@ -271,30 +269,8 @@ async fn idle_attempts_whose_deadlines_pass_together_are_each_completed() {
                 .await
                 .expect("the queue's statistics are gathered");
         }
-        // The deadline is held, as by an instance that stopped while it held
-        // it, until every deadline has passed.
-        sqlx::query("UPDATE attempt_deadlines SET claimed_until = $1 + interval '1 hour'")
-            .bind(OffsetDateTime::now_utc())
-            .execute(&database)
-            .await
-            .expect("the deadlines are held");
     }
-    let passed = poll(
-        async || -> bool {
-            sqlx::query_scalar("SELECT bool_and(due_at <= $1) FROM attempt_deadlines")
-                .bind(OffsetDateTime::now_utc())
-                .fetch_one(&database)
-                .await
-                .expect("the deadlines are read")
-        },
-        |passed| *passed,
-    )
-    .await;
-    assert!(passed, "every deadline passes");
-    sqlx::query("UPDATE attempt_deadlines SET claimed_until = NULL")
-        .execute(&database)
-        .await
-        .expect("the deadlines are released");
+    pass_time(&database, LIMIT).await;
     for attempt in &attempts {
         let stored = stored_once_completed(&database, attempt, POLL_DEADLINE).await;
         assert_eq!(stored, "completed", "attempt {attempt}");
@@ -304,7 +280,7 @@ async fn idle_attempts_whose_deadlines_pass_together_are_each_completed() {
 /// kernel/deliveries#Open attempt at close
 #[tokio::test]
 async fn an_attempt_open_when_its_delivery_closes_is_completed_when_its_time_elapses() {
-    let attempt = CandidateAttempt::start_of_package(&short_test()).await;
+    let attempt = CandidateAttempt::start_with_own_clock(&limited_test()).await;
     assert_eq!(attempt.item().await.status, StatusCode::OK);
     let closed = attempt
         .tenant
@@ -312,6 +288,7 @@ async fn an_attempt_open_when_its_delivery_closes_is_completed_when_its_time_ela
         .close_delivery(&attempt.delivery, None)
         .await;
     assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
+    attempt.pass(LIMIT).await;
     completed(&attempt).await;
     let result = attempt
         .tenant
@@ -379,10 +356,11 @@ async fn the_deadline_worker_reads_each_attempt_as_its_tenant_only() {
     let statements = first
         .tenant
         .statements_once(|statements| {
-            statements
-                .iter()
-                .any(|statement| statement.message.contains("provatia_claim_deadline"))
-                && locks(statements) >= 2
+            statements.iter().any(|statement| {
+                statement
+                    .message
+                    .contains("provatia_claim_attempt_deadlines")
+            }) && locks(statements) >= 2
         })
         .await;
     assert_acting_for(&statements, &tenants);
@@ -403,16 +381,14 @@ async fn a_deadline_whose_processing_keeps_failing_is_held_back_for_a_doubling_w
     // The failures in a row, and the seconds until the row is claimed again
     // while a claim holds it.
     let held_back = async || -> (i32, Option<f64>) {
-        let (failures, claimed_until): (i32, Option<OffsetDateTime>) = sqlx::query_as(
-            "SELECT processing_failures, claimed_until
+        sqlx::query_as(
+            "SELECT processing_failures, extract(epoch FROM claimed_until - now())::float8
              FROM attempt_deadlines WHERE attempt_id = $1",
         )
         .bind(attempt_uuid(&attempt.id))
         .fetch_one(&database)
         .await
-        .expect("the deadline is read");
-        let left = claimed_until.map(|until| until - OffsetDateTime::now_utc());
-        (failures, left.map(time::Duration::as_seconds_f64))
+        .expect("the deadline is read")
     };
     // Due after 3 s, it fails then, and again 1 s and 2 s later.
     let third_failure = Duration::from_secs(3 + 1 + 2);
@@ -443,19 +419,19 @@ async fn stored_deadline(attempt: &CandidateAttempt) -> Option<OffsetDateTime> {
 /// kernel/candidate-session#Limit beside an attempt completed at its delivery's end
 #[tokio::test]
 async fn a_deadline_left_for_a_completed_attempt_holds_up_no_other() {
-    let completed = CandidateAttempt::start_of_package(&short_test()).await;
+    let completed = CandidateAttempt::start_with_own_clock(&limited_test()).await;
     assert_eq!(completed.end().await.status, StatusCode::OK);
     // Only that race leaves the deadline, and a test cannot time it.
     sqlx::query(
         "INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at)
-         SELECT tenant_id, attempt_id, $2 FROM attempts WHERE attempt_id = $1",
+         SELECT tenant_id, attempt_id, now() FROM attempts WHERE attempt_id = $1",
     )
     .bind(attempt_uuid(&completed.id))
-    .bind(OffsetDateTime::now_utc())
     .execute(&completed.tenant.database())
     .await
     .expect("the deadline is left");
     let idle = completed.start_for("candidate-5c1d").await;
+    idle.pass(LIMIT).await;
     let state = stored_once_completed(&idle.tenant.database(), &idle.id, POLL_DEADLINE).await;
     assert_eq!(state, "completed", "the other attempt's time elapses");
     assert_eq!(stored_deadline(&completed).await, None);
@@ -517,11 +493,11 @@ async fn a_change_that_waits_for_another_leaves_the_deadline_of_what_both_made()
 #[tokio::test]
 async fn a_waiting_request_learns_of_a_limit_that_no_worker_applies() {
     let attempt = CandidateAttempt::start_of_package(&short_test()).await;
-    let held = sqlx::query("UPDATE attempt_deadlines SET claimed_until = $1 + interval '1 hour'")
-        .bind(OffsetDateTime::now_utc())
-        .execute(&attempt.tenant.database())
-        .await
-        .expect("the deadline is claimed");
+    let held =
+        sqlx::query("UPDATE attempt_deadlines SET claimed_until = now() + interval '1 hour'")
+            .execute(&attempt.tenant.database())
+            .await
+            .expect("the deadline is claimed");
     assert_eq!(held.rows_affected(), 1);
     let seen = attempt.follow(None, 0).await["version"]
         .as_i64()

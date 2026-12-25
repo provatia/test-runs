@@ -37,7 +37,23 @@ Where the item's `time-dependent` attribute says that the time spent on the item
 - **THEN** a sentence above the question says that the time spent on it counts towards its score, which a screen reader reads once, before the question; it goes as the item closes, and an item whose attribute is false never shows it
 
 ### Requirement: Closed item
-Once the kernel states an item closed, as after the last attempt it allows or as its time ends, the player SHALL show the item with the answers the kernel holds, and SHALL take no other: its options, fields, and controls keep the focus and refuse input, and nothing more of it is sent.
+Once the kernel states an item closed, as after the last attempt it allows or as its time ends, the player SHALL show the item with the answers the kernel holds, and SHALL take no other: its options, fields, and controls keep the focus and refuse input, and nothing more of it is sent. A control that goes then, as the one that clears an answer and the one that asks for the microphone again, SHALL leave the focus to what holds the answer or says how it stands.
+
+#### Scenario: Focus on a control that goes
+- **WHEN** the time of a question ends while the focus is on "Clear my answer", beneath a choice interaction whose option `B` is chosen
+- **THEN** the focus is on `B`, from where Tab goes on
+
+#### Scenario: Order that the kernel holds
+- **WHEN** the time of a question ends while the focus is on "Down" of a choice of an order interaction, and the kernel has refused the last move as late
+- **THEN** the choices stand in the order that the kernel holds, and the control keeps the focus
+
+#### Scenario: Answer that came too late
+- **WHEN** the time of a question ends while the focus is on "Remove" of a pair that the kernel has refused as late
+- **THEN** the pair goes, and the focus is on the first choice of the question
+
+#### Scenario: Confirmation that goes
+- **WHEN** the time of a question whose answer is final once chosen ends while the focus is on the confirmation of an option
+- **THEN** the focus is on the question
 
 #### Scenario: Return to a closed question
 - **WHEN** a candidate returns to a question of a part with individual submission whose only attempt they submitted with the choice `A`, and activates the choice `B`
@@ -187,11 +203,15 @@ The player SHALL start a media interaction's media on its own, as `autostart` as
 - **THEN** the player does not start the media
 
 ### Requirement: Media autostart that waits
-Where the media of an interaction with `autostart` waits for the candidate, as "Media autostart" states, or the browser refuses to start media that no person started, the player SHALL offer the candidate a control that starts it, which the keyboard reaches and assistive technology names, until its play begins, and SHALL count the play it starts as the one `autostart` asked for, adding none.
+Where the media of an interaction with `autostart` waits for the candidate, as "Media autostart" states, or the browser refuses to start media that no person started, the player SHALL offer the candidate a control that starts it, which the keyboard reaches and assistive technology names, until its play begins, and again where that play stops before its end, and SHALL count the play it starts as the one `autostart` asked for, adding none.
 
 #### Scenario: Autostart that waits for the candidate
 - **WHEN** a media interaction with `autostart="true"` and `max-plays="1"` names `none` in `data-qti-media-player-controls`, in a browser that refuses to start media no person started
 - **THEN** the player offers a control that plays the media, and once the candidate presses it the media plays and its response counts 1 play, after which the control starts no other
+
+#### Scenario: Play that the device pauses
+- **WHEN** a call pauses the media of a media interaction with `autostart="true"` and `max-plays="1"` that names `none` in `data-qti-media-player-controls`, at 0:40
+- **THEN** the player offers the control again, by which the media goes on from 0:40, and its response counts 1 play
 
 #### Scenario: Autostart the browser refuses
 - **WHEN** the browser refuses to start the media of a media interaction with `autostart="true"` that offers the control that plays and pauses it
@@ -302,6 +322,13 @@ The player SHALL render the inline choice, text entry, extended text, and hottex
 - **WHEN** a candidate selects the hottext `W2`
 - **THEN** the response sent holds `W2`
 
+### Requirement: Options that text alone shows
+An option of an inline choice, which a browser shows as text alone, SHALL show an image by its alternative text and a formula as people type it on one line, a fraction as `1/2` and a power as `x^2`.
+
+#### Scenario: Options that are a picture and a formula
+- **WHEN** the options of an inline choice are a picture with the alternative text "a full cup" and the formula 12½ before "ml"
+- **THEN** the list offers "a full cup" and "12 1/2 ml"
+
 ### Requirement: Dashes in a text entry
 In the field of a text entry interaction whose `data-length-hint` is `dashes` and whose `expected-length` is from 1 to 20, the player SHALL show a dash for each of those characters that is not typed yet, a space or a punctuation mark included, and SHALL give their number as the field's description for assistive technology. White space that the response leaves out counts for no character. The field SHALL take a text of any length.
 
@@ -325,7 +352,7 @@ Where the dashes of a text entry have no room in its field, the player SHALL say
 - **THEN** "20 characters" stands beside the field, and no dash is shown
 
 ### Requirement: Graphical interactions
-The player SHALL render the hotspot, select point, graphic order, graphic associate, graphic gap match, and position object interactions over their images, each honouring its declared constraints and producing the response its response declaration defines. Where hotspots overlap, the one listed first SHALL hide the others.
+The player SHALL render the hotspot, select point, graphic order, graphic associate, graphic gap match, and position object interactions over their images, each honouring its declared constraints and producing the response its response declaration defines. Where hotspots overlap, the one listed first SHALL hide the others. A point marked where one is marked already SHALL change nothing.
 
 #### Scenario: Hotspot
 - **WHEN** a candidate selects the hotspot `H3`
@@ -338,6 +365,10 @@ The player SHALL render the hotspot, select point, graphic order, graphic associ
 #### Scenario: Select point
 - **WHEN** a candidate marks the point 120 pixels from the left and 80 pixels from the top of a 400 by 300 image shown at 800 by 600 CSS pixels
 - **THEN** the response sent holds the point `60 40` in the image's coordinate space
+
+#### Scenario: Point marked by a double click
+- **WHEN** a candidate double-clicks one place of the image of a select point interaction whose `max-choices` is 3
+- **THEN** the response sent holds that point once
 
 #### Scenario: Graphic order
 - **WHEN** a candidate orders the hotspots `H1`, `H2`, and `H3` of a graphic order interaction as `H2`, `H1`, `H3`
@@ -355,6 +386,86 @@ The player SHALL render the hotspot, select point, graphic order, graphic associ
 - **WHEN** a candidate places the object at 200 pixels from the left and 150 pixels from the top of a stage image shown at its natural size
 - **THEN** the response sent holds the point `200 150`
 
+#### Scenario: Objects of several interactions on one stage
+- **WHEN** two position object interactions share one stage, and the candidate has placed the object of each
+- **THEN** each interaction shows both objects where they stand
+
+### Requirement: Answer that the next replaces
+Where an interaction takes one choice, hotspot, hottext, or point at most, whatever the cardinality of its response (INT-130), the next that a candidate chooses SHALL take the place of the last, and its choices SHALL be radio buttons. So SHALL the next match of a choice of the first set whose `match-max` is 1, the next choice placed in a gap that takes one, and, where the interaction takes one pair in all, the next pair, once its second choice is pressed.
+
+#### Scenario: One choice replaced
+- **WHEN** a candidate selects `A` and then `B` in a choice interaction whose `max-choices` is 1 and whose response has multiple cardinality
+- **THEN** the response sent holds `B` alone
+
+#### Scenario: Match changed
+- **WHEN** a candidate matches the statement `S1`, whose `match-max` is 1, with `TRUE` and then with `FALSE`, in a match interaction that has as many matches as its `max-associations` allows
+- **THEN** the response sent holds `S1 FALSE` in place of `S1 TRUE`
+
+#### Scenario: Choice of a filled gap replaced
+- **WHEN** a candidate places the choice `G3` in the gap `GAP1`, which holds `G1`, in a gap match interaction that has as many gaps filled as its `max-associations` allows
+- **THEN** the response sent holds `G3 GAP1` in place of `G1 GAP1`
+
+#### Scenario: One pair replaced
+- **WHEN** a candidate pairs `A` with `B`, and then `C` with `D`, in an associate interaction whose `max-associations` is 1
+- **THEN** the response sent holds `A B` until they press `D`, and then `C D` alone
+
+### Requirement: Choice already used
+An interaction SHALL refuse a choice that takes part in as many matches, pairs, or gaps as it may, changing nothing, and SHALL say so, of a match or a pair with the name of what holds it. The candidate SHALL be able to free it: by pressing the match again, by the control beside the pair, or by pressing the gap, which gives back the choice placed last and tells a screen reader its name. Where choices of the first set compete for one of the second, the arrow keys SHALL move the focus alone.
+
+#### Scenario: Match with a choice taken elsewhere
+- **WHEN** a candidate matches `S2` with `C1`, whose `match-max` is 1 and which `S1` holds
+- **THEN** nothing changes, and the interaction says that `C1` is already matched with `S1`, which gives it back at a second press on that match
+
+#### Scenario: Arabic choice named by an English message
+- **WHEN** the interface is in English and a candidate pairs the choice "المريخ" again, which may be matched once and is matched with "فوبوس"
+- **THEN** the interaction says "The choice “المريخ” is already matched with “فوبوس”.", which reads from left to right however the question is laid out
+
+#### Scenario: Arrow keys over a choice already used
+- **WHEN** a candidate moves by the arrow keys from `C1`, which `S1` holds, to `C2` in the row of `S2`, and presses the space bar
+- **THEN** the interaction refuses nothing on the way, and the response sent holds `S2 C2` beside `S1 C1`
+
+#### Scenario: Last of several choices taken out
+- **WHEN** a candidate presses a hotspot of a graphic gap match interaction that holds `IMG1` and then `IMG2`
+- **THEN** the response sent holds `IMG1` there alone, and a screen reader hears that `IMG2` was taken out
+
+### Requirement: Answer taken back
+An interaction whose answer a candidate replaces but cannot undo, being a choice, hottext, hotspot, or match interaction answered by radio buttons, a slider, an order of every choice, a drawing, or an upload, SHALL offer a control beneath it, once it has an answer, that gives the response no value. Its place SHALL be kept while it does not show. It SHALL NOT be offered where a minimum asks for an answer, where an answer is final once chosen, or once the item takes none.
+
+#### Scenario: Answer cleared
+- **WHEN** a candidate chooses `B` of a choice interaction whose `max-choices` is 1, and then presses Enter twice on "Clear my answer"
+- **THEN** the response sent is NULL, the list of questions shows the question as not answered, a screen reader hears that the answer is cleared, and the focus is on `B`, which is not chosen
+
+#### Scenario: Place of the control that clears
+- **WHEN** a candidate answers a match interaction whose choices of the first set take one match each, and clears the answer
+- **THEN** what stands beneath the question stays where it was before the answer, with it, and after it
+
+#### Scenario: Answer that a minimum asks for
+- **WHEN** a choice interaction declares `min-choices="1"` and `max-choices="1"`
+- **THEN** it offers no control that clears the answer
+
+#### Scenario: Answer that is taken no more
+- **WHEN** the time of an item runs out after the candidate has chosen an option, and the attempt is reviewed later
+- **THEN** the control that clears the answer goes as the item closes, its place kept, and the review has neither
+
+### Requirement: Cleared answer restored
+Where giving an answer again takes more than one press, being a match interaction, an order, a drawing the canvas shows, or an upload whose file the page holds, the control that cleared it SHALL keep the focus and offer to restore it, until the next answer. Elsewhere the focus SHALL move to what held the answer. The second of two presses that belong together SHALL do nothing.
+
+#### Scenario: Statements cleared by a slip
+- **WHEN** a candidate has judged ten statements of a match interaction, and presses "Clear my answer" and then "Bring my answer back"
+- **THEN** the response sent holds the ten judgements again
+
+#### Scenario: Order cleared
+- **WHEN** a candidate moves a choice of an order interaction without `min-choices`, and clears the answer
+- **THEN** the response sent is NULL, and the choices stand in the order in which they were presented
+
+#### Scenario: Drawing cleared by a slip
+- **WHEN** a candidate clears a drawing of two lines, and presses the control again
+- **THEN** the canvas shows the two lines again, and so does the file of the response
+
+#### Scenario: File cleared
+- **WHEN** a candidate clears an upload, and restores it, on the page where they chose the file
+- **THEN** the kernel no longer holds the file once it is cleared, and holds it again once it is restored
+
 ### Requirement: Other interactions
 The player SHALL render the slider, media, drawing, upload, and end-attempt interactions, each honouring its declared constraints and producing the response its response declaration defines. A drawing SHALL be a file in the format of the canvas's image or, where the browser does not write that format, in PNG.
 
@@ -367,6 +478,10 @@ A slider SHALL name the two ends of its range, each step where `step-label` asks
 #### Scenario: Slider with more steps than its scale has room for
 - **WHEN** an item holds a slider from 0 to 1,000 whose step is 1 and whose `step-label` is true
 - **THEN** the player names 0 and 1,000 alone
+
+#### Scenario: Negative number in a right-to-left question
+- **WHEN** a question laid out right to left has a slider from -10 to 10, the interface is in English, and the candidate chooses -5
+- **THEN** the slider shows "-5", its sign left of the number, and names the lower end "-10"
 
 #### Scenario: Slider
 - **WHEN** a candidate moves a slider whose step is 2 to the value 6
@@ -393,11 +508,15 @@ A slider SHALL name the two ends of its range, each step where `step-label` asks
 - **THEN** the file is uploaded and the response sent refers to it
 
 ### Requirement: End attempt and the submission mode
-An end-attempt interaction SHALL submit the item only in a test part with individual submission, as the item view's `submission_mode` states; in a test part with simultaneous submission, whose responses are processed when it ends, activating it SHALL submit nothing.
+An end-attempt interaction SHALL submit the item only in a test part with individual submission, as the item view's `submission_mode` states; in a test part with simultaneous submission, whose responses are processed when it ends, activating it SHALL submit nothing. Two presses at once SHALL submit once.
 
 #### Scenario: End attempt
 - **WHEN** a candidate activates an end-attempt interaction in a test part with individual submission
 - **THEN** the response sent for its response variable is `true` and the item is submitted
+
+#### Scenario: End attempt pressed twice
+- **WHEN** a candidate double-clicks an end-attempt interaction that shows a hint, or presses Enter twice at once on it
+- **THEN** the item is submitted once
 
 #### Scenario: End attempt in a part that submits simultaneously
 - **WHEN** a candidate activates an end-attempt interaction in a test part with simultaneous submission
@@ -457,7 +576,41 @@ A drawing interaction SHALL take no line until the canvas shows its image and th
 
 #### Scenario: Text that is no number
 - **WHEN** a candidate types "3,7" into a text entry bound to a float
-- **THEN** the interaction says that this is not a number and is not saved, until the candidate changes it
+- **THEN** the interaction says that this is not a number and is not saved, and that a decimal takes a point, as in 3.7, until the candidate changes it
+
+#### Scenario: Whole number written with a mark of thousands
+- **WHEN** a candidate types "1.540" into a text entry bound to an integer
+- **THEN** the interaction says that this is not a whole number and is not saved, and to write its digits alone, as in 1500, until the candidate changes it
+
+### Requirement: Drawing that the kernel holds
+Where the response of a drawing interaction names a file without its bytes, as the kernel gives a drawing recorded before, the interaction SHALL ask its host for them, and SHALL say that the drawing is loading until the canvas shows it. A drawing recorded by another page of the attempt SHALL take the place of the lines drawn on this one, except where one of them is still to be recorded, which is the later answer.
+
+#### Scenario: Drawing on its way
+- **WHEN** a response names a drawing whose bytes take a moment to come
+- **THEN** the interaction says that the drawing is loading, and then shows it
+
+#### Scenario: Drawing of another page
+- **WHEN** a candidate has drawn a line, another page of the attempt records a drawing of its own, and the candidate then draws a second line
+- **THEN** the canvas shows the other page's drawing without the first line, and the response holds that drawing with the second line
+
+#### Scenario: Line under way as another page records
+- **WHEN** another page's drawing comes before a line drawn on this one is recorded
+- **THEN** the canvas keeps the line, and the response becomes the canvas of this page
+
+#### Scenario: Drawing under a policy of the page
+- **WHEN** the content security policy of the page allows images of its own origin alone
+- **THEN** the canvas shows the drawing
+
+### Requirement: Drawing that does not come
+Where the bytes of a recorded drawing do not come, or are no image, the drawing interaction SHALL say so, since a canvas without the drawing looks like an answer never given, to the candidate as to a marker. It SHALL offer a control that asks for them again, and SHALL ask again itself once the connection is back. The candidate SHALL be able to clear the canvas instead, and to draw anew.
+
+#### Scenario: Drawing asked for again
+- **WHEN** the bytes of a drawing do not come, and the candidate tries again once they can
+- **THEN** the interaction says that part of the question cannot be shown, and then shows the drawing, with the focus on the canvas
+
+#### Scenario: Drawing given up
+- **WHEN** the bytes of a drawing do not come, and the candidate clears the canvas and draws
+- **THEN** the response is what they drew
 
 ### Requirement: Feedback told again
 The player SHALL open the modal feedback of an item after each submission that the kernel answers with feedback, also where it is the same as before, with the focus on the title of the dialog, which is the feedback's own where it has one, and its start in sight. It SHALL describe the dialog by a feedback of one paragraph, in the item's language, and leave any other, such as one with a table or a formula, to be read part by part.
@@ -522,13 +675,6 @@ Once a candidate operates by the keyboard the image on which they place points o
 #### Scenario: Image reached by the keyboard
 - **WHEN** a candidate moves the focus by the keyboard to the image of a select point interaction, goes on to the next control, and then presses the image with the pointer
 - **THEN** what the arrow keys and Enter do stands below the image from the first of these to the last
-
-### Requirement: Cleared drawing brought back
-The control that clears a drawing SHALL bring back what it cleared, until the candidate draws anew.
-
-#### Scenario: Drawing cleared by a slip
-- **WHEN** a candidate clears a drawing of two lines, and presses the control again
-- **THEN** the response holds the two lines again
 
 ### Requirement: Media on a poor network
 A media interaction SHALL count a play once the media plays, and SHALL say beside its controls that media did not load, until it plays.
@@ -730,6 +876,25 @@ When the candidate leaves the item or ends the test, a time limit that holds it 
 - **WHEN** a client suspends the attempt as a recording interaction is still loading, and resumes it
 - **THEN** the interaction counts the whole preparation down, and records
 
+### Requirement: Recording that holds nothing
+Where the browser's recorder does not start, or hands nothing over when it ends by itself, at the end of the response time, or as the candidate leaves the item or ends the test, the recording interaction SHALL give no response, say that nothing was recorded, and offer a control that asks for the microphone again. A recording that a time limit, a break, or a suspension stops before it holds anything SHALL give none either, and start again with the preparation once the item takes answers again.
+
+#### Scenario: Nothing recorded
+- **WHEN** the browser's recorder does not start as the preparation ends
+- **THEN** the interaction gives no response and says that nothing was recorded, and it records once the candidate uses its control
+
+#### Scenario: Test ended as the recording starts
+- **WHEN** a candidate ends the test as the recording starts, before the recorder holds anything
+- **THEN** the interaction gives no response and records nothing more, and the player tells of no answer that was not saved
+
+#### Scenario: Attempt suspended as the recording starts
+- **WHEN** a client suspends the attempt as the recording starts, before the recorder holds anything, and later resumes it
+- **THEN** the interaction gives no response, and counts the whole preparation down again before it records
+
+#### Scenario: Break as the recording starts
+- **WHEN** another page of the candidate starts a break as the recording starts, before the recorder holds anything, and the candidate returns
+- **THEN** the interaction counts the whole preparation down again and records, and the player tells of no answer that was not saved
+
 ### Requirement: Break during a recording
 Where a recording interaction is recording, the control for a break SHALL first say that the recording ends and is kept as the answer, and SHALL start the break once the candidate confirms and the recording is saved. A break during the preparation SHALL have the candidate meet the preparation again from its start, as "Recording cut short" states of a suspension.
 
@@ -761,7 +926,7 @@ A recording still under way when the page is closed or reloaded is lost, and the
 - **THEN** the kernel records the 20 seconds recorded as the response, and the interaction says that the answer is recorded
 
 ### Requirement: One recording, told as it goes
-The recording interaction SHALL show each countdown, SHALL say as each starts and ends what happens, visibly and to assistive technology, SHALL need no pointer, and SHALL record once: while the response holds a recording, saved or still on its way to the kernel, it offers no other. Only a recording lost with the page is recorded again.
+The recording interaction SHALL show each countdown, SHALL say as each starts and ends what happens, visibly and to assistive technology, SHALL need no pointer, and SHALL record once: while the response holds a recording, saved or still on its way to the kernel, it offers no other. Only a recording lost with the page, or one that holds nothing, is recorded again.
 
 #### Scenario: Recording followed by a screen reader
 - **WHEN** a screen reader user reaches a recording interaction whose microphone is granted, and waits
@@ -801,11 +966,11 @@ On a host page whose permissions policy does not let the player delegate the mic
 - **THEN** the interaction says that this page cannot record, starts no countdown, and the browser does not ask for the microphone
 
 ### Requirement: Written answer kept in its box
-An extended text interaction whose `data-clipboard` is `interaction` SHALL take no text pasted or dropped from outside its box, the prompt and other items included, and SHALL let no text cut, copied, or dragged from its box reach anything outside it, the system's clipboard included; when a candidate pastes or drops text from outside, the player SHALL say, as a status message, that only text of this answer can be pasted.
+An extended text interaction whose `data-clipboard` is `interaction` SHALL take no text pasted or dropped from outside its box, the prompt and other items included, and SHALL let no text cut, copied, or dragged from its box reach anything outside it, the system's clipboard included; when a candidate pastes or drops text from outside, the player SHALL show, as a status message, that only text of this answer can be pasted.
 
 #### Scenario: Paste from outside refused
 - **WHEN** a candidate copies "Dear Sir" in another application and presses Control and V in such a box that holds "Hello"
-- **THEN** the box still holds "Hello", and a screen reader announces that only text of this answer can be pasted
+- **THEN** the box still holds "Hello", and a message beneath it, which a screen reader announces, says that only text of this answer can be pasted
 
 #### Scenario: Copy kept inside the box
 - **WHEN** a candidate selects "the meeting" in such a box, presses Control and C, and pastes into the box of another item and into another application
@@ -816,22 +981,30 @@ An extended text interaction whose `data-clipboard` is `interaction` SHALL take 
 - **THEN** the box holds "Dear Sir"
 
 ### Requirement: Editing controls of a written answer
-An extended text interaction whose `data-clipboard` is `interaction` SHALL offer above its box the controls Cut, Copy, Paste, Undo, and Redo, each operable by keyboard alone and by screen reader, and the keys Control or Command with X, C, V, Z, and Y, and with Shift and Z, SHALL do in the box what those controls do.
+An extended text interaction whose `data-clipboard` is `interaction` SHALL offer above its box the controls Cut, Copy, Paste, Undo, and Redo, each operable by keyboard alone and by screen reader, and the keys Control or Command with X, C, V, Z, and Y, and with Shift and Z, and the menu of the browser SHALL do in the box what those controls do.
 
 #### Scenario: Cut and paste by the keyboard
 - **WHEN** a candidate whose box holds "first second " selects "first ", moves by Tab to Cut and presses Enter, moves the caret to the end of the text, and presses Control and V
 - **THEN** the box holds "second first "
+
+#### Scenario: Copy and paste by the menu of the browser
+- **WHEN** a candidate selects "the meeting" in the box, and copies it and pastes it at the end of the box by the menu of the browser
+- **THEN** the box ends with "the meeting", and the system's clipboard holds what it held before
 
 #### Scenario: Controls on a narrow screen
 - **WHEN** such an interaction is rendered 320 CSS pixels wide
 - **THEN** the five controls are in sight above the box without scrolling sideways, each with a target of at least 44 by 44 CSS pixels
 
 ### Requirement: What the editing controls of a written answer do
-Of an extended text interaction whose `data-clipboard` is `interaction`, Paste SHALL insert the text last cut or copied in that box, and Undo SHALL take back the last cut, paste, deletion, or run of typing that a pause of 1 second ends ("What is typed is given once for a pause"). A control with nothing to do, Paste before a cut or a copy, Undo before a change, or Redo before an undo, SHALL say so to assistive technology and do nothing.
+Of an extended text interaction whose `data-clipboard` is `interaction`, Paste SHALL insert the text last cut or copied in that box, and Undo SHALL take back the last cut, paste, deletion, or run of typing that a pause of 1 second ends, and up to 100 of them in turn. A control with nothing to do, Paste before a cut or a copy, Undo before a change, or Redo before an undo, SHALL say so to assistive technology and leave the box as it is.
 
 #### Scenario: Paste undone and done again
 - **WHEN** a candidate pastes "the meeting" with the control Paste into a box that held "We moved ", activates Undo, and then Redo
 - **THEN** the box holds "We moved ", and then "We moved the meeting"
+
+#### Scenario: More changes than Undo keeps
+- **WHEN** a candidate cuts the letter "a", pastes it 102 times, and activates Undo until it has nothing to do
+- **THEN** the box holds "aa", as after the second paste
 
 #### Scenario: Paste with nothing cut or copied
 - **WHEN** a screen reader user moves to Paste before cutting or copying any text of the box, and activates it

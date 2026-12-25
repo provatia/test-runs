@@ -1,8 +1,7 @@
-//! An item of a result as a role other than the candidate sees it, such as
-//! a scorer reading an essay: the item version the candidate was delivered,
-//! in the QTI view of that role, with the candidate's responses, the values
-//! the attempt's template processing drew, and the outcomes of the version
-//! that scored it.
+//! An item of a result as a role sees it, such as a scorer reading an essay,
+//! or as the candidate saw it: the item version the candidate was delivered,
+//! as the attempt presented it, in the QTI view of that role, with the
+//! candidate's responses and the outcomes of the version that scored it.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -13,7 +12,7 @@ use axum::extract::{Path, Query, State};
 use provatia_api::QtiValue;
 use provatia_api::member;
 use provatia_qti::{Identifier, View};
-use provatia_qti_runtime::ItemKey;
+use provatia_qti_runtime::{Feedback, ItemKey};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -31,12 +30,13 @@ use crate::id::AttemptId;
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
-/// A QTI view other than the candidate's, which selects the rubric blocks
-/// an item shows.
+/// A QTI view, which selects the rubric blocks an item shows.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
 enum RoleView {
     #[serde(rename = "author")]
     Author,
+    #[serde(rename = "candidate")]
+    Candidate,
     #[serde(rename = "proctor")]
     Proctor,
     #[serde(rename = "scorer")]
@@ -51,6 +51,7 @@ impl RoleView {
     fn view(self) -> View {
         match self {
             RoleView::Author => View::Author,
+            RoleView::Candidate => View::Candidate,
             RoleView::Proctor => View::Proctor,
             RoleView::Scorer => View::Scorer,
             RoleView::TestConstructor => View::TestConstructor,
@@ -69,10 +70,10 @@ pub(crate) struct ResultItemView {
     /// The view the item is in.
     view: RoleView,
     /// The item version the candidate was delivered, as QTI XML, as the
-    /// view shows it: the rubric blocks of the view, and its declarations,
-    /// processing, and feedback, with path-absolute asset URLs. Template
-    /// processing is not applied; `template_values` holds what it drew for
-    /// the attempt.
+    /// attempt presented it, its choices in their order and the values drawn
+    /// for it in their places, with path-absolute asset URLs. It holds the
+    /// rubric blocks of the view and, but in the view `candidate`, its
+    /// declarations, processing, and feedback.
     markup: String,
     /// The shared stimuli the item presents, as in the item view.
     stimuli: Vec<PresentedStimulus>,
@@ -80,10 +81,6 @@ pub(crate) struct ResultItemView {
     /// binding of QTI values.
     #[schema(value_type = BTreeMap<String, QtiValue>)]
     responses: BTreeMap<Identifier, Value>,
-    /// The values the item's template processing drew for the attempt, by
-    /// template variable, each in the JSON binding of QTI values.
-    #[schema(value_type = BTreeMap<String, QtiValue>)]
-    template_values: BTreeMap<Identifier, Value>,
     /// The item's outcome variables, by identifier, each in the JSON binding
     /// of QTI values, as of the result's current revision: those of the
     /// version that scored it, which a rescoring may have put in the place of
@@ -110,8 +107,8 @@ pub(crate) struct ResultItemPath {
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub(crate) struct ViewQuery {
-    /// The QTI view: `author`, `proctor`, `scorer`, `testConstructor`, or
-    /// `tutor`.
+    /// The QTI view: `author`, `candidate`, `proctor`, `scorer`,
+    /// `testConstructor`, or `tutor`.
     #[param(value_type = RoleView)]
     view: Option<String>,
 }
@@ -122,10 +119,10 @@ pub(crate) struct ViewQuery {
     operation_id = "get_result_item",
     tag = "results",
     summary = "Retrieve an item of a result in a role's view",
-    description = "An item the completed attempt presented, as the version the candidate was delivered, in the QTI \
-                   view the query names, which is not the candidate's: the rubric blocks of that view, and the item's \
-                   declarations, processing, and feedback; with the candidate's responses, the values template \
-                   processing drew for the attempt, the item's outcomes, and those awaiting an external score.",
+    description = "An item the completed attempt presented, in the version the candidate was delivered and as the \
+                   attempt presented it, in the QTI view the query names: with the rubric blocks of that view and, but \
+                   in the view `candidate`, the item's declarations, processing, and feedback; and the candidate's \
+                   responses, the item's outcomes, and those awaiting an external score.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("item_key" = String, Path, description = "The item's key, as the result names it"),
@@ -135,7 +132,7 @@ pub(crate) struct ViewQuery {
         (status = 200, description = "The item in the view", body = ResultItemView),
         (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such attempt, an identifier of another type, an attempt not completed, or no such item in its result: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The view is missing, or is not one of a role other than the candidate: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The view is missing, or is not a QTI view: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["results:read"])),
@@ -189,7 +186,10 @@ pub(crate) async fn get_item(
     .await?;
     transaction.commit().await?;
     let location = &delivered.location;
-    let mut shown = delivered.content.item().view(view.view());
+    let mut shown = match view {
+        RoleView::Candidate => session.presented(&delivered.content, Feedback::Withheld),
+        role => session.presented_to(&delivered.content, role.view()),
+    };
     let assets = asset_urls::root_url(grant.signed(), location.root);
     shown.rewrite_asset_references(presentation::asset_url(&assets, &location.path));
     Ok(Json(ResultItemView {
@@ -198,9 +198,8 @@ pub(crate) async fn get_item(
         markup: shown.to_xml(),
         stimuli,
         responses: recorded::responses(content.item(), &session),
-        template_values: recorded::template_values(content.item(), &session),
         outcomes: recorded::outcomes(content.item(), &session),
         awaiting_scores: recorded::awaiting_scores(content, &session),
-        asset_urls_valid_seconds: grant.seconds_valid(&asset_urls, attempt.record.now),
+        asset_urls_valid_seconds: grant.valid_seconds,
     }))
 }

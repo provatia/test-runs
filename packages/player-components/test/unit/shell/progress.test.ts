@@ -1,6 +1,8 @@
-import { expect, test } from "vitest";
+import { layoutFindings } from "@provatia/browser-testing/layout";
+import { expect, onTestFinished, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { ITEMS, movesWith } from "../../../samples/attempts.ts";
 import {
   CheckAnswersEvent,
   FlagItemEvent,
@@ -12,7 +14,6 @@ import { ENGLISH } from "../../../src/locales/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import type { Locale } from "../../../src/locales/locale.ts";
 import { placeInPage } from "../../placed-item.ts";
-import { ITEMS } from "../../shell.ts";
 import { resizeViewport } from "../../viewport.ts";
 
 /** A progress at `position` of `items`, the first answered, the last flagged. */
@@ -502,20 +503,7 @@ async function placedNarrow(locale: Locale, hasNext: boolean) {
   const navigation = document.createElement("provatia-navigation");
   navigation.setAttribute("style", "width: 280px");
   navigation.locale = locale;
-  navigation.moves = {
-    next: hasNext,
-    previous: true,
-    items: [...items],
-    answered: [],
-    chosen_labels: {},
-    without_interaction: [],
-    closed_unanswered: [],
-    end_test_part: false,
-    end_test: true,
-    next_submits: false,
-    next_needs_response: false,
-    next_ends_test: false,
-  };
+  navigation.moves = movesWith({ next: hasNext, previous: true });
   navigation.append(progress);
   placeInPage(navigation);
   await navigation.updateComplete;
@@ -531,7 +519,7 @@ async function placedNarrow(locale: Locale, hasNext: boolean) {
     }
     return control.getBoundingClientRect();
   });
-  return { navigation, progress, controls };
+  return { progress, controls };
 }
 
 /** player/shell#Count on a narrow screen */
@@ -541,28 +529,22 @@ test.each([
   ["Indonesian", INDONESIAN, true],
   ["Indonesian, at the last question", INDONESIAN, false],
 ] as const)(
-  "on a screen 320 pixels wide, the moves keep one line, and the count stands whole beside the place, over no control: %s",
+  "%s: on a screen 320 pixels wide, the moves keep one line, and the numbers and the count stand whole and over no control, also with text at 200%%",
   async (_, locale, hasNext) => {
-    const { navigation, progress, controls } = await placedNarrow(
-      locale,
-      hasNext,
-    );
+    const { progress, controls } = await placedNarrow(locale, hasNext);
     const middles = controls.map(({ top, height }) => top + height / 2);
     expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
-    const place = partOf(progress, "place");
-    // What the control holds stands within it, and each control ends before
-    // the next.
-    expect(place.scrollWidth).toBeLessThanOrEqual(place.clientWidth);
-    const { left, right } = navigation.getBoundingClientRect();
-    const edges = [
-      left,
-      ...controls.flatMap((control) => [control.left, control.right]),
-      right,
-    ];
-    expect(edges).toEqual(edges.toSorted((one, other) => one - other));
     expect(textOf(partOf(progress, "tally"))).toBe(
       locale.strings.progress.tally(57, 63),
     );
+    await open(progress);
+    expect(layoutFindings()).toEqual([]);
+    const { style } = document.documentElement;
+    onTestFinished(() => {
+      style.fontSize = "";
+    });
+    style.fontSize = "200%";
+    expect(layoutFindings()).toEqual([]);
   },
 );
 

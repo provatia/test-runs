@@ -25,14 +25,6 @@ export type Refusal = Answer<unknown> & {
 };
 
 /**
- * The refusal of a file the browser no longer reads: it reads none that was
- * changed or removed on the disk since it was chosen.
- */
-export function fileChanged(): Refusal {
-  return { ok: false, status: 0, problem: undefined, isFileChanged: true };
-}
-
-/**
  * What each field of a form must be, in the words of the locale, by the
  * JSON pointer under which the API names the field, or by the code of a
  * problem that concerns one field; and, by the code of any other problem,
@@ -110,15 +102,18 @@ function summary(refusal: Refusal, strings: Strings): string {
     return strings.fileChanged;
   }
   if (refusal.problem === undefined) {
-    // The proxy in front of the platform answers without a problem.
+    // The proxy in front of the platform answers without a problem, and so is
+    // a path refused that is not sent.
     const { status } = refusal;
     return status === 0
       ? strings.unavailable
-      : status === 429
-        ? strings.tooManyRequests
-        : status >= 500
-          ? strings.problems.temporarily_unavailable
-          : strings.refused;
+      : status === 404
+        ? strings.problems.not_found
+        : status === 429
+          ? strings.tooManyRequests
+          : status >= 500
+            ? strings.problems.temporarily_unavailable
+            : strings.refused;
   }
   const { problems } = strings;
   const { code } = refusal.problem;

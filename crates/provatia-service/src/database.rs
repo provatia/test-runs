@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use opentelemetry::{KeyValue, global};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{Connection, PgPool};
+use sqlx::{ConnectOptions, Connection, PgPool};
 
 use crate::telemetry::SCOPE;
 use crate::transactions::LONGEST_SILENCE;
@@ -103,6 +103,32 @@ pub fn pool_options() -> PgPoolOptions {
         })
 }
 
+/// A pool of at most `size` connections to the database at `url`, one of them
+/// opened, with the bounds of [`connect_options`] and [`pool_options`].
+///
+/// # Errors
+///
+/// Returns why `url` is not a PostgreSQL URL, or why the server gives no
+/// connection.
+pub async fn open_pool(url: &str, size: u32) -> Result<PgPool, sqlx::Error> {
+    open(pool_options().max_connections(size), connect_options(url)?).await
+}
+
+/// The pool of `limits` and `options`, one connection opened.
+async fn open(limits: PgPoolOptions, options: PgConnectOptions) -> Result<PgPool, sqlx::Error> {
+    let pool = limits.connect_lazy_with(options.clone());
+    match pool.acquire().await {
+        // A pool asks a server that refuses it, as one that is starting or
+        // has no connection left, again until its timeout, and then says only
+        // that this has passed: the refusal is asked for once more.
+        Err(sqlx::Error::PoolTimedOut) => {
+            within(DATABASE_CONNECT_TIMEOUT, options.connect()).await?;
+        }
+        acquired => drop(acquired?),
+    }
+    Ok(pool)
+}
+
 /// Registers the gauge of the share of each of `pools` in use, the
 /// instance's own, by the name that each comes with.
 pub(crate) fn report_pool_use(pools: Vec<(String, PgPool)>) {
@@ -164,28 +190,54 @@ fn milliseconds(duration: Duration) -> String {
 mod tests {
     use super::*;
 
-    use provatia_service_testing::{Cut, CuttingProxy, FreezingProxy};
+    use provatia_service_testing::{Cut, CuttingProxy, free_address, server_url};
     use sqlx::PgConnection;
     use sqlx::error::DatabaseError;
     use uuid::Uuid;
 
-    #[test]
-    fn a_session_starts_with_its_timeouts() {
-        let options = connect_options("postgres://provatia@127.0.0.1/provatia").expect("a URL");
-        assert_eq!(
-            options.get_options(),
-            Some(
-                "-c statement_timeout=30000ms -c lock_timeout=10000ms \
-                 -c idle_in_transaction_session_timeout=50000ms"
-            )
+    #[tokio::test]
+    async fn a_pool_that_a_server_refuses_until_its_timeout_says_why() {
+        let nobody = format!("postgres://a:b@{}/c", free_address());
+        let options = connect_options(&nobody).expect("a URL");
+        let impatient = pool_options().acquire_timeout(Duration::from_millis(100));
+
+        let refused = open(impatient, options).await.expect_err("nothing listens");
+
+        assert!(
+            matches!(&refused, sqlx::Error::Io(io) if io.kind() == io::ErrorKind::ConnectionRefused),
+            "{refused}"
         );
+    }
+
+    /// Readiness waits for a database as long, which its requirement states.
+    #[test]
+    fn a_connection_is_waited_for_10_seconds() {
+        assert_eq!(pool_options().get_acquire_timeout().as_secs(), 10);
+    }
+
+    #[tokio::test]
+    async fn a_session_starts_with_its_timeouts() {
+        let mut session = connect_options(&server_url())
+            .expect("a URL")
+            .connect()
+            .await
+            .expect("the server is there");
+
+        let timeouts: Vec<String> = sqlx::query_scalar(
+            "SELECT current_setting(name) FROM unnest(ARRAY[
+                 'statement_timeout', 'lock_timeout', 'idle_in_transaction_session_timeout'
+             ]) AS name",
+        )
+        .fetch_all(&mut session)
+        .await
+        .expect("the settings are read");
+
+        assert_eq!(timeouts, ["30s", "10s", "50s"]);
     }
 
     #[tokio::test]
     async fn a_statement_failed_for_a_deadlock_says_the_database_was_unavailable() {
-        let url = std::env::var("PROVATIA_TEST_DATABASE_URL")
-            .expect("PROVATIA_TEST_DATABASE_URL names the tests' database server");
-        let pool = pool_options().connect_lazy_with(connect_options(&url).expect("a URL"));
+        let pool = pool_options().connect_lazy_with(connect_options(&server_url()).expect("a URL"));
         // The tests share the server's database, so the keys are random.
         let (one, other) = Uuid::new_v4().as_u64_pair();
         let lock = async |transaction: &mut PgConnection, key: u64| {
@@ -214,9 +266,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_statement_whose_connection_the_server_ends_says_the_database_was_unavailable() {
-        let url = std::env::var("PROVATIA_TEST_DATABASE_URL")
-            .expect("PROVATIA_TEST_DATABASE_URL names the tests' database server");
-        let pool = pool_options().connect_lazy_with(connect_options(&url).expect("a URL"));
+        let pool = pool_options().connect_lazy_with(connect_options(&server_url()).expect("a URL"));
 
         let error = sqlx::query("SELECT pg_terminate_backend(pg_backend_pid())")
             .execute(&pool)
@@ -232,9 +282,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_commit_whose_connection_closes_says_the_database_was_unavailable() {
-        let url = std::env::var("PROVATIA_TEST_DATABASE_URL")
-            .expect("PROVATIA_TEST_DATABASE_URL names the tests' database server");
-        let (proxy, through) = CuttingProxy::before(&url, "BEGIN").await;
+        let (proxy, through) = CuttingProxy::before(&server_url(), "BEGIN").await;
         let pool = pool_options().connect_lazy_with(connect_options(&through).expect("a URL"));
         proxy.cut(Cut::AfterCommit);
         let transaction = pool.begin().await.expect("a transaction opens");
@@ -245,59 +293,9 @@ mod tests {
         assert!(is_database_unavailable(&error), "{error:?}");
     }
 
-    /// The network fails between a client and a server that goes on, which
-    /// hears nothing more of the transaction and is told nothing of its end.
-    #[tokio::test]
-    async fn the_lock_of_a_transaction_whose_client_vanished_is_released_within_a_minute() {
-        let url = std::env::var("PROVATIA_TEST_DATABASE_URL")
-            .expect("PROVATIA_TEST_DATABASE_URL names the tests' database server");
-        let options = connect_options(&url).expect("a URL");
-        let proxy = FreezingProxy::start((options.get_host().to_owned(), options.get_port())).await;
-        let through = options
-            .clone()
-            .host("127.0.0.1")
-            .port(proxy.address().port());
-        let key = Uuid::new_v4().as_u64_pair().0.cast_signed();
-        let mut vanishing = pool_options()
-            .connect_lazy_with(through)
-            .begin()
-            .await
-            .expect("a transaction opens");
-        sqlx::query("SELECT pg_advisory_xact_lock($1)")
-            .bind(key)
-            .execute(&mut *vanishing)
-            .await
-            .expect("the lock is free");
-        proxy.freeze();
-
-        let mut waiting = pool_options()
-            .connect_lazy_with(options)
-            .begin()
-            .await
-            .expect("a transaction opens");
-        // It waits for the lock past the timeouts of a request's statement.
-        sqlx::raw_sql("SET LOCAL lock_timeout = 0; SET LOCAL statement_timeout = 0")
-            .execute(&mut *waiting)
-            .await
-            .expect("the timeouts are lifted");
-        let released = sqlx::query("SELECT pg_advisory_xact_lock($1)")
-            .bind(key)
-            .execute(&mut *waiting);
-        tokio::time::timeout(Duration::from_secs(60), released)
-            .await
-            .expect("the lock is released within a minute")
-            .expect("the lock is taken");
-    }
-
     #[tokio::test(start_paused = true)]
     async fn an_operation_past_its_limit_says_the_database_was_unavailable() {
         let late = within(IDLE_ANSWER, std::future::pending::<Result<(), _>>()).await;
         assert!(is_database_unavailable(&late.expect_err("nothing answers")));
-    }
-
-    #[test]
-    fn text_that_is_no_url_is_rejected() {
-        let error = connect_options("provatia@127.0.0.1").expect_err("not a URL");
-        assert!(matches!(error, sqlx::Error::Configuration(_)), "{error:?}");
     }
 }

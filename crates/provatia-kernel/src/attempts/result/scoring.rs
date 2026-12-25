@@ -43,12 +43,18 @@ use provatia_api::QtiValue;
 /// to each read of the result.
 const MAX_SCORES: usize = 100;
 
+/// The longest explanation of the scores of a request, in characters.
+const MAX_EXPLANATION_CHARACTERS: usize = 2_000;
+
 /// A request to supply external scores.
 #[derive(Debug, ToSchema)]
 struct SupplyScores {
     /// Who gave the scores: opaque to the kernel, from 1 to 255 characters.
     #[schema(min_length = 1, max_length = 255)]
     scorer: String,
+    /// Why, in the words of who gave them, of 1 to 2,000 characters.
+    #[schema(required = false, nullable = false, min_length = 1, max_length = 2_000)]
+    explanation: Option<String>,
     /// The scores, no two of one outcome.
     #[schema(min_items = 1, max_items = 100)]
     scores: Vec<SuppliedScore>,
@@ -76,6 +82,9 @@ struct SuppliedScore {
 impl SupplyScores {
     fn read(mut members: Members) -> Result<Self, ApiError> {
         let scorer = members.required("scorer", member::short_string);
+        let explanation = members.optional("explanation", |value| {
+            member::lines(value, MAX_EXPLANATION_CHARACTERS)
+        });
         let supplied = members.required_each("scores", 1..=MAX_SCORES, |score| {
             let key = score.optional("key", member::short_string);
             let outcome = score.required("outcome", member::short_string);
@@ -89,6 +98,7 @@ impl SupplyScores {
         });
         members.finish(scorer.zip(supplied).map(|(scorer, supplied)| Self {
             scorer,
+            explanation,
             scores: supplied,
         }))
     }
@@ -102,10 +112,10 @@ impl SupplyScores {
     summary = "Supply external scores",
     description = "Takes the scores a person or another program gave outcomes that items of the result, or its \
                    test where a score names no item, declare externally scored, `human` or `externalMachine`, \
-                   with who gave them, all or none; NULL settles an outcome of the test with no value. The \
-                   test's outcomes are processed again, and the result gains one revision, `external_score`, or \
-                   `external_score_corrected` when one of the outcomes had a score supplied before; the \
-                   revision that supplies the last missing score makes the result final.",
+                   with who gave them and, where the request says it, why, all or none; NULL settles an outcome of \
+                   the test with no value. The test's outcomes are processed again, and the result gains one \
+                   revision, `external_score`, or `external_score_corrected` when one of the outcomes had a score \
+                   supplied before; the revision that supplies the last missing score makes the result final.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
@@ -220,6 +230,7 @@ async fn score(
     attempt.update_record(transaction).await?;
     let change = Change::ExternalScore {
         scorer: request.scorer,
+        explanation: request.explanation,
         scores: stored,
         corrected,
     };

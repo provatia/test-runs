@@ -13,7 +13,7 @@ import { flushSync } from "react-dom";
 
 import { Diagnostics } from "../../api/diagnostics.tsx";
 import { useOperation } from "../../api/operation.ts";
-import { Button, Dialog } from "../../components/index.ts";
+import { Button, Dialog, Highlight } from "../../components/index.ts";
 import {
   type CatEngine,
   CatEngineFields,
@@ -22,10 +22,47 @@ import {
   lacksEngines,
 } from "../../forms/cat-engines.tsx";
 import { Form } from "../../forms/form.tsx";
-import { useStrings } from "../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
+import { calledOf } from "./needs.tsx";
 import { FixedByPublication } from "./settings/fixed.tsx";
 import { SharedItems } from "./shared-items.tsx";
+
+/**
+ * Who lacks a score that the test needs, and how many candidates take how many
+ * of the parts they choose: it may still come, and keeps nothing back.
+ */
+function Lacking({
+  examination: { candidate_needs: needs },
+}: {
+  readonly examination: ExaminationInFull;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const list = new Intl.ListFormat(useLanguage());
+  const taken = needs?.parts_taken ?? [];
+  return (
+    <>
+      {(needs?.scores ?? []).map((score) =>
+        score.missing === undefined || score.missing === 0 ? null : (
+          <p key={score.identifier}>
+            <Highlight>
+              {words.without(score.missing, calledOf(score))}
+            </Highlight>
+          </p>
+        ),
+      )}
+      {taken.length === 0 ? null : (
+        <p>
+          {words.chosenParts}:{" "}
+          {list.format(
+            taken.map(({ entries, parts }) => words.taking(entries, parts)),
+          )}
+          .
+        </p>
+      )}
+    </>
+  );
+}
 
 /** What publishes `examination`. */
 export function Publication({
@@ -64,6 +101,7 @@ export function Publication({
         <p className="staff-said">{words.publicationPurpose}</p>
       )}
       <FixedByPublication examination={examination} />
+      <Lacking examination={examination} />
       <Form
         operation={publishing}
         rules={rules}

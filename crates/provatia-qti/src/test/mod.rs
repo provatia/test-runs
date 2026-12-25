@@ -7,6 +7,7 @@ mod controls;
 mod feedback;
 mod item_ref;
 mod item_variable;
+mod scoring;
 mod section;
 mod walk;
 
@@ -15,17 +16,20 @@ pub use controls::{BranchRule, Controls, ItemSessionControl, PreCondition, TimeL
 pub use feedback::{TestFeedback, TestFeedbackAccess};
 pub use item_ref::{AssessmentItemRef, TemplateDefault, VariableMapping, Weight};
 pub use item_variable::ItemVariableName;
+pub use scoring::{
+    ResolvedTest, ScoringComparison, ScoringPart, TestDifference, TestDifferenceKind,
+};
 pub use section::{AssessmentSection, AssessmentSectionRef, SectionMember};
 
 pub(crate) use walk::Member;
 
-use crate::element::{ElementType, element, elements};
 use std::collections::HashSet;
 
 use crate::content::TestRubricBlock;
 use crate::diagnostics::{DocumentError, Location};
-use crate::element::read::{self};
+use crate::element::read;
 use crate::element::write::Writer;
+use crate::element::{ElementType, element, elements};
 use crate::processing::OutcomeProcessing;
 use crate::simple_types::{ExtensionAttribute, Identifier, qti_enumeration};
 use crate::stylesheet::Stylesheet;
@@ -123,7 +127,7 @@ impl AssessmentTest {
     /// # Errors
     ///
     /// Returns the diagnostics of a document that is not well-formed XML or
-    /// violates the QTI 3.0.1 binding.
+    /// violates the QTI 3.0.1 XSD.
     pub fn read(text: &str) -> Result<Self, DocumentError> {
         Self::read_tree_with_sections(&xml::parse(text)?, |_, _| None)
     }
@@ -172,8 +176,7 @@ impl AssessmentTest {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a tree that violates the QTI 3.0.1
-    /// binding.
+    /// Returns the diagnostics of a tree that violates the QTI 3.0.1 XSD.
     pub fn read_tree_with_sections<'s>(
         root: &Element,
         sections: impl Fn(Option<&str>, &str) -> Option<(&'s str, &'s AssessmentSection)>,
@@ -229,8 +232,7 @@ impl AssessmentTest {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a tree that violates the QTI 3.0.1
-    /// binding.
+    /// Returns the diagnostics of a tree that violates the QTI 3.0.1 XSD.
     pub fn read_tree_with_documents<'s>(
         root: &Element,
         sections: impl Fn(Option<&str>, &str) -> Option<(&'s str, &'s AssessmentSection)>,
@@ -254,9 +256,9 @@ impl AssessmentTest {
     }
 
     /// Writes the test as a document. Written from a model that
-    /// [`AssessmentTest::read`] returned, the document validates against the
-    /// QTI 3.0.1 XSD and reads back to an equal model; a model built or
-    /// changed in code is written as it is, unchecked.
+    /// [`AssessmentTest::read`] returned, it is as valid as the document read
+    /// and reads back to an equal model; a model built or changed in code is
+    /// written as it is, unchecked.
     #[must_use]
     pub fn to_xml(&self) -> String {
         Writer::document(self)

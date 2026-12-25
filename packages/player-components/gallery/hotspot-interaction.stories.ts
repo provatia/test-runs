@@ -57,13 +57,16 @@ export const Selected: Story = {
   args: { responses: { RESPONSE: { base: { identifier: "H3" } } } },
 };
 
-/** One hotspot of the one allowed is selected, so the others cannot be. */
+/**
+ * Two hotspots are selected of an interaction that allows two, so the other
+ * cannot be selected.
+ */
 export const Disabled: Story = {
   args: {
-    prompt: "Select the planet nearest the Sun.",
+    prompt: "Select the two planets nearest the Sun.",
     cardinality: "multiple",
-    maxChoices: 1,
-    responses: { RESPONSE: { list: { identifier: ["H1"] } } },
+    maxChoices: 2,
+    responses: { RESPONSE: { list: { identifier: ["H1", "H2"] } } },
   },
 };
 

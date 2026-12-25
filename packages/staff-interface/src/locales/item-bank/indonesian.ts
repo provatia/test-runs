@@ -34,17 +34,33 @@ export const INDONESIAN: typeof ENGLISH = {
     nowhere: "Belum dipakai di tes mana pun.",
     itsQuestions: "Soal-soalnya",
     noQuestion: "Belum ada soal tentang bacaan ini.",
+    forTheNext: "Untuk ujian berikutnya",
     reached:
-      "Tes tetap memakai versi saat tes itu dibuat. Ubah dan simpan tesnya agar memakai versi terbaru, dan hitung ulang ujian yang sudah berlangsung.",
+      "Tes tetap memakai versi saat tes itu dibuat. Ubah tesnya lalu simpan untuk memakai versi terbaru.",
     reachedByPassage:
       "Soal menampilkan versi terbaru di tes yang dibuat atau diubah mulai sekarang.",
-    holds: (version) => `Versi ${String(version)}`,
-    keeps: (versions) => `Tetap memakai versi ${versions}`,
+    holds: (versions) => `Versi ${versions}`,
+    keeps: (versions) => `Masih memakai versi ${versions}`,
     examinations: (count) => `${String(count)} ujian`,
     changeTest: "Ubah tes",
-    rescore: "Hitung ulang ujian",
-    rescorePurpose:
-      "Ujian ini memakai versi sebelumnya. Penghitungan ulang memakai jawaban yang sudah ada.",
+    changeSet: "Ubah kumpulan",
+    setFirst: (sets) => `Mengambilnya dari ${sets}: ubah dulu kumpulan soalnya`,
+    examinationsOf: "Ujian dengan soal ini",
+    noneOnPage: "Tidak ada di halaman ini.",
+    useCorrected: "Pakai soal yang sudah dibetulkan",
+    reachesExaminations: (version) =>
+      `Skor semua yang sudah mulai dihitung dengan versi ${String(version)}. Yang belum mulai mendapat versi ${String(version)}.`,
+    byAdministrator: "Administrator yang melakukannya.",
+    rescore: "Hitung ulang",
+    useVersion: (version) => `Pakai versi ${String(version)}`,
+    opens: (moment) => `Mulai ${moment}`,
+    unclosed: "Belum ditutup",
+    released: "Hasil sudah dirilis",
+    unreleased: "Hasil belum dirilis",
+    started: (count) =>
+      count === 0
+        ? "Belum ada yang mulai"
+        : `${shown(count)} orang sudah mulai`,
   },
   notChanged: {
     reasons: {
@@ -61,8 +77,8 @@ export const INDONESIAN: typeof ENGLISH = {
       other:
         "Isinya tidak bisa diubah di sini, karena ada bagian yang akan hilang.",
     },
-    works:
-      "Di tes tetap berfungsi seperti biasa. Untuk memperbaikinya, ubah di program asalnya, lalu impor lagi.",
+    works: "Di tes tetap berfungsi seperti biasa.",
+    remedy: "Untuk memperbaikinya, ubah di program asalnya, lalu impor lagi.",
   },
   itemBank: {
     newQuestion: "Soal baru",
@@ -108,6 +124,39 @@ export const INDONESIAN: typeof ENGLISH = {
     importRules: { "/file": "Pilih paket yang akan diimpor." },
     imported: (count) => `${shown(count)} isi sudah diimpor.`,
     storedHeading: "Isi paketnya",
+    toCheck: (count) => `${shown(count)} perlu diperiksa`,
+    rest: "Isi lainnya",
+    faults: {
+      scores_nobody: "Tidak ada peserta yang bisa mendapat poin",
+      unmatched_key:
+        "Kuncinya memuat jawaban yang tidak bisa diberikan siapa pun",
+      companion_materials: "Peserta tidak mendapat alat bantunya",
+    },
+    wrongKeys: {
+      unknown: "Kuncinya menunjuk pilihan yang tidak ada",
+      unmade:
+        "Kuncinya memuat pasangan yang tidak bisa dibuat, mungkin karena terbalik",
+      excess:
+        "Kuncinya memuat lebih banyak jawaban daripada yang boleh diberikan peserta",
+    },
+    unknownOptions: (values, options, place) =>
+      `${values}, padahal pilihannya ${options} (${place}).`,
+    unmadePairs: (values, place) => `${values} (${place}).`,
+    mostAnswers: (most, place) => `Paling banyak ${shown(most)} (${place}).`,
+    keyRemedy:
+      "Untuk memperbaikinya, ubah soalnya, lalu tentukan jawaban yang benar.",
+    excessRemedy:
+      "Untuk memperbaikinya, ubah soalnya: naikkan banyaknya yang dipilih, atau kurangi jawaban yang benar.",
+    notGiven:
+      "Provatia tidak menampilkan ini kepada peserta. Bagikan di ruang ujian, atau masukkan ke dalam soalnya:",
+    materials: {
+      calculator: "Kalkulator",
+      rule: "Penggaris",
+      protractor: "Busur derajat",
+      digital_material: "Dokumen",
+      physical_material: "Benda",
+    },
+    materialNamed: (material, title) => `${material}, ${title}`,
     laterVersion: "Ini versi lama. Yang terbaru",
     putInNewTest: "Masukkan ke tes baru",
     useInExamination: "Pakai untuk ujian",
@@ -184,8 +233,6 @@ export const INDONESIAN: typeof ENGLISH = {
       `Tiap peserta mendapat ${shown(given)} dari ${shown(held)} soal, sesuai urutan ini.`,
     someShuffled: (given, held) =>
       `Tiap peserta mendapat ${shown(given)} dari ${shown(held)} soal, diacak.`,
-    reached:
-      "Tes tetap memakai versi saat tes itu dibuat. Ubah tesnya lalu simpan untuk memakai versi terbaru.",
     add: "Tambah kumpulan soal",
     found: "Kumpulan soal yang ditemukan",
     none: "Belum ada kumpulan soal.",

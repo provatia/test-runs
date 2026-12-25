@@ -27,7 +27,7 @@ flowchart LR
 | `cargo run --package provatia-programmes -- run [<programme>...] -- target/debug/provatia-runtime-adapter` | Writes the reference simulation of each programme named, or of all, and runs every [script](#runs-and-verdicts) on it through the adapter given after `--`, after `cargo build --workspace`, and prints the verdict on each; with `--browser <directory>`, judges the runs in a browser whose results the directory holds too, and without it does not judge `unmet` a verdict that names one, which may be the run that fails | A verdict that its runs do not bear out |
 | `pnpm test-with-kernel tools/end-to-end/simulations` | Takes each reference simulation as a candidate through the assessment platform, then runs every script and judges every verdict: the [suite `simulations`](../tools/end-to-end/README.md#simulations), which CI runs | A verdict that its runs do not bear out |
 | `conformance/validate-documents.sh <directory> crates/provatia-authoring/src/templates/written` | Validates the reference simulations written to `<directory>`, and the test templates, against the XSDs, as CI does | A document does not validate |
-| `cargo test --package provatia-programmes` | Tests each rule of the check, the writer, the agreement of verdicts with runs, what staff write themselves and what a template brings, and the matrix, on sheets the tests hold, and takes each [template filled](#test-templates) with the questions of its reference simulation | |
+| `cargo test --package provatia-programmes` | Tests, on sheets the tests hold, each rule of the check, what the writer refuses, and what a candidate sees of each kind of question, which no script tells; the agreement of verdicts with runs, what staff write themselves, the matrix, and the exit status; and takes each [template filled](#test-templates) with the questions of its reference simulation | |
 
 ## Taking a reference simulation
 
@@ -45,7 +45,7 @@ cargo run --package provatia-programmes -- write-simulations /tmp/simulations sk
 | One, as the suite `simulations` takes it | `pnpm test-with-kernel pnpm --filter @provatia/end-to-end exec playwright test --config simulations skd-cpns` |
 | All, and judge every verdict | The suite `simulations`, in [Commands](#commands) |
 
-Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is presented to an entry whose value names it, and SKB CPNS reads the score of SKD from `SKD`; each entry is given its values on the examination's Candidates screen ([Context of the attempts](../docs/platform-api/examinations.md#context-of-the-attempts)). Where `cohort-scores.json` stands beside the package, the examination states them before it is published ([Cohort scores](../docs/platform-api/results.md#cohort-scores)).
+Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is presented to an entry whose value names it ([Context of the attempts](../docs/platform-api/examinations.md#context-of-the-attempts)), and SKB CPNS adds the score of SKD, which staff give ([Scores from elsewhere](../docs/platform-api/results.md#scores-from-elsewhere)); both are given to each entry on its page of the examination. Where `cohort-scores.json` stands beside the package, the examination states them before it is published ([Cohort scores](../docs/platform-api/results.md#cohort-scores)).
 
 ## Layout
 
@@ -54,7 +54,6 @@ Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is 
 | `demands.json` | Every [demand](#demands), once |
 | `coverage-matrix.md` | The [coverage matrix](#coverage-matrix), which `write` writes |
 | `templates.json` | The names of the [test templates](#test-templates), and the marks that none of them holds |
-| `schemas/` | The JSON Schemas of the list of demands, of the two sheets, and of the verdicts, and the definitions the sheets share |
 | `<programme>/format.json` | The [format sheet](#format-sheet) of one edition of the testing programme |
 | `<programme>/journey.json` | Its [journey sheet](#journey-sheet) |
 | `<programme>/runs/` | Its [scripts, and `verdicts.json`](#runs-and-verdicts) |
@@ -84,98 +83,30 @@ Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is 
 
 ## What the check checks
 
-| Of | Rule |
-|---|---|
-| Each file | It matches its JSON Schema |
-| Each [reference](#references) | It has no member beside it, names a value that a sheet holds, and does not lead back to itself |
-| Each value of a format sheet, and each statement of a journey sheet | It cites a document of the format sheet's `documents`, or is a placeholder with a reason and no citation |
-| Each document cited | Its address is on a host of the owners, or on a host below one, as `data-jdih.menpan.go.id` below `menpan.go.id` |
-| Each document of a format sheet | A value or a statement of the two sheets cites it |
-| Each demand a sheet names | `demands.json` holds it, and it is no practice demand |
-| Each demand of `demands.json` | A sheet names it, unless it is a practice demand |
-| Each reference simulation | It can be written from its format sheet |
-| Each maximum of a section, of a score, and of a total that is of no `chosen` part | It is the most that their questions give a candidate who is given the upper part of each router |
-| Each [test template](#test-templates) | It holds what `write` writes from the format sheet and `templates.json`; the reference simulation has questions for each of its sections and places; no mark stands in what it is found by, nor in a title or a label that a candidate reads |
-| `templates.json` | Each testing programme has a template or a reason for none, and each part whose questions count is in one |
-| Each score of the test of each reference simulation, as a number that the test itself sets | A script expects it above its least, its `normal-minimum`, or 0 where it has none |
-| Each demand that a programme's sheets name, and each practice demand in `skd-cpns/` | It has a verdict, unless it is outside a simulation |
-| Each verdict | It is on a demand that the programme's sheets name, or on a practice demand in `skd-cpns/`, and on none outside a simulation; each of its scripts is in `runs/`; and one `unmet` says what was `observed` |
-| Each script | A verdict names it. A step that answers sections has, for each of their questions, a letter of its options or a dot |
-| Each outcome of the test of each reference simulation | `reported` or `unreported` of its format sheet names it, once, unless it holds the points of a score that they name on its scale, `_SCALED` or `_COHORT` |
-| Each label in `reported` of a score computed from a placeholder: a section's points, a score of such sections, a score on its scale by a placeholder conversion, a cohort score by a placeholder method, a total of any of them or a placeholder total, a level or a pass of one, and a final score across stages on a placeholder scale | It holds `perkiraan`, `simulasi`, and `simulation estimate`, naming the score the simulation's estimate in Indonesian and in English, and not a score on the owner's scale |
-| `coverage-matrix.md` | It is the matrix that `write` writes; a cell of the verdicts that differs is named by its demand and column |
+What the [spec](../openspec/specs/programmes/coverage/spec.md) asks of these files; that each has the members that its [types](#format-sheet) know, and no blank text; and that nothing in them is unused or unknown: a document that no value cites, a demand that no sheet names, a script that no verdict names, a name for an outcome that the test does not declare.
 
 A problem is printed as the file, the [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) of the value in it, and what is wrong.
 
 ## Demands
 
-`demands.json` maps each demand's identifier to:
-
-| Member | Contents |
-|---|---|
-| `statement` | One sentence that a run shows to hold or not |
-| `source` | `practice`, for a demand of practice tests that no owner publishes. Without it, the source is the testing programmes whose sheets name the demand |
-| `outside` | The decision of `openspec/changes/archive/2026-12-25-provatia/design.md` that leaves the demand out, and its reason, such as a check of identity by fingerprints that no platform of examinations should hold. It then needs no run |
-| `exception` | The part of the demand that Provatia does not meet, by a decision of `openspec/changes/archive/2026-12-25-provatia/design.md`, which every cell of the demand shows beside its verdict |
-| `reason` | Why Provatia does not meet that part, which an `exception` needs |
-
-A demand stands only where an owner or practice tests make it. `time-given-back-after-a-fault`, the minutes a fault of the system cost a candidate given back to them, was looked for in the documents the sheets cite and in the rules of conduct of TKA and of CAT BKN, and no owner makes it: on a fault, TKA moves the candidate to a make-up examination (the technical guide JT25 of the sheet of TKA, Bab V E), and BKN postpones the selection after three hours (Peraturan BKN Nomor 5 Tahun 2024, Pasal 11 ayat 4).
+A demand stands only where an owner or practice tests make it. `time-given-back-after-a-fault`, the minutes a fault of the system cost a candidate given back to them, was looked for in the documents the sheets cite and in the rules of conduct of TKA and of CAT BKN, and no owner makes it: on a fault, TKA moves the candidate to a make-up examination (the technical guide JT26 of the sheet of TKA, Bab VI E) and, where it stopped many, holds the subject again (its circular SE22), BKN postpones the selection after three hours (Peraturan BKN Nomor 5 Tahun 2024, Pasal 11 ayat 4), and UKBI shows the time that has passed and lets the candidate take the test again (PU23 of its sheet, pp. 24 and 35).
 
 ## Format sheet
 
-| Member | Contents |
-|---|---|
-| `programme` | The name its owner gives the testing programme |
-| `owners` | Each owner, with the `hosts` on which it publishes |
-| `documents` | The documents of the owners that the two sheets cite, by a key such as `K674`: each with its `title`, its `address`, and the day it was `read` |
-| `edition` | The edition the sheet states, such as the regulation from which it holds. A sheet is replaced when the owner changes the format; where two documents of the owner disagree, it follows the later and notes the other |
-| `timeLimit` | The time limit of the whole test, in `seconds`, where its parts share one |
-| `total` | How the test's score comes from those of its sections, and its `maximum`: by its `rule`, `sum` or `mean`, of the scores it names `of`, each its converted score where it has a `conversion`, or else the sum of the points of every section that counts; then multiplied by `multiply`, divided by `divide`, and rounded to the step `roundTo`, the half up, where it says so; and its `threshold`, the `minimum` total with which a candidate passes |
-| `rank` | Where the owner ranks candidates: the scores to rank by, in `order`, `total` for the test's score, each later one breaking the ties of those before |
-| `reported` | What the owner reports of a result, in the order a candidate reads it: each `score`, in words, with the outcomes that are `read` of it, each an `outcome` and the `label` it is read by, or the reason it is `leftOut`, with the `outcomes` the test computes for it all the same. What the owner's documents leave open is said there too, as `Open`. The reference simulation declares the outcomes read first, in that order, for the view `candidate`, with the label as the `interpretation` |
-| `unreported` | The `outcomes` of the test that the owner reports no score for, each group with the `reason` |
-| `cohortScore` | The score of each section that counts computed over an examination's candidates: its `scale`, by `mean` and `standardDeviation` or by `minimum` and `maximum`, and the `decimals` it is reported to; and its `method`, `standardised` or `irt_2pl`, with the `mean` and `standardDeviation` that place an ability on the scale |
-| `stages` | The final score across stages, as its `identifier` and `title`: each `earlier` stage's score, which the context of the attempt holds under its `identifier`, with its `maximum` and `percent`, and the test's total with the `percent` of its own, each as that percent of its share of its maximum, on the `scale` up to its `maximum`; NULL where the context holds no earlier score. Each earlier score is also an outcome, its `identifier` followed by `_STAGE`, by which an examination breaks the ties of its rank |
-| `scores` | Each score of several sections together, the sum of theirs: its `identifier` and `title`, the `sections` it sums, its `maximum`, and its `scale`, `conversion`, and `threshold` as a section's |
-| `levels` | The levels scores give, an entry for the scores that share a table: the scores it is `of`, each by the identifier of its outcome; the `table` of rows of the least score of each level and its name, the least falling from row to row; and the name `below` the least of all, where the owner gives one. A level is an outcome, the score's identifier followed by `_LEVEL` |
-| `parts` | Each test part: its `identifier` and `title`, its `timeLimit` in `seconds`, where it has one of its own, the `minimumTime` before which a candidate cannot end it, the `accommodatedTimeLimit` the owner gives some candidates, `chosen` where a candidate takes it only if they chose it, `recording` where one recording serves all its questions, its `navigation` `mode` `linear` where a question once left does not open again, the `routing` of a router part, to the part `upper` for a candidate whose points in its sections, and in those of the routers that route to it in turn, reach `atLeast`, and to the part `lower` for any other, who goes on past `upper` where there is no `lower`, routers of one part sharing their least, and its `sections` |
+The types of [`format_sheet.rs`](../tools/provatia-programmes/src/format_sheet.rs) are the reference of its members: which it may have, what each means, and what may stand there. The journey sheet and `demands.json` have theirs in [`sheets.rs`](../tools/provatia-programmes/src/sheets.rs), and `runs/verdicts.json` in [`verdicts.rs`](../tools/provatia-programmes/src/verdicts.rs).
 
-A section has its `identifier` and `title`; its `questions`, by `count`; its own `timeLimit` in `seconds`, where it has one within its part's, and the `questionTimeLimit` of each of its questions, and the `questionMinimumTime` before which none is left; `shuffled` where each candidate is given its questions in another order; its `parallelForms`, by `count`, where each candidate is given one of that many versions of each question; its `questionKinds` and their `sharing`, below; its `scoring`, by points for `correct` and `incorrect` answers or by the `weights` of the options, best first, and for an `unanswered` question, by the most a marker gives, `markedOutOf`, or by the `traits` a marker gives points for, each with the `outcome` that holds them, its `maximum`, and `decisive` where a response with none for it scores nothing for any other, which asks for a `maximum`, or `counted` false for questions that count for nothing; the `questionWeights` its questions' points count for in turn; its `maximum` in `points`, which gives it a score of its own; the `scale` its owner reports that score on, by `minimum` and `maximum`, and the `conversion` onto it, a `table` of rows of the least points and the score they give, or, for a placeholder, the step `roundTo` of the scores of a straight line over the scale, of which the package holds the table; and its `threshold`, the `minimum` with which a candidate passes, on the scale where it has a conversion.
-
-A kind of question has:
-
-| Member | Contents |
-|---|---|
-| `task` | The name its owner gives the task, where the section has several |
-| `interaction` | How it is answered: a kind of the [reference simulation](#reference-simulation) |
-| `count` | How many questions of the section are of the kind, following those of the kind before. Where no kind has a count, the kinds go in turn |
-| `together` | How many questions one item holds, where more than one: the gaps of a text, the rows of a table, or the questions on one screen. The item states it as `data-questions`, so that the player numbers and counts its questions |
-| `answers` | How many right parts one question has, where each scores by itself: the right options of a `multipleChoice`, the gaps of `dropDowns`, a `wordBank`, or `typedWords`, the pairs of neighbours of an `order`, the `wrongWords`, or the words of a `dictation` |
-| `choices` | The options of a `choice` or a `multipleChoice`, the columns of a `match`, the list of a `matching` or of `headings`, the words to move of a `buildSentence` or a `wordBank`, the words offered for each gap of `dropDowns`, or the paragraphs of an `order` |
-| `options` | What the options of a `choice` are, where not words of their own: `figures`; `heard`, said in the recording and only lettered on the screen; or the words themselves, such as `True`, `False`, and `Not given` |
-| `sentence` | The sentence above the options: `blank` or `underlined` for one with a blank or a word underlined, `starred` for one of four blanks, one of them starred, and `dialogue` for two speakers and a blank |
-| `figure`, `recording` | Whether it shows a figure, and whether it plays a recording of its own, its `plays` where more than one, `startedBy` `candidate` where it does not start by itself, and the `silentSeconds` with which it begins, in which the candidate reads the question |
-| `material` | What a written or spoken answer answers to, such as an `emailTask` or the `posts` of a discussion |
-| `text`, `furigana` | The language of its sentence, `en`, `ja`, or `ko`, where not Indonesian, and whether its kanji carry their reading |
-| `directions` | The language of its directions, `en`, where they are translated into Indonesian for a candidate who asks for it |
-| `wordLimit` | The most words of an answer in a gap of a `completeText` |
-| `counter`, `clipboard` | `words` where an `extendedText` or a `dictation` counts them, and `interaction` where it keeps its text in its box |
-| `preparationSeconds`, `responseSeconds` | The times of a `spokenAnswer` |
-
-`sharing` lists what the questions share, from the section's first to its last: for each entry the number of `questions` of each of its groups, and what each group `shares`: a `passage`, a `gappedPassage` with a numbered blank for each question, a `recording`, or a `schedule`, and nothing where it says nothing. A passage has its `length` in words, or in characters in Japanese and Korean, its `paragraphs` where they are lettered, its `texts` where more than one, and its language as `text` and `furigana`.
-
-Each of these values carries:
+Each value of a format sheet, and each statement of a journey sheet, carries:
 
 | Member | Contents |
 |---|---|
 | `cites` | The documents it is drawn from, each by its key as `document`, the place in it as `at`, such as a page or an article, and a short `quote` where it helps |
 | `placeholder` | In place of `cites`, for a value that the owner keeps to itself and a reference simulation needs: the reason |
-| `demands` | The identifiers of the demands it makes, or none |
+| `demands` | The identifiers of the demands it makes, where it makes one |
 | `note` | What a reader needs beside the value, such as another document of the owner that disagrees with it |
 
 ## Journey sheet
 
-`screens` lists the screens of the testing programme in the order a candidate meets them, each with its name as `screen` and its `statements`. A statement says, as `statement`, what the candidate can do or what happens: how an answer is given, where the candidate may move, what the time does, or which tools there are. It never says how a screen looks. It carries `cites`, `demands`, and `note` as a value of the format sheet does, and cites the documents of the format sheet beside it.
+A statement says what the candidate can do or what happens on a screen: how an answer is given, where the candidate may move, what the time does, or which tools there are. It never says how a screen looks. It cites the documents of the format sheet beside it.
 
 ## References
 
@@ -183,7 +114,7 @@ Where the owner says that two testing programmes share a value, or a sheet has o
 
 ## Runs and verdicts
 
-A run is a script or a run in a browser. A script is a runtime fixture of the [conformance suite](../conformance/README.md#runtime-fixtures) run on the test of the reference simulation, and so without a `subject`: its `title`, which says what it shows, its `session`, and its `steps`, each input at its time and with the state expected after it, so a part of 100 minutes ends in a run of milliseconds. It cites nothing, since the format sheet does. `grep '"title"' programmes/*/runs/*.json` lists what every script shows. `run` passes each to the adapter as the conformance runner passes a fixture, and compares what the adapter reports in the same way.
+A run is a script or a run in a browser. A script is a runtime fixture of the [conformance suite](../conformance/README.md#runtime-fixtures) run on the test of the reference simulation, and so without a `subject`: its `title`, which says what it shows, its `session`, and its `steps`, each input at its time and with the state expected after it, so a part of 100 minutes ends in a run of milliseconds. Its `scenarios` name what of the specs it alone shows, and it cites nothing, since the format sheet does. `grep '"title"' programmes/*/runs/*.json` lists what every script shows. `run` passes each to the adapter as the conformance runner passes a fixture, and compares what the adapter reports in the same way.
 
 A step may answer whole sections in place of its `input`: its `answers` gives a section, by its identifier, the letter of the option chosen for each question in turn, or a dot for one left unanswered.
 
@@ -191,17 +122,11 @@ A step may answer whole sections in place of its `input`: its `answers` gives a 
 { "at": "2027-01-11T08:15:40+07:00", "answers": { "TWK": "ABCDE.........................", "TKP": "C............................................" } }
 ```
 
-The tool writes it out as a candidate's inputs, all at that time: a move to each question answered, its beginning where it has not begun, and its response. A failed run counts the steps so written. An input has a step of its own only for what letters do not say, such as several options, an answer taken back, or the time a question takes.
+The tool writes it out as a candidate's inputs, all at that time: a move to each question answered, its beginning where it has not begun, and its response. A failed run counts the steps so written. An input has a step of its own only for what letters do not say, such as several options, an answer taken back, the time a question takes, or the version of it that the candidate was given.
 
 Behind the scores a script expects stand a right and a wrong answer, unless every option has a weight, and each value is one that the author worked out from the keys and tables of the package, never one copied from what the adapter reports. For a score on a scale, take points whose result no neighbouring row and no other table of the test gives. A score at its least in every script proves nothing, since a wrong key, sum, or table gives it too, and the check refuses it. A cohort score is computed over candidates, so a run in a browser shows it.
 
-`runs/verdicts.json` maps each demand to:
-
-| Member | Contents |
-|---|---|
-| `verdict` | `met` or `unmet` |
-| `runs` | The runs that show it: a script by its file name, or a run in a browser of the [suite `simulations`](../tools/end-to-end/README.md#simulations) as `browser: <name>` |
-| `observed` | For `unmet`, what the run observed in place of what the demand asks |
+`runs/verdicts.json` gives each demand its verdict, with the runs that show it.
 
 A verdict `met` holds when each of its runs passes, and `unmet` when one of them does not. `run` names each verdict that its runs do not bear out, either way, and one whose run did not run, so the change that meets a demand records it as met in the same commit. Each demand that a programme's sheets name has a verdict, and each practice demand one on the reference simulation of SKD CPNS.
 
@@ -209,7 +134,7 @@ A verdict `met` holds when each of its runs passes, and `unmet` when one of them
 
 `coverage-matrix.md` names each testing programme that Provatia simulates, every demand of it `met`, and lists for any other the demands not met; it states whether every practice demand is met. Its table of verdicts has a row for each demand and a column for each programme and one for practice demands: a cell holds the verdict, `no run` where no verdict judges a demand the programme makes, and nothing where the programme makes none. The demands outside a simulation, those met with an exception, what the [test templates](#test-templates) leave out, and the placeholders of each format sheet, those sharing a reason in one row, stand apart. It is the statement of what the simulations cover, kept current by the check; what the owners' material did not show is [below](#what-the-owners-material-did-not-show).
 
-Its table "Written or imported" states what of each reference simulation staff write themselves, what its [test templates](#test-templates) bring, and what only its import does. The assessment platform says so: the matrix has it read each question and write it again, has it fill each template with the questions, and compares both with the package. Titles are left out, since a template words its own. Whether questions are read is asked without their weights of item response theory, which have a row of their own. What an examination states, such as its rank, its cohort scores, and more time for a candidate, is not of the package. The check fails on an element or attribute of a test that no row concerns, so a new one is given its row in `tools/provatia-programmes/src/authoring/`.
+Its table "Written or imported" states which questions of each reference simulation staff write themselves in the editor, and which only its import brings, as the assessment platform says by reading a question and writing it again. The first item of each kind of a section speaks for the others. It is read without its weights of item response theory, which have a row of their own.
 
 ## Reference simulation
 
@@ -219,8 +144,8 @@ A question has the shape of the task it stands for: what is given, the interacti
 
 | File | Holds |
 |---|---|
-| `test.xml` | The sheet's parts in order, each nonlinear unless the sheet says linear, submitted together, showing its items' correct responses and feedback after the test, and with its time limit, and a part that is `chosen` presented only where the context variable `CHOSEN_PARTS` names its identifier, and to nobody where it is NULL, and the upper and lower parts of a router presented only where the points of its sections reach its least or fall short of it; their sections, each with its own time limit where the sheet gives one, and each question with its own; every time limit that ends on a question answered by speaking allowing late submission; for each section with a maximum an outcome named by its identifier, the sum of its items' scores, or of those of their traits, an item's only where each decisive one has points, each weighted where the sheet gives weights, one for each score of several sections, and, for each of those with a conversion, its score on the scale, named by its identifier and `_SCALED`, from an interpolation table of the conversion's rows; the total, `SCORE`, by the sheet's rule; NULL, once every other is set, for each of those of the sections of `chosen` parts alone, and for the total of them alone, where the candidate chose none of those parts, so that a part not presented has no score and no level; and, where sections, scores, or the total have thresholds, `PASS`, true when each reaches its own, on its scale where it has one; the final score across `stages`, from a context variable of each earlier stage; the questions of a `shuffled` section in an order of each attempt's own; for each question of a section of `parallelForms`, a section the candidate does not see that selects one of its versions; each level of the `levels`, from an interpolation table of its rows; and, where the sheet states a `cohortScore`, for each score of several sections and each other section with a maximum an outcome named by its identifier and `_COHORT`, which the assessment platform writes as the cohort score below and the kernel does not compute |
-| `items/<section>-<n>.xml` | The item whose first question is the `n`-th of the section, or `items/<section>-<n>-<v>.xml` its `v`-th version in a section of `parallelForms`, each version the same. Its title is `Soal nomor` and its number through the test, or its first and last, which its prompt repeats in Indonesian, and it is answered as its kind below; a choice labels its options `A`, `B`, and so on, by the class `qti-labels-upper-alpha`. An item of several questions gives each its points. It scores as the sheet's scoring says, with nothing correct and no score in a section that counts for nothing, and holds an explanation, `Pembahasan soal nomor` and its number, as feedback that shows after the test. Where the cohort score is `irt_2pl`, a question that an ability is estimated from declares `IRT_A`, its discrimination, 1, and `IRT_B`, its difficulty, from -2 in the first item to 2 in the fifth and round again, which no owner publishes |
+| `test.xml` | The parts of the sheet in order, and the [outcomes](#outcomes) |
+| `items/<section>-<n>.xml` | The item whose first question is the `n`-th of the section, or `items/<section>-<n>-<v>.xml` its `v`-th version in a section of `parallelForms`, each version the same |
 | `images/figure.svg` | The figure of the questions that show one |
 | `images/circle.svg`, `square.svg`, `triangle.svg`, `cross.svg` | The options of the questions whose options are figures |
 | `media/recording.wav`, `media/recording-after-<s>.wav` | The recording of the questions and the parts that play one: 10 seconds of a tone that sounds and rests by turns, after `s` seconds of silence where the sheet states `silentSeconds` |
@@ -229,34 +154,26 @@ A question has the shape of the task it stands for: what is given, the interacti
 | `modules/recording.js` | The module of the recording interaction, for a player that does not run its own: it records nothing, and says so |
 | `imsmanifest.xml` | The manifest of them all |
 
-These are the simulation's `package/`. Beside it, `write-simulations` writes `cohort-scores.json` where the sheet states a `cohortScore`: the `cohort_scores` that an examination of the simulation states, as the [platform API](../docs/platform-api/results.md#cohort-scores) takes them, one for each outcome `_COHORT`. A `standardised` one standardises the section's or the score's points; an `irt_2pl` one estimates the ability from the items of its section alone, or, for a score of several sections, from those of the whole test, and none for a score that a marker gives. Each is placed on the sheet's mean and standard deviation. The browser runs give them to the examination before its publication.
+These are the simulation's `package/`. Beside it, `write-simulations` writes `cohort-scores.json` where the sheet states a `cohortScore`: the `cohort_scores` that an examination of the simulation states, as the [platform API](../docs/platform-api/results.md#cohort-scores) takes them, one for each outcome `_COHORT`. A `standardised` one standardises the section's or the score's points; an `irt_2pl` one estimates the ability from the items of its section alone, or, for a score of several sections, from those of the whole test, and none for a score that a marker gives. Each is placed on the sheet's mean and standard deviation. The browser runs give the file to the examination before its publication, on the screen of its cohort scores.
 
-| Kind | The `n`-th question of a section |
+What each kind of question looks like, and which of its answers are right, stands where the writer makes it, in [`question.rs`](../tools/provatia-programmes/src/package/question.rs) and [`right_parts.rs`](../tools/provatia-programmes/src/package/right_parts.rs).
+
+### Outcomes
+
+A sheet names the outcomes of the test in its `reported`, `levels`, and `rank`, and a script in what it expects:
+
+| Outcome | Holds |
 |---|---|
-| `choice` | One of the sheet's options, `A` on: the correct option, or the best weight, is `A` in the first item, `B` in the second, and so on round |
-| `multipleChoice` | Every correct option of four, `A` to `D`: two are correct, the first `A` in the first item, `B` in the second, and so on round, and the next one after it. In an item of several questions, as many options as those are correct, and no more can be chosen. Where the kind states its `answers`, that many are correct |
-| `match` | A table of three statements, `P1` to `P3`, each answered `Benar` or `Salah`: the first is `Benar` in the first item, `Salah` in the second, and so on, and each next statement the other |
-| `matching` | A table with a row for each question of the item, each given one of the columns, the entries of the list; the first row's is the `n`-th entry, and each next row's the entry after it |
-| `headings` | A list of headings, more than the questions of the item, each moved to the gap of a paragraph; correct as in `matching` |
-| `textEntry` | A gap filled in with a whole number: `n` |
-| `completeText` | Notes with a numbered gap for each question of the item, filled in with a word or two or a number |
-| `completeWords` | A paragraph whose first sentence is whole and in which every second word after it lacks its second half, ten words in all; each gap shows a dash for each missing letter until the candidate types |
-| `buildSentence` | A first speaker's sentence, and a reply into whose five gaps five of six words are moved; right only where every gap is |
-| `dropDowns` | A text of five gaps, each filled from a list of four words of its own |
-| `wordBank` | The same text, into whose five gaps five of eight words are moved |
-| `typedWords` | The same text, which is heard, its five missing words typed as they are spelled |
-| `order` | Five paragraphs, moved from the order they are shown in to that of the text: a point for each two that follow one another there as in the text |
-| `wrongWords` | A transcript in which each word can be marked, five of them not those that are heard |
-| `dictation` | A sentence of eight words that is heard and typed: a point for each word that the answer holds, wherever it stands and whatever the case of its first letter |
-| `wrongPart` | The wrong one of the four underlined parts of a sentence, `A` in the first item, `B` in the second, and so on round |
-| `extendedText` | A text written, which a marker scores, once or by its traits; its words counted where the sheet says so, by the class `qti-counter-up` and `data-counter-unit="words"`, and its text kept in its box by `data-clipboard="interaction"` |
-| `correction` | The wrong part of a sentence, of two found as hottext, `A` in the first item, `B` in the second, and so on round, and its correction, one of four options, the next label round: right only where both are |
-| `spokenAnswer` | An answer spoken, through the recording interaction `urn:provatia:interaction:recording` with its seconds of preparation and response, which a marker scores, once or by its traits. The player starts the preparation once the recording that asks for the answer has been heard. One whose `material` is an `introduction` is titled `Perkenalan diri` and stands for no question, as `instructions` do |
-| `instructions` | A page that asks for no answer, titled `Petunjuk`, in a section that holds nothing else and does not count. It stands for no question, and so has no number ([interpretation INT-124](../conformance/interpretations.md#int-124-how-many-questions-an-item-stands-for)) |
+| `<section>`, `<score>` | The points of a section with a maximum, and of a score of several sections |
+| `<section>_SCALED`, `<score>_SCALED` | The same on its scale, where it has a conversion |
+| `<section>_COHORT`, `<score>_COHORT` | Where the sheet has a `cohortScore`, the score that the assessment platform computes, from the points of all candidates or from the answers of one |
+| `<outcome>_LEVEL` | The level that a score reaches, where the sheet has `levels` of it |
+| `SCORE` | The total |
+| `PASS` | Whether each score with a threshold reaches it |
+| The identifier of `stages` | The final score across the stages |
+| The identifier of an `earlier` stage | The score of that stage, which staff give each entry under its title |
 
-An outcome that a marker sets is externally scored: `SCORE`, by `human`, or each trait's own, by `externalMachine`, which a program of the organisation or a person gives ([Marking](../docs/platform-api/marking.md)). A rubric tells the marker which traits are decisive, and the test adds the traits of a response only where each of these has points. Where the parts of a question score by themselves, one marked or chosen wrongly takes back the points the sheet gives an incorrect answer, and the question never has less than 0.
-
-A question that plays a recording begins with a media interaction that starts it by itself and plays it once, or as its `plays` and `startedBy` say, playing again by itself while plays remain where it starts by itself, whose plays the response `PLAYS` counts. A question with a `text` shows a sentence written for this repository in that language before its interaction, and one whose `directions` are `en` gives its prompt in English with a catalog card of keyword translation into Indonesian.
+A score, and its level, is NULL for a candidate who was given none of its parts.
 
 ## Test templates
 
@@ -289,7 +206,6 @@ A template departs from the test of the reference simulation in this:
 | The items of a section | None; where each question has a weight or a time of its own, a reference for each, whose `href` names no file |
 | A score, a level, or a label a candidate reads, of a section left out | Left out, and so is a total that combines nothing kept; a total of every section is of those kept |
 | A cohort score by `irt_2pl` | `standardised`, since an author's questions carry no parameters |
-| A `correction` | A question of one right answer |
 
 `cargo test --package provatia-programmes` fills each template with the questions of the reference simulation and takes it beside that, input by input, as every script of the programme says. A template gives each score that a script states of the parts it has; what the templates leave out stands in the coverage matrix, with the reason.
 
@@ -299,10 +215,8 @@ A template departs from the test of the reference simulation in this:
 |---|---|---|
 | SKD CPNS | BKN's CAT simulation, `https://cat.bkn.go.id/simulasi` | It asks for an account and a captcha |
 | SKD CPNS | The FAQ of SSCASN, `https://sscasn.bkn.go.id/faq` | Its page is drawn by a script and served no text |
-| SKD CPNS | Keputusan Menteri PANRB Nomor 321 Tahun 2024, of the previous edition | The PDF is a scan without text |
 | SKD CPNS | BKN's videos of the technical briefing and of the live score | Videos were not watched |
 | TKA | The question screens of Ayo Coba TKA | They open only after a login, which was not made |
-| TKA | Its installer for schools without a connection | Its download did not finish |
 | TOEFL ITP | The Bring Your Own Proctor procedures for a test at home | The administering institution hands them out, and ETS publishes no copy |
 | TOEFL ITP | A tutorial or a description of the screens of the digital Level 1 and Level 2 | None was found on ETS's hosts |
 | TOEFL ITP | The interactive sample of the Speaking test | A web application that was not run; its transcript was read |
@@ -325,18 +239,16 @@ A template departs from the test of the reference simulation in this:
 | TBS LPDP | The help site `bantuan.lpdp.kemenkeu.go.id` | Its certificate is of another host, so it was not opened |
 | UTBK SNBT | The question screen of the practice site of 2025 | The Internet Archive holds only its redirections, and the site no longer answers |
 | UTBK SNBT | The owner's videos of the conduct of UTBK | Videos were not watched |
-| UTBK SNBT | The participant card and the account | They are behind an account |
 | UTBK SNBT | Whether Literasi Ilmu Pengetahuan of 2027 has one score or two | The certificate of 2026 gives Literasi dalam Bahasa Indonesia two, Saintek and Soshum, and no document of 2027 shows a certificate |
 | Seleksi Kedinasan | The number of questions, the time, and the scoring of TPA, TBI, and the psychological test of PKN STAN | No document of PKN STAN read gives them; the sheet holds placeholders |
 | Seleksi Kedinasan | The screens of the further tests of each school | No document of a school read shows them |
 | SIMAK UI | The question screen, the movement within a subtest, and the end | No page of Universitas Indonesia read shows them; its simulation is behind the applicant's account |
 | SIMAK UI | How the scores of the subtests make the result | Only behind the applicant's account at `enrollment.ui.ac.id`; the total is a placeholder |
 | UKBI Adaptif | The questions of the two public samples, `https://ukbi.kemendikdasmen.go.id/simulasi` | They open past a form that asks for a name, a profession, and an answer to a check against automated readers; the start page names three sections, of 20 questions in all and of 30 for a deaf candidate, and a summary of results at the end |
-| UKBI Adaptif | The screens of the test, its time, and the movement between sections | No page of Badan Bahasa read shows them |
-| UKBI Adaptif | The questions of each testlet, the rule that leads from one to the next, and the parameters of its items | Badan Bahasa names multistage adaptive testing, the four testlets of each adaptive section, and item response theory, and no more; the sheet holds placeholders |
+| UKBI Adaptif | The answers that lead from a testlet to an easier, an equal, or a harder one, and the parameters of the items | Badan Bahasa's guide for candidates of 2023 draws the levels and the ways between them, and gives neither; the sheet holds placeholders |
 | JFT-Basic | The "Operating Guide" video | Videos were not watched |
 | JFT-Basic | The real test screen | Only the images of the samples and the owner's slides were read |
-| JLPT | Every page of `jlpt.jp` | The site was closed for maintenance from 19 December 2026, and still on the 24th; its pages were read in the Internet Archive's copies of December 2025 to October 2026 |
+| JLPT | The pages of `jlpt.jp` on results, points, and common questions | Closed for maintenance from 19 December 2026, and still on the 25th; read in the Internet Archive's copies of August to October 2026 |
 | JLPT | The sample booklets of N4 to N1 | Not opened; furigana are stated of N5 alone |
 | EPS-TOPIK | The Open Test files and the attachments of KP2MI's announcements | The links of the first run scripts; the second are the schedules of candidates and a guide to printing the card, by their names, and were not opened |
 | EPS-TOPIK | Whether the tablet shows a score at the end of the real test | HRD Korea's demonstration shows none; the manual of the tablet's application, under Unconfirmed, shows an end with a score to view and one without |
@@ -347,7 +259,6 @@ A template departs from the test of the reference simulation in this:
 | SKB CPNS | A screen of the score of SKB | No document of BKN read shows one apart from that of SKD |
 | SKB CPNS | The number of questions, the time, and the scoring of a psychological test an agency adds | Kementerian PANRB names the test and its weight alone; the sheet holds placeholders |
 | PPPK | The decree of the selection of Sekolah Rakyat of 2026 | Not found in the legal database of Kementerian PANRB, whose search is drawn by a script |
-| PPPK | The annex of Keputusan Menteri PANRB Nomor 652 Tahun 2023 with Teknis thresholds by job | Its scan lost the text in recognition |
 
 The only document of the owners that shows the screens of CAT BKN is BKN's guide for committees of 2018, of 100 questions in 90 minutes. The journey sheets of SKD CPNS, SKB CPNS, PPPK, and Seleksi Kedinasan take their screens from it, which BKN wrote for the CPNS selection, and their counts and times from the decrees.
 
@@ -370,9 +281,9 @@ Facts found only outside the owners' documents. None is a value of a sheet or ma
 |---|---|---|
 | SKD CPNS | A button "Ragu-ragu" that marks a question as doubtful | Tutoring and news sites |
 | SKD CPNS | BKN's simulation is the same as the test | News sites |
-| PPPK | The application closes by itself at the time limit | A news site, 2022 |
+| PPPK | At the time limit, the application closes by itself, beyond taking the answers as they stand | A news site, 2022 |
 | UTBK SNBT | Login by participant number and NISN, a tutorial, white and green boxes in the list of questions, a stop at the time limit, and no early end | A rules sheet of one Pusat UTBK, whose author is not named |
 | UTBK SNBT | Scoring by item response theory, and no points taken for a wrong answer | News and tutoring sites |
-| TKA | The scale of 200 to 800 of 2026 from a two-parameter logistic model | News reposted by a unit of the ministry |
+| TKA | 25 questions in each chosen subject of 2026, where the ministry's plan of February 2026 has 30 | A news site, 29 May 2026 |
 | TKA | A button "Ragu-ragu", a list of white and blue boxes, the time at the top, and "Selesai" on the last question | A news site's walk through the simulation of the Asesmen Nasional |
 | EPS-TOPIK | On the tablet: Reading and Listening in one list of 40 questions with Previous and Next, answered ones in blue; a recording that the candidate starts and hears twice in a row, with no other question open while it plays; an image enlarged with two fingers; the answers submitted from 30 minutes after the start, and by themselves at the end of the time | The manual of the examinee's application, © 2022 of its maker NSDevil, on the site of Sri Lanka's bureau of foreign employment, `slbfe.lk` |

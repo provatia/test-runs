@@ -66,17 +66,36 @@ export async function expectOptions(page: Page, labels: string): Promise<void> {
   }
 }
 
+/**
+ * The run "named for a screen reader": the time left, and each of the
+ * `count` options of the question shown, are found by their role and name.
+ */
+export async function screenReaderRun(
+  runs: Runs,
+  page: Page,
+  count: number,
+): Promise<void> {
+  await runs.run("named for a screen reader", async () => {
+    await expect(
+      page.getByRole("button", { name: /^Time left: / }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("radio", { name: /^Jawaban [A-E]$/ }),
+    ).toHaveCount(count);
+  });
+}
+
 /** Presses, for each statement of the question shown in turn, its column of `columns`. */
 export async function answerStatements(
   page: Page,
   columns: readonly string[],
 ): Promise<void> {
   for (const [index, column] of columns.entries()) {
-    const button = page
-      .getByRole("group", { name: `Pernyataan ${String(index + 1)}` })
-      .getByRole("button", { name: column });
-    await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+    const radio = page
+      .getByRole("radiogroup", { name: `Pernyataan ${String(index + 1)}` })
+      .getByRole("radio", { name: column });
+    await radio.click();
+    await expect(radio).toBeChecked();
   }
 }
 

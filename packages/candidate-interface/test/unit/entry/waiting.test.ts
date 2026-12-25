@@ -168,8 +168,7 @@ test("a candidate who waits as the attempt that goes on in another browser is co
     page: "end",
     end: "over",
     allSaved: false,
-    candidatesRead: "score",
-    inSafeExamBrowser: true,
+    entry: { ...REFUSED, ended: "completed", safe_exam_browser: true },
   });
   expect(held.token()).toBeUndefined();
 });

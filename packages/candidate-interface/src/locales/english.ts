@@ -1,4 +1,5 @@
 import { ENGLISH as FIRST } from "./first/english.ts";
+import { SCORE_STRINGS } from "./score.ts";
 
 /** The English strings, with those of the first load. */
 export const ENGLISH = {
@@ -13,7 +14,7 @@ export const ENGLISH = {
     title: "Waiting to start",
     heading: (name: string) => `You are in, ${name}.`,
     explanation:
-      "Your invigilator will let you in soon. Then you press Start, and only then does your time begin.",
+      "Your invigilator will let you in soon, and then you press Start.",
     /** The explanation to a candidate whose attempt goes on. */
     resumes:
       "Your invigilator will let you go on soon. The examination opens here by itself, where you stopped, with every answer that was saved.",
@@ -21,11 +22,6 @@ export const ENGLISH = {
       `${name}, ${reference}. Not you? Press nothing, and tell your invigilator.`,
     offline:
       "This page gets no answer. You keep your place, and the page goes on by itself. If this lasts, check your network.",
-    resultReleased:
-      "Once your result is released, the same code shows it here.",
-    resultAtEnd: "Your result is shown here as soon as you end.",
-    resultTold:
-      "Your result is not shown here: whoever gave you the code will tell you.",
     /** Heads the result of an earlier attempt, completed at `time`. */
     earlier: (time: string) => `Your result of ${time}`,
   },
@@ -37,7 +33,6 @@ export const ENGLISH = {
   },
   start: {
     heading: (name: string) => `You may start, ${name}.`,
-    explanation: "Your time begins when you press Start.",
     /** Starts the attempt, and names the page in the browser's tab. */
     start: "Start",
     /** Why a press of Start did not start the attempt, by its reason. */
@@ -116,10 +111,6 @@ export const ENGLISH = {
     savedKept:
       "Every answer saved before the end is kept. One that had not arrived by then is not.",
     askWhy: "If you do not know why, ask whoever gave you the code.",
-    readLater:
-      "You may close this page. To see your result once it is released, enter the same code here again.",
-    toldLater:
-      "You may close this page. Your result is not shown here: whoever gave you the code will tell you.",
   },
   choice: {
     keep: "Keep the result",
@@ -134,27 +125,28 @@ export const ENGLISH = {
     cancelled: "You cancelled this result. It will never be released.",
   },
   result: {
+    ...SCORE_STRINGS.en,
     /** The title of the browser's tab. */
     title: "Your result",
     completedAt: (time: string) => `Completed on ${time}`,
-    /** Names the score of a test that declares no outcome for candidates. */
-    score: "Score",
-    of: (maximum: string) => `of ${maximum}`,
-    yes: "Yes",
-    no: "No",
     /** In the place of a value that rests on a score still awaited. */
     awaitsMark: "Awaiting a mark",
     awaitingMarks:
       "Some answers are still to be marked, so this result may change. The same code shows it later.",
-    rank: (rank: string, ranked: string) => `Your rank: ${rank} of ${ranked}`,
-    rankFrom: (time: string) =>
-      `Your rank is shown here from ${time}, when the examination closes.`,
+    rank: (rank: string, ranked: string) => `Rank ${rank} of ${ranked}`,
+    rankSoFar: (rank: string, ranked: string) =>
+      `Rank ${rank} of ${ranked} so far`,
+    rankOpenUntil: (time: string) =>
+      `It may change until the examination closes, ${time}.`,
+    rankToCome: "Your rank is still to come. The same code shows it later.",
     /** Before the label of the cut. */
     withinCut: "You are within the cut",
     outsideCut: "You are outside the cut",
     cutRule:
       "The cut marks the ranks that this rule of the testing programme passes to its next stage. It is no decision of the programme's owner.",
     review: "See my answers",
+    /** The same, where it shows the solutions too. */
+    reviewWithSolutions: "See the answers and explanations",
     unavailable:
       "Your answers could not be opened. Try again in a moment. If this lasts, check your network.",
     report: "Open the score report",

@@ -77,7 +77,7 @@ impl AssessmentSection {
     /// # Errors
     ///
     /// Returns the diagnostics of a document that is not well-formed XML or
-    /// violates the QTI 3.0.1 binding.
+    /// violates the QTI 3.0.1 XSD.
     pub fn read(text: &str) -> Result<Self, DocumentError> {
         Self::read_tree(&xml::parse(text)?)
     }
@@ -88,8 +88,7 @@ impl AssessmentSection {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a tree that violates the QTI 3.0.1
-    /// binding.
+    /// Returns the diagnostics of a tree that violates the QTI 3.0.1 XSD.
     pub fn read_tree(root: &Element) -> Result<Self, DocumentError> {
         read::tree(
             root,
@@ -101,9 +100,9 @@ impl AssessmentSection {
     }
 
     /// Writes the section as a section document. Written from a model that
-    /// [`AssessmentSection::read`] returned, the document validates against
-    /// the QTI 3.0.1 XSD and reads back to an equal model; a model built or
-    /// changed in code is written as it is, unchecked.
+    /// [`AssessmentSection::read`] returned, it is as valid as the document read
+    /// and reads back to an equal model; a model built or changed in code is
+    /// written as it is, unchecked.
     #[must_use]
     pub fn to_xml(&self) -> String {
         Writer::document(self)

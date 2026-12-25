@@ -2,8 +2,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import {
-  chooseFor,
   closeExamination,
+  giveNeeded,
   releaseOthers,
 } from "../../steps/staff.ts";
 import {
@@ -19,7 +19,11 @@ import {
   TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { admissionRuns, identityRuns } from "../steps/delivery.ts";
-import { reportRuns, resultLaterRun } from "../steps/results.ts";
+import {
+  reportRuns,
+  resultLaterRun,
+  terminatedRuns,
+} from "../steps/results.ts";
 import {
   expectOptions,
   playsOnceRun,
@@ -57,14 +61,14 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
     mark: MARK,
     scoreReports: true,
   });
-  await chooseFor(administrator, id, ANI, [
-    "CHOSEN_PARTS",
-    ["listening", "reading"],
-  ]);
-  await chooseFor(administrator, id, BUDI, [
-    "CHOSEN_PARTS",
-    ["speaking", "writing-sentences", "writing-tasks"],
-  ]);
+  await giveNeeded(administrator, id, ANI, { parts: ["Listening", "Reading"] });
+  await giveNeeded(administrator, id, BUDI, {
+    parts: [
+      "Speaking",
+      "Writing, questions 1 to 5",
+      "Writing, questions 6 to 8",
+    ],
+  });
 
   // Ani: Listening, whose first recording plays once by itself.
   const ani = await newPage(browser);
@@ -192,5 +196,6 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
   await identityRuns(runs, browser, simulation, [
     "photo beside the waiting entry",
   ]);
+  await terminatedRuns(runs, browser, { ...simulation, parts: ["Reading"] });
   runs.write();
 });

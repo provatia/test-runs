@@ -1,5 +1,6 @@
 //! The LTI tool on a database of its own, as a client of stand-in kernels.
 
+mod completed_attempts;
 mod configuration;
 mod database;
 mod deep_linking;

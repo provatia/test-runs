@@ -3,6 +3,8 @@
 //! The executable `provatia-lti-tool` is the tool; this library holds its
 //! parts, which its tests use. `docs/lti-tool.md` describes how it works.
 
+#![cfg_attr(not(test), warn(clippy::disallowed_methods))]
+
 pub mod binding;
 pub mod configuration;
 pub mod database;

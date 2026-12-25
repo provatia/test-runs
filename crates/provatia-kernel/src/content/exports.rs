@@ -1,12 +1,13 @@
 //! Exporting content as a content package: a test version with what it
-//! pins, or a set of item versions, each document as stored at its path,
-//! with the parts and assets of its root, those of what is placed in the
-//! test's root under the directory it is placed in. A file of a root an
-//! import created is declared by the resource that declared it in the package,
-//! with that resource's metadata, unless it is a document's version the
-//! import did not store. The metadata of an item is completed with what its
-//! document states. When every document is a version one import stored, the
-//! package's identifier and metadata name the export.
+//! pins, or a set of item versions with the stimuli they refer to, each
+//! document as stored at its path, with the parts and assets of its root,
+//! those of what is placed in the test's root under the directory it is
+//! placed in. A file of a root an import created is declared by the resource
+//! that declared it in the package, with that resource's metadata, unless it
+//! is a document's version the import did not store. The metadata of an item
+//! is completed with what its document states. When every document is a
+//! version one import stored, the package's identifier and metadata name the
+//! export.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,10 +19,11 @@ use futures_util::stream::{self, StreamExt};
 use provatia_api::{MAX_BODY_READ_TIME, member};
 use provatia_qti::Identifier;
 use provatia_qti_package::{
-    Manifest, PackageBuilder, PackageError, PackageFailure, PackagePath, Resource, ResourceType,
-    name_moved_documents, package_path,
+    Limits, Manifest, PackageBuilder, PackageError, PackageFailure, PackagePath, Resource,
+    ResourceType, name_moved_documents, package_path,
 };
 use provatia_service::log;
+use provatia_service::transactions::uninterrupted;
 use tokio::sync::{OwnedSemaphorePermit, mpsc};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -30,11 +32,11 @@ use super::assets::{self, RootAsset};
 use super::packages::PackageTurns;
 use super::parts::{self, RootPart};
 use super::versions::{self, ExportedVersion, VersionSize};
-use super::{modules, packages, pins, topics};
+use super::{modules, packages, pins, references, topics};
 use crate::api::blocking;
 use crate::api::body::Members;
 use crate::api::problem::{ApiError, ContentTurnProblems, Invalid, Problem};
-use crate::database::{Transaction, tenant_transaction, uninterrupted};
+use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentKind, ItemId, RootId, TenantId, TestId};
 use crate::storage::{AssetObject, Storage};
 use crate::tenancy::authentication::Credential;
@@ -61,8 +63,9 @@ enum ExportContent {
 impl ExportContent {
     /// The versions to export, each a content object and the number of its
     /// version, in order: a test version first, with what it pins, or each
-    /// item version once; with each of the paths the test's root holds one at
-    /// that it pins, those of an item none.
+    /// item version once, and then each stimulus they refer to; with each of
+    /// the paths the test's root holds one at that it pins, which items and
+    /// their stimuli have none of.
     async fn versions(&self, transaction: &mut Transaction) -> Result<ExportedPaths, ApiError> {
         match self {
             ExportContent::Test(test, version) => {
@@ -76,10 +79,16 @@ impl ExportContent {
             }
             ExportContent::Items(items) => {
                 let mut met = BTreeSet::new();
-                Ok(items
+                let mut versions: Vec<(Uuid, i32)> = items
                     .iter()
                     .map(|entry| (entry.item.uuid(), entry.version))
                     .filter(|version| met.insert(*version))
+                    .collect();
+                let stimuli =
+                    references::resolve_stimuli(transaction, &versions, self.field()).await?;
+                versions.extend(stimuli);
+                Ok(versions
+                    .into_iter()
                     .map(|version| (version, Vec::new()))
                     .collect())
             }
@@ -231,7 +240,9 @@ impl utoipa::PartialSchema for ExportContent {
                     .max_items(Some(MAX_EXPORTED_ITEMS)),
             )
             .required("items")
-            .description(Some("A set of item versions."));
+            .description(Some(
+                "A set of item versions, with the stimuli they refer to.",
+            ));
         OneOfBuilder::new()
             .item(test)
             .item(items)
@@ -273,6 +284,7 @@ struct ExportedItem {
     tag = "content",
     summary = "Export content as a package",
     description = "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, \
+                   with the stimuli they refer to in the version a test created now would pin, \
                    as a QTI 3 content package: each document byte for byte as stored at its path, with the parts \
                    and assets of its root, and those of an item or a section placed in the test's root under the \
                    directory it is placed in, or the first when the test holds what its root stored in several. A \
@@ -289,7 +301,7 @@ struct ExportedItem {
         (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body names a version the tenant lacks, content whose roots hold different files at one path, content whose files exceed the 128 MiB an import takes, whose package would be longer than those 128 MiB, or whose documents take more memory than an import may: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The body names a version the tenant lacks, an item that refers to a stimulus its root lacks, content whose roots hold different files at one path, content whose files exceed the 128 MiB an import takes, whose package would be longer than those 128 MiB, or whose documents take more memory than an import may: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ContentTurnProblems,
     ),
     security(("api_credential" = ["content:read"])),
@@ -314,17 +326,19 @@ pub(crate) async fn export(
     exported.refuse_missing(&sizes)?;
     exported.refuse_two_versions(&paths, &sizes)?;
     let layout = Layout::of(&paths, &sizes)?;
-    let held = held_bytes(&mut transaction, &layout, &sizes).await?;
+    let length = file_bytes(&mut transaction, &layout, &sizes).await?;
     transaction.commit().await?;
     // Room and the turn are awaited in no transaction. Versions never change, but
     // one may be deleted meanwhile, which its read finds.
-    let held = packages.room_for(held).await?;
+    // The archive written of the files is hardly longer than they are.
+    let held = packages.room_for(2 * length).await?;
     let turn = packages.take().await?;
     // Writing the package goes on when the client leaves, so the turn does too.
     let archive = uninterrupted(async move {
         let _turn = turn;
         let of = (&credential, &storage);
-        archive(of, &exported, &versions, sizes, layout).await
+        let limits = packages::limits(length);
+        archive(of, &exported, &versions, sizes, layout, limits).await
     })
     .await?;
     let headers = [
@@ -340,6 +354,7 @@ pub(crate) async fn export(
 /// the length the response states, which ends the connection.
 fn archive_body(archive: Bytes, held: OwnedSemaphorePermit) -> Body {
     let (sender, receiver) = mpsc::channel(1);
+    #[expect(clippy::disallowed_methods, reason = "it reads no database")]
     tokio::spawn(async move {
         let sending = async {
             for chunk in archive.chunks(packages::CHUNK_BYTES) {
@@ -361,13 +376,14 @@ fn archive_body(archive: Bytes, held: OwnedSemaphorePermit) -> Body {
 
 /// The archive of `versions`, those `exported` names, of `sizes`, at the
 /// paths of `layout`, for the client of `credential`, its assets read from
-/// `storage`.
+/// `storage`, and what describes it held within `limits`.
 async fn archive(
     (credential, storage): (&Credential, &Storage),
     exported: &ExportContent,
     versions: &[(Uuid, i32)],
     mut sizes: BTreeMap<(Uuid, i32), VersionSize>,
     layout: Layout,
+    limits: Limits,
 ) -> Result<Bytes, ApiError> {
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
     let mut stored = load_documents(&mut transaction, versions).await?;
@@ -384,7 +400,7 @@ async fn archive(
     let placed = layout.placed(&sizes);
     let module_files = modules::list_files(&mut transaction, &placed).await?;
     let roots: Vec<RootId> = layout.directories.keys().copied().collect();
-    let manifests = packages::list_manifests(&mut transaction, &roots).await?;
+    let manifests = load_manifests(&mut transaction, &roots, &documents, limits).await?;
     let root_parts = parts::list_by_roots(&mut transaction, &roots).await?;
     let root_assets = assets::list_by_roots(&mut transaction, &roots).await?;
     transaction.commit().await?;
@@ -401,11 +417,91 @@ async fn archive(
             root_parts,
             asset_files,
         )?;
-        write(&files)
+        write(files)
     })
     .await?;
     within_import(archive.len())?;
     Ok(archive)
+}
+
+/// What the manifest of each of `roots` that an import created says of the
+/// export of `documents`. The manifests are read a part at a time, so that an
+/// export of a few items of many imports holds little of each.
+///
+/// # Errors
+///
+/// Refuses an export whose own manifest will pass `limits`, before more of it
+/// is held.
+async fn load_manifests(
+    transaction: &mut Transaction,
+    roots: &[RootId],
+    documents: &[ExportedVersion],
+    limits: Limits,
+) -> Result<BTreeMap<RootId, Manifest>, ApiError> {
+    let mut imported: BTreeMap<RootId, BTreeMap<String, ResourceType>> = BTreeMap::new();
+    for document in documents.iter().filter(|document| document.imported) {
+        let location = &document.version.location;
+        let paths = imported.entry(location.root).or_default();
+        paths.insert(location.path.clone(), resource_type(document.kind));
+    }
+    let whole = one_import(roots, documents).is_some();
+    let mut left = limits.document_memory_bytes;
+    let mut manifests = BTreeMap::new();
+    for batch in packages::manifest_batches(transaction, roots).await? {
+        for (root, text) in packages::list_manifests(transaction, &batch).await? {
+            let imported = imported.remove(&root).unwrap_or_default();
+            let (manifest, bytes) = blocking::run(move || {
+                let mut manifest = Manifest::read(&text)
+                    .map_err(|error| ApiError::unusable_stored("manifest", &log::chain(&error)))?;
+                if !whole {
+                    // The metadata of the import's package, which this is not.
+                    manifest.metadata.curriculum_standards = None;
+                    manifest.metadata.lom = None;
+                }
+                let resources = &mut manifest.resources;
+                resources.retain(|resource| describes(resource, &imported));
+                resources.shrink_to_fit();
+                let bytes = manifest.reading_bytes();
+                Ok((manifest, bytes))
+            })
+            .await?;
+            left = left.checked_sub(bytes).ok_or_else(|| {
+                too_much_memory(&PackageFailure::TooMuchMemory {
+                    limit_bytes: limits.document_memory_bytes,
+                })
+            })?;
+            manifests.insert(root, manifest);
+        }
+    }
+    Ok(manifests)
+}
+
+/// The root of `roots`, those of `documents`, when one import stored every
+/// version of them, so that the export is a package of that import's name
+/// and metadata.
+fn one_import(roots: &[RootId], documents: &[ExportedVersion]) -> Option<RootId> {
+    match roots {
+        [root] if documents.iter().all(|document| document.imported) => Some(*root),
+        _ => None,
+    }
+}
+
+/// Whether `resource`, which an import's manifest declares, describes a file
+/// of the export. Every part and asset of the import's root is one, but of
+/// its documents those of `imported` alone, each a path with the type of its
+/// resource: the metadata of a document describes the version that the
+/// import stored.
+fn describes(resource: &Resource, imported: &BTreeMap<String, ResourceType>) -> bool {
+    let main = resource.main_file();
+    !is_document(resource)
+        || main.is_some_and(|main| imported.get(main.as_str()) == Some(&resource.resource_type))
+}
+
+/// Whether `resource` is that of a document, which its main file is.
+fn is_document(resource: &Resource) -> bool {
+    ContentKind::ALL
+        .map(resource_type)
+        .contains(&resource.resource_type)
 }
 
 /// Each of `assets` with its bytes, read from `storage`
@@ -563,15 +659,14 @@ fn directory_of(held: &str, stored: &str) -> Result<String, ApiError> {
         })
 }
 
-/// The bytes the export holds in memory: its documents, with the parts and
-/// assets of their roots, and the archive written of them, which is hardly
-/// longer.
+/// The bytes of the files of the export: its documents, with the parts and
+/// assets of their roots.
 ///
 /// # Errors
 ///
 /// Refuses files of more bytes than an import takes as an archive, before
 /// any is read.
-async fn held_bytes(
+async fn file_bytes(
     transaction: &mut Transaction,
     layout: &Layout,
     sizes: &BTreeMap<(Uuid, i32), VersionSize>,
@@ -584,7 +679,6 @@ async fn held_bytes(
     usize::try_from(total)
         .ok()
         .filter(|total| *total <= limit)
-        .map(|total| 2 * total)
         .ok_or_else(|| {
             ApiError::invalid_request(vec![Invalid::field(
                 "",
@@ -635,8 +729,7 @@ struct Files {
     one_import: Option<RootId>,
     /// The files of each root in each directory that holds them, by path.
     by_directory: BTreeMap<(RootId, String), BTreeMap<PackagePath, ExportedFile>>,
-    /// The manifest of each root an import created, as the import stored
-    /// it.
+    /// What the manifest of each root an import created says of the export.
     manifests: BTreeMap<RootId, Manifest>,
 }
 
@@ -656,9 +749,6 @@ enum Origin {
     Document {
         /// The document's kind, which gives the type of its resource.
         kind: ContentKind,
-        /// Whether the import that created its root stored the version,
-        /// so that the resource that import declared describes it.
-        imported: bool,
         /// Its topic, when it is an item that has one.
         topic: Option<String>,
     },
@@ -670,8 +760,9 @@ enum Origin {
 
 impl Files {
     /// The files of `documents`, the first naming the export, and the parts
-    /// and assets of their roots, where `layout` puts them, with the
-    /// `manifests` of the roots imports created. The package also holds
+    /// and assets of their roots, where `layout` puts them, with what the
+    /// `manifests` of the roots imports created say of them. The package
+    /// also holds
     /// `module_files`, the files placed items load their modules from, each
     /// by its root and its path, at that path, as a module location is
     /// named from the top of a package.
@@ -685,7 +776,7 @@ impl Files {
         layout: &Layout,
         module_files: &BTreeSet<(RootId, String)>,
         documents: Vec<ExportedVersion>,
-        manifests: Vec<(RootId, String)>,
+        manifests: BTreeMap<RootId, Manifest>,
         root_parts: Vec<RootPart>,
         root_assets: Vec<(RootAsset, Bytes)>,
     ) -> Result<Self, ApiError> {
@@ -695,18 +786,8 @@ impl Files {
             .ok_or_else(|| {
                 ApiError::unusable_stored("content", "an exported document has no QTI identifier")
             })?;
-        let manifests = manifests
-            .into_iter()
-            .map(|(root, manifest)| {
-                Manifest::read(&manifest)
-                    .map(|manifest| (root, manifest))
-                    .map_err(|error| ApiError::unusable_stored("manifest", &log::chain(&error)))
-            })
-            .collect::<Result<BTreeMap<_, _>, _>>()?;
-        let one_import = match layout.directories.keys().collect::<Vec<_>>().as_slice() {
-            [root] if documents.iter().all(|document| document.imported) => Some(**root),
-            _ => None,
-        };
+        let roots: Vec<RootId> = layout.directories.keys().copied().collect();
+        let one_import = one_import(&roots, &documents);
         let mut paths = PackagePaths::new(field, layout, &documents);
         let mut exported = Self {
             identifier,
@@ -718,7 +799,6 @@ impl Files {
             let location = document.version.location;
             let origin = Origin::Document {
                 kind: document.kind,
-                imported: document.imported,
                 topic: document.topic,
             };
             let text = document.version.document;
@@ -788,7 +868,7 @@ fn under(directory: &str, path: &str) -> String {
 }
 
 /// The package of `exported`, as a ZIP archive.
-fn write(exported: &Files) -> Result<Bytes, ApiError> {
+fn write(exported: Files) -> Result<Bytes, ApiError> {
     let import = exported
         .one_import
         .and_then(|root| exported.manifests.get(&root));
@@ -833,6 +913,8 @@ fn write(exported: &Files) -> Result<Bytes, ApiError> {
     }
     let files = exported.by_directory.values().flat_map(BTreeMap::values);
     let length = files.map(|file| file.bytes.len()).sum();
+    // The builder holds what the package takes of the manifests.
+    drop(exported);
     builder
         .build(packages::limits(length))
         .map_err(|error| unbuilt(&error))
@@ -842,20 +924,22 @@ fn write(exported: &Files) -> Result<Bytes, ApiError> {
 /// documents take more memory than an export may, or stored content is no
 /// longer valid.
 fn unbuilt(error: &PackageError) -> ApiError {
-    let memory = error
+    error
         .rejections()
         .iter()
-        .find(|rejection| matches!(rejection.failure, PackageFailure::TooMuchMemory { .. }));
-    match memory {
-        Some(rejection) => ApiError::invalid_request(vec![Invalid::field(
-            "",
-            format!(
-                "names more content than one export holds: {}",
-                rejection.failure
-            ),
-        )]),
-        None => ApiError::unusable_stored("content", &log::chain(error)),
-    }
+        .map(|rejection| &rejection.failure)
+        .find(|failure| matches!(failure, PackageFailure::TooMuchMemory { .. }))
+        .map_or_else(
+            || ApiError::unusable_stored("content", &log::chain(error)),
+            too_much_memory,
+        )
+}
+
+/// The refusal of an export that would take more memory than one may, as
+/// `failure` says.
+fn too_much_memory(failure: &PackageFailure) -> ApiError {
+    let detail = format!("names more content than one export holds: {failure}");
+    ApiError::invalid_request(vec![Invalid::field("", detail)])
 }
 
 /// `resources`, those an import's manifest declares, with their files under
@@ -877,35 +961,23 @@ fn resources_under(directory: &str, resources: &[Resource]) -> Result<Vec<Resour
 
 /// Adds to `builder` each of `resources`, those an import's manifest
 /// declares, that declares files of `files`, those of the import's root,
-/// with the files it declares among them, returning their paths. A resource
-/// of a document is added only with the version the import stored, since its
-/// metadata describes that version; each file is declared once, by the
-/// resource of the document whose file it is when it is one.
+/// with the files it declares among them, returning their paths. Each file
+/// is declared once, by the resource of the document whose file it is when
+/// it is one.
 fn add_declared(
     builder: &mut PackageBuilder,
     resources: Vec<Resource>,
     files: &BTreeMap<PackagePath, ExportedFile>,
 ) -> BTreeSet<PackagePath> {
-    let document_types = ContentKind::ALL.map(resource_type);
-    // A resource of a document is kept with the version the import stored.
+    // The documents of a root are in one of the directories that hold its files.
+    let here = |main: &PackagePath| files.contains_key(main);
     let kept: Vec<Resource> = resources
         .into_iter()
-        .filter(|resource| {
-            if !document_types.contains(&resource.resource_type) {
-                return true;
-            }
-            resource
-                .main_file()
-                .and_then(|main| files.get(main))
-                .is_some_and(|file| {
-                    matches!(file.origin, Origin::Document { kind, imported: true, .. }
-                        if resource_type(kind) == resource.resource_type)
-                })
-        })
+        .filter(|resource| !is_document(resource) || resource.main_file().is_some_and(here))
         .collect();
     let mut declared: BTreeSet<PackagePath> = kept
         .iter()
-        .filter(|resource| document_types.contains(&resource.resource_type))
+        .filter(|resource| is_document(resource))
         .filter_map(|resource| resource.main_file().cloned())
         .collect();
     let main_files = declared.clone();

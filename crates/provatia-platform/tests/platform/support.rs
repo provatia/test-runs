@@ -332,7 +332,7 @@ pub(crate) fn question() -> Question {
     Question {
         common: Common {
             title: "Mars".to_owned(),
-            language: "en".parse().expect("a language"),
+            language: Some("en".parse().expect("a language")),
             passage: None,
             sounds: Vec::new(),
             videos: Vec::new(),
@@ -357,7 +357,7 @@ pub(crate) fn question() -> Question {
 pub(crate) fn passage() -> Passage {
     Passage {
         title: "Mars".to_owned(),
-        language: "en".parse().expect("a language"),
+        language: Some("en".parse().expect("a language")),
         text: "<p>Which?</p>".parse().expect("a text"),
         sounds: Vec::new(),
         videos: Vec::new(),

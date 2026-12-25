@@ -450,7 +450,7 @@ test("an interaction of neither counter class shows no counter and announces not
   );
   await userEvent.type(field, "Mars");
   expect(counterOf(component)).toBeUndefined();
-  expect(announcementOf(component)).toBeUndefined();
+  expect(announcementOf(component)).toBe("");
 });
 
 /**
@@ -555,9 +555,9 @@ async function placeKept(text: string, attributes = "") {
     }
     return button;
   };
-  const status = () =>
-    root.querySelector('[part="editing"] ~ [role="status"]')?.textContent;
-  return { ...placed, field, control, status };
+  const message = () =>
+    placed.component.querySelector('[slot="messages"]')?.textContent;
+  return { ...placed, field, control, message };
 }
 
 /** A paste of `text` from the system's clipboard into `field`. */
@@ -575,17 +575,22 @@ function pasteEvent(text: string): ClipboardEvent {
 /**
  * player/rendering#Paste from outside refused
  *
- * The test of interpretation INT-098 of the conformance suite.
- * A paste the page cancels leaves the field as it was (Clipboard API and
- * events, 6.3).
+ * The test of interpretation INT-098 of the conformance suite. A paste the page
+ * cancels leaves the field as it was (Clipboard API and events, 6.3).
  */
-test("text pasted or dropped from outside a box that keeps its answer is refused, and the refusal announced", async () => {
-  const { field, status } = await placeKept("Hello");
+test("text pasted or dropped from outside a box that keeps its answer is refused, and a message says so until the candidate types", async () => {
+  const { component, field, message } = await placeKept("Hello");
   field.focus();
   await userEvent.keyboard("{ControlOrMeta>}v{/ControlOrMeta}");
-  expect(field.value).toBe("Hello");
-  await expect.poll(status).toBe("Only text of this answer can be pasted.");
+  await component.updateComplete;
+  expect(message()).toBe("Only text of this answer can be pasted.");
+  await userEvent.keyboard("!");
+  await component.updateComplete;
+  expect(message()).toBe("");
+  await userEvent.keyboard("{Backspace}");
   expect(field.dispatchEvent(pasteEvent("Dear Sir"))).toBe(false);
+  await component.updateComplete;
+  expect(message()).toBe("Only text of this answer can be pasted.");
   const drop = new DragEvent("drop", {
     dataTransfer: new DataTransfer(),
     bubbles: true,
@@ -706,6 +711,49 @@ test("at 320 CSS pixels the five controls are in sight above the box, each a tar
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
 });
 
+/** player/rendering#Copy and paste by the menu of the browser */
+test("the browser's own commands copy and paste what the box holds, as its controls do", async () => {
+  const { component, field, message } = await placeKept("the meeting ");
+  field.focus();
+  field.setSelectionRange(0, 12);
+  field.dispatchEvent(
+    new ClipboardEvent("copy", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    }),
+  );
+  field.setSelectionRange(12, 12);
+  expect(field.dispatchEvent(pasteEvent("Dear Sir"))).toBe(false);
+  await component.updateComplete;
+  expect(field.value).toBe("the meeting the meeting ");
+  expect(message()).toBe("");
+});
+
+test("on a layout without Latin letters, the keys of the edits are those of a Latin one", async () => {
+  const { field, control } = await placeKept("the meeting ");
+  field.focus();
+  field.setSelectionRange(0, 12);
+  control("Copy").click();
+  field.setSelectionRange(12, 12);
+  const press = (key: string, code: string) =>
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key,
+        code,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+  // The letters of an Arabic layout.
+  press("ر", "KeyV");
+  expect(field.value).toBe("the meeting the meeting ");
+  press("ئ", "KeyZ");
+  expect(field.value).toBe("the meeting ");
+});
+
 /** player/rendering#Paste undone and done again */
 test("a paste is taken back by Undo and made again by Redo", async () => {
   const { field, control } = await placeKept("We moved the meeting");
@@ -721,6 +769,22 @@ test("a paste is taken back by Undo and made again by Redo", async () => {
   expect(field.value).toBe("We moved the meeting");
 });
 
+/** player/rendering#More changes than Undo keeps */
+test("Undo takes back a hundred changes and no more", async () => {
+  const { field, control } = await placeKept("a");
+  field.focus();
+  field.select();
+  control("Cut").click();
+  for (let pastes = 0; pastes < 102; pastes += 1) {
+    control("Paste").click();
+  }
+  expect(field.value).toHaveLength(102);
+  for (let presses = 0; presses < 103; presses += 1) {
+    control("Undo").click();
+  }
+  expect(field.value).toBe("aa");
+});
+
 test("a run of typing is taken back at once, and Control with Z and with Y undo and redo it", async () => {
   const { field } = await placeKept("");
   await userEvent.type(field, "Dear Sir");
@@ -728,6 +792,25 @@ test("a run of typing is taken back at once, and Control with Z and with Y undo 
   expect(field.value).toBe("");
   await userEvent.keyboard("{ControlOrMeta>}y{/ControlOrMeta}");
   expect(field.value).toBe("Dear Sir");
+});
+
+test("what is typed after a pause of a second is a run of its own, which Undo takes back alone", async () => {
+  const { field, control } = await placeKept("");
+  vi.useFakeTimers({ toFake: ["performance"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  // `userEvent.type` moves a faked clock on while its keys are on their way.
+  field.focus();
+  await userEvent.keyboard("Dear");
+  vi.advanceTimersByTime(1000);
+  await userEvent.keyboard(" Lady");
+  vi.advanceTimersByTime(1001);
+  await userEvent.keyboard(" and Sir");
+  control("Undo").click();
+  expect(field.value).toBe("Dear Lady");
+  control("Undo").click();
+  expect(field.value).toBe("");
 });
 
 test("Cut and Copy are available while text of the box is selected by the pointer, and not once the selection is gone", async () => {
@@ -748,7 +831,7 @@ test("Cut and Copy are available while text of the box is selected by the pointe
 });
 
 test("in Indonesian, the controls and the refusal of a paste are in Indonesian", async () => {
-  const { component, field, control, status } = await placeKept("Halo");
+  const { component, field, control, message } = await placeKept("Halo");
   component.locale = INDONESIAN;
   await expect
     .poll(() => control("Tempel").getAttribute("aria-keyshortcuts"))
@@ -763,9 +846,8 @@ test("in Indonesian, the controls and the refusal of a paste are in Indonesian",
   ).toEqual(["Potong", "Salin", "Tempel", "Urungkan", "Ulangi"]);
   field.focus();
   await userEvent.keyboard("{ControlOrMeta>}v{/ControlOrMeta}");
-  await expect
-    .poll(status)
-    .toBe("Hanya teks dari jawaban ini yang dapat ditempel.");
+  await component.updateComplete;
+  expect(message()).toBe("Hanya teks dari jawaban ini yang dapat ditempel.");
 });
 
 test("while the attempt is suspended, the five controls and their keys are unavailable and change nothing", async () => {

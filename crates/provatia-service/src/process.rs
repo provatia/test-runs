@@ -1,17 +1,20 @@
-//! A service as a process: its telemetry, what it serves, and its end.
+//! A service as a process: its start, its telemetry, what it serves, and its
+//! end.
 
+use std::io;
 use std::net::SocketAddr;
 
 use axum::{Router, middleware};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use thiserror::Error;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
 use crate::database::report_pool_use;
-use crate::serve::{EXIT_MARGIN, ListenError, Listener, SHUTDOWN, TERMINATION_PERIOD};
+use crate::serve::{EXIT_MARGIN, ListenError, Listener, SHUTDOWN, Signals, TERMINATION_PERIOD};
 use crate::telemetry::{self, Telemetry, TelemetryStartError};
-use crate::{VERSION, headers, health, log};
+use crate::{VERSION, headers, health, log, unread_body};
 
 /// An instance of a service, as its process serves and stops it. Clones
 /// share the instance.
@@ -50,8 +53,9 @@ pub trait Service: Clone + Send + Sync + 'static {
 
 /// What a process serves of `service`: its endpoints and those of its
 /// health, each request observed with a span, its duration, and a log
-/// record, and each answer with the headers of
-/// `headers::with_security_headers`.
+/// record, each answer with the headers of
+/// `headers::with_security_headers`, and each body read out as
+/// `unread_body::read_out` does.
 pub fn app(service: &impl Service) -> Router {
     app_until(service, watch::Sender::new(false).subscribe())
 }
@@ -64,55 +68,72 @@ fn app_until(service: &impl Service, stopping: watch::Receiver<bool>) -> Router 
             .merge(health::router(service.clone(), stopping))
             .layer(middleware::from_fn(telemetry::observe)),
     )
+    .layer(middleware::from_fn(unread_body::read_out))
 }
 
-/// The process of a service, from the start of its telemetry on.
+/// The process of a service, which can be stopped from here on.
 #[derive(Debug)]
 pub struct Process {
+    signals: Signals,
     otlp_endpoint: Option<String>,
     telemetry: Option<Telemetry>,
 }
 
 impl Process {
-    /// Reads and sends trace contexts, and exports traces and metrics as the
-    /// service `name` to the collector at `otlp_endpoint`, if one is given.
-    /// What is measured before is not exported, so the process starts before
-    /// its service does.
+    /// Awaits `SIGINT` and `SIGTERM` from now on, reads and sends trace
+    /// contexts, and exports traces and metrics as the service `name` to the
+    /// collector at `otlp_endpoint`, if one is given. The first step of a
+    /// service: what comes before can be neither stopped nor measured.
     ///
     /// # Errors
     ///
-    /// Returns why an exporter cannot be built.
+    /// Returns why a signal cannot be awaited, or an exporter not be built.
     pub fn start(
         name: &'static str,
         otlp_endpoint: Option<&str>,
-    ) -> Result<Self, TelemetryStartError> {
+    ) -> Result<Self, ProcessStartError> {
+        let signals = Signals::new().map_err(ProcessStartError::Signals)?;
         let telemetry = otlp_endpoint
             .map(|endpoint| Telemetry::start(endpoint, name))
             .transpose()?;
         telemetry::propagate_trace_context();
         Ok(Self {
+            signals,
             otlp_endpoint: otlp_endpoint.map(str::to_owned),
             telemetry,
         })
     }
 
-    /// Serves [`app`] of `service` on `address`, once it has logged
-    /// `listening` with the release's version, the address, the collector,
-    /// and `fields`, and reports the use of its pools, until the process is
-    /// interrupted or terminated; then stops as [`SHUTDOWN`] says, unready
-    /// from the signal on, and exports the telemetry left. It returns a
-    /// second before the end of [`TERMINATION_PERIOD`] after the signal at
-    /// the latest.
+    /// Serves [`app`] of the service that `starting` gives on `address`,
+    /// once it has logged `listening` with the release's version, the
+    /// address, the collector, and the fields that come with the service, and
+    /// reports the use of its pools, until the process is interrupted or
+    /// terminated; then stops as [`SHUTDOWN`] says, unready from the signal
+    /// on, and exports the telemetry left. It returns a second before the end
+    /// of [`TERMINATION_PERIOD`] after the signal at the latest, and at once,
+    /// having logged `stopped`, when the signal comes before the service.
     ///
     /// # Errors
     ///
-    /// Returns why the address cannot be listened on.
-    pub async fn serve(
-        self,
-        service: impl Service,
+    /// Returns why the service does not start, or the address cannot be
+    /// listened on.
+    pub async fn serve<S, F, E>(
+        mut self,
+        starting: impl Future<Output = Result<(S, F), E>>,
         address: SocketAddr,
-        fields: impl IntoIterator<Item = (&'static str, Value)>,
-    ) -> Result<(), ListenError> {
+    ) -> Result<(), E>
+    where
+        S: Service,
+        F: IntoIterator<Item = (&'static str, Value)>,
+        E: From<ListenError>,
+    {
+        let (service, fields) = tokio::select! {
+            started = starting => started?,
+            () = self.signals.arrived() => {
+                log::info("stopped", []);
+                return Ok(());
+            }
+        };
         let listener = Listener::bind(address)?;
         let shared = [
             ("version", json!(VERSION)),
@@ -124,6 +145,7 @@ impl Process {
         let app = app_until(&service, listener.stopping());
         let signaled = listener
             .serve(
+                self.signals,
                 app,
                 SHUTDOWN,
                 || service.stop_claiming(),
@@ -141,18 +163,31 @@ impl Process {
     }
 }
 
+/// A process that cannot start.
+#[derive(Debug, Error)]
+pub enum ProcessStartError {
+    /// `SIGINT` or `SIGTERM` cannot be awaited.
+    #[error("cannot wait for SIGINT or SIGTERM")]
+    Signals(#[source] io::Error),
+    /// Its telemetry cannot be exported.
+    #[error(transparent)]
+    Telemetry(#[from] TelemetryStartError),
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
+    use std::future::{pending, ready};
     use std::sync::{Arc, Mutex, PoisonError};
     use std::time::Duration;
 
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use axum::routing::get;
-    use provatia_service_testing::{TestDatabase, free_address, http_client};
+    use provatia_service_testing::{FreezingProxy, TestDatabase, free_address, http_client};
     use reqwest::Url;
+    use tokio::time::timeout;
     use tower::ServiceExt as _;
 
     use crate::serve::tests::{TERMINATION, terminate};
@@ -160,22 +195,22 @@ mod tests {
 
     /// A service with the endpoint `/work`, which keeps what it is told.
     #[derive(Clone)]
-    struct Stand {
+    pub(crate) struct Stand {
         pools: Vec<(String, PgPool)>,
         ready: bool,
         told: Arc<Mutex<Vec<&'static str>>>,
     }
 
     impl Stand {
-        /// A service that depends on `databases`, and is `ready` besides.
-        fn on(databases: &[&TestDatabase], ready: bool) -> Self {
-            let pool = |database: &&TestDatabase| {
-                let options = connect_options(database.url()).expect("a URL");
-                let pool = pool_options().connect_lazy_with(options);
-                (database.name().to_owned(), pool)
+        /// A service that depends on the databases at `urls`, and is `ready`
+        /// besides.
+        pub(crate) fn on(urls: &[&str], ready: bool) -> Self {
+            let pool = |url: &&str| {
+                let options = connect_options(url).expect("a URL");
+                ((*url).to_owned(), pool_options().connect_lazy_with(options))
             };
             Self {
-                pools: databases.iter().map(pool).collect(),
+                pools: urls.iter().map(pool).collect(),
                 ready,
                 told: Arc::default(),
             }
@@ -200,7 +235,7 @@ mod tests {
         }
 
         fn ready(&self) -> impl Future<Output = bool> + Send {
-            std::future::ready(self.ready)
+            ready(self.ready)
         }
 
         fn stop_claiming(&self) {
@@ -218,7 +253,7 @@ mod tests {
         ) -> impl Future<Output = ()> + Send {
             assert!(Instant::now() < finish_by && finish_by < deadline);
             self.tell("work no more");
-            std::future::ready(())
+            ready(())
         }
     }
 
@@ -229,22 +264,36 @@ mod tests {
         answered.expect("the router answers").status()
     }
 
+    /// A database whose host is gone refuses nothing: a request to it waits
+    /// for 10 s, which readiness does not.
+    ///
     /// services/operations#Database unreachable
+    /// services/operations#One of two databases unreachable
     #[tokio::test]
-    async fn an_instance_is_ready_while_each_database_and_the_service_say_so_and_live_throughout() {
+    async fn an_instance_is_ready_while_a_database_and_the_service_say_so_and_live_throughout() {
         let (one, other) = (TestDatabase::create().await, TestDatabase::create().await);
-        let service = Stand::on(&[&one, &other], true);
-        assert_eq!(status(&service, "/health/ready").await, StatusCode::OK);
-
-        other.allow_connections(false).await;
-        let unreachable = status(&service, "/health/ready").await;
+        let (proxy, through) = FreezingProxy::before(other.url()).await;
+        let databases = [one.url(), &through];
+        let service = Stand::on(&databases, true);
+        proxy.freeze();
+        let one_left = timeout(Duration::from_secs(5), status(&service, "/health/ready"))
+            .await
+            .expect("readiness waits for no other database");
+        proxy.thaw();
+        for database in [&one, &other] {
+            database.allow_connections(false).await;
+        }
+        let none_left = status(&service, "/health/ready").await;
         let live = status(&service, "/health/live").await;
-        other.allow_connections(true).await;
+        for database in [&one, &other] {
+            database.allow_connections(true).await;
+        }
 
-        assert_eq!(unreachable, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(one_left, StatusCode::OK);
+        assert_eq!(none_left, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(live, StatusCode::OK);
         assert_eq!(status(&service, "/health/ready").await, StatusCode::OK);
-        let unready = Stand::on(&[&one, &other], false);
+        let unready = Stand::on(&databases, false);
         let status = status(&unready, "/health/ready").await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     }
@@ -262,9 +311,11 @@ mod tests {
                 .await;
             answered.map(|answer| answer.status())
         };
-        let service = Stand::on(&[], true);
+        let database = TestDatabase::create().await;
+        let service = Stand::on(&[database.url()], true);
         let process = Process::start("provatia-service", None).expect("no collector");
-        let served = tokio::spawn(process.serve(service.clone(), address, []));
+        let starting = ready(Ok::<_, ListenError>((service.clone(), [])));
+        let served = tokio::spawn(process.serve(starting, address));
         while ask("health/ready").await.is_err() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
@@ -287,5 +338,21 @@ mod tests {
         assert!(ask("work").await.is_err(), "no connection is accepted");
         let all = ["claim no more", "wait no more", "work no more"];
         assert_eq!(*service.told(), all);
+    }
+
+    /// services/operations#Termination while it starts
+    #[tokio::test]
+    async fn a_process_terminated_before_its_service_has_started_ends_at_once() {
+        let _alone = TERMINATION.lock().await;
+        let process = Process::start("provatia-service", None).expect("no collector");
+        terminate().await;
+        let starting = pending::<Result<(Stand, [(&str, Value); 0]), ListenError>>();
+        timeout(
+            Duration::from_secs(5),
+            process.serve(starting, free_address()),
+        )
+        .await
+        .expect("it waits for the service no longer")
+        .expect("it ends as after any other stop");
     }
 }

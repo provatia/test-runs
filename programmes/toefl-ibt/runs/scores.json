@@ -70,87 +70,9 @@
       }
     },
     {
-      "at": "2027-04-10T09:00:03+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING1-11"
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T09:00:04+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-10T09:00:05+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "C"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T09:00:06+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING1-12"
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T09:00:07+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-10T09:00:08+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "D"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T09:00:09+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING1-13"
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T09:00:10+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-04-10T09:00:11+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "READING1": "..........CDA......."
       }
     },
     {

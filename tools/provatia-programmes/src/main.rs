@@ -3,6 +3,7 @@
 //! `programmes/README.md` describes each command.
 
 mod authoring;
+mod cited;
 mod estimates;
 mod filled;
 mod format_sheet;
@@ -28,11 +29,11 @@ use std::thread;
 
 use clap::{Parser, Subcommand};
 use provatia_conformance::Verdict;
-use serde_json::Value;
+use provatia_qti::AssessmentTest;
+use serde::Deserialize;
 
 use crate::authoring::Authoring;
-use crate::format_sheet::FormatSheet;
-use crate::sheets::Programme;
+use crate::sheets::{Demands, Programme};
 use crate::templates::Templates;
 
 /// The tool reports every error as text and exits, so errors stay untyped.
@@ -50,19 +51,10 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Check the list of demands and the two sheets of every testing
-    /// programme: against their JSON Schemas; that each value and statement
-    /// cites a document of the format sheet on a host of the programme's
-    /// owners, and that each document is cited; that each demand a sheet
-    /// names is in the list and is no practice demand; and that the list
-    /// holds no demand of a programme that no sheet names. Check that a
-    /// reference simulation can be written from each format sheet; that the
-    /// sheet accounts for each score of its test, and a script expects each
-    /// above the least; that each verdict concerns a demand of the programme,
-    /// names scripts of `runs/`, and says what an unmet one observed; that
-    /// the test templates hold no mark and serve every programme; and that
-    /// the files `write` writes are those the repository holds. Exits with
-    /// status 1 when one fails.
+    /// Check the sheets and the verdicts of every testing programme, the list
+    /// of demands, and the list of templates, and that the files `write`
+    /// writes are those the repository holds. Exits with status 1 when a
+    /// check fails, and at the first file that cannot be read.
     Check,
     /// Write what the repository holds of the sheets, the verdicts, and the
     /// list of templates: the coverage matrix, and the test templates, which
@@ -119,111 +111,88 @@ fn main() -> ExitCode {
     })
 }
 
-/// Runs the checks of the `check` command, prints each problem found, and
-/// exits with status 1 when there is one.
+/// Runs the checks of the `check` command, and reports each problem found.
 fn check() -> Result<ExitCode> {
     let root = Path::new(PROGRAMMES);
-    let schemas = sheets::Schemas::load(&root.join("schemas"))?;
     let programmes = Programme::discover(root)?;
-    let demands = sheets::parse(&root.join(sheets::DEMANDS))?;
-    let mut problems = schemas.problems(&programmes, &demands);
+    let demands = sheets::demands(root)?;
+    let mut problems = sheets::problems(&programmes, &demands);
     for programme in &programmes {
-        problems.extend(estimates::problems(
-            &programme.format,
-            &programme.path(sheets::FORMAT),
-        ));
         problems.extend(simulation_problems(root, programme)?);
         let scripts = scripts::names(root, programme)?;
-        problems.extend(verdicts::problems(&schemas, programme, &demands, &scripts));
+        problems.extend(verdicts::problems(programme, &demands, &scripts));
     }
-    match templates::templates(root, &programmes) {
-        Ok(templates) => {
-            let written = Path::new(templates::WRITTEN);
-            problems.extend(templates::problems(written, &programmes, &templates)?);
-            let matrix_path = root.join(matrix::MATRIX);
-            let committed = if matrix_path.exists() {
-                read(&matrix_path)?
-            } else {
-                String::new()
-            };
-            match matrix_text(&programmes, &demands, &templates) {
-                Ok(matrix) => problems.extend(matrix::differences(
-                    &format!("{PROGRAMMES}/{}", matrix::MATRIX),
-                    &committed,
-                    &matrix,
-                )),
-                Err(error) => problems.push(error.to_string()),
-            }
-        }
-        Err(error) => problems.push(error.to_string()),
+    let templates = templates::templates(root, &programmes)?;
+    let written = Path::new(templates::WRITTEN);
+    problems.extend(templates::problems(written, &programmes, &templates)?);
+    for programme in &programmes {
+        problems.extend(filled::problems(programme, &templates)?);
     }
-    for problem in &problems {
+    if read(Path::new(matrix::MATRIX))? != matrix_text(&programmes, &demands, &templates)? {
+        problems.push(format!("{}: `write` writes it otherwise", matrix::MATRIX));
+    }
+    let checked = programmes.len();
+    let last = format!("programmes checked: {checked}; problems found");
+    Ok(reported(&problems, &last))
+}
+
+/// Prints each of `problems`, and `last` with their number, and gives the
+/// exit status, which is 1 when there is one.
+fn reported(problems: &[String], last: &str) -> ExitCode {
+    for problem in problems {
         println!("{problem}");
     }
-    println!(
-        "programmes checked: {}; problems found: {}",
-        programmes.len(),
-        problems.len()
-    );
-    Ok(if problems.is_empty() {
+    println!("{last}: {}", problems.len());
+    if problems.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
-    })
+    }
 }
 
-/// The problems of the reference simulation of `programme`, below `root`: why
-/// it cannot be written, why a script cannot be read, and the scores of its
-/// test that the format sheet does not account for or that no script shows to
-/// move.
+/// The problems of the reference simulation of `programme`, below `root`:
+/// each maximum that its questions do not give, each score that the format
+/// sheet does not account for or that no script shows to move, and each that
+/// it does not call an estimate.
+///
+/// # Errors
+///
+/// Fails where the simulation cannot be written or a script not be read.
 fn simulation_problems(root: &Path, programme: &Programme) -> Result<Vec<String>> {
     let path = programme.path(sheets::FORMAT);
-    let Ok(sheet) = FormatSheet::new(&programme.format) else {
-        // The check of the sheets names what the format sheet lacks.
-        return Ok(Vec::new());
-    };
-    let written = package::files(&programme.name, &sheet)
-        .and_then(|files| package::cohort_scores(&sheet).map(|_| files));
-    let files = match written {
-        Ok(files) => files,
-        Err(error) => return Ok(vec![format!("{path}: {error}")]),
-    };
-    let test = str::from_utf8(&files[package::TEST])?;
-    let mut problems = maxima::problems(&path, &sheet)?;
-    problems.extend(reported::problems(&path, &programme.format, test));
-    match scripts::read(root, programme, &sheet) {
-        Ok(scripts) => problems.extend(shown_scores::problems(
-            &programme.path(verdicts::RUNS),
-            test,
-            &scripts.into_values().collect::<Vec<_>>(),
-        )),
-        Err(error) => problems.push(error.to_string()),
-    }
+    let sheet = &programme.sheet;
+    let test = package::files(&programme.name, sheet)
+        .and_then(|files| {
+            package::cohort_scores(sheet)?;
+            Ok(AssessmentTest::read(str::from_utf8(
+                &files[package::TEST],
+            )?)?)
+        })
+        .map_err(|error| format!("{path}: {error}"))?;
+    let scripts = scripts::read(root, programme)?.into_values();
+    let mut problems = maxima::problems(&path, sheet)?;
+    problems.extend(reported::problems(&path, sheet, &test));
+    problems.extend(estimates::problems(&path, sheet));
+    problems.extend(shown_scores::problems(
+        &programme.path(verdicts::RUNS),
+        &test,
+        &scripts.collect::<Vec<_>>(),
+    ));
     Ok(problems)
 }
 
 /// The coverage matrix of `programmes`, `demands`, and `templates`.
-fn matrix_text(programmes: &[Programme], demands: &Value, templates: &Templates) -> Result<String> {
-    let authoring: Vec<Result<Authoring, String>> = thread::scope(|scope| {
-        let reading: Vec<_> = programmes
-            .iter()
-            .map(|programme| {
-                scope.spawn(move || {
-                    Authoring::of_simulation(programme, templates)
-                        .map_err(|error| format!("{}: {error}", programme.path(sheets::FORMAT)))
-                })
-            })
-            .collect();
-        reading
-            .into_iter()
-            .map(|read| {
-                read.join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-            })
-            .collect()
+fn matrix_text(
+    programmes: &[Programme],
+    demands: &Demands,
+    templates: &Templates,
+) -> Result<String> {
+    let authoring = programmes.iter().map(|programme| {
+        Authoring::of_simulation(programme)
+            .map_err(|error| format!("{}: {error}", programme.path(sheets::FORMAT)))
     });
-    let authoring = authoring.into_iter().collect::<Result<Vec<_>, String>>()?;
-    let left_out = templates::section_of_matrix(programmes, templates)?;
+    let authoring: Vec<Authoring> = authoring.collect::<Result<_, _>>()?;
+    let left_out = templates::section_of_matrix(programmes, templates);
     Ok(matrix::matrix(programmes, demands, &authoring, left_out))
 }
 
@@ -231,7 +200,7 @@ fn matrix_text(programmes: &[Programme], demands: &Value, templates: &Templates)
 fn write() -> Result<ExitCode> {
     let root = Path::new(PROGRAMMES);
     let programmes = Programme::discover(root)?;
-    let demands = sheets::parse(&root.join(sheets::DEMANDS))?;
+    let demands = sheets::demands(root)?;
     let templates = templates::templates(root, &programmes)?;
     package::write(
         Path::new(templates::WRITTEN),
@@ -243,8 +212,8 @@ fn write() -> Result<ExitCode> {
         templates::WRITTEN
     );
     let matrix = matrix_text(&programmes, &demands, &templates)?;
-    fs::write(root.join(matrix::MATRIX), matrix)?;
-    println!("wrote {PROGRAMMES}/{}", matrix::MATRIX);
+    fs::write(matrix::MATRIX, matrix)?;
+    println!("wrote {}", matrix::MATRIX);
     Ok(ExitCode::SUCCESS)
 }
 
@@ -261,8 +230,8 @@ fn write_simulations(directory: &Path, named: &[String]) -> Result<ExitCode> {
 
 /// Runs every script of the programmes `named`, or of every one when none is
 /// named, those of each through an `adapter` of its own beside the others,
-/// prints the verdict on each, and each verdict of a testing programme that
-/// its runs, and those in a browser whose results the directory `browser`
+/// prints the verdict on each, and reports each verdict of a testing programme
+/// that its runs, and those in a browser whose results the directory `browser`
 /// holds, do not bear out.
 fn run(browser: Option<&Path>, named: &[String], adapter: &[String]) -> Result<ExitCode> {
     let root = Path::new(PROGRAMMES);
@@ -301,15 +270,7 @@ fn run(browser: Option<&Path>, named: &[String], adapter: &[String]) -> Result<E
             browser.is_some(),
         ));
     }
-    for disagreement in &disagreements {
-        println!("{disagreement}");
-    }
-    println!("verdicts not borne out: {}", disagreements.len());
-    Ok(if disagreements.is_empty() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    })
+    Ok(reported(&disagreements, "verdicts not borne out"))
 }
 
 /// The verdict on each script of `programme`, below `root`, by its name, run
@@ -319,8 +280,7 @@ fn script_results(
     programme: &Programme,
     adapter: &[String],
 ) -> Result<BTreeMap<String, Verdict>> {
-    let sheet = FormatSheet::new(&programme.format)?;
-    let scripts = scripts::read(root, programme, &sheet)?;
+    let scripts = scripts::read(root, programme)?;
     let simulation = tempfile::tempdir()?;
     package::write_simulation(programme, simulation.path())?;
     let mut paths = Vec::new();
@@ -330,8 +290,18 @@ fn script_results(
         paths.push(path);
     }
     let test = simulation.path().join(package::PACKAGE).join(package::TEST);
-    let verdicts = provatia_conformance::run_scripts(&paths, &test, adapter)?;
+    let verdicts = provatia_conformance::run_scripts(&paths, &test, adapter)
+        .map_err(|error| format!("{}: {error}", programme.path(verdicts::RUNS)))?;
     Ok(scripts.into_keys().zip(verdicts).collect())
+}
+
+/// The result of a run in a browser.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum BrowserResult {
+    Passed,
+    /// With what was seen.
+    Failed(String),
 }
 
 /// The results of the runs in a browser that the file `path` records, none
@@ -340,25 +310,16 @@ fn browser_results(path: &Path) -> Result<BTreeMap<String, Verdict>> {
     if !path.exists() {
         return Ok(BTreeMap::new());
     }
-    let recorded = sheets::parse(path)?;
-    let recorded = recorded
-        .as_object()
-        .ok_or_else(|| format!("{}: not an object", path.display()))?;
-    recorded
-        .iter()
-        .map(|(run, result)| {
-            let verdict = match (result.as_str(), result["failed"].as_str()) {
-                (Some("passed"), _) => Verdict::Passed,
-                (_, Some(seen)) => Verdict::Failed(seen.to_owned()),
-                _ => {
-                    return Err(
-                        format!("{}: /{run}: neither passed nor failed", path.display()).into(),
-                    );
-                }
-            };
-            Ok((run.clone(), verdict))
-        })
-        .collect()
+    let recorded: BTreeMap<String, BrowserResult> = serde_json::from_str(&read(path)?)
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    let results = recorded.into_iter().map(|(run, result)| {
+        let result = match result {
+            BrowserResult::Passed => Verdict::Passed,
+            BrowserResult::Failed(seen) => Verdict::Failed(seen),
+        };
+        (run, result)
+    });
+    Ok(results.collect())
 }
 
 /// The text of the file at `path`, or an error naming the file.

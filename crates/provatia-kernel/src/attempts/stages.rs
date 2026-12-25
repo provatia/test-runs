@@ -130,7 +130,7 @@ pub(crate) async fn apply(
         .stage_request(&attempt.record.content)
         .is_some_and(|request| request.section == *section);
     if !awaited {
-        calls::delete_claimed(transaction, lease).await?;
+        lease.delete(transaction).await?;
         return Ok(Applied::Unused);
     }
     let Some(outcomes) = stage_outcomes(&stage) else {
@@ -161,7 +161,7 @@ pub(crate) async fn apply(
     ) {
         return Ok(unacceptable(&rejection.to_string()));
     }
-    if !calls::delete_claimed(transaction, lease).await? {
+    if !lease.delete(transaction).await? {
         return Ok(Applied::Unused);
     }
     attempt.insert_stage(transaction, content.pins()).await?;

@@ -7,7 +7,7 @@ Defines what the LTI tool keeps of a person, and how it erases it with the kerne
 ## Requirements
 
 ### Requirement: Minimal personal data
-The tool SHALL store, about a learning platform user, only the issuer, the subject claim, and the identifiers needed to return scores, and SHALL NOT store names or email addresses. It SHALL keep a launched attempt, with its learner's subject claim, until the learning platform's registration is removed or the kernel erases the attempt's candidate, and the subject claim of a launch that recorded no attempt for about an hour.
+The tool SHALL store, about a learning platform user, only the issuer, the subject claim, and the identifiers needed to return scores, and SHALL NOT store names or email addresses. It SHALL keep a launched attempt, with its learner's subject claim, until the registration it was last launched through is removed, and any other that its scores go through, or the kernel erases the attempt's candidate, and the subject claim of a launch that recorded no attempt for about an hour.
 
 #### Scenario: Launch cut off without an attempt
 - **WHEN** a launch was cut off 61 minutes ago, and the kernel holds no attempt of its candidate in the delivery

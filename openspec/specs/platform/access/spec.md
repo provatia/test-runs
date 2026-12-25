@@ -7,7 +7,7 @@ Defines who may act on what in the assessment platform: the scopes, the six role
 ## Requirements
 
 ### Requirement: Scopes
-Every operation on an organisation's data, except those of "Administration of staff and platform credentials", "A staff member's own operations", and the public endpoints of `specs/platform/api-conventions`, SHALL require a scope that this spec names for it, and reading a file of a result `content:read` besides `results:read`. The assessment platform SHALL refuse with 403, naming the scope required, a request whose staff session or platform credential lacks it.
+Every operation on an organisation's data, except those of "Administration of staff and platform credentials", "A staff member's own operations", and the public endpoints of `specs/platform/api-conventions`, SHALL require a scope that this spec names for it, and reading the answers of a result those of `specs/platform/results` "Answers of a result". The assessment platform SHALL refuse with 403, naming the scope required, a request whose staff session or platform credential lacks it.
 
 #### Scenario: Missing scope
 - **WHEN** a platform credential with only `results:read` lists candidate records
@@ -59,7 +59,7 @@ Each of these scopes SHALL authorise these operations:
 | `examinations:write` | Creating, changing, publishing, and closing examinations, deleting draft ones, changing entries, disclosing and replacing access codes, and listing tests |
 
 #### Scenario: Access codes with a read scope
-- **WHEN** a platform credential with only `examinations:read` downloads the access codes of an examination
+- **WHEN** a platform credential with only `examinations:read` reads the access codes of an examination
 - **THEN** the assessment platform refuses with 403 and names `examinations:write`
 
 #### Scenario: Question written with a read scope
@@ -159,41 +159,45 @@ Listing and reading the tests of the item bank, with their outlines, SHALL requi
 - **THEN** the test is returned with its title, its version, and its outline, as the list of tests shows it to an invigilator
 
 ### Requirement: Tests named without their content
-A request with `examinations:write` and without `content:read` SHALL be able to list the tests of the item bank by identifier, title, and version, each with the outcome variables its test declares at test level, with their identifiers, labels, base types, cardinalities, and maxima, the QTI identifiers and titles of its test parts and sections, and whether it declares context variables. It SHALL receive no item, no document, and no other part of a test's description.
+A request with `examinations:write` and without `content:read` SHALL list the tests of the item bank, newest first, by identifier, title, and version, each with the identifier, label, base type, cardinality, and maximum of each outcome variable of the test itself, the QTI identifiers and titles of its test parts and sections, each time limit it states, what it needs of each candidate, and which device check fits it. It SHALL receive no item, no document, and nothing else of a test's description.
 
 #### Scenario: Invigilator choosing a test
 - **WHEN** a staff member holding only the invigilator role lists the tests available for an examination
-- **THEN** each test is returned with its identifier, title, and versions, and with no item reference
+- **THEN** each test is returned with its identifier, title, and versions, the one created last first, and with no item reference
 
 #### Scenario: Invigilator choosing the outcomes to rank by
 - **WHEN** a staff member holding only the invigilator role lists the tests, one of which declares the test outcomes `SCORE`, `TWK`, `TIU`, and `TKP` in one test part of three sections
 - **THEN** that test is returned with the four outcomes, the labels the test gives them, their base types and maxima, and the identifiers and titles of the part and the three sections, and with no item
 
-### Requirement: Whether a test declares context variables
-What a test says of its context variables ("Tests named without their content") SHALL be one yes or no: whether it, or an item of it, declares one that the staff interface has a field for, which are a single string, integer, float, boolean, or identifier, and several identifiers. `QTI_CONTEXT`, which the kernel sets, SHALL NOT count. A request for one test SHALL be able to name a version, and SHALL then be told of that version, its outcomes, and its sections.
+### Requirement: What a test needs of each candidate
+A test SHALL need of each candidate each score that comes from elsewhere, by the identifier, label, type, and range the test declares, and which of its chosen parts they take, each by its identifier, title, and the context variable that names it. A score from elsewhere is a test outcome `externalMachine`, a single number, of a test without adaptive sections, that no cohort score targets. A chosen part is one whose one condition asks whether a context variable holds its identifier.
 
-#### Scenario: Invigilator and the context variables of two tests
-- **WHEN** a staff member holding only the invigilator role lists two tests, one of which has an item that declares the context variable `COHORT`, a single string
-- **THEN** that test says that it declares context variables and the other that it does not, and no variable's name, no type, and no item is returned
+#### Scenario: Score of an earlier stage, and a part that some take
+- **WHEN** an invigilator lists a test that declares the test outcome `SKD` `externalMachine`, "Nilai SKD", a float from 0 to 550, and whose part `PSI`, "Psikotes tambahan", is presented where `CHOSEN_PARTS` holds `PSI`
+- **THEN** the test needs the score `SKD`, "Nilai SKD", a float from 0 to 550, and names the part `PSI`, "Psikotes tambahan", chosen by `CHOSEN_PARTS`
 
-#### Scenario: Context variables of a later version
-- **WHEN** a test declares none in version 1 and `COHORT` in version 2, and an invigilator reads it as of version 1, and then without naming a version
-- **THEN** the first answer says that it declares none and the second that it does, and a request that names version 3 is refused with 404
+#### Scenario: Score that a cohort score of the template sets
+- **WHEN** an invigilator lists a test made from a template whose cohort scores target every test outcome `externalMachine` of it
+- **THEN** the test needs no score
 
-#### Scenario: Context variable without a field
-- **WHEN** a test declares `SPAN`, a duration, and `QTI_CONTEXT`, and no other
-- **THEN** it says that it declares none
+#### Scenario: Needs of a later version
+- **WHEN** a test needs nothing in version 1 and the score `SKD` in version 2, and an invigilator reads it as of version 1, and then without naming a version
+- **THEN** the first answer names no score and the second `SKD`, and a request that names version 3 is refused with 404
 
-### Requirement: Context variables of the test an examination offers
-An examination read alone SHALL say whether the version of the test it offers declares context variables, as "Whether a test declares context variables" counts them, to whoever may read the examination. Where the kernel has not described that version within 1 second, the answer SHALL leave this out and hold the rest.
+### Requirement: Needs of the test an examination offers
+An examination read alone SHALL say what the version of the test it offers needs of each candidate, without the scores that its own cohort scores target, to whoever may read the examination. It SHALL count the entries that are not withdrawn and hold no score, for each score needed, and those that take each number of chosen parts. Where the kernel has not described that version within 1 second, the answer SHALL leave this out and hold the rest.
 
 #### Scenario: Examinations of two tests
-- **WHEN** an invigilator reads an examination whose test has an item that declares `COHORT`, a single string, and one whose test declares no context variable
-- **THEN** the first says that its test declares context variables, and the second that it does not
+- **WHEN** an invigilator reads an examination without cohort scores whose test declares `SKD` `externalMachine`, a single float, and another of that test with a cohort score that targets `SKD`
+- **THEN** the first needs the score `SKD`, and the second none
+
+#### Scenario: Who lacks a score, and who chose no part
+- **WHEN** an invigilator reads an examination whose test needs `SKD` and lets each candidate choose among three parts, with 4 entries: one holds 398 and took two parts, one goes without a score and took one, one holds neither score nor choice, and one, withdrawn, holds nothing either
+- **THEN** 1 entry lacks `SKD`, 1 entry takes 2 parts, 1 takes 1, and 1 takes none
 
 #### Scenario: Examination read while the kernel does not answer
 - **WHEN** an invigilator reads an examination while the kernel accepts requests and answers none, and has not described its test since the platform started
-- **THEN** the examination is returned 1 second later, and does not say whether its test declares context variables
+- **THEN** the examination is returned 1 second later, and does not say what its test needs of each candidate
 
 ### Requirement: Cohort scores stated with the content
 A request that states cohort scores (`specs/platform/cohort-scoring` "Cohort scoring settings"), which name items of the test, SHALL need `content:read` besides `examinations:write`.

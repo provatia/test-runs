@@ -5,7 +5,7 @@
 import type { Test } from "@provatia/platform-client";
 import { useState } from "react";
 
-import { withParameter } from "../../api/api.ts";
+import { withParameter } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useRead } from "../../api/reads.tsx";
 import type { Refusal } from "../../api/refusal.tsx";

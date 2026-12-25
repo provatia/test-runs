@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
-import { chooseFor, closeExamination } from "../../steps/staff.ts";
+import { closeExamination, giveNeeded } from "../../steps/staff.ts";
 import {
   admissionRuns,
   deliveryRuns,
@@ -20,6 +20,7 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
+import { rankOutcomes } from "../../steps/written-simulations.ts";
 import {
   answeredRuns,
   beforeEndRuns,
@@ -99,13 +100,13 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
     mark: MARK,
     endWaits: true,
     atCompletion: true,
-    rank: { outcomes: ["NILAI_AKHIR", "SKD_STAGE"], isRead: false },
+    rank: { outcomes: rankOutcomes("skb-cpns"), isRead: false },
     scoreBoard: true,
     scoreReports: true,
   });
   // The SKD scores of the two, which the final score weighs.
-  await chooseFor(administrator, id, ANI, ["SKD", ["440"]], "float");
-  await chooseFor(administrator, id, BUDI, ["SKD", ["550"]], "float");
+  await giveNeeded(administrator, id, ANI, { scores: { "Nilai SKD": "440" } });
+  await giveNeeded(administrator, id, BUDI, { scores: { "Nilai SKD": "550" } });
 
   // Ani enters, admitted by her code, and starts the attempt.
   const ani = await newPage(browser);

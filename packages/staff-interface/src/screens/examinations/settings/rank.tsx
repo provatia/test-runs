@@ -1,5 +1,5 @@
 /** The rank of an examination, and who passes by it. */
-import type { DeclaredOutcome } from "@provatia/platform-client";
+import type { DeclaredOutcome, Test } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
 import { ReadInPlace } from "../../../api/reads.tsx";
@@ -14,10 +14,13 @@ import {
 import { AddButtons } from "../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../forms/form.tsx";
 import { useStrings } from "../../../locales/localization.tsx";
-import { examinationsStrings } from "../../../locales/part-strings.ts";
+import {
+  type ExaminationsStrings,
+  examinationsStrings,
+} from "../../../locales/part-strings.ts";
 import type { Offered } from "../offered.ts";
 import { type FieldsProps, Fixed } from "./group.tsx";
-import { type EnteredCut, NEW_CUT } from "./settings.ts";
+import { type EnteredCut, NEW_CUT, type Settings } from "./settings.ts";
 
 /** The most outcomes of a rank that the platform takes. */
 const MAX_RANKED_BY = 5;
@@ -29,6 +32,25 @@ type RankFieldsProps = FieldsProps & {
 
 /** What the fields of a rank show, with the test `offered`. */
 type OfferedRankProps = FieldsProps & { readonly offered: Offered };
+
+/**
+ * The outcomes `test` declares. One that candidates do not read has no label,
+ * and is given the title of the test part or section it is the score of.
+ */
+export function labelledOutcomes(
+  test: Test | undefined,
+): readonly DeclaredOutcome[] {
+  const titled = (test?.parts ?? []).flatMap((part) => [
+    part,
+    ...part.sections,
+  ]);
+  return (test?.outcomes ?? []).map((outcome) => {
+    const label =
+      outcome.label ??
+      titled.find(({ identifier }) => identifier === outcome.identifier)?.title;
+    return label === undefined ? outcome : { ...outcome, label };
+  });
+}
 
 /**
  * What the outcome `identifier` is called among those `declared`: by the
@@ -44,6 +66,27 @@ export function outcomeName(
     : declared.filter((each) => each.label === label).length > 1
       ? `${label} (${identifier})`
       : label;
+}
+
+/**
+ * What describes that candidates see their rank, by `settings`: which
+ * attempt ranks each, where they may make several (`specs/platform/ranks`
+ * "Rank by the first attempt"), and that it changes until the close, where
+ * they see it as they end.
+ */
+function rankSeen(
+  { attemptLimit, reads, released, solutions }: Settings,
+  { rankedByAttempt, rankSeenAtOnce }: ExaminationsStrings["examinations"],
+): { readonly description?: string } {
+  const isBeforeSolutions =
+    reads === "score_responses_and_solutions" && solutions === "at_completion";
+  const said = [
+    ...(attemptLimit.trim() === "1"
+      ? []
+      : [rankedByAttempt[isBeforeSolutions ? "first" : "last"]]),
+    ...(released === "at_completion" ? [rankSeenAtOnce] : []),
+  ];
+  return said.length === 0 ? {} : { description: said.join(" ") };
 }
 
 /**
@@ -149,7 +192,7 @@ function RankFields({
   onChange,
   offered: { test, isAwaited, refusal: unread, retry },
 }: OfferedRankProps): ReactNode {
-  const declared = test?.outcomes ?? [];
+  const declared = labelledOutcomes(test);
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const { moveUp, moveDown, movedTo } = strings.order;
@@ -284,6 +327,7 @@ function RankFields({
       {chosen.length === 0 || settings.reads === "nothing" ? null : (
         <Checkbox
           label={words.rankShown}
+          {...rankSeen(settings, words)}
           isSelected={settings.rankShown}
           onChange={(rankShown) => onChange({ ...settings, rankShown })}
           {...errorAt(refusal, rules, "/rank/shown_to_candidates")}
@@ -324,7 +368,7 @@ export function RankField({
           <ol>
             {rankedBy.map((outcome) => (
               <li key={outcome}>
-                {outcomeName(outcome, fields.offered.test?.outcomes ?? [])}
+                {outcomeName(outcome, labelledOutcomes(fields.offered.test))}
               </li>
             ))}
           </ol>

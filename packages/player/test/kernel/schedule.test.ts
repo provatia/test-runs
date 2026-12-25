@@ -56,7 +56,9 @@ test(
         timeout: LIMIT_WAIT_MILLISECONDS,
       })
       .toBe("Which planet is the largest?");
-    expect(textOf(schedule, '[role="status"]')).toBe("Bahasa Inggris is open.");
+    expect(textOf(schedule, '[role="status"]')).toBe(
+      "The part “Bahasa Inggris” is open.",
+    );
     await expect
       .poll(() => focusedElement()?.getAttribute("part"))
       .toBe("item");
@@ -77,7 +79,7 @@ test("a candidate who starts after a part closed is told, before the first quest
   await expect
     .poll(() => textOf(schedule, ".provatia-notice"))
     .toBe(
-      "Matematika Dasar closed before you started. No time is added for it.",
+      "Closed before you started: Matematika Dasar. No time is added for it.",
     );
   const question = await whenShown(element, "provatia-item");
   expect(

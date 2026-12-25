@@ -1,8 +1,9 @@
 /** Words of a text that candidates mark. */
-import { placesOf } from "../words.ts";
+import { placesOf, playsAfterPlace } from "../words.ts";
 import {
   type Asked,
   type Fault,
+  MAX_PLACES,
   type Place,
   pointsForOf,
   type Stated,
@@ -24,6 +25,12 @@ export function wordsFaults(asked: Asked, place: Place): readonly Fault[] {
     return [{ kind: "marks", at: place("text") }];
   }
   return [
+    ...(marked.length > MAX_PLACES
+      ? [{ kind: "crowded", at: place("text") } as const]
+      : []),
+    ...(playsAfterPlace(asked.text)
+      ? [{ kind: "playedLate", at: place("text") } as const]
+      : []),
     ...(right.length === 0
       ? [{ kind: "rightWords", at: place("marked") } as const]
       : []),

@@ -5,16 +5,19 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use provatia_service_testing::pass_time;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
 
+use crate::breaks::pnp_document;
+use crate::support::documents::timed_planets;
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
     CANDIDATE, CandidateAttempt, Checked, Tenant, TenantClient, WAIT_SECONDS, delivery_uuid,
-    end_now, intervene, kernel_time, poll, server_process, waiting_for,
+    end_now, hold_after_insertion, intervene, kernel_time, poll, server_process, waiting_for,
 };
 
 /// How long after its creation the delivery of a test ends that the test
@@ -571,6 +574,73 @@ async fn a_candidate_who_ends_the_attempt_as_the_delivery_s_end_is_applied_holds
     )
     .await;
     assert_eq!(left, 0, "no deadline is left for a completed attempt");
+}
+
+/// The first request after several moments, the end of a break, of a section's
+/// time, or of the delivery, writes what each changes, one after another.
+#[tokio::test]
+async fn a_request_that_applies_several_moments_as_the_delivery_ends_holds_up_neither() {
+    let files = timed_planets(
+        r#"<qti-time-limits max-time="7200"/>"#,
+        r#"<qti-time-limits max-time="600"/>"#,
+    );
+    let minute = Duration::from_mins(1);
+    for (on_a_break, passed) in [
+        (false, END_AFTER + minute),
+        (true, END_AFTER + minute),
+        (true, END_AFTER.saturating_sub(minute)),
+    ] {
+        let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
+        let (client, database) = (&tenant.client, tenant.database());
+        let ends_at = written(OffsetDateTime::now_utc() + END_AFTER);
+        let members = json!({ "ends_at": ends_at, "break_seconds": 600 });
+        let (_, delivery) = client.deliver_with(&files, &members).await;
+        let start = json!({ "candidate": CANDIDATE, "pnp_document": pnp_document(true) });
+        let (id, token) = client.start_attempt_with(&delivery, &start).await;
+        let attempt = CandidateAttempt {
+            tenant: client,
+            delivery,
+            id,
+            token,
+        };
+        attempt.view().await;
+        if on_a_break {
+            let suspended = attempt.take_break("break-1").await;
+            assert_eq!(suspended.status, StatusCode::OK, "{}", suspended.text());
+        }
+        // No worker applies what is due: the two requests below do.
+        hold_ends(&database).await;
+        sqlx::query("UPDATE attempt_deadlines SET claimed_until = now() + interval '1 hour'")
+            .execute(&database)
+            .await
+            .expect("the deadline is claimed");
+        pass_time(&database, passed).await;
+        // The candidate's request holds the deadline once it has written it.
+        let mut blocking = hold_after_insertion(&database, "attempt_deadlines").await;
+        let holder = server_process(&mut blocking).await;
+        let state = format!("/v1/attempts/{}/state?wait=0", attempt.id);
+        let path = format!("/v1/deliveries/{}", attempt.delivery);
+        let mut retrieved = None;
+        let request = attempt.get(&state, &attempt.token);
+        let (followed, _) = met(&database, holder, request, async |applying| {
+            let applying = applying.expect("the candidate's request writes the deadline");
+            // The client's request applies the end, and waits for that one.
+            pass_time(&database, 2 * minute).await;
+            retrieved = Some(
+                met(&database, applying, client.get(&path), async |_| {
+                    blocking.rollback().await.expect("the trigger goes on");
+                })
+                .await,
+            );
+        })
+        .await;
+        assert_eq!(followed.status, StatusCode::OK, "{}", followed.text());
+        let (retrieved, waited) = retrieved.expect("the client's request is answered");
+        assert!(waited, "applying the end waits for the candidate's request");
+        assert_eq!(retrieved.status, StatusCode::OK, "{}", retrieved.text());
+        assert_eq!(retrieved.json()["state"], "closed");
+        assert_eq!(observed(client, &attempt.id).await["state"], "completed");
+    }
 }
 
 #[tokio::test]

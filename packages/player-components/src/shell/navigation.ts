@@ -63,21 +63,25 @@ export class ProvatiaNavigation extends LocalizedElement {
         font-size: var(--provatia-semantic-font-size-body);
         line-height: var(--provatia-semantic-font-line-height-body);
       }
-      nav {
-        display: flex;
-        position: relative;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--provatia-semantic-space-gap-small);
-      }
       /* Two sides as wide as each other keep what stands between them in the
          middle, and the next move in its place where there is no way back. */
+      nav {
+        display: grid;
+        position: relative;
+        grid-template-columns:
+          minmax(max-content, 1fr) auto
+          minmax(max-content, 1fr);
+        align-items: center;
+        gap: var(--provatia-semantic-space-gap-small);
+      }
       .side {
         display: flex;
-        flex: 1 1 0;
-        min-width: max-content;
+        flex-wrap: wrap;
+        gap: var(--provatia-semantic-space-gap-medium);
       }
+      /* At the end also where nothing stands between them. */
       .side:last-child {
+        grid-column: -2;
         justify-content: flex-end;
       }
       .provatia-icon {
@@ -91,13 +95,20 @@ export class ProvatiaNavigation extends LocalizedElement {
         min-width: 0;
       }
       /* Where the words do not fit beside the rest, an arrow says the way
-         back, and what stands between the sides takes the room they leave. */
-      @container (width < 27rem) {
-        .side {
-          flex: none;
+         back, and what stands between the sides takes the room they leave. A
+         title, and all that stands beside an early end, whose words a host may
+         give, take a line of their own above. A word wider than its line goes
+         on in the next. */
+      @container (width < 27em) {
+        nav {
+          grid-template-columns: auto 1fr auto;
         }
-        ::slotted(*) {
-          flex: 1;
+        ::slotted([data-titled]),
+        nav:has([part="end-test"]) ::slotted(*) {
+          grid-area: 1 / 1 / auto / -1;
+        }
+        .provatia-button {
+          overflow-wrap: anywhere;
         }
         .side:last-child > .provatia-button {
           padding-inline: var(--provatia-semantic-space-inset-control);
@@ -110,6 +121,21 @@ export class ProvatiaNavigation extends LocalizedElement {
         }
         .word {
           display: none;
+        }
+      }
+      /* Where the text is so large that they leave none, it stands above
+         them, and the way on before the end of the test, each on a line of
+         its own. */
+      @container (width < 16em) {
+        nav {
+          grid-template-columns: 1fr auto;
+        }
+        ::slotted(*) {
+          grid-area: 1 / 1 / auto / -1;
+        }
+        .side:has([part="end-test"]) {
+          order: 1;
+          grid-column: 1 / -1;
         }
       }
     `,

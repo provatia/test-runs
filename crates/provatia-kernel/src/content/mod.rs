@@ -20,10 +20,12 @@ macro_rules! select_objects {
             "SELECT o.content_id AS id, o.kind, o.qti_identifier, o.interactions, o.maximum_score,
                     o.external_scored, ",
             topic_of_object!(),
-            ", held.title, held.version, held.root_id AS root, held.path, o.created_at
+            ", held.title, held.version, held.root_id AS root, held.path, held.key_fault,
+                    held.companion_materials, o.created_at
              FROM content_objects o
              CROSS JOIN LATERAL (
-                 SELECT v.version, v.root_id, v.path, v.title FROM content_versions v
+                 SELECT v.version, v.root_id, v.path, v.title, v.key_fault, v.companion_materials
+                 FROM content_versions v
                  WHERE v.tenant_id = o.tenant_id AND v.content_id = o.content_id ",
             $as_of,
             " ORDER BY v.version DESC LIMIT 1
@@ -38,6 +40,7 @@ pub(crate) mod cache;
 pub(crate) mod cached_test;
 pub(crate) mod creation;
 pub(crate) mod deletion;
+pub(crate) mod deliveries;
 pub(crate) mod description;
 mod documents;
 pub(crate) mod exports;
@@ -64,6 +67,8 @@ use uuid::Uuid;
 
 use crate::api::problem::{ApiError, Invalid};
 use crate::id::{ContentId, RootId};
+
+pub(crate) use item_summary::SCORE;
 
 /// A root and a path within it.
 #[derive(Debug, Clone, sqlx::FromRow)]

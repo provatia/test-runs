@@ -107,7 +107,9 @@ impl Serialize for ResourceLinkItem {
 /// use provatia_lti::LineItem;
 ///
 /// assert!(LineItem::new(40.0).is_some());
-/// assert_eq!(LineItem::new(0.0), None);
+/// for maximum in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+///     assert_eq!(LineItem::new(maximum), None);
+/// }
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct LineItem {
@@ -334,13 +336,5 @@ mod tests {
             claims.get("https://purl.imsglobal.org/spec/lti-dl/claim/data"),
             None
         );
-    }
-
-    #[test]
-    fn a_line_item_is_out_of_a_positive_finite_maximum() {
-        for maximum in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            assert_eq!(LineItem::new(maximum), None, "{maximum}");
-        }
-        assert!(LineItem::new(0.5).is_some());
     }
 }

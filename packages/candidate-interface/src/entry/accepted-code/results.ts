@@ -7,10 +7,12 @@
 import type {
   CandidateOutcome,
   CandidateResult,
+  CandidateResults,
   MarkerComment,
 } from "@provatia/platform-client";
 import { css, html, nothing, type TemplateResult } from "lit";
 
+import { ATTEMPT_STRINGS } from "../../locales/attempt.ts";
 import { BOARD_STRINGS } from "../../locales/board.ts";
 import { COMMENT_STRINGS } from "../../locales/comments.ts";
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
@@ -18,7 +20,7 @@ import { shownValue } from "../../page/outcome-value.ts";
 import { refusalNotice } from "../../page/refusal-notice.ts";
 import { VALUE_LIST_STYLES, valueList } from "../../page/value-list.ts";
 import { shownTime } from "../pages.ts";
-import type { BoardPlace, Standing, ViewOf } from "../views.ts";
+import type { BoardPlace, ViewOf } from "../views.ts";
 
 /** The styles of a result. */
 export const RESULT_STYLES = [
@@ -57,9 +59,14 @@ export const RESULT_STYLES = [
         );
       }
     }
-    .total {
+    .total,
+    .standing {
       display: grid;
       gap: var(--provatia-semantic-space-gap-small);
+    }
+    .rank {
+      font-size: var(--provatia-semantic-font-size-question);
+      font-weight: var(--provatia-semantic-font-weight-strong);
     }
     .label {
       color: var(--provatia-semantic-color-text-muted);
@@ -169,14 +176,40 @@ function outcomesOf(
   }`;
 }
 
-/** The control that opens the review of an attempt. */
+/**
+ * The control that opens the review of an attempt, where the examination
+ * allows one: the job of the page where `isJob` holds and it shows solutions.
+ */
 export function reviewButton(
+  {
+    reviewable: isReviewable,
+    solutions_readable: hasSolutions,
+  }: CandidateResults,
   strings: Strings["result"],
   onPress: () => void,
-): TemplateResult {
-  return html`<button class="provatia-button" @click=${onPress}>
-    ${strings.review}
-  </button>`;
+  isJob: boolean,
+): TemplateResult | typeof nothing {
+  return isReviewable
+    ? html`<button
+        class="provatia-button"
+        data-variant=${isJob && hasSolutions ? "primary" : nothing}
+        @click=${onPress}
+      >
+        ${hasSolutions ? strings.reviewWithSolutions : strings.review}
+      </button>`
+    : nothing;
+}
+
+/** How many attempts more the candidate may make, where they may. */
+function attemptsLeft(
+  { attempts_left: left }: CandidateResults,
+  language: Language,
+): TemplateResult | typeof nothing {
+  return left === 0
+    ? nothing
+    : html`<p class="beside">
+        ${ATTEMPT_STRINGS[language].mayTakeAgain(left)}
+      </p>`;
 }
 
 /**
@@ -220,34 +253,52 @@ export function resultOf(
 }
 
 /**
- * The candidate's rank among those ranked, with whether they are within
- * its cut, or when they read it.
+ * The candidate's rank among those ranked, by which attempt of each, with
+ * until when it may change, or whether they are within its cut; or that it is
+ * still to come.
  */
 export function rankOf(
-  { rank, rankGivenAt, cutLabel }: Standing,
+  {
+    rank,
+    ranked_attempt: by,
+    rank_given_at: givenAt,
+    cut_label: cutLabel,
+  }: CandidateResults,
   language: Language,
   strings: Strings["result"],
 ): TemplateResult | typeof nothing {
+  if (rank === undefined) {
+    return givenAt === undefined
+      ? nothing
+      : html`<p class="beside">${strings.rankToCome}</p>`;
+  }
   const number = new Intl.NumberFormat(language);
-  if (rank !== undefined) {
-    const cut =
+  const words = givenAt === undefined ? strings.rank : strings.rankSoFar;
+  const beside = [
+    ...(by === undefined ? [] : [ATTEMPT_STRINGS[language].rankedBy[by]]),
+    ...(givenAt === undefined
+      ? []
+      : [strings.rankOpenUntil(shownTime(givenAt, language))]),
+  ];
+  return html`<div class="standing">
+    <p class="rank">
+      ${words(number.format(rank.rank), number.format(rank.ranked))}
+    </p>
+    ${
+      beside.length === 0
+        ? nothing
+        : html`<p class="beside">${beside.join(" ")}</p>`
+    }
+    ${
       rank.cut === undefined || cutLabel === undefined
         ? nothing
         : html`<p>
               ${rank.cut.within ? strings.withinCut : strings.outsideCut}:
               <span lang="">${cutLabel}</span>
             </p>
-            <p class="beside">${strings.cutRule}</p>`;
-    return html`<p>
-        ${strings.rank(number.format(rank.rank), number.format(rank.ranked))}
-      </p>
-      ${cut}`;
-  }
-  return rankGivenAt === undefined
-    ? nothing
-    : html`<p class="beside">
-        ${strings.rankFrom(shownTime(rankGivenAt, language))}
-      </p>`;
+            <p class="beside">${strings.cutRule}</p>`
+    }
+  </div>`;
 }
 
 /** What the controls beside a result do as the candidate presses them. */
@@ -294,10 +345,11 @@ export function resultsOf(
   { onReview, onReport }: ResultActions,
   isBefore = false,
 ): TemplateResult {
-  const { results, isReviewable, unopened, isSuspended } = view;
+  const { read, unopened, isSuspended } = view;
+  const { results } = read;
   const words = strings.result;
-  // The rank is that of one attempt, and one still to come that of the last.
-  const ranked = view.rank?.attempt ?? results.at(-1)?.attempt;
+  // The rank is that of one attempt, and one still to come is said last.
+  const ranked = read.rank?.attempt ?? results.at(-1)?.attempt;
   return html`${results.map((result) => {
     const { attempt } = result;
     const completed = shownTime(result.completed_at, language);
@@ -312,7 +364,7 @@ export function resultsOf(
           : nothing
       }
       ${resultOf(result, language, words)}
-      ${attempt === ranked ? rankOf(view, language, words) : nothing}
+      ${attempt === ranked ? rankOf(read, language, words) : nothing}
       ${
         isBefore
           ? nothing
@@ -327,7 +379,12 @@ export function resultsOf(
             ? words.reportUnavailable
             : undefined,
       )}
-      ${isReviewable ? reviewButton(words, () => onReview(attempt)) : nothing}
+      ${reviewButton(
+        read,
+        words,
+        () => onReview(attempt),
+        !isBefore && results.length === 1,
+      )}
       ${reportOf(result, words, onReport)}
     </section>`;
   })}`;
@@ -345,7 +402,7 @@ export function resultPage(
   organization: string | undefined,
 ): TemplateResult {
   const words = locale.strings.result;
-  const title = view.results[0]?.examination_title;
+  const title = view.read.results[0]?.examination_title;
   return html`<header>
       <h1
         tabindex="-1"
@@ -361,6 +418,7 @@ export function resultPage(
     </header>
     <div id="result">
       ${resultsOf(view, locale, actions)}
+      ${attemptsLeft(view.read, locale.language)}
       ${boardRow(view.board, locale.language)}
     </div>`;
 }

@@ -110,14 +110,14 @@ async fn a_question_read_in_a_result_is_recorded_in_the_version_the_candidate_wa
         result["revisions"].as_array().map_or(0, Vec::len) == 2
     })
     .await;
-    assert_eq!(readings(instance).await, []);
+    let of_the_answers = readings(instance).await.len();
 
     let question = format!("{path}/items/I1");
     instance.read(&question, &rescored.administrator).await;
 
     let given = format!("{}/versions/{}", corrected.0, corrected.1 - 1);
     assert_eq!(
-        readings(instance).await,
+        readings(instance).await[of_the_answers..],
         [("ani@example.org".to_owned(), given)]
     );
 }

@@ -36,9 +36,10 @@ impl Given {
         self.0.iter().flat_map(|&(first, end)| first..end)
     }
 
-    /// The position after the one furthest into the plan.
-    pub(super) fn end(&self) -> usize {
-        self.0.iter().map(|&(_, end)| end).max().unwrap_or(0)
+    /// Whether each run is one of a plan of `length` items.
+    pub(super) fn fits(&self, length: usize) -> bool {
+        let mut runs = self.0.iter();
+        runs.all(|&(first, end)| first < end && end <= length)
     }
 
     /// Gives the item at `position`, unless it is given already.
@@ -53,7 +54,7 @@ impl Given {
     }
 
     /// Those of the items that stand before `end`.
-    fn before(self, end: usize) -> Self {
+    pub(super) fn before(self, end: usize) -> Self {
         let runs = self.0.into_iter();
         let runs = runs.map(|(first, after)| (first, after.min(end)));
         Self(runs.filter(|(first, after)| first < after).collect())
@@ -137,9 +138,8 @@ impl TestSession {
     /// Whether the candidate's test part presents exactly the items its plan
     /// still holds from the current one on, unless an end comes first.
     fn rest_is_certain(&self, content: &TestContent) -> bool {
-        let mut sections = self.adaptive.iter();
-        sections.all(|adaptive| adaptive.ended || adaptive.test_part != self.test_part)
-            && !(content.has_conditions()
+        !(self.part_awaits_items()
+            || content.has_conditions()
                 && content.linear(&self.test_part)
                 && (self.position + 1..self.part_end(content))
                     .any(|entered| self.may_pass_over(content, entered)))
@@ -201,9 +201,10 @@ impl TestSession {
     /// Gives the candidate the items before `end`, those of the test parts
     /// that closed before the session was created at `at`.
     pub(super) fn give_closed_parts(&mut self, content: &TestContent, at: Timestamp, end: usize) {
-        let mut onward = self.clone();
-        onward.schedule.clear();
-        if end > 0 && onward.enter(content, at, 0) {
+        if end > 0 {
+            let mut onward = self.clone();
+            onward.schedule.clear();
+            onward.advance(content, at, Some(0), true);
             self.given = onward.given_before(content, at, end);
         }
     }

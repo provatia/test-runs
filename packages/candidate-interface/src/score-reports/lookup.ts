@@ -16,11 +16,11 @@ import { PAGE } from "@provatia/tokens/parts/page";
 import { SELECT } from "@provatia/tokens/parts/select";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 
-import type { Language, Locale } from "../locales/locale.ts";
+import type { Language } from "../locales/locale.ts";
 import { REPORT_STRINGS } from "../locales/report.ts";
 import { COLUMN } from "../page/column.ts";
 import { LANGUAGE_STYLES } from "../page/language.ts";
-import { PageLocale } from "../page/page-locale.ts";
+import { PageLanguage } from "../page/page-language.ts";
 import { refusalNotice } from "../page/refusal-notice.ts";
 import { grouped, symbolsOf } from "../page/symbols.ts";
 import { UNSEEN } from "../page/unseen.ts";
@@ -107,10 +107,10 @@ class ProvatiaReportLookup extends LitElement {
     ),
   );
 
-  /** The locale of the page. */
-  readonly #locale = new PageLocale(
-    this,
+  /** The language of the page. */
+  readonly #language = new PageLanguage(
     (language) => REPORT_STRINGS[language].lookUp.title,
+    () => this.requestUpdate(),
   );
 
   /** Aborts the lookup under way. */
@@ -133,15 +133,12 @@ class ProvatiaReportLookup extends LitElement {
     this.#lookup.abort();
   }
 
-  override render(): TemplateResult | typeof nothing {
+  override render(): TemplateResult {
     const { shown } = this;
-    const locale = this.#locale.value;
-    if (locale === undefined) {
-      return nothing;
-    }
-    const words = REPORT_STRINGS[locale.language];
+    const language = this.#language.shown;
+    const words = REPORT_STRINGS[language];
     const isRefused = shown.kind === "empty" || shown.kind === "unknown";
-    return html`${this.#locale.choice()}
+    return html`${this.#language.choice()}
       <main>
         <h1>${words.lookUp.title}</h1>
         <form
@@ -192,9 +189,9 @@ class ProvatiaReportLookup extends LitElement {
         </form>
         <div id="report">
           <p role="status">
-            ${shown.kind === "found" ? stateOf(shown.report, locale.language) : ""}
+            ${shown.kind === "found" ? stateOf(shown.report, language) : ""}
           </p>
-          ${shown.kind === "found" ? this.#report(shown.report, locale) : nothing}
+          ${shown.kind === "found" ? this.#report(shown.report, language) : nothing}
         </div>
       </main>`;
   }
@@ -234,23 +231,23 @@ class ProvatiaReportLookup extends LitElement {
    */
   #report(
     report: LookedUpReport,
-    locale: Locale,
+    language: Language,
   ): TemplateResult | typeof nothing {
     if (report.state !== "issued") {
       return nothing;
     }
-    const words = REPORT_STRINGS[locale.language];
+    const words = REPORT_STRINGS[language];
     const { signed_again_at: signedAgain } = report;
     return html`${
       signedAgain === undefined
         ? nothing
         : html`<p class="provatia-notice">
-            ${words.lookUp.signedAgain(shownInstant(signedAgain, locale.language))}
+            ${words.lookUp.signedAgain(shownInstant(signedAgain, language))}
           </p>`
     }
     ${
       // The API gives an issued report each of the values it shows.
-      reportValues(locale, report as ShownReport)
+      reportValues(language, report as ShownReport)
     }`;
   }
 }

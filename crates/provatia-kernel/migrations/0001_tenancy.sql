@@ -58,6 +58,10 @@ BEGIN
 END
 $$;
 
+-- Every role may use the schema by default, but not in a hardened database.
+GRANT USAGE ON SCHEMA public
+    TO provatia_tenant, provatia_directory, provatia_queue, provatia_metrics, provatia_expiry;
+
 -- The tenant named by the current transaction, or NULL when none is. A
 -- policy calls it in a subquery: planning computes the value of a bare call
 -- and looks it up in the statistics, where a tenant that is new is missing
@@ -67,8 +71,10 @@ CREATE FUNCTION provatia_current_tenant() RETURNS uuid
     LANGUAGE sql STABLE
     AS $$ SELECT nullif(current_setting('provatia.tenant', true), '')::uuid $$;
 
--- Each tenant, with its name, the database that holds its data, and whether
--- it is suspended or being deleted. Only the database named main uses it.
+-- Each tenant, with its name, the database that holds its data, and its
+-- state, as the operator is shown it: what decides about a request is the
+-- state in tenants, on the tenant's own database. Where a change reached only
+-- one of the two, this one says active. Only the database named main uses it.
 CREATE TABLE tenant_directory (
     tenant_id     uuid        PRIMARY KEY,
     name          text        NOT NULL CHECK (char_length(name) BETWEEN 1 AND 255),
@@ -77,27 +83,24 @@ CREATE TABLE tenant_directory (
     created_at    timestamptz NOT NULL DEFAULT now()
 );
 
--- Every instance reads the tenants whose requests it refuses every second.
-CREATE INDEX tenant_directory_refused ON tenant_directory (tenant_id) WHERE state <> 'active';
-
 -- Each tenant that was deleted, by its identifier alone, so that the
 -- collection of the object store tells an object written for it by a request
 -- that outlasted the deletion from one of a tenant it does not know. Only the
 -- database named main uses it.
 CREATE TABLE deleted_tenants (
-    tenant_id  uuid        PRIMARY KEY,
-    deleted_at timestamptz NOT NULL DEFAULT now()
+    tenant_id uuid PRIMARY KEY
 );
 
 GRANT SELECT, INSERT, UPDATE (state), DELETE ON tenant_directory TO provatia_directory;
 GRANT SELECT, INSERT ON deleted_tenants TO provatia_directory;
 
--- A tenant, in the database that holds its data. The asset key signs the
--- grants of the tenant's asset URLs, and the event key encrypts the
--- positions of its event log, which is deleted up to the event numbered
--- events_deleted_to.
+-- A tenant, in the database that holds its data. Its requests are accepted
+-- while its state is active. The asset key signs the grants of the tenant's
+-- asset URLs, and the event key encrypts the positions of its event log,
+-- which is deleted up to the event numbered events_deleted_to.
 CREATE TABLE tenants (
     tenant_id         uuid   PRIMARY KEY,
+    state             text   NOT NULL DEFAULT 'active' CHECK (state IN ('active', 'suspended', 'deleting')),
     asset_key         bytea  NOT NULL CHECK (length(asset_key) = 32),
     event_key         bytea  NOT NULL CHECK (length(event_key) = 32),
     events_deleted_to bigint NOT NULL DEFAULT 0
@@ -133,5 +136,6 @@ GRANT SELECT, INSERT ON tenants, api_credentials TO provatia_tenant;
 -- A tenant is deleted at the operator's command, and when its placement in
 -- the tenant directory fails.
 GRANT DELETE ON tenants, api_credentials TO provatia_tenant;
+GRANT UPDATE (state) ON tenants TO provatia_tenant;
 GRANT UPDATE (revoked_at) ON api_credentials TO provatia_tenant;
 GRANT EXECUTE ON FUNCTION provatia_current_tenant() TO provatia_tenant;

@@ -1,5 +1,4 @@
 import type {
-  FileId,
   ItemView,
   Problem,
   QtiValue,
@@ -7,13 +6,8 @@ import type {
   ResponseId,
 } from "@provatia/kernel-client";
 
-import {
-  fileData,
-  fileIdentifier,
-  fileReference,
-  withFileData,
-} from "./file-response.js";
-import type { HeldSave } from "./save-store.js";
+import { fileMember } from "./file-response.js";
+import type { Answer } from "./save-queue.js";
 import type { Snapshot } from "./snapshot.js";
 
 /** What a snapshot shows of an item while none is on screen. */
@@ -29,19 +23,18 @@ export const NO_ITEM = {
 interface PresentedItem {
   readonly responses: Readonly<Record<ResponseId, QtiValue>>;
   readonly states: Readonly<Record<ResponseId, string>>;
-  /** The files the responses refer to without their bytes. */
-  readonly missing: ReadonlyMap<ResponseId, FileId>;
 }
 
 /**
  * What to show of `view`: the responses and states the kernel recorded, with
- * those of `unsettled`, the saves it has not answered, over them. A file
- * takes its bytes from `shown`, the responses on screen until now, as the
- * kernel never changes a file.
+ * those of `answers` that it has not answered over them. A response
+ * that names the same file as in `shown`, the responses on screen until now,
+ * stays as it is there, with the bytes it was given with, since the kernel
+ * never changes a file.
  */
 export function presented(
   view: ItemView,
-  unsettled: readonly HeldSave[],
+  answers: readonly Answer[],
   shown: Snapshot["responses"],
 ): PresentedItem {
   const responses = { ...view.responses };
@@ -51,34 +44,28 @@ export function presented(
       states[interaction.response_identifier as ResponseId] = interaction.state;
     }
   }
-  for (const save of unsettled) {
-    if (save.item === view.item) {
-      responses[save.response] = save.value;
+  for (const { item, response, versions } of answers) {
+    // The newest last, which takes the place of those before it.
+    for (const { save } of item === view.item ? versions : []) {
+      if (save.value !== undefined) {
+        responses[response] = save.value;
+      }
       if (save.state !== undefined) {
-        states[save.response] = save.state;
+        states[response] = save.state;
       }
     }
   }
-  const held = new Map(
-    Object.values(shown).map((value) => [
-      fileIdentifier(value),
-      fileData(value),
-    ]),
-  );
-  const missing = new Map<ResponseId, FileId>();
-  for (const [response, value] of Object.entries(responses) as [
+  for (const [response, value] of Object.entries(shown) as [
     ResponseId,
     QtiValue,
   ][]) {
-    const file = fileReference(value);
-    const data = file === undefined ? undefined : held.get(file);
-    if (data !== undefined) {
-      responses[response] = withFileData(value, data);
-    } else if (file !== undefined) {
-      missing.set(response, file);
+    const file = fileMember(value, "id");
+    const latest = responses[response];
+    if (file !== undefined && fileMember(latest, "id") === file) {
+      responses[response] = value;
     }
   }
-  return { responses, states, missing };
+  return { responses, states };
 }
 
 /**

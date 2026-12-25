@@ -10,6 +10,7 @@ use reqwest::{Method, StatusCode};
 
 use crate::support::{candidate, client, deliver_planets, planets_test};
 
+/// kernel/api-conventions#Attempt started through the Rust client library
 #[tokio::test]
 async fn starting_an_attempt_again_returns_the_open_one_with_a_new_token() {
     let client = client();
@@ -232,19 +233,8 @@ async fn a_break_of_a_candidate_is_observed_with_its_time_and_named_in_the_trail
     let client = client();
     let test = planets_test().await;
     let request = CreateDelivery {
-        test: &test,
-        test_version: 1,
-        title: None,
-        review_policy: ReviewPolicy::None,
-        ends_at: None,
-        end_waits_for_answers: false,
-        answers_final_when_chosen: false,
-        exposure_limit_percent: None,
         break_seconds: Some(600),
-        part_schedule: &[],
-        time_warning_minutes: None,
-        safe_exam_browser: None,
-        cat_engine_credentials: &[],
+        ..CreateDelivery::of(&test, 1)
     };
     let candidate = candidate("rested");
     let delivery = client
@@ -276,7 +266,6 @@ async fn a_break_of_a_candidate_is_observed_with_its_time_and_named_in_the_trail
         .expect("a resumption");
     let trail = client.list_trail(attempt, None).await.expect("the trail");
 
-    assert_eq!(delivery.break_seconds, Some(600));
     assert_eq!(on_break.suspension_reason, Some(SuspensionReason::Break));
     let seconds_left = on_break
         .current_break

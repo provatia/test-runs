@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import type { ObservedEntry } from "@provatia/platform-client";
 import {
   answerAndEnd,
@@ -6,7 +7,6 @@ import {
   ESSAY,
   start,
 } from "@provatia/platform-testing/candidates";
-import { scrollsHorizontally } from "@provatia/platform-testing/screen-check";
 import { fillTime } from "@provatia/platform-testing/staff-screens";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
@@ -134,6 +134,8 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
 
       // The screen takes it back too, for as long as they are paused.
       await press(words.wholeRoom);
+      // What has just opened leaves a second press unheard for this long.
+      await page.waitForTimeout(DOUBLE_CLICK_MILLISECONDS);
       await press(words.pauseEveryone(2));
       await expect(heading).toHaveText(words.allPaused(2));
       await check();
@@ -216,6 +218,8 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await press(words.filters.completed(1));
       await expect(everyone).toHaveCount(1);
       await press(words.filters.completed(1));
+      // The list is as it was left, with the one who was sought.
+      await hands.type(strings.findPerson, absent?.reference ?? "");
       await expect(rowOf(absent)).toContainText(words.standings.absent);
       await check();
     });
@@ -339,7 +343,7 @@ test("a candidate who enters their access code is at the top of the invigilator'
   expect((box?.y ?? 640) + (box?.height ?? 0)).toBeLessThan(640);
   expect((box?.x ?? 360) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-  expect(await scrollsHorizontally(page)).toBe(false);
+  expect(await layoutFailures(page)).toEqual([]);
 
   // A press that comes with the row was meant for what stood there before, so
   // the invigilator's thumb comes down once the row has stood for a moment.

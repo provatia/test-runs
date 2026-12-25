@@ -95,6 +95,19 @@ const FILE_TIMEOUT_MILLISECONDS = 600_000 + TIMEOUT_MILLISECONDS;
 const UNANSWERED = { ok: false, status: 0, problem: undefined } as const;
 
 /**
+ * `body` as JSON. A text pasted from some programs holds half of a character,
+ * or U+0000, for which U+FFFD stands, since the API takes no request that
+ * holds either.
+ */
+function jsonOf(body: unknown): string {
+  return JSON.stringify(body, (_name, value: unknown) =>
+    typeof value === "string"
+      ? value.toWellFormed().replaceAll("\0", "\ufffd")
+      : value,
+  );
+}
+
+/**
  * The answer to `method` on `path`, with what `options` gives, within the
  * time they state or else `longest`, in milliseconds, the value of a
  * successful one as `read` reads it from the response.
@@ -148,7 +161,7 @@ async function send<Value>(
     const response = await ask(path, {
       method,
       headers,
-      body: file?.content ?? (body === undefined ? null : JSON.stringify(body)),
+      body: file?.content ?? (body === undefined ? null : jsonOf(body)),
       signal: giveUp.signal,
     });
     if (response.ok) {

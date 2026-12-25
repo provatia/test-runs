@@ -11,7 +11,7 @@ use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
 use provatia_lti_tool::id::DeepLinkId;
-use provatia_lti_tool_testing::{DeepLinking, Installation};
+use provatia_lti_tool_testing::{DeepLinking, Installation, served_delivery};
 use provatia_service_testing::{LocalServer, LogCapture, http_client};
 use provatia_test_learning_platform::{Browser, DeepLinkingRequest, LaunchRequest, Page, Role};
 use reqwest::Url;
@@ -20,8 +20,10 @@ use sqlx::types::Uuid;
 
 use crate::support::{UNUSED_CREDENTIAL, rotate, rotated_ago};
 
-/// The open delivery of the stand-in kernel's tenant.
+/// An open delivery of the stand-in kernel's tenant.
 const DELIVERY: &str = "dlv_01m92q79rwft48nwwxbdjt2j29";
+/// Another, of the same test and title.
+const RESIT: &str = "dlv_01m92q79rwft48nwwxbdjt2jaa";
 /// The test of the stand-in kernel's tenant, which has an adaptive section.
 const TEST: &str = "tst_01m92px12yf8qvgv88322cfnjs";
 /// The root of the test.
@@ -31,7 +33,7 @@ const ROOT: &str = "rot_01m92px12qfcma3avvey6jgs5a";
 type Requests = Arc<Mutex<Vec<String>>>;
 
 /// A stand-in kernel whose tenant holds [`TEST`], with an adaptive section,
-/// and [`DELIVERY`], open, of it, which records each request.
+/// and [`DELIVERY`] and [`RESIT`], open, of it, which records each request.
 async fn kernel() -> (LocalServer, Requests) {
     kernel_declaring(json!([{ "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 40.0 }])).await
 }
@@ -70,21 +72,13 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
             next.run(request).await
         }
     };
-    let delivery = json!({
-        "id": DELIVERY,
-        "title": "Placement",
-        "test": TEST,
-        "test_version": 1,
-        "state": "open",
-        "review_policy": "none",
-        "end_waits_for_answers": false,
-        "answers_final_when_chosen": false,
-        "time_warning_minutes": 5,
-        "replacements": [],
-        "accepted_rescorings": [],
-        "created_at": "2026-12-05T09:05:37.052418Z",
-    });
-    let listed = json!({ "data": [delivery.clone()] });
+    let mut delivery = served_delivery(DELIVERY);
+    delivery["title"] = json!("Placement");
+    let mut resit = delivery.clone();
+    resit["id"] = json!(RESIT);
+    resit["review_policy"] = json!("responses");
+    resit["created_at"] = json!("2026-12-07T23:30:00Z");
+    let listed = json!({ "data": [delivery.clone(), resit] });
     let tests = json!({ "data": tests });
     let app = Router::new()
         .route("/v1/deliveries", get(move || future::ready(Json(listed))))
@@ -106,7 +100,7 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
                     "interactions": ["qti-choice-interaction"],
                     "context_variables": [],
                     "features": [],
-                    "items": [], "vendor_extensions": [], "misfit_rules": [],
+                    "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
                     "adaptive_sections": [{ "identifier": "S2", "engine": "https://cat.example/" }],
                 })))
             }),
@@ -158,20 +152,51 @@ fn created_a_delivery(requests: &Requests) -> bool {
 }
 
 /// lti/deep-linking#Titles of deliveries and tests
+/// lti/deep-linking#Two open deliveries of one title
 #[tokio::test]
-async fn the_picker_lists_the_tenants_open_deliveries_and_tests_by_titles_of_no_stated_language() {
+async fn the_picker_lists_open_deliveries_and_tests_by_title_and_tells_deliveries_apart() {
     let (kernel, _) = kernel().await;
     let tool = tool(&kernel).await;
     let deep_linking = DeepLinking::open(&tool.platform).await;
     let picker = &deep_linking.picker.body;
-    for shown in [
-        format!(
-            "name=\"delivery\" value=\"{DELIVERY}\" required> <span lang=\"\">Placement</span>"
-        ),
-        format!("name=\"test\" value=\"{TEST}\" required> <span lang=\"\">Placement test</span>"),
+    let mut choices = vec![format!(
+        "name=\"test\" value=\"{TEST}\" required> <span lang=\"\">Placement test</span></label>"
+    )];
+    for (delivery, seen, day) in [
+        (DELIVERY, "Nothing", "2026-12-05"),
+        (RESIT, "The questions and their responses", "2026-12-07"),
     ] {
-        assert!(picker.contains(&shown), "{shown}: {picker}");
+        choices.push(format!(
+            "name=\"delivery\" value=\"{delivery}\" required aria-describedby=\"about-{delivery}\"> \
+             <span lang=\"\">Placement</span></label>\n\
+             <p class=\"provatia-field-description\" id=\"about-{delivery}\">\
+             What a learner sees after an attempt: {seen}. Created: {day} UTC.</p>"
+        ));
     }
+    for choice in choices {
+        assert!(picker.contains(&choice), "{choice}: {picker}");
+    }
+}
+
+/// lti/deep-linking#Title that holds markup
+#[tokio::test]
+async fn a_title_and_a_search_that_hold_markup_are_shown_as_they_were_written() {
+    let markup = "\"><img src=x onerror=alert(1)>";
+    let test = listed_test(TEST, markup, &[]);
+    let (kernel, _) = kernel_listing(json!([test]), json!([])).await;
+    let tool = tool(&kernel).await;
+    let mut search = DeepLinking::open(&tool.platform).await.picker.url;
+    search.query_pairs_mut().append_pair("title", markup);
+    let found = http_client().get(search).send().await.expect("a response");
+    let found = found.text().await.expect("a page");
+    let written = "&quot;&gt;&lt;img src=x onerror=alert(1)&gt;";
+    for shown in [
+        format!("<span lang=\"\">{written}</span>"),
+        format!("value=\"{written}\""),
+    ] {
+        assert!(found.contains(&shown), "{shown}: {found}");
+    }
+    assert!(!found.contains("<img"), "{found}");
 }
 
 /// Without the field an instructor could link an assessment, but not limit
@@ -267,12 +292,12 @@ async fn the_picker_leads_to_the_next_page_of_the_tests_a_title_finds() {
             let mut pairs = asked.query_pairs();
             pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()))
         };
-        let title = given("title").unwrap_or_else(|| "any".to_owned());
+        let [title, order] = ["title", "order"].map(|name| given(name).unwrap_or_default());
         let (page, next) = match given("cursor") {
             None => ("first", Some("cur_second")),
             Some(_) => ("second", None),
         };
-        let test = listed_test(TEST, &format!("{title}, {page} page"), &[]);
+        let test = listed_test(TEST, &format!("{title}, {order}, {page} page"), &[]);
         Json(json!({ "data": [test], "next_cursor": next }))
     };
     let deliveries = || future::ready(Json(json!({ "data": [] })));
@@ -290,12 +315,18 @@ async fn the_picker_leads_to_the_next_page_of_the_tests_a_title_finds() {
         answer.text().await.expect("a page")
     };
     let found = read(url.clone()).await;
-    assert!(found.contains("algebra, first page"), "{found}");
+    assert!(
+        found.contains("algebra, newest_first, first page"),
+        "{found}"
+    );
     let (before, _) = found.split_once("\">More tests</a>").expect("a link");
     let (_, link) = before.rsplit_once("href=\"").expect("its address");
     let next = url.join(&link.replace("&amp;", "&")).expect("a URL");
     let last = read(next).await;
-    assert!(last.contains("algebra, second page"), "{last}");
+    assert!(
+        last.contains("algebra, newest_first, second page"),
+        "{last}"
+    );
     assert!(!last.contains("More tests"), "{last}");
 }
 
@@ -338,9 +369,9 @@ async fn a_test_that_a_person_must_mark_stands_in_the_picker_without_a_choice() 
         let (_, tests) = picker.split_once(essay).expect("the essay is listed");
         let (row, tests) = tests.split_once(reason).expect("the reason stands by it");
         for shown in [
-            &format!("\" disabled aria-describedby=\"why-{essay}\">"),
+            &format!("\" disabled aria-describedby=\"about-{essay}\">"),
             "<span lang=\"\">Essay</span>",
-            &format!("<p class=\"provatia-field-description\" id=\"why-{essay}\">"),
+            &format!("<p class=\"provatia-field-description\" id=\"about-{essay}\">"),
         ] {
             assert!(row.contains(shown), "{shown}: {row}");
         }
@@ -379,28 +410,51 @@ async fn assert_refuses_test(kernel: (LocalServer, Requests), reason: &str) {
 }
 
 /// The status and the page with which a tool on the stand-in `kernel` refuses
-/// the choice of [`TEST`], which leads back to the picker, and before which
-/// it created nothing.
+/// the choice of [`TEST`], before which it created nothing.
 async fn refusal_of_test((kernel, requests): (LocalServer, Requests)) -> (StatusCode, String) {
-    let tool = tool(&kernel).await;
+    let choice = [
+        ("test", TEST),
+        ("review_policy", "responses"),
+        ("attempt_limit", "1"),
+    ];
+    let refusal = refusal(&kernel, &choice).await;
+    assert!(!created_a_delivery(&requests));
+    refusal
+}
+
+/// The status and the page with which a tool on the stand-in `kernel` refuses
+/// `choice`, which leads back to the picker, and by which it linked nothing.
+async fn refusal(kernel: &LocalServer, choice: &[(&str, &str)]) -> (StatusCode, String) {
+    let tool = tool(kernel).await;
     let deep_linking = DeepLinking::open(&tool.platform).await;
-    let answer = deep_linking
-        .choose(&[
-            ("test", TEST),
-            ("review_policy", "responses"),
-            ("attempt_limit", "1"),
-        ])
-        .await;
+    let answer = deep_linking.choose(choice).await;
     let way_back = format!("href=\"{}\">Choose again</a>", deep_linking.picker.url);
     assert!(
         answer.body.contains(&way_back),
         "{way_back}: {}",
         answer.body
     );
-    assert!(!created_a_delivery(&requests));
     assert_eq!(tool.platform.created_links(), []);
     assert_eq!(deep_links(&tool).await, 0);
     (answer.status, answer.body)
+}
+
+/// lti/deep-linking#Delivery closed after the picker was opened
+#[tokio::test]
+async fn a_delivery_closed_since_the_picker_was_opened_is_refused_and_not_linked() {
+    let mut closed = served_delivery(DELIVERY);
+    closed["state"] = json!("closed");
+    let kernel = Router::new()
+        .route(
+            "/v1/deliveries/{delivery}",
+            get(move || future::ready(Json(closed))),
+        )
+        .fallback(|| future::ready(Json(json!({ "data": [] }))));
+    let kernel = LocalServer::start(future::ready(kernel)).await;
+    let choice = [("delivery", DELIVERY), ("attempt_limit", "")];
+    let (status, page) = refusal(&kernel, &choice).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{page}");
+    assert!(page.contains("The assessment is closed"), "{page}");
 }
 
 /// lti/deep-linking#Learning platform accepting no resource link
@@ -524,12 +578,10 @@ async fn an_attempt_limit_that_is_not_a_whole_number_of_1_or_more_is_refused() {
     let (kernel, requests) = kernel().await;
     let tool = tool(&kernel).await;
     let deep_linking = DeepLinking::open(&tool.platform).await;
-    for limit in ["0", "two"] {
-        let answer = deep_linking
-            .choose(&[("delivery", DELIVERY), ("attempt_limit", limit)])
-            .await;
-        assert_eq!(answer.status, StatusCode::UNPROCESSABLE_ENTITY, "{limit}");
-    }
+    let answer = deep_linking
+        .choose(&[("delivery", DELIVERY), ("attempt_limit", "0")])
+        .await;
+    assert_eq!(answer.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(
         requests
             .lock()

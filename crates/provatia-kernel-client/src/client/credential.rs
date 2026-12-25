@@ -25,20 +25,6 @@ pub struct RequestCredential {
 impl RequestCredential {
     /// The names of the scopes of `required` the credential lacks, in their
     /// order.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::{RequestCredential, Scope};
-    ///
-    /// let credential: RequestCredential = serde_json::from_str(
-    ///     r#"{"id": "crd_01m92pkxv0e2gsdxbq5m1vj0hw", "tenant": "ten_01m92pkxq2ebc9va3d6mefk9v4",
-    ///         "scopes": ["content:read", "events:read"], "expires_at": null}"#,
-    /// )?;
-    /// let required = [Scope::ContentRead, Scope::ResultsRead, Scope::EventsRead];
-    /// assert_eq!(credential.lacking(&required), ["results:read"]);
-    /// # Ok::<(), serde_json::Error>(())
-    /// ```
     #[must_use]
     pub fn lacking(&self, required: &[Scope]) -> Vec<&'static str> {
         required
@@ -50,22 +36,6 @@ impl RequestCredential {
 
     /// The names of the credential's scopes that `used` lacks, in their
     /// order; one that this client does not know is said to be so.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::{RequestCredential, Scope};
-    ///
-    /// let credential: RequestCredential = serde_json::from_str(
-    ///     r#"{"id": "crd_01m92pkxv0e2gsdxbq5m1vj0hw", "tenant": "ten_01m92pkxq2ebc9va3d6mefk9v4",
-    ///         "scopes": ["content:read", "content:write", "rooms:read"], "expires_at": null}"#,
-    /// )?;
-    /// assert_eq!(
-    ///     credential.beyond(&[Scope::ContentRead, Scope::EventsRead]),
-    ///     ["content:write", "one this release does not know"]
-    /// );
-    /// # Ok::<(), serde_json::Error>(())
-    /// ```
     #[must_use]
     pub fn beyond(&self, used: &[Scope]) -> Vec<&'static str> {
         self.scopes
@@ -118,15 +88,6 @@ impl Scope {
 
     /// The scope's name in the API, such as `content:read`, or `None` for
     /// [`Scope::Other`], whose name this client does not keep.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::Scope;
-    ///
-    /// assert_eq!(Scope::ResultsScore.name(), Some("results:score"));
-    /// assert_eq!(Scope::Other.name(), None);
-    /// ```
     #[must_use]
     pub const fn name(self) -> Option<&'static str> {
         Some(match self {
@@ -184,5 +145,20 @@ mod tests {
                 scope
             );
         }
+    }
+
+    #[test]
+    fn a_credential_tells_the_scopes_it_lacks_and_those_beyond_the_ones_used() {
+        let credential: RequestCredential = serde_json::from_str(
+            r#"{ "id": "crd_01m92pkxv0e2gsdxbq5m1vj0hw", "tenant": "ten_01m92pkxq2ebc9va3d6mefk9v4",
+                 "scopes": ["content:read", "content:write", "rooms:read"], "expires_at": null }"#,
+        )
+        .expect("a credential");
+        let used = [Scope::ContentRead, Scope::EventsRead];
+        assert_eq!(credential.lacking(&used), ["events:read"]);
+        assert_eq!(
+            credential.beyond(&used),
+            ["content:write", "one this release does not know"]
+        );
     }
 }

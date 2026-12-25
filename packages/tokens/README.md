@@ -46,7 +46,8 @@ What a part does, such as what a press sends or a key moves, belongs to the comp
 | `loadFormulaFont`, from `@provatia/tokens/formula-font` | What gives the page the font of formulas, before it shows its first |
 | `@provatia/tokens/icons` | What each icon draws, as the data of a `path`, for an `svg` that wears the part `icon` |
 | `DOUBLE_CLICK_MILLISECONDS`, from `@provatia/tokens/presses` | How long after what stood in a place has changed a press there may still be meant for it |
-| `moveFocus`, from `@provatia/tokens/presses` | Moves the focus as the page does by itself, and leaves out the second of two presses of Enter or the space bar, which comes to what has it then |
+| `ignoreSecondPress`, from `@provatia/tokens/presses` | Ignores the second of two presses at once, of Enter, the space bar, or a pointer, after one that changed what the next would do |
+| `moveFocus`, from `@provatia/tokens/presses` | Moves the focus as the page does by itself, and ignores the second of two presses, which comes to what stands there then |
 | `@provatia/tokens/wordmark.svg` | The name, drawn, in the ink of the colour scheme around it. The player shows no mark |
 | `assets/favicon.svg` | The icon of the tab of the assessment platform's pages, whose HTML names it by its path |
 | `STYLESHEET`, from `@provatia/tokens` | The rules of `tokens.css` as a string, for a page whose bundler does not import CSS |

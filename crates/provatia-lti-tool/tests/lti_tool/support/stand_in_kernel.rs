@@ -1,5 +1,6 @@
-//! A stand-in for the kernel that serves a result, its delivery, and its
-//! test's description, and an event log, and keeps what was read of it.
+//! A stand-in for the kernel that serves the completed attempt of whoever
+//! launches, a result, its delivery, and its test's description, and an event
+//! log, and keeps what was read of it.
 
 use std::future;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -10,6 +11,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use provatia_lti_tool_testing::served_delivery;
 use provatia_service_testing::LocalServer;
 use reqwest::Url;
 use serde_json::{Value, json};
@@ -17,6 +19,9 @@ use serde_json::{Value, json};
 /// An API credential of the tenant of [`UNUSED_CREDENTIAL`] that the
 /// stand-in kernels refuse, as the kernel refuses a revoked one.
 pub(crate) const REFUSED_CREDENTIAL: &str = "pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_1111111111111111111111111111111111111111111111111111111111111111";
+
+/// The attempt that whoever launches has completed on a stand-in kernel.
+const COMPLETED_ATTEMPT: &str = "att_01m92r2d5sfrz8wn4bqvt3h6xk";
 
 /// A read of a stand-in kernel's event log.
 pub(crate) struct EventRead {
@@ -162,7 +167,20 @@ pub(crate) async fn kernel_answering(
         let position = after.unwrap_or_else(|| "0".to_owned());
         Json(json!({ "data": [], "position": position })).into_response()
     };
+    let attempts = async || {
+        let attempt = json!({
+            "id": COMPLETED_ATTEMPT,
+            "candidate": "candidate-7f3a",
+            "state": "completed",
+            "created_at": "2026-12-07T09:00:00Z",
+            "items_presented": 1,
+            "items_responded": 1,
+            "remaining_times": [],
+        });
+        Json(json!({ "data": [attempt] }))
+    };
     let app = Router::new()
+        .route("/v1/deliveries/{delivery}/attempts", get(attempts))
         .route("/v1/attempts/{attempt}/result", get(result))
         .route("/v1/attempts/{attempt}", get(attempt))
         .route("/v1/deliveries/{delivery}", get(delivery))
@@ -185,6 +203,7 @@ pub(crate) fn served_result(attempt: &str, status: &str, given: f64) -> Value {
         "attempt": attempt,
         "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29",
         "candidate": "candidate-7f3a",
+        "scored_test_version": 1,
         "status": status,
         "revision": 1,
         "reason": "completion",
@@ -192,24 +211,6 @@ pub(crate) fn served_result(attempt: &str, status: &str, given: f64) -> Value {
         "created_at": "2026-12-07T10:00:00Z",
         "test_outcomes": { "SCORE": { "base": { "float": given } } },
         "items": [],
-    })
-}
-
-/// The delivery `id` as the kernel serves it.
-pub(crate) fn served_delivery(id: &str) -> Value {
-    json!({
-        "id": id,
-        "title": "Planets",
-        "test": "tst_01m92px12yf8qvgv88322cfnjs",
-        "test_version": 1,
-        "state": "open",
-        "review_policy": "none",
-        "end_waits_for_answers": false,
-        "answers_final_when_chosen": false,
-        "time_warning_minutes": 5,
-        "replacements": [],
-        "accepted_rescorings": [],
-        "created_at": "2026-12-05T10:00:00Z",
     })
 }
 
@@ -225,7 +226,7 @@ pub(crate) fn served_description(maximum: f64) -> Value {
         "interactions": ["qti-choice-interaction"],
         "context_variables": [],
         "features": [],
-        "items": [], "vendor_extensions": [], "misfit_rules": [],
+        "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
         "outcomes": [{ "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": maximum }],
         "adaptive_sections": [],
     })

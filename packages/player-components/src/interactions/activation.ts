@@ -16,3 +16,23 @@ export function activates(event: KeyboardEvent): boolean {
   event.preventDefault();
   return !event.repeat;
 }
+
+/**
+ * The radio button of `radios` that the arrow key `event` leads to from
+ * `radio`, on from the last to the first; `undefined` for any other key. The
+ * page does not scroll by the key.
+ */
+export function arrowed<T>(
+  event: KeyboardEvent,
+  radios: readonly T[],
+  radio: T,
+): T | undefined {
+  const step = isShortcut(event)
+    ? undefined
+    : { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+  if (step === undefined) {
+    return undefined;
+  }
+  event.preventDefault();
+  return radios.at((radios.indexOf(radio) + step) % radios.length);
+}

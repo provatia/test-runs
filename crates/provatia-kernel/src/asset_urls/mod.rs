@@ -8,11 +8,9 @@
 //! [`grant`] expires.
 
 pub mod grant;
-pub(crate) mod keys;
 mod range;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::Extension;
 use axum::extract::rejection::PathRejection;
@@ -20,12 +18,12 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use provatia_service::telemetry::RequestContext;
+use quick_cache::sync::Cache;
 use serde::Deserialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use self::grant::Grant;
-use self::keys::AssetKeys;
 use self::range::Requested;
 use crate::api::problem::{ApiError, Code, InternalErrorProblem, Problem};
 use crate::content::cache::ContentCache;
@@ -36,15 +34,41 @@ use crate::storage::AssetObject;
 use crate::storage::Storage;
 use crate::tenancy;
 use crate::tenancy::Directory;
+use crate::tenancy::tenants::TenantState;
 
-/// What an instance signs asset URLs with, and checks them by. Copies share
-/// the keys.
+/// The tenants whose asset keys an instance keeps.
+const MAX_ASSET_KEYS: usize = 4096;
+
+/// What an instance signs asset URLs with, and checks them by: its cache of
+/// the tenants' asset keys, which copies share. A tenant's key never
+/// changes, so an entry is never stale, and the asset route checks a grant's
+/// signature before any other database work; `docs/kernel.md#caches` gives
+/// the cache's size.
 #[derive(Debug, Clone)]
-pub(crate) struct AssetUrls {
-    /// How long a window of their validity lasts.
-    pub(crate) window: Duration,
-    /// The instance's cache of the tenants' asset keys.
-    pub(crate) keys: Arc<AssetKeys>,
+pub(crate) struct AssetUrls(Arc<Cache<TenantId, Arc<[u8]>>>);
+
+impl AssetUrls {
+    /// The asset key of `tenant`, read by `read` when the instance does not
+    /// hold it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure of `read`, which is not kept.
+    pub(crate) async fn key<E>(
+        &self,
+        tenant: TenantId,
+        read: impl Future<Output = Result<Vec<u8>, E>>,
+    ) -> Result<Arc<[u8]>, E> {
+        self.0
+            .get_or_insert_async(&tenant, async { read.await.map(Arc::from) })
+            .await
+    }
+}
+
+impl Default for AssetUrls {
+    fn default() -> Self {
+        Self(Arc::new(Cache::new(MAX_ASSET_KEYS)))
+    }
 }
 
 /// The path of an asset request.
@@ -62,8 +86,8 @@ pub(crate) struct AssetPath {
     tag = "assets",
     summary = "Load an asset of a delivery",
     description = "Serves an asset of a delivery's content to a candidate's browser, without credentials. \
-                   The URL comes from the candidate view of an item; it is valid for the validity window it was \
-                   issued in and the next, and the response may be cached until then. Every response permits any \
+                   The URL comes from the candidate view of an item; it is valid for the hour it was issued in \
+                   and the next, and the response may be cached until then. Every response permits any \
                    origin to read it. A `Range` of one byte range is served as RFC 9110 section 14 states, so that \
                    media can be seeked; a `Range` of several ranges, of another unit, or sent with `If-Range` is \
                    answered with the whole asset.",
@@ -102,7 +126,7 @@ pub(crate) struct AssetPath {
         (status = 403, description = "The grant has expired, and a newly retrieved item carries a valid URL: `grant_expired`; or its tenant is suspended: `tenant_suspended`", body = Problem, content_type = "application/problem+json"),
         (
             status = 503,
-            description = "The instance has not read the suspended tenants for too long to tell whether the grant's tenant is one, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            description = "The database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             body = Problem,
             content_type = "application/problem+json",
             headers(("Retry-After" = u64, description = "The seconds after which to repeat the request")),
@@ -145,14 +169,13 @@ pub(crate) async fn serve(
     };
     let grant = grant.verify(&key).ok_or_else(missing)?;
     let now = OffsetDateTime::now_utc();
-    if !grant.is_valid_at(asset_urls.window, now) {
+    if !grant.is_valid_at(now) {
         return Err(ApiError::new(
             Code::GrantExpired,
             "the asset URL has expired; retrieve the item again for a valid one",
         ));
     }
     context.set_tenant(tenant);
-    directory.require_active(tenant, None)?;
     let mut transaction = tenant_transaction(&database, tenant).await?;
     let delivered = load_delivered(
         &mut transaction,
@@ -165,10 +188,7 @@ pub(crate) async fn serve(
     let (object, media_type, size) = delivered.ok_or_else(missing)?;
     let cache_control = (
         header::CACHE_CONTROL,
-        format!(
-            "public, max-age={}, immutable",
-            grant.seconds_valid_at(asset_urls.window, now)
-        ),
+        format!("public, max-age={}, immutable", grant.seconds_valid_at(now)),
     );
     let accept_ranges = (header::ACCEPT_RANGES, "bytes".to_owned());
     match range::requested(&headers, size) {
@@ -217,7 +237,6 @@ async fn asset_key(
     tenant: TenantId,
 ) -> Result<Arc<[u8]>, sqlx::Error> {
     asset_urls
-        .keys
         .key(tenant, async {
             let mut transaction = tenant_transaction(database, tenant).await?;
             let key = tenancy::load_asset_key(&mut transaction).await?;
@@ -239,7 +258,8 @@ async fn load_delivered(
     (root, path): (RootId, &str),
 ) -> Result<Option<(AssetObject, String, u64)>, ApiError> {
     let found: Option<DeliveredAsset> = sqlx::query_as(
-        "SELECT a.digest, a.object_id, a.media_type, a.size, d.test_id, d.test_version
+        "SELECT (SELECT state FROM tenants) AS tenant_state,
+                a.digest, a.object_id, a.media_type, a.size, d.test_id, d.test_version
          FROM assets a CROSS JOIN deliveries d
          WHERE a.root_id = $2 AND a.path = $3 AND d.delivery_id = $1 AND d.removal IS NULL",
     )
@@ -251,6 +271,7 @@ async fn load_delivered(
     let Some(asset) = found else {
         return Ok(None);
     };
+    asset.tenant_state.require_active(None)?;
     let test = (asset.test_id, asset.test_version);
     let delivered = test_content::roots(transaction, cache, tenant, test)
         .await?
@@ -267,8 +288,9 @@ async fn load_delivered(
     }))
 }
 
-/// Whether a rescoring of `delivery` recorded a replacement that `root`
-/// holds.
+/// Whether a rescoring of `delivery` recorded an item version that `root`
+/// holds. The root of a version of the test, which only scores, is not
+/// asked for, since no candidate is shown anything of it.
 async fn replaces_from(
     transaction: &mut Transaction,
     delivery: DeliveryId,
@@ -277,9 +299,10 @@ async fn replaces_from(
     sqlx::query_scalar(
         "SELECT EXISTS (
              SELECT FROM delivery_replacements r
+             JOIN deliveries d USING (tenant_id, delivery_id)
              JOIN content_versions v
-               ON v.tenant_id = r.tenant_id AND v.content_id = r.item_id AND v.version = r.item_version
-             WHERE r.delivery_id = $1 AND v.root_id = $2)",
+               ON v.tenant_id = r.tenant_id AND v.content_id = r.content_id AND v.version = r.version
+             WHERE r.delivery_id = $1 AND r.content_id <> d.test_id AND v.root_id = $2)",
     )
     .bind(delivery.uuid())
     .bind(root.uuid())
@@ -287,9 +310,11 @@ async fn replaces_from(
     .await
 }
 
-/// An asset, with the test version of the delivery it is asked of.
+/// An asset, with the state of its tenant and the test version of the
+/// delivery it is asked of.
 #[derive(sqlx::FromRow)]
 struct DeliveredAsset {
+    tenant_state: TenantState,
     digest: Vec<u8>,
     object_id: Uuid,
     media_type: String,

@@ -293,8 +293,8 @@ export function questionsOf(subject: Subject): readonly Written[] {
       answer: async (page) => {
         for (const [index, statement] of statements.statements.entries()) {
           await page
-            .getByRole("group", { name: statement, exact: true })
-            .getByRole("button", {
+            .getByRole("radiogroup", { name: statement, exact: true })
+            .getByRole("radio", {
               name: statements.judgements[index] ?? "",
               exact: true,
             })
@@ -320,7 +320,8 @@ export function questionsOf(subject: Subject): readonly Written[] {
       kind: "essay",
       points: 1,
       isMarked: true,
-      shown: (page) => explaining(page, subject),
+      // Around the control, whose own name is English and left to right.
+      shown: (page) => page.locator("[data-support=glossary-on-screen]"),
       write: async (page) => {
         await field(page, QUESTION.guide).fill(essay.guide);
         await writeAids(page, subject);
@@ -370,8 +371,8 @@ export function questionsOf(subject: Subject): readonly Written[] {
       answer: async (page) => {
         for (const [entry, match] of pairs.pairs) {
           await page
-            .getByRole("group", { name: entry, exact: true })
-            .getByRole("button", { name: match, exact: true })
+            .getByRole("radiogroup", { name: entry, exact: true })
+            .getByRole("radio", { name: match, exact: true })
             .press("Enter");
         }
       },

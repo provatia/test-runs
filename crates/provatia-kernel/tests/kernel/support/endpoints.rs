@@ -12,7 +12,7 @@ use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::documents::{IMAGE, item, item_ref, section};
+use super::documents::{self, IMAGE, item, item_ref, section};
 use super::operations::{Body, EVERY_SCOPE, Kind, OPERATIONS};
 use super::{
     Api, CANDIDATE, CONFIGURED_OPERATOR_CREDENTIAL, Checked, OperatorClient, TenantClient,
@@ -45,6 +45,9 @@ const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 /// The deepest nesting of a JSON body's arrays and objects
 /// (`specs/services/api-conventions` "JSON nesting").
 const MAX_NESTING: usize = 32;
+/// The most values of a JSON body, those of its arrays and objects included
+/// (`specs/services/api-conventions` "JSON nesting").
+const MAX_VALUES: usize = 30_000;
 /// The most results on a page (`specs/services/api-conventions` "Page
 /// size").
 const MAX_LIMIT: usize = 100;
@@ -53,10 +56,10 @@ const MAX_LIMIT: usize = 100;
 pub(crate) const ROOT_ITEM_QTI_IDENTIFIER: &str = "moons-of-mars";
 
 /// An operation of the description.
-struct Operation {
-    method: Method,
+pub(crate) struct Operation {
+    pub(crate) method: Method,
     /// Its path template, such as `/v1/content/{content}`.
-    path: String,
+    pub(crate) path: String,
     /// The prefixes that each of its path parameters that is an identifier
     /// may have, by the parameter's name, read from its schema's pattern.
     identifiers: BTreeMap<String, Vec<String>>,
@@ -79,6 +82,8 @@ struct Setup {
     token: String,
     /// The identifier of a resource of each type, by its prefix.
     resources: BTreeMap<&'static str, String>,
+    /// The test that presents the item of `resources`.
+    of_item: String,
     /// The grant, root, and path of an asset URL.
     asset: (String, String, String),
     /// How many resources [`Setup::add`] has added, which numbers the next.
@@ -163,15 +168,8 @@ impl Setup {
                     )
                     .await
             }
-            "list_deliveries" | "list_events" => {
-                self.client
-                    .post_json(
-                        "/v1/deliveries",
-                        &json!({ "test": self.resources["tst"], "test_version": 1 }),
-                        None,
-                    )
-                    .await
-            }
+            "list_deliveries" | "list_events" => self.deliver(&self.resources["tst"]).await,
+            "list_item_deliveries" => self.deliver(&self.of_item).await,
             "list_attempts" => {
                 self.client
                     .post_attempt(
@@ -221,6 +219,14 @@ impl Setup {
             _ => panic!("{list} is a list the test adds nothing to"),
         };
         assert!(added.status.is_success(), "{list}: {}", added.text());
+    }
+
+    /// Creates a delivery of `test`.
+    async fn deliver(&self, test: &str) -> Checked {
+        let delivery = json!({ "test": test, "test_version": 1 });
+        self.client
+            .post_json("/v1/deliveries", &delivery, None)
+            .await
     }
 
     /// Creates an item, the `number`th resource added.
@@ -281,7 +287,7 @@ impl Setup {
 }
 
 /// Each operation of `description`, by its `operationId`.
-fn operations(description: &Value) -> BTreeMap<String, Operation> {
+pub(crate) fn operations(description: &Value) -> BTreeMap<String, Operation> {
     let mut operations = BTreeMap::new();
     for (path, item) in description["paths"]
         .as_object()
@@ -346,7 +352,7 @@ fn operations(description: &Value) -> BTreeMap<String, Operation> {
 }
 
 /// The installation of the calls: a tenant holding the planets test, a
-/// delivery of it, an attempt, and a root holding an item.
+/// delivery of it, an attempt, and a root holding an item and a test of it.
 async fn set_up(url: &Url) -> Setup {
     let operator = OperatorClient::new(url).await;
     let tenant = operator.create_tenant("Northfield", "main").await["id"]
@@ -377,6 +383,11 @@ async fn set_up(url: &Url) -> Setup {
     };
 
     let (root, item) = root_with_an_item(&client).await;
+    let of_item = documents::test("of-item", &item_ref("M1", "items/moons.xml"));
+    let of_item = client
+        .create_content(&root, "test.xml", &of_item, None)
+        .await
+        .created_id();
     let credentials = operator
         .get(&format!("/v1/tenants/{tenant}/credentials"))
         .await
@@ -403,6 +414,7 @@ async fn set_up(url: &Url) -> Setup {
         credential,
         token,
         resources,
+        of_item,
         asset: (
             (*grant).to_owned(),
             (*asset_root).to_owned(),
@@ -421,6 +433,7 @@ async fn fill_lists(setup: &Setup) {
         "list_content_references",
         "list_topics",
         "list_deliveries",
+        "list_item_deliveries",
         "list_attempts",
         "get_attempt_trail",
         "list_results",
@@ -514,9 +527,9 @@ async fn pages(
 }
 
 /// What identifies a resource of a list: its identifier, its place in an
-/// activity trail or the event log, or the topic it is.
+/// activity trail or the event log, or the topic or the delivery it is.
 fn key(resource: &Value) -> String {
-    ["id", "sequence", "position", "topic"]
+    ["id", "sequence", "position", "topic", "delivery"]
         .into_iter()
         .find_map(|member| resource.get(member))
         .unwrap_or_else(|| panic!("a listed resource is identified: {resource}"))
@@ -706,26 +719,21 @@ async fn check_body_limits(setup: &Setup, endpoint: &Endpoint<'_>, body: Body, m
     if body == Body::Document {
         return;
     }
-    let nested = format!(
-        "{}{}",
-        "[".repeat(MAX_NESTING + 1),
-        "]".repeat(MAX_NESTING + 1)
-    );
-    let response = setup
-        .api
-        .send(
-            setup
-                .request(endpoint.operation, &endpoint.path, endpoint.secret)
-                .header("content-type", media_type)
-                .body(nested),
-        )
-        .await;
-    assert_problem(
-        &response,
-        StatusCode::BAD_REQUEST,
-        "malformed_request",
-        endpoint.name,
-    );
+    let nested = "[".repeat(MAX_NESTING + 1) + &"]".repeat(MAX_NESTING + 1);
+    // The list itself is one of the values.
+    let many = format!("[{}0]", "0,".repeat(MAX_VALUES - 1));
+    for body in [nested, many] {
+        let request = setup
+            .request(endpoint.operation, &endpoint.path, endpoint.secret)
+            .header("content-type", media_type)
+            .body(body);
+        assert_problem(
+            &setup.api.send(request).await,
+            StatusCode::BAD_REQUEST,
+            "malformed_request",
+            endpoint.name,
+        );
+    }
 }
 
 /// Null characters: a query parameter whose value holds U+0000 is refused,

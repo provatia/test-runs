@@ -46,7 +46,6 @@ A request may also state what the candidate's question screen does:
 | `answers_final_when_chosen` | Whether the first option a candidate chooses in a question of one choice is their final answer ([Saving responses](candidate.md#saving-responses)); `false` unless the request states otherwise |
 | `time_warning_minutes` | The minutes before the end of a time limit at which its candidates are warned, which every answer to a candidate carries ([The attempt in every response](candidate.md#the-attempt-in-every-response)): a whole number from 1 to 60, 5 unless the request states another; one out of range is refused with `invalid_request`, naming `/time_warning_minutes` |
 | `break_seconds` | The seconds the [breaks](candidate.md#taking-a-break) of one attempt may take together, a whole number from 0, which allows none, to 86,400, a day; absent without a limit. One out of range is refused with `invalid_request`, naming `/break_seconds` |
-| `exposure_limit_percent` | The share of its attempts, a whole number from 1 to 99 per cent, that may draw an item while enough others remain: each attempt draws first the items that fewer than that share of the attempts drew, and then those drawn least, its own draw included in the count ([interpretation INT-099](../../conformance/interpretations.md#int-099-selection-within-an-exposure-limit)); attempts started at once are drawn one after another. Absent without a limit; one out of range is refused with `invalid_request`, naming `/exposure_limit_percent` |
 | `part_schedule` | When each test part opens and closes, as [The schedule of test parts](#the-schedule-of-test-parts) describes: an array of one entry for each test part of the test, in its order, each with the part's QTI identifier in `test_part` and RFC 3339 times in `opens_at` and `closes_at`. Absent without a schedule |
 
 A delivery whose attempts are taken in [Safe Exam Browser](https://safeexambrowser.org/developer/seb-config-key.html) states `safe_exam_browser`, an object of the keys its candidates' requests carry the hashes of, which a request with `deliveries:read` reads and no candidate session token does:
@@ -124,7 +123,7 @@ api "$PROVATIA_URL/v1/attempts/$adaptive_attempt/state?seen=0&wait=55" --header 
   | jq --exit-status '(.awaiting_stage | not) and .position == "A1"' >/dev/null
 ```
 
-While an engine fails, or answers with a stage the section cannot take, the attempt waits, and its time stands still:
+While an engine fails, or answers with a stage the section cannot take, the attempt waits, and its time stands still but for that of a scheduled test part:
 
 | When | The kernel | Recorded on the [trail](attempts.md#activity-trail) as |
 |---|---|---|
@@ -230,19 +229,29 @@ An `ends_at` that is not in the future is refused with `invalid_request`, which 
 
 ## Rescoring a delivery
 
-`POST /v1/deliveries/<delivery>/rescoring` with `{ "item": "<item>", "version": 2 }` replaces the version of an item the delivery's test pins, as when its answer key was wrong. The answer is `202 Accepted` with the delivery:
+`POST /v1/deliveries/<delivery>/rescoring` scores the completed attempts of a delivery again:
+
+| With | Takes | As when |
+|---|---|---|
+| `{ "item": "<item>", "version": 2 }` | A version of an item in the place of the one the delivery's test pins | An answer key was wrong |
+| `{ "test_version": 2 }` | The scoring of a version of its test in the place of the delivered one's: the outcome declarations, the outcome processing, and the weights, variable mappings, and categories of the item references. With it, each item of which it pins a later version with another document | A conversion table, a pass mark, or a weight was wrong, or an item is worth other points |
+
+The answer is `202 Accepted` with the delivery:
 
 | Member | Holds |
 |---|---|
 | `replacements` | The latest version put in the place of each item's |
-| `accepted_rescorings` | The version of every rescoring, in order, by which a client whose request was not answered finds whether it took effect |
+| `scored_test_version` | The version of the test whose scoring a rescoring put in place; absent until one did |
+| `accepted_rescorings` | What every rescoring was asked for with, in order, by which a client whose request was not answered finds whether it took effect |
 | `rescoring` | Until the rescoring ends, the completed attempts re-evaluated, `attempts_rescored`; skipped, `attempts_skipped`; and left, `attempts_remaining` |
 
-In the background, the responses to the item in every completed attempt are scored again, one attempt at a time:
+In the background, the responses to the item in every completed attempt are scored again, one attempt at a time, or the test is evaluated again over the outcomes its items have:
 
-- A [result](results.md) whose outcomes or status change gains a revision with the reason `rescored`; one whose [processing stopped](results.md#processing-that-stopped) becomes final so.
+- A [result](results.md) that another version then scores gains a revision with the reason `rescored`, also where its score stays; one that holds none of the items replaced gains none. One whose [processing stopped](results.md#processing-that-stopped) becomes final so.
 - What an attempt presented stays as it was, in the review and for scorers.
+- A version of the test changes no route: who took the easier stage by a weight that was wrong keeps its items.
 - A templated item is scored by the values its candidate was shown, also where the version draws from another range, or draws one value more.
+- A value supplied for a context variable of the delivered item stands; every other context variable takes the default of the version.
 - An item that the version cannot score is left out: it keeps its score, and its result names the version and the reason in [`left_out`](results.md). The attempt's other items are scored again.
 - An attempt whose stored state cannot be used is skipped, keeps its result, and is logged for the operator.
 - A rescoring asked for while one runs starts the count again, and every attempt is scored against both.
@@ -250,11 +259,11 @@ In the background, the responses to the item in every completed attempt are scor
 
 | Reason | The item left out | What scores it |
 |---|---|---|
-| `several_adaptive_attempts` | The version is adaptive, and the candidate made more than one attempt: the score builds on each, and only the responses of the last are kept | A version that is not adaptive, from the last responses |
+| `several_adaptive_attempts` | The version is adaptive, and the candidate made more than one attempt, or took a hint that counts as none: the score builds on each, and only the responses of the last are kept | A version that is not adaptive, from the last responses |
 | `other_values` | The version would have shown the candidate another question: another printed number, template block, or choice, such as where another rule computes a number the item prints | A version that leaves what the item shows as it was, and corrects its answer key or response processing |
 | `score_out_of_range` | An [external scorer](results.md#external-scores) gave a score outside the `normal-minimum` and `normal-maximum` of the version, such as 8 where it allows 5 | A version whose range holds the score; or, once the score is given anew within the range, a further version |
 
-An attempt open at the rescoring is still presented the version it started with, and is scored against the replacement when it completes; an attempt started afterwards is presented and scored with the replacement. Each item of a result names both: `delivered_version`, the version the candidate was shown, and `scored_version`, the version whose processing gave its outcomes.
+An attempt open at the rescoring is still presented the version it started with, and is scored against the replacement when it completes; an attempt started afterwards is presented and scored with the replacement. With a version of the test, an open attempt likewise runs with the scoring it started with until it completes, and every candidate is shown the delivered version. Each item of a result names both: `delivered_version`, the version the candidate was shown, and `scored_version`, the version whose processing gave its outcomes. The result names as `scored_test_version` the version of the test that scored it.
 
 An item the test version the delivery delivers does not pin is refused with `invalid_request`, naming `/item`. The kernel refuses with `invalid_request`, naming `/version`, and changes no result for a version that:
 
@@ -262,7 +271,10 @@ An item the test version the delivery delivers does not pin is refused with `inv
 - declares a response variable with another identifier, cardinality, or base type than the version the delivery delivers;
 - declares an externally scored outcome otherwise than that version, in identifier, cardinality, base type, or `external-scored` value, since that would change whether a result awaits a score;
 - binds no portable custom interaction to a response that one of the version the delivery delivers is bound to, since the states such an interaction reported would then fit no interaction of the item;
-- refers to a stimulus the test version does not pin, which no candidate could then be shown.
+- refers to a stimulus the test version does not pin, which no candidate could then be shown;
+- declares another `normal-maximum` than the version the delivery delivers, where the test declares one for an outcome of its own, which may sum it: store a version of the test that pins the item and declares the new sum, and rescore with that.
+
+A version of the test is refused so too, naming `/test_version` once for each thing it changes beside its scoring, and where: the questions, the arrangement, a time limit, or a text of a test part or section; an outcome it no longer declares, or declares otherwise; and a further outcome scored externally.
 
 A candidate chooses Mars in a further delivery of the planets test, where Mars is the right answer, and the answer key is then corrected to Venus, `ChoiceA`, in a new version of the item:
 
@@ -309,6 +321,32 @@ api "$PROVATIA_URL/v1/attempts/$rescored_attempt/result" \
 ```json
 { "title": "Planets, rescored", "replacements": [ { "item": "itm_01m92px12tetsrnqd61a3davm3", "version": 3 } ], "rescoring": { "attempts_rescored": 0, "attempts_skipped": 0, "attempts_remaining": 1 } }
 ```
+
+### What was corrected since a delivery
+
+`GET /v1/deliveries/<delivery>/corrected-content`, with `deliveries:read`, lists what a rescoring could take, the latest stored first, a page at a time ([pagination](conventions.md#pagination)): each item whose latest version is later than the one that scores it there and has another document, and the test where the scoring of its latest version, or the points of an item it pins, differ from those in force. A fragment or a response processing template that an item includes is no part of its document. Of a question whose key was corrected twice, once by the rescoring above, the later version is listed:
+
+```sh
+sed 's|<qti-value>ChoiceB</qti-value>|<qti-value>ChoiceC</qti-value>|' content/planets/items/item-1.xml \
+  >/tmp/provatia-red-planet-corrected.xml
+api "$PROVATIA_URL/v1/content/$red_planet/versions?root=$(jq --raw-output '.root' <<<"$import")&path=items/item-1.xml" \
+  --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
+  --header "Content-Type: application/xml" \
+  --data-binary @/tmp/provatia-red-planet-corrected.xml >/dev/null
+api "$PROVATIA_URL/v1/deliveries/$rescored_delivery/corrected-content" \
+  --header "Authorization: Bearer $PROVATIA_CREDENTIAL" | jq '.data[0]'
+```
+
+```json
+{ "id": "itm_01m92px12tetsrnqd61a3davm3", "kind": "item", "title": "Red planet", "version": 4, "root": "rot_01m92r4e0sfd7a6c1xj2k9v8qn", "created_at": "2026-12-05T10:31:07.214Z", "differences": [] }
+```
+
+| Member | Holds |
+|---|---|
+| `id`, `kind`, `title`, `version`, `root`, `created_at` | The content object, its latest version, and when that was stored |
+| `scoring` | Of a test, what changed: each `conversion_table`, `pass_mark`, and `weight`. It is empty where only another rule or a label did |
+| `items` | Of a test, the later versions of its items that a rescoring with it puts in place too |
+| `differences` | What a rescoring with the version is refused for, each its `kind`, and the test part, section, item, or outcome as its `place`; empty where it is accepted |
 
 ## Deleting a delivery
 

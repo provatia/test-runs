@@ -1,15 +1,11 @@
 /**
- * The context an attempt starts with, which its items read: where it is
- * taken, and the values of the context variables the content declares. A
- * preview, an examination, and an entry are given the values alike; where
- * the attempt is taken is stated by a preview alone, since an entry's
- * attempt is taken in its room. A variable is entered with a single value
- * of a base type, or identifiers, such as the subjects a candidate chose,
- * separated by spaces; a value of another form, which a client of the API
- * may have set, is left as it is.
+ * The context a preview starts with, which its items read: where it is taken,
+ * and the values of the context variables the content declares. A variable is
+ * entered with a single value of a base type, or identifiers, such as the
+ * subjects a candidate chose, separated by spaces.
  */
 import type { QtiValue } from "@provatia/platform-client";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import {
   errorAt,
@@ -44,7 +40,6 @@ type BaseType = (typeof BASE_TYPES)[number];
 
 /** A context variable, as it is entered. */
 interface Variable {
-  /** Its name as it was read, or one by chance: the same for what is the same. */
   readonly key: string;
   readonly name: string;
   readonly baseType: BaseType;
@@ -56,8 +51,6 @@ export interface AttemptContext {
   /** The environment identifier, empty for none. */
   readonly environment: string;
   readonly variables: readonly Variable[];
-  /** The names of the variables whose values the fields cannot show. */
-  readonly others: readonly string[];
 }
 
 /** The members of a request that state a context. */
@@ -70,13 +63,7 @@ interface ContextMembers {
 export const NO_CONTEXT: AttemptContext = {
   environment: "",
   variables: [],
-  others: [],
 };
-
-/** Whether `text` names a base type the fields offer. */
-function isBaseType(text: string): text is BaseType {
-  return BASE_TYPES.some((each) => each === text);
-}
 
 /** The value `text` gives a variable of `baseType`, or `text` itself. */
 function valueOf(baseType: BaseType, text: string): string | number | boolean {
@@ -91,69 +78,6 @@ function valueOf(baseType: BaseType, text: string): string | number | boolean {
   }
 }
 
-/** The variable `name` of `value`, if the fields can show the value. */
-function variableOf(name: string, value: QtiValue): Variable | undefined {
-  const identifiers =
-    "list" in value &&
-    value.list !== null &&
-    Object.keys(value.list).length === 1
-      ? value.list["identifier"]
-      : undefined;
-  if (
-    Array.isArray(identifiers) &&
-    identifiers.every((each) => typeof each === "string")
-  ) {
-    return {
-      key: name,
-      name,
-      baseType: "identifiers",
-      value: identifiers.join(" "),
-    };
-  }
-  const [held, ...more] =
-    "base" in value && value.base !== null ? Object.entries(value.base) : [];
-  if (held === undefined || more.length > 0) {
-    return undefined;
-  }
-  const [baseType, given] = held;
-  return isBaseType(baseType) &&
-    ["string", "number", "boolean"].includes(typeof given)
-    ? { key: name, name, baseType, value: String(given) }
-    : undefined;
-}
-
-/** The context `environment` and `values` state, as the API gives them. */
-export function contextOf(
-  environment: string | null | undefined,
-  values: Readonly<Record<string, QtiValue>> | undefined,
-): AttemptContext {
-  const entries = Object.entries(values ?? {}).map(
-    ([name, value]) => [name, variableOf(name, value)] as const,
-  );
-  return {
-    environment: environment ?? "",
-    variables: entries.flatMap(([, variable]) =>
-      variable === undefined ? [] : [variable],
-    ),
-    others: entries.flatMap(([name, variable]) =>
-      variable === undefined ? [name] : [],
-    ),
-  };
-}
-
-/**
- * Whether the fields of a context are shown: where the content declares a
- * variable, as `isDeclared` says, or a value is held, which can then be taken
- * out. They stay once the last is, under the focus of who took it out.
- */
-export function useContextShown(isDeclared: boolean, isHeld: boolean): boolean {
-  const [wasHeld, setWasHeld] = useState(isHeld);
-  if (isHeld && !wasHeld) {
-    setWasHeld(true);
-  }
-  return isDeclared || isHeld || wasHeld;
-}
-
 /** The variables of `context` the author has entered something of. */
 function entered(context: AttemptContext): readonly Variable[] {
   return context.variables.filter(
@@ -161,11 +85,8 @@ function entered(context: AttemptContext): readonly Variable[] {
   );
 }
 
-/**
- * The values `context` gives its variables, by name, without those that no
- * field can show.
- */
-export function contextValues(
+/** The values `context` gives its variables, by name. */
+function contextValues(
   context: AttemptContext,
 ): Readonly<Record<string, QtiValue>> {
   return Object.fromEntries(
@@ -197,18 +118,12 @@ function pointerOf(name: string): string {
 
 /**
  * The pointers of the variables of `context` a request cannot carry: one
- * without a name, one named twice, of which it would keep the last, and one
- * named as a value the fields cannot show, which it would replace.
+ * without a name, and one named twice, of which it would keep the last.
  */
 export function contextFaults(context: AttemptContext): readonly string[] {
   const names = entered(context).map(({ name }) => name);
   return names
-    .filter(
-      (name, index) =>
-        name === "" ||
-        names.indexOf(name) !== index ||
-        context.others.includes(name),
-    )
+    .filter((name, index) => name === "" || names.indexOf(name) !== index)
     .map(pointerOf);
 }
 
@@ -236,18 +151,15 @@ export function ContextFields({
   rules,
   refusal,
   onChange,
-  hasEnvironment = false,
 }: {
   readonly context: AttemptContext;
   readonly rules: FieldRules;
   readonly refusal: Refusal | undefined;
   readonly onChange: (context: AttemptContext) => void;
-  /** Whether the environment identifier is entered, as a preview's is. */
-  readonly hasEnvironment?: boolean;
 }): ReactNode {
   const strings = useStrings();
   const words = strings.context;
-  const { variables, others } = context;
+  const { variables } = context;
   const { errorMessage } = errorAt(refusal, rules, VALUES_POINTER);
   const [group, onRemoval] = useRemoval<HTMLFieldSetElement>();
   const change = (key: string, given: Partial<Variable>) => {
@@ -260,24 +172,21 @@ export function ContextFields({
   };
   return (
     <>
-      {hasEnvironment ? (
-        <TextField
-          label={words.environment}
-          description={words.environmentDescription}
-          name="environment_identifier"
-          autoComplete="off"
-          value={context.environment}
-          onChange={(environment) => onChange({ ...context, environment })}
-          {...errorAt(refusal, rules, "/environment_identifier")}
-        />
-      ) : null}
+      <TextField
+        label={words.environment}
+        description={words.environmentDescription}
+        name="environment_identifier"
+        autoComplete="off"
+        value={context.environment}
+        onChange={(environment) => onChange({ ...context, environment })}
+        {...errorAt(refusal, rules, "/environment_identifier")}
+      />
       <fieldset ref={group} className="staff-group">
         <legend>{words.variables}</legend>
         <p>{words.variablesDescription}</p>
         {errorMessage === undefined ? null : (
           <RefusedGroup>{errorMessage}</RefusedGroup>
         )}
-        {others.length === 0 ? null : <p>{words.others(others.join(", "))}</p>}
         {variables.map((variable, index) => (
           <div key={variable.key} className="staff-filter">
             <TextField

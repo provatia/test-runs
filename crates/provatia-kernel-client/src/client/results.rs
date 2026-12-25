@@ -26,16 +26,6 @@ pub struct QtiValue(pub Json);
 
 impl QtiValue {
     /// The value as a number, when it is a single `float` or `integer`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::QtiValue;
-    ///
-    /// let value: QtiValue = serde_json::from_str(r#"{ "base": { "integer": 2 } }"#)?;
-    /// assert_eq!(value.number(), Some(2.0));
-    /// # Ok::<(), serde_json::Error>(())
-    /// ```
     #[must_use]
     pub fn number(&self) -> Option<f64> {
         let base = self.0.get("base")?;
@@ -46,18 +36,6 @@ impl QtiValue {
 
     /// Whether it is NULL, which the binding writes as the null of its
     /// one member.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::QtiValue;
-    ///
-    /// let value: QtiValue = serde_json::from_str(r#"{ "base": null }"#)?;
-    /// assert!(value.is_null());
-    /// let value: QtiValue = serde_json::from_str(r#"{ "base": { "integer": 0 } }"#)?;
-    /// assert!(!value.is_null());
-    /// # Ok::<(), serde_json::Error>(())
-    /// ```
     #[must_use]
     pub fn is_null(&self) -> bool {
         self.0
@@ -67,22 +45,6 @@ impl QtiValue {
 
     /// The files the value holds, a single one, those of a list, or those
     /// of a record's fields, by the identifiers the kernel gave them.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::{FileId, QtiValue};
-    ///
-    /// let value: QtiValue = serde_json::from_str(
-    ///     r#"{ "base": { "file": { "mime": "image/png", "name": "orbits.png",
-    ///                              "id": "fil_01m92qm4c5f3nsz7q8vbe7x2kd" } } }"#,
-    /// )?;
-    /// assert_eq!(
-    ///     value.files().collect::<Vec<_>>(),
-    ///     [FileId::from("fil_01m92qm4c5f3nsz7q8vbe7x2kd".to_owned())]
-    /// );
-    /// # Ok::<(), serde_json::Error>(())
-    /// ```
     pub fn files(&self) -> impl Iterator<Item = FileId> {
         let listed = self.0["list"]["file"].as_array().into_iter().flatten();
         let fields = self.0["record"].as_array().into_iter().flatten();
@@ -121,6 +83,33 @@ pub enum RevisionReason {
     Rescored,
 }
 
+/// What a revision after the first changed.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RevisionChange {
+    /// Scores supplied in one request.
+    ExternalScore {
+        /// Who gave them, as the client named them.
+        scorer: String,
+        /// Why, as the client explained it.
+        explanation: Option<String>,
+        /// The outcomes scored, in the order supplied.
+        scores: Vec<ScoredOutcome>,
+    },
+    /// The outcomes that a rescoring of the delivery gave.
+    Rescoring {},
+}
+
+/// An outcome that a revision scored, which holds its score there.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ScoredOutcome {
+    /// The key of the item, as the result names it; `None` for an outcome of
+    /// the test.
+    pub key: Option<String>,
+    /// The identifier of the outcome variable.
+    pub outcome: QtiIdentifier,
+}
+
 /// The result of a completed attempt, as of one of its revisions, with what
 /// `Items` holds of the items: the responses are nearly all of a result of
 /// essays, and one read without them may be of up to 1 GiB. `Items` is
@@ -131,6 +120,9 @@ pub struct AttemptResult<Items = Vec<RecordedItem>> {
     pub attempt: AttemptId,
     /// The delivery the attempt belongs to.
     pub delivery: DeliveryId,
+    /// The version of the delivery's test whose scoring gave
+    /// `test_outcomes`.
+    pub scored_test_version: u32,
     /// Whether the result is final.
     pub status: ResultStatus,
     /// The number of the revision, counted from 1: each request that
@@ -138,6 +130,8 @@ pub struct AttemptResult<Items = Vec<RecordedItem>> {
     pub revision: u32,
     /// Why the revision was made.
     pub reason: RevisionReason,
+    /// What the revision changed, `None` for the first.
+    pub change: Option<RevisionChange>,
     /// When the revision was made.
     #[serde(with = "time::serde::rfc3339")]
     pub revised_at: OffsetDateTime,
@@ -164,6 +158,50 @@ pub struct AttemptResult<Items = Vec<RecordedItem>> {
     pub sections_cut_short: Vec<QtiIdentifier>,
     /// The items presented, in the order the test presents them.
     pub items: Items,
+}
+
+/// The QTI view an item of a result is read in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RoleView {
+    /// The item as the attempt presented it to its candidate.
+    Candidate,
+    /// The same with its scoring rubric, its declarations, its processing,
+    /// and its feedback.
+    Scorer,
+}
+
+/// An item a completed attempt was given, opened or not, as it was answered.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct ItemAnswer {
+    /// The item's key, as the result names it.
+    pub key: String,
+    /// The number of its first question, as the candidate saw it; `None` for
+    /// an item that holds none.
+    pub number: Option<u32>,
+    /// The number of its last question, where it stands for several.
+    pub last_number: Option<u32>,
+    /// The item's title.
+    pub title: String,
+    /// The item.
+    pub item: ItemId,
+    /// The number of the version that scored it, or would have.
+    pub version: u32,
+    /// Whether the candidate opened it.
+    pub opened: bool,
+    /// The greatest value that version declares its `SCORE` normally takes.
+    pub maximum_score: Option<f64>,
+    /// Whether the answer is right; `None` for an item without a correct
+    /// response.
+    pub correct: Option<bool>,
+    /// The labels of the choices chosen, as the candidate saw them, of an item
+    /// whose only interaction is a choice with labels.
+    pub chosen_labels: Option<Vec<String>>,
+    /// The labels of the right choices of such an item.
+    pub correct_labels: Option<Vec<String>>,
+    /// The correct response of each response variable, NULL where it has
+    /// none; `None` for an item not opened.
+    pub correct_responses: Option<BTreeMap<QtiIdentifier, QtiValue>>,
 }
 
 /// An item a result records, as the result lists it.
@@ -271,7 +309,7 @@ pub struct ResultItem {
     /// The item's key, as the result names it.
     pub key: String,
     /// The item version the candidate was delivered, as QTI XML, as the
-    /// view shows it.
+    /// attempt presented it, with what the view holds beside.
     pub markup: String,
     /// The shared stimuli the item presents.
     pub stimuli: Vec<PresentedStimulus>,
@@ -289,6 +327,9 @@ pub struct ResultItem {
 pub struct SupplyScores<'a> {
     /// Who gave the scores, opaque to the kernel: 1 to 255 characters.
     pub scorer: &'a str,
+    /// Why, in their words, of 1 to 2,000 characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub explanation: Option<&'a str>,
     /// The scores, 1 to 100, no two of one outcome.
     pub scores: &'a [OutcomeScore<'a>],
 }
@@ -406,16 +447,32 @@ impl Client {
         self.send_passing_over(request).await
     }
 
-    /// The item `key` of the result of `attempt`, in the QTI view `scorer`.
+    /// What `attempt`, completed, was given and answered, with what was
+    /// right, in the order of the questions. Needs the scope `results:read`.
+    pub async fn get_result_answers(
+        &self,
+        attempt: &AttemptId,
+    ) -> Result<Vec<ItemAnswer>, RequestError> {
+        #[derive(Deserialize)]
+        struct Answers {
+            answers: Vec<ItemAnswer>,
+        }
+        let request = self.get(&["attempts", attempt.as_str(), "result", "answers"]);
+        let read: Answers = self.send_within(request, MAX_RESULT_BYTES).await?;
+        Ok(read.answers)
+    }
+
+    /// The item `key` of the result of `attempt`, in the QTI view `view`.
     /// Needs the scope `results:read`.
     pub async fn get_result_item(
         &self,
         attempt: &AttemptId,
         key: &str,
+        view: RoleView,
     ) -> Result<ResultItem, RequestError> {
         let request = self
             .get(&["attempts", attempt.as_str(), "result", "items", key])
-            .query(&[("view", "scorer")]);
+            .query(&[("view", view)]);
         self.send_within(request, MAX_RESULT_BYTES).await
     }
 
@@ -444,5 +501,41 @@ impl Client {
     pub async fn get_file(&self, file: &FileId) -> Result<Download, RequestError> {
         let url = self.url(&["files", file.as_str()]);
         self.download(self.http.downloads.get(url)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn value(json: &str) -> QtiValue {
+        serde_json::from_str(json).expect("a value")
+    }
+
+    #[test]
+    fn a_single_number_is_a_number_and_a_value_without_members_is_null() {
+        for (json, number, null) in [
+            (r#"{ "base": { "integer": 0 } }"#, Some(0.0), false),
+            (r#"{ "base": { "float": 2.5 } }"#, Some(2.5), false),
+            (r#"{ "base": { "string": "2" } }"#, None, false),
+            (r#"{ "list": { "integer": [2] } }"#, None, false),
+            (r#"{ "base": null }"#, None, true),
+            (r#"{ "list": null }"#, None, true),
+        ] {
+            let value = value(json);
+            assert_eq!((value.number(), value.is_null()), (number, null), "{json}");
+        }
+    }
+
+    #[test]
+    fn the_files_of_a_value_are_those_of_its_one_its_list_or_its_fields() {
+        for json in [
+            r#"{ "base": { "file": { "id": "fil_1" } } }"#,
+            r#"{ "list": { "file": [{ "id": "fil_1" }] } }"#,
+            r#"{ "record": [{ "name": "scan", "base": { "file": { "id": "fil_1" } } }, { "name": "n", "base": null }] }"#,
+        ] {
+            let files: Vec<FileId> = value(json).files().collect();
+            assert_eq!(files, [FileId::from("fil_1".to_owned())], "{json}");
+        }
     }
 }

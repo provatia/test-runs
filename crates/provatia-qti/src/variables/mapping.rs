@@ -183,7 +183,7 @@ mod tests {
 
     /// The test of interpretation INT-019 of the conformance suite.
     #[test]
-    fn table_entries_are_read_in_the_types_of_the_binding() {
+    fn table_entries_are_read_in_the_types_of_the_xsd() {
         assert_eq!(
             diagnostics(
                 "<qti-outcome-declaration identifier=\"O\" cardinality=\"single\" base-type=\"integer\"><qti-match-table><qti-match-table-entry source-value=\"2147483648\" target-value=\"A\"/></qti-match-table></qti-outcome-declaration>"

@@ -1,6 +1,7 @@
 /**
  * The questions of an examination that a person marks, each with how many
- * responses are left, and the button that takes the next.
+ * responses are left to the marker, how many await another, and the button
+ * that takes the next.
  */
 import type { ItemToMark, MarkingProgress } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -71,6 +72,7 @@ export function Progress({
         >
           {(item) => {
             const { mark, adjudication } = awaitingOf(item);
+            const { awaiting_others: others, settled } = item.responses;
             return (
               <Row
                 title={questionName(item, areaStrings)}
@@ -83,16 +85,15 @@ export function Progress({
                   )
                 }
               >
-                {mark + adjudication === 0
-                  ? words.allMarked(item.responses.settled)
+                {mark + adjudication + others === 0
+                  ? words.allMarked(settled)
                   : [
                       ...(mark === 0 ? [] : [words.left(mark)]),
                       ...(adjudication === 0
                         ? []
                         : [words.toDecide(adjudication)]),
-                      ...(item.responses.settled === 0
-                        ? []
-                        : [words.marked(item.responses.settled)]),
+                      ...(others === 0 ? [] : [words.awaitingOthers(others)]),
+                      ...(settled === 0 ? [] : [words.marked(settled)]),
                     ].join(" ")}
               </Row>
             );

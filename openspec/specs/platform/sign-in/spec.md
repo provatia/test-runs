@@ -94,6 +94,21 @@ Every staff member SHALL enrol in two-step verification before their first staff
 - **WHEN** a staff member enters `000000` while their authenticator shows `492817`
 - **THEN** the enrolment does not complete and the staff member cannot sign in
 
+### Requirement: Staff session from an enrolment
+Completing an enrolment SHALL sign an active staff member in: it SHALL start a staff session in the browser that sent the code, as a sign-in does, and SHALL use up both the code and the link. For a deactivated staff member, whom a reset link reaches too, it SHALL start none.
+
+#### Scenario: First screen after the set-up
+- **WHEN** a staff member confirms their enrolment with the code their authenticator shows
+- **THEN** the staff session cookie of the response opens their first screen, and the audit trail holds the enrolment and, after it, the sign-in
+
+#### Scenario: Enrolment confirmed a second time
+- **WHEN** the request that confirmed an enrolment is sent again within the time step of its code
+- **THEN** the assessment platform refuses it with 401 and sets no cookie
+
+#### Scenario: Set-up before the activation
+- **WHEN** a deactivated staff member completes an enrolment through a reset link
+- **THEN** the response sets no staff session cookie, and they sign in once an administrator has activated them
+
 ### Requirement: One-time password acceptance
 The assessment platform SHALL accept the one-time password of the current time step and of the one before it, and SHALL refuse a one-time password it has already accepted for that staff member.
 
@@ -125,7 +140,7 @@ The assessment platform SHALL store a password only as an Argon2id hash computed
 - **THEN** the retrieval states that an invitation awaits use and holds no link
 
 ### Requirement: Staff sessions
-A staff session SHALL end 1 hour after the staff member's last request and 12 hours after its start, whichever comes first, when the staff member signs out, and when somebody signs in from the browser that holds it. The hour SHALL count from a moment at most 1 minute before the last request. A request with an ended staff session SHALL be refused as unauthenticated.
+A staff session SHALL end 1 hour after the staff member's last request and 12 hours after its start, whichever comes first, when the staff member signs out, and when another starts in the browser that holds it. The hour SHALL count from a moment at most 1 minute before the last request. A request with an ended staff session SHALL be refused as unauthenticated.
 
 #### Scenario: Inactivity
 - **WHEN** a staff member makes a request 61 minutes after their previous one
@@ -139,9 +154,20 @@ A staff session SHALL end 1 hour after the staff member's last request and 12 ho
 - **WHEN** a staff member signs in from the browser that holds the staff session of another
 - **THEN** the other staff session is refused with 401, and the audit trail holds its sign-out
 
+#### Scenario: Colleague set up on the same computer
+- **WHEN** a staff member completes their enrolment in the browser that holds the staff session of an administrator
+- **THEN** the administrator's staff session is refused with 401, and the audit trail holds its sign-out
+
 #### Scenario: Whole working day
 - **WHEN** a staff member who signed in at 08:00 and has made a request every 10 minutes makes one at 20:01
 - **THEN** the assessment platform refuses it with 401
+
+### Requirement: Requests of another staff member's screen
+A request that names in the header `Provatia-Staff-Member` another staff member than the one signed in SHALL be refused as unauthenticated, since the tabs of a browser share the staff session.
+
+#### Scenario: Screen of the staff member before
+- **WHEN** a staff member signs in, in one tab of a browser, and another tab, which still shows a colleague's screen, sends what was pressed there, naming the colleague
+- **THEN** the assessment platform refuses it with 401 and changes nothing, and the audit trail records it of neither
 
 ### Requirement: Staff session cookie
 The assessment platform SHALL carry a staff session in a cookie whose name starts with `__Host-` and that has the attributes `Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`, and SHALL accept a staff session by no other means.

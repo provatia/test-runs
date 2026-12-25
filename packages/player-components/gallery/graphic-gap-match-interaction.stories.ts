@@ -72,10 +72,9 @@ export const Selected: Story = {
   },
 };
 
-/** The one association allowed is made, so no choice can be picked. */
+/** The ringed planet is placed as often as it may be, so it cannot be picked. */
 export const Disabled: Story = {
   args: {
-    maxAssociations: 1,
     responses: { RESPONSE: { list: { directedPair: [["IMG1", "H1"]] } } },
   },
 };

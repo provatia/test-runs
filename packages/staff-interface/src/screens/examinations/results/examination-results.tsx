@@ -31,20 +31,23 @@ import { ChoiceBox, useChoices, useChosen } from "../../../lists/choices.tsx";
 import { Listing } from "../../../lists/listing.tsx";
 import { SearchField } from "../../../lists/search-field.tsx";
 import { useStrings } from "../../../locales/localization.tsx";
-import { examinationsStrings } from "../../../locales/part-strings.ts";
+import {
+  examinationsStrings,
+  listEntryStrings,
+} from "../../../locales/part-strings.ts";
+import { useKept } from "../../../navigation/kept.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
 import { Release } from "./release.tsx";
+import { resultsWorkbook } from "./workbook.ts";
 
 /** How long the progress of a rescoring is shown before it is read again. */
 const PROGRESS_INTERVAL_MILLISECONDS = 2000;
 
 /**
  * The progress of the rescoring of `examination`, read again while the page
- * is shown until it has ended, when `onEnded` is called, and once more
- * after a while: the assessment platform learns from the kernel's events what
- * the rescoring did, the last of which may come after its end is seen.
+ * is shown until it has ended, when `onEnded` is called.
  */
 function Progress({
   examination,
@@ -59,14 +62,11 @@ function Progress({
   const wasRunning = useRef(false);
   useEffect(() => {
     if (rescoring === undefined) {
-      if (!wasRunning.current) {
-        return;
-      }
-      onEnded();
-      return whenShownAfter(PROGRESS_INTERVAL_MILLISECONDS, () => {
+      if (wasRunning.current) {
         wasRunning.current = false;
         onEnded();
-      });
+      }
+      return;
     }
     wasRunning.current = true;
     return whenShownAfter(PROGRESS_INTERVAL_MILLISECONDS, reload);
@@ -76,16 +76,21 @@ function Progress({
     <p role="status">
       {rescoring === undefined
         ? ""
-        : words.rescoringProgress(
-            rescoring.attempts_rescored,
-            rescoring.attempts_rescored + rescoring.attempts_remaining,
-            rescoring.attempts_skipped,
-          )}
+        : rescoring.attempts_remaining === 0
+          ? words.rescoringEnds
+          : words.rescoringProgress(
+              rescoring.attempts_rescored,
+              rescoring.attempts_rescored + rescoring.attempts_remaining,
+              rescoring.attempts_skipped,
+            )}
     </p>
   );
 }
 
-/** The versions that rescorings put in the place of those of the test. */
+/**
+ * What the examination was rescored with: the versions of questions in the
+ * place of those of the test, and the scoring of a later version of it.
+ */
 function Replacements({
   examination,
   scopes,
@@ -94,22 +99,28 @@ function Replacements({
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const strings = useStrings();
-  const areaStrings = examinationsStrings.useStrings();
-  const { replacements } = examination;
-  return replacements.length === 0 ? null : (
+  const words = examinationsStrings.useStrings().results;
+  const { test, scored_test_version: scoredBy, replacements } = examination;
+  const inPlace = [
+    ...(scoredBy === undefined
+      ? []
+      : [{ id: test, title: words.rescoredScoring, version: scoredBy }]),
+    ...replacements.map(({ item, title, version }) => ({
+      id: item,
+      title,
+      version,
+    })),
+  ];
+  return inPlace.length === 0 ? null : (
     <section className="staff-section">
-      <h2>{areaStrings.results.replacements}</h2>
+      <h2>{words.replacements}</h2>
       <ul className="staff-list">
-        {replacements.map(({ item, qti_identifier: name, version }) => {
-          const named = (
-            <>
-              <code>{name}</code> {strings.content.versionNumber(version)}
-            </>
-          );
+        {inPlace.map(({ id, title, version }) => {
+          const named = `${title}, ${strings.content.versionNumber(version)}`;
           return (
-            <li key={item}>
+            <li key={id}>
               {scopes.includes("content:read") ? (
-                <Link to={`/item-bank/${item}/versions/${String(version)}`}>
+                <Link to={`/item-bank/${id}/versions/${String(version)}`}>
                   {named}
                 </Link>
               ) : (
@@ -136,11 +147,12 @@ export function ExaminationResults({
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().results;
+  const list = listEntryStrings.useStrings();
   const path = `/v1/examinations/${id}`;
   const examination = useLoaded<RescoredExamination>(path);
   const counts = useLoaded<ReleaseCounts>(`${path}/release`);
-  const [sought, setSought] = useState("");
-  const [isNarrowed, setIsNarrowed] = useState(false);
+  const [sought, setSought] = useKept("sought", "");
+  const [isNarrowed, setIsNarrowed] = useKept("narrowed", false);
   const notRescored = counts.value?.not_rescored ?? 0;
   // A later rescoring may have left none.
   const showsNotRescored = isNarrowed && notRescored > 0;
@@ -208,7 +220,12 @@ export function ExaminationResults({
       />
     );
   }
-  const { state, title } = examination.value;
+  const {
+    state,
+    title,
+    results_released: releasedBy,
+    cohort_scores: cohortScores,
+  } = examination.value;
   const { not_final: notFinal, released, results: resultCount } = counts.value;
   const releases = scopes.includes("results:release") && state === "closed";
   const toRelease = isChoosing
@@ -225,7 +242,9 @@ export function ExaminationResults({
             ...(final.length === 0 ? [] : [words.readyCount(final.length)]),
             ...(notFinal === 0 ? [] : [words.notFinalCount(notFinal)]),
             ...(released === 0 ? [] : [words.releasedCount(released)]),
-            ...(state === "published" ? [words.releasedOnceClosed] : []),
+            ...(state === "published" && releasedBy === "by_staff"
+              ? [words.releasedOnceClosed]
+              : []),
           ].join(" ")}
         </p>
       }
@@ -246,9 +265,17 @@ export function ExaminationResults({
             <FileButton
               label={words.export}
               variant="text"
-              path={`${path}/results/export`}
-              name={`${words.exportFile}.csv`}
+              path={`${path}/results/export?labels=true`}
+              made={(exported) => resultsWorkbook(exported, words, list)}
+              name={`${words.exportFile}.xlsx`}
             />
+            {(cohortScores ?? []).some(
+              ({ method }) => method === "standardised",
+            ) ? (
+              <p className="provatia-field-description">
+                {words.exportStandardised}
+              </p>
+            ) : null}
             {resultCount === 0 ? null : (
               <>
                 <FileButton
@@ -308,7 +335,11 @@ export function ExaminationResults({
       <div className="staff-section">
         {isChoosing ? <p>{words.chooseWhom}</p> : null}
         {final.length + notFinal + released < 10 ? null : (
-          <SearchField label={strings.findPerson} onSearch={setSought} />
+          <SearchField
+            label={strings.findPerson}
+            sought={sought}
+            onSearch={setSought}
+          />
         )}
         <Listing
           label={words.title}

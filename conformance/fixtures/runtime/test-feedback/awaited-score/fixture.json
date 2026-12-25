@@ -1,0 +1,128 @@
+{
+  "title": "Test feedback with access atEnd whose outcome rests on a score still awaited is not shown when the test ends, and is once the score has come",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.10 Test-level Feedback",
+      "quote": "Test feedback is shown to the candidate either directly following outcome processing (during the test) or at the end of the test-part or assessment-test as appropriate (referred to as atEnd)."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Feedback that rests on an awaited score"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:04:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "A harbour with two hills behind it."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:04:05Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:04:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "feedback": []
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T10:00:00Z",
+      "input": {
+        "type": "externalScore",
+        "item": "I2",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "TOTAL": {
+              "base": {
+                "float": 4
+              }
+            },
+            "RESULT": {
+              "base": {
+                "identifier": "pass"
+              }
+            }
+          },
+          "feedback": [
+            {
+              "access": "atEnd",
+              "outcome": "RESULT",
+              "identifier": "pass",
+              "showHide": "show"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

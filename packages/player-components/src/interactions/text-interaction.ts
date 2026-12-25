@@ -6,7 +6,7 @@ import { languageOf } from "../accessibility/languages.js";
 import { isNull, valuesOf } from "../content/response-values.js";
 import { ResponseChangedEvent } from "../events.js";
 import { DelayedReport } from "./delayed-report.js";
-import { InteractionElement } from "./interaction-element.js";
+import { FieldInteraction } from "./field-interaction.js";
 import { textResponse, typedStrings } from "./text-response.js";
 
 /** The number base of a text interaction that declares none. */
@@ -30,7 +30,7 @@ export function charactersIn(text: string): number {
  * and, when the interaction declares `string-identifier`, the strings as
  * typed, reported for the response it names.
  */
-export abstract class TextInteraction extends InteractionElement {
+export abstract class TextInteraction extends FieldInteraction {
   /** The strings the fields show, one for each field. */
   protected texts: readonly string[] = [];
   /** The response the component reported last, which the fields show. */
@@ -58,6 +58,7 @@ export abstract class TextInteraction extends InteractionElement {
         this.shownText(text),
       );
     }
+    super.willUpdate(changed);
   }
 
   /** The number base in which a number typed is read. */
@@ -167,8 +168,9 @@ export abstract class TextInteraction extends InteractionElement {
       this.#reported = response;
       this.report(response);
       if (isNull(response) && recorded.some((text) => text !== "")) {
-        this.refuse(
-          this.declaration.baseType === "integer" ? "not_whole" : "not_number",
+        const isWhole = this.declaration.baseType === "integer";
+        this.refuse(({ strings: { answer } }) =>
+          isWhole ? answer.notWhole : answer.notNumber,
         );
       }
     }

@@ -50,6 +50,11 @@ export const ENGLISH_LATER = {
     response: "Your answer",
     correct: "Correct answer",
     explanation: "Explanation",
+    /** Stands above the questions while the score of one is awaited. */
+    awaitingMarks:
+      "Some answers are still to be marked, so this page may change.",
+    /** In the place of a score that is still awaited. */
+    awaitsMark: "Awaiting a mark",
     score: (score: number, maximum?: number) =>
       `Score: ${score.toLocaleString("en")}${maximum === undefined ? "" : ` of ${maximum.toLocaleString("en")}`}`,
   },

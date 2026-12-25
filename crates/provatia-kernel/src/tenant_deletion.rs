@@ -1,11 +1,11 @@
 //! The deletion of a tenant with everything the kernel holds of it, at the
 //! operator's command (`specs/kernel/access` "Tenant deletion").
 //!
-//! The tenant is first marked in the tenant directory as being deleted, from
-//! when on its requests are refused; its rows are then deleted, a bounded
-//! number in each transaction; then its objects; and last its entry in the
-//! directory, so that a deletion interrupted anywhere before is seen there,
-//! and given again finds what is left.
+//! The tenant is first marked as being deleted, from when on its requests are
+//! refused; its rows are then deleted, a bounded number in each transaction;
+//! then its objects; and last its entry in the tenant directory, so that a
+//! deletion interrupted anywhere before is seen there, and given again finds
+//! what is left.
 
 use provatia_service::log;
 use serde_json::json;
@@ -14,12 +14,12 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::attempts::removal;
-use crate::database::{Database, directory_transaction, tenant_transaction};
+use crate::database::{Database, Transaction, directory_transaction, tenant_transaction};
 use crate::deliveries;
 use crate::id::{AttemptId, DeliveryId, TenantId};
 use crate::storage::Storage;
-use crate::tenancy::tenants::{self, TenantError, TenantState};
-use crate::tenancy::{Directory, SUSPENSIONS_KNOWN, TenantLookupError};
+use crate::tenancy::tenants::TenantState;
+use crate::tenancy::{Directory, TenantLookupError};
 
 /// The attempts, or the deliveries, whose rows one transaction deletes, as a
 /// bulk job's does. Chosen, not measured.
@@ -31,8 +31,7 @@ const ROWS_AT_ONCE: i64 = 100;
 
 /// How many times the rows are gone through before the deletion fails: a
 /// request accepted before the tenant was marked may add rows to a table
-/// already gone through, and there are none once every instance refuses the
-/// tenant's requests.
+/// already gone through, and none is accepted after.
 const MAX_PASSES: usize = 10;
 
 /// A table whose rows are deleted in the order of its key's first column
@@ -112,18 +111,12 @@ pub async fn delete(
     if is_deleted(directory, tenant).await? {
         return Ok(());
     }
-    let state = tenants::get(directory, tenant).await?.state();
     let database = directory
         .database(tenant)
         .await?
-        .ok_or(TenantError::UnknownTenant(tenant))?;
-    if state != TenantState::Deleting && !even_if_open {
-        refuse_open(&database, tenant).await?;
-    }
-    tenants::set_state(directory, tenant, TenantState::Deleting).await?;
+        .ok_or(TenantDeletionError::UnknownTenant(tenant))?;
+    mark(directory, &database, tenant, even_if_open).await?;
     log::info("a tenant is being deleted", [("tenant", json!(tenant))]);
-    // Every instance refuses the tenant's requests once this has passed.
-    tokio::time::sleep(SUSPENSIONS_KNOWN).await;
     let (attempts, deliveries) = delete_rows(&database, tenant).await?;
     let objects = storage.delete_tenant(tenant).await?;
     let mut transaction = directory_transaction(directory.databases().directory()).await?;
@@ -182,9 +175,9 @@ pub enum TenantDeletionError {
         /// The attempts not completed.
         attempts: i64,
     },
-    /// The tenant is unknown, or could not be marked as being deleted.
-    #[error("the tenant cannot be deleted")]
-    Tenant(#[from] TenantError),
+    /// The tenant directory has no such tenant.
+    #[error("the tenant directory has no tenant {0}")]
+    UnknownTenant(TenantId),
     /// The tenant's database could not be found.
     #[error("the tenant's database cannot be found")]
     Lookup(#[from] TenantLookupError),
@@ -201,24 +194,57 @@ impl TenantDeletionError {
     /// it was given or found must change before it can succeed.
     #[must_use]
     pub fn is_refusal(&self) -> bool {
-        match self {
-            Self::InUse { .. } => true,
-            Self::Tenant(error) => error.is_refusal(),
-            _ => false,
-        }
+        matches!(self, Self::InUse { .. } | Self::UnknownTenant(_))
     }
 }
 
-/// Refuses a tenant with an open delivery or an attempt not completed.
-async fn refuse_open(database: &Database, tenant: TenantId) -> Result<(), TenantDeletionError> {
-    let mut transaction = tenant_transaction(database, tenant).await?;
+/// Marks `tenant` as being deleted, on `database`, its own, from when on its
+/// requests are refused, and then in the tenant directory. Unless
+/// `even_if_open`, one with an open delivery or an attempt not completed is
+/// refused instead, but for one marked before, whose deletion goes on.
+///
+/// The lock on the tenant's row waits for the deliveries being created, whose
+/// rows refer to it, and holds back the next until the mark. No attempt starts
+/// unseen either: it needs an open delivery, which closes only after the
+/// starts in it.
+async fn mark(
+    directory: &Directory,
+    database: &Database,
+    tenant: TenantId,
+    even_if_open: bool,
+) -> Result<(), TenantDeletionError> {
+    let mut data = tenant_transaction(database, tenant).await?;
+    if !even_if_open {
+        // None once a deletion interrupted late has deleted the row.
+        let state: Option<TenantState> = sqlx::query_scalar("SELECT state FROM tenants FOR UPDATE")
+            .fetch_optional(&mut *data)
+            .await?;
+        if state.is_some_and(|state| state != TenantState::Deleting) {
+            refuse_open(&mut data).await?;
+        }
+    }
+    sqlx::query("UPDATE tenants SET state = 'deleting'")
+        .execute(&mut *data)
+        .await?;
+    data.commit().await?;
+    let mut entry = directory_transaction(directory.databases().directory()).await?;
+    sqlx::query("UPDATE tenant_directory SET state = 'deleting' WHERE tenant_id = $1")
+        .bind(tenant.uuid())
+        .execute(&mut *entry)
+        .await?;
+    entry.commit().await?;
+    Ok(())
+}
+
+/// Refuses the tenant of `transaction` while it has an open delivery or an
+/// attempt not completed.
+async fn refuse_open(transaction: &mut Transaction) -> Result<(), TenantDeletionError> {
     let (deliveries, attempts): (i64, i64) = sqlx::query_as(
         "SELECT (SELECT count(*) FROM deliveries WHERE state = 'open' AND removal IS NULL),
                 (SELECT count(*) FROM attempts WHERE state <> 'completed' AND removal IS NULL)",
     )
-    .fetch_one(&mut *transaction)
+    .fetch_one(&mut **transaction)
     .await?;
-    transaction.commit().await?;
     if deliveries == 0 && attempts == 0 {
         Ok(())
     } else {
@@ -235,7 +261,7 @@ async fn delete_rows(database: &Database, tenant: TenantId) -> Result<(usize, us
     let mut deleted = (0, 0);
     let mut pass = 1;
     loop {
-        match delete_once(database, tenant, &mut deleted).await {
+        match delete_in_one_pass(database, tenant, &mut deleted).await {
             Ok(()) => return Ok(deleted),
             Err(error) if pass < MAX_PASSES && references_remain(&error) => pass += 1,
             Err(error) => return Err(error),
@@ -254,7 +280,7 @@ fn references_remain(error: &sqlx::Error) -> bool {
 /// Goes once through every table that holds rows of `tenant`, deleting them,
 /// the tenant's own last, which fails while any that references it is left.
 /// The attempts and deliveries deleted are added to `deleted`.
-async fn delete_once(
+async fn delete_in_one_pass(
     database: &Database,
     tenant: TenantId,
     deleted: &mut (usize, usize),

@@ -6,14 +6,16 @@ use std::fmt::{self, Display, Formatter};
 use std::hash::Hash;
 use std::vec::IntoIter;
 
-use crate::content::BodyPart;
 use crate::content::interaction::InteractionKind;
+use crate::content::{BodyPart, Walk};
+use crate::expression::{BinaryOperator, Expression, UnaryOperator, VariadicOperator};
 use crate::item::{AssessmentItem, AssessmentStimulus};
 use crate::simple_types::{Identifier, Views};
 use crate::test::{
     AssessmentItemRef, AssessmentSection, AssessmentTest, Member, NavigationMode, SectionAssembly,
-    SubmissionMode, TestPartSection, TimeLimits,
+    SubmissionMode, TestPart, TestPartSection, TimeLimits,
 };
+use crate::variable_value::Single;
 use crate::variables::{
     BaseType, Cardinality, ContextDeclaration, ExternalScored, OutcomeDeclaration,
 };
@@ -78,6 +80,10 @@ pub struct PartStructure {
     pub submission_mode: SubmissionMode,
     /// Its own time limits.
     pub time_limits: TimeLimitsDescription,
+    /// The context variable that chooses it for a candidate: one of several
+    /// identifiers, of which its only pre-condition asks whether they hold
+    /// its own, and besides at most whether there are any.
+    pub chosen_by: Option<Identifier>,
     /// Its sections, inline or by the first reference to a section document
     /// that was given, in document order, each section a section holds
     /// after it.
@@ -127,6 +133,27 @@ pub struct Description {
     /// well, after a test's own. A variable declared with another
     /// cardinality or base type elsewhere is listed with each.
     pub context_variables: Vec<ContextVariable>,
+    /// Whether its content plays a sound: an `audio`, a `video`, or an
+    /// `object` whose media type is of either; for a test or a section
+    /// document, whether that of an item its sections refer to does as well.
+    /// The shared stimuli of an item are left to their own descriptions, and
+    /// what a portable custom interaction plays, its document does not say.
+    pub plays_sound: bool,
+}
+
+/// Whether the content of `document` plays a sound.
+fn plays_sound(document: &impl Walk) -> bool {
+    let mut plays = false;
+    document.walk(&mut |part| {
+        plays |= match part {
+            BodyPart::Audio(_) | BodyPart::Video(_) => true,
+            BodyPart::Object(object) => ["audio/", "video/"]
+                .iter()
+                .any(|media| object.mime_type.as_str().starts_with(media)),
+            _ => false,
+        };
+    });
+    plays
 }
 
 /// What the sections of a test or a section document hold, those of the
@@ -265,8 +292,41 @@ impl AssessmentItem {
             outcomes: outcomes(&self.outcome_declarations),
             interactions: interactions.things,
             context_variables: context_variables.things,
+            plays_sound: plays_sound(self),
         }
     }
+}
+
+/// The variable of which the only pre-condition of `part` asks whether it holds
+/// the part's identifier, by itself or after whether it is NULL.
+fn chosen_by(part: &TestPart) -> Option<&Identifier> {
+    let [condition] = part.controls.pre_conditions.as_slice() else {
+        return None;
+    };
+    let (held, member) = match &condition.expression {
+        Expression::Variadic(VariadicOperator::And, asked) => {
+            let [Expression::Unary(UnaryOperator::Not, null), member] = asked.as_slice() else {
+                return None;
+            };
+            let Expression::Unary(UnaryOperator::IsNull, held) = &**null else {
+                return None;
+            };
+            let Expression::Variable(held) = &**held else {
+                return None;
+            };
+            (Some(held), member)
+        }
+        member => (None, member),
+    };
+    let Expression::Binary(BinaryOperator::Member, asked, _) = member else {
+        return None;
+    };
+    let [Expression::BaseValue(value), Expression::Variable(chosen)] = &**asked else {
+        return None;
+    };
+    (matches!(value.value(), Single::Identifier(identifier) if *identifier == part.identifier)
+        && held.is_none_or(|held| held.identifier == chosen.identifier))
+    .then_some(&chosen.identifier)
 }
 
 impl AssessmentStimulus {
@@ -280,6 +340,7 @@ impl AssessmentStimulus {
             outcomes: Vec::new(),
             interactions: Vec::new(),
             context_variables: Vec::new(),
+            plays_sound: plays_sound(self),
         }
     }
 }
@@ -306,6 +367,7 @@ impl AssessmentSection {
             outcomes: Vec::new(),
             interactions: walk.interactions.things,
             context_variables: walk.context_variables.things,
+            plays_sound: walk.plays_sound,
         }
     }
 }
@@ -393,6 +455,13 @@ impl AssessmentTest {
                 navigation_mode: part.navigation_mode,
                 submission_mode: part.submission_mode,
                 time_limits: TimeLimitsDescription::of(part.controls.time_limits.as_ref()),
+                chosen_by: chosen_by(part)
+                    .filter(|chosen| {
+                        self.context_declarations
+                            .iter()
+                            .any(|declared| declared.identifier == **chosen)
+                    })
+                    .cloned(),
                 sections: part
                     .sections
                     .iter()
@@ -411,6 +480,12 @@ impl AssessmentTest {
             time_limits: TimeLimitsDescription::of(self.time_limits.as_ref()),
             parts,
         };
+        let plays_itself = plays_sound(&self.rubric_blocks)
+            || plays_sound(&self.test_feedbacks)
+            || self
+                .test_parts
+                .iter()
+                .any(|part| plays_sound(&part.rubric_blocks) || plays_sound(&part.test_feedbacks));
         Description {
             kind: DocumentKind::Test(walk.described, structure),
             identifier: self.identifier.clone(),
@@ -418,6 +493,7 @@ impl AssessmentTest {
             outcomes: outcomes(&self.outcome_declarations),
             interactions: walk.interactions.things,
             context_variables: walk.context_variables.things,
+            plays_sound: walk.plays_sound || plays_itself,
         }
     }
 }
@@ -478,6 +554,8 @@ struct SectionWalk<'s, I, S> {
     met_sections: HashSet<&'s str>,
     interactions: Listed<UsedInteraction>,
     context_variables: Listed<ContextVariable>,
+    /// Whether a section or an item met plays a sound.
+    plays_sound: bool,
     described: SectionsDescription,
 }
 
@@ -523,6 +601,7 @@ where
             met_sections: HashSet::new(),
             interactions: Listed::default(),
             context_variables: Listed::default(),
+            plays_sound: false,
             described: SectionsDescription {
                 adaptive_sections: Vec::new(),
                 unresolved_items: Vec::new(),
@@ -577,8 +656,9 @@ where
         structure
     }
 
-    /// The members of `section`, whose CAT engine is described where it has
-    /// one, and whose structure at `depth` is added to `structure`.
+    /// The members of `section`, whose CAT engine and whose sounds are
+    /// described where it has any, and whose structure at `depth` is added to
+    /// `structure`.
     fn enter<'m>(
         &mut self,
         section: &'m AssessmentSection,
@@ -591,14 +671,15 @@ where
                 engine: adaptive.adaptive_engine_ref.href.clone(),
             });
         }
+        self.plays_sound |= plays_sound(&section.rubric_blocks);
         let members = section.members_with_fallbacks();
         structure.push(structure_of(section, &members, depth));
         members.into_iter()
     }
 
-    /// Adds the interactions and the context variables of the item that
-    /// `item_ref` of `document` names, unless a reference to it was met, and
-    /// its questions where it does not stand for one.
+    /// Adds the interactions, the context variables, and the sounds of the
+    /// item that `item_ref` of `document` names, unless a reference to it was
+    /// met, and its questions where it does not stand for one.
     fn item_ref(&mut self, document: Option<&'s str>, item_ref: &AssessmentItemRef) {
         let href = item_ref.href.as_str();
         let item = (self.items)(document, href);
@@ -617,6 +698,7 @@ where
                 self.interactions.add(item.interactions.iter().cloned());
                 self.context_variables
                     .add(item.context_variables.iter().cloned());
+                self.plays_sound |= item.plays_sound;
             }
             None => self.described.unresolved_items.push(href.to_owned()),
         }

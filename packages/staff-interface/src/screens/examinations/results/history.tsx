@@ -1,7 +1,8 @@
 /**
  * How a result came about, for whoever answers a candidate or their parents:
- * who gave each mark, who corrected it, who released the result, and who
- * withdrew the candidate or reinstated them, in the order of time.
+ * who gave each mark and who corrected it, who gave or changed a score from
+ * outside the test, what computed scores again, who released the result, and
+ * who withdrew the candidate or reinstated them, the latest first.
  */
 import type { ResultOfOneAttempt, Scope } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -17,6 +18,7 @@ import {
 import { Link } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
 import { questionName } from "../question.ts";
+import { shownValue } from "./values.tsx";
 
 /** Something that made the result what it is. */
 interface Step {
@@ -25,35 +27,74 @@ interface Step {
   readonly title: string;
   /** Who did it, where somebody did. */
   readonly actor?: string | undefined;
+  /** What they did, where the title says what came of it. */
+  readonly did?: string;
   /** Why, as they wrote it. */
-  readonly reason?: string;
+  readonly reason?: string | undefined;
+  /** What it made of the scores, or what the attempt was of. */
+  readonly changes?: readonly string[];
 }
 
+/** A revision of a result. */
+type Revision = ResultOfOneAttempt["revisions"][number];
+
 /**
- * The steps of `result`, the first one first. The marks and the corrections
- * say more than the revisions they made, which stand for them alone to a
- * staff member whose scopes, `scopes`, do not read marks.
+ * What `revision` was, none for one that a mark or a correction made, which
+ * stands in the history itself and says more.
  */
+function stepsOfRevision(
+  revision: Revision,
+  result: ResultOfOneAttempt,
+  words: ExaminationsStrings["results"],
+  language: Language,
+): readonly Step[] {
+  const { kind, given_by: actor, reason } = revision;
+  if (kind === "mark" || kind === "correction") {
+    return [];
+  }
+  const said = (
+    { identifier, label, before, after }: Revision["changed"][number],
+    say: typeof words.scoreGiven,
+  ) =>
+    say(
+      label ?? (identifier === "SCORE" ? words.total : identifier),
+      shownValue(before, language, words),
+      shownValue(after, language, words),
+    );
+  const given = revision.given.map((change) => said(change, words.scoreGiven));
+  return [
+    {
+      id: String(revision.number),
+      at: revision.revised_at,
+      title:
+        kind === "outcome_given" ? given.join(", ") : words.revisions[kind],
+      actor,
+      // The result takes a score entered before the attempt only at its end.
+      ...(kind === "outcome_given" ? { did: words.enteredBy } : {}),
+      reason,
+      changes: [
+        ...(kind === "completion"
+          ? [words.withTest(result.test_title, result.test_version)]
+          : []),
+        ...(kind === "outcome_given" ? [] : given),
+        ...revision.changed.map((change) => said(change, words.scoreBecame)),
+      ],
+    },
+  ];
+}
+
+/** The steps of `result`, the last one first. */
 function stepsOf(
   result: ResultOfOneAttempt,
-  scopes: readonly Scope[],
   strings: ExaminationsStrings,
   language: Language,
 ): readonly Step[] {
   const words = strings.results;
   const number = new Intl.NumberFormat(language);
-  const readsMarks = scopes.includes("marks:read");
   return [
-    ...result.revisions
-      .filter(
-        ({ reason }) =>
-          !readsMarks || reason === "completion" || reason === "rescored",
-      )
-      .map((revision) => ({
-        id: String(revision.number),
-        at: revision.revised_at,
-        title: words.reasons[revision.reason],
-      })),
+    ...result.revisions.flatMap((revision) =>
+      stepsOfRevision(revision, result, words, language),
+    ),
     ...result.items.flatMap((item) => {
       const question = questionName(item, strings);
       return [
@@ -97,7 +138,7 @@ function stepsOf(
       actor,
       ...(reason === undefined ? {} : { reason }),
     })),
-  ].toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at));
+  ].toSorted((one, other) => Date.parse(other.at) - Date.parse(one.at));
 }
 
 /** The history of `result`, for a staff member whose scopes are `scopes`. */
@@ -115,21 +156,27 @@ export function History({
   const words = areaStrings.results;
   const language = useLanguage();
   return (
-    <details className="staff-details">
-      <summary>{words.history}</summary>
+    <section className="staff-section">
+      <h2>{words.history}</h2>
       <Rows<Step>
         label={words.history}
-        rows={stepsOf(result, scopes, areaStrings, language)}
+        rows={stepsOf(result, areaStrings, language)}
         rowKey={({ id }) => id}
       >
-        {({ at, title, actor, reason }) => (
+        {({ at, title, actor, did, reason, changes = [] }) => (
           <Row title={title} value={shownMoment(at, language)}>
-            {actor === undefined ? undefined : (
+            {actor === undefined && changes.length === 0 ? undefined : (
               <>
-                <ActorName actor={actor} names={names} />
+                {did === undefined ? null : `${did} `}
+                {actor === undefined ? null : (
+                  <ActorName actor={actor} names={names} />
+                )}
                 {reason === undefined ? null : (
                   <p className="staff-written">{reason}</p>
                 )}
+                {changes.map((change) => (
+                  <p key={change}>{change}</p>
+                ))}
               </>
             )}
           </Row>
@@ -144,6 +191,6 @@ export function History({
           </Link>
         </p>
       ) : null}
-    </details>
+    </section>
   );
 }

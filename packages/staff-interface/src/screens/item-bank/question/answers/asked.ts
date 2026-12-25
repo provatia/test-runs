@@ -13,6 +13,12 @@ import type { Shape } from "./shapes.ts";
 /** The most options, statements, and entries that the platform takes. */
 export const MAX_OPTIONS = 20;
 
+/** The most places in a text or on a picture that the platform takes. */
+export const MAX_PLACES = 50;
+
+/** The most characters that the platform takes of a line that is no markup. */
+const MAX_CHARACTERS = 200;
+
 /** The kinds that a new question is offered first, in their order. */
 export const PLAIN_KINDS = [
   "one_answer",
@@ -261,6 +267,10 @@ export interface Fault {
     | "title"
     | "text"
     | "description"
+    | "long"
+    | "playedTwice"
+    | "playedLate"
+    | "crowded"
     | "transcript"
     | "captions"
     | "help"
@@ -270,6 +280,8 @@ export interface Fault {
     | "marked"
     | "rights"
     | "optionPoints"
+    | "twin"
+    | "twinWord"
     | "columns"
     | "statements"
     | "statement"
@@ -357,6 +369,11 @@ export function written<Option extends DraftOption>(
   return options.filter(({ text }) => !isBlank(text));
 }
 
+/** What a candidate reads of `text`, the same of two that read the same. */
+export function asRead(text: string): string {
+  return text.normalize().replaceAll(/\s+/g, " ").trim();
+}
+
 /**
  * The number of the first of `lines` that reads the same as the one at
  * `index`, `undefined` where none before it does.
@@ -365,11 +382,14 @@ export function twinOf(
   lines: readonly Pick<DraftOption, "text">[],
   index: number,
 ): number | undefined {
-  const read = (line: Pick<DraftOption, "text"> | undefined) =>
-    line?.text.normalize().replaceAll(/\s+/g, " ").trim() ?? "";
-  const text = read(lines[index]);
-  const first = lines.findIndex((line) => read(line) === text);
+  const text = asRead(lines[index]?.text ?? "");
+  const first = lines.findIndex((line) => asRead(line.text) === text);
   return first === index || isBlank(text) ? undefined : first + 1;
+}
+
+/** Whether `line`, which is no markup, is longer than the platform takes. */
+export function isTooLong(line: string): boolean {
+  return Array.from(line.trim()).length > MAX_CHARACTERS;
 }
 
 /** `option` as the API takes it. */
@@ -385,17 +405,34 @@ export function columnOf({ takes, ...column }: DraftColumn): DraftColumn {
   return { ...lineOf(column), ...(takes === undefined ? {} : { takes }) };
 }
 
-/** The faults of a line of each of `options`, whose places begin with `name`. */
+/** The faults of a picture in each of `lines`, whose places begin with `name`. */
 export function undescribed(
-  options: readonly DraftOption[],
+  lines: readonly DraftOption[],
   name: string,
   place: Place,
 ): readonly Fault[] {
-  return options.flatMap(({ id, text }) =>
+  return lines.flatMap(({ id, text }) =>
     hasUndescribed(text)
       ? [{ kind: "description", at: place(`${name}-${id}`) }]
       : [],
   );
+}
+
+/**
+ * The faults of each of `lines`, whose places begin with `name`, and of which
+ * one that reads the same as one before it is a fault of the kind `twin`.
+ */
+export function lineFaults(
+  lines: readonly DraftOption[],
+  name: string,
+  place: Place,
+  twin: "twin" | "twinWord" = "twin",
+): readonly Fault[] {
+  const twins = lines.filter((_, index) => twinOf(lines, index) !== undefined);
+  return [
+    ...undescribed(lines, name, place),
+    ...twins.map(({ id }) => ({ kind: twin, at: place(`${name}-${id}`) })),
+  ];
 }
 
 /** Whether `text` is a number of points, of at most 2 decimals. */

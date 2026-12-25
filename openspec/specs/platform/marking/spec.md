@@ -21,18 +21,26 @@ A response to mark SHALL be one item of the result of one attempt of an examinat
 - **THEN** the examination has 30 responses to mark, all of the essay item
 
 ### Requirement: Examinations to mark
-The assessment platform SHALL list to a request with `marks:write` the examinations that have a response to mark, each with its identifier, its title, and the number of its responses in each state "Marking progress" names, and with no entry, candidate record, or window.
+The assessment platform SHALL list to a request with `marks:write` the examinations that have a response its marker can mark or adjudicate, each with its identifier, its title, and its responses counted as "Marking progress" counts them, and with no entry, candidate record, or window.
 
 #### Scenario: Marker signed in
 - **WHEN** a staff member holding only the marker role lists the examinations to mark, in an organisation where one examination has 18 responses awaiting a first mark and another has no response to mark
 - **THEN** the first is returned with its title and 18 awaiting a first mark, and the second is not returned
 
+#### Scenario: Everything marked by this marker
+- **WHEN** a marker has given the first mark of each of the 4 responses of an examination with 2 markers, and they and a second marker list the examinations to mark
+- **THEN** the examination is not returned to the first, and is returned to the second with 4 awaiting a second mark
+
 ### Requirement: Marking progress
-The assessment platform SHALL return to a request with `marks:write`, for an examination, each item that has responses to mark, with its title and its number in the test, and with how many responses await a first mark, await a second mark, await adjudication, and are settled.
+The assessment platform SHALL return to a request with `marks:write`, for an examination, each item that has responses to mark, with its title and its number in the test, and with how many responses its marker can give a first mark, can give a second mark, and can adjudicate, how many await another since that marker has marked them, and how many are settled, each response counted once.
 
 #### Scenario: Marking half done
 - **WHEN** 12 of the 30 responses of an essay item in an examination with 1 marker have been marked
 - **THEN** the item is returned with 18 awaiting a first mark and 12 settled
+
+#### Scenario: Counts of each marker
+- **WHEN** in an examination with 2 markers one marker has marked all 4 responses of an essay item, and a second has marked 1 of them, too far apart from the first
+- **THEN** the progress counts 4 awaiting another for the first marker, 3 awaiting a second mark and 1 awaiting another for the second, and 3 awaiting a second mark and 1 awaiting adjudication for a third
 
 ### Requirement: Numbers of items
 An item's number SHALL be that of its first question in the test, as the kernel gives it to the candidate (`specs/kernel/candidate-session` "Questions an item stands for"). It SHALL have none in a test that may give each attempt its items in an order of its own, or not all of them, as one that shuffles, selects, or skips items by a pre-condition or a branch rule does, or whose sections stand in documents of their own; and an item that stands for no question SHALL have none.

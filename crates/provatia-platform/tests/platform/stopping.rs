@@ -4,18 +4,27 @@
 
 use std::time::{Duration, Instant};
 
-use provatia_service_testing::http_client;
+use provatia_platform::configuration;
+use provatia_service_testing::{http_client, stops_while_it_starts};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-use crate::instance::{SendChecked, Served};
+use crate::instance::{SendChecked, Served, command};
 use crate::support::{KERNEL, published_entries};
 
 /// The candidates whose waiting requests are open at the signal.
 const CANDIDATES: usize = 200;
+
+/// services/operations#Termination while it starts
+#[test]
+fn an_instance_told_to_stop_while_it_starts_ends_at_once() {
+    let executable = env!("CARGO_BIN_EXE_provatia-platform");
+    let mut serve = command(executable, "postgres://127.0.0.1/none", KERNEL);
+    stops_while_it_starts(serve.arg("serve"), configuration::DATABASE_URL);
+}
 
 /// services/operations#Termination during a wait
 #[tokio::test]

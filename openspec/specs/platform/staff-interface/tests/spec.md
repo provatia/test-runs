@@ -113,6 +113,13 @@ The screen that assembles a test SHALL ask whether the score of the test is out 
 - **WHEN** an author creates a test of 35 questions, leaves the score out of 100, and enters a pass mark of 75
 - **THEN** the pass mark is taken, and a candidate with 27 right answers reads 77.14 of 100 and that they passed
 
+### Requirement: Papers of unequal worth in the assembly
+The screen that assembles a test with a score in points SHALL say from how many to how many points the papers of its candidates are worth, where they differ, and which sections make the difference, as soon as it knows the points of every question, and SHALL offer there to score the test out of 100.
+
+#### Scenario: Essays of unequal points
+- **WHEN** an author who has chosen the score in points gives each candidate 2 of the 4 questions of a section, of 1, 2, 3, and 5 points, beside five of 3 points
+- **THEN** the screen says "Candidates' papers are worth 18 to 23 points.", and no longer once the author presses "Score out of 100"
+
 ### Requirement: Scores shown to candidates in the assembly
 The screen that assembles a test SHALL ask by one choice which scores candidates see: the total, the total and each section, or the total and each topic. It SHALL send the label of the total in the language of the interface, and with the topics SHALL ask for the name of what has no topic, which it proposes. A test imported in a package SHALL keep what its outcome declarations state.
 

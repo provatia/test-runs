@@ -17,7 +17,7 @@ const WORDS = EXAMINATIONS.examinations;
 
 /**
  * The draft of the afternoon examination, of 30 entries, which shares 2
- * questions it does not share on purpose with the morning examination.
+ * questions with the morning examination.
  */
 const AFTERNOON: ExaminationInFull = {
   ...DRAFT,
@@ -28,8 +28,9 @@ const AFTERNOON: ExaminationInFull = {
     {
       examination: "exm_1",
       title: "UTBK, morning",
+      same_test: false,
       items: 2,
-      qti_identifiers: ["q1", "q7"],
+      titles: ["Kinship", "Tides"],
     },
   ],
 };
@@ -54,13 +55,54 @@ test("the page of a draft and the confirmation of its publication name each exam
   await drawn();
 
   const dialog = document.querySelector("dialog");
-  expect(dialog?.textContent).toContain(`${named}: q1 q7`);
+  expect(dialog?.textContent).toContain(`${named}: Kinship; Tides`);
   expect(asked().filter((path) => path.endsWith("/publication"))).toEqual([]);
   settle();
   press(buttonOf(dialog ?? host, WORDS.publish(30)));
   await expect
     .poll(() => asked().filter((path) => path.endsWith("/publication")))
     .toEqual(["/v1/examinations/exm_2/publication"]);
+});
+
+/** platform/staff-interface/examinations#Second session about to be published */
+test("a second session of a test is named as such, and more questions than are named end in an ellipsis", async () => {
+  const [morning] = AFTERNOON.shared_items ?? [];
+  if (morning === undefined) {
+    throw new Error("the afternoon shares questions");
+  }
+  answerRequests(() => ({
+    ...AFTERNOON,
+    shared_items: [
+      {
+        ...morning,
+        title: "Tryout UTBK, session A",
+        same_test: true,
+        items: 160,
+        titles: ["Kinship", "Tides", "Rivers"],
+      },
+      { ...morning, examination: "exm_0", items: 4 },
+    ],
+  }));
+  const { host } = showScreen(
+    <ExaminationScreen
+      id="exm_2"
+      me={{
+        assignments: [],
+        roles: ["invigilator"],
+        scopes: ["examinations:write"],
+      }}
+    />,
+  );
+  const lines = () =>
+    [...host.querySelectorAll(`[aria-label="${WORDS.sharedItems}"] li`)].map(
+      (line) => line.textContent,
+    );
+  await expect
+    .poll(lines)
+    .toEqual([
+      "The same test as Tryout UTBK, session A",
+      "UTBK, morning: 4 questions: Kinship; Tides; …",
+    ]);
 });
 
 test("a draft whose shared questions could not be checked says so", async () => {

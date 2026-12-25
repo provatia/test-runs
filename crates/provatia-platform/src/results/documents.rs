@@ -3,20 +3,16 @@
 //! attempt, and those of an examination in a ZIP archive, which is written
 //! and sent an attempt at a time.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::error::Error;
-use std::io::{self, Write};
-use std::mem;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
-use axum::body::Body;
 use axum::extract::State;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
-use futures_util::{StreamExt, stream};
+use futures_util::stream;
 use provatia_kernel_client::{
     AttemptId, Client, ContentDescription, OutcomeDescription, QtiIdentifier, QtiValue,
-    RecordedItem, ResourceId, ResultStatus,
+    RecordedItem, ResourceId,
 };
 use provatia_qti::results::{
     AssessmentResult, ItemResult, OutcomeVariable, SessionIdentifier, SessionStatus, TestResult,
@@ -27,24 +23,21 @@ use provatia_qti::{
     binding,
 };
 use serde_json::{Map, Value, json};
-use zip::write::{SimpleFileOptions, StreamWriter};
-use zip::{CompressionMethod, ZipWriter};
 
-use super::endpoints::{completed, held_attempt, published_or_closed};
+use super::endpoints::{completed, held_attempt, is_cancelled, published_or_closed};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change, held_scopes};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::archive::archive;
 use crate::examinations::entries;
-use crate::examinations::offered_test::described;
+use crate::examinations::offered_test::described_scoring;
 use crate::id::{self, CandidateRecordId, ExaminationId, OrganizationId};
-use crate::marking;
 use crate::records::AuditRecord;
 use crate::state::ApiState;
 use crate::text::time;
-use crate::turns::SharedTurn;
 
 /// The media type of a document of QTI Results Reporting.
 const XML: &str = "application/xml";
@@ -83,23 +76,21 @@ pub(crate) async fn get(
         Scope::ResultsRead,
     )
     .await?;
-    let (entry, examination, cancelled) = held_attempt(&mut transaction, &attempt)
+    let (entry, examination, admitted) = held_attempt(&mut transaction, &attempt)
         .await?
         .ok_or_else(unknown)?;
-    let settled = marking::list_settled_items(&mut transaction, &[&attempt]).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    if cancelled {
+    if is_cancelled(&admitted, &attempt) {
         let detail = format!("the result of {id} is cancelled, which the format cannot say");
         return Err(ApiError::new(Code::ResultCancelled, detail));
     }
     let mut documents = Documents {
-        test: described(&state, &client, organization, &examination)
+        test: described_scoring(&state, &client, organization, &examination)
             .await
             .map_err(|error| kernel::failure(&error))?,
         client,
         organization,
-        settled,
         with_items: held.contains(&Scope::ContentRead),
         ordered: HashMap::new(),
         state,
@@ -141,42 +132,33 @@ pub(crate) async fn export(
         published_or_closed(&state, organization, actor, read).await?;
     let held = held_scopes(&mut transaction, actor).await?;
     let attempts = entries::list_documented_attempts(&mut transaction, examination).await?;
-    let named: Vec<&AttemptId> = attempts.iter().map(|(attempt, _)| attempt).collect();
-    let settled = marking::list_settled_items(&mut transaction, &named).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let database = state.database.clone();
-    let mut archive = Archive {
-        _turn: turn,
-        documents: Documents {
-            test: described(&state, &client, organization, &found)
-                .await
-                .map_err(|error| kernel::failure(&error))?,
-            client,
-            organization,
-            settled,
-            with_items: held.contains(&Scope::ContentRead),
-            ordered: HashMap::new(),
-            state,
-        },
-        attempts: attempts.into_iter(),
-        zip: Some(Zip::default()),
+    let documents = Documents {
+        test: described_scoring(&state, &client, organization, &found)
+            .await
+            .map_err(|error| kernel::failure(&error))?,
+        client,
+        organization,
+        with_items: held.contains(&Scope::ContentRead),
+        ordered: HashMap::new(),
+        state,
     };
-    // The first part is read before the answer begins, so that a kernel
-    // that serves no request is answered with its problem.
-    let first = archive.next_part().await?.unwrap_or_default();
-    let rest = stream::unfold(Some(archive), async |archive| {
-        let mut archive = archive?;
-        match archive.next_part().await {
-            Ok(part) => part.map(|part| (Ok(part), Some(archive))),
-            Err(_) => Some((
-                Err("the kernel failed before the last attempt".into()),
-                None,
-            )),
+    let writing = (documents, attempts.into_iter(), turn);
+    let files = stream::try_unfold(writing, async |(mut documents, mut attempts, turn)| {
+        for (attempt, record) in attempts.by_ref() {
+            if let Some(result) = documents.of(&attempt, record).await? {
+                let file = (
+                    format!("{}.xml", attempt.as_str()),
+                    result.to_xml().into_bytes(),
+                );
+                return Ok(Some((file, (documents, attempts, turn))));
+            }
         }
+        Ok::<_, ApiError>(None)
     });
-    let first = stream::once(async { Ok::<_, Box<dyn Error + Send + Sync>>(first) });
-    let written = Body::from_stream(first.chain(rest));
+    let written = archive(files).await?;
     let access = Access::Scope(Scope::ResultsRead);
     change(&database, organization, actor, access, async |_| {
         let record = AuditRecord::new("examination.export_results", &examination);
@@ -186,108 +168,6 @@ pub(crate) async fn export(
     .await
 }
 
-/// An archive that is being written.
-struct Archive {
-    _turn: SharedTurn,
-    documents: Documents,
-    /// The attempts not written yet, each with the record of its candidate.
-    attempts: std::vec::IntoIter<(AttemptId, CandidateRecordId)>,
-    /// The archive so far, until its directory is written.
-    zip: Option<Zip>,
-}
-
-impl Archive {
-    /// The bytes of the document of the next attempt that has a result, or,
-    /// after the last, of the directory; `None` once that is written.
-    async fn next_part(&mut self) -> Result<Option<Vec<u8>>, ApiError> {
-        let mut found = None;
-        for (attempt, record) in self.attempts.by_ref() {
-            if let Some(result) = self.documents.of(&attempt, record).await? {
-                found = Some((attempt, result));
-                break;
-            }
-        }
-        let Some(zip) = self.zip.take() else {
-            return Ok(None);
-        };
-        // A long answer takes a while to write and to compress.
-        let written = tokio::task::spawn_blocking(move || match found {
-            Some((attempt, result)) => {
-                (zip.with(&attempt, &result.to_xml())).map(|(zip, part)| (Some(zip), part))
-            }
-            None => zip.finished().map(|end| (None, end)),
-        });
-        let (zip, part) = written
-            .await
-            .map_err(io::Error::other)
-            .flatten()
-            .map_err(|error| {
-                ApiError::internal(
-                    "an archive of results could not be written",
-                    [("error", json!(error.to_string()))],
-                )
-            })?;
-        self.zip = zip;
-        Ok(Some(part))
-    }
-}
-
-/// A ZIP archive whose bytes are taken as they are written.
-struct Zip {
-    writer: ZipWriter<StreamWriter<Written>>,
-    written: Written,
-}
-
-impl Default for Zip {
-    fn default() -> Self {
-        let written = Written::default();
-        Self {
-            writer: ZipWriter::new_stream(written.clone()),
-            written,
-        }
-    }
-}
-
-impl Zip {
-    /// The archive with `document`, of `attempt`, and the bytes it adds.
-    fn with(mut self, attempt: &AttemptId, document: &str) -> io::Result<(Self, Vec<u8>)> {
-        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-        let name = format!("{}.xml", attempt.as_str());
-        self.writer.start_file(name, options)?;
-        self.writer.write_all(document.as_bytes())?;
-        self.writer.flush()?;
-        let part = self.written.take();
-        Ok((self, part))
-    }
-
-    /// The last bytes of the archive, its directory among them.
-    fn finished(self) -> io::Result<Vec<u8>> {
-        self.writer.finish()?;
-        Ok(self.written.take())
-    }
-}
-
-/// The bytes written and not taken yet.
-#[derive(Clone, Default)]
-struct Written(Arc<Mutex<Vec<u8>>>);
-
-impl Written {
-    fn take(&self) -> Vec<u8> {
-        mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
-    }
-}
-
-impl Write for Written {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        let mut written = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        written.write(bytes)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 /// What the documents of an examination's attempts are written from.
 struct Documents {
     state: ApiState,
@@ -295,9 +175,6 @@ struct Documents {
     organization: OrganizationId,
     /// The description of the test.
     test: Arc<ContentDescription>,
-    /// The items whose response a marker settled, each by its attempt and
-    /// its key.
-    settled: BTreeSet<(AttemptId, String)>,
     /// Whether the items are written.
     with_items: bool,
     /// The variables that each item version read so far declares ordered.
@@ -315,12 +192,18 @@ impl Documents {
         // The answers are read only where they are written.
         let read = if self.with_items {
             let read = completed(self.client.get_result(attempt).await)?;
-            read.map(|read| (read.revised_at, read.status, read.test_outcomes, read.items))
+            read.map(|read| {
+                let scores = (read.test_outcomes, read.unsettled_outcomes);
+                (read.revised_at, scores, read.items)
+            })
         } else {
             let read = completed(self.client.get_result_scores(attempt).await)?;
-            read.map(|read| (read.revised_at, read.status, read.test_outcomes, Vec::new()))
+            read.map(|read| {
+                let scores = (read.test_outcomes, read.unsettled_outcomes);
+                (read.revised_at, scores, Vec::new())
+            })
         };
-        let Some((revised_at, status, test_outcomes, items)) = read else {
+        let Some((revised_at, (values, unsettled), items)) = read else {
             return Ok(None);
         };
         let datestamp = time(revised_at);
@@ -333,17 +216,17 @@ impl Documents {
             test: Some(TestResult {
                 identifier: identifier(self.test.qti_identifier.as_str())?,
                 datestamp: datestamp.clone(),
-                outcomes: outcomes(&self.test, &test_outcomes, attempt)?,
+                outcomes: outcomes(&self.test, (&values, &unsettled), attempt)?,
             }),
-            items: self.items((attempt, status), &datestamp, &items).await?,
+            items: self.items(attempt, &datestamp, &items).await?,
         }))
     }
 
-    /// The result, as of `datestamp`, of each of `items`, which `attempt`, of
-    /// a result of the status `status`, was presented.
+    /// The result, as of `datestamp`, of each of `items`, which `attempt` was
+    /// presented.
     async fn items(
         &mut self,
-        (attempt, status): (&AttemptId, ResultStatus),
+        attempt: &AttemptId,
         datestamp: &str,
         items: &[RecordedItem],
     ) -> Result<Vec<ItemResult>, ApiError> {
@@ -357,10 +240,6 @@ impl Documents {
                 .await
                 .map_err(|error| kernel::failure(&error))?;
             let ordered = self.ordered(item).await?;
-            let mut scored = described.outcomes.iter();
-            let awaits_score = status == ResultStatus::PendingExternalScoring
-                && scored.any(|outcome| outcome.external_scored.is_some())
-                && !self.settled.contains(&(attempt.clone(), item.key.clone()));
             let mut responses = vec![
                 counted("numAttempts", Single::Integer(item.num_attempts.into())),
                 counted("duration", Single::Duration(item.duration)),
@@ -373,14 +252,14 @@ impl Documents {
                 identifier: identifier(reference)?,
                 sequence_index: Some(index + 1),
                 datestamp: datestamp.to_owned(),
-                session_status: if awaits_score {
-                    SessionStatus::PendingExternalScoring
-                } else {
+                session_status: if item.awaiting_scores.is_empty() {
                     SessionStatus::Final
+                } else {
+                    SessionStatus::PendingExternalScoring
                 },
                 responses,
                 templates: variables(&item.template_values, &ordered, attempt)?,
-                outcomes: outcomes(&described, &item.outcomes, attempt)?,
+                outcomes: outcomes(&described, (&item.outcomes, &item.awaiting_scores), attempt)?,
             });
         }
         Ok(written)
@@ -437,16 +316,18 @@ fn counted(name: &str, value: Single) -> Variable {
 }
 
 /// The outcomes that `described` declares, in its order, with what it says of
-/// each and the values `values` of `attempt`; then those it does not declare,
-/// such as the built-in `completionStatus`.
+/// each and the values `values` of `attempt`, NULL for one that rests on a
+/// score still `awaited`; then those it does not declare, such as the built-in
+/// `completionStatus`.
 fn outcomes(
     described: &ContentDescription,
-    values: &BTreeMap<QtiIdentifier, QtiValue>,
+    (values, awaited): (&BTreeMap<QtiIdentifier, QtiValue>, &[QtiIdentifier]),
     attempt: &AttemptId,
 ) -> Result<Vec<OutcomeVariable>, ApiError> {
     let null = QtiValue(Value::Null);
     let declared = described.outcomes.iter().map(|outcome| {
-        let value = values.get(&outcome.identifier).unwrap_or(&null);
+        let settled = super::settled(values, awaited, &outcome.identifier);
+        let value = settled.unwrap_or(&null);
         let views = outcome.view.as_ref().map(|names| {
             let views = names.iter().filter_map(|name| View::from_token(name));
             Views(views.collect())

@@ -22,28 +22,34 @@ export function WindowFields({
 }: FieldsProps): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
+  /** The error of the time `name`, or of a room's that it leaves out. */
+  const errorOf = (name: string) =>
+    Object.keys(rules)
+      .filter(
+        (pointer) =>
+          pointer === `/${name}` ||
+          (pointer.startsWith("/room_hours/") && pointer.endsWith(name)),
+      )
+      .map((pointer) => errorAt(refusal, rules, pointer))
+      .find(({ errorMessage }) => errorMessage !== undefined);
   return (
     <>
       <DateTimeField
         label={words.opensAt}
         partLabels={strings.time.parts}
         isRequired
-        {...(typeof settings.opensAt === "string"
-          ? { defaultValue: settings.opensAt }
-          : {})}
+        value={settings.opensAt}
         onChange={(opensAt) => onChange({ ...settings, opensAt })}
-        {...errorAt(refusal, rules, "/opens_at")}
+        {...errorOf("opens_at")}
       />
       <DateTimeField
         label={words.closesAt}
         partLabels={strings.time.parts}
         description={words.closesAtDescription}
         isRequired
-        {...(typeof settings.closesAt === "string"
-          ? { defaultValue: settings.closesAt }
-          : {})}
+        value={settings.closesAt}
         onChange={(closesAt) => onChange({ ...settings, closesAt })}
-        {...errorAt(refusal, rules, "/closes_at")}
+        {...errorOf("closes_at")}
       />
     </>
   );
@@ -63,9 +69,7 @@ export function EndField({
       label={words.endsAt}
       partLabels={strings.time.parts}
       description={words.endsAtDescription}
-      {...(typeof settings.endsAt === "string"
-        ? { defaultValue: settings.endsAt }
-        : {})}
+      value={settings.endsAt}
       onChange={(endsAt) => onChange({ ...settings, endsAt })}
       {...errorAt(refusal, rules, "/ends_at")}
     />
@@ -151,8 +155,8 @@ export function ScheduleField({
             schedule: isScheduled
               ? parts.map(({ identifier }) => ({
                   testPart: identifier,
-                  opensAt: undefined,
-                  closesAt: undefined,
+                  opensAt: "",
+                  closesAt: "",
                 }))
               : [],
           });
@@ -175,9 +179,7 @@ export function ScheduleField({
               label={words.partOpensAt}
               partLabels={strings.time.parts}
               isRequired
-              {...(typeof opensAt === "string"
-                ? { defaultValue: opensAt }
-                : {})}
+              value={opensAt}
               onChange={(time) => change(index, { opensAt: time })}
               {...errorAt(refusal, rules, `${at}/opens_at`)}
             />
@@ -185,9 +187,7 @@ export function ScheduleField({
               label={words.partClosesAt}
               partLabels={strings.time.parts}
               isRequired
-              {...(typeof closesAt === "string"
-                ? { defaultValue: closesAt }
-                : {})}
+              value={closesAt}
               onChange={(time) => change(index, { closesAt: time })}
               {...errorAt(refusal, rules, `${at}/closes_at`)}
             />

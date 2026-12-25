@@ -24,7 +24,7 @@ The package exports no module: its build is the bundle of `index.html`, and then
 | `src/score-board.ts` | `<provatia-score-board>`, the score board, read every 10 seconds while it is shown |
 | `src/score-reports/` | `report-page.ts`, the score report a candidate opens from a result: its page, which prints on one A4 sheet with its QR code, and the request of its PDF document, loaded as a report is opened; `lookup.ts`, `<provatia-report-lookup>`, the lookup page: a number typed or taken from the address, and what its report shows; and the values of a report, which both show |
 | `src/page/` | What the pages of all three share: their column, the choice of their language, where the tab keeps it beside the entry token, the symbols of a code that is typed, why a control was refused, and the value of an outcome |
-| `src/locales/` | The strings of each locale, English and Indonesian: in `first/` those of the entry and message pages, and beside it those of every page, which `load.ts` loads, of the score board, and of the score reports |
+| `src/locales/` | The strings in English and Indonesian: in `first/` those of the entry and message pages, and beside it those of every page of a candidate, of which `load.ts` loads one language. The rest hold both languages, and come with what shows them: a score, the comments of a marker, the score board, a score report |
 | `unopened.html` | What each page says, in both languages, where its script has not run within 5 seconds, as in a browser too old for it. The build puts it into the page's element, whose shadow root then covers it |
 
 ## How it works

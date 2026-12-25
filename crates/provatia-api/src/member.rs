@@ -51,17 +51,6 @@ impl<T> Change<T> {
 
 /// Reads a member of a merge patch that `null` removes, and any other value
 /// as `read` does.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::member::{Change, boolean, removable};
-/// use serde_json::json;
-///
-/// assert_eq!(removable(boolean)(&json!(true)), Ok(Change::To(true)));
-/// assert_eq!(removable(boolean)(&json!(null)), Ok(Change::Removed));
-/// assert!(removable(boolean)(&json!("true")).is_err());
-/// ```
 pub fn removable<T>(
     read: impl FnOnce(&Value) -> Result<T, String>,
 ) -> impl FnOnce(&Value) -> Result<Change<T>, String> {
@@ -79,24 +68,6 @@ pub fn removable<T>(
 /// # Errors
 ///
 /// Says why the value is not such an identifier.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::{Id, Resource, member};
-/// use serde_json::json;
-///
-/// enum Tenant {}
-///
-/// impl Resource for Tenant {
-///     const PREFIX: &'static str = "ten";
-///     const NAME: &'static str = "a tenant";
-///     const SCHEMA: &'static str = "TenantId";
-/// }
-///
-/// assert!(member::identifier::<Id<Tenant>>(&json!("ten_00000000000000000000000000")).is_ok());
-/// assert!(member::identifier::<Id<Tenant>>(&json!(7)).is_err());
-/// ```
 pub fn identifier<T: FromStr<Err = ResourceIdError>>(value: &Value) -> Result<T, String> {
     value
         .as_str()
@@ -110,28 +81,6 @@ pub fn identifier<T: FromStr<Err = ResourceIdError>>(value: &Value) -> Result<T,
 /// # Errors
 ///
 /// Names every value of `T`, as the API's description lists them.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::member::{self, Enumeration};
-/// use serde_json::json;
-///
-/// #[derive(Debug, PartialEq, serde::Deserialize, utoipa::ToSchema)]
-/// #[serde(rename_all = "snake_case")]
-/// enum State {
-///     Open,
-///     Closed,
-/// }
-///
-/// impl Enumeration for State {}
-///
-/// assert_eq!(member::enumerated::<State>(&json!("open")), Ok(State::Open));
-/// assert_eq!(
-///     member::enumerated::<State>(&json!("ajar")),
-///     Err("must be one of open and closed".to_owned())
-/// );
-/// ```
 pub fn enumerated<T: Enumeration>(value: &Value) -> Result<T, String> {
     // The error of deserialising says only that the value is none of these.
     T::deserialize(value).map_err(|_| format!("must be one of {}", listed(&values::<T>())))
@@ -143,26 +92,6 @@ pub fn enumerated<T: Enumeration>(value: &Value) -> Result<T, String> {
 /// # Errors
 ///
 /// Says why the value is no such array.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::member::{self, Enumeration};
-/// use serde_json::json;
-///
-/// #[derive(Debug, PartialEq, serde::Deserialize, utoipa::ToSchema)]
-/// #[serde(rename_all = "snake_case")]
-/// enum State {
-///     Open,
-///     Closed,
-/// }
-///
-/// impl Enumeration for State {}
-///
-/// assert_eq!(member::enumerated_set::<State>(&json!(["open"])), Ok(vec![State::Open]));
-/// assert!(member::enumerated_set::<State>(&json!([])).is_err());
-/// assert!(member::enumerated_set::<State>(&json!(["open", "open"])).is_err());
-/// ```
 pub fn enumerated_set<T: Enumeration + PartialEq>(value: &Value) -> Result<Vec<T>, String> {
     let refusal = || {
         format!(
@@ -186,23 +115,6 @@ pub fn enumerated_set<T: Enumeration + PartialEq>(value: &Value) -> Result<Vec<T
 }
 
 /// The values of `T`, an enumeration of the API, as its schema lists them.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::member::{self, Enumeration};
-///
-/// #[derive(serde::Deserialize, utoipa::ToSchema)]
-/// #[serde(rename_all = "snake_case")]
-/// enum State {
-///     Open,
-///     Closed,
-/// }
-///
-/// impl Enumeration for State {}
-///
-/// assert_eq!(member::values::<State>(), ["open", "closed"]);
-/// ```
 #[must_use]
 pub fn values<T: Enumeration>() -> Vec<String> {
     match T::schema() {
@@ -216,26 +128,13 @@ pub fn values<T: Enumeration>() -> Vec<String> {
     }
 }
 
-/// Reads a member that must be a whole number from 1.
+/// Reads a member that must be a whole number from 1 to `i32::MAX`.
 ///
 /// # Errors
 ///
-/// Says why the value is not such a number.
-///
-/// # Examples
-///
-/// ```
-/// use serde_json::json;
-///
-/// assert_eq!(provatia_api::member::positive_integer(&json!(2)), Ok(2));
-/// assert!(provatia_api::member::positive_integer(&json!(0)).is_err());
-/// ```
+/// Says why the value is not such a number, as [`integer_within`] does.
 pub fn positive_integer(value: &Value) -> Result<i32, String> {
-    value
-        .as_i64()
-        .and_then(|number| i32::try_from(number).ok())
-        .filter(|number| *number > 0)
-        .ok_or_else(|| "must be a whole number from 1".to_owned())
+    integer_within(value, 1..=i32::MAX)
 }
 
 /// Reads a member that must be `true` or `false`.
@@ -243,41 +142,19 @@ pub fn positive_integer(value: &Value) -> Result<i32, String> {
 /// # Errors
 ///
 /// Says that the value is neither.
-///
-/// # Examples
-///
-/// ```
-/// use serde_json::json;
-///
-/// assert_eq!(provatia_api::member::boolean(&json!(true)), Ok(true));
-/// assert!(provatia_api::member::boolean(&json!("true")).is_err());
-/// ```
 pub fn boolean(value: &Value) -> Result<bool, String> {
     value
         .as_bool()
         .ok_or_else(|| "must be true or false".to_owned())
 }
 
-/// Reads a member that must be a whole number from 0.
+/// Reads a member that must be a whole number from 0 to `i32::MAX`.
 ///
 /// # Errors
 ///
-/// Says why the value is not such a number.
-///
-/// # Examples
-///
-/// ```
-/// use serde_json::json;
-///
-/// assert_eq!(provatia_api::member::non_negative_integer(&json!(0)), Ok(0));
-/// assert!(provatia_api::member::non_negative_integer(&json!(-1)).is_err());
-/// ```
+/// Says why the value is not such a number, as [`integer_within`] does.
 pub fn non_negative_integer(value: &Value) -> Result<i32, String> {
-    value
-        .as_i64()
-        .and_then(|number| i32::try_from(number).ok())
-        .filter(|number| *number >= 0)
-        .ok_or_else(|| "must be a whole number from 0".to_owned())
+    integer_within(value, 0..=i32::MAX)
 }
 
 /// Reads a member that must be a whole number of `range`.
@@ -285,19 +162,6 @@ pub fn non_negative_integer(value: &Value) -> Result<i32, String> {
 /// # Errors
 ///
 /// Says why the value is not such a number, naming the range.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::member;
-/// use serde_json::json;
-///
-/// assert_eq!(member::integer_within(&json!(90), 1..=1440), Ok(90));
-/// assert_eq!(
-///     member::integer_within(&json!(0), 1..=1440),
-///     Err("must be a whole number from 1 to 1440".to_owned())
-/// );
-/// ```
 pub fn integer_within(value: &Value, range: RangeInclusive<i32>) -> Result<i32, String> {
     value
         .as_i64()
@@ -314,15 +178,6 @@ pub fn integer_within(value: &Value, range: RangeInclusive<i32>) -> Result<i32, 
 /// # Errors
 ///
 /// Says why the value is not such a string.
-///
-/// # Examples
-///
-/// ```
-/// use serde_json::json;
-///
-/// assert_eq!(provatia_api::member::short_string(&json!("Physics")), Ok("Physics".to_owned()));
-/// assert!(provatia_api::member::short_string(&json!("")).is_err());
-/// ```
 pub fn short_string(value: &Value) -> Result<String, String> {
     value
         .as_str()
@@ -336,15 +191,6 @@ pub fn short_string(value: &Value) -> Result<String, String> {
 /// # Errors
 ///
 /// Says that the value is not a string.
-///
-/// # Examples
-///
-/// ```
-/// use serde_json::json;
-///
-/// assert_eq!(provatia_api::member::string(&json!("")), Ok(String::new()));
-/// assert!(provatia_api::member::string(&json!(6)).is_err());
-/// ```
 pub fn string(value: &Value) -> Result<String, String> {
     value
         .as_str()
@@ -358,19 +204,6 @@ pub fn string(value: &Value) -> Result<String, String> {
 /// # Errors
 ///
 /// Says why the value is not such a string.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::member;
-/// use serde_json::json;
-///
-/// assert_eq!(member::line(&json!("Physics"), 200), Ok("Physics".to_owned()));
-/// assert_eq!(
-///     member::line(&json!(""), 200),
-///     Err("must have 1 to 200 characters".to_owned())
-/// );
-/// ```
 pub fn line(value: &Value, max_characters: usize) -> Result<String, String> {
     text::bounded(&string(value)?, max_characters).map_err(|error| error.to_string())
 }
@@ -381,15 +214,6 @@ pub fn line(value: &Value, max_characters: usize) -> Result<String, String> {
 /// # Errors
 ///
 /// Says why the value is not such a string.
-///
-/// # Examples
-///
-/// ```
-/// use serde_json::json;
-///
-/// let read = provatia_api::member::lines(&json!("Left at 09:14.\nBack at 09:20."), 1000);
-/// assert!(read.is_ok());
-/// ```
 pub fn lines(value: &Value, max_characters: usize) -> Result<String, String> {
     text::bounded_lines(&string(value)?, max_characters).map_err(|error| error.to_string())
 }
@@ -400,16 +224,6 @@ pub fn lines(value: &Value, max_characters: usize) -> Result<String, String> {
 ///
 /// Says that the value is not a string, or, as `T`'s error does, why it is
 /// no value of `T`.
-///
-/// # Examples
-///
-/// ```
-/// use serde_json::json;
-///
-/// assert_eq!(provatia_api::member::parsed::<u8>(&json!("42")), Ok(42));
-/// assert!(provatia_api::member::parsed::<u8>(&json!("4200")).is_err());
-/// assert!(provatia_api::member::parsed::<u8>(&json!(42)).is_err());
-/// ```
 pub fn parsed<T: FromStr<Err: fmt::Display>>(value: &Value) -> Result<T, String> {
     string(value)?
         .parse()
@@ -417,32 +231,22 @@ pub fn parsed<T: FromStr<Err: fmt::Display>>(value: &Value) -> Result<T, String>
 }
 
 /// Reads a member that must be a time written as RFC 3339 writes one, in the
-/// years 0 to 9998 of UTC: RFC 3339, PostgreSQL's driver, and
-/// `OffsetDateTime` end with the year 9999, so that what adds to the time,
-/// as a deadline does, stays within them.
+/// years 1 to 9998 of UTC: PostgreSQL has no year 0, and RFC 3339, its
+/// driver, and `OffsetDateTime` end with the year 9999, so that what adds to
+/// the time, as a deadline does, stays within them.
 ///
 /// # Errors
 ///
 /// Says why the value is not such a time.
-///
-/// # Examples
-///
-/// ```
-/// use serde_json::json;
-///
-/// let time = provatia_api::member::rfc3339_time(&json!("2027-01-11T12:30:00Z")).unwrap();
-/// assert_eq!(time.unix_timestamp(), 1_799_670_600);
-/// assert!(provatia_api::member::rfc3339_time(&json!("12:30")).is_err());
-/// assert!(provatia_api::member::rfc3339_time(&json!("9999-12-31T23:59:59Z")).is_err());
-/// ```
 pub fn rfc3339_time(value: &Value) -> Result<OffsetDateTime, String> {
     value
         .as_str()
         .and_then(|text| OffsetDateTime::parse(text, &Rfc3339).ok())
         .and_then(|time| time.checked_to_offset(UtcOffset::UTC))
-        .filter(|time| (0..9999).contains(&time.year()))
+        .filter(|time| (1..9999).contains(&time.year()))
         .ok_or_else(|| {
-            "must be an RFC 3339 time before the year 9999, such as 2027-01-31T17:00:00Z".to_owned()
+            "must be an RFC 3339 time in the years 1 to 9998, such as 2027-01-31T17:00:00Z"
+                .to_owned()
         })
 }
 
@@ -463,16 +267,18 @@ mod tests {
     use serde::Deserialize;
     use serde_json::json;
 
+    #[derive(Debug, PartialEq, Deserialize, utoipa::ToSchema)]
+    #[serde(rename_all = "snake_case")]
+    enum Planet {
+        Venus,
+        Mars,
+        Jupiter,
+    }
+
+    impl Enumeration for Planet {}
+
     #[test]
     fn a_value_of_no_enumeration_value_is_refused_naming_each() {
-        #[derive(Debug, PartialEq, Deserialize, utoipa::ToSchema)]
-        #[serde(rename_all = "snake_case")]
-        enum Planet {
-            Venus,
-            Mars,
-            Jupiter,
-        }
-        impl Enumeration for Planet {}
         assert_eq!(enumerated::<Planet>(&json!("mars")), Ok(Planet::Mars));
         assert_eq!(
             enumerated::<Planet>(&json!("pluto")),
@@ -485,8 +291,59 @@ mod tests {
     }
 
     #[test]
+    fn a_set_holds_one_or_more_values_each_once() {
+        assert_eq!(
+            enumerated_set(&json!(["mars", "venus"])),
+            Ok(vec![Planet::Mars, Planet::Venus])
+        );
+        let refusal = "must be an array of one or more of venus, mars, and jupiter, each once";
+        for refused in [json!([]), json!(["mars", "mars"]), json!("mars")] {
+            assert_eq!(
+                enumerated_set::<Planet>(&refused),
+                Err(refusal.to_owned()),
+                "{refused}"
+            );
+        }
+    }
+
+    #[test]
+    fn null_removes_a_member_that_may_go() {
+        let read = |value| removable(boolean)(&value);
+        assert_eq!(read(json!(true)), Ok(Change::To(true)));
+        assert_eq!(read(json!(null)), Ok(Change::Removed));
+        assert_eq!(read(json!("true")), Err("must be true or false".to_owned()));
+    }
+
+    #[test]
+    fn a_whole_number_is_read_within_its_range_alone() {
+        assert_eq!(integer_within(&json!(1), 1..=1440), Ok(1));
+        assert_eq!(integer_within(&json!(1440), 1..=1440), Ok(1440));
+        for refused in [json!(0), json!(1441), json!(1.5), json!("2")] {
+            let detail = "must be a whole number from 1 to 1440".to_owned();
+            assert_eq!(integer_within(&refused, 1..=1440), Err(detail), "{refused}");
+        }
+        assert_eq!(non_negative_integer(&json!(0)), Ok(0));
+        for refused in [json!(0), json!(2_147_483_648_i64)] {
+            assert!(positive_integer(&refused).is_err(), "{refused}");
+        }
+    }
+
+    #[test]
     fn a_string_of_256_characters_is_too_long() {
         assert!(short_string(&json!("a".repeat(255))).is_ok());
         assert!(short_string(&json!("a".repeat(256))).is_err());
+    }
+
+    #[test]
+    fn a_time_is_read_at_its_offset_in_the_years_1_to_9998() {
+        let read = |text| rfc3339_time(&json!(text)).map(OffsetDateTime::unix_timestamp);
+        assert_eq!(read("2027-01-11T19:30:00+07:00"), Ok(1_799_670_600));
+        for refused in [
+            "12:30",
+            "9998-12-31T23:30:00-01:00",
+            "0001-01-01T00:30:00+01:00",
+        ] {
+            assert!(read(refused).is_err(), "{refused}");
+        }
     }
 }

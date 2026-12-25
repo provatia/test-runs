@@ -9,6 +9,7 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
+import { rankOutcomes } from "../../steps/written-simulations.ts";
 import {
   admissionRuns,
   cutRun,
@@ -93,7 +94,7 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
     atCompletion: true,
     solutions: "at_close",
     rank: {
-      outcomes: ["SCORE", "TKP", "TIU", "TWK"],
+      outcomes: rankOutcomes("skd-cpns"),
       isRead: true,
       cut: { places: 1, multiple: 3, label: CUT_LABEL, eligible: "PASS" },
     },
@@ -171,7 +172,7 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
     await expectFullSections(ani);
   });
   await runs.run("rank read by candidate", async () => {
-    await expect(ani.getByText("Your rank: 1 of 2")).toBeVisible();
+    await expect(ani.getByText("Rank 1 of 2", { exact: true })).toBeVisible();
   });
   await runs.run("cut read by candidate", async () => {
     await expect(ani.getByText("You are within the cut")).toContainText(
@@ -185,7 +186,9 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
     // Budi, below a threshold, is outside it, whatever his rank.
     await expect(budi.getByText("You are outside the cut")).toBeVisible();
   });
-  await ani.getByRole("button", { name: "See my answers" }).click();
+  await ani
+    .getByRole("button", { name: "See the answers and explanations" })
+    .click();
   await runs.run("correct answer of each question", async () => {
     expect(solvedBeforeClose).toEqual([0, []]);
     await expect(correct).toHaveCount(QUESTIONS);

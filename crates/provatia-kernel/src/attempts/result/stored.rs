@@ -60,12 +60,15 @@ impl Recorded {
         )
     }
 
-    /// Whether the revision says of the outcomes what `other` does: whether
-    /// the test's outcome processing stopped, and of each item, the
-    /// rescoring it was left out of, and the processing that stopped.
+    /// Whether the revision says of the outcomes what `other` does: the
+    /// versions that gave them, whether the test's outcome processing
+    /// stopped, and of each item, the rescoring it was left out of, and the
+    /// processing that stopped.
     pub(super) fn remarks_as(&self, other: &Self) -> bool {
-        let remarks = |item: &StoredItem| (item.left_out, item.stopped_processing);
-        self.content.outcome_processing_stopped == other.content.outcome_processing_stopped
+        let remarks =
+            |item: &StoredItem| (item.scored_version, item.left_out, item.stopped_processing);
+        self.content.scored_test_version == other.content.scored_test_version
+            && self.content.outcome_processing_stopped == other.content.outcome_processing_stopped
             && self
                 .items
                 .iter()
@@ -153,6 +156,7 @@ pub(super) fn recorded_of(
         content: StoredContent {
             version: FORM_VERSION,
             change: None,
+            scored_test_version: attempt.scored_test_version(),
             test_outcomes,
             awaiting_scores,
             unsettled_outcomes,
@@ -170,6 +174,7 @@ pub(super) struct StoredContent {
     /// What the revision changed, absent from the first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) change: Option<StoredChange>,
+    scored_test_version: i32,
     test_outcomes: BTreeMap<Identifier, Value>,
     /// The test's outcomes that await an external score, absent when none
     /// does.
@@ -195,23 +200,40 @@ pub(super) type Outcomes<'a> = (
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(super) enum StoredChange {
-    /// The scores `scorer` gave.
+    /// The scores `scorer` gave, with why, where they explained it.
     ExternalScore {
         scorer: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        explanation: Option<String>,
         scores: Vec<StoredScore>,
     },
-    /// The item versions a rescoring re-evaluated the item sessions against.
-    Rescoring { replacements: Vec<StoredVersion> },
+    /// The item versions a rescoring re-evaluated the item sessions against,
+    /// and the version of the test whose scoring the test, absent where that
+    /// stayed.
+    Rescoring {
+        replacements: Vec<StoredVersion>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        test_version: Option<i32>,
+    },
 }
 
 impl From<StoredChange> for RevisionChange {
     fn from(stored: StoredChange) -> Self {
         match stored {
-            StoredChange::ExternalScore { scorer, scores } => Self::ExternalScore {
+            StoredChange::ExternalScore {
                 scorer,
+                explanation,
+                scores,
+            } => Self::ExternalScore {
+                scorer,
+                explanation,
                 scores: scores.into_iter().map(OutcomeScore::from).collect(),
             },
-            StoredChange::Rescoring { replacements } => Self::Rescoring {
+            StoredChange::Rescoring {
+                replacements,
+                test_version,
+            } => Self::Rescoring {
+                test_version,
                 replacements: replacements
                     .into_iter()
                     .map(|stored| ItemVersion::new(ItemId::from(stored.item), stored.version))
@@ -340,6 +362,7 @@ impl ResultRow {
             reason: self.reason,
             change: content.change.map(RevisionChange::from),
             revised_at: self.revised_at,
+            scored_test_version: content.scored_test_version,
             test_outcomes: content.test_outcomes,
             awaiting_scores: content.awaiting_scores,
             unsettled_outcomes: content.unsettled_outcomes,
@@ -372,6 +395,7 @@ mod tests {
         let content = StoredContent {
             version: FORM_VERSION,
             change: None,
+            scored_test_version: 5,
             test_outcomes: score(),
             awaiting_scores: Vec::new(),
             unsettled_outcomes: Vec::new(),
@@ -404,6 +428,7 @@ mod tests {
         }];
         let stored = json!({
             "version": 1,
+            "scored_test_version": 5,
             "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } },
             "outcome_processing_stopped": true,
             "sections_cut_short": ["S2"]
@@ -437,6 +462,7 @@ mod tests {
     fn corrected_scores_are_stored_with_their_scorer_and_each_with_its_outcome() {
         let change = Change::ExternalScore {
             scorer: "rater-12".to_owned(),
+            explanation: Some("Typed wrong".to_owned()),
             scores: vec![
                 StoredScore {
                     key: Some("I1[2]".to_owned()),
@@ -457,6 +483,7 @@ mod tests {
             json!({
                 "kind": "external_score",
                 "scorer": "rater-12",
+                "explanation": "Typed wrong",
                 "scores": [
                     { "key": "I1[2]", "outcome": "SCORE", "value": { "base": { "float": 4.0 } } },
                     { "outcome": "PU_STD", "value": { "base": { "float": 541.29 } } }
@@ -466,16 +493,18 @@ mod tests {
     }
 
     #[test]
-    fn a_rescoring_is_stored_with_the_item_versions_it_applied() {
+    fn a_rescoring_is_stored_with_the_versions_it_applied() {
         let change = Change::Rescoring {
             items: vec![(ItemId::from(Uuid::from_u128(1)), 2)],
+            test_version: Some(3),
         };
         assert_eq!(change.reason(), RevisionReason::Rescored);
         assert_eq!(
             serde_json::to_value(change.stored()).expect("the change serialises"),
             json!({
                 "kind": "rescoring",
-                "replacements": [{ "item": "00000000-0000-0000-0000-000000000001", "version": 2 }]
+                "replacements": [{ "item": "00000000-0000-0000-0000-000000000001", "version": 2 }],
+                "test_version": 3
             })
         );
     }

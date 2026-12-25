@@ -1,5 +1,5 @@
 {
-  "title": "Selecting the hotspot H3 records H3",
+  "title": "Selecting the hotspot H3, which is named by its hotspot-label, records H3",
   "features": ["Q-10"],
   "sources": [
     {
@@ -31,6 +31,16 @@
           "identifier": "H3"
         }
       }
-    }
+    },
+    "shown": [
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "RESPONSE",
+          "choice": "H3"
+        },
+        "name": "Mars"
+      }
+    ]
   }
 }

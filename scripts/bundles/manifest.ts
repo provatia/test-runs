@@ -4,6 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { posix } from "node:path";
 
 /** A chunk of a bundle, as Vite's manifest describes it. */
 export interface Chunk {
@@ -72,6 +73,9 @@ export function initialChunks(manifest: Manifest): Set<string> {
   return initial;
 }
 
+/** The hash in the name of a file of a bundle. */
+const HASH = /(?<=-)[\w-]{8}(?=\.\w+$)/;
+
 /** The file of `late-parts.ts`, written after Vite has listed the others. */
 const LATE_PARTS_FILE = /late-parts-[\w-]{8}\.js/g;
 
@@ -89,18 +93,10 @@ export function withSettledNames(text: string, manifest: Manifest): string {
   ]);
   let settled = text;
   for (const file of files) {
-    const [, name = "", hash, type = ""] =
-      /^(.*-)([\w-]{8})(\.\w+)$/.exec(file) ?? [];
-    if (hash !== undefined) {
-      const digest = createHash("sha256").update(name + type);
-      settled = settled.replaceAll(
-        `${name}${hash}${type}`.replace(/^.*\//, ""),
-        `${name}${digest.digest("base64url").slice(0, 8)}${type}`.replace(
-          /^.*\//,
-          "",
-        ),
-      );
-    }
+    const name = posix.basename(file);
+    const digest = createHash("sha256").update(name.replace(HASH, ""));
+    const settledHash = digest.digest("base64url").slice(0, 8);
+    settled = settled.replaceAll(name, name.replace(HASH, settledHash));
   }
   return settled;
 }

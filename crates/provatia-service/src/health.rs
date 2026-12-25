@@ -1,6 +1,6 @@
 //! The health endpoints of every service, which take no credential and
 //! which an orchestrator polls: liveness, which answers while the process
-//! runs, and readiness, which answers 200 while what the instance depends on
+//! runs, and readiness, which answers 200 while a database of the instance
 //! answers it, and 503 otherwise and from a signal that stops the process on,
 //! so that no more requests are sent to it.
 
@@ -42,8 +42,10 @@ pub async fn reachable<T, E: Error>(
     false
 }
 
-/// Whether every database of `service` answers a query, and what else it
-/// depends on answers it, all asked at once.
+/// Whether a database of `service` answers a query, told as soon as one has,
+/// and what else it depends on answers it. The instances share their
+/// databases, so the loss of one that others outlast would else take every
+/// instance out of service at once.
 async fn ready(service: &impl Service) -> bool {
     let mut asked: JoinSet<bool> = service
         .pools()
@@ -56,9 +58,13 @@ async fn ready(service: &impl Service) -> bool {
             .await
         })
         .collect();
-    let instance = service.clone();
-    asked.spawn(async move { instance.ready().await });
-    asked.join_all().await.into_iter().all(|ready| ready)
+    let mut answers = false;
+    while !answers && let Some(answered) = asked.join_next().await {
+        answers = answered.unwrap_or(false);
+    }
+    // The others are asked on, so that each that does not answer is logged.
+    asked.detach_all();
+    answers && service.ready().await
 }
 
 /// The health endpoints of `service`, unready while `stopping` is `true`.

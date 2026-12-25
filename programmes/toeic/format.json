@@ -56,7 +56,6 @@
         "quote": "The computer-delivered version of the test is identical to the paper-and-pencil version in terms of scoring, timing, content, and test format."
       }
     ],
-    "demands": [],
     "note": "Listening and Reading is one test, and Speaking and Writing another, each taken alone; the reference simulation holds the four parts, each taken by a candidate who chose it. ETS describes the computer screens of Listening and Reading only through ETS Global's handbook. ETS Global also offers a multistage adaptive version of Listening and Reading, of 45 questions in 25 minutes and 45 in 37, whose first unit determines the questions of the second (EG4, p. 15); it has no sheet of its own."
   },
   "total": {
@@ -105,8 +104,7 @@
           "at": "p. 26",
           "quote": "Your Listening score, Reading score, and Total test score (10–990)"
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The scores of Speaking and of Writing",
@@ -126,8 +124,7 @@
           "at": "p. 34",
           "quote": "A Speaking test score and a Writing test score will be reported separately and should not be compared to each other. There is no combined score."
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The share of right answers in each ability of Listening and Reading",
@@ -138,8 +135,7 @@
           "at": "p. 29",
           "quote": "You will receive a percent correct for each of the following abilities measured"
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The levels of pronunciation and of intonation and stress",
@@ -150,8 +146,7 @@
           "at": "p. 32",
           "quote": "Pronunciation level*"
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The descriptions of the ability at each score",
@@ -166,14 +161,12 @@
           "document": "HSW",
           "at": "p. 35"
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "scores": [
     {
       "identifier": "LISTENING",
-      "title": "Listening",
       "sections": [
         "PHOTOGRAPHS",
         "QUESTION_RESPONSE",
@@ -208,7 +201,6 @@
     },
     {
       "identifier": "READING",
-      "title": "Reading",
       "sections": [
         "INCOMPLETE_SENTENCES",
         "TEXT_COMPLETION",
@@ -228,7 +220,6 @@
     },
     {
       "identifier": "SPEAKING",
-      "title": "Speaking",
       "sections": [
         "READ_ALOUD",
         "PICTURE",
@@ -265,7 +256,6 @@
     },
     {
       "identifier": "WRITING",
-      "title": "Writing",
       "sections": ["SENTENCES", "EMAIL", "ESSAY"],
       "maximum": 28,
       "cites": [
@@ -328,8 +318,7 @@
                 "at": "p. 1",
                 "quote": "Photographs: 6 questions"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -377,8 +366,7 @@
                 "at": "p. 1",
                 "quote": "Question-Response: 25 questions"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -413,8 +401,7 @@
                 "at": "p. 1",
                 "quote": "13 conversations with 3 questions each"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -444,8 +431,7 @@
                   "at": "p. 1",
                   "quote": "13 conversations with 3 questions each"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
@@ -461,8 +447,7 @@
                 "at": "p. 1",
                 "quote": "10 talks with 3 questions each"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -492,8 +477,7 @@
                   "at": "p. 1",
                   "quote": "10 talks with 3 questions each"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
@@ -527,8 +511,7 @@
                 "at": "p. 1",
                 "quote": "Incomplete Sentences: 30 questions"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -563,8 +546,7 @@
                 "at": "p. 1",
                 "quote": "Text Completion: 16 questions"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -597,7 +579,6 @@
                   "quote": "Questions 131–134 refer to the following e-mail."
                 }
               ],
-              "demands": [],
               "note": "The length of a text is the reference simulation's own."
             }
           ],
@@ -614,8 +595,7 @@
                 "at": "p. 1",
                 "quote": "10 reading texts with 2–4 questions each"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -648,7 +628,6 @@
                   "quote": "10 reading texts with 2–4 questions each"
                 }
               ],
-              "demands": [],
               "note": "The numbers of questions of each text and the length of a text are the reference simulation's own."
             }
           ],
@@ -665,8 +644,7 @@
                 "at": "p. 1",
                 "quote": "5 sets of double or triple passages with 5 questions per set"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": { "$ref": "#/parts/1/sections/2/questionKinds" },
           "sharing": [
@@ -682,8 +660,7 @@
                   "at": "p. 1",
                   "quote": "5 sets of double or triple passages with 5 questions per set"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [5, 5, 5],
@@ -698,7 +675,6 @@
                   "quote": "5 sets of double or triple passages with 5 questions per set"
                 }
               ],
-              "demands": [],
               "note": "The numbers of sets of two and of three texts, and the length of a text, are the reference simulation's own."
             }
           ],
@@ -751,8 +727,7 @@
                 "document": "HSW",
                 "at": "pp. 16 to 23"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -809,8 +784,7 @@
                 "document": "HSW",
                 "at": "pp. 16 to 23"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -854,8 +828,7 @@
                 "at": "p. 20",
                 "quote": "three short questions about a single topic"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -922,8 +895,7 @@
                 "at": "p. 21",
                 "quote": "three short questions based on a schedule of events"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1001,8 +973,7 @@
                   "at": "p. 21",
                   "quote": "three short questions based on a schedule of events"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": { "$ref": "#/parts/2/sections/1/scoring" }
@@ -1017,8 +988,7 @@
                 "document": "HSW",
                 "at": "pp. 16 to 23"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1092,8 +1062,7 @@
                 "document": "HSW",
                 "at": "p. 4"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1167,8 +1136,7 @@
                 "document": "HSW",
                 "at": "p. 4"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionTimeLimit": {
             "seconds": 600,
@@ -1231,8 +1199,7 @@
                 "document": "HSW",
                 "at": "p. 4"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionTimeLimit": {
             "seconds": 1800,

@@ -2,7 +2,7 @@
  * The files the upload and drawing interactions report for their rendering
  * fixtures, given to the attempt controller as the player gives it each
  * response, kept by the kernel byte for byte, and drawn again from the
- * kernel's file.
+ * kernel's file, which the attempt controller gives the item renderer.
  */
 import { AttemptController, memoryStore } from "@provatia/attempt-controller";
 import {
@@ -21,7 +21,7 @@ import type { ItemAction } from "@provatia/player-testing/fixture-actions";
 import "@provatia/tokens/tokens.css";
 import { expect, inject, test } from "vitest";
 
-import { ResponseChangedEvent } from "../../src/index.ts";
+import { ResponseChangedEvent, RetrieveFileEvent } from "../../src/index.ts";
 import { bodyRoot, placeInPage } from "../placed-item.ts";
 import { presentation, RENDERING_FIXTURES } from "../rendering/fixtures.ts";
 
@@ -186,9 +186,9 @@ test("a drawing the kernel holds as a file is drawn again from that file when it
   });
   const item = document.createElement("provatia-item");
   try {
-    await expect
-      .poll(() => second.snapshot.responses[RESPONSE])
-      .toMatchObject({ base: { file: { data: reportedFile(drawing).data } } });
+    item.addEventListener(RetrieveFileEvent.type, (event) => {
+      event.bytes = second.file(event.file);
+    });
     item.base = inject("kernel");
     item.markup = second.snapshot.item?.markup;
     item.responses = second.snapshot.responses;

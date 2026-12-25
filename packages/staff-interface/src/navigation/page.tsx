@@ -16,6 +16,8 @@ import { Link } from "./routing.tsx";
 export interface Parent {
   readonly to: string;
   readonly title: string;
+  /** What is done as it is returned to, where its address is this one's. */
+  readonly onFollow?: () => void;
 }
 
 /** A screen. */
@@ -43,7 +45,8 @@ export function Page({
   usePageTitle(parent === undefined ? title : `${title} – ${parent.title}`);
   const shown = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (hasMoved()) {
+    // The link that was followed from the screen may have the focus again.
+    if (hasMoved() && !document.activeElement?.matches("main *")) {
       // An address may lead to a part of the screen, as `leaveFrom` has it.
       const part = document.getElementById(window.location.hash.slice(1));
       moveFocus(() => (part ?? shown.current)?.focus());
@@ -54,7 +57,9 @@ export function Page({
       <div className="staff-head">
         {parent === undefined ? null : (
           <p className="staff-parent">
-            <Link to={parent.to}>{parent.title}</Link>
+            <Link to={parent.to} isBack onFollow={parent.onFollow}>
+              {parent.title}
+            </Link>
           </p>
         )}
         <div>

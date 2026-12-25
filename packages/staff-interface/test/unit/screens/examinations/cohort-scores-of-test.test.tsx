@@ -24,7 +24,9 @@ function titled(id: string, title: string): Test {
     version: 1,
     outcomes: [],
     parts: [],
-    declares_context_variables: false,
+    timed_units: [],
+    candidate_needs: { parts: [], scores: [] },
+    device_check: "none",
   };
 }
 

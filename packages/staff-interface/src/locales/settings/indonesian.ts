@@ -100,30 +100,40 @@ export const INDONESIAN: typeof ENGLISH = {
     roomRule: "Masukkan ruang 1 sampai 100 karakter, atau kosongkan.",
   },
   staffImport: {
-    fileDescription: "Berkas CSV, paling banyak 10.000 baris.",
+    title: "Masukkan daftar staf",
+    fileName: "staf",
+    notes: (roles) => [
+      `Tugasnya ${roles}. Beri ; di antara dua tugas.`,
+      "Orang yang mengawasi beberapa ruang punya satu baris untuk setiap ruang.",
+      "Ruang yang kosong berarti semua ruang, dan ujian yang kosong berarti tidak ditugaskan ke ujian mana pun.",
+    ],
+    rules: {
+      name: "1 sampai 200 karakter, atau nama yang sudah dipakai bila orangnya sudah ada di sini",
+      email_address:
+        "Alamat orang yang boleh masuk, dan tidak dipakai organisasi lain di sini",
+      roles: (roles) =>
+        `${roles}, dengan ; di antara dua tugas, atau tugas yang sudah dipegang bila orangnya sudah ada di sini`,
+      examination:
+        "Judul ujian yang belum ditutup, atau kosong. Bila ada beberapa ujian yang berjudul sama, bagian terakhir alamat halamannya",
+      room: "Ruang dari ujian di baris ini, atau kosong",
+    },
+    toImport: (count) => `${shown(count)} baris akan dimasukkan`,
+    import: (count) => `Masukkan ${shown(count)} baris`,
+    notYet: (file) => `Belum ada yang dimasukkan dari ${file}.`,
     newLinks: "Beri tautan baru",
     newLinksDescription:
       "Untuk tautan yang hilang atau sudah lewat waktu. Setiap orang di berkas yang belum menyiapkan akunnya mendapat tautan baru, dan tautan lamanya tidak berlaku lagi.",
-    confirmTitle: "Impor berkas staf ini?",
+    confirmTitle: "Masukkan daftar staf ini?",
     links: (count, until) =>
       `Tautan untuk ${shown(count)} orang disimpan ke berkas. Setiap tautan berlaku satu kali, sampai ${until}.`,
     handOut:
       "Kirimkan kepada setiap orang tautannya sendiri saja, karena siapa pun yang memegangnya bisa masuk sebagai orang itu. Berkas ini tidak bisa diambil lagi setelah Anda meninggalkan halaman ini.",
     noLinks:
-      "Berkas sudah diimpor. Tidak ada tautan baru, karena semua orang di dalamnya sudah ada di sini.",
+      "Daftar sudah dimasukkan. Tidak ada tautan baru, karena semua orang di dalamnya sudah ada di sini.",
     linksFile: "tautan-undangan",
+    linkColumns: ["Tautan undangan", "Berlaku sampai"],
     saveAgain: "Simpan tautannya lagi",
     toList: "Lihat staf",
-    notes: [
-      "Alamat email yang belum ada menambah orang. Orang yang sudah ada tetap dengan nama dan tugasnya, dan isi barisnya harus sama.",
-      "Orang yang mengawasi beberapa ruang punya satu baris untuk setiap ruang.",
-      "Tugas dipisahkan titik koma, dengan kata seperti di tabel di bawah.",
-      "Ujian ditulis dengan judulnya. Bila ada beberapa ujian yang berjudul sama, pakai bagian terakhir alamat halamannya.",
-      "Ruang yang kosong berarti semua ruang, dan ujian yang kosong berarti tidak ditugaskan ke ujian mana pun.",
-    ],
-    roles: "Tugas di dalam berkas",
-    roleInFile: "Di dalam berkas",
-    role: "Artinya",
   },
   platformCredentials: {
     title: "Kredensial platform",
@@ -247,6 +257,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "candidate.update": "Mengubah data peserta",
       "candidate.store_photo": "Menyimpan foto peserta",
       "candidate.remove_photo": "Menghapus foto peserta",
+      "candidate.export": "Mengunduh salinan data peserta",
       "candidate.erase": "Menghapus data peserta",
       "candidate.expire":
         "Menghapus data peserta, sesuai pengaturan ujian yang sudah ditutup",
@@ -285,9 +296,9 @@ export const INDONESIAN: typeof ENGLISH = {
       "response.return": "Mengembalikan jawaban",
       "mark.record": "Mencatat nilai",
       "score.correct": "Mengoreksi skor",
-      "outcome.supply": "Mengisi skor yang tidak diberikan mesin CAT",
+      "outcome.supply": "Mengisi skor dari luar tes",
       "outcome.supply_unconfirmed":
-        "Meminta pengisian skor yang tidak diberikan mesin CAT, hasilnya tidak diketahui",
+        "Meminta pengisian skor dari luar tes, hasilnya tidak diketahui",
       "results.release": "Merilis hasil",
       "examination.export_results": "Mengunduh hasil",
       "examination.rescore": "Menghitung ulang ujian",

@@ -173,6 +173,38 @@ test("with a room chosen, a pause of the whole room suspends the attempts of tha
   ]);
 });
 
+/** platform/staff-interface/examinations#Session cancelled on its page */
+test("everyone of a room that is not used is given another on its page, and enters with the code they have", async ({
+  page,
+  baseURL,
+}) => {
+  const words = EXAMINATIONS.rooms;
+  const { id, entries, codes } = await examinationOf(4);
+  await inTwoRooms(id, entries);
+  await page.goto(`/examinations/${id}/rooms`);
+  await page.getByRole("link", { name: "Lab 2" }).click();
+
+  const move = page.getByRole("button", { name: words.move(2) });
+  await move.click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: words.move(2) })
+    .press("Enter");
+
+  await expect(page.getByText(words.moved(2, 0, "Lab 2"))).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lab 3");
+  for (const code of codes) {
+    await enter(baseURL ?? "", code.access_code);
+  }
+  const { data } = await asStaff<{ readonly data: readonly ObservedEntry[] }>(
+    "GET",
+    `/v1/examinations/${id}/observation`,
+  );
+  expect(data.map(({ room, state }) => `${room ?? ""} ${state}`)).toEqual(
+    Array(4).fill("Lab 3 waiting"),
+  );
+});
+
 /** platform/entries#Room on the slip */
 test("a room given on the candidates screen stands on the candidate's slip", async ({
   page,
@@ -181,14 +213,15 @@ test("a room given on the candidates screen stands on the candidate's slip", asy
   const [first] = entries;
   const name = first?.name ?? "";
   await page.goto(`/examinations/${id}/candidates`);
-  await page.getByRole("button", { name: WORDS.roomOf(name) }).click();
+  await page.getByRole("link", { name }).click();
   await page
     .getByRole("textbox", { name: WORDS.room, exact: true })
     .fill("Lab 2");
   await page.getByRole("button", { name: ENGLISH.save, exact: true }).click();
-  await expect(page.getByText(WORDS.roomSaved(name))).toBeVisible();
+  await expect(page.getByText(WORDS.contextSaved(name))).toBeVisible();
+  await page.getByRole("link", { name: WORDS.entries }).click();
   await expect(
-    page.getByRole("listitem").filter({ hasText: WORDS.inRoom("Lab 2") }),
+    page.getByRole("listitem").filter({ hasText: "Lab 2" }),
   ).toHaveCount(1);
 
   const slips = await printSlips(page, id);
@@ -213,10 +246,9 @@ test("a room is saved though the entry is read slowly, the change sent on what w
     }
     await route.continue();
   });
-  await page.goto(`/examinations/${id}/candidates`);
   const room = page.getByRole("textbox", { name: WORDS.room, exact: true });
   const read = page.waitForRequest(`**${entry}`);
-  await page.getByRole("button", { name: WORDS.roomOf(name) }).click();
+  await page.goto(`/examinations/${id}/candidates/${first?.id ?? ""}`);
   await read;
   // Nothing is changed that the screen has not read.
   await expect(room).toHaveCount(0);
@@ -228,7 +260,7 @@ test("a room is saved though the entry is read slowly, the change sent on what w
   await page.getByRole("button", { name: ENGLISH.save, exact: true }).click();
   expect(await (await change).headerValue("if-match")).not.toBeNull();
 
-  await expect(page.getByText(WORDS.roomSaved(name))).toBeVisible();
+  await expect(page.getByText(WORDS.contextSaved(name))).toBeVisible();
   expect(await asStaff<Entry>("GET", entry)).toMatchObject({ room: "Lab 2" });
 });
 
@@ -240,8 +272,7 @@ test("a room saved after a colleague gave another is refused in plain words, and
   const [first] = entries;
   const name = first?.name ?? "";
   const entry = `/v1/examinations/${id}/entries/${first?.id ?? ""}`;
-  await page.goto(`/examinations/${id}/candidates`);
-  await page.getByRole("button", { name: WORDS.roomOf(name) }).click();
+  await page.goto(`/examinations/${id}/candidates/${first?.id ?? ""}`);
   const room = page.getByRole("textbox", { name: WORDS.room, exact: true });
   await room.fill("Lab 2");
   await asStaff("PATCH", entry, { room: "Lab 3" });
@@ -251,11 +282,9 @@ test("a room saved after a colleague gave another is refused in plain words, and
   await expect(
     page.getByText(ENGLISH.problems.precondition_failed),
   ).toBeVisible();
-  // The colleague's room is read, which can be taken away.
-  await expect(page.getByRole("button", { name: WORDS.noRoom })).toBeVisible();
   await expect(room).toHaveValue("Lab 2");
   await save.click();
-  await expect(page.getByText(WORDS.roomSaved(name))).toBeVisible();
+  await expect(page.getByText(WORDS.contextSaved(name))).toBeVisible();
   expect(await asStaff<Entry>("GET", entry)).toMatchObject({ room: "Lab 2" });
 });
 

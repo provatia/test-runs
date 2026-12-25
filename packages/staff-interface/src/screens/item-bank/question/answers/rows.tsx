@@ -5,10 +5,6 @@
 import type { ReactNode } from "react";
 
 import {
-  FieldNotes,
-  useFieldIds,
-} from "../../../../components/field-parts.tsx";
-import {
   Checkbox,
   OrderedList,
   RadioGroup,
@@ -18,7 +14,7 @@ import { Details } from "../../../../forms/form.tsx";
 import { useStrings } from "../../../../locales/localization.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import { directionOf } from "../text/direction.ts";
-import { placesOf, wordsOf } from "../words.ts";
+import { nameOf, placesOf } from "../words.ts";
 import {
   type DraftChoose,
   type DraftColumn,
@@ -34,6 +30,7 @@ import {
 } from "./asked.ts";
 import { choosesNoMoreThanRight, isStated } from "./choose.ts";
 import type { RowsProps } from "./props.ts";
+import { Range } from "./range.tsx";
 
 /** The points of `draft`, or of each of its gaps. */
 export function PointsField({
@@ -192,8 +189,6 @@ export function Choose({
   const isOfRight = choosesNoMoreThanRight(draft);
   const words = questionStrings.useStrings();
   const chosen = useChosen(choose);
-  const ids = useFieldIds();
-  const { errorMessage } = faults.at(place("choose"));
   const change = (changed: Partial<DraftChoose>) => {
     onChange({ choose: { ...choose, ...changed } });
   };
@@ -203,43 +198,43 @@ export function Choose({
       value={isOfRight ? words.chosenOfRight : chosen}
       refusal={undefined}
     >
-      <div id={place("choose")} className="provatia-field">
-        <div className="staff-question-numbers">
-          <TextField
-            label={words.chooseLeast}
-            inputMode="numeric"
-            autoComplete="off"
-            value={choose.least}
-            onChange={(least) => change({ least })}
-          />
-          {isOfRight ? null : (
-            <TextField
-              label={words.chooseGreatest}
-              inputMode="numeric"
-              autoComplete="off"
-              value={choose.greatest}
-              onChange={(greatest) => change({ greatest })}
-            />
-          )}
-        </div>
-        <FieldNotes
-          ids={ids}
-          description={
-            isOfRight ? words.forEachRightDescription : words.chooseDescription
-          }
-          errorMessage={errorMessage}
-        />
-      </div>
+      <Range
+        id={place("choose")}
+        label={words.choose}
+        ends={[
+          {
+            label: words.chooseLeast,
+            value: choose.least,
+            onChange: (least) => change({ least }),
+          },
+          ...(isOfRight
+            ? []
+            : [
+                {
+                  label: words.chooseGreatest,
+                  value: choose.greatest,
+                  onChange: (greatest: string) => change({ greatest }),
+                },
+              ]),
+        ]}
+        description={
+          isOfRight ? words.forEachRightDescription : words.chooseDescription
+        }
+        {...faults.at(place("choose"))}
+      />
       {isOfRight || isStated(choose) ? (
-        <TextField
-          label={words.chooseText}
-          description={words.chooseTextDescription}
-          autoComplete="off"
-          lang={language}
-          dir={directionOf(language)}
-          value={choose.text}
-          onChange={(text) => change({ text })}
-        />
+        <div id={place("choose-text")}>
+          <TextField
+            label={words.chooseText}
+            description={words.chooseTextDescription}
+            autoComplete="off"
+            lang={language}
+            dir={directionOf(language)}
+            value={choose.text}
+            onChange={(text) => change({ text })}
+            {...faults.at(place("choose-text"))}
+          />
+        </div>
       ) : null}
     </Details>
   );
@@ -262,7 +257,7 @@ export function Shown({
 }): ReactNode {
   const { order } = useStrings();
   const words = questionStrings.useStrings();
-  const name = ({ text }: DraftOption) => wordsOf(text) || words.picture;
+  const name = ({ text }: DraftOption) => nameOf(text) || words.picture;
   const found = inOrder(lines, shown);
   /** Where in `shown`, which has the empty ones too, one that is found is. */
   const placeOf = (index: number) => shown.indexOf(found[index]?.id ?? "");

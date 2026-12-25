@@ -1,9 +1,11 @@
-//! The key set and configuration the tool publishes.
+//! The key set and configuration the tool publishes, and what none of its
+//! endpoints takes.
 
+use axum::http::StatusCode;
 use provatia_lti::KeySetCache;
 use provatia_lti_tool::signing_keys::{self, ParsedKeys};
 use provatia_lti_tool_testing::Installation;
-use provatia_service_testing::{http_client, seconds_since_epoch};
+use provatia_service_testing::{LogCapture, http_client, seconds_since_epoch};
 use serde_json::{Value, json};
 
 use crate::support::KERNEL;
@@ -77,4 +79,39 @@ async fn the_configuration_names_the_urls_a_learning_platform_registers() {
             "jwks_uri": format!("{base}jwks"),
         })
     );
+}
+
+/// lti/messages#Null character from a stranger
+#[tokio::test]
+async fn a_null_character_is_refused_before_it_reaches_the_database() {
+    let logs = LogCapture::start();
+    let tool = Installation::start(KERNEL).await;
+    let urls = &tool.configuration.public_urls;
+    let login = "iss=%00&login_hint=1&target_link_uri=https%3A%2F%2Flti.example%2Flaunch";
+    let mut login_by_get = urls.login.clone();
+    login_by_get.set_query(Some(login));
+    let base = urls.login.join("/").expect("the tool's base URL");
+    let at = |path: &str| base.join(path).expect("a URL");
+    let post = |url, form| {
+        http_client()
+            .post(url)
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(form)
+    };
+    for request in [
+        http_client().get(login_by_get),
+        post(urls.login.clone(), login),
+        post(urls.launch.clone(), "state=a%00"),
+        post(urls.launch.clone(), "state=a\0"),
+        post(at("launch/a%00"), "again="),
+        http_client().get(at("deep-linking/a%00")),
+        post(at("deep-linking/a%00"), "cancel="),
+    ] {
+        let response = request.send().await.expect("a response");
+        let url = response.url().clone();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{url}");
+    }
+    // How PostgreSQL names the character.
+    let failures = logs.records(|record| record.to_string().contains("0x00"));
+    assert_eq!(failures, Vec::<Value>::new());
 }

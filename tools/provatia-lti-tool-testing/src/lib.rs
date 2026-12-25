@@ -1,8 +1,10 @@
 //! Helpers for the tests of the LTI tool, which both of its test binaries
 //! use: the tool's database, created for the test and migrated; the tool,
 //! served on a local port; the test learning platform, registered with the
-//! tool; and an instructor's deep linking through the two.
+//! tool; an instructor's deep linking through the two; and a delivery as the
+//! kernel serves it.
 
+use std::env;
 use std::io::Read;
 use std::net::SocketAddr;
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
@@ -24,6 +26,7 @@ use provatia_test_learning_platform::{
     Browser, DeepLinkingRequest, Page, Role, Submission, TestLearningPlatform, Tool,
 };
 use reqwest::{StatusCode, Url};
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio::net::TcpListener;
 
@@ -42,6 +45,25 @@ pub const DEPLOYMENT_ID: &str = "deployment-1";
 #[must_use]
 pub fn secret_keys() -> SealingKeys {
     SealingKey::new([7; KEY_BYTES]).into()
+}
+
+/// The delivery `id` of the test "Planets" as the kernel serves it.
+#[must_use]
+pub fn served_delivery(id: &str) -> Value {
+    json!({
+        "id": id,
+        "title": "Planets",
+        "test": "tst_01m92px12yf8qvgv88322cfnjs",
+        "test_version": 1,
+        "state": "open",
+        "review_policy": "none",
+        "end_waits_for_answers": false,
+        "answers_final_when_chosen": false,
+        "time_warning_minutes": 5,
+        "replacements": [],
+        "accepted_rescorings": [],
+        "created_at": "2026-12-05T10:00:00Z",
+    })
 }
 
 /// The tool's database, created for one test with the tool's migrations
@@ -92,12 +114,6 @@ impl ToolDatabase {
         self.database.url()
     }
 
-    /// The database's name.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        self.database.name()
-    }
-
     /// The database, whose statements a test logs.
     #[must_use]
     pub fn test_database(&self) -> &TestDatabase {
@@ -139,6 +155,31 @@ impl Installation {
     ///
     /// As [`Self::start`].
     pub async fn on(database: ToolDatabase, kernel_url: &str) -> Self {
+        Self::serve(database, kernel_url, false).await
+    }
+
+    /// As [`Self::start`], with a clock that only [`Self::advance`] moves.
+    ///
+    /// # Panics
+    ///
+    /// As [`Self::start`].
+    pub async fn start_with_test_clock(kernel_url: &str) -> Self {
+        Self::serve(ToolDatabase::create().await, kernel_url, true).await
+    }
+
+    /// Moves the clock of a tool started by [`Self::start_with_test_clock`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if the tool has another clock.
+    pub async fn advance(&self, duration: Duration) {
+        let Server::InProcess(server) = &self.server else {
+            panic!("the tool is served by its executable");
+        };
+        server.advance(duration).await;
+    }
+
+    async fn serve(database: ToolDatabase, kernel_url: &str, test_clock: bool) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
         let address = listener.local_addr().expect("an address");
         let configuration = configuration(&database, address, kernel_url);
@@ -157,12 +198,15 @@ impl Installation {
                 provatia_service::app(&state)
             }
         };
-        let server = LocalServer::serve(listener, app)
-            .await
-            .expect("the tool's address");
+        let server = if test_clock {
+            LocalServer::serve_with_test_clock(listener, app).await
+        } else {
+            LocalServer::serve(listener, app).await
+        }
+        .expect("the tool's address");
         let platform = platform_registering(&configuration).await;
         Self {
-            server: Server::InProcess { _server: server },
+            server: Server::InProcess(server),
             database,
             configuration,
             platform,
@@ -303,8 +347,14 @@ impl Installation {
     /// `provatia_service_testing::output`.
     #[must_use]
     pub fn run(&self, executable: &str, arguments: &[&str]) -> Output {
-        let mut command = command(&self.database, &self.configuration, executable, arguments);
-        provatia_service_testing::output(&mut command).expect("the tool's executable runs")
+        provatia_service_testing::output(&mut self.command(executable, arguments))
+            .expect("the tool's executable runs")
+    }
+
+    /// The command that [`Self::run`] runs.
+    #[must_use]
+    pub fn command(&self, executable: &str, arguments: &[&str]) -> Command {
+        command(&self.database, &self.configuration, executable, arguments)
     }
 
     /// Waits until the tool answers its configuration document. Nothing
@@ -438,7 +488,7 @@ impl DeepLinking {
 #[derive(Debug)]
 enum Server {
     /// In the test's process, until the server is dropped.
-    InProcess { _server: LocalServer },
+    InProcess(LocalServer),
     /// By its executable.
     Executable(ServedExecutable),
 }
@@ -584,6 +634,21 @@ async fn platform_registering(configuration: &Configuration) -> TestLearningPlat
     .expect("a learning platform")
 }
 
+/// The directory the tool serves as the player's bundle: in a suite against
+/// the kernel that `PROVATIA_URL` names, the bundle that `pnpm build` writes;
+/// in any other, which needs no player built, its hash sources alone.
+#[must_use]
+pub fn player_directory() -> &'static str {
+    if env::var_os("PROVATIA_URL").is_some() {
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packages/player/dist/bundle"
+        )
+    } else {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/player")
+    }
+}
+
 /// A configuration of the tool on `database`, published at `address`, a
 /// client of the kernel at `kernel_url`.
 ///
@@ -596,10 +661,7 @@ fn configuration(database: &ToolDatabase, address: SocketAddr, kernel_url: &str)
         (configuration::DATABASE_URL, database.url()),
         (configuration::PUBLIC_URL, public_url.as_str()),
         (configuration::KERNEL_URL, kernel_url),
-        (
-            configuration::PLAYER_DIRECTORY,
-            concat!(env!("CARGO_MANIFEST_DIR"), "/player"),
-        ),
+        (configuration::PLAYER_DIRECTORY, player_directory()),
         (configuration::SECRET_KEY, SECRET_KEY),
     ]
     .into_iter()

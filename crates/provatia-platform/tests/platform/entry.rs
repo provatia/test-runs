@@ -8,6 +8,8 @@ use provatia_platform::access::Role;
 use reqwest::header::AUTHORIZATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, SendChecked};
@@ -40,6 +42,7 @@ async fn entry_token(instance: &Instance, code: &str) -> String {
 
 /// platform/admission#Code accepted
 /// platform/admission#Organisation of the examination
+/// platform/admission#Kernel that does not describe the test
 /// platform/results-release#Told before the release
 #[tokio::test]
 async fn an_access_code_accepted_makes_the_entry_wait_and_gives_an_entry_token() {
@@ -50,6 +53,11 @@ async fn an_access_code_accepted_makes_the_entry_wait_and_gives_an_entry_token()
 
     assert_eq!(entered.status(), StatusCode::CREATED);
     let entered: Value = entered.json();
+    let closes_at: OffsetDateTime = sqlx::query_scalar("SELECT closes_at FROM examinations")
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("the examination");
+    let closes_at = closes_at.format(&Rfc3339).expect("an RFC 3339 time");
     assert_eq!(
         entered["candidate_entry"],
         json!({
@@ -71,6 +79,11 @@ async fn an_access_code_accepted_makes_the_entry_wait_and_gives_an_entry_token()
             "organization_name": "Northfield",
             "examination_title": "Planets, January",
             "interface_languages": [],
+            "closes_at": closes_at,
+            "examination_closes_at": closes_at,
+            "part_schedule": [],
+            "attempts": 0,
+            "attempt_limit": 1,
         })
     );
     let token = entered["entry_token"].as_str().expect("an entry token");
@@ -292,7 +305,71 @@ async fn a_code_entered_before_the_opening_is_refused_with_the_opening_time() {
     assert_eq!(held(&instance).await, (vec!["absent".to_owned()], 0, 0));
 }
 
+/// The time `minutes` from now, to the second, as the API writes it.
+fn minutes_from_now(minutes: i64) -> String {
+    (OffsetDateTime::now_utc() + time::Duration::minutes(minutes))
+        .replace_nanosecond(0)
+        .expect("0 nanoseconds is a valid time")
+        .format(&Rfc3339)
+        .expect("an RFC 3339 time")
+}
+
+/// platform/admission#Room that opens later
+/// platform/admission#Hours moved
+#[tokio::test]
+async fn a_code_before_the_hours_of_its_room_is_refused_with_them_and_the_room() {
+    let (instance, organization, examination, entries) = published_entries(KERNEL, 2).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{examination}");
+    for ((entry, _), room) in entries.iter().zip(["Lab 2", "Lab 3"]) {
+        let given = instance
+            .patch(
+                &format!("{path}/entries/{entry}"),
+                &administrator,
+                &json!({ "room": room }),
+            )
+            .await;
+        assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    }
+    let read: Value = instance.get(&path, &administrator).await.json();
+    // One is admitted while the room has the examination's hours.
+    let token = entry_token(&instance, &entries[0].1).await;
+    let admission = format!("{path}/entries/{}/admission", entries[0].0);
+    let admitted = instance.post(&admission, &administrator, None).await;
+    assert_eq!(admitted.status(), StatusCode::OK, "{}", admitted.text());
+
+    for from in [30, 40] {
+        let hours = json!([{
+            "room": "Lab 2",
+            "opens_at": minutes_from_now(from),
+            "closes_at": read["closes_at"],
+        }]);
+        let changed = instance
+            .patch(&path, &administrator, &json!({ "room_hours": hours }))
+            .await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+        assert_eq!(changed.json::<Value>()["room_hours"], hours);
+
+        let (code, problem) = refused(&instance, &entries[0].1).await;
+
+        assert_eq!(code, "examination_not_open");
+        assert_eq!(problem["opens_at"], hours[0]["opens_at"]);
+        assert_eq!(problem["room"], "Lab 2");
+        let start = instance
+            .request(Method::POST, "/v1/entry/attempts")
+            .bearer_auth(&token)
+            .send_checked()
+            .await;
+        assert_eq!(start.json::<Value>(), problem);
+    }
+    let of_lab_3 = enter(&instance, &entries[1].1).await;
+    assert_eq!(of_lab_3.status(), StatusCode::CREATED);
+}
+
 /// platform/admission#Attempt limit reached
+/// platform/admission#Second room after an attempt
 #[tokio::test]
 async fn a_code_of_an_entry_that_has_made_its_attempts_is_refused_until_the_end_of_admission() {
     let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
@@ -308,8 +385,11 @@ async fn a_code_of_an_entry_that_has_made_its_attempts_is_refused_until_the_end_
     .await;
 
     let (refusal, _) = refused(&instance, &code).await;
+    run(&instance, "UPDATE entries SET room = 'Lab 3'").await;
+    let (in_a_second_room, _) = refused(&instance, &code).await;
 
     assert_eq!(refusal, "attempt_limit_reached");
+    assert_eq!(in_a_second_room, "attempt_limit_reached");
     assert_eq!(held(&instance).await, (vec!["completed".to_owned()], 0, 0));
     // Publishing with another attempt limit asks a kernel, which this suite runs without.
     run(&instance, "UPDATE examinations SET attempt_limit = 2").await;
@@ -327,6 +407,32 @@ async fn a_code_of_an_entry_that_has_made_its_attempts_is_refused_until_the_end_
         StatusCode::CREATED,
         "after the end of admission the candidate reads the entry"
     );
+}
+
+/// platform/admission#Code entered again under automatic admission
+#[tokio::test]
+async fn a_code_of_an_entry_whose_last_attempt_staff_terminated_admits_to_no_other() {
+    let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
+    // An attempt is made and terminated in a kernel, which this suite runs without.
+    for statement in [
+        "UPDATE entries SET state = 'completed'",
+        "INSERT INTO entry_attempts
+             (organization_id, attempt_id, entry_id, started_at, completed_at)
+         SELECT organization_id, 'att_01m92pkxv0e2gsdxbq5m1vj0hw', entry_id, now(), now() FROM entries",
+        "INSERT INTO interventions
+             (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id,
+              kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), entry_id, 'att_01m92pkxv0e2gsdxbq5m1vj0hw',
+                'termination', 'staff_member', gen_random_uuid(), 'termination', now() FROM entries",
+        "UPDATE examinations SET attempt_limit = 2, admission = 'automatic'",
+    ] {
+        run(&instance, statement).await;
+    }
+
+    let (refusal, _) = refused(&instance, &entries[0].1).await;
+
+    assert_eq!(refusal, "attempt_terminated");
+    assert_eq!(held(&instance).await, (vec!["completed".to_owned()], 0, 0));
 }
 
 /// platform/admission#Candidate arrives late

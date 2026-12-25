@@ -8,8 +8,8 @@ use provatia_qti::expression::{
     BinaryOperator, Equal, Expression as Model, UnaryOperator, Variable, VariableReference,
 };
 use provatia_qti::{
-    BaseValue, Branch, Condition, Identifier, Lexical, Location, OutcomeDeclaration,
-    ResponseProcessing, ResponseRule, SetValue, Single, StandardTemplate, VariableValue,
+    Branch, Condition, Identifier, Lexical, Location, OutcomeDeclaration, ResponseRule, SetValue,
+    Single, StandardTemplate, VariableValue,
 };
 
 use super::lookup::LookupTable;
@@ -22,46 +22,52 @@ use crate::unsupported::ItemSupportError;
 
 /// The response variable the standard templates read.
 static RESPONSE: LazyLock<Identifier> = LazyLock::new(|| Identifier::from_static("RESPONSE"));
+
 /// The rules of the response processing of `item`, in the form the runtime
 /// runs them: none when it has no response processing; its own rules when
 /// it has any, which take precedence over a template it names (QTI 3.0.1
 /// information model, section 4.6.1); or else those of the standard
-/// template it names, or of `template`, the document supplied for a
-/// template the runtime does not provide. Their patterns are compiled
-/// into `patterns`.
+/// template it names. Their patterns are compiled into `patterns`.
 pub(crate) fn rules(
     item: &ItemScope<'_>,
-    template: Option<&ResponseProcessing>,
     patterns: &Patterns,
 ) -> Result<Vec<Rule>, ItemSupportError> {
     let Some(processing) = &item.item.response_processing else {
         return Ok(Vec::new());
     };
-    let Some(uri) = processing.used_template() else {
-        return checked(&processing.rules, item, patterns);
-    };
-    match (StandardTemplate::from_uri(uri), template) {
+    match (processing.standard_template(), processing.used_template()) {
         (Some(standard), _) => checked(&standard_rules(standard), item, patterns),
-        (None, Some(document)) => checked(&document.rules, item, patterns),
-        (None, None) => Err(ItemSupportError::ResponseProcessingTemplate(uri.to_owned())),
+        (None, Some(uri)) => Err(ItemSupportError::ResponseProcessingTemplate(uri.to_owned())),
+        (None, None) => checked(&processing.rules, item, patterns),
     }
 }
 
 /// Runs the response processing of `content` on the recorded responses of
-/// `session`, a session of `content`, its random expressions drawing on
-/// from the session's random state. The outcomes are reset to their defaults
-/// first unless the item is adaptive, whose outcomes carry from one attempt
-/// to the next (section 2.5). A rule sets an outcome to its expression's
-/// value when that value has the outcome's declared cardinality and base
-/// type, and to NULL otherwise. A run that spends its work ([`Work`]) leaves
-/// the session as it was, but for saying that it stopped (interpretation
-/// INT-054).
+/// `session`, a session of `content`, its random expressions drawing from a
+/// state that each attempt has of its own, so that a session evaluated again
+/// draws the same. The outcomes and `completionStatus` start from their
+/// defaults, an outcome that an external scorer gave a value from that,
+/// unless the item is adaptive, whose outcomes carry from one attempt to the
+/// next (section 2.5). A rule sets an outcome to its expression's value when
+/// that value has the outcome's declared cardinality and base type, and to
+/// NULL otherwise. A run that spends its work ([`Work`]) leaves the session
+/// as it was, but for saying that it stopped (interpretation INT-054).
 pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
     let (outcomes, completion_status) = (session.outcomes.clone(), session.completion_status);
     if !content.item().is_adaptive() {
         session.outcomes = session.outcome_defaults(content);
+        for scored in &session.externally_scored {
+            if let Some(score) = outcomes.get(scored) {
+                session.outcomes.insert(scored.clone(), score.clone());
+            }
+        }
+        session.completion_status = session.starting_status();
     }
-    let random = Random::new(session.random);
+    let random = Random::new(
+        session
+            .random
+            .wrapping_add(u64::from(session.further_attempts)),
+    );
     let work = Work::new();
     let evaluate = |expression: &Expression, session: &ItemSession| {
         expression.evaluate(&SessionVariables {
@@ -82,13 +88,10 @@ pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
         session
             .stopped_processing
             .get_or_insert(StoppedProcessing::Response);
-    } else {
-        session.random = random.state();
-        if !content.item().is_adaptive() {
-            session
-                .stopped_processing
-                .take_if(|stopped| *stopped == StoppedProcessing::Response);
-        }
+    } else if !content.item().is_adaptive() {
+        session
+            .stopped_processing
+            .take_if(|stopped| *stopped == StoppedProcessing::Response);
     }
 }
 
@@ -187,11 +190,11 @@ fn standard_rules(template: StandardTemplate) -> Vec<ResponseRule> {
             location: Location::default(),
         })
     };
-    let float = |value: f64| Model::BaseValue(BaseValue::Float(Lexical::new(value)));
+    let float = |value: f64| Model::BaseValue(Lexical::new(Single::Float(value)));
     let word = |word| {
-        Model::BaseValue(BaseValue::Identifier(Lexical::new(
-            Identifier::from_static(word),
-        )))
+        Model::BaseValue(Lexical::new(Single::Identifier(Identifier::from_static(
+            word,
+        ))))
     };
     let condition = |test, then, otherwise| {
         ResponseRule::ResponseCondition(Condition {

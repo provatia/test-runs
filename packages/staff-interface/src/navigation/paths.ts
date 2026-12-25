@@ -16,8 +16,14 @@ export const SCREEN_PATHS = [
   "/examinations/:examination/settings",
   "/examinations/:examination/cohort-scores",
   "/examinations/:examination/candidates",
+  "/examinations/:examination/candidates/:entry",
+  "/examinations/:examination/absent",
+  "/examinations/:examination/rooms",
+  "/examinations/:examination/rooms/:room",
+  "/examinations/:examination/new-room",
   "/examinations/:examination/access-codes",
   "/examinations/:examination/invigilation",
+  "/examinations/:examination/invigilation/move",
   "/examinations/:examination/invigilation/:entry",
   "/examinations/:examination/invigilation/:entry/move",
   "/examinations/:examination/report",
@@ -102,6 +108,21 @@ function decoded(segment: string): string | undefined {
   }
 }
 
+/**
+ * The parameters that hold what a person or a test named, in any characters.
+ * A screen encodes them where it asks for what they name.
+ */
+const NAMES: readonly string[] = [":item", ":room", ":section"];
+
+/**
+ * Whether `value` can be an identifier of the platform. A link can hold
+ * anything in the place of one, such as `../users/me`, which would lead a
+ * request whose path is made with it to another address.
+ */
+export function isIdentifier(value: string): boolean {
+  return /^[\w-]+$/.test(value);
+}
+
 /** The parameters `path` gives those of `screen`, if it is a path of it. */
 function parametersIn(
   path: readonly string[],
@@ -120,7 +141,10 @@ function parametersIn(
       continue;
     }
     const value = decoded(given);
-    if (value === undefined) {
+    if (
+      value === undefined ||
+      !(NAMES.includes(segment) || isIdentifier(value))
+    ) {
       return undefined;
     }
     parameters[segment.slice(1)] = value;

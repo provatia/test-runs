@@ -9,6 +9,7 @@
  * the explanation. Each picture stands in it as a mark with its number.
  */
 import { isPoints, MAX_OPTIONS } from "../answers/asked.ts";
+import { wholeText } from "../words.ts";
 import {
   isBlank,
   lettersOf,
@@ -381,11 +382,14 @@ function lineOf(words: string, followsBlank: boolean): Line {
   };
 }
 
+/** What ends a line of a text, each program having its own. */
+const LINE_ENDS = /\r\n?|[\v\f\u0085\u2028\u2029]/g;
+
 /** The lines of `text`, two options that stand on one being two. */
 function linesOf(text: string): readonly Line[] {
   let followsBlank = false;
   return text
-    .split(/\r?\n/)
+    .split("\n")
     .flatMap((line) => {
       const words = line.trim().replace(BOLD, "$2");
       return keyedOf(words) === undefined ? words.split(BETWEEN) : [words];
@@ -770,7 +774,7 @@ function blocksOfLines(text: string): readonly Block[] {
 function rowsOf(text: string): readonly (readonly string[])[] {
   const rows: string[][] = [[]];
   for (const [, quoted, plain = "", after] of `${text}\n`.matchAll(
-    /(?:"((?:[^"]|"")*)"(?=[\t\r\n])|([^\t\r\n]*))(\t|\r?\n)/g,
+    /(?:"((?:[^"]|"")*)"(?=[\t\n])|([^\t\n]*))([\t\n])/g,
   )) {
     rows.at(-1)?.push((quoted?.replaceAll('""', '"') ?? plain).trim());
     if (after !== "\t") {
@@ -852,8 +856,9 @@ export function blocksOf(
   pasted: string,
   isHeld: (number: string) => boolean = () => false,
 ): readonly Block[] {
-  const text = pasted.replaceAll(PICTURE, (mark, number: string) =>
-    isHeld(number) ? mark : LOST_PICTURE,
+  const text = wholeText(pasted.replaceAll(LINE_ENDS, "\n")).replaceAll(
+    PICTURE,
+    (mark, number: string) => (isHeld(number) ? mark : LOST_PICTURE),
   );
   const rows = rowsOf(text);
   const isSpreadsheet = rows.every(

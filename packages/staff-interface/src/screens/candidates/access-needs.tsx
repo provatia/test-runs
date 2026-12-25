@@ -22,7 +22,8 @@ import {
   saidNeeds,
   statedNeeds,
 } from "../../forms/access-needs/needs.ts";
-import { Details, Form, onceSent, useEntered } from "../../forms/form.tsx";
+import { Details, Form, useEntered } from "../../forms/form.tsx";
+import { onceSent } from "../../forms/once-sent.ts";
 import { headingAfter } from "../../heading.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { accessNeedsStrings } from "../../locales/part-strings.ts";

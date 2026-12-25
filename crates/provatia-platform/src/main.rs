@@ -218,36 +218,33 @@ fn main() -> ExitCode {
 }
 
 async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
-    let pages = Pages::read(
-        &configuration.staff_interface_directory,
-        &configuration.candidate_interface_directory,
-        &configuration.kernel_url,
-    )
-    .await
-    .map_err(RefusalError::new)?;
-    let report_fonts = ReportFonts::read(&configuration.font_directory)
+    let process = Process::start(PROGRAM, configuration.otlp_endpoint.as_deref())?;
+    let starting = async {
+        let pages = Pages::read(
+            &configuration.staff_interface_directory,
+            &configuration.candidate_interface_directory,
+            &configuration.kernel_url,
+        )
         .await
         .map_err(RefusalError::new)?;
-    let pool = DATABASE
-        .open_sealed(&configuration.database_url, &configuration.secret_keys)
-        .await?;
-    let process = Process::start(PROGRAM, configuration.otlp_endpoint.as_deref())?;
-    let state = ApiState::start(pool, &configuration, report_fonts)
-        .await
-        .map_err(|error| {
-            format!(
-                "the database cannot be listened on for notifications: {}",
-                log::chain(&error)
-            )
-        })?;
-    let kernel_url = json!(configuration.kernel_url.as_url().as_str());
-    Ok(process
-        .serve(
-            Instance::new(state, pages),
-            configuration.listen_address,
-            [("kernel_url", kernel_url)],
-        )
-        .await?)
+        let report_fonts = ReportFonts::read(&configuration.font_directory)
+            .await
+            .map_err(RefusalError::new)?;
+        let pool = DATABASE
+            .open_sealed(&configuration.database_url, &configuration.secret_keys)
+            .await?;
+        let state = ApiState::start(pool, &configuration, report_fonts)
+            .await
+            .map_err(|error| {
+                format!(
+                    "the database cannot be listened on for notifications: {}",
+                    log::chain(&error)
+                )
+            })?;
+        let kernel_url = json!(configuration.kernel_url.as_url().as_str());
+        Ok((Instance::new(state, pages), [("kernel_url", kernel_url)]))
+    };
+    process.serve(starting, configuration.listen_address).await
 }
 
 async fn migrate(configuration: DatabaseConfiguration) -> Result<(), Box<dyn Error>> {

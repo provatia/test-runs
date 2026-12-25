@@ -1,6 +1,8 @@
 import type { ItemKey } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
+import { movesWith } from "../samples/attempts.ts";
+import { ENGLISH } from "../src/locales/english.ts";
 import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
 /** What a story of the progress shows. */
@@ -17,12 +19,16 @@ interface Arguments {
   readonly direction: "ltr" | "rtl";
   /** Whether the first item is a page of instructions, which asks for no answer. */
   readonly instructions: boolean;
-  /** Whether the item on screen is a page that stands for no question. */
-  readonly titled: boolean;
+  /** The title of the item on screen, where it stands for no question. */
+  readonly title: string | undefined;
   /** Whether the answered questions have labelled choices. */
   readonly labels: boolean;
+  /** Whether the third item stands for ten questions. */
+  readonly several: boolean;
   /** Whether the test part is navigated in linear mode. */
   readonly linear: boolean;
+  /** What the host calls the end, where it has words of its own. */
+  readonly endTest: string | undefined;
 }
 
 type Story = StoryObj<Arguments>;
@@ -39,8 +45,8 @@ const ITEMS = Array.from(
  */
 function render(story: Arguments): HTMLElement {
   const progress = document.createElement("provatia-progress");
-  if (story.titled) {
-    progress.titles = { I1: "Instructions" };
+  if (story.title !== undefined) {
+    progress.titles = { I1: story.title };
   } else {
     progress.numbers = { first: 7, last: 7 };
   }
@@ -53,34 +59,35 @@ function render(story: Arguments): HTMLElement {
   progress.chosenLabels = story.labels
     ? { I1: ["B"], I2: ["D"], I3: ["A"], I4: ["A", "C"], I6: ["E"] }
     : {};
+  progress.questions = story.several ? { I3: { count: 10, answered: 1 } } : {};
   progress.withoutInteraction = story.instructions ? ITEMS.slice(0, 1) : [];
   progress.flagged = ITEMS.filter(
     (_, index) => index === 2 || (story.flagged && index === 6),
   );
-  progress.position = (story.titled ? "I1" : "I7") as ItemKey;
+  progress.position = (story.title === undefined ? "I7" : "I1") as ItemKey;
   progress.busy = story.busy;
   const navigation = document.createElement("provatia-navigation");
-  navigation.moves = {
-    next: true,
-    previous: !story.linear,
-    items: progress.items as ItemKey[],
-    answered: [],
-    chosen_labels: {},
-    without_interaction: [],
-    closed_unanswered: [],
-    end_test_part: false,
-    end_test: true,
-    next_submits: false,
-    next_needs_response: false,
-    next_ends_test: false,
-  };
+  navigation.moves = movesWith(
+    story.linear ? { items: [] } : { previous: true },
+  );
+  if (story.endTest !== undefined) {
+    const { strings } = ENGLISH;
+    navigation.locale = {
+      ...ENGLISH,
+      strings: {
+        ...strings,
+        navigation: { ...strings.navigation, endTest: story.endTest },
+      },
+    };
+  }
   navigation.append(progress);
   navigation.dir = story.direction;
   const place = (shown: HTMLElement) =>
     shown.shadowRoot?.querySelector<HTMLElement>('[part="place"]');
   if (story.open) {
     // The list opens above the navigation, a row higher with a title.
-    navigation.style.marginBlockStart = story.titled ? "24rem" : "20rem";
+    navigation.style.marginBlockStart =
+      story.title === undefined ? "20rem" : "24rem";
     onceUpdated(progress, () => place(progress)?.click());
   }
   if (story.focused) {
@@ -113,9 +120,11 @@ const META: Meta<Arguments> = {
     busy: false,
     direction: "ltr",
     instructions: false,
-    titled: false,
+    title: undefined,
     labels: false,
+    several: false,
     linear: false,
+    endTest: undefined,
   },
 };
 
@@ -150,7 +159,7 @@ export const Instructions: Story = { args: { open: true, instructions: true } };
  * The page on screen stands for no question: its title stands in the place of
  * a number, and the item after it is the first question.
  */
-export const Titled: Story = { args: { open: true, titled: true } };
+export const Titled: Story = { args: { open: true, title: "Instructions" } };
 
 /**
  * The answered questions show the labels of the choices chosen, one of them
@@ -158,5 +167,36 @@ export const Titled: Story = { args: { open: true, titled: true } };
  */
 export const Labels: Story = { args: { open: true, labels: true } };
 
+/**
+ * On a phone, the third item stands for ten questions, of which one is
+ * answered, and is flagged; the first is a page with a long title.
+ */
+export const SeveralNarrow: Story = {
+  parameters: { layout: "none" },
+  args: { open: true, title: "Pertanggungjawaban", several: true },
+};
+
 /** A test part navigated in linear mode shows the numbers alone. */
 export const LinearPart: Story = { args: { linear: true } };
+
+/**
+ * The end is offered early, in the words of a host, which leave no room beside
+ * them on a phone: the numbers stand above the moves.
+ */
+export const EarlyEndNarrow: Story = {
+  parameters: { layout: "none" },
+  args: { linear: true, endTest: "Finish and hand in the paper" },
+};
+
+/**
+ * A page of a linear part, on a phone: its title, which may be of any length,
+ * stands whole above the moves.
+ */
+export const LongTitleNarrow: Story = {
+  parameters: { layout: "none" },
+  args: {
+    linear: true,
+    title: "Perkenalan diri: jawab dengan berbicara",
+    endTest: "Akhiri ujian",
+  },
+};

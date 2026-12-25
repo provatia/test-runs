@@ -1,10 +1,15 @@
 /**
- * A date and time field of the staff interface: a day, a month, a year, an
- * hour, and a minute, each a labelled field of its own, as the date input of
- * the GOV.UK Design System lays out a date. A staff member enters the time
- * their browser's time zone shows, and the field gives the instant in UTC. A
- * native date field writes a date as the browser's language does, which may be
- * another than the interface's, and 01/11 is two dates.
+ * The date and time field of the staff interface, and the one of a date alone:
+ * a day, a month, and a year, with an hour and a minute, each a labelled field
+ * of its own, as the date input of the GOV.UK Design System lays out a date. A
+ * staff member enters the time their browser's time zone shows, and the field
+ * gives the instant in UTC. A native date field writes a date as the browser's
+ * language does, which may be another than the interface's, and 01/11 is two
+ * dates.
+ *
+ * The value is one text, as that of any other field: empty while nothing is
+ * entered, the instant or the date once the parts name one, and otherwise what
+ * was entered, which a draft keeps, and which the API refuses at its field.
  */
 import "./date-time-field.css";
 import { type ReactNode, useState } from "react";
@@ -13,11 +18,14 @@ import { localTimeZone } from "../time/time-zone.ts";
 import { instantOf, wallClockOf } from "../time/wall-clock.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
-/** A part of the time a staff member enters. */
-type Part = "day" | "month" | "year" | "hour" | "minute";
+/** The parts of a date, in the order a field shows them. */
+const DATE_PARTS = ["day", "month", "year"] as const;
 
-/** The parts, in the order the field shows them. */
-const PARTS: readonly Part[] = ["day", "month", "year", "hour", "minute"];
+/** The parts of a date and a time, in the order a field shows them. */
+const TIME_PARTS = [...DATE_PARTS, "hour", "minute"] as const;
+
+/** A part of the time a staff member enters. */
+type Part = (typeof TIME_PARTS)[number];
 
 /** The characters each part is sized for. */
 const PART_CHARACTERS: Readonly<Record<Part, number>> = {
@@ -28,116 +36,102 @@ const PART_CHARACTERS: Readonly<Record<Part, number>> = {
   minute: 2,
 };
 
-/** The label of each part, in the staff interface's locale. */
-type DateTimePartLabels = Readonly<Record<Part, string>>;
+/** What parts what was entered in a value that names no time: no field holds it. */
+const PARTED = "\n";
 
-/** The properties of a date and time field. */
-interface DateTimeFieldProps {
+/** What follows a date in the instant at which its day begins in UTC. */
+const MIDNIGHT = "T00:00:00Z";
+
+/** What is entered in each of `parts` of a field whose value is `value`. */
+function enteredOf(
+  value: string,
+  parts: readonly Part[],
+  timeZone: string,
+): readonly string[] {
+  if (value === "" || value.includes(PARTED)) {
+    const entered = value.split(PARTED);
+    return parts.map((_, index) => entered[index] ?? "");
+  }
+  const clock = wallClockOf(value, timeZone);
+  return parts.map((part) => String(clock[part]).padStart(2, "0"));
+}
+
+/** The value of a field in whose `parts` `entered` is entered. */
+function valueOf(
+  entered: readonly string[],
+  parts: readonly Part[],
+  timeZone: string,
+): string {
+  if (entered.every((text) => text === "")) {
+    return "";
+  }
+  const numberOf = (part: Part) => Number(entered[parts.indexOf(part)] ?? 0);
+  const instant = entered.every((text) => /^\d+$/.test(text))
+    ? instantOf(
+        {
+          year: numberOf("year"),
+          month: numberOf("month"),
+          day: numberOf("day"),
+          hour: numberOf("hour"),
+          minute: numberOf("minute"),
+        },
+        timeZone,
+      )
+    : undefined;
+  return instant ?? entered.join(PARTED);
+}
+
+/** The properties of a field for each of the parts of a time. */
+interface PartsFieldProps {
   /** The label of the whole field, its accessible name. */
   readonly label: string;
-  /** The label of each part. */
-  readonly partLabels: DateTimePartLabels;
+  /** The label of each part, in the staff interface's locale. */
+  readonly partLabels: Readonly<Record<Part, string>>;
   /**
-   * The instant first shown, an RFC 3339 time. Another one given later, which
-   * is not what was entered, is shown in its place.
+   * The instant, in RFC 3339, or what was entered in its place. One that is
+   * neither what is entered nor what was given before is shown.
    */
-  readonly defaultValue?: string;
-  /**
-   * What a change does: it is given the instant, in RFC 3339 in UTC, of
-   * the time entered, `null` while the parts entered name no time, and
-   * `undefined` while none is entered.
-   */
-  readonly onChange?: (instant: string | null | undefined) => void;
-  /** The time zone the time is entered in; the browser's when omitted. */
-  readonly timeZone?: string;
+  readonly value: string;
+  /** What a change does, given the value. */
+  readonly onChange: (value: string) => void;
   /** What the field is for, shown under it. */
   readonly description?: string;
-  /** Why the time is refused; the field is shown invalid while it is given. */
+  /** Why the value is refused; the field is shown invalid while it is given. */
   readonly errorMessage?: string;
-  /** Whether a time is required. */
+  /** Whether a value is required. */
   readonly isRequired?: boolean;
-  /** Whether the field takes no time until it is possible. */
+  /** Whether the field takes no value until it is possible. */
   readonly isDisabled?: boolean;
 }
 
-/** The text of each part of `instant` in `timeZone`. */
-function partsOf(
-  instant: string | undefined,
-  timeZone: string,
-): Record<Part, string> {
-  if (instant === undefined) {
-    return { day: "", month: "", year: "", hour: "", minute: "" };
-  }
-  const clock = wallClockOf(instant, timeZone);
-  const twoDigits = (value: number) => String(value).padStart(2, "0");
-  return {
-    day: twoDigits(clock.day),
-    month: twoDigits(clock.month),
-    year: String(clock.year),
-    hour: twoDigits(clock.hour),
-    minute: twoDigits(clock.minute),
-  };
-}
-
-/**
- * The instant the texts of `parts` name in `timeZone`, `null` when they
- * name none, and `undefined` when every one is empty.
- */
-function instantOfParts(
-  parts: Readonly<Record<Part, string>>,
-  timeZone: string,
-): string | null | undefined {
-  if (PARTS.every((part) => parts[part] === "")) {
-    return undefined;
-  }
-  if (PARTS.some((part) => !/^\d+$/.test(parts[part]))) {
-    return null;
-  }
-  return (
-    instantOf(
-      {
-        year: Number(parts.year),
-        month: Number(parts.month),
-        day: Number(parts.day),
-        hour: Number(parts.hour),
-        minute: Number(parts.minute),
-      },
-      timeZone,
-    ) ?? null
-  );
-}
-
-/** A date and time field. */
-export function DateTimeField({
+/** A field for each of `parts`, whose value is an instant. */
+function PartsField({
+  parts,
+  timeZone,
   label,
   partLabels,
-  defaultValue,
+  value,
   onChange,
-  timeZone = localTimeZone(),
   description,
   errorMessage,
   isRequired = false,
   isDisabled = false,
-}: DateTimeFieldProps): ReactNode {
+}: PartsFieldProps & {
+  readonly parts: readonly Part[];
+  readonly timeZone: string;
+}): ReactNode {
   const ids = useFieldIds();
-  const [parts, setParts] = useState(() => partsOf(defaultValue, timeZone));
-  const [given, setGiven] = useState(defaultValue);
-  if (defaultValue !== given) {
-    setGiven(defaultValue);
-    const others = partsOf(defaultValue, timeZone);
-    // No instant is given while what is entered names none.
-    if (
-      defaultValue !== undefined &&
-      instantOfParts(others, timeZone) !== instantOfParts(parts, timeZone)
-    ) {
-      setParts(others);
+  // A day entered as "1" stays so, though its value is that of "01".
+  const [entered, setEntered] = useState(() =>
+    enteredOf(value, parts, timeZone),
+  );
+  const [given, setGiven] = useState(value);
+  if (value !== given) {
+    setGiven(value);
+    if (value !== valueOf(entered, parts, timeZone)) {
+      setEntered(enteredOf(value, parts, timeZone));
     }
   }
-  const change = (part: Part, text: string) => {
-    const changed = { ...parts, [part]: text };
-    setParts(changed);
-    onChange?.(instantOfParts(changed, timeZone));
-  };
   return (
     <fieldset
       className="provatia-field"
@@ -146,7 +140,7 @@ export function DateTimeField({
     >
       <legend className="provatia-field-label">{label}</legend>
       <div className="provatia-date-time-parts">
-        {PARTS.map((part) => (
+        {parts.map((part, index) => (
           <div key={part} className="provatia-date-time-part">
             <label
               className="provatia-field-description"
@@ -161,10 +155,14 @@ export function DateTimeField({
               inputMode="numeric"
               size={PART_CHARACTERS[part]}
               maxLength={PART_CHARACTERS[part]}
-              value={parts[part]}
+              value={entered[index]}
               required={isRequired}
               aria-invalid={errorMessage === undefined ? undefined : true}
-              onChange={(event) => change(part, event.target.value)}
+              onChange={(event) => {
+                const changed = entered.with(index, event.target.value);
+                setEntered(changed);
+                onChange(valueOf(changed, parts, timeZone));
+              }}
             />
           </div>
         ))}
@@ -175,5 +173,37 @@ export function DateTimeField({
         errorMessage={errorMessage}
       />
     </fieldset>
+  );
+}
+
+/** A date and time field, or one of a date. */
+export function DateTimeField({
+  isDateAlone = false,
+  timeZone = localTimeZone(),
+  value,
+  onChange,
+  ...field
+}: PartsFieldProps & {
+  /** Whether a date is entered, whose value is one, such as `2027-01-11`. */
+  readonly isDateAlone?: boolean;
+  /** The time zone a time is entered in; the browser's when omitted. */
+  readonly timeZone?: string;
+}): ReactNode {
+  return isDateAlone ? (
+    <PartsField
+      {...field}
+      parts={DATE_PARTS}
+      timeZone="UTC"
+      value={/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + MIDNIGHT : value}
+      onChange={(changed) => onChange(changed.replace(MIDNIGHT, ""))}
+    />
+  ) : (
+    <PartsField
+      {...field}
+      parts={TIME_PARTS}
+      timeZone={timeZone}
+      value={value}
+      onChange={onChange}
+    />
   );
 }

@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use provatia_api::text::{TextError, bounded};
+use provatia_api::text::{TextError, bounded, trimmed};
 use serde::{Deserialize, Deserializer};
 use thiserror::Error;
 use time::OffsetDateTime;
@@ -44,8 +44,8 @@ pub(crate) fn composed(text: &str) -> Cow<'_, str> {
     }
 }
 
-/// Reads a query's parameter that is compared with text held [`composed`],
-/// in that form.
+/// Reads a query's parameter that is compared with names, [`trimmed`] and
+/// [`composed`] as they are held.
 ///
 /// # Errors
 ///
@@ -54,7 +54,7 @@ pub(crate) fn deserialize_composed<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<String>, D::Error> {
     let text = Option::<String>::deserialize(deserializer)?;
-    Ok(text.map(|text| composed(&text).into_owned()))
+    Ok(text.map(|text| composed(trimmed(&text)).into_owned()))
 }
 
 /// `time` as the API writes it.
@@ -111,6 +111,7 @@ mod tests {
             "\u{FF0B}1",
             "\u{FF0D}1",
             "\u{FF20}1",
+            " =1+1",
         ] {
             assert_eq!(cell(formula, 200), Err(CellError::Formula), "{formula:?}");
         }

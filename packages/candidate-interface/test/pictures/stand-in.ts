@@ -118,7 +118,13 @@ export function read(
   results: readonly CandidateResult[],
   more: Partial<CandidateResults> = {},
 ): CandidateResults {
-  return { reviewable: false, results: [...results], ...more };
+  return {
+    reviewable: false,
+    solutions_readable: false,
+    attempts_left: 0,
+    results: [...results],
+    ...more,
+  };
 }
 
 /** The score report of {@link RESULT}. */
@@ -283,6 +289,7 @@ export function endedBy(change: AttemptStatus["position_change"]): Answers {
 const REVIEW: AttemptReview = {
   ...completedBy("ended"),
   asset_urls_valid_seconds: 5400,
+  result_status: "final",
   review_policy: "responses",
   test_feedback: [],
   not_presented: [],

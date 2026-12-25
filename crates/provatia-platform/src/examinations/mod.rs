@@ -14,17 +14,21 @@ pub mod entries;
 mod entry_numbers;
 pub(crate) mod held;
 pub mod kernel_requests;
-pub(crate) mod linking;
 pub(crate) mod moves;
+pub(crate) mod needs;
 pub(crate) mod offered_test;
 pub(crate) mod part_schedule;
 mod practice;
 pub mod publication;
 pub(crate) mod rank;
 pub mod retention;
+pub(crate) mod room_change;
+pub(crate) mod room_hours;
 mod settings;
+mod shared_items;
 mod storage;
 pub(crate) mod supports;
+pub(crate) mod taken_along;
 pub mod window;
 pub(crate) mod withdrawals;
 
@@ -49,10 +53,10 @@ pub use self::storage::load;
 pub use self::storage::update_delivery;
 pub(crate) use self::storage::{
     ContentReferences, Delivered, ExaminationOrder, ExaminationQuery, list, list_closing_by,
-    list_kept_at_close, list_published, list_published_deliveries, load_any_closing_by,
-    load_any_kept_at_close, load_safe_exam_browser_configuration, lock, lock_by_delivery,
-    lock_each, lock_shared, update, update_end_changes, update_rescored, update_state,
-    update_suspended,
+    list_kept_at_close, list_published, list_published_deliveries, list_rescored_deliveries,
+    load_any_closing_by, load_any_kept_at_close, load_safe_exam_browser_configuration, lock,
+    lock_by_delivery, lock_each, lock_shared, update, update_end_changes, update_rescored,
+    update_state, update_suspended,
 };
 
 provatia_api::named_values! {
@@ -85,9 +89,13 @@ pub struct Examination {
     /// How many changes of its delivery's end, schedule, or Browser Exam
     /// Keys have been recorded.
     pub(crate) end_changes: i32,
-    /// Whether the kernel has accepted to rescore it, so that its delivery
-    /// lists item versions in the place of its test's.
-    pub(crate) rescored: bool,
+    /// Of the rescorings the kernel lists for its delivery, how many had
+    /// ended when the assessment platform last took in what they changed;
+    /// `None` before the first is accepted.
+    pub(crate) rescorings_ended: Option<i32>,
+    /// The later version of its test whose scoring gives its results, once a
+    /// rescoring with it has ended.
+    pub(crate) scored_test_version: Option<i32>,
     /// Whether every attempt of it is suspended, from an invigilator's
     /// suspension until their resumption, so that no candidate starts one.
     pub(crate) suspended: bool,

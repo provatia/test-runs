@@ -24,9 +24,9 @@ export const TEST_WAITS = {
 } as const;
 
 /**
- * How long a test waits for what follows a time limit or the end of a
- * delivery, in milliseconds, from up to 2 s before it: the 10 s after it
- * within which a candidate's waiting request returns (`specs/kernel/candidate-session`
+ * How long a test waits for what follows a time limit or the end of a delivery,
+ * in milliseconds, from up to 2 s before it: the 10 s after it within which a
+ * candidate's waiting request returns (`specs/kernel/candidate-session`
  * "Waiting requests at a time limit"), and the wait for what follows that. The
  * test states a timeout of its own, {@link LIMIT_TEST_MILLISECONDS}.
  */

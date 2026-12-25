@@ -1,13 +1,14 @@
 /**
- * Importing a content package: the file, then what the import stored, or
- * each diagnostic of a package the kernel refuses, with its file, its line,
- * and its column, to be corrected where the package was written.
+ * Importing a content package: the file, then what the import stored, what
+ * will not work in tests before the rest, or each diagnostic of a package the
+ * kernel refuses, with its file, its line, and its column, to be corrected
+ * where the package was written.
  */
 import type {
   ImportedContent,
   ImportedPackage,
 } from "@provatia/platform-client";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
 import { Diagnostics } from "../../api/diagnostics.tsx";
 import { useOperation } from "../../api/operation.ts";
@@ -15,46 +16,69 @@ import { errorAt } from "../../api/refusal.tsx";
 import {
   Button,
   FileField,
+  Highlight,
   Notice,
   Row,
   Rows,
 } from "../../components/index.ts";
-import { Form, onceSent } from "../../forms/form.tsx";
+import { Form } from "../../forms/form.tsx";
+import { onceSent } from "../../forms/once-sent.ts";
 import { useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
+import { faultsOf } from "./description.tsx";
 
-/** What an import stored, each content object a link to its version. */
+/**
+ * What an import stored, under `heading`, each content object a link to its
+ * version, with what will not work in it.
+ */
 function Stored({
+  heading,
   content,
 }: {
+  readonly heading: string;
   readonly content: readonly ImportedContent[];
 }): ReactNode {
   const strings = useStrings();
   const { itemBank: words } = itemBankStrings.useStrings();
-  return (
+  return content.length === 0 ? null : (
     <section className="staff-section">
-      <h2>{words.storedHeading}</h2>
+      <h2>{heading}</h2>
       <Rows<ImportedContent>
-        label={words.storedHeading}
+        label={heading}
         rows={content}
         rowKey={({ id }) => id}
       >
-        {({ id, title, kind, version, qti_identifier: identifier }) => (
-          <Row
-            title={
-              <Link to={`/item-bank/${id}/versions/${String(version)}`}>
-                {title}
-              </Link>
-            }
-          >
-            {words.kinds[kind]}, <code>{identifier}</code>
-            {version === 1
-              ? null
-              : `, ${strings.content.versionNumber(version)}`}
-          </Row>
-        )}
+        {(stored) => {
+          const { id, title, kind, version, qti_identifier: name } = stored;
+          const faults = faultsOf(stored);
+          return (
+            <Row
+              title={
+                <Link to={`/item-bank/${id}/versions/${String(version)}`}>
+                  {title}
+                </Link>
+              }
+            >
+              {faults.length === 0 ? (
+                <>
+                  {words.kinds[kind]}, <code>{name}</code>
+                  {version === 1
+                    ? null
+                    : `, ${strings.content.versionNumber(version)}`}
+                </>
+              ) : (
+                faults.map((fault, index) => (
+                  <Fragment key={fault}>
+                    {index === 0 ? null : " \u00b7 "}
+                    <Highlight>{words.faults[fault]}</Highlight>
+                  </Fragment>
+                ))
+              )}
+            </Row>
+          );
+        }}
       </Rows>
     </section>
   );
@@ -68,6 +92,8 @@ export function ImportPackage(): ReactNode {
   const [file, setFile] = useState<File>();
   const [imported, setImported] = useState<ImportedPackage>();
   const { importRules: rules } = words;
+  const content = imported?.content ?? [];
+  const toCheck = content.filter((each) => faultsOf(each).length > 0);
 
   const importFile = async () => {
     setImported(undefined);
@@ -111,15 +137,19 @@ export function ImportPackage(): ReactNode {
         <Diagnostics entries={importing.refusal?.problem?.errors ?? []} />
       ) : (
         <>
-          <Notice>{words.imported(imported.content.length)}</Notice>
-          {imported.content.some(({ kind }) => kind === "item") ? (
+          <Notice>{words.imported(content.length)}</Notice>
+          {content.some(({ kind }) => kind === "item") ? (
             <div className="staff-actions">
               <ActionLink to="/item-bank/assembly">
                 {assembly.assemble}
               </ActionLink>
             </div>
           ) : null}
-          <Stored content={imported.content} />
+          <Stored heading={words.toCheck(toCheck.length)} content={toCheck} />
+          <Stored
+            heading={toCheck.length === 0 ? words.storedHeading : words.rest}
+            content={content.filter((each) => faultsOf(each).length === 0)}
+          />
         </>
       )}
     </Page>

@@ -2,10 +2,7 @@ import type { SupportStrings } from "./locale.js";
 
 /** The names of the supports, in Indonesian. */
 export const INDONESIAN_SUPPORTS: SupportStrings = {
-  magnification: "Pembesaran",
-  "text-appearance": "Tampilan teks",
   "high-contrast": "Kontras tinggi",
-  "invert-display-polarity": "Pembalikan warna",
   "layout-single-column": "Satu kolom",
   "line-reader": "Penanda baris",
   "answer-masking": "Penyembunyian pilihan",

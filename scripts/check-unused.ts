@@ -14,8 +14,8 @@ import {
   type Finding,
   placeOf,
   report,
-  type TrackedFile,
-  trackedFiles,
+  type RepositoryFile,
+  repositoryFiles,
 } from "./lib/workspace.ts";
 
 /** The modules whose exports Storybook reads, each as a story. */
@@ -23,7 +23,7 @@ const STORIES = /\.stories\.tsx?$/;
 
 /** The names `file` declares where `pattern` finds its first group. */
 function declared(
-  file: TrackedFile,
+  file: RepositoryFile,
   pattern: RegExp,
 ): { readonly name: string; readonly place: string }[] {
   return Array.from(file.text.matchAll(pattern), ({ index, 1: name = "" }) => ({
@@ -37,7 +37,7 @@ function declared(
  * of the modules that the packages' manifests export.
  */
 export function unusedNames(
-  files: readonly TrackedFile[],
+  files: readonly RepositoryFile[],
   entries: ReadonlySet<string>,
 ): Finding[] {
   const modules = files.filter(({ path }) => /\.tsx?$/.test(path));
@@ -97,7 +97,7 @@ export function unusedNames(
 }
 
 if (import.meta.main) {
-  const entries = trackedFiles(/^packages\/[^/]+\/package\.json$/).flatMap(
+  const entries = repositoryFiles(/^packages\/[^/]+\/package\.json$/).flatMap(
     ({ path, text }) => {
       const { exports = {} } = JSON.parse(text) as { exports?: object };
       const source = path.replace("package.json", "src/");
@@ -109,7 +109,7 @@ if (import.meta.main) {
   );
   report(
     unusedNames(
-      trackedFiles(/^packages\/.+\.css$|\.tsx?$|\/openapi\.json$/),
+      repositoryFiles(/^packages\/.+\.css$|\.tsx?$|\/openapi\.json$/),
       new Set(entries),
     ),
   );

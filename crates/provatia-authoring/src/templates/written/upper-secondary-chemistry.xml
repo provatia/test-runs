@@ -3,9 +3,12 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="upper-secondary-chemistry" title="Upper secondary school: chemistry">
   <qti-outcome-declaration identifier="KIM_COHORT" view="candidate" interpretation="Kimia, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" external-scored="externalMachine"/>
-  <qti-outcome-declaration identifier="KIM_COHORT_LEVEL" view="candidate" interpretation="Predikat Kimia, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+  <qti-outcome-declaration identifier="KIM_COHORT_LEVEL" view="candidate" interpretation="Kategori Kimia, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="725" target-value="Istimewa"/>
+      <qti-interpolation-table-entry source-value="725" target-value="Baik, predikat Istimewa"/>
+      <qti-interpolation-table-entry source-value="600.01" target-value="Baik"/>
+      <qti-interpolation-table-entry source-value="400.01" target-value="Memadai"/>
+      <qti-interpolation-table-entry source-value="200" target-value="Kurang"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="30"/>
@@ -13,8 +16,7 @@
   <qti-test-part identifier="kimia" title="Kimia" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3600"/>
-    <qti-assessment-section identifier="KIM" title="Kimia" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="KIM" title="Kimia" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="KIM">

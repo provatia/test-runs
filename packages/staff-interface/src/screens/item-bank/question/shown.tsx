@@ -96,7 +96,7 @@ export function TextShown({
   right,
 }: {
   readonly markup: string;
-  readonly language: string;
+  readonly language: string | undefined;
   readonly place: Place;
   /** The right one of the options it asks to choose from, if one is known. */
   readonly right?: string | undefined;
@@ -107,7 +107,9 @@ export function TextShown({
       `<qti-assessment-item xmlns="${QTI}" identifier="text" title="" adaptive="false" time-dependent="false"><qti-item-body><div xmlns="${XHTML}">${markup}</div></qti-item-body></qti-assessment-item>`,
       "application/xml",
     );
-    document.documentElement.setAttribute("xml:lang", language);
+    if (language !== undefined) {
+      document.documentElement.setAttribute("xml:lang", language);
+    }
     return {
       kernel_url: window.location.origin,
       markup: withFiles(document, { root, path }),

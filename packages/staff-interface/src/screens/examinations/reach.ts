@@ -9,19 +9,31 @@ import type { ExaminationInFull, Me } from "@provatia/platform-client";
 export type Reach = Pick<Me, "assignments" | "roles" | "scopes">;
 
 /**
- * Whether `me` may change `examination` itself: its settings, its
- * publication, its close, and its deletion. One who has no assignment reads
- * an examination with rooms as one without, and is told by the refusal.
+ * Whether `me` acts on every candidate of `examination`. One who has no
+ * assignment reads an examination with rooms as one without, and is told by
+ * the refusal.
  */
-export function changesWhole(
-  { assignments, roles, scopes }: Reach,
+export function coversWhole(
+  { assignments, roles }: Reach,
   { id, rooms }: Pick<ExaminationInFull, "id" | "rooms">,
 ): boolean {
   const assigned = assignments.filter(({ examination }) => examination === id);
   return (
-    scopes.includes("examinations:write") &&
-    (roles.includes("administrator") ||
-      assigned.some(({ room }) => room === null) ||
-      (rooms.length === 0 && assigned.length === 0))
+    roles.includes("administrator") ||
+    assigned.some(({ room }) => room === null) ||
+    (rooms.length === 0 && assigned.length === 0)
+  );
+}
+
+/**
+ * Whether `me` may change `examination` itself: its settings, its
+ * publication, its close, and its deletion.
+ */
+export function changesWhole(
+  me: Reach,
+  examination: Pick<ExaminationInFull, "id" | "rooms">,
+): boolean {
+  return (
+    me.scopes.includes("examinations:write") && coversWhole(me, examination)
   );
 }

@@ -308,8 +308,8 @@ pub(crate) async fn erase(
             let entries = entries::list(transaction, &EntryQuery::of_record(&record)).await?;
             let ids: Vec<EntryId> = entries.iter().map(|entry| entry.id).collect();
             let awaiting = marking::list_examinations_awaiting(transaction, &ids).await?;
-            // In the order of the crate's README, "Locks", which the deletion
-            // of the record alone would not keep.
+            // In the order of docs/platform.md, "Locks", which the deletion of
+            // the record alone would not keep.
             for examination in &awaiting {
                 cohort_scoring::lock_scored(transaction, *examination).await?;
             }

@@ -429,8 +429,8 @@ async fn insert_admissions(
 
 /// A page of the audit records of the organisation `transaction` acts for
 /// that `query` limits it to, by identifier, so in the order they were
-/// recorded, as `page` asks. The statement holds the conditions given alone,
-/// so that its plan is one for them.
+/// recorded, as `page` asks, or all of them without one. The statement holds
+/// the conditions given alone, so that its plan is one for them.
 ///
 /// # Errors
 ///
@@ -439,13 +439,13 @@ async fn insert_admissions(
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     query: &AuditQuery<'_>,
-    page: PageRequest,
+    page: Option<PageRequest>,
 ) -> Result<Vec<RecordedAudit>, sqlx::Error> {
     let mut statement = QueryBuilder::new(
         "SELECT audit_record_id, recorded_at, actor, actor_id, action, resource
          FROM audit_records WHERE true",
     );
-    if let Some(after) = page.after() {
+    if let Some(after) = page.and_then(PageRequest::after) {
         statement.push(" AND audit_record_id > ").push_bind(after);
     }
     if let Some(actor) = query.actor {
@@ -473,7 +473,7 @@ pub(crate) async fn list(
     }
     statement
         .push(" ORDER BY audit_record_id LIMIT ")
-        .push_bind(page.rows_to_fetch())
+        .push_bind(page.map(PageRequest::rows_to_fetch))
         .build_query_as()
         .fetch_all(transaction)
         .await
@@ -627,6 +627,34 @@ pub(crate) async fn list_admissions(
          WHERE entry_id = $1 ORDER BY sequence",
     )
     .bind(entry)
+    .fetch_all(transaction)
+    .await
+}
+
+/// A refusal of an entry, of an invigilator or of the end of admission.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct RecordedRefusal {
+    /// The entry.
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
+    /// When.
+    pub(crate) occurred_at: OffsetDateTime,
+    /// Who refused it.
+    #[sqlx(flatten)]
+    pub(crate) actor: Actor,
+}
+
+/// Every refusal of one of `entries`, of the organisation `transaction` acts
+/// for.
+pub(crate) async fn list_refusals(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<Vec<RecordedRefusal>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT entry_id, occurred_at, actor, actor_id FROM admission_records
+         WHERE entry_id = ANY($1) AND type = 'entry.refused'",
+    )
+    .bind(entries)
     .fetch_all(transaction)
     .await
 }

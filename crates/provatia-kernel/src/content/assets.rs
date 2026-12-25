@@ -112,11 +112,7 @@ pub(crate) async fn create(
     let repeated = idempotency_key.used_for(&mut transaction).await?;
     roots::require_free(&mut transaction, &location, repeated).await?;
     transaction.commit().await?;
-    let staged = stage(&storage, credential.tenant, &mut body).await;
-    if staged.is_err() {
-        provatia_api::discard_rest(&mut body, 2 * MAX_ASSET_BYTES).await;
-    }
-    let staged = staged?;
+    let staged = stage(&storage, credential.tenant, &mut body).await?;
     let uploaded = Uploaded {
         location,
         media_type,

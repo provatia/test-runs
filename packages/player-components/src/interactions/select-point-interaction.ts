@@ -4,10 +4,9 @@ import type { Point } from "./graphic.js";
 import { PointInteraction } from "./point-interaction.js";
 
 /**
- * The select point interaction: the candidate marks points of an image,
- * one, or, bound to a response of multiple cardinality, up to
- * `max-choices`, each shown by a mark; no area of the image is shown, as
- * the QTI 3.0.1 information model, section 2.4.3.5, requires.
+ * The select point interaction: the candidate marks points of an image, up to
+ * `max-choices`, each shown by a mark; no area of the image is shown, as the
+ * QTI 3.0.1 information model, section 2.4.3.5, requires.
  */
 class ProvatiaSelectPointInteraction extends PointInteraction {
   static override styles = [

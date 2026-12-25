@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::Result;
-use crate::certification::{Identifier, Requirement};
+use crate::certification::{Identifier, Requirement, level_of};
 use crate::fixtures::{Fixture, FixtureId};
 
 /// The verdict on one fixture.
@@ -103,11 +103,11 @@ impl Report {
         }
     }
 
+    /// Whether every fixture passed, none being pending.
     pub(crate) fn passes(&self) -> bool {
-        !self
-            .verdicts
+        self.verdicts
             .iter()
-            .any(|fixture| matches!(fixture.verdict, Verdict::Failed(_)))
+            .all(|fixture| fixture.verdict == Verdict::Passed)
     }
 
     /// The counts of the fixtures that `includes` selects.
@@ -195,23 +195,6 @@ fn parse_verdict(line: &str) -> Option<(&str, Verdict)> {
     Some((id, verdict))
 }
 
-/// The level at which a fixture carrying `features` counts, as
-/// interpretation INT-058 reads the guide: the Basic level when the guide
-/// requires each of them at the Basic level, the Advanced level when it
-/// requires each at the Advanced level and not all at the Basic, and none
-/// when one is required at neither level or when the fixture carries none.
-fn level_of(features: &[Identifier]) -> Option<Requirement> {
-    let mut level = None;
-    for feature in features {
-        match feature.requirement() {
-            Requirement::Basic => level = level.or(Some(Requirement::Basic)),
-            Requirement::Advanced => level = Some(Requirement::Advanced),
-            Requirement::ElevatedAccessibility | Requirement::Elective => return None,
-        }
-    }
-    level
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -246,7 +229,7 @@ mod tests {
 
     fn failed() -> Verdict {
         Verdict::Failed(
-            "step 0: item.state: expected \"closed\", reported \"interacting\"".to_owned(),
+            "step 0, at 2026-01-05T09:00:05Z: item.state: expected \"closed\", reported \"interacting\"".to_owned(),
         )
     }
 
@@ -338,7 +321,11 @@ mod tests {
                     &["Q-2", "T-5"],
                     Verdict::Passed,
                 ),
-                judged("runtime/orbit/advanced-three", &["S-1"], Verdict::Passed),
+                judged(
+                    "runtime/orbit/advanced-three",
+                    &["S-1"],
+                    Verdict::Pending("no sections".to_owned()),
+                ),
                 judged("runtime/orbit/advanced-four", &["I-9a"], failed()),
                 judged("runtime/orbit/elective-one", &["Q-19"], Verdict::Passed),
                 judged(
@@ -354,7 +341,7 @@ mod tests {
         ));
         assert!(writes(
             &report,
-            "Advanced level beyond Basic: passed: 3; pending: 0; failed: 1"
+            "Advanced level beyond Basic: passed: 2; pending: 1; failed: 1"
         ));
         assert!(writes(
             &report,

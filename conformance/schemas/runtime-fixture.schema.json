@@ -23,7 +23,6 @@
       "$ref": "fixture-definitions.schema.json#/$defs/scenarios"
     },
     "subject": {
-      "description": "The QTI document the session runs, and for a test the candidate's PNP document, by paths relative to the fixture file. A test's item references resolve relative to the test document.",
       "oneOf": [
         {
           "type": "object",
@@ -44,7 +43,6 @@
               "$ref": "fixture-definitions.schema.json#/$defs/path"
             },
             "pnp": {
-              "description": "The candidate's PNP document, a document of the QTI 3 profile of AccessForAll PNP 3.0, whose additional testing time the session is created with.",
               "$ref": "fixture-definitions.schema.json#/$defs/path"
             }
           }
@@ -79,7 +77,6 @@
     }
   },
   "then": {
-    "description": "A session whose creation is rejected does not exist, so no input follows it and nothing is reported of it.",
     "properties": {
       "session": {
         "properties": {
@@ -105,7 +102,6 @@
   },
   "$defs": {
     "timestamp": {
-      "description": "An RFC 3339 date and time with a time zone offset.",
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
     },
@@ -118,7 +114,6 @@
           "$ref": "#/$defs/timestamp"
         },
         "seed": {
-          "description": "The seed every random choice of the session derives from. Implementations need not draw the same choices from the same seed.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
@@ -436,7 +431,6 @@
                 "$ref": "#/$defs/itemKey"
               },
               "document": {
-                "description": "The other version of the item, by path relative to the fixture file.",
                 "$ref": "fixture-definitions.schema.json#/$defs/path"
               }
             }
@@ -483,7 +477,6 @@
       ]
     },
     "itemKey": {
-      "description": "An item reference identifier, followed by [n] for the n-th instance when a section selects with replacement.",
       "type": "string",
       "pattern": "^[^\\[\\]]+(\\[[1-9][0-9]*\\])?$"
     },
@@ -532,26 +525,21 @@
           }
         },
         "comment": {
-          "description": "The candidate's comment held with the item session, or null where none is attached.",
           "type": ["string", "null"]
         },
         "order": {
-          "description": "The presented order of the choices of each shuffled interaction, by its response identifier.",
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/identifiersOrMatcher"
           }
         },
         "solution": {
-          "description": "The response variables of the closed session in the solution state, by response identifier.",
           "$ref": "#/$defs/variableExpectations"
         },
         "solutionAvailable": {
-          "description": "In a test, whether the candidate may enter the solution state of the item.",
           "type": "boolean"
         },
         "presented": {
-          "description": "Each element of the item that carries an id, by its id, as the item presented with its feedback holds it, or null where it holds no such element.",
           "type": "object",
           "additionalProperties": {
             "oneOf": [
@@ -647,7 +635,6 @@
           }
         },
         "remaining": {
-          "description": "Seconds of maximum time remaining by scope identifier, or null where no maximum applies.",
           "type": "object",
           "additionalProperties": {
             "oneOf": [
@@ -665,7 +652,6 @@
           }
         },
         "rubricBlocks": {
-          "description": "The id of each rubric block that applies at the position, by view, in the order of the test, its test part, the enclosing sections, and the item.",
           "type": "object",
           "propertyNames": {
             "enum": [
@@ -713,7 +699,6 @@
       }
     },
     "itemFeedback": {
-      "description": "The visible modal feedback, feedback blocks, and inline feedback of an item, each by its element and the attributes that decide when it is shown, compared as a multiset.",
       "type": "array",
       "items": {
         "type": "object",
@@ -740,7 +725,6 @@
       }
     },
     "testFeedback": {
-      "description": "The visible test feedback, each by the attributes that decide when it is shown, compared as a multiset.",
       "type": "array",
       "items": {
         "type": "object",
@@ -806,9 +790,15 @@
       }
     },
     "matcher": {
-      "description": "A property that every valid random choice has, optionally capturing the value the implementation reports so that later steps can refer to it.",
       "type": "object",
       "minProperties": 1,
+      "dependentRequired": {
+        "$fixed": ["$permutationOf"],
+        "$reordered": ["$permutationOf"],
+        "$subsetOf": ["$size"],
+        "$size": ["$subsetOf"],
+        "$includes": ["$subsetOf"]
+      },
       "additionalProperties": false,
       "properties": {
         "$capture": {

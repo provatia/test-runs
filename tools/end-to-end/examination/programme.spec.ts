@@ -137,8 +137,11 @@ async function answer(
       case "statements": {
         const [statement = "", column = ""] = value.split(" ");
         await page
-          .getByRole("group", { name: entries[statement] ?? "", exact: true })
-          .getByRole("button", { name: columns[column] ?? "", exact: true })
+          .getByRole("radiogroup", {
+            name: entries[statement] ?? "",
+            exact: true,
+          })
+          .getByRole("radio", { name: columns[column] ?? "", exact: true })
           .press("Enter");
         break;
       }
@@ -241,11 +244,10 @@ test("UTBK SNBT is written in the editor, put into its template, taken, and scor
     return question;
   };
 
-  const emailAddress = `author.${mark}@example.org`;
-  await joinStaff(page, {
-    link: createAdministrator(emailAddress, "Rina Halim"),
-    emailAddress,
-  });
+  await joinStaff(
+    page,
+    createAdministrator(`author.${mark}@example.org`, "Rina Halim"),
+  );
   for (const { identifier, questions } of parts.flatMap(
     ({ sections }) => sections,
   )) {
@@ -335,23 +337,17 @@ test("UTBK SNBT is written in the editor, put into its template, taken, and scor
     .reduce((sum, name) => sum + (points.get(name) ?? 1), 0);
   await page.goto(`/examinations/${id}/results`);
   await page.getByRole("link", { name: ani.name }).click();
+  const rowOf = (name: string, score: string) =>
+    page
+      .getByRole("list", { name: results.otherScores })
+      .getByRole("listitem")
+      .filter({ hasText: new RegExp(`^${name}${score}$`) });
   await expect(
-    page.getByText(
-      results.score(results.scoreOf(String(total), String(whole))),
-      { exact: true },
-    ),
+    rowOf(results.total, results.scoreOf(String(total), String(whole))),
   ).toBeVisible();
-  const outcomes = page
-    .locator("section")
-    .filter({
-      has: page.getByRole("heading", { level: 2, name: results.outcomes }),
-    })
-    .getByRole("listitem");
   for (const [outcome, score] of Object.entries(subtests)) {
     await expect(
-      outcomes.filter({
-        hasText: new RegExp(`^${outcome} ${String(score)}$`),
-      }),
+      rowOf(outcome, results.scoreOf(String(score), "\\d+")),
     ).toBeVisible();
   }
 

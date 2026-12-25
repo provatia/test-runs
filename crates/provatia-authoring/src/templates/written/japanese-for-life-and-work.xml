@@ -17,35 +17,73 @@
   <qti-outcome-declaration identifier="JFT" cardinality="single" base-type="float" normal-maximum="48"/>
   <qti-outcome-declaration identifier="JFT_SCALED" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="250">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="44" target-value="250"/>
-      <qti-interpolation-table-entry source-value="40" target-value="220"/>
-      <qti-interpolation-table-entry source-value="36" target-value="200"/>
-      <qti-interpolation-table-entry source-value="30" target-value="175"/>
-      <qti-interpolation-table-entry source-value="24" target-value="145"/>
-      <qti-interpolation-table-entry source-value="12" target-value="80"/>
+      <qti-interpolation-table-entry source-value="47.5" target-value="250"/>
+      <qti-interpolation-table-entry source-value="46.5" target-value="245"/>
+      <qti-interpolation-table-entry source-value="45.5" target-value="240"/>
+      <qti-interpolation-table-entry source-value="44.5" target-value="235"/>
+      <qti-interpolation-table-entry source-value="43.5" target-value="230"/>
+      <qti-interpolation-table-entry source-value="42.5" target-value="225"/>
+      <qti-interpolation-table-entry source-value="41.5" target-value="220"/>
+      <qti-interpolation-table-entry source-value="40.5" target-value="215"/>
+      <qti-interpolation-table-entry source-value="39.5" target-value="210"/>
+      <qti-interpolation-table-entry source-value="38.5" target-value="205"/>
+      <qti-interpolation-table-entry source-value="37.5" target-value="200"/>
+      <qti-interpolation-table-entry source-value="36.5" target-value="195"/>
+      <qti-interpolation-table-entry source-value="35.5" target-value="190"/>
+      <qti-interpolation-table-entry source-value="34.5" target-value="185"/>
+      <qti-interpolation-table-entry source-value="33.5" target-value="180"/>
+      <qti-interpolation-table-entry source-value="32.5" target-value="175"/>
+      <qti-interpolation-table-entry source-value="31.5" target-value="170"/>
+      <qti-interpolation-table-entry source-value="30.5" target-value="165"/>
+      <qti-interpolation-table-entry source-value="29.5" target-value="160"/>
+      <qti-interpolation-table-entry source-value="28.5" target-value="155"/>
+      <qti-interpolation-table-entry source-value="27.5" target-value="150"/>
+      <qti-interpolation-table-entry source-value="26.5" target-value="145"/>
+      <qti-interpolation-table-entry source-value="25.5" target-value="140"/>
+      <qti-interpolation-table-entry source-value="24.5" target-value="135"/>
+      <qti-interpolation-table-entry source-value="23.5" target-value="130"/>
+      <qti-interpolation-table-entry source-value="22.5" target-value="125"/>
+      <qti-interpolation-table-entry source-value="21.5" target-value="120"/>
+      <qti-interpolation-table-entry source-value="20.5" target-value="115"/>
+      <qti-interpolation-table-entry source-value="19.5" target-value="110"/>
+      <qti-interpolation-table-entry source-value="18.5" target-value="105"/>
+      <qti-interpolation-table-entry source-value="17.5" target-value="100"/>
+      <qti-interpolation-table-entry source-value="16.5" target-value="95"/>
+      <qti-interpolation-table-entry source-value="15.5" target-value="90"/>
+      <qti-interpolation-table-entry source-value="14.5" target-value="85"/>
+      <qti-interpolation-table-entry source-value="13.5" target-value="80"/>
+      <qti-interpolation-table-entry source-value="12.5" target-value="75"/>
+      <qti-interpolation-table-entry source-value="11.5" target-value="70"/>
+      <qti-interpolation-table-entry source-value="10.5" target-value="65"/>
+      <qti-interpolation-table-entry source-value="9.5" target-value="60"/>
+      <qti-interpolation-table-entry source-value="8.5" target-value="55"/>
+      <qti-interpolation-table-entry source-value="7.5" target-value="50"/>
+      <qti-interpolation-table-entry source-value="6.5" target-value="45"/>
+      <qti-interpolation-table-entry source-value="5.5" target-value="40"/>
+      <qti-interpolation-table-entry source-value="4.5" target-value="35"/>
+      <qti-interpolation-table-entry source-value="3.5" target-value="30"/>
+      <qti-interpolation-table-entry source-value="2.5" target-value="25"/>
+      <qti-interpolation-table-entry source-value="1.5" target-value="20"/>
+      <qti-interpolation-table-entry source-value="0.5" target-value="15"/>
       <qti-interpolation-table-entry source-value="0" target-value="10"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-time-limits max-time="3600"/>
   <qti-test-part identifier="script" title="Script and Vocabulary" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-assessment-section identifier="SCRIPT" title="Script and Vocabulary" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="SCRIPT" title="Script and Vocabulary" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="conversation" title="Conversation and Expression" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-assessment-section identifier="CONVERSATION" title="Conversation and Expression" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="CONVERSATION" title="Conversation and Expression" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="listening" title="Listening Comprehension" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-assessment-section identifier="LISTENING" title="Listening Comprehension" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="LISTENING" title="Listening Comprehension" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="reading" title="Reading Comprehension" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="SCRIPT">

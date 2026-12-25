@@ -22,7 +22,10 @@ import {
   LIMIT_TEST_MILLISECONDS,
   LIMIT_WAIT_MILLISECONDS,
 } from "@provatia/kernel-testing/waits";
-import { ResponseChangedEvent } from "@provatia/player-components";
+import {
+  ResponseChangedEvent,
+  ResponseKeptEvent,
+} from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
 import * as fc from "fast-check";
 import { expect, onTestFinished, test, vi } from "vitest";
@@ -36,6 +39,7 @@ import {
   moveTo,
   noticesOf,
   placePlayer,
+  recordASecond,
   recordRequests,
 } from "./placed-player.ts";
 
@@ -134,6 +138,14 @@ async function outcomeOf(
   });
   const client = await candidateClient(candidateSessionToken);
   await whenShown(element, "[data-phase]");
+  let empty = 0;
+  // The item, since a break takes it off the page before its recorder stops.
+  findThroughShadowRoots(element, "provatia-item")?.addEventListener(
+    ResponseKeptEvent.type,
+    () => {
+      empty += 1;
+    },
+  );
   for (const step of taken) {
     switch (step) {
       case "take a break":
@@ -193,7 +205,8 @@ async function outcomeOf(
   element.remove();
   return {
     isEndedForThem,
-    begun,
+    // One that was stopped as it began holds nothing, and counts for none.
+    begun: begun - empty,
     given: new Set(uploads).size,
     isKept:
       (items.find(({ key }) => key === "SPOKEN")?.responses.RESPONSE?.base ??
@@ -222,15 +235,18 @@ test(
               expect(outcome.begun, seen).toBeLessThanOrEqual(1);
               expect(outcome.given, seen).toBeLessThanOrEqual(outcome.begun);
               if (outcome.isEndedForThem) {
-                const isLost = outcome.begun === 1 && !outcome.isKept;
+                // Of one that holds nothing, only its beginning may be lost.
+                const isLost =
+                  outcome.begun === 1 ? !outcome.isKept : outcome.isTold;
                 expect(outcome.isAllSaved, seen).toBe(!isLost);
                 expect(outcome.isTold, seen).toBe(isLost);
               } else {
+                // The candidate may end the test as the recording begins.
                 expect(outcome, seen).toMatchObject({
-                  begun: 1,
-                  given: 1,
-                  isKept: true,
+                  given: outcome.begun,
+                  isKept: outcome.begun === 1,
                   isAllSaved: true,
+                  isTold: false,
                 });
               }
             }),
@@ -260,7 +276,7 @@ test(
 /**
  * Suspends `attempt`, as a client does, once `end` has ended the recording in
  * `element`, whose recorder stops only after the page has learnt of the
- * suspension.
+ * suspension, and waits until the recording is given.
  */
 async function suspendBeforeRecorderStops(
   attempt: string,
@@ -277,6 +293,10 @@ async function suspendBeforeRecorderStops(
       };
     });
   onTestFinished(() => stopping.mockRestore());
+  const recorded = nextEvent<ResponseChangedEvent>(
+    element,
+    ResponseChangedEvent.type,
+  );
   await end();
   await expect.poll(() => stop).toBeDefined();
   await suspendAttempt(attempt);
@@ -284,8 +304,7 @@ async function suspendBeforeRecorderStops(
     .poll(() => noticesOf(element))
     .toContain(ENGLISH.strings.notices.suspended);
   stop?.();
-  // Longer than a recorder takes to stop.
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect((await recorded).state).toBe("recorded");
 }
 
 test("a recording that a suspension holds back as the candidate ends the test reaches the kernel before the end", async () => {
@@ -293,15 +312,11 @@ test("a recording that a suspension holds back as the candidate ends the test re
     await commands.startAttemptWithBreaks();
   await moveTo(candidateSessionToken, "SPOKEN");
   const element = placePlayer(candidateSessionToken);
-  const recording = Promise.withResolvers<undefined>();
-  element.addEventListener(ResponseChangedEvent.type, () => {
-    recording.resolve(undefined);
-  });
   let end: AttemptCompletedEvent | undefined;
   element.addEventListener(AttemptCompletedEvent.type, (event) => {
     end = event;
   });
-  await recording.promise;
+  await recordASecond(element);
   await suspendBeforeRecorderStops(attempt, element, () => endTest(element));
   await resumeAttempt(attempt);
   await expect
@@ -316,8 +331,8 @@ test("a recording that a suspension holds back as the candidate ends the test re
 });
 
 /**
- * A player that records, in a new attempt with breaks: `begun` tells how many
- * recordings it has begun.
+ * A player that has recorded for a second, in a new attempt with breaks:
+ * `begun` tells how many recordings it has begun.
  */
 async function placeRecording() {
   const { attempt, candidateSessionToken } =
@@ -328,7 +343,7 @@ async function placeRecording() {
   element.addEventListener(ResponseChangedEvent.type, ({ state }) => {
     begun += state === "recording" ? 1 : 0;
   });
-  await expect.poll(() => begun).toBe(1);
+  await recordASecond(element);
   return {
     attempt,
     candidateSessionToken,
@@ -350,6 +365,47 @@ async function expectRecorded(
     "recorded",
   );
 }
+
+/** Has the next recorder hand nothing over, as one stopped as it starts. */
+function recordNothingOnce(): void {
+  const starting = vi
+    .spyOn(MediaRecorder.prototype, "start")
+    .mockImplementationOnce(function (this: MediaRecorder) {
+      this.start();
+      this.pause();
+    });
+  onTestFinished(() => starting.mockRestore());
+}
+
+/** player/rendering#Break as the recording starts */
+test("a recording that a break ends before it holds anything is no answer lost, and is made on return", async () => {
+  recordNothingOnce();
+  const { client, element, begun } = await placeRecording();
+  await client.takeBreak({ save: crypto.randomUUID() as SaveId });
+  (await whenShown(element, '[part="return"]')).click();
+  await expect.poll(begun).toBe(2);
+  expect(noticesOf(element)).not.toContain(
+    ENGLISH.strings.notices.unsaved.closed({ first: 3, last: 3 }),
+  );
+});
+
+test("a recording that the end of the attempt ends before it holds anything is no answer lost, however late its recorder stops", async () => {
+  recordNothingOnce();
+  const { client, element } = await placeRecording();
+  // Once the kernel tells the player no more, at which it would tell the end.
+  const stopping = vi
+    .spyOn(MediaRecorder.prototype, "stop")
+    .mockImplementationOnce(function (this: MediaRecorder) {
+      setTimeout(() => this.stop(), 500);
+    });
+  onTestFinished(() => stopping.mockRestore());
+  const completed = nextEvent<AttemptCompletedEvent>(
+    element,
+    AttemptCompletedEvent.type,
+  );
+  await client.end();
+  expect((await completed).allSaved).toBe(true);
+});
 
 /** player/rendering#Page closed after a suspension ended the recording */
 test("a recording that a suspension ends is given, and no other begun, where the page is closed before the attempt resumes", async () => {
@@ -402,15 +458,11 @@ test("a player that opens another attempt while a suspension holds back the end 
   const other = await commands.startAttemptWithBreaks();
   await moveTo(other.candidateSessionToken, "SPOKEN");
   const element = placePlayer(candidateSessionToken);
-  const recording = Promise.withResolvers<undefined>();
-  element.addEventListener(ResponseChangedEvent.type, () => {
-    recording.resolve(undefined);
-  });
   let end: AttemptCompletedEvent | undefined;
   element.addEventListener(AttemptCompletedEvent.type, (event) => {
     end = event;
   });
-  await recording.promise;
+  await recordASecond(element);
   // The recording takes until the other attempt is open to be read.
   const read = Promise.withResolvers<undefined>();
   const reading = vi
@@ -462,11 +514,7 @@ test("a recording that a suspension holds back is kept, and not told as lost, wh
     },
   );
   const element = placePlayer(candidateSessionToken);
-  const recording = Promise.withResolvers<undefined>();
-  element.addEventListener(ResponseChangedEvent.type, () => {
-    recording.resolve(undefined);
-  });
-  await recording.promise;
+  await recordASecond(element);
   await suspendAttempt(attempt);
   await expect
     .poll(() => noticesOf(element))

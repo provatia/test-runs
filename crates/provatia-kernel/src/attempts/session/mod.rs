@@ -42,7 +42,7 @@ use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::content::test_content::{self, Replacements};
 use crate::database::{Opening, Transaction};
-use crate::deliveries::ReviewPolicy;
+use crate::deliveries::{ReviewPolicy, rescorings};
 use crate::events::EventActor;
 use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
 use crate::timestamps::{moment, timestamp};
@@ -298,11 +298,20 @@ impl AttemptSession {
         let ended = record
             .ends_at
             .filter(|ends_at| *ends_at <= now && record.state != AttemptState::Completed);
-        let (restore, now) = match ended {
-            Some(ends_at) => (Restore::All, ends_at),
+        if stored.is_due() {
+            // What is due writes the attempt's deadline and may then lock the
+            // delivery, as a completion does, and as PostgreSQL does to check
+            // the foreign key of a row that one transaction writes twice.
+            // Applying the delivery's end locks the delivery and then the
+            // deadlines, so the delivery is locked first here too.
+            rescorings::load_latest_rescoring(transaction, record.delivery_id).await?;
+        }
+        let (restore, now) = match (ended, restore) {
+            (Some(ends_at), _) => (Restore::Ending, ends_at),
+            (None, Restore::Ending) => (restore, now),
             // Ending a timed unit reads every item.
-            None if record.due_at.is_some_and(|due| due <= now) => (Restore::All, now),
-            None => (restore, now),
+            (None, _) if record.due_at.is_some_and(|due| due <= now) => (Restore::All, now),
+            (None, _) => (restore, now),
         };
         let limit = record
             .breaks
@@ -310,6 +319,8 @@ impl AttemptSession {
             .filter(|limit| *limit < now || (*limit == now && ended.is_none()));
         let (restored, elapsed) =
             RestoredItems::for_change(transaction, &stored, restore, now).await?;
+        // A session restored as ended has no break left to end.
+        let limit = limit.filter(|_| restored.session.state() != TestState::Closed);
         let stages = Stages {
             awaited: restored.session.stage_request(&stored.content),
             running: restored.session.running_adaptive_sections(),
@@ -352,9 +363,7 @@ impl AttemptSession {
     async fn end_with_delivery(&mut self, transaction: &mut Transaction) -> Result<(), ApiError> {
         let presented = self.presented();
         self.record.change = PositionChange::DeliveryEnded;
-        self.session
-            .terminate(&self.record.content, timestamp(self.record.now))
-            .map_err(|error| ApiError::unusable_stored("attempt", &log::chain(&error)))?;
+        self.terminate()?;
         self.append_to_trail(
             transaction,
             Action::of(
@@ -462,6 +471,19 @@ impl AttemptSession {
             .keys()
             .map(|index| self.was_presented(*index))
             .collect()
+    }
+
+    /// Ends the test session of the open attempt with the responses recorded
+    /// so far, unless it was restored as ended ([`Restore::Ending`]).
+    pub(super) fn terminate(&mut self) -> Result<(), ApiError> {
+        if self.session.state() == TestState::Closed {
+            return Ok(());
+        }
+        self.session
+            .terminate(&self.record.content, timestamp(self.record.now))
+            .map_err(|rejection| {
+                interventions::rejected("an open attempt cannot be terminated", &rejection)
+            })
     }
 
     /// Suspends the attempt, in progress.
@@ -786,6 +808,14 @@ impl<P: Following> AttemptSession<P> {
             .map_or(planned.version, |(_, version)| *version)
     }
 
+    /// The number of the test version whose scoring gives the test's
+    /// outcomes: the one a rescoring put in place, or else the version
+    /// delivered.
+    pub(super) fn scored_test_version(&self) -> i32 {
+        let scoring = self.record.replacements.scoring();
+        scoring.unwrap_or(self.record.test.1)
+    }
+
     /// The last rescoring of the item `planned`, where its sessions refused
     /// it.
     pub(super) fn left_out(&self, planned: &DeliveredItem) -> Option<LeftOut> {
@@ -807,7 +837,8 @@ impl<P: Following> AttemptSession<P> {
         if self.record.replacements.reevaluated().is_empty() {
             return Ok(Arc::clone(&self.record.content));
         }
-        let delivered = Replacements::new(self.record.replacements.pinned().iter().copied(), []);
+        let delivered = Replacements::new(self.record.replacements.pinned().iter().copied(), [])
+            .scored_by(self.record.replacements.scoring());
         test_content::replaced(
             transaction,
             &self.record.cache,

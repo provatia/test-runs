@@ -23,7 +23,7 @@ import {
   type PropertyValues,
 } from "lit";
 
-import { LOCALES } from "../locales/load.ts";
+import { FIRST_LOCALES, LOCALES } from "../locales/load.ts";
 import type { FirstStrings, Language, Locale } from "../locales/locale.ts";
 import { COLUMN } from "../page/column.ts";
 import {
@@ -33,6 +33,7 @@ import {
   languageChoice,
 } from "../page/language.ts";
 import { tabStorage } from "../page/tab-storage.ts";
+import { nameDocument } from "../page/title.ts";
 import { UNSEEN } from "../page/unseen.ts";
 import type { EnteredPages } from "./accepted-code/drawing.ts";
 import * as endpoints from "./api.ts";
@@ -52,9 +53,6 @@ interface Entered {
   readonly pages: EnteredPages;
   readonly locale: Locale;
 }
-
-/** The steps of a candidate whose code is accepted. */
-type EnteredFlow = typeof import("./accepted-code/flow.ts");
 
 /** The pages {@link Entered} shows. */
 const ENTERED_PAGES: Readonly<Record<EnteredView["page"], true>> = {
@@ -82,23 +80,6 @@ const WITHOUT_LANGUAGE_CHOICE: ReadonlySet<View["page"]> = new Set([
   "reading",
   "review",
 ]);
-
-/**
- * The locale of the first load in each language: the strings of its own
- * pages, in one language alone.
- */
-const FIRST_LOCALES: Readonly<
-  Record<Language, () => Promise<Locale<FirstStrings>>>
-> = {
-  en: async () => ({
-    language: "en",
-    strings: (await import("../locales/first/english.ts")).ENGLISH,
-  }),
-  id: async () => ({
-    language: "id",
-    strings: (await import("../locales/first/indonesian.ts")).INDONESIAN,
-  }),
-};
 
 /** The candidate interface. */
 class ProvatiaCandidate extends LitElement {
@@ -202,9 +183,6 @@ class ProvatiaCandidate extends LitElement {
   /** The pages of a candidate whose code is accepted, once asked for. */
   #enteredPages: Promise<EnteredPages> | undefined;
 
-  /** The steps that lead to those pages, once asked for. */
-  #enteredFlow: Promise<EnteredFlow> | undefined;
-
   /** The locale of every page in each language, once asked for. */
   readonly #enteredLocales = new Map<Language, Promise<Locale>>();
 
@@ -229,10 +207,13 @@ class ProvatiaCandidate extends LitElement {
   /** The way of the candidates of the tab. */
   readonly #way = wayOf({
     endpoints,
-    loadPlayer: () =>
-      this.#loadLater(({ pages }) => pages.loadPlayer(this.#language)),
-    loadReport: () => this.#loadLater(({ pages }) => pages.loadReport()),
-    loadEntered: () => this.#loadEnteredFlow(),
+    loadPlayer: async () =>
+      (await this.#loadLater(({ pages }) =>
+        pages.loadPlayer(this.#language),
+      )) !== undefined,
+    loadReport: async () =>
+      (await this.#loadLater(({ pages }) => pages.loadReport())) !== undefined,
+    loadEntered: async () => (await this.#loadLater())?.pages.steps,
     schedule: whenShownAfter,
     storage: this.#storage,
     show: (view, interfaceLanguages) => {
@@ -319,8 +300,11 @@ class ProvatiaCandidate extends LitElement {
         before?.page === view.page && !isHeadingFocused ? words : "";
     }
     this.#words = words;
-    document.documentElement.lang = this.#locale.language;
-    document.title = this.#title();
+    nameDocument(
+      this.#locale.language,
+      this.#title(),
+      this.#way.entry?.organization_name,
+    );
   }
 
   /**
@@ -352,11 +336,11 @@ class ProvatiaCandidate extends LitElement {
     let entered: Entered | undefined;
     if (isEntered(view)) {
       const asked = view;
-      const isLoaded = await this.#loadLater(async (loaded) => {
-        await loaded.pages.prepare(asked, language);
-        entered = loaded;
-      }, language);
-      if (!isLoaded) {
+      entered = await this.#loadLater(
+        ({ pages }) => pages.prepare(asked, language),
+        language,
+      );
+      if (entered === undefined) {
         view = { page: "unanswered" };
       }
     }
@@ -436,35 +420,19 @@ class ProvatiaCandidate extends LitElement {
   }
 
   /**
-   * Has `load` load what the pages of an accepted code need, once they have
-   * loaded; answers whether both have. Why a file did not load is in the
-   * browser's console, and the page loaded again asks for it again.
+   * The pages of an accepted code, once they have loaded and `load` what they
+   * need further; `undefined` where either did not. Why a file did not load
+   * is in the browser's console, and the page loaded again asks for it again.
    */
   async #loadLater(
-    load: (entered: Entered) => Promise<void>,
+    load?: (entered: Entered) => Promise<void>,
     language = this.#language,
-  ): Promise<boolean> {
+  ): Promise<Entered | undefined> {
     try {
-      await load(await this.#loadEntered(language));
+      const entered = await this.#loadEntered(language);
+      await load?.(entered);
       this.#isCodeMissing = false;
-    } catch {
-      this.#isCodeMissing = true;
-    }
-    return !this.#isCodeMissing;
-  }
-
-  /**
-   * Loads the steps of a candidate whose code is accepted, once, and the
-   * pages they lead to beside them; answers the steps, or `undefined` where
-   * they did not load. A code typed starts the load, so that both arrive
-   * with the answer to it.
-   */
-  async #loadEnteredFlow(): Promise<EnteredFlow | undefined> {
-    // `#show` says so where the pages do not load.
-    void this.#loadEntered(this.#language).catch(() => undefined);
-    this.#enteredFlow ??= import("./accepted-code/flow.ts");
-    try {
-      return await this.#enteredFlow;
+      return entered;
     } catch {
       this.#isCodeMissing = true;
       return undefined;
@@ -484,7 +452,10 @@ class ProvatiaCandidate extends LitElement {
     }
   }
 
-  /** What the heading of the page shown says, and its description. */
+  /**
+   * What the heading of the page shown says, and its description as it is
+   * laid out, with a space between two paragraphs.
+   */
   #headingWords(): string {
     const heading = this.renderRoot.querySelector("h1");
     const description = heading?.getAttribute("aria-describedby");
@@ -492,9 +463,9 @@ class ProvatiaCandidate extends LitElement {
       heading,
       description == null
         ? null
-        : this.renderRoot.querySelector(`#${description}`),
+        : this.renderRoot.querySelector<HTMLElement>(`#${description}`),
     ]
-      .map((element) => element?.textContent.replace(/\s+/g, " ").trim())
+      .map((element) => element?.innerText.replace(/\s+/g, " ").trim())
       .filter((text) => text !== undefined && text !== "")
       .join(" ");
   }
@@ -503,13 +474,10 @@ class ProvatiaCandidate extends LitElement {
   #title(): string {
     const { strings } = this.#locale;
     const { view } = this;
-    if (isEntered(view)) {
-      // `#show` shows none of these pages before they have loaded.
-      const entered = this.#entered;
-      return entered?.pages.title(view, entered.locale) ?? "";
-    }
-    const { title } = strings[view.page === "reading" ? "entry" : view.page];
-    return `${title} – ${strings.product}`;
+    // `#show` shows no page of an accepted code before they have loaded.
+    return isEntered(view)
+      ? (this.#entered?.pages.title(view, this.#entered.locale) ?? "")
+      : strings[view.page === "reading" ? "entry" : view.page].title;
   }
 
   /** A message with the control that leads back to the entry page. */
@@ -537,7 +505,6 @@ class ProvatiaCandidate extends LitElement {
       case "entry":
         return html`<main>
           ${entryPage(this.#locale, view, this.#openedWith, (typed) => {
-            void this.#loadEnteredFlow();
             void enter(this.#way, typed);
           })}
         </main>`;
@@ -577,12 +544,13 @@ class ProvatiaCandidate extends LitElement {
   #languageChoice() {
     return WITHOUT_LANGUAGE_CHOICE.has(this.view.page)
       ? nothing
-      : languageChoice(this.#locale, this.#choose);
+      : languageChoice(this.#locale.language, this.#choose);
   }
 
   protected override render() {
     if (this.#locales.size === 0) {
-      return nothing;
+      // What stands in the element, for a page that does not open.
+      return html`<slot></slot>`;
     }
     // The status region stays from page to page, so that what it is given
     // is said.

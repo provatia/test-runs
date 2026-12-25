@@ -17,11 +17,12 @@ import {
   inputWidthSamples,
   sharedCssSamples,
 } from "../samples/shared-classes.ts";
+import { readPnpDocument } from "../src/accessibility/pnp-document.ts";
 import {
   defaultRegistry,
   interactionRenderer,
-  readPnpDocument,
   Registry,
+  RenderingFailedEvent,
 } from "../src/index.ts";
 import { bodyOf, focusOnceUpdated, onceUpdated } from "./support.ts";
 
@@ -59,6 +60,10 @@ interface Arguments {
    * selector through one shadow root, if any.
    */
   readonly pressed: string | undefined;
+  /** Whether what they pressed fails, as the download of a missing file. */
+  readonly fails: boolean;
+  /** The direction of the page. */
+  readonly direction: "ltr" | "rtl";
   /** Whether the time spent on the item counts for its score. */
   readonly timeCounts: boolean;
   /** Whether the code of the item's choice interaction does not load. */
@@ -91,16 +96,16 @@ UNLOADED.define(
 /** A choice interaction of four planets, bound to `RESPONSE`. */
 const PLANETS = `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt>Which planet is closest to the Sun?</qti-prompt><qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice><qti-simple-choice identifier="Venus">Venus</qti-simple-choice><qti-simple-choice identifier="Earth">Earth</qti-simple-choice><qti-simple-choice identifier="Mars">Mars</qti-simple-choice></qti-choice-interaction>`;
 
-/** A catalog card of `support` holding `content`, as the kernel gives it. */
+/** A catalog card of `support` holding `resource`, as the kernel gives it. */
 function cardOf(
   support: string,
   catalog: string,
-  content: string,
+  resource: string,
 ): CatalogCard {
   return {
     document: { kind: "item" },
     catalog,
-    card: `<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="${support}"><qti-html-content>${content}</qti-html-content></qti-card>`,
+    card: `<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="${support}">${resource}</qti-card>`,
   };
 }
 
@@ -149,6 +154,14 @@ function render(story: Arguments): HTMLElement {
   item.catalogCards = story.catalogCards;
   item.itemKey = "I1" as ItemKey;
   item.highlights = story.highlights;
+  item.dir = story.direction;
+  if (story.fails) {
+    // The tests look at a story once nothing in it is busy.
+    item.ariaBusy = "true";
+    item.addEventListener(RenderingFailedEvent.type, () => {
+      item.ariaBusy = null;
+    });
+  }
   const { focused, pressed, highlighting } = story;
   if (highlighting === "note") {
     onceUpdated(item, () => {
@@ -212,6 +225,8 @@ const META: Meta<Arguments> = {
     catalogCards: [],
     focused: undefined,
     pressed: undefined,
+    fails: false,
+    direction: "ltr",
     timeCounts: false,
     isUnloaded: false,
     finalOnceChosen: false,
@@ -249,8 +264,8 @@ const HIGHLIGHTS = [highlightOf(0, 14), highlightOf(76, 96, "Like Earth")];
 
 /**
  * Text the candidate highlighted, marked by the highlighter and an
- * underline, each highlight followed by its control, which shows a note
- * where it has one.
+ * underline: the words themselves open the highlight, and end in a sign
+ * where it has a note.
  */
 export const Highlights: Story = {
   args: { highlights: HIGHLIGHTS, supports: ["note-taking-on-screen"] },
@@ -293,10 +308,25 @@ export const NoMoreHighlights: Story = {
   },
 };
 
-/** The item's content is written right to left. */
+/**
+ * The page and the item's content are written right to left, and a card's
+ * file, whose name is Arabic, could not be downloaded.
+ */
 export const RightToLeft: Story = {
   args: {
-    body: `<div dir="rtl" lang="ar"><h2>الكواكب الداخلية</h2><p>عطارد والزهرة والأرض والمريخ هي الكواكب الأقرب إلى الشمس.</p></div>`,
+    direction: "rtl",
+    timeCounts: true,
+    body: `<div dir="rtl" lang="ar"><h2>الكواكب الداخلية</h2><p data-catalog-idref="planets">عطارد والزهرة والأرض والمريخ هي الكواكب الأقرب إلى الشمس.</p></div>`,
+    supports: ["braille"],
+    catalogCards: [
+      cardOf(
+        "braille",
+        "planets",
+        '<qti-file-href mime-type="application/x-brf">/missing/كواكب.brf</qti-file-href>',
+      ),
+    ],
+    pressed: "[data-download] >>> button",
+    fails: true,
   },
 };
 
@@ -453,7 +483,7 @@ export const Glossary: Story = {
       cardOf(
         "glossary-on-screen",
         "elliptical",
-        "<p>Shaped like a stretched circle.</p>",
+        "<qti-html-content><p>Shaped like a stretched circle.</p></qti-html-content>",
       ),
     ],
     pressed: '[data-support="glossary-on-screen"] >>> button',
@@ -472,7 +502,7 @@ export const CardNote: Story = {
       cardOf(
         "linguistic-guidance",
         "elliptical",
-        "<p>Elliptical means shaped like an ellipse.</p>",
+        "<qti-html-content><p>Elliptical means shaped like an ellipse.</p></qti-html-content>",
       ),
     ],
   },

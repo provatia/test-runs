@@ -4,9 +4,7 @@
 pub(crate) mod locks;
 pub(crate) mod notifications;
 pub mod schema;
-mod uninterrupted;
 
-use std::io;
 use std::ops::{Deref, DerefMut};
 use std::sync::{Arc, LazyLock};
 use std::time::Instant;
@@ -16,19 +14,19 @@ use opentelemetry::metrics::Histogram;
 use opentelemetry::trace::{SpanKind, Status, TraceContextExt, Tracer};
 use opentelemetry::{Context, KeyValue, global};
 use provatia_service::telemetry::SCOPE;
-use provatia_service::transactions::{self, LONGEST_SILENCE, unless_silent};
-use provatia_service::{connect_options, pool_options, within};
+use provatia_service::transactions::{self, LONGEST_SILENCE, uninterrupted};
+use provatia_service::{Background, open_pool, pool_options, within};
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use thiserror::Error;
 use time::OffsetDateTime;
-use tokio::sync::Semaphore;
+use tokio::sync::futures::Notified;
+use tokio::sync::{Notify, Semaphore};
 
-use provatia_service::notifications::{Listener, Outbox, Waiting};
+use provatia_service::notifications::{Outbox, Waiting, listen};
 
 use self::notifications::Subject;
 use self::schema::{MigrationError, SchemaError};
-pub(crate) use self::uninterrupted::uninterrupted;
 use crate::configuration::{ConfiguredDatabase, DatabaseConfiguration, DatabaseName};
 use crate::id::TenantId;
 
@@ -39,8 +37,7 @@ use crate::id::TenantId;
 /// operator requests as the pool holds would each hold one connection and
 /// wait for another until the pool's acquire timeout. The other directory
 /// transactions, such as the lookup of a tenant not cached, hold their
-/// connection for one statement; the reads of the suspended tenants have a
-/// connection of their own. The number is chosen, not measured.
+/// connection for one statement. The number is chosen, not measured.
 const DIRECTORY_POOL_SIZE: u32 = 4;
 
 /// The duration of each transaction, by database, role, and outcome.
@@ -52,17 +49,27 @@ static TRANSACTION_DURATION: LazyLock<Histogram<f64>> = LazyLock::new(|| {
         .build()
 });
 
-/// A configured database: a pool of connections to it, the outbox that
-/// sends the notifications of the changes committed on it, and the requests
-/// waiting for those changes. Copies share them all.
+/// A configured database: a pool of connections to it, and what the instance
+/// keeps of it whichever pool reaches it. Copies share both.
 #[derive(Clone, Debug)]
 pub struct Database {
     pool: PgPool,
+    shared: Arc<Shared>,
+}
+
+/// What an instance keeps of a database once.
+#[derive(Debug)]
+struct Shared {
+    /// Sends the notifications of the changes committed on it.
     outbox: Outbox<Subject>,
+    /// The requests waiting for those changes.
     waiting: Arc<Waiting<Subject>>,
+    /// Notified as a transaction that queued a call to a CAT engine
+    /// commits.
+    queued: Notify,
     /// Held by the waiting request that applies a time limit overdue, one
     /// at a time.
-    overdue: Arc<Semaphore>,
+    overdue_turns: Semaphore,
 }
 
 impl Database {
@@ -73,31 +80,34 @@ impl Database {
     }
 
     /// The requests waiting for changes committed on the database, which
-    /// its [`Listener`] wakes.
+    /// [`Databases::listen`] wakes.
     pub(crate) fn waiting(&self) -> &Waiting<Subject> {
-        &self.waiting
+        &self.shared.waiting
+    }
+
+    /// Completes once a transaction of this instance that queued a call to a
+    /// CAT engine commits after this call.
+    pub(crate) fn queued(&self) -> Notified<'_> {
+        self.shared.queued.notified()
     }
 
     /// The turn of a waiting request to apply a time limit of its attempt
     /// that is overdue: one request at a time, so that where many limits
     /// elapse together their requests take no more of the pool than one
     /// worker does.
-    pub(crate) fn overdue(&self) -> &Semaphore {
-        &self.overdue
+    pub(crate) fn overdue_turns(&self) -> &Semaphore {
+        &self.shared.overdue_turns
     }
 
     /// The database through a pool of its own of at most `connections`,
-    /// opened when first used, with the outbox and the waiting requests of
-    /// this one, so that what uses it never waits behind the requests that
-    /// hold this one's.
-    pub(crate) fn alone(&self, connections: u32) -> Self {
+    /// opened when first used, so that what uses it never waits behind the
+    /// requests that hold this one's.
+    pub(crate) fn with_own_pool(&self, connections: u32) -> Self {
         Self {
             pool: pool_options()
                 .max_connections(connections)
                 .connect_lazy_with(PgConnectOptions::clone(&self.pool.connect_options())),
-            outbox: self.outbox.clone(),
-            waiting: Arc::clone(&self.waiting),
-            overdue: Arc::clone(&self.overdue),
+            shared: Arc::clone(&self.shared),
         }
     }
 }
@@ -120,7 +130,7 @@ impl Databases {
 
     /// The database `main` as the transactions on the tenant directory
     /// reach it: through a pool of `DIRECTORY_POOL_SIZE` connections of
-    /// its own, with the outbox and the waiting requests of `main`.
+    /// its own.
     #[must_use]
     pub fn directory(&self) -> &Database {
         &self.directory
@@ -128,18 +138,18 @@ impl Databases {
 
     /// The configured names of the databases, `main` first.
     pub fn names(&self) -> impl Iterator<Item = &DatabaseName> {
-        self.by_name().map(|(name, _)| name)
+        self.with_names().map(|(name, _)| name)
     }
 
     /// Every database, `main` first.
     pub(crate) fn all(&self) -> impl Iterator<Item = &Database> {
-        self.by_name().map(|(_, database)| database)
+        self.with_names().map(|(_, database)| database)
     }
 
     /// The database with this name.
     #[must_use]
     pub(crate) fn named(&self, name: &DatabaseName) -> Option<&Database> {
-        self.by_name()
+        self.with_names()
             .find(|(candidate, _)| candidate == name)
             .map(|(_, database)| database)
     }
@@ -162,9 +172,7 @@ impl Databases {
         );
         let directory = Database {
             pool: pool_with(&configuration.main_database, DIRECTORY_POOL_SIZE).await?,
-            outbox: main.1.outbox.clone(),
-            waiting: Arc::clone(&main.1.waiting),
-            overdue: Arc::clone(&main.1.overdue),
+            shared: Arc::clone(&main.1.shared),
         };
         let mut further = Vec::with_capacity(configuration.further_databases.len());
         for database in &configuration.further_databases {
@@ -177,36 +185,32 @@ impl Databases {
         })
     }
 
-    /// Applies to every database the migrations it lacks, reporting how
-    /// many each received.
+    /// Applies to every database the migrations it lacks.
     ///
     /// # Errors
     ///
     /// Returns which database a migration failed on, and why.
-    pub async fn migrate(&self) -> Result<Vec<(DatabaseName, usize)>, MigrationError> {
-        let mut applied = Vec::new();
-        for (name, database) in self.by_name() {
-            let count =
-                schema::migrate(&database.pool)
-                    .await
-                    .map_err(|failure| MigrationError {
-                        database: name.clone(),
-                        failure,
-                    })?;
-            applied.push((name.clone(), count));
+    pub async fn migrate(&self) -> Result<(), MigrationError> {
+        for (name, database) in self.with_names() {
+            schema::migrate(&database.pool)
+                .await
+                .map_err(|error| MigrationError {
+                    database: name.clone(),
+                    error,
+                })?;
         }
-        Ok(applied)
+        Ok(())
     }
 
-    /// Checks that this kernel may serve every database: that the schema
-    /// of each is of the kernel's version, or of a later one declared
-    /// compatible with it.
+    /// Checks that this kernel may serve every database: that each holds
+    /// every migration of the kernel, and later ones only if they declare it
+    /// compatible.
     ///
     /// # Errors
     ///
     /// Returns the first database it may not serve, and why.
     pub async fn check_schemas(&self) -> Result<(), SchemaError> {
-        for (name, database) in self.by_name() {
+        for (name, database) in self.with_names() {
             schema::check(&database.pool)
                 .await
                 .map_err(|failure| SchemaError {
@@ -217,40 +221,32 @@ impl Databases {
         Ok(())
     }
 
-    /// Waits until the notifications of every change committed so far are
-    /// sent, so that a command that ends once it has committed a change
-    /// notifies every instance of it.
-    pub async fn notifications_sent(&self) {
-        for database in self.all() {
-            database.outbox.flushed().await;
-        }
-    }
-
-    /// Starts a [`Listener`] on every database, on the channels it notifies
-    /// on, returning once each one listens, and failing on the first that
-    /// cannot.
+    /// Starts listening on every database, returning once each connection
+    /// listens, and failing on the first that cannot.
     ///
     /// # Errors
     ///
     /// Returns which database cannot be listened on, and why.
-    pub(crate) async fn listen(&self) -> Result<Vec<Listener>, DatabaseListenError> {
-        let mut listeners = Vec::with_capacity(1 + self.further.len());
-        let channels =
-            iter::once(Subject::MAIN_CHANNELS).chain(iter::repeat(Subject::TENANT_DATA_CHANNELS));
-        for ((name, database), channels) in self.by_name().zip(channels) {
-            let listener = Listener::start(&database.pool, channels, Arc::clone(&database.waiting))
-                .await
-                .map_err(|error| DatabaseListenError {
-                    database: name.clone(),
-                    error,
-                })?;
-            listeners.push(listener);
+    pub(crate) async fn listen(&self) -> Result<Vec<Background>, DatabaseListenError> {
+        let mut listening = Vec::with_capacity(1 + self.further.len());
+        for (name, database) in self.with_names() {
+            let task = listen(
+                &database.pool,
+                Subject::CHANNELS,
+                Arc::clone(&database.shared.waiting),
+            )
+            .await
+            .map_err(|error| DatabaseListenError {
+                database: name.clone(),
+                error,
+            })?;
+            listening.push(task);
         }
-        Ok(listeners)
+        Ok(listening)
     }
 
     /// The databases with their names, `main` first.
-    pub(crate) fn by_name(&self) -> impl Iterator<Item = &(DatabaseName, Database)> {
+    pub(crate) fn with_names(&self) -> impl Iterator<Item = &(DatabaseName, Database)> {
         iter::once(&self.main).chain(&self.further)
     }
 }
@@ -267,9 +263,12 @@ impl fmt::Debug for Databases {
 pub struct Transaction {
     inner: transactions::Transaction,
     observation: Observation,
-    outbox: Outbox<Subject>,
+    /// What the instance keeps of the database it is on.
+    shared: Arc<Shared>,
     /// The subjects to notify once the transaction commits.
     notifications: Vec<Subject>,
+    /// Whether it queued a call to a CAT engine.
+    queued: bool,
 }
 
 impl Transaction {
@@ -304,8 +303,9 @@ impl Transaction {
         Ok(Self {
             inner,
             observation,
-            outbox: database.outbox.clone(),
+            shared: Arc::clone(&database.shared),
             notifications: Vec::new(),
+            queued: false,
         })
     }
 
@@ -313,6 +313,14 @@ impl Transaction {
     /// if it does not.
     pub(crate) fn notify_after_commit(&mut self, subject: Subject) {
         self.notifications.push(subject);
+    }
+
+    /// Has the instance's worker of the calls to CAT engines look for one to
+    /// claim once the transaction, which queued one, commits. The workers of
+    /// the others find it at their next look, should this one have enough to
+    /// do.
+    pub(crate) fn wake_worker_after_commit(&mut self) {
+        self.queued = true;
     }
 
     /// Commits the transaction and, once it has committed, sends the
@@ -334,8 +342,9 @@ impl Transaction {
         let Self {
             inner,
             mut observation,
-            outbox,
+            shared,
             notifications,
+            queued,
         } = self;
         // It may run in a task of its own, where the silence of the request is
         // not heard.
@@ -346,7 +355,10 @@ impl Transaction {
             Outcome::Error
         };
         if committed.is_ok() {
-            outbox.send(notifications);
+            shared.outbox.send(notifications);
+            if queued {
+                shared.queued.notify_waiters();
+            }
         }
         committed
     }
@@ -471,39 +483,6 @@ pub async fn directory_transaction(database: &Database) -> Result<Transaction, s
     Transaction::begin(database, "BEGIN", Role::Directory, None).await
 }
 
-/// `query`, a statement that reads the tenant directory, sent with the
-/// statement that takes the role `provatia_directory` in one message, which
-/// one round trip answers: PostgreSQL runs the statements of a message in
-/// one transaction, which `SET LOCAL` lasts for.
-pub(crate) fn as_directory(query: &'static str) -> AssertSqlSafe<String> {
-    // Built from the name of a role and a statement written as a constant.
-    AssertSqlSafe(format!(
-        "SET LOCAL ROLE {}; {query}",
-        Role::Directory.name()
-    ))
-}
-
-/// What `work` on a database that no request waits for comes to, or a failure
-/// of the database once it has held a connection for [`LONGEST_SILENCE`] and
-/// heard nothing, its server gone, as a request is then given up. Work that
-/// goes on for longer, such as a loop, gives each round to it, so that the
-/// next one begins anew; and what runs beside other work runs in a task of
-/// its own, since what either hears puts the end of the silence off.
-pub(crate) async fn unless_server_gone<T, E: From<sqlx::Error>>(
-    work: impl Future<Output = Result<T, E>>,
-) -> Result<T, E> {
-    // Boxed, so that a task that gives its work up holds it once.
-    unless_silent(LONGEST_SILENCE, Box::pin(work))
-        .await
-        .unwrap_or_else(|| {
-            let silence = io::Error::new(
-                io::ErrorKind::TimedOut,
-                "the database server does not answer",
-            );
-            Err(sqlx::Error::Io(silence).into())
-        })
-}
-
 /// The name of the unique constraint `error` violates, if it is such a
 /// violation.
 #[must_use]
@@ -553,11 +532,15 @@ async fn connect(
             database: database.name.clone(),
             error,
         })?;
-    Ok(Database {
-        pool,
+    let shared = Shared {
         outbox,
         waiting: Arc::default(),
-        overdue: Arc::new(Semaphore::new(1)),
+        queued: Notify::new(),
+        overdue_turns: Semaphore::new(1),
+    };
+    Ok(Database {
+        pool,
+        shared: Arc::new(shared),
     })
 }
 
@@ -567,16 +550,12 @@ async fn pool_with(
     database: &ConfiguredDatabase,
     pool_size: u32,
 ) -> Result<PgPool, DatabaseConnectError> {
-    let unreachable = |error: sqlx::Error| DatabaseConnectError {
-        database: database.name.clone(),
-        error,
-    };
-    let options = connect_options(&database.url).map_err(unreachable)?;
-    pool_options()
-        .max_connections(pool_size)
-        .connect_with(options)
+    open_pool(&database.url, pool_size)
         .await
-        .map_err(unreachable)
+        .map_err(|error| DatabaseConnectError {
+            database: database.name.clone(),
+            error,
+        })
 }
 
 /// The PostgreSQL role a transaction takes.

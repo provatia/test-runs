@@ -305,8 +305,9 @@ function FromQuestion({
   readonly previewPath: string;
 }): ReactNode {
   const strings = useStrings();
-  const content = useLoaded<ListedContent>(`/v1/content/${id}`);
-  const stored = useLoaded<StoredQuestion>(`/v1/questions/${id}`);
+  const named = encodeURIComponent(id);
+  const content = useLoaded<ListedContent>(`/v1/content/${named}`);
+  const stored = useLoaded<StoredQuestion>(`/v1/questions/${named}`);
   const parent = {
     to: `/item-bank/${id}`,
     title: content.value?.title ?? strings.areas.itemBank,

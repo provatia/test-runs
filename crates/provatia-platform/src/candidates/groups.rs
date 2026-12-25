@@ -2,13 +2,13 @@
 //! within its organisation, and their members. The module owns the tables
 //! `candidate_groups` and `group_members`.
 
+use std::collections::HashMap;
 use std::str::FromStr;
 
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
-use provatia_api::text::{TextError, bounded};
 use provatia_api::{
     EntityTag, IfMatch, Members, MergePatch, Page, PageQuery, PageRequest, Tagged, member,
 };
@@ -30,12 +30,13 @@ use crate::database::Database;
 use crate::id::{CandidateRecordId, GroupId, OrganizationId};
 use crate::records::AuditRecord;
 use crate::staff::assignments;
-use crate::text::composed;
+use crate::text::{CellError, cell};
 
 /// The characters a group's name holds at most.
 const MAX_NAME_CHARACTERS: usize = 200;
 
-/// A group's name: 1 to 200 characters, none a control character.
+/// A group's name: 1 to 200 characters, none a control character, not
+/// starting as a formula, since an export of results writes it in a cell.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct GroupName(String);
 
@@ -47,10 +48,10 @@ impl GroupName {
 }
 
 impl FromStr for GroupName {
-    type Err = TextError;
+    type Err = CellError;
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
-        bounded(&composed(name), MAX_NAME_CHARACTERS).map(Self)
+        cell(name, MAX_NAME_CHARACTERS).map(Self)
     }
 }
 
@@ -301,6 +302,23 @@ pub(crate) async fn list_memberships(
     .bind(records)
     .fetch_all(transaction)
     .await
+}
+
+/// The names of the groups of each of `records`, of the organisation
+/// `transaction` acts for, in order; a record in no group is left out.
+pub(crate) async fn list_names(
+    transaction: &mut PgConnection,
+    records: &[CandidateRecordId],
+) -> Result<HashMap<CandidateRecordId, Vec<String>>, sqlx::Error> {
+    let named: Vec<(CandidateRecordId, Vec<String>)> = sqlx::query_as(
+        "SELECT candidate_record_id, array_agg(name ORDER BY name)
+         FROM group_members JOIN candidate_groups USING (organization_id, group_id)
+         WHERE candidate_record_id = ANY($1) GROUP BY candidate_record_id",
+    )
+    .bind(records)
+    .fetch_all(transaction)
+    .await?;
+    Ok(named.into_iter().collect())
 }
 
 /// Removes each of `members` from its group, of the organisation

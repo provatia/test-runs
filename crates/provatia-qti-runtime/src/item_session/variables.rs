@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 
 use provatia_qti::{BaseType, Cardinality, Identifier, Single, VariableValue, enumeration};
 
-use super::{ItemContent, ItemSession, ItemState};
+use super::{AttemptEnd, ItemContent, ItemSession, ItemState};
 use crate::expression::{Pattern, Variables, Work};
 use crate::random::Random;
 
@@ -86,13 +86,13 @@ impl ItemSession {
 
     /// The value of a variable as the expressions of a test read it: as
     /// [`ItemSession::variable`] gives it, but for a response while the
-    /// candidate is at an attempt that has not ended, whose responses are not
-    /// submitted: then that of the last submission, and NULL before the
-    /// first (interpretation INT-095).
+    /// responses are not submitted, before an attempt that counts has ended:
+    /// then that of the last submission, and NULL before the first
+    /// (interpretation INT-095).
     pub(crate) fn submitted(&self, identifier: &Identifier) -> VariableValue {
-        let is_answering =
-            self.num_attempts > 0 && self.state() != ItemState::Closed && !self.between_attempts();
-        if is_answering && self.responses.contains_key(identifier) {
+        let is_submitted =
+            self.state == ItemState::Closed || self.ended_attempt == Some(AttemptEnd::Counted);
+        if !is_submitted && self.responses.contains_key(identifier) {
             return self
                 .last_submission
                 .get(identifier)
@@ -113,6 +113,7 @@ impl ItemSession {
                 .or_else(|| self.outcomes.get(identifier))
                 .or_else(|| self.templates.get(identifier))
                 .or_else(|| self.contexts.get(identifier))
+                .or_else(|| self.context_defaults.get(identifier))
                 .or_else(|| (*identifier == *QTI_CONTEXT).then_some(&self.qti_context))
                 .map(Cow::Borrowed);
         };
@@ -133,21 +134,6 @@ impl ItemSession {
 
     /// The identifiers of every variable of the session, built-in ones
     /// first.
-    ///
-    /// ```
-    /// # use provatia_qti_runtime::ItemSession;
-    /// # let content = include!(concat!(env!("CARGO_MANIFEST_DIR"), "/doc/red_planet.rs"));
-    /// let session = ItemSession::new(&content, 1);
-    /// let identifiers: Vec<&str> = session
-    ///     .variable_identifiers()
-    ///     .map(provatia_qti::Identifier::as_str)
-    ///     .collect();
-    /// assert_eq!(
-    ///     identifiers,
-    ///     ["numAttempts", "duration", "completionStatus", "QTI_CONTEXT", "RESPONSE", "SCORE"]
-    /// );
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
     pub fn variable_identifiers(&self) -> impl Iterator<Item = &Identifier> {
         BuiltIn::ALL
             .iter()
@@ -161,29 +147,13 @@ impl ItemSession {
                     .filter(|identifier| !self.outcomes.contains_key(*identifier)),
             )
             .chain(self.templates.keys())
-            .chain(self.contexts.keys())
+            .chain(self.context_defaults.keys())
     }
 
     /// The cardinality and base type of a variable of `content`, the
     /// session's content, built-in ones included, or of an outcome a CAT
     /// engine has set that `content` does not declare: then those of its
     /// value, and single cardinality for NULL.
-    ///
-    /// ```
-    /// # use provatia_qti::{BaseType, Cardinality, Identifier};
-    /// # use provatia_qti_runtime::ItemSession;
-    /// # let content = include!(concat!(env!("CARGO_MANIFEST_DIR"), "/doc/red_planet.rs"));
-    /// let session = ItemSession::new(&content, 1);
-    /// assert_eq!(
-    ///     session.variable_type(&content, &Identifier::from_static("duration")),
-    ///     Some((Cardinality::Single, Some(BaseType::Duration)))
-    /// );
-    /// assert_eq!(
-    ///     session.variable_type(&content, &Identifier::from_static("RESPONSE")),
-    ///     Some((Cardinality::Single, Some(BaseType::Identifier)))
-    /// );
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
     #[must_use]
     pub fn variable_type(
         &self,
@@ -240,6 +210,17 @@ impl ItemSession {
             return default.clone();
         }
         content.declared_default(identifier)
+    }
+
+    /// The value `completionStatus` starts an attempt with, unless the item
+    /// is adaptive and has carried another to it (QTI 3.0.1 information
+    /// model, section 2.2.2.3).
+    pub(super) fn starting_status(&self) -> CompletionStatus {
+        if self.num_attempts == 0 {
+            CompletionStatus::NotAttempted
+        } else {
+            CompletionStatus::Unknown
+        }
     }
 
     /// The values the outcomes of `content` start each response processing
@@ -357,6 +338,33 @@ mod tests {
         ItemContent::new(item).expect("the runtime runs the item")
     }
 
+    #[test]
+    fn each_variable_is_named_once_with_its_type() {
+        let content = masked("A");
+        let session = ItemSession::new(&content, 1);
+        let named: Vec<_> = session
+            .variable_identifiers()
+            .map(|identifier| {
+                let (cardinality, base_type) = session.variable_type(&content, identifier)?;
+                Some((identifier.as_str(), cardinality, base_type))
+            })
+            .collect();
+        let single =
+            |identifier, base_type| Some((identifier, Cardinality::Single, Some(base_type)));
+        assert_eq!(
+            named,
+            [
+                single("numAttempts", BaseType::Integer),
+                single("duration", BaseType::Duration),
+                single("completionStatus", BaseType::Identifier),
+                Some(("QTI_CONTEXT", Cardinality::Record, None)),
+                single("RESPONSE", BaseType::String),
+                single("FOUND", BaseType::Boolean),
+                single("MASK", BaseType::String),
+            ]
+        );
+    }
+
     /// `FOUND` once `response` is submitted to a session of `content`.
     fn found(content: &ItemContent, response: &str) -> Option<VariableValue> {
         let mut session = ItemSession::new(content, 1);
@@ -386,7 +394,7 @@ mod tests {
             work: &Work::new(),
         };
         let compiled = variables.pattern(&mask).expect("MASK holds a pattern");
-        assert_eq!(compiled.matches("Mars"), Some(true));
+        assert_eq!(compiled.matches("Mars", variables.work), Some(true));
         let restored = ItemSession::restore(&content, &session.save()).expect("it restores");
         assert_eq!(restored.patterns.get(&mask), Some(compiled));
 

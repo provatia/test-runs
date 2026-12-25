@@ -11,7 +11,6 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use provatia_qti::{ExternalScored, Identifier, OutcomeDeclaration};
 use serde::Deserialize;
-use serde_json::json;
 use uuid::Uuid;
 
 use super::item_summary::ItemSummary;
@@ -20,7 +19,6 @@ use super::{Location, modules, referrers, topics};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
 use crate::database::locks::{self, LockKey, LockMode};
 use crate::database::{Transaction, tenant_transaction, violated_unique_constraint};
-use crate::events::{EventActor, EventType, NewEvent, Resource};
 use crate::id::{ContentId, ContentKind, RootId, TenantId};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -180,7 +178,7 @@ pub(super) struct NewObject<'d> {
     pub(super) qti_identifier: &'d Identifier,
     /// The title its document declares.
     pub(super) title: &'d str,
-    /// What a list says of its document, when it is an item.
+    /// What the kernel says of its document, when it is an item.
     pub(super) item: Option<&'d ItemSummary>,
 }
 
@@ -189,7 +187,7 @@ pub(super) struct NewObject<'d> {
 pub(super) struct NewVersion<'d> {
     /// The title the document declares.
     pub(super) title: &'d str,
-    /// What a list says of the document, when it is an item.
+    /// What the kernel says of the document, when it is an item.
     pub(super) item: Option<ItemSummary>,
     /// Who, other than processing, scores an outcome the document declares.
     pub(super) scorers: Vec<&'static str>,
@@ -376,18 +374,6 @@ pub(super) async fn list_by_qti_identifiers(
         .collect())
 }
 
-/// The event that `actor` created version `version` of the content object
-/// `id`.
-pub(super) fn versioned_event(actor: EventActor, id: ContentId, version: i32) -> NewEvent {
-    NewEvent {
-        kind: EventType::ContentVersioned,
-        actor,
-        resource: Resource::Content(id),
-        state: json!({ "version": version }),
-        preview: false,
-    }
-}
-
 /// Stores each of `versions`, the latest of its content object, in `root`,
 /// whose paths [`roots`] places, and gives each object its version's title,
 /// references, and what a list says of an item.
@@ -405,6 +391,8 @@ pub(super) async fn insert_versions(
     let mut maxima = Vec::with_capacity(versions.len());
     let mut documents = Vec::with_capacity(versions.len());
     let mut scorers = Vec::with_capacity(versions.len());
+    let mut key_faults = Vec::with_capacity(versions.len());
+    let mut materials = Vec::with_capacity(versions.len());
     let mut imported = Vec::with_capacity(versions.len());
     for version in versions {
         ids.push(version.id);
@@ -416,15 +404,20 @@ pub(super) async fn insert_versions(
         maxima.push(item.and_then(|item| item.maximum_score));
         documents.push(version.new.document);
         scorers.push(joined(&version.new.scorers));
+        key_faults.push(item.and_then(|item| item.key_fault));
+        materials.push(item.map_or_default(|item| joined(&item.companion_materials)));
         imported.push(version.new.imported);
     }
     sqlx::query(
         "INSERT INTO content_versions
-             (tenant_id, root_id, content_id, version, path, title, document, external_scored, imported)
+             (tenant_id, root_id, content_id, version, path, title, document, external_scored, key_fault,
+              companion_materials, imported)
          SELECT $1, $2, version.content_id, version.version, version.path, version.title, version.document,
-                string_to_array(version.scorers, E'\\x1f'), version.imported
-         FROM unnest($3::uuid[], $4::integer[], $5::text[], $6::text[], $7::text[], $8::text[], $9::boolean[])
-              AS version (content_id, version, path, title, document, scorers, imported)",
+                string_to_array(version.scorers, E'\\x1f'), version.key_fault,
+                string_to_array(version.materials, E'\\x1f'), version.imported
+         FROM unnest($3::uuid[], $4::integer[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[],
+                     $10::text[], $11::boolean[])
+              AS version (content_id, version, path, title, document, scorers, key_fault, materials, imported)",
     )
     .bind(tenant.uuid())
     .bind(root.uuid())
@@ -434,6 +427,8 @@ pub(super) async fn insert_versions(
     .bind(&titles)
     .bind(&documents)
     .bind(&scorers)
+    .bind(&key_faults)
+    .bind(&materials)
     .bind(&imported)
     .execute(&mut **transaction)
     .await?;

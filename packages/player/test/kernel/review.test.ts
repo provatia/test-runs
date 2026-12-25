@@ -23,9 +23,11 @@ import {
   candidateClient,
   endTest,
   interceptRequests,
+  moveTo,
   noticesOf,
   openPlayer,
   placePlayer,
+  recordRequests,
   textOf,
 } from "./placed-player.ts";
 
@@ -140,6 +142,26 @@ test("under the review policy responses_and_solutions, the player shows each ite
   expect(scores.at(-1)).toBe(ENGLISH_LATER.review.score(0));
 });
 
+/** player/shell#Drawing in review */
+test("the review shows a drawing as the candidate drew it", async () => {
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS, {
+    review_policy: "responses",
+  });
+  await moveTo(candidateSessionToken, "I3");
+  const element = placePlayer(candidateSessionToken);
+  const canvas = (await whenShown(element, "canvas")) as HTMLCanvasElement;
+  await expect.poll(() => canvas.ariaDisabled).toBeNull();
+  const blank = canvas.toDataURL();
+  canvas.focus();
+  await userEvent.keyboard(" {Escape}");
+  const drawn = canvas.toDataURL();
+  expect(drawn).not.toBe(blank);
+  await endTest(element);
+  const review = await whenShown(element, "provatia-review");
+  const reviewed = (await whenShown(review, "canvas")) as HTMLCanvasElement;
+  await expect.poll(() => reviewed.toDataURL()).toBe(drawn);
+});
+
 /** player/shell#Review with supports */
 test("the review shows its items at the magnification the PNP document activates, with the glossary entries the kernel returns", async () => {
   // The operations package holds no catalog, so the review the kernel
@@ -232,6 +254,21 @@ test("a comment the candidate leaves without pressing Save is saved with its ite
   await expect
     .poll(async () => (await commentField(element)).value)
     .toBe(comment);
+});
+
+/** player/shell#Comment typed as the candidate goes on */
+test("a comment whose field keeps the focus as the candidate goes on, as with a screen reader's press, is sent before the move", async () => {
+  const requests = recordRequests();
+  const element: ProvatiaPlayer = await openPlayer(OPERATIONS);
+  await userEvent.click(await commentField(element));
+  await userEvent.keyboard("The picture is missing");
+  (await whenShown(element, '[part="next"]')).click();
+  await whenShown(element, '[data-choice-identifier="ChoiceB"]');
+  expect(
+    requests()
+      .filter(({ method }) => method === "POST" || method === "PUT")
+      .map(({ url }) => url.slice(url.lastIndexOf("/") + 1)),
+  ).toEqual(["comment", "moves"]);
 });
 
 /** player/shell#Comment typed as a break of another page starts */

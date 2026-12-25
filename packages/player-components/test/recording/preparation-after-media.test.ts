@@ -111,23 +111,33 @@ test("media that loops without an end holds the preparation for one play", async
 });
 
 /** player/rendering#Question that does not play */
-test("the preparation starts once the media has stood still for 20 seconds, whether it did not load or is paused", async () => {
-  hurryClock();
-  const unloaded = await placeAfterMedia('max-plays="1"');
-  await waitToSay(unloaded.component, ENGLISH_RECORDING.listening);
-  const began = performance.now();
-  await waitToSay(unloaded.component, PREPARING);
-  expect(performance.now() - began).toBeGreaterThan(15_000);
-  unloaded.item.remove();
+test("the preparation starts once media that does not load has stood still for 20 seconds", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { item, component } = await placeAfterMedia('max-plays="1"');
+  await waitToSay(component, ENGLISH_RECORDING.listening);
+  vi.advanceTimersByTime(19_500);
+  await component.updateComplete;
+  expect(said(component)).toBe(ENGLISH_RECORDING.listening);
+  vi.advanceTimersByTime(500);
+  await waitToSay(component, PREPARING);
+  item.remove();
+});
 
-  const paused = await placeAfterMedia('max-plays="1"');
-  await waitToSay(paused.component, ENGLISH_RECORDING.listening);
-  await play(paused.audio, 30);
-  await expect.poll(() => paused.audio.currentTime).toBeGreaterThan(0.3);
-  paused.audio.pause();
-  await waitToSay(paused.component, PREPARING);
-  expect(paused.plays.ended).toBe(0);
-  paused.item.remove();
+/** player/rendering#Question that does not play */
+test("the preparation starts once media that is paused has stood still", async () => {
+  hurryClock();
+  const { item, component, audio, plays } =
+    await placeAfterMedia('max-plays="1"');
+  await waitToSay(component, ENGLISH_RECORDING.listening);
+  await play(audio, 30);
+  await expect.poll(() => audio.currentTime).toBeGreaterThan(0.3);
+  audio.pause();
+  await waitToSay(component, PREPARING);
+  expect(plays.ended).toBe(0);
+  item.remove();
 });
 
 test("media that plays for longer than it may stand still is heard to its end", async () => {

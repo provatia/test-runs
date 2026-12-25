@@ -88,15 +88,6 @@ pub enum RequestError {
 impl RequestError {
     /// The code the condition is answered with, or `None` for work that did
     /// not complete, which is the service's own failure.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_api::{RequestCode, RequestError};
-    ///
-    /// assert_eq!(RequestError::TooLarge.code(), Some(RequestCode::BodyTooLarge));
-    /// assert_eq!(RequestError::TooDeep.code(), Some(RequestCode::MalformedRequest));
-    /// ```
     #[must_use]
     pub const fn code(&self) -> Option<RequestCode> {
         Some(match self {
@@ -154,13 +145,6 @@ pub struct InvalidField {
 
 impl InvalidField {
     /// The entry of the field `field`, with what is wrong with it.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let invalid = provatia_api::InvalidField::new("limit", "must be a whole number");
-    /// assert_eq!(invalid.field, "limit");
-    /// ```
     #[must_use]
     pub fn new(field: impl Into<String>, detail: impl Into<String>) -> Self {
         Self {
@@ -177,23 +161,6 @@ impl InvalidField {
 /// # Errors
 ///
 /// Refuses `text` as [`RequestError::NotFound`].
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::{Id, RequestError, Resource};
-///
-/// enum Tenant {}
-///
-/// impl Resource for Tenant {
-///     const PREFIX: &'static str = "ten";
-///     const NAME: &'static str = "a tenant";
-///     const SCHEMA: &'static str = "TenantId";
-/// }
-///
-/// let refused = provatia_api::from_path::<Id<Tenant>>("crd_00000000000000000000000000");
-/// assert!(matches!(refused, Err(error) if matches!(error, RequestError::NotFound(_))));
-/// ```
 pub fn from_path<T: FromStr<Err = ResourceIdError>>(text: &str) -> Result<T, RequestError> {
     text.parse().map_err(RequestError::NotFound)
 }

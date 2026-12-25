@@ -210,7 +210,7 @@ An assembly SHALL be able to state as `score_scale` that the test's `SCORE` is `
 
 #### Scenario: Essay still to be marked
 - **WHEN** a candidate of a test out of 100 gets 2 of the 4 points of its choices, and a marker later gives the essay 4 of 6
-- **THEN** the result is not final and its score is 20 before the mark, and it is final with 60 after it
+- **THEN** the result is not final and gives no score before the mark, and it is final with 60 after it
 
 #### Scenario: Wrong answers that cost points
 - **WHEN** a candidate of a test out of 100 has less than 0 points

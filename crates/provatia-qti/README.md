@@ -11,7 +11,7 @@ use provatia_qti::{AssessmentItem, DocumentError};
 
 fn main() -> Result<(), DocumentError> {
     let text = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-    identifier="planets" title="Planets" time-dependent="false">
+    identifier="planets" title="Planets" xml:lang="en" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
   <qti-item-body>
     <qti-choice-interaction response-identifier="RESPONSE">
@@ -39,7 +39,7 @@ fn main() -> Result<(), DocumentError> {
 
 | Document | Type | Read from | Beside `to_xml`, it gives |
 |---|---|---|---|
-| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `conformance_features`, `vendor_extensions`, `misfit_rules`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
+| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `conformance_features`, `vendor_extensions`, `misfit_rules`, `unmatched_keys`, `scores_nobody`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
 | Shared stimulus | `AssessmentStimulus` | Text, tree | `describe`, `conformance_features`, `rewrite_asset_references`, `catalog_cards` |
 | Test | `AssessmentTest` | Text; a tree with its section documents, and with the `DeclaredVariables` of its items | `describe`, `conformance_features`, `vendor_extensions`, `misfit_rules`, `item_refs`, `section_refs`, `rubric_blocks_at` |
 | Section document | `AssessmentSection` | Text, tree | `describe`, `conformance_features`, `vendor_extensions`, `item_refs`, `section_refs` |
@@ -67,8 +67,8 @@ flowchart LR
 
 | Step | Checks | Stops |
 |---|---|---|
-| Parse | Well-formedness, and the limits of `specs/qti/content-model` "Reader limits", "Length of a name", "Size of a document", and "Length of an identifier or a title" | At the first violation |
-| Read | Each element, attribute, and value against the XSD, and the rules about one element alone, such as the names of extension attributes | Never: an element that cannot be read is reported, and reading goes on |
+| Parse | Well-formedness, and the limits of `specs/qti/content-model` "Reader limits", "Length of a name", and "Size of a document" | At the first violation |
+| Read | Each element, attribute, and value against the XSD, and the rules about one element alone, such as the names of extension attributes and the length of an identifier | Never: an element that cannot be read is reported, and reading goes on |
 | Check | What one element cannot show: that references name what the document declares, identifiers are unique, an interaction is bound to a variable it can set, branch rules lead forward, and the Schematron assertions hold | Never, and is left out when the model could not be built |
 
 The declaration of an element is one statement after its struct, `element!`, which says what each field holds: an attribute, a group of them, or children. Reading, writing, and the walk over content follow from it. `src/element/statement.rs` explains the statement, and its test shows one with what follows from it. A new element takes its struct, its statement, and its name in each enum of what may stand where it does. An element that no statement fits implements `ElementType` by hand.
@@ -90,16 +90,12 @@ A rejected document comes back with its first `MAX_DIAGNOSTICS_REPORTED` violati
 
 Markup that would run script in the candidate's browser is rejected: an event-handler attribute and a URL with a scripting scheme anywhere (INT-003), and in content kept as written also an element that runs script or opens a browsing context, and a `data:` URL (INT-012). The interpretations named here are those of the [conformance suite](../../conformance/interpretations.md).
 
-MathML and SSML, the vocabularies QTI embeds, are kept as written, as trees of `ExtensionElement`, once reading has checked each tree against the MathML 3 or SSML 1.1 schema the QTI 3.0.1 XSD imports, as a validator of XML Schema does. `src/content/vocabulary/` holds the declarations of both schemas, with the W3C notices their licences require, and one of its tests asks `xmllint` with the fetched schemas about every element with every child, attribute, and kind of value. The check leaves to a validator:
-
-| Of | That |
-|---|---|
-| The prefix of a `QName` | It is declared |
-| An `anyURI` | It is a URI |
-| An element of another namespace than QTI's, which a wildcard admits, such as one of SVG in an `annotation-xml` | It is valid against its own schema |
+MathML and SSML, the vocabularies QTI embeds, are kept as written, as trees of `ExtensionElement`, once reading has checked each tree against the MathML 3 or SSML 1.1 schema the QTI 3.0.1 XSD imports, as a validator of XML Schema does. `src/content/vocabulary/` holds the declarations of both schemas, with the W3C notices their licences require, and one of its tests asks `xmllint` with the fetched schemas about every element with every child, attribute, and kind of value.
 
 ### What reading leaves open
 
+- Four things that the XSD refuses are read all the same: `specs/qti/content-model` "What reading leaves to a validator" names them.
+- An element of another vocabulary in MathML or SSML, such as one of SVG in an `annotation-xml`, is not checked against the schema of its own.
 - The file an inclusion names may hold what a check misses, such as the target of a branch rule, so such a check reports nothing where a document holds an inclusion.
 - A section document may branch to a node of the test that includes it. Reading the test with its section documents and items checks what each names of the others.
 - A model built or changed in code is written as it is. One that `read` returned is written as a document that validates and reads back to an equal model, unless the document read was at one of the reader's limits of attributes, namespace declarations, or elements and attributes: the writer declares `xsi:schemaLocation` on the root, and a namespace where an element first needs it, which may pass the limit.
@@ -116,7 +112,7 @@ use provatia_qti::{AssessmentItem, DocumentError, Feature, View};
 
 fn main() -> Result<(), DocumentError> {
     let text = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-    identifier="mars" title="Mars" time-dependent="false">
+    identifier="mars" title="Mars" xml:lang="en" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
     <qti-correct-response><qti-value>MARS</qti-value></qti-correct-response>
   </qti-response-declaration>
@@ -163,13 +159,14 @@ The library resolves no file. `describe`, and reading a test with its documents,
 | Module | Checks |
 |---|---|
 | `corpus` | The round trip of every QTI 3 document of `qti-examples` but those `conformance/corpus-exclusions.tsv` lists, each of which is rejected |
-| `write` | Reading every document of the runtime fixtures; the round trip of the items of the choice and response processing fixtures, of the first item and the test of the total-score fixture, of the planets package's items and test, and of the `qti-examples` item whose custom operator carries vendor attributes; and writing content nested to `xml::MAX_DEPTH` |
+| `write` | Reading every document of the runtime fixtures; the round trip of the items of the choice and response processing fixtures, of an item and the test of the total-score fixture, of the planets package's items and test, and of the `qti-examples` item whose custom operator carries vendor attributes; and writing content nested to `xml::MAX_DEPTH` |
 | `item` | The model read from the choice fixtures of the conformance suite and the first item of the planets package, the rejection of an interaction nested in a choice interaction's prompt or choice, a document with more violations than `MAX_DIAGNOSTICS_REPORTED`, and the cut of each value a violation quotes |
 | `test`, `stimulus`, `content`, `interaction`, `catalog`, `companion`, `include` | Reading and the round trip of each construct, in documents written for one check |
 | `catalog_cards` | The catalog cards a PNP document selects, and the catalogs of an item, a rubric block, and the feedback of a test they are found in |
 | `features` | The feature identifiers of documents of the corpus and the conformance fixtures, and the construct of each feature in a document written to hold it |
 | `vendor_extensions` | The custom interactions and custom operators of items, tests, and section documents, and the selections and orderings a vendor extends, each with its position |
 | `value_types` | The rejection of a rule whose expression gives no value its variable holds and of a comparison of values of two types, each with what to write, and the type of each expression |
+| `unmatched_keys` | The keys that no candidate can give and those of more answers than a candidate can give, the items that score nobody, and that of the items of `qti-examples`, the conformance fixtures, and `content/` one alone is reported, an example whose key has a pair the wrong way round |
 | `unsafe_markup` | The rejection of markup that would run script |
 | `element_ids` | The IDs of a document, and the references to them |
 | `asset_references` | The files a document names, and their references rewritten |

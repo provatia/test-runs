@@ -17,7 +17,7 @@
               "quote": "No test taker will be admitted after test materials have been distributed."
             }
           ],
-          "demands": ["admission-closes-before-start"]
+          "demands": ["admission-closes"]
         },
         {
           "statement": "The staff of the centre check the candidate's ID before they give them a seat, and the photo they registered with, and may photograph them and confirm who they are by biometric means.",
@@ -242,6 +242,27 @@
             "report-downloaded-by-candidate",
             "report-verified-by-code"
           ]
+        },
+        {
+          "statement": "A candidate whom the staff dismiss from the test has their scores cancelled, and cancelled scores are not reported.",
+          "cites": [
+            {
+              "document": "HLR",
+              "at": "p. 11",
+              "quote": "you will be dismissed from the test. Your test fees will be forfeited and your scores will be canceled"
+            },
+            {
+              "document": "HSW",
+              "at": "p. 13",
+              "quote": "you will be dismissed from the test. Your test fees will be forfeited and your scores will be canceled"
+            },
+            {
+              "document": "HSW",
+              "at": "p. 14",
+              "quote": "If your scores are canceled, they will not be reported"
+            }
+          ],
+          "demands": ["no-report-when-terminated"]
         }
       ]
     }

@@ -1,0 +1,73 @@
+{
+  "title": "A move on from an item after the maximum time of its section, which allows late submission, ends the section and with it the test part, and follows no branch rule of the item, also where the next test part has yet to open",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.3 \"allow-late-submission\" Characteristic Description",
+      "quote": "The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted."
+    }
+  ],
+  "interpretations": ["INT-137"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "partSchedule": [
+      {
+        "testPart": "P1",
+        "opensAt": "2026-01-05T09:00:00Z",
+        "closesAt": "2026-01-05T09:10:00Z"
+      },
+      {
+        "testPart": "P2",
+        "opensAt": "2026-01-05T09:10:00Z",
+        "closesAt": "2026-01-05T09:20:00Z"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingOpening",
+          "items": {
+            "I1": {
+              "state": "closed"
+            },
+            "I2": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P2",
+            "item": "I3"
+          }
+        }
+      }
+    }
+  ]
+}

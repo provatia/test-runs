@@ -186,7 +186,7 @@ texts! {
 
     // The details of a link, and the picker.
     SeenAfterAttempt: "What a learner sees after an attempt", "Yang dilihat pelajar setelah mengerjakan";
-    SeesNothing: "Nothing after the attempt", "Tidak ada";
+    SeesNothing: "Nothing", "Tidak ada";
     SeesResponses: "The questions and their responses", "Soal dan jawabannya";
     SeesSolutions:
         "The questions, their responses, and the correct responses",
@@ -197,6 +197,7 @@ texts! {
         "Berapa kali pelajar boleh mengerjakan; kosongkan jika tanpa batas";
     NoLimit: "No limit", "Tanpa batas";
     OpenDelivery: "An open assessment", "Asesmen yang masih dibuka";
+    Created: "Created", "Dibuat";
     NoOpenDelivery:
         "No assessment is open. Create one from a test below.",
         "Belum ada asesmen yang dibuka. Buat dari sebuah tes di bawah.";

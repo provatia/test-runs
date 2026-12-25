@@ -224,7 +224,10 @@ test("a room of an assignment is chosen among those of the examination, and anot
           id: "exm_1",
           title: "Mars",
           opens_at: "2027-01-11T02:00:00Z",
-          rooms: ["Lab 2", "Lab 3"],
+          rooms: [
+            { name: "Lab 2", entries: 20 },
+            { name: "Lab 3", entries: 20 },
+          ],
         }
       : path.includes("/examinations")
         ? {

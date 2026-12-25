@@ -1,9 +1,9 @@
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { expect, test } from "vitest";
 
+import { readPnpDocument } from "../../../src/accessibility/pnp-document.ts";
 import { spokenSettings } from "../../../src/accessibility/spoken-settings.ts";
 import { textSettings } from "../../../src/accessibility/text-settings.ts";
-import { readPnpDocument } from "../../../src/index.ts";
 
 /** The element of the one support `content` writes in a PNP document. */
 function supportOf(content: string): Element {
@@ -45,7 +45,7 @@ test("the settings of text appearance are read, and the height of a line is line
   const appearance =
     "<text-appearance><font-size>18</font-size><font-face><font-name>Atkinson\n  Hyperlegible</font-name><font-name>Verdana</font-name><generic-font-face>sans serif</generic-font-face></font-face><line-spacing>2</line-spacing><line-height>1.5</line-height><letter-spacing>2</letter-spacing><uniform-font-sizing/><word-spacing>4</word-spacing></text-appearance>";
   expect(textSettings(supportOf(appearance))).toEqual({
-    fontSize: 18,
+    scale: 1.5,
     fontNames: ["Atkinson Hyperlegible", "Verdana"],
     genericFontFace: "sans serif",
     lineHeight: 1.5,
@@ -60,6 +60,18 @@ test("the settings of text appearance are read, and the height of a line is line
       ),
     ).lineHeight,
   ).toBe(2);
+});
+
+test("a font size below 6 is a multiple of the default, and one from 6 is in points", () => {
+  const scale = (size: string) =>
+    textSettings(
+      supportOf(
+        `<text-appearance><font-size>${size}</font-size></text-appearance>`,
+      ),
+    ).scale;
+  expect(["1.6", "5.9", "6", "12", ""].map(scale)).toEqual([
+    1.6, 5.9, 0.5, 1, 1,
+  ]);
 });
 
 test("an empty rate of speech is read as the default", () => {
@@ -77,7 +89,7 @@ test("a size, a line height, or a rate of speech that is not above 0 counts as n
         "<text-appearance><font-size>0</font-size><line-height>0</line-height><line-spacing>1.5</line-spacing></text-appearance>",
       ),
     ),
-  ).toMatchObject({ fontSize: undefined, lineHeight: 1.5 });
+  ).toMatchObject({ scale: 1, lineHeight: 1.5 });
   expect(
     spokenSettings(supportOf("<spoken><speech-rate>0</speech-rate></spoken>"))
       .speechRate,

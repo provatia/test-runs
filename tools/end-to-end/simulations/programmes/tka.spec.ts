@@ -3,8 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import {
   type Candidate,
-  chooseFor,
   closeExamination,
+  giveNeeded,
   releaseOnceScored,
 } from "../../steps/staff.ts";
 import {
@@ -12,23 +12,15 @@ import {
   endPartOrTest,
   estimate,
   expectPlace,
-  expectSaved,
   newPage,
-  open,
-  option,
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import {
-  admissionRuns,
-  deliveryRuns,
-  identityRuns,
-  roomStaffRuns,
-  startCodeRun,
-} from "../steps/delivery.ts";
-import { reportRuns, scoresReadRun } from "../steps/results.ts";
-import { answerStatements, detailsRun } from "../steps/question-screen.ts";
+import { deliveryRuns } from "../steps/delivery.ts";
+import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
+import { detailsRun } from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
+import { practiceRuns, roomRuns } from "./tka.ts";
 
 test.use({ timezoneId: TIME_ZONE });
 
@@ -50,7 +42,7 @@ const CHOSEN = 30;
  * chooses states: its place among all the subjects of the reference
  * simulation.
  */
-const FIRST_OF = { fisika: 189, kimia: 219, biologi: 249, ekonomi: 279 };
+const FIRST_OF = { Fisika: 189, Kimia: 219, Biologi: 249, Ekonomi: 279 };
 
 /** A subject a candidate of the run chooses. */
 type Subject = keyof typeof FIRST_OF;
@@ -104,11 +96,11 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
   const budi = await newPage(browser);
   await runs.run("subjects of an entry", async () => {
     const choices: readonly (readonly [Candidate, readonly Subject[]])[] = [
-      [BUDI, ["fisika", "kimia"]],
-      [CITRA, ["biologi", "ekonomi"]],
+      [BUDI, ["Fisika", "Kimia"]],
+      [CITRA, ["Biologi", "Ekonomi"]],
     ];
     for (const [candidate, chosen] of choices) {
-      await chooseFor(administrator, id, candidate, ["CHOSEN_PARTS", chosen]);
+      await giveNeeded(administrator, id, candidate, { parts: chosen });
     }
     for (const [candidate, chosen] of choices) {
       const page = candidate === BUDI ? budi : await newPage(browser);
@@ -120,32 +112,7 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
   await enterCode(ani, codeOf(ANI));
   await detailsRun(runs, ani, [ANI.name]);
 
-  // The practice asks one question of each kind.
-  await runs.run("named for a screen reader", async () => {
-    await expectPlace(ani, 1, 3);
-    await expect(
-      ani.getByRole("button", { name: /^Time left: / }),
-    ).toBeVisible();
-    await expect(
-      ani.getByRole("radio", { name: /^Jawaban [A-E]$/ }),
-    ).toHaveCount(5);
-  });
-  await runs.run("three kinds of question", async () => {
-    for (const label of "ABCDE") {
-      await expect(option(ani, label)).toBeVisible();
-    }
-    await answer(ani, "A");
-    await open(ani, 2, 3);
-    for (const label of "BC") {
-      await ani.getByRole("checkbox", { name: `Pernyataan ${label}` }).click();
-    }
-    await expect(ani.getByRole("checkbox", { checked: true })).toHaveCount(2);
-    await expectSaved(ani);
-    await open(ani, 3, 3);
-    await answerStatements(ani, ["Salah", "Benar", "Salah"]);
-    await expectSaved(ani);
-  });
-  await endPartOrTest(ani);
+  await practiceRuns(runs, ani, "ABCDE");
 
   // Bahasa Indonesia, 1 point, its survey, Bahasa Inggris, its survey, and
   // Matematika, each numbered on from the questions before it; the
@@ -166,24 +133,39 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
     await endPartOrTest(ani);
   }
   await expectPage(ani, "Done. All your answers are saved.");
-  const scoresAtEnd = await ani.locator(".score").count();
+  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
   await releaseOnceScored(administrator, id, 3);
   await runs.run("result after release", async () => {
-    expect(scoresAtEnd, "scores shown on the end page").toBe(0);
-    await expectResult(ani, codeOf(ANI), "510.83");
+    // programmes/coverage#Ability read on its scale
+    await expectResult(ani, codeOf(ANI), "510.83 of 800");
   });
   // An ability is estimated from the questions the attempt presented: Ani
   // saw the first of each subject alone, of discrimination 1 and difficulty
   // -2. With a standard normal prior, it right is 0.1083, and it not
-  // answered -0.7732, placed at a mean of 500 and a deviation of 100.
+  // answered -0.7732, placed at a mean of 500 and a deviation of 100. All
+  // are Memadai, in Indonesian as in English.
   await runs.run("score on the scale", async () => {
-    await expect(ani.locator(".total .score")).toHaveText("510.83");
-    await expect(ani.locator(".values dd")).toHaveText(["422.68", "422.68"]);
+    const indonesian = await newPage(browser, { locale: "id-ID" });
+    await indonesian.goto("/candidate/");
+    await indonesian.getByRole("textbox").fill(codeOf(ANI));
+    for (const [page, right, unanswered] of [
+      [ani, "510.83 of 800", "422.68 of 800"],
+      [indonesian, "510,83 dari 800", "422,68 dari 800"],
+    ] as const) {
+      await expect(page.locator(".total .score")).toHaveText(right);
+      await expect(page.locator(".values dd")).toHaveText([
+        "Memadai",
+        unanswered,
+        "Memadai",
+        unanswered,
+        "Memadai",
+      ]);
+    }
   });
-  // Budi answered nothing. A score of each subject taken, and none of the
-  // other 18 or of the whole test; none reaches the 725 of Istimewa.
+  // Budi answered nothing. A score and a category of each subject taken, and
+  // none of the other 18 or of the whole test.
   await scoresReadRun(
     runs,
     "all scores read",
@@ -194,7 +176,10 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
       "Matematika Wajib dan Numerasi Dasar",
       "Fisika",
       "Kimia",
-    ].map((subject) => [estimate(subject), "422.68"] as const),
+    ].flatMap((subject) => [
+      [estimate(subject), "422.68 of 800"] as const,
+      [estimate(`Kategori ${subject}`), "Memadai"] as const,
+    ]),
   );
   await reportRuns(
     runs,
@@ -213,13 +198,6 @@ test("the staff of TKA admit its candidates, release the start code, and see who
   browser,
 }) => {
   const runs = new Runs("tka");
-  const simulation = { programme: "tka", test: "TKA" };
-  await admissionRuns(runs, browser, simulation);
-  await startCodeRun(runs, browser, simulation);
-  await roomStaffRuns(runs, browser, simulation);
-  await identityRuns(runs, browser, simulation, [
-    "slip with photo and room",
-    "photo beside the waiting entry",
-  ]);
+  await roomRuns(runs, browser, { programme: "tka", test: "TKA" });
   runs.write();
 });

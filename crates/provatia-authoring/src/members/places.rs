@@ -8,7 +8,7 @@ use provatia_qti::Identifier;
 use serde_json::Value;
 
 use super::answers::{
-    MAX_ANSWERS, Uses, number, one_of, option, points_for, points_for_several, right_ones,
+    MAX_ANSWERS, Uses, apart, number, one_of, option, points_for, points_for_several, right_ones,
     typed_answer,
 };
 use super::scope::Scope;
@@ -66,8 +66,9 @@ pub(super) fn gaps<E: From<RequestError>>(
             .required_each("gaps", gaps, |gap| {
                 let id = id(gap);
                 let mut identifiers = HashSet::new();
+                let mut line = apart("a choice before it");
                 let choices = gap.required_each("choices", 2..=MAX_ANSWERS, |choice| {
-                    option(choice, &mut identifiers)
+                    option(choice, &mut identifiers, &mut line)
                 });
                 let right = gap.required("right", |value| {
                     one_of(value, choices.is_some(), &identifiers)
@@ -121,14 +122,12 @@ pub(super) fn gaps<E: From<RequestError>>(
             None
         }
     };
+    let points_for = points_for(members);
     let filled = filled?;
     for unnamed in marked.iter().flatten().filter(|id| !named.contains(*id)) {
         members.fault("gaps", &format!("must state the gap {unnamed} of the text"));
     }
-    Some(Gaps {
-        filled,
-        points_for: points_for(members),
-    })
+    Some(Gaps { filled, points_for })
 }
 
 /// The width of a gap that shows a dash for each character of it.
@@ -151,7 +150,7 @@ pub(super) fn words<E: From<RequestError>>(
     Some(Words {
         right: right?,
         points_for,
-        choose,
+        choose: choose?,
     })
 }
 
@@ -231,8 +230,9 @@ pub(super) fn bank<E: From<RequestError>>(
     members: &mut Members<E>,
     identifiers: &mut HashSet<Identifier>,
 ) -> Option<Vec<BankWord>> {
+    let mut line = apart("a word before it, whose uses says how often it may be used");
     members.required_each("bank", 2..=MAX_WORDS, |entry| {
-        let word = option(entry, identifiers);
+        let word = option(entry, identifiers, &mut line);
         let uses = entry.optional("uses", number);
         Some(BankWord { word: word?, uses })
     })

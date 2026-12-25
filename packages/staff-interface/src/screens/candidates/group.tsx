@@ -71,7 +71,7 @@ function RenameForm({
 }): ReactNode {
   const strings = useStrings();
   const words = candidatesStrings.useStrings();
-  const rules = { ...words.groupRules, ...strings.problems };
+  const rules = { ...words.rules, ...strings.problems };
   const say = useToast();
   const saving = useOperation();
   const [name, setName] = useEntered(group.name);

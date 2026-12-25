@@ -2,9 +2,9 @@
 //! request the assessment platform sends the kernel: an import, a publication,
 //! an entry admitted to an attempt the candidate takes, which its completion
 //! completes; each request checked against `docs/kernel-api/openapi.json` and
-//! the organisation's API credential. `scripts/test-public-api.sh` runs it
-//! against a kernel whose database and object store no address of the host
-//! reaches.
+//! the organisation's API credential. `scripts/test-with-kernel.sh` tells the
+//! platform neither the kernel's database, which refuses the platform's role,
+//! nor its object store.
 
 use provatia_kernel_testing::documented::check_documented;
 use provatia_kernel_testing::recording::RecordingProxy;

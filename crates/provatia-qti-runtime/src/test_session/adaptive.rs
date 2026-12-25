@@ -425,9 +425,7 @@ impl TestSession {
             };
             return self.move_past(content, at, &section);
         }
-        if self.schedule.contains_key(&self.test_part) {
-            self.clock = Some(at);
-        }
+        self.clock = self.closes_in.map(|_| at);
         self.phase = Phase::Awaiting { section, begun };
         Ok(())
     }
@@ -541,16 +539,8 @@ impl TestSession {
         test_part: &Identifier,
     ) -> Option<Identifier> {
         loop {
-            let candidate = self
-                .adaptive
-                .iter()
-                .find(|adaptive| {
-                    adaptive.position == position
-                        && adaptive.test_part == *test_part
-                        && !adaptive.ended
-                })
-                .map(|adaptive| (adaptive.section.clone(), adaptive.entered))?;
-            let (section, entered) = candidate;
+            let adaptive = self.waiting_at(position, test_part)?;
+            let (section, entered) = (adaptive.section.clone(), adaptive.entered);
             // A section's pre-conditions are ignored in a nonlinear part.
             if entered || !content.linear(test_part) || self.holds(content, &section) {
                 if let Some(adaptive) = self.adaptive_section_mut(&section) {
@@ -584,9 +574,8 @@ impl TestSession {
             section,
             begun: self.phase.begun(),
         };
-        // A scheduled test part closes by the clock whatever the session
-        // awaits, so its time alone runs on ([`TestSession::settle`]).
-        if !self.schedule.contains_key(test_part) {
+        // The close of a scheduled test part comes nearer all the same.
+        if self.closes_in.is_none() {
             self.clock = None;
         }
     }
@@ -610,9 +599,8 @@ impl TestSession {
             }
         }
         let random = Random::new(self.random);
-        for (offset, place) in places.iter().enumerate() {
-            let instance = ItemInstance::created(place, &random);
-            self.items.insert(position + offset, instance);
+        for position in (position..).take(count) {
+            self.items.insert(position, ItemInstance::created(&random));
         }
         self.random = random.state();
         let keys = places.iter().map(|place| place.key.clone());
@@ -714,6 +702,26 @@ impl<P: Plan> TestSession<P> {
         let section = self.phase.awaiting()?;
         self.adaptive_section(section)
             .filter(|adaptive| !adaptive.ended && adaptive.requested.is_some())
+    }
+
+    /// The adaptive section of the test part `test_part` that has not ended
+    /// and whose next stage goes to `position`.
+    pub(super) fn waiting_at(
+        &self,
+        position: usize,
+        test_part: &Identifier,
+    ) -> Option<&AdaptiveSection> {
+        self.adaptive.iter().find(|adaptive| {
+            adaptive.position == position && adaptive.test_part == *test_part && !adaptive.ended
+        })
+    }
+
+    /// Whether an adaptive section of the current test part may present
+    /// another item.
+    pub(super) fn part_awaits_items(&self) -> bool {
+        self.adaptive
+            .iter()
+            .any(|adaptive| !adaptive.ended && adaptive.test_part == self.test_part)
     }
 
     /// The adaptive section `section` of the session's plan.

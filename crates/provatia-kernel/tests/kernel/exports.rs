@@ -12,7 +12,9 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::support::documents::{ITEM_TYPE, item, item_ref, package, test};
+use crate::support::documents::{
+    ITEM_TYPE, STIMULUS_TYPE, item, item_ref, package, stimulus, test,
+};
 use crate::support::{Checked, Tenant, TenantClient};
 
 /// The bytes of the largest package an import takes.
@@ -612,6 +614,58 @@ async fn item_versions_are_exported_and_versions_at_one_path_of_an_export_are_re
             "{body}"
         );
     }
+}
+
+/// kernel/content-repository#Export of questions about one passage
+/// kernel/content-repository#Export of an item whose stimulus is deleted
+#[tokio::test]
+async fn items_are_exported_with_the_stimulus_they_refer_to() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let about = |identifier: &str| {
+        let item = item(identifier, identifier, Some("../stimuli/passage.xml"));
+        (ITEM_TYPE, format!("items/{identifier}.xml"), item)
+    };
+    let passage = stimulus("passage", "The red planet");
+    let imported = import(
+        client,
+        &package(&[
+            (STIMULUS_TYPE, "stimuli/passage.xml".to_owned(), passage),
+            ("webcontent", "images/mars.png".to_owned(), String::new()),
+            about("mars"),
+            about("moons"),
+        ]),
+    )
+    .await;
+    let versions: Vec<Value> = imported["items"]
+        .as_array()
+        .expect("the import lists its items")
+        .iter()
+        .map(|item| json!({ "item": item["id"], "version": 1 }))
+        .collect();
+    for count in 1..=2 {
+        let response = export(client, &json!({ "items": versions[..count] })).await;
+        assert_eq!(response.status, StatusCode::OK, "{}", response.text());
+        let other = Tenant::new(&SCOPES).await;
+        let copy = other.client.import_archive(response.body().to_vec()).await;
+        assert_eq!(copy.status, StatusCode::CREATED, "{}", copy.text());
+        let copy = copy.json();
+        let held = |kind: &str| copy[kind].as_array().map(Vec::len);
+        assert_eq!((held("items"), held("stimuli")), (Some(count), Some(1)));
+    }
+
+    let passage = imported["stimuli"][0]["id"].as_str().expect("its id");
+    let deleted = client.delete(&format!("/v1/content/{passage}")).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
+    let refused = export(client, &json!({ "items": versions[..1] })).await;
+    assert_invalid_request(&refused);
+    assert_eq!(
+        refused.json()["errors"],
+        json!([{
+            "field": "/items",
+            "detail": "holds the item at items/mars.xml, whose stimulus reference passage names ../stimuli/passage.xml, which is not a stimulus of the root",
+        }])
+    );
 }
 
 /// kernel/content-repository#Export of roots holding one file at one path

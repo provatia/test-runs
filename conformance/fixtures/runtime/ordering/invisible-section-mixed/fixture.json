@@ -1,6 +1,6 @@
 {
-  "title": "A shuffled section mixes the items of an invisible section that is not kept together into its own, where one that is fixed keeps its place",
-  "features": ["S-4"],
+  "title": "A shuffled section mixes the items of an invisible section that is not kept together into its own, the fixed ones of both keeping their places",
+  "features": ["S-4", "S-8"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",
@@ -12,17 +12,34 @@
       "quote": "A visible sub-section is always treated as a single block but an invisible sub-section is only treated as a single block if its keep-together characteristic is 'true'. Otherwise, the child elements of the invisible sub-section are mixed into the parent's selection prior to shuffling."
     }
   ],
+  "scenarios": [
+    "qti/test-processing#Invisible section shuffled with its parent"
+  ],
   "subject": {
     "test": "test.xml"
   },
   "session": {
     "at": "2026-01-05T09:00:00Z",
-    "seed": 9,
+    "seed": 1,
     "expect": {
       "test": {
         "presented": {
-          "$permutationOf": ["I1", "I2", "I3", "I4"],
-          "$fixed": ["I4"]
+          "$permutationOf": [
+            "I1",
+            "I2",
+            "I3",
+            "I4",
+            "I5",
+            "I6",
+            "I7",
+            "I8",
+            "I9",
+            "I10",
+            "I11",
+            "I12"
+          ],
+          "$fixed": ["I1", "I11"],
+          "$reordered": true
         }
       }
     }
@@ -35,21 +52,7 @@
       },
       "expect": {
         "test": {
-          "state": "closed",
-          "items": {
-            "I1": {
-              "state": "closed"
-            },
-            "I2": {
-              "state": "closed"
-            },
-            "I3": {
-              "state": "closed"
-            },
-            "I4": {
-              "state": "closed"
-            }
-          }
+          "state": "closed"
         }
       }
     }

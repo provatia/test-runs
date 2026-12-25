@@ -1,8 +1,10 @@
 //! The outline of a test version: its test-level outcome declarations, its
-//! test parts and sections, and whether it declares context variables, by
-//! which a staff member who reads no content sets up an examination
-//! (`specs/platform/access` "Tests named without their content" and "Whether
-//! a test declares context variables"). A version never changes, so its
+//! test parts and sections, those of them with a time limit, what it needs of
+//! each candidate, and the device check that fits it, by which a staff member
+//! who reads no content sets up an examination (`specs/platform/access`
+//! "Tests named without their content" and "What a test needs of each
+//! candidate", and `specs/platform/admission` "Device check that fits a
+//! test"). A version never changes, so its
 //! outline is asked of the kernel once, the first time a list of tests shows
 //! it, and kept: a list then asks the kernel for its page of tests alone,
 //! however many tests it shows. The module owns the table `test_outlines`.
@@ -10,16 +12,18 @@
 use std::collections::BTreeMap;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
+use provatia_authoring::QuestionKind;
 use provatia_kernel_client::{
-    BaseType, Cardinality, Client, ContentDescription, ContextVariableDescription, RequestError,
-    ResourceId, TestId,
+    BaseType, Cardinality, Client, ContentDescription, QtiIdentifier, RequestError, ResourceId,
+    TestId, TimeLimits,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use utoipa::ToSchema;
 
-use crate::examinations::held::QTI_CONTEXT;
+use crate::examinations::DeviceCheck;
+use crate::examinations::needs::CandidateNeeds;
 use crate::id::OrganizationId;
 use crate::kernel::REQUESTS_AT_ONCE;
 
@@ -27,15 +31,24 @@ use crate::kernel::REQUESTS_AT_ONCE;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[schema(as = TestOutline)]
 pub(crate) struct Outline {
+    /// The title of the version.
+    pub(crate) title: String,
     /// The outcome variables the test declares at test level, in order.
     pub(crate) outcomes: Vec<DeclaredOutcome>,
     /// Its test parts, in order.
     pub(crate) parts: Vec<OutlinedPart>,
-    /// Whether the test or an item of it declares a context variable that
-    /// the staff interface has a field for: a single string, integer, float,
-    /// boolean, or identifier, or several identifiers. `QTI_CONTEXT` does
-    /// not count.
-    pub(crate) declares_context_variables: bool,
+    /// The units of it that have a time limit, to which an entry can add time
+    /// of its own: the test itself, then its parts and sections in order.
+    pub(crate) timed_units: Vec<TimedUnit>,
+    /// What it needs of each candidate beside their answers, without the
+    /// scores that a cohort score of its template sets.
+    pub(crate) candidate_needs: CandidateNeeds,
+    /// The device check that fits the test, which an examination of it
+    /// states as any other: `sound_and_microphone` where a question of it
+    /// records a spoken answer, `sound` where it plays a sound and records
+    /// none, and `none` otherwise. What a portable custom interaction plays
+    /// does not count, since its document does not say.
+    pub(crate) device_check: DeviceCheck,
 }
 
 /// An outcome variable a test declares.
@@ -85,6 +98,19 @@ pub(crate) struct OutlinedSection {
     pub(crate) title: Option<String>,
 }
 
+/// A unit of a test that has a time limit: the test, a part, or a section.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct TimedUnit {
+    /// Its QTI identifier.
+    pub(crate) identifier: String,
+    /// Its title, when it declares one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    title: Option<String>,
+    /// The seconds it allows.
+    maximum_seconds: f64,
+}
+
 impl Outline {
     /// The outline of the test `described` describes, from its outcomes
     /// and its structure.
@@ -118,39 +144,57 @@ impl Outline {
             })
             .collect();
         Self {
+            title: described.title.clone(),
             outcomes,
             parts,
-            declares_context_variables: declares_context_variables(described),
+            timed_units: timed_units(described),
+            candidate_needs: CandidateNeeds::of(described, &[]),
+            device_check: fitting_device_check(described),
         }
     }
 }
 
-/// Whether the test `described` describes, or an item of it, declares a
-/// context variable that the staff interface has a field for.
-pub(crate) fn declares_context_variables(described: &ContentDescription) -> bool {
-    described.context_variables.iter().any(has_field)
+/// The device check that fits the test `described` describes.
+fn fitting_device_check(described: &ContentDescription) -> DeviceCheck {
+    if QuestionKind::of_content(&described.interactions).contains(&QuestionKind::Spoken) {
+        DeviceCheck::SoundAndMicrophone
+    } else if described.plays_sound {
+        DeviceCheck::Sound
+    } else {
+        DeviceCheck::None
+    }
 }
 
-/// Whether the staff interface has a field for a value of `variable`, which
-/// `packages/staff-interface/src/forms/attempt-context.tsx` shows.
-fn has_field(variable: &ContextVariableDescription) -> bool {
-    variable.identifier.as_str() != QTI_CONTEXT
-        && match variable.cardinality {
-            Cardinality::Single => matches!(
-                variable.base_type,
-                Some(
-                    BaseType::String
-                        | BaseType::Integer
-                        | BaseType::Float
-                        | BaseType::Boolean
-                        | BaseType::Identifier
+/// The units of the test `described` describes that have a time limit: the
+/// test, and then each part followed by its sections.
+pub(crate) fn timed_units(described: &ContentDescription) -> Vec<TimedUnit> {
+    let unit = |identifier: &QtiIdentifier, title: Option<&String>, limits: &TimeLimits| {
+        Some(TimedUnit {
+            identifier: identifier.as_str().to_owned(),
+            title: title.cloned(),
+            maximum_seconds: limits.maximum_seconds?,
+        })
+    };
+    let mut units = Vec::new();
+    if let Some(test) = &described.structure {
+        let title = Some(&described.title);
+        units.push(unit(&described.qti_identifier, title, &test.time_limits));
+        for part in &test.parts {
+            units.push(unit(
+                &part.identifier,
+                part.title.as_ref(),
+                &part.time_limits,
+            ));
+            units.extend(part.sections.iter().map(|section| {
+                unit(
+                    &section.identifier,
+                    Some(&section.title),
+                    &section.time_limits,
                 )
-            ),
-            Cardinality::Multiple | Cardinality::Ordered => {
-                variable.base_type == Some(BaseType::Identifier)
-            }
-            _ => false,
+            }));
         }
+    }
+    units.into_iter().flatten().collect()
 }
 
 /// A test, as the kernel identifies it, and the number of a version.
@@ -162,10 +206,7 @@ pub(crate) async fn list(
     transaction: &mut PgConnection,
     versions: &[TestVersion],
 ) -> Result<BTreeMap<TestVersion, Outline>, sqlx::Error> {
-    let (tests, numbers): (Vec<&str>, Vec<i32>) = versions
-        .iter()
-        .map(|(test, version)| (test.as_str(), i32::try_from(*version).unwrap_or(i32::MAX)))
-        .unzip();
+    let (tests, numbers) = parameters(versions);
     let rows: Vec<(String, i32, Json<Outline>)> = sqlx::query_as(
         "SELECT test_id, version, outline FROM test_outlines
          WHERE (test_id, version) IN (SELECT * FROM unnest($1::text[], $2::integer[]))",
@@ -176,11 +217,43 @@ pub(crate) async fn list(
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(test, version, Json(outline))| {
-            let version = u32::try_from(version).expect("a version is positive");
-            ((TestId::from(test), version), outline)
-        })
+        .map(|(test, version, Json(outline))| (stored(test, version), outline))
         .collect())
+}
+
+/// The titles of `versions`, as [`list`] finds their outlines, of which it
+/// reads nothing else.
+pub(crate) async fn list_titles(
+    transaction: &mut PgConnection,
+    versions: &[TestVersion],
+) -> Result<BTreeMap<TestVersion, String>, sqlx::Error> {
+    let (tests, numbers) = parameters(versions);
+    let rows: Vec<(String, i32, String)> = sqlx::query_as(
+        "SELECT test_id, version, outline ->> 'title' FROM test_outlines
+         WHERE (test_id, version) IN (SELECT * FROM unnest($1::text[], $2::integer[]))",
+    )
+    .bind(&tests)
+    .bind(&numbers)
+    .fetch_all(transaction)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(test, version, title)| (stored(test, version), title))
+        .collect())
+}
+
+/// The tests and the numbers of `versions`, as a statement takes them.
+fn parameters(versions: &[TestVersion]) -> (Vec<&str>, Vec<i32>) {
+    versions
+        .iter()
+        .map(|(test, version)| (test.as_str(), i32::try_from(*version).unwrap_or(i32::MAX)))
+        .unzip()
+}
+
+/// The version `version` of `test`, as a row holds them.
+fn stored(test: String, version: i32) -> TestVersion {
+    let version = u32::try_from(version).expect("a version is positive");
+    (TestId::from(test), version)
 }
 
 /// Asks the kernel, with `client`, for the outline of each of `versions`:
@@ -284,8 +357,13 @@ mod tests {
             ("TKP", "Tes Karakteristik Pribadi"),
         ]
         .map(|(identifier, title)| {
+            let limits = if identifier == "TKP" {
+                json!({ "maximum_seconds": 2_550.0 })
+            } else {
+                json!({})
+            };
             json!({
-                "depth": 0, "identifier": identifier, "title": title, "time_limits": {},
+                "depth": 0, "identifier": identifier, "title": title, "time_limits": limits,
                 "item_references": [],
             })
         })
@@ -293,16 +371,16 @@ mod tests {
         let described: ContentDescription = serde_json::from_value(json!({
             "title": "SKD CPNS", "qti_identifier": "skd", "root": "rot_1", "path": "test.xml",
             "outcomes": outcomes,
-            "structure": { "time_limits": {}, "parts": [{
+            "structure": { "time_limits": { "maximum_seconds": 6_000.0 }, "parts": [{
                 "identifier": "P1", "navigation_mode": "nonlinear", "submission_mode": "individual",
                 "time_limits": {},
                 "sections": sections,
             }] },
-            "interactions": [], "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [],
+            "interactions": [], "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
         }))
         .expect("a description");
         let outline = Outline::of(&described);
-        assert!(!outline.declares_context_variables);
+        assert_eq!(outline.title, "SKD CPNS");
         let written = serde_json::to_value(&outline).expect("an outline is written");
         assert_eq!(
             written["outcomes"]
@@ -326,44 +404,37 @@ mod tests {
             ] }])
         );
         assert_eq!(
+            written["timed_units"],
+            json!([
+                { "identifier": "skd", "title": "SKD CPNS", "maximum_seconds": 6_000.0 },
+                { "identifier": "TKP", "title": "Tes Karakteristik Pribadi", "maximum_seconds": 2_550.0 },
+            ])
+        );
+        assert_eq!(
             serde_json::from_value::<Outline>(written).expect("the stored form reads"),
             outline
         );
     }
 
-    /// platform/access#Context variable without a field
+    /// platform/admission#Checks that fit four tests
     #[test]
-    fn a_context_variable_counts_where_staff_have_a_field_for_its_value() {
-        let declares = |variables: serde_json::Value| {
+    fn a_test_asks_for_the_microphone_where_it_records_and_for_sound_where_it_plays() {
+        const SPOKEN: &str = "qti-portable-custom-interaction:urn:provatia:interaction:recording";
+        for (interaction, plays_sound, fitting) in [
+            (SPOKEN, true, DeviceCheck::SoundAndMicrophone),
+            (SPOKEN, false, DeviceCheck::SoundAndMicrophone),
+            ("qti-media-interaction", true, DeviceCheck::Sound),
+            ("qti-choice-interaction", false, DeviceCheck::None),
+        ] {
             let described = json!({
                 "title": "Planets", "qti_identifier": "planets", "root": "rot_1",
-                "path": "test.xml", "outcomes": [], "interactions": [],
-                "context_variables": variables, "adaptive_sections": [], "features": [],
+                "path": "test.xml", "outcomes": [], "interactions": [interaction],
+                "context_variables": [], "adaptive_sections": [], "features": [],
                 "items": [], "vendor_extensions": [], "misfit_rules": [],
+                "plays_sound": plays_sound,
             });
-            Outline::of(&serde_json::from_value(described).expect("a description"))
-                .declares_context_variables
-        };
-        let variable = |identifier: &str, cardinality: &str, base_type: &str| json!({ "identifier": identifier, "cardinality": cardinality, "base_type": base_type });
-        let without = [
-            variable("SPAN", "single", "duration"),
-            variable("NAMES", "multiple", "string"),
-            json!({ "identifier": "QTI_CONTEXT", "cardinality": "record" }),
-            variable("QTI_CONTEXT", "single", "string"),
-        ];
-        assert!(!declares(json!(without)));
-        for (cardinality, base_type) in [
-            ("single", "string"),
-            ("single", "integer"),
-            ("single", "float"),
-            ("single", "boolean"),
-            ("single", "identifier"),
-            ("multiple", "identifier"),
-            ("ordered", "identifier"),
-        ] {
-            let mut variables = without.to_vec();
-            variables.push(variable("COHORT", cardinality, base_type));
-            assert!(declares(json!(variables)), "{cardinality} {base_type}");
+            let outline = Outline::of(&serde_json::from_value(described).expect("a description"));
+            assert_eq!(outline.device_check, fitting, "{interaction} {plays_sound}");
         }
     }
 }

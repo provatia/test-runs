@@ -19,4 +19,5 @@ export {
   ToolRenewedEvent,
   ToolWithdrawnEvent,
 } from "./events.js";
+export { forgetFlagsAndSupports } from "./kept.js";
 export { ProvatiaPlayer } from "./player.js";

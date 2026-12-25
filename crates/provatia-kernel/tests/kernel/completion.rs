@@ -7,7 +7,7 @@ use serde_json::json;
 
 use crate::candidate::stored_item_sessions;
 use crate::support::documents::{first_asking_nothing, gaps_filled, notes};
-use crate::support::{CandidateAttempt, attempt_uuid, choice, poll};
+use crate::support::{CandidateAttempt, attempt_uuid, choice, end_now, float, intervene, poll};
 
 /// kernel/candidate-session#Submission computes outcomes
 #[tokio::test]
@@ -390,4 +390,121 @@ async fn an_end_of_a_delivery_that_states_nothing_completes_with_an_item_unanswe
         (ended.status, &ended.json()["state"]),
         (StatusCode::OK, &json!("completed"))
     );
+}
+
+/// An attempt of a delivery with an end, at a test whose first part shuffles
+/// `I1` and `I2` and whose second holds `I3`. The candidate has answered both
+/// items of the first part right, and submitted neither; the order stored of
+/// the three is then reversed, which no selection and ordering gives.
+async fn out_of_order() -> CandidateAttempt {
+    let attempt = CandidateAttempt::start_of_package_delivered_with(
+        &provatia_service_testing::content::edited(
+            "test.xml",
+            r#"
+      <qti-assessment-item-ref identifier="I1" href="items/item-1.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>"#,
+            r#"
+      <qti-ordering shuffle="true"/>
+      <qti-assessment-item-ref identifier="I1" href="items/item-1.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="items/item-1.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="P2" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S2" title="Moons" visible="true">"#,
+        ),
+        &json!({ "ends_at": "2999-01-11T12:30:00Z" }),
+    )
+    .await;
+    for save in ["save-1", "save-2"] {
+        let item = attempt.item().await.json()["item"].take();
+        let item = item.as_str().expect("the view names the item");
+        let saved = attempt.save(item, save, 0, "ChoiceB").await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+        if save == "save-1" {
+            attempt.move_from(item, "next").await;
+        }
+    }
+    // Past the indexes in use first, since each row is checked alone.
+    for statement in [
+        "UPDATE attempt_plans SET plan_index = plan_index + 3",
+        "UPDATE attempt_plans SET plan_index = 5 - plan_index",
+        "UPDATE item_sessions SET plan_index = plan_index + 3",
+        "UPDATE item_sessions SET plan_index = 5 - plan_index",
+    ] {
+        sqlx::query(statement)
+            .execute(&attempt.tenant.database())
+            .await
+            .expect("the order is changed");
+    }
+    let refused = attempt.item().await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::INTERNAL_SERVER_ERROR, json!("internal_error"))
+    );
+    attempt
+}
+
+/// Asserts that the result of `attempt`, completed, scores both items of
+/// [`out_of_order`] answered right.
+async fn assert_both_scored(attempt: &CandidateAttempt) {
+    let result = attempt
+        .tenant
+        .client
+        .get(&format!("/v1/attempts/{}/result", attempt.id))
+        .await;
+    assert_eq!(
+        (result.status, &result.json()["test_outcomes"]["SCORE"]),
+        (StatusCode::OK, &float(2.0)),
+        "{}",
+        result.text()
+    );
+}
+
+/// kernel/attempts#Termination of an attempt that cannot continue
+#[tokio::test]
+async fn an_attempt_whose_stored_order_is_wrong_is_read_and_terminated_with_its_answers() {
+    let attempt = out_of_order().await;
+    let client = &attempt.tenant.client;
+    let read = client.get(&format!("/v1/attempts/{}", attempt.id)).await;
+    assert_eq!(
+        (read.status, &read.json()["state"]),
+        (StatusCode::OK, &json!("in_progress")),
+        "{}",
+        read.text()
+    );
+    let refused = intervene(client, &attempt.id, "suspension", None).await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::INTERNAL_SERVER_ERROR, json!("internal_error"))
+    );
+    let terminated = intervene(client, &attempt.id, "termination", None).await;
+    assert_eq!(
+        (terminated.status, &terminated.json()["state"]),
+        (StatusCode::OK, &json!("completed")),
+        "{}",
+        terminated.text()
+    );
+    assert_both_scored(&attempt).await;
+}
+
+/// kernel/attempts#End of a delivery with an attempt that cannot continue
+#[tokio::test]
+async fn an_attempt_whose_stored_order_is_wrong_is_completed_at_its_deliverys_end() {
+    let attempt = out_of_order().await;
+    let database = attempt.tenant.database();
+    end_now(&database, &attempt.delivery).await;
+    // The state is read from the database, as a request for the attempt
+    // would apply the end itself.
+    let state: String = poll(
+        async || {
+            sqlx::query_scalar("SELECT state FROM attempts")
+                .fetch_one(&database)
+                .await
+                .expect("the state is read")
+        },
+        |state: &String| state == "completed",
+    )
+    .await;
+    assert_eq!(state, "completed");
+    assert_both_scored(&attempt).await;
 }

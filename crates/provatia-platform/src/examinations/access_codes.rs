@@ -9,12 +9,10 @@ use std::slice;
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{FromRef, Query, State};
-use axum::http::header::CONTENT_TYPE;
-use axum::response::{IntoResponse, Response};
-use provatia_api::{InvalidField, Page, PageQuery, RequestError, fingerprint};
+use provatia_api::{Page, PageQuery, fingerprint};
 use provatia_service::log;
 use provatia_service::sealing::{OpenError, SealingKey, SealingKeys};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::json;
 use utoipa::ToSchema;
 
@@ -28,7 +26,6 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
 use crate::candidates::{self, CandidateQuery};
-use crate::csv;
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::records::AuditRecord;
 use crate::staff::assignments;
@@ -179,7 +176,7 @@ fn entry_url(public_url: &PublicUrl, access_code: &str) -> String {
 
 /// An entry's access code, with the candidate it admits.
 #[derive(Serialize, ToSchema)]
-struct DisclosedAccessCode {
+pub(crate) struct DisclosedAccessCode {
     /// The entry the code admits.
     entry: EntryId,
     /// The entry's number, by which a list for a request without
@@ -206,91 +203,6 @@ struct DisclosedAccessCode {
     entry_url: String,
 }
 
-/// The access codes of an examination's entries, as a file gives them.
-struct AccessCodes {
-    /// Each entry's access code, in order of the candidates' references
-    /// where they are given, and of the entry numbers otherwise.
-    access_codes: Vec<DisclosedAccessCode>,
-    /// Whether the codes are given with the candidates' names.
-    named: bool,
-}
-
-impl AccessCodes {
-    /// The access codes as comma-separated values, with a first line that
-    /// names the columns: the candidates' references and names only where
-    /// they are given.
-    fn to_csv(&self) -> String {
-        let number = |code: &DisclosedAccessCode| {
-            code.entry_number
-                .map_or_else(String::new, |number| number.to_string())
-        };
-        if self.named {
-            let columns = [
-                "entry_number",
-                "reference",
-                "name",
-                "access_code",
-                "entry_url",
-            ]
-            .map(str::to_owned);
-            let rows = self.access_codes.iter().map(|code| {
-                [
-                    number(code),
-                    code.reference.clone().unwrap_or_default(),
-                    code.name.clone().unwrap_or_default(),
-                    code.access_code.clone(),
-                    code.entry_url.clone(),
-                ]
-            });
-            csv::write(std::iter::once(columns).chain(rows))
-        } else {
-            let columns = ["entry_number", "access_code", "entry_url"].map(str::to_owned);
-            let rows = self.access_codes.iter().map(|code| {
-                [
-                    number(code),
-                    code.access_code.clone(),
-                    code.entry_url.clone(),
-                ]
-            });
-            csv::write(std::iter::once(columns).chain(rows))
-        }
-    }
-}
-
-provatia_api::named_values! {
-    /// What the access codes are written in.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum Format(
-        "a format of access codes",
-        "What access codes are written in: JSON or comma-separated values."
-    ) {
-        /// JSON.
-        Json = "json",
-        /// Comma-separated values.
-        Csv = "csv",
-    }
-}
-
-/// How a disclosure is asked for.
-#[derive(Debug, Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
-pub(crate) struct DisclosureQuery {
-    /// `json`, the format when omitted, or `csv` for comma-separated values.
-    #[param(inline, value_type = Option<Format>, nullable = false)]
-    format: Option<String>,
-}
-
-impl DisclosureQuery {
-    /// The format asked for.
-    fn validate(self) -> Result<Format, ApiError> {
-        self.format.map_or(Ok(Format::Json), |format| {
-            format.parse::<Format>().map_err(|error| {
-                RequestError::Invalid(vec![InvalidField::new("format", error.to_string())]).into()
-            })
-        })
-    }
-}
-
 #[utoipa::path(
     get,
     path = "/examinations/{examination}/access-codes",
@@ -299,19 +211,16 @@ impl DisclosureQuery {
     summary = "Disclose the access codes of an examination",
     description = "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's \
                    number and the link that enters with the code by itself, and to a request with `candidates:read` \
-                   with its candidate's name and reference: as JSON, \
-                   a page at a time in the order of the entries' identifiers; or as comma-separated values, every \
-                   code in one file, which takes no `limit` or `cursor`, to a request with `candidates:read` in \
-                   order of reference with the first line `entry_number,reference,name,access_code,entry_url`, and to \
-                   one without in order of entry number with the first line `entry_number,access_code,entry_url`. In an \
+                   with its candidate's name and reference, \
+                   a page at a time in the order of the entries' identifiers. In an \
                    examination with rooms, an invigilator or a coordinator who is not an administrator receives the \
                    codes of the entries their assignments cover alone. Each disclosure is recorded in the audit \
                    trail.",
-    params(("examination" = ExaminationId, Path, description = "The examination"), DisclosureQuery, PageQuery),
+    params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
     responses(
-        (status = 200, description = "The access codes", content((Page<DisclosedAccessCode> = "application/json"), (String = "text/csv"))),
+        (status = 200, description = "A page of access codes", body = Page<DisclosedAccessCode>),
         (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`"),
-        (status = 422, description = "The format is none of those named, or the limit or the cursor is invalid: `invalid_request`"),
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -319,16 +228,12 @@ pub(crate) async fn disclose(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     PathId(examination): PathId<ExaminationId>,
-    query: Result<Query<DisclosureQuery>, QueryRejection>,
     page: Result<Query<PageQuery>, QueryRejection>,
-) -> Result<Response, ApiError> {
-    let format = query?.0.validate()?;
+) -> Result<Json<Page<DisclosedAccessCode>>, ApiError> {
     let page = page?.0.validate()?;
-    // A file holds every code; a page of JSON, those of its page.
-    let paged = (format == Format::Json).then_some(page);
     let organization = authenticated.organization();
     let actor = authenticated.actor();
-    let disclosed = change(
+    change(
         &state.database,
         organization,
         actor,
@@ -342,15 +247,9 @@ pub(crate) async fn disclose(
             }
             let covered = assignments::coverage(transaction, actor, examination.id).await?;
             let sealed =
-                entries::list_access_codes(transaction, examination.id, covered.rooms(), paged)
+                entries::list_access_codes(transaction, examination.id, covered.rooms(), page)
                     .await?;
-            let sealed = match paged {
-                Some(page) => page.page(sealed, |code| code.entry.uuid().as_u128()),
-                None => Page {
-                    data: sealed,
-                    next_cursor: None,
-                },
-            };
+            let sealed = page.page(sealed, |code| code.entry.uuid().as_u128());
             // Names follow `candidates:read`, as in a list of entries.
             let named = held_scopes(transaction, actor)
                 .await?
@@ -383,35 +282,16 @@ pub(crate) async fn disclose(
                     access_code,
                 });
             }
-            if paged.is_none() {
-                if named {
-                    disclosed.sort_by(|a, b| a.reference.cmp(&b.reference));
-                } else {
-                    disclosed.sort_by_key(|code| code.entry_number);
-                }
-            }
             Ok(Changed::recorded(
-                (
-                    AccessCodes {
-                        access_codes: disclosed,
-                        named,
-                    },
-                    sealed.next_cursor,
-                ),
+                Json(Page {
+                    data: disclosed,
+                    next_cursor: sealed.next_cursor,
+                }),
                 AuditRecord::new("examination.disclose_access_codes", &examination.id),
             ))
         },
     )
-    .await?;
-    let (codes, next_cursor) = disclosed;
-    Ok(match format {
-        Format::Json => Json(Page {
-            data: codes.access_codes,
-            next_cursor,
-        })
-        .into_response(),
-        Format::Csv => ([(CONTENT_TYPE, csv::MEDIA_TYPE)], codes.to_csv()).into_response(),
-    })
+    .await
 }
 
 /// The access code `sealed` holds, of `entry` of `organization`.

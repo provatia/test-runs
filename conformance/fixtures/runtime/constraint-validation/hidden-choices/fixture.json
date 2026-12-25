@@ -1,6 +1,6 @@
 {
-  "title": "Under validate-responses a min-choices above the choices the session shows needs every choice shown, and a min-associations does not apply while a choice of its interaction is hidden",
-  "features": ["I-3", "Q-1", "Q-2", "T-5"],
+  "title": "Under validate-responses a min-choices above the choices the session shows needs every choice shown, and neither a min-associations, nor a match-min, nor a required gap applies while a choice of its interaction is hidden",
+  "features": ["I-3", "Q-1", "Q-2", "Q-6", "T-5"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -24,7 +24,8 @@
         "type": "respond",
         "responses": {
           "METALS": { "list": { "identifier": ["Iron"] } },
-          "PAIRS": { "list": { "pair": [["Bell", "Telephone"]] } }
+          "PAIRS": { "list": { "pair": [["Bell", "Telephone"]] } },
+          "GAPS": { "list": { "directedPair": [["Earth", "First"]] } }
         }
       }
     },

@@ -2411,7 +2411,6 @@ dependencies = [
  "axum",
  "bytes",
  "getrandom 0.4.3",
- "httpdate",
  "opentelemetry",
  "opentelemetry-http",
  "provatia-kernel-testing",
@@ -2498,6 +2497,7 @@ dependencies = [
  "provatia-service-testing",
  "provatia-test-learning-platform",
  "reqwest",
+ "serde_json",
  "sqlx",
  "tokio",
 ]
@@ -2563,7 +2563,7 @@ version = "0.0.0"
 dependencies = [
  "base16ct",
  "clap",
- "jsonschema",
+ "jiff",
  "provatia-authoring",
  "provatia-conformance",
  "provatia-qti",
@@ -2572,6 +2572,7 @@ dependencies = [
  "quick-xml 0.42.0",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sha2",
  "tempfile",
 ]
@@ -2581,11 +2582,13 @@ name = "provatia-qti"
 version = "0.0.0"
 dependencies = [
  "quick-xml 0.42.0",
+ "regex-automata",
  "regex-syntax",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror",
+ "unicase",
  "unicode-normalization",
 ]
 
@@ -2612,8 +2615,6 @@ dependencies = [
  "proptest",
  "provatia-qti",
  "provatia-runtime-adapter",
- "regex-automata",
- "regex-syntax",
  "serde",
  "serde_json",
  "thiserror",
@@ -2628,6 +2629,7 @@ dependencies = [
  "provatia-qti",
  "provatia-qti-package",
  "provatia-qti-runtime",
+ "serde",
  "serde_json",
  "time",
 ]

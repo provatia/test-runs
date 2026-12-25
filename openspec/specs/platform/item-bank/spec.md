@@ -92,7 +92,7 @@ A request with `content:write` SHALL state, change, and remove the topic of an i
 - **THEN** the 3 choice items are returned
 
 ### Requirement: Reading content
-The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, and the vendor-defined extensions it contains (`specs/kernel/content-repository` "Content description").
+The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, whether it declares a context variable, and the vendor-defined extensions it contains (`specs/kernel/content-repository` "Content description").
 
 #### Scenario: Essay item
 - **WHEN** an author reads the description of an item whose outcome `SCORE` is scored by a human with a maximum of 5
@@ -101,6 +101,17 @@ The assessment platform SHALL return to a request with `content:read`, for a con
 #### Scenario: Item with a portable custom interaction
 - **WHEN** an author reads the description of an item that holds a portable custom interaction
 - **THEN** the description gives the kind of question `other`
+
+### Requirement: What will not work in an item
+The answer of an import and the description of an item version SHALL say whether nobody can score on it, or else its key holds an answer that no candidate can give, and which kinds of companion material it declares, which Provatia does not show to candidates. The description SHALL also give each such answer, the number allowed where the key holds more, the options, the line and column of the key, and what the author calls each material. The import SHALL store such an item as any other.
+
+#### Scenario: Package with a key that names no option
+- **WHEN** an author imports a package whose item `q2` has the key `C` over the options `A` and `B`
+- **THEN** the package is imported, the answer says of `q2` that nobody can score on it, and the description of `q2` gives `C` and both options
+
+#### Scenario: Question with a calculator
+- **WHEN** an author imports a package whose item `q1` declares a calculator described as "A scientific calculator"
+- **THEN** the answer gives a calculator for `q1`, and the description of `q1` gives it with its description
 
 ### Requirement: Where content is used
 The assessment platform SHALL return to a request with `content:read` the tests whose latest version holds a version of an item, a section, or a stimulus, each with its title and the version it holds, and for each test the number of examinations that offer a version of it. It SHALL also return the sections kept as documents of their own that hold it, and for a stimulus the items that refer to it. A test of a preview SHALL not be among them.
@@ -112,6 +123,24 @@ The assessment platform SHALL return to a request with `content:read` the tests 
 #### Scenario: Question used nowhere
 - **WHEN** an author reads where a question is used that no test holds
 - **THEN** the answer names nothing
+
+### Requirement: Question sets through which a test holds a question
+Each test that the answer of "Where content is used" names SHALL name each question set through which it holds the content object, with the versions of the object that the latest version of the set holds.
+
+#### Scenario: Question of a set in a test
+- **WHEN** an author reads where a question is used that the set "Ratios" holds at version 1, through which the test "Planets" holds it
+- **THEN** the answer names "Ratios", and "Planets" through "Ratios" with version 1
+
+### Requirement: Examinations that hold a question
+The assessment platform SHALL return to a request with `content:read` each published and each closed examination whose test holds an item, whatever version of the test it offers, in pages and the latest published first: its title, its state, when it opens, the versions of the item that score it, and how many of its entries have started an attempt and have a released result.
+
+#### Scenario: Test given the corrected question after an examination
+- **WHEN** the question of the closed examination "Tryout 1" is corrected as version 2, its test is saved with version 2, a second examination of the test is published, and an author reads which examinations hold the question
+- **THEN** the answer names the second examination with version 2, and "Tryout 1" with version 1
+
+#### Scenario: Question exchanged for another
+- **WHEN** a question of the test of a closed examination is exchanged for another, and an author reads which examinations hold each
+- **THEN** the examination is named for the first question, and for the second none is
 
 ### Requirement: Preview
 The assessment platform SHALL let a request with `content:read` take a test version, or an item version presented in a test of that one item, as a candidate would, in a preview attempt of the kernel that belongs to no examination, started with any environment identifier and context variable values the request states, and, for a test with adaptive sections, with the CAT engine credentials the request carries as a publication carries them.
@@ -166,7 +195,7 @@ The assessment platform SHALL delete what it created in the kernel for a preview
 - **THEN** the list holds the tests of the item bank, and not the one created for the preview
 
 ### Requirement: Package export
-The assessment platform SHALL export to a request with `content:read` a test version, or a set of item versions, as the QTI content package the kernel exports.
+The assessment platform SHALL export to a request with `content:read` a test version, or a set of item versions with the stimuli they refer to, as the QTI content package the kernel exports.
 
 #### Scenario: Export of a test version
 - **WHEN** an author exports version 1 of a test that references three items

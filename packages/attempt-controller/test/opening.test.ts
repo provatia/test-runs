@@ -89,7 +89,7 @@ test("saves the store holds but cannot read are reported as the failure the atte
   const memory = memoryStore();
   const store: SaveStore = {
     put: (save) => memory.put(save),
-    delete: (id) => memory.delete(id),
+    delete: (attempt, isOver) => memory.delete(attempt, isOver),
     list: async (attempt) => ({
       ...(await memory.list(attempt)),
       unreadable: 2,
@@ -115,7 +115,7 @@ test("a store that cannot list its saves opens the attempt with none held, repor
   const memory = memoryStore();
   const store: SaveStore = {
     put: (save) => memory.put(save),
-    delete: (id) => memory.delete(id),
+    delete: (attempt, isOver) => memory.delete(attempt, isOver),
     list: () => Promise.reject(failure),
     clear: (attempt) => memory.clear(attempt),
   };
@@ -362,3 +362,18 @@ test.each(["before", "after"])(
     expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_B });
   },
 );
+
+/** player/attempt-controller#State without a response before the store answers */
+test("a response the store lists late is sent, though the kernel has saved a state given alone meanwhile", async () => {
+  const kernel = new ScriptedKernel();
+  const { controller, held, list } = await openUnlisted(kernel);
+  try {
+    controller.respond(FIRST_ITEM, RESPONSE, undefined, "started");
+    await firstSnapshot(controller, ({ saves }) => saves[RESPONSE] === "saved");
+    list();
+    await expect.poll(held).toEqual([]);
+    expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_C });
+  } finally {
+    controller.close();
+  }
+});

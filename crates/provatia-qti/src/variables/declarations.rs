@@ -1,9 +1,9 @@
 //! Variable declarations: the types of variables and the values they start
 //! with.
 
-use super::{AreaMapping, LookupTable, Mapping, Value};
 use std::fmt;
 
+use super::{AreaMapping, LookupTable, Mapping, Value};
 use crate::diagnostics::{DocumentError, Location};
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};

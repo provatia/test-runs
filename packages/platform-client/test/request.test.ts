@@ -78,6 +78,16 @@ test("a request sends its body in the media type given, its token, its tag, and 
   ]);
 });
 
+test("half of a character, and U+0000, are sent as the mark for one that is lost", async () => {
+  fetched.mockResolvedValueOnce(Response.json({}));
+  await request("POST", "/v1/passages", {
+    body: { title: "Mars \ud83d", topics: ["\ud83d\ude80", "x\udc00", "\0y"] },
+  });
+  expect(fetched.mock.calls[0]?.[1].body).toBe(
+    '{"title":"Mars \ufffd","topics":["\ud83d\ude80","x\ufffd","\ufffdy"]}',
+  );
+});
+
 test("an answer gives the entity tag it carries", async () => {
   fetched.mockResolvedValueOnce(
     Response.json({ locale: "id" }, { headers: { etag: '"tag-2"' } }),

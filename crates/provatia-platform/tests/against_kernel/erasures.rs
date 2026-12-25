@@ -10,9 +10,10 @@ use provatia_kernel_client::{
 use provatia_kernel_testing::{IssuedCredential, candidate_status};
 use provatia_platform::access::Role;
 use provatia_platform::database::Database;
-use provatia_platform::following::{Follower, Following};
+use provatia_platform::following::{Following, follow_every_organization};
 use provatia_platform::metrics::Lags;
-use provatia_platform::worker::Worker;
+use provatia_platform::worker::process_due;
+use provatia_service::Background;
 use provatia_service_testing::free_address;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
@@ -97,19 +98,22 @@ async fn erased_without_a_kernel() -> (Instance, IssuedCredential, Value) {
 
 /// The follower and the worker of another instance on the database of
 /// `instance`, which reaches the kernel under test.
-async fn reaching_the_kernel(instance: &Instance) -> (Follower, Worker) {
+async fn reaching_the_kernel(instance: &Instance) -> [Background; 2] {
     let database = Database::open(instance.database.pool.clone())
         .await
         .expect("the outbox of another instance");
     let kernel = kernel_at(provatia_kernel_testing::kernel_url().as_str());
-    let follower = Follower::start(Following {
+    let following = Following {
         database: database.clone(),
         kernel: kernel.clone(),
         descriptions: Arc::default(),
         numberings: Arc::default(),
         lags: Lags::default(),
-    });
-    (follower, Worker::start(database, kernel))
+    };
+    [
+        Background::start(follow_every_organization(following)),
+        Background::start(process_due(database, kernel)),
+    ]
 }
 
 /// Returns once the erasure of `record`, made to have been accepted long
@@ -338,7 +342,7 @@ async fn an_attempt_started_for_a_record_erased_meanwhile_is_erased() {
     let removed = EventQuery {
         after: None,
         types: &[EventType::CandidateRemoved],
-        wait: EventWait::from_seconds(30).expect("a wait the kernel takes"),
+        wait: EventWait::MAX,
     };
     let first = published
         .kernel

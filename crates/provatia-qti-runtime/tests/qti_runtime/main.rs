@@ -13,6 +13,7 @@ mod outcome_processing;
 mod presentation;
 mod reevaluation;
 mod reference_clock;
+mod reference_course;
 mod replay;
 mod response_processing;
 mod responses;

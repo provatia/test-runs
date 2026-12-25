@@ -1,29 +1,30 @@
 //! Logins and launches that the tool refuses, before it reaches the kernel or
 //! since the kernel refuses it, and launches by users who take no attempt.
 
-use std::time::{Duration, Instant};
+use std::future;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
+use axum::response::IntoResponse;
+use axum::{Json, Router};
 use provatia_kernel_client::DeliveryId;
 use provatia_lti_tool::binding::Binding;
 use provatia_lti_tool::links::{self, Link};
-use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation};
-use provatia_service_testing::{LogCapture, StandIn, http_client};
+use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation, served_delivery};
+use provatia_service_testing::{LocalServer, LogCapture, StandIn, free_address, http_client};
 use provatia_test_learning_platform::{Browser, LaunchRequest, Page, Role, Submission};
 use reqwest::header::{COOKIE, ORIGIN, RETRY_AFTER, SET_COOKIE, WWW_AUTHENTICATE};
 use reqwest::{StatusCode, Url};
 use serde_json::{Value, json};
+use tokio::net::TcpListener;
 
 use crate::support::{KERNEL, UNUSED_CREDENTIAL, command, update_registration};
 
-/// A stand-in for the kernel that answers every request with 503.
-async fn unavailable_kernel() -> StandIn {
-    StandIn::start(StatusCode::SERVICE_UNAVAILABLE, "text/plain", "").await
-}
-
 /// A tool whose learning platform is registered and whose link `link-1` is
-/// bound to a delivery of `kernel`.
-async fn bound_tool(kernel: &StandIn) -> Installation {
-    let tool = Installation::start(kernel.url().as_str()).await;
+/// bound to a delivery of the kernel at `kernel_url`.
+pub(crate) async fn bound_tool(kernel_url: &str) -> Installation {
+    let tool = Installation::start(kernel_url).await;
     let registration = tool.register_platform(UNUSED_CREDENTIAL).await;
     let link = Link {
         registration_id: registration,
@@ -40,7 +41,7 @@ async fn bound_tool(kernel: &StandIn) -> Installation {
     tool
 }
 
-fn launch_request(role: Role) -> LaunchRequest {
+pub(crate) fn launch_request(role: Role) -> LaunchRequest {
     LaunchRequest::of("learner-1", "link-1", role)
 }
 
@@ -269,8 +270,10 @@ async fn a_launch_posted_twice_at_once_is_accepted_once() {
 }
 
 /// lti/messages#Launch posted from another browser
+/// lti/operations#Browser that keeps no cookie of the tool
 #[tokio::test]
 async fn a_launch_posted_from_another_browser_is_refused_and_leaves_the_login_waiting() {
+    let logs = LogCapture::start();
     let tool = Installation::start(KERNEL).await;
     tool.register_platform(UNUSED_CREDENTIAL).await;
     let browser = Browser::new();
@@ -284,6 +287,17 @@ async fn a_launch_posted_from_another_browser_is_refused_and_leaves_the_login_wa
         elsewhere.body.contains("holds no record of the launch"),
         "{}",
         elsewhere.body
+    );
+    let issuer = tool.platform.issuer();
+    let record = logs
+        .record(|record| record["issuer"] == issuer.as_str())
+        .await;
+    assert_eq!(
+        (&record["message"], &record["error"]),
+        (
+            &json!("a launch was rejected"),
+            &json!("the browser does not hold the state of the login")
+        )
     );
     let here = browser.submit(&submission).await.expect("a page");
     assert_eq!(here.status, StatusCode::NOT_FOUND, "{}", here.body);
@@ -362,25 +376,24 @@ async fn a_launch_whose_key_set_cannot_be_fetched_is_answered_as_a_bad_gateway()
 /// services/operations#Key set URL that never answers
 #[tokio::test]
 async fn a_launch_whose_key_set_url_never_answers_is_refused_after_30_seconds() {
-    let tool = Installation::start(KERNEL).await;
+    let tool = Installation::start_with_test_clock(KERNEL).await;
     tool.register_platform(UNUSED_CREDENTIAL).await;
-    // The system accepts connections into the listener's backlog, so the
-    // request for the key set is sent and never answered.
-    let silent = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+    let silent = TcpListener::bind("127.0.0.1:0").await.expect("a port");
     let address = silent.local_addr().expect("the listener's address");
     let key_set_url = format!("http://{address}/jwks");
     update_registration(&tool, "--key-set-url", &key_set_url);
-    let started = Instant::now();
-    let page = Browser::new()
-        .open(tool.platform.launch_url(&launch_request(Role::Learner)))
-        .await
-        .expect("a page");
-    let elapsed = started.elapsed();
+    let launch = tool.platform.launch_url(&launch_request(Role::Learner));
+    let mut launch = tokio::spawn(async move { Browser::new().open(launch).await });
+    let (request, _) = silent.accept().await.expect("a connection");
+    request.readable().await.expect("a request for the key set");
+
+    tool.advance(Duration::from_secs(29)).await;
+    let early = tokio::time::timeout(Duration::from_millis(100), &mut launch).await;
+    assert!(early.is_err(), "{early:?}");
+    tool.advance(Duration::from_secs(1)).await;
+
+    let page = launch.await.expect("a launch").expect("a page");
     assert_eq!(page.status, StatusCode::BAD_GATEWAY, "{}", page.body);
-    assert!(
-        (Duration::from_secs(30)..Duration::from_secs(40)).contains(&elapsed),
-        "the key set's request was given up after {elapsed:?}"
-    );
 }
 
 /// lti/launches#Launch by an instructor
@@ -389,26 +402,10 @@ async fn a_launch_whose_key_set_url_never_answers_is_refused_after_30_seconds() 
 /// lti/deep-linking#Titles of deliveries and tests
 #[tokio::test]
 async fn a_launch_by_a_user_who_is_no_learner_shows_the_link_and_starts_no_attempt() {
-    let kernel = StandIn::start(
-        StatusCode::OK,
-        "application/json",
-        json!({
-            "id": "dlv_01m92q79rwft48nwwxbdjt2j29",
-            "title": "Planets, resit",
-            "test": "tst_01m92px12yf8qvgv88322cfnjs",
-            "test_version": 1,
-            "state": "open",
-            "review_policy": "responses",
-            "end_waits_for_answers": false,
-            "answers_final_when_chosen": false,
-            "time_warning_minutes": 5,
-            "replacements": [],
-            "accepted_rescorings": [],
-            "created_at": "2026-12-05T09:05:37.052418Z",
-        })
-        .to_string(),
-    )
-    .await;
+    let mut delivery = served_delivery("dlv_01m92q79rwft48nwwxbdjt2j29");
+    delivery["title"] = json!("Planets, resit");
+    delivery["review_policy"] = json!("responses");
+    let kernel = StandIn::start(StatusCode::OK, "application/json", delivery.to_string()).await;
     let tool = Installation::start(kernel.url().as_str()).await;
     tool.register_platform(UNUSED_CREDENTIAL).await;
     let issuer = tool.platform.issuer();
@@ -462,8 +459,8 @@ async fn a_launch_by_a_user_who_is_no_learner_shows_the_link_and_starts_no_attem
 /// lti/launches#Launch without a subject
 #[tokio::test]
 async fn a_launch_without_a_subject_starts_no_attempt() {
-    let kernel = unavailable_kernel().await;
-    let tool = bound_tool(&kernel).await;
+    let kernel = StandIn::start(StatusCode::NOT_FOUND, "text/plain", "").await;
+    let tool = bound_tool(kernel.url().as_str()).await;
     let anonymous = LaunchRequest {
         anonymous: true,
         ..launch_request(Role::Learner)
@@ -486,17 +483,15 @@ async fn a_launch_without_a_subject_starts_no_attempt() {
 /// Only what the tool's operator has to mend is logged as an error.
 ///
 /// lti/launches#Credential revoked
-/// lti/launches#Kernel out of reach
 /// lti/launches#Assessment closed before the first attempt
 /// lti/launches#Assessment deleted
 #[tokio::test]
-async fn a_launch_the_kernel_refuses_says_whom_to_ask_or_to_launch_again() {
+async fn a_launch_the_kernel_refuses_says_whom_to_ask() {
     let detail = "the stand-in refuses this launch";
     let administrator = "Tell your school's administrator.";
     for (refused, code, answered, said, errors) in [
         (401, "unauthenticated", 502, administrator, 1),
         (403, "tenant_suspended", 502, administrator, 0),
-        (503, "unavailable", 502, "Launch again in a moment.", 1),
         (409, "delivery_closed", 409, "Ask your teacher if", 0),
         (404, "not_found", 404, "A teacher can choose it again", 0),
     ] {
@@ -504,7 +499,7 @@ async fn a_launch_the_kernel_refuses_says_whom_to_ask_or_to_launch_again() {
         let status = StatusCode::from_u16(refused).expect("a status");
         let body = problem.to_string();
         let kernel = StandIn::start(status, "application/problem+json", body).await;
-        let tool = bound_tool(&kernel).await;
+        let tool = bound_tool(kernel.url().as_str()).await;
         for role in [Role::Learner, Role::Instructor] {
             let logs = LogCapture::start();
             let page = Browser::new()
@@ -523,6 +518,46 @@ async fn a_launch_the_kernel_refuses_says_whom_to_ask_or_to_launch_again() {
         }
         assert_eq!(recorded_attempts(&tool).await, 0);
     }
+}
+
+/// lti/launches#Kernel out of reach
+#[tokio::test]
+async fn a_launch_while_the_kernel_is_gone_says_to_launch_again() {
+    let gone = format!("http://{}", free_address());
+    let tool = bound_tool(&gone).await;
+    let page = Browser::new()
+        .open(tool.platform.launch_url(&launch_request(Role::Learner)))
+        .await
+        .expect("a page");
+    assert_eq!(page.status, StatusCode::BAD_GATEWAY, "{}", page.body);
+    assert!(
+        page.body.contains("Launch again in a moment."),
+        "{}",
+        page.body
+    );
+}
+
+/// lti/operations#Kernel busy for a moment
+#[tokio::test]
+async fn a_launch_is_answered_by_a_kernel_that_was_busy_at_first() {
+    let mut delivery = served_delivery("dlv_01m92q79rwft48nwwxbdjt2j29");
+    delivery["title"] = json!("Planets");
+    let asked = Arc::new(AtomicBool::new(false));
+    let answer = move || {
+        future::ready(if asked.swap(true, Ordering::Relaxed) {
+            Json(delivery.clone()).into_response()
+        } else {
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        })
+    };
+    let kernel = LocalServer::start(future::ready(Router::new().fallback(answer))).await;
+    let tool = bound_tool(kernel.url().as_str()).await;
+    let page = Browser::new()
+        .open(tool.platform.launch_url(&launch_request(Role::Instructor)))
+        .await
+        .expect("a page");
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(page.body.contains("Planets"), "{}", page.body);
 }
 
 /// lti/messages#Too many logins waiting

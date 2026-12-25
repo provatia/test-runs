@@ -24,7 +24,6 @@
         "at": "Lampiran I huruf G, p. 20"
       }
     ],
-    "demands": [],
     "note": "The questions of each job come from the agency that guides it (K674, Lampiran I huruf G angka 2); the reference simulation stands for any job whose questions are not mostly calculation."
   },
   "total": {
@@ -43,7 +42,6 @@
   },
   "stages": {
     "identifier": "NILAI_AKHIR",
-    "title": "Nilai akhir",
     "earlier": [
       {
         "identifier": "SKD",
@@ -75,7 +73,6 @@
           "quote": "SKD → 377 maka nilainya menjadi 377/500x100= 75,4 → 75,4 x 40% = 30,16"
         }
       ],
-      "demands": [],
       "note": "The release explains the final scores of 2017, when SKD gave at most 500 points."
     }
   },
@@ -106,8 +103,7 @@
           "at": "paragraph on the end of the test",
           "quote": "Jika waktu telah habis, soal akan tertutup secara otomatis dan nilai akan langsung terpampang."
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The final score of SKD and SKB together",
@@ -124,7 +120,6 @@
           "quote": "a. SKD sebesar 40% (empat puluh persen); dan b. SKB sebesar 60% (enam puluh persen)."
         }
       ],
-      "demands": [],
       "note": "The selection adds the two after SKB; the reference simulation gives a candidate theirs with the points of SKB."
     }
   ],
@@ -138,7 +133,7 @@
       "reason": "The psychological test that an agency adds has no published scoring, and counts for nothing here."
     },
     {
-      "outcomes": ["SKD_STAGE"],
+      "outcomes": ["SKD"],
       "reason": "The candidate read it after SKD; an examination breaks the ties of its rank by it."
     }
   ],
@@ -153,21 +148,15 @@
             "document": "K674",
             "at": "Lampiran I huruf G angka 3, p. 20",
             "quote": "a. 90 (sembilan puluh) menit"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
-      "accommodatedTimeLimit": {
-        "seconds": 7200,
-        "for": "applicants with a visual sensory disability who apply under the special need of disability",
-        "cites": [
+          },
           {
             "document": "K674",
             "at": "Lampiran I huruf G angka 3, p. 20",
             "quote": "b. 120 (seratus dua puluh) menit bagi pelamar penyandang disabilitas sensorik netra"
           }
         ],
-        "demands": ["extra-time-per-part"]
+        "demands": ["time-limit-of-a-part", "extra-time-per-part"],
+        "note": "Applicants with a visual sensory disability who apply under the special need of disability have 120 minutes."
       },
       "sections": [
         {
@@ -182,7 +171,6 @@
                 "quote": "b. 100 (seratus) butir soal untuk Jabatan dengan materi SKB tidak dominan memuat operasi perhitungan"
               }
             ],
-            "demands": [],
             "note": "A job whose questions are mostly calculation has 80 (huruf a)."
           },
           "shuffled": {
@@ -263,8 +251,7 @@
           "title": "Psikotes",
           "questions": {
             "count": 10,
-            "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB.",
-            "demands": []
+            "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB."
           },
           "questionKinds": [
             {

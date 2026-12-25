@@ -1,0 +1,378 @@
+import type {
+  Entry,
+  ExaminationInFull,
+  Scope,
+} from "@provatia/platform-client";
+import { expect, onTestFinished, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import { ENGLISH } from "../../../../src/locales/english.ts";
+import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { CandidateOfExamination } from "../../../../src/screens/examinations/candidate.tsx";
+import { Toasts } from "../../../../src/toast.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  press,
+  settle,
+  shownButton,
+  showScreen,
+} from "../../../support.tsx";
+import { DRAFT } from "./support.ts";
+
+const WORDS = EXAMINATIONS.examinations;
+
+const ENTRIES = "/v1/examinations/exm_1/entries";
+
+/** An administrator's scopes, by which a score from elsewhere is given. */
+const ADMINISTRATOR: readonly Scope[] = ["examinations:write", "results:write"];
+
+/** What a test of a second stage needs of each candidate. */
+const NEEDS: NonNullable<ExaminationInFull["candidate_needs"]> = {
+  scores: [
+    {
+      identifier: "SKD",
+      label: "Nilai SKD",
+      number_type: "float",
+      minimum: 0,
+      maximum: 550,
+    },
+  ],
+  parts: [
+    { identifier: "PSI", title: "Psikotes tambahan", variable: "CHOSEN_PARTS" },
+  ],
+};
+
+/** The entry of Ani, who has not come yet. */
+const ANI: Entry = {
+  id: "Ani",
+  candidate_record: "rec_1",
+  name: "Ani",
+  reference: "P008",
+  state: "absent",
+  attempt_count: 0,
+  attempt_open: false,
+  room: null,
+  created_at: "2027-01-11T08:00:00Z",
+};
+
+/** The context values of one who chose the part. */
+const CHOSE = { CHOSEN_PARTS: { list: { identifier: ["PSI"] } } };
+
+/**
+ * The screen of `held`, in an examination that says `says` of itself, read by
+ * a staff member with `scopes`, and the requests that changed something. Each
+ * change is answered by `answer`, or else with the entry as it is held.
+ */
+function candidateShown(
+  held: Partial<Entry> = {},
+  {
+    says = {},
+    scopes = ADMINISTRATOR,
+    answer,
+  }: {
+    readonly says?: Partial<ExaminationInFull>;
+    readonly scopes?: readonly Scope[];
+    readonly answer?: (path: string) => unknown;
+  } = {},
+) {
+  const entry: Entry = { ...ANI, ...held };
+  const sent: (readonly [path: string, body: unknown])[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      sent.push([path.replace(ENTRIES, ""), JSON.parse(body)]);
+    }
+    return (
+      answer?.(path) ??
+      (path.startsWith("/v1/tests/")
+        ? {
+            timed_units: [
+              { identifier: "P1", title: "Moons", maximum_seconds: 3600 },
+            ],
+          }
+        : path.startsWith(ENTRIES)
+          ? Response.json(entry, { headers: { ETag: '"1"' } })
+          : { ...DRAFT, entries: 1, candidate_needs: NEEDS, ...says })
+    );
+  });
+  window.history.replaceState(null, "", "/examinations/exm_1/candidates/Ani");
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
+  const { host } = showScreen(
+    <Toasts>
+      <CandidateOfExamination id="exm_1" entry="Ani" scopes={scopes} />
+    </Toasts>,
+  );
+  return { host, sent };
+}
+
+/** The labels of the fields of `host`. */
+function fieldsOf(host: HTMLElement): readonly string[] {
+  return [...host.querySelectorAll("input")].map(
+    (field) => field.labels?.[0]?.textContent ?? "",
+  );
+}
+
+/** platform/staff-interface/examinations#Score, part, and room of one candidate */
+test("the score, the parts, and the room of a candidate are saved with one press, and each alone where only it changed", async () => {
+  const { host, sent } = candidateShown();
+  const save = await shownButton(host, ENGLISH.save);
+  await page.getByLabelText("Nilai SKD").fill("412,5");
+  await page.getByLabelText("Psikotes tambahan").click();
+  await page.getByLabelText(WORDS.room).fill(" Sabtu pagi ");
+  press(save);
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      ["/Ani", { room: "Sabtu pagi", context_values: CHOSE }],
+      ["/Ani/outcomes/SKD", { value: 412.5 }],
+    ]);
+
+  // What was entered is held as nobody saved it: another press sends it again.
+  await page.getByLabelText("Psikotes tambahan").click();
+  await page.getByLabelText(WORDS.room).fill("");
+  settle();
+  press(save);
+  await expect
+    .poll(() => sent.slice(2))
+    .toEqual([["/Ani/outcomes/SKD", { value: 412.5 }]]);
+});
+
+/** platform/staff-interface/examinations#Room of a candidate */
+test("the room of a candidate is one of those of the examination, offered with their hours, or another that is typed", async () => {
+  const at = (hour: number, minute = 0) =>
+    new Date(2027, 0, 11, hour, minute).toISOString();
+  const { host, sent } = candidateShown(
+    { room: "Bandung 1" },
+    {
+      says: {
+        opens_at: at(8),
+        closes_at: at(8, 30),
+        rooms: [{ name: "Bandung 1", entries: 180 }],
+        room_hours: [
+          { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+        ],
+      },
+    },
+  );
+  const save = await shownButton(host, ENGLISH.save);
+  const room = page.getByRole("combobox", { name: WORDS.room });
+  await expect.element(room).toHaveDisplayValue("Bandung 1: 08:00 – 08:30");
+  expect([...host.querySelectorAll("option")].map(({ text }) => text)).toEqual([
+    WORDS.noRoom,
+    "Bandung 1: 08:00 – 08:30",
+    "Bandung 2: 13:00 – 13:30",
+    WORDS.otherRoom,
+  ]);
+  await room.selectOptions(WORDS.otherRoom);
+  press(save);
+  const other = page.getByRole("textbox", { name: WORDS.otherRoom });
+  await expect.element(other).toHaveAttribute("aria-invalid", "true");
+  expect(host.textContent).toContain(WORDS.otherRoomRule);
+  expect(sent).toEqual([]);
+
+  await room.selectOptions("Bandung 2: 13:00 – 13:30");
+  press(save);
+  await expect.poll(() => sent).toEqual([["/Ani", { room: "Bandung 2" }]]);
+});
+
+/** platform/staff-interface/examinations#Score beyond its range */
+test.for(["4000", "-1", "abc", ""])(
+  "the score %j is refused beside its field, and nothing is saved",
+  async (text) => {
+    const { host, sent } = candidateShown({ outcomes: { SKD: 350 } });
+    const save = await shownButton(host, ENGLISH.save);
+    const score = page.getByLabelText("Nilai SKD");
+    await expect.element(score).toHaveValue("350");
+    await score.fill(text);
+    await page.getByLabelText(WORDS.room).fill("Lab 2");
+    press(save);
+    await expect.element(score).toHaveAttribute("aria-invalid", "true");
+    expect(host.textContent).toContain(
+      EXAMINATIONS.results.engine.rule(false, "0", "550"),
+    );
+    expect(sent).toEqual([]);
+  },
+);
+
+/** platform/staff-interface/examinations#Test that needs nothing of its candidates */
+test("a test that needs nothing of its candidates is asked nothing beside the room and the time of their own", async () => {
+  const { host } = candidateShown(
+    {},
+    { says: { candidate_needs: { scores: [], parts: [] } } },
+  );
+  await shownButton(host, ENGLISH.save);
+  expect(fieldsOf(host)).toEqual([WORDS.room]);
+  expect(host.querySelector("summary")?.textContent).toContain(
+    WORDS.additionalTime,
+  );
+});
+
+/** platform/staff-interface/examinations#Score read by an invigilator */
+test("an invigilator reads the score, and once the attempt has started the parts and the time too", async () => {
+  const { host } = candidateShown(
+    {
+      attempt_count: 1,
+      context_values: CHOSE,
+      additional_seconds: { P1: 450 },
+    },
+    { scopes: ["examinations:write"], says: { state: "published" } },
+  );
+  await shownButton(host, ENGLISH.save);
+  expect(fieldsOf(host)).toEqual([WORDS.room]);
+  const said = host.textContent;
+  expect(said).toContain(`Nilai SKD: ${WORDS.noScoreYet}`);
+  expect(said).toContain(`${WORDS.chosenParts}: Psikotes tambahan`);
+  /** platform/staff-interface/examinations#Own time once the attempt has started */
+  await expect.poll(() => host.textContent).toContain("Moons: 7:30");
+});
+
+/** platform/staff-interface/examinations#Score put right after the release */
+test("a score that replaces another of a released result is asked for its reason, and a first one is not", async () => {
+  const released = {
+    released_at: "2027-01-12T02:00:00Z",
+    attempt_count: 1,
+    outcomes: { SKD: 350 },
+  };
+  const { host, sent } = candidateShown(released, {
+    says: { state: "closed" },
+  });
+  const save = await shownButton(host, ENGLISH.save);
+  expect(fieldsOf(host)).toEqual(["Nilai SKD"]);
+  await page.getByLabelText("Nilai SKD").fill("450");
+  press(save);
+  const reason = page.getByLabelText(WORDS.scoreReason);
+  await expect.element(reason).toHaveAttribute("aria-invalid", "true");
+  expect(sent).toEqual([]);
+  await reason.fill("Read wrong from the letter");
+  settle();
+  press(save);
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      [
+        "/Ani/outcomes/SKD",
+        { value: 450, reason: "Read wrong from the letter" },
+      ],
+    ]);
+});
+
+/** platform/staff-interface/examinations#Candidate while the kernel is out of reach */
+test("what the test needs is read again where it could not be read", async () => {
+  let isAway = true;
+  const { host } = candidateShown(
+    {},
+    {
+      answer: (path) =>
+        isAway && path === "/v1/examinations/exm_1" ? DRAFT : undefined,
+    },
+  );
+  const again = await shownButton(host, ENGLISH.retry);
+  expect(host.textContent).toContain(WORDS.needsUnread);
+  isAway = false;
+  press(again);
+  await shownButton(host, ENGLISH.save);
+  expect(fieldsOf(host)).toContain("Nilai SKD");
+});
+
+/** platform/staff-interface/examinations#Seven and a half minutes more for one candidate */
+test("a candidate is given time of their own for what has a time limit, which is sent alone", async () => {
+  const { host, sent } = candidateShown();
+  const save = await shownButton(host, ENGLISH.save);
+  await userEvent.click(host.querySelector("summary") ?? host);
+  await page.getByLabelText(WORDS.additionalTimeOf("Moons")).fill("7:30");
+  press(save);
+  await expect
+    .poll(() => sent)
+    .toEqual([["/Ani", { additional_seconds: { P1: 450 } }]]);
+});
+
+/** platform/staff-interface/examinations#One time limit for the whole test */
+test.for([
+  [
+    [{ identifier: "skd", title: "SKD CPNS", maximum_seconds: 6000 }],
+    [WORDS.additionalTimeOf("SKD CPNS")],
+  ],
+  [[], []],
+] as const)(
+  "the time of their own is asked for %j alone",
+  async ([units, labels]) => {
+    const { host } = candidateShown(
+      {},
+      {
+        answer: (path) =>
+          path.startsWith("/v1/tests/") ? { timed_units: units } : undefined,
+      },
+    );
+    await shownButton(host, ENGLISH.save);
+    await userEvent.click(host.querySelector("summary") ?? host);
+    const details = () => host.querySelector("details");
+    await expect
+      .poll(() =>
+        [...(details()?.querySelectorAll("label") ?? [])].map(
+          (label) => label.textContent,
+        ),
+      )
+      .toEqual(labels);
+    await expect
+      .poll(() => details()?.textContent.includes(WORDS.noTimeLimit))
+      .toBe(units.length === 0);
+  },
+);
+
+test("a candidate is withdrawn unless they wait or their attempt is open, and reinstated with what they finished until the examination is closed", async () => {
+  const offered = async (
+    held: Partial<Entry>,
+    state: ExaminationInFull["state"] = "published",
+  ) => {
+    const { host } = candidateShown(held, { says: { state } });
+    await expect.poll(() => host.querySelector("h1")?.textContent).toBe("Ani");
+    await expect.poll(() => host.textContent).toContain("Nilai SKD");
+    return [WORDS.leave, WORDS.reinstate].filter((label) =>
+      [...host.querySelectorAll("button")].some(
+        ({ textContent }) => textContent === label,
+      ),
+    );
+  };
+  expect(await offered({})).toEqual([WORDS.leave]);
+  expect(await offered({ state: "waiting" })).toEqual([]);
+  expect(await offered({ state: "completed", attempt_count: 1 })).toEqual([
+    WORDS.leave,
+  ]);
+  /** platform/entries#Entry admitted before its start */
+  expect(await offered({ state: "admitted" })).toEqual([WORDS.leave]);
+  expect(
+    await offered({ state: "admitted", attempt_count: 1, attempt_open: true }),
+  ).toEqual([]);
+  expect(await offered({}, "closed")).toEqual([]);
+});
+
+/** platform/staff-interface/actions#Candidate taken off a draft by mistake */
+test("a candidate removed from a draft by mistake comes back with their own room, time, parts, and scores", async () => {
+  const { host, sent } = candidateShown(
+    {
+      room: "Lab 2",
+      additional_seconds: { test: 1800 },
+      context_values: CHOSE,
+      outcomes: { SKD: 412 },
+    },
+    {
+      answer: (path) =>
+        path === ENTRIES ? { added: [{ ...ANI, id: "again" }] } : undefined,
+    },
+  );
+  press(await shownButton(host, WORDS.leave));
+  const back = await shownButton(host, WORDS.reinstate);
+  settle();
+  press(back);
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      ["", { candidate_records: ["rec_1"], room: "Lab 2" }],
+      ["/again", { context_values: CHOSE, additional_seconds: { test: 1800 } }],
+      ["/again/outcomes/SKD", { value: 412 }],
+    ]);
+  await expect
+    .poll(() => window.location.pathname)
+    .toBe("/examinations/exm_1/candidates/again");
+  expect(() => buttonOf(host, WORDS.leave)).toThrow();
+});

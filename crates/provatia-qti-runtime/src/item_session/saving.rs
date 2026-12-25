@@ -44,6 +44,10 @@ struct ItemRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     stopped_interacting: Option<Timestamp>,
     duration_milliseconds: u64,
+    #[serde(default, skip_serializing_if = "is_default")]
+    since_attempt_milliseconds: u64,
+    #[serde(default, skip_serializing_if = "is_default")]
+    further_attempts: u32,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     choice_orders: BTreeMap<Identifier, Vec<Identifier>>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -79,8 +83,8 @@ struct ItemRecord {
     )]
     ended_attempt: Option<AttemptEnd>,
     seed: u64,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    reevaluated: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    received: Option<BTreeMap<Identifier, SavedValue>>,
 }
 
 impl ItemSession {
@@ -97,9 +101,9 @@ impl ItemSession {
             completion_status: self.completion_status,
             interacting_since: self.interacting_since,
             stopped_interacting: self.stopped_interacting,
-            // A duration is a sum of differences of millisecond timestamps,
-            // a whole number of milliseconds, and far below `u64::MAX` of them.
-            duration_milliseconds: u64::try_from(self.duration.as_millis()).unwrap_or(u64::MAX),
+            duration_milliseconds: saved::milliseconds(self.duration),
+            since_attempt_milliseconds: saved::milliseconds(self.since_attempt),
+            further_attempts: self.further_attempts,
             choice_orders: self.choice_orders.clone(),
             externally_scored: self.externally_scored.clone(),
             engine_outcomes: saved::to_saved(&self.engine_outcomes),
@@ -115,7 +119,7 @@ impl ItemSession {
             comment: self.comment.clone(),
             ended_attempt: self.ended_attempt,
             seed: self.seed,
-            reevaluated: self.reevaluated,
+            received: self.received.as_ref().map(saved::to_saved),
         })
     }
 
@@ -145,6 +149,8 @@ impl ItemSession {
             interacting_since: record.interacting_since,
             stopped_interacting: record.stopped_interacting,
             duration: Duration::from_millis(record.duration_milliseconds),
+            since_attempt: Duration::from_millis(record.since_attempt_milliseconds),
+            further_attempts: record.further_attempts,
             choice_orders: record.choice_orders,
             externally_scored: record.externally_scored,
             engine_outcomes: saved::from_saved(record.engine_outcomes),
@@ -155,12 +161,13 @@ impl ItemSession {
             random: record.random_state,
             qti_context: record.qti_context.into(),
             contexts: saved::from_saved(record.contexts),
+            context_defaults: content.context_defaults(),
             validate_responses: record.validate_responses,
             max_attempts: record.max_attempts,
             comment: record.comment,
             ended_attempt: record.ended_attempt,
             seed: record.seed,
-            reevaluated: record.reevaluated,
+            received: record.received.map(saved::from_saved),
             patterns: BTreeMap::new(),
         };
         if !session.reachable(content) {
@@ -215,6 +222,11 @@ impl ItemSession {
     }
 }
 
+/// Whether `value` is left out of the saved form, which restores it.
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
 /// Implements [`Token`] with the methods `enumeration!` generates.
 macro_rules! saved_as_token {
     ($($name:ident),+) => {$(
@@ -233,20 +245,20 @@ macro_rules! saved_as_token {
 saved_as_token!(AttemptEnd, CompletionStatus, ItemState, StoppedProcessing);
 
 /// Checks that `session`, as restored, is one of `content`: its state is
-/// one the lifecycle reaches, it holds a value of each variable the item
-/// declares and of no other, each of the declared cardinality and base
-/// type, names as given by the candidate only responses it declares, holds
-/// correct responses and a last submission that fit the responses, and an
-/// order of the choices of each of the item's interactions that may shuffle
-/// them and of no other, by the response variable the interaction is bound
-/// to. The orders of a session that was re-evaluated are those of the version
-/// it was created with, which `content` is not.
+/// one the lifecycle reaches, it holds a value of each response, outcome, and
+/// template variable the item declares and of no other, each of the declared
+/// cardinality and base type, names as given by the candidate only responses
+/// it declares, holds context values, correct responses, and a last submission
+/// that fit the variables they are of, and an order of the choices of each of
+/// the item's interactions that may shuffle them and of no other, by the
+/// response variable the interaction is bound to. The orders of a session that
+/// was re-evaluated are those of the version it was created with, which
+/// `content` is not.
 fn check_restored(content: &ItemContent, session: &ItemSession) -> Result<(), RestoreError> {
     for (kind, values) in [
         (Kind::Response, &session.responses),
         (Kind::Outcome, &session.outcomes),
         (Kind::Template, &session.templates),
-        (Kind::Context, &session.contexts),
     ] {
         saved::check_variables(values, content.variables(kind))?;
     }
@@ -264,6 +276,7 @@ fn check_restored(content: &ItemContent, session: &ItemSession) -> Result<(), Re
         check_replaced(responses, content, |kind| kind == Kind::Response)?;
     }
     check_replaced(&session.defaults, content, |kind| kind != Kind::Context)?;
+    check_replaced(&session.contexts, content, |kind| kind == Kind::Context)?;
     if let Some(unscored) = session.externally_scored.iter().find(|outcome| {
         content
             .outcome_declaration(outcome)
@@ -279,15 +292,16 @@ fn check_restored(content: &ItemContent, session: &ItemSession) -> Result<(), Re
             return Err(RestoreError::MistypedVariable(identifier.clone()));
         }
     }
-    if session.reevaluated {
+    if session.reevaluated() {
         return Ok(());
     }
     shuffle::check(content.shufflables(), &session.choice_orders)
 }
 
 /// Checks `replaced`, restored correct responses, responses of the last
-/// submission, or default values, against the variables of `content` of a
-/// kind `takes` admits: each is of such a variable and fits its declaration.
+/// submission, default values, or context values, against the variables of
+/// `content` of a kind `takes` admits: each is of such a variable and fits its
+/// declaration.
 fn check_replaced(
     replaced: &BTreeMap<Identifier, VariableValue>,
     content: &ItemContent,

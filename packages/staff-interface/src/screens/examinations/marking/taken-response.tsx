@@ -105,18 +105,14 @@ export function TakenResponseScreen({
   const counted = progress.value?.items.find((each) => each.item === item);
   const left = counted === undefined ? 0 : awaitingOf(counted)[purpose];
   const files = filesOf(taken.responses);
-  const recorded = async (mark: string, isSettled: boolean) => {
+  const recorded = async (mark: string) => {
     // Said before the next response is asked for, which may take a while.
     say(words.recorded(mark));
     const next = await taking.take(item, purpose);
     if (next?.ok !== true) {
-      // What is left may be the second mark of a response this marker has
-      // marked, or be with another marker. The list says why another answer
-      // gave none, as one that was lost.
-      if (
-        next?.problem?.code === "no_response_to_mark" &&
-        (!isSettled || left > 1)
-      ) {
+      // What is left is with another marker. The list says why another
+      // answer gave none, as one that was lost.
+      if (next?.problem?.code === "no_response_to_mark" && left > 1) {
         say(`${words.recorded(mark)} ${strings.problems.no_response_to_mark}`);
       }
       navigate(list);
@@ -141,7 +137,7 @@ export function TakenResponseScreen({
           parent={parent}
           lead={left === 0 ? undefined : <p>{words.left(left)}</p>}
         />
-        <ItemShown answered={taken} />
+        <ItemShown answered={taken} files={`/v1/responses/${taken.id}/files`} />
         {files.length === 0 ? null : <UnscannedFiles />}
         {files.map((file, index) => (
           <Fragment key={file.id}>
@@ -167,9 +163,9 @@ export function TakenResponseScreen({
         )}
         <MarkForm
           taken={taken}
-          onRecorded={(mark, isSettled) => {
+          onRecorded={(mark) => {
             // The taking shows a refusal, and never rejects.
-            void recorded(mark, isSettled);
+            void recorded(mark);
           }}
         />
         <div className="staff-aside">

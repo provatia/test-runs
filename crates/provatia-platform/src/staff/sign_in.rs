@@ -3,14 +3,15 @@
 //! sign-in link, whose secret the staff interface reads from the link's
 //! fragment and sends as a bearer token. Through a link the staff member sets
 //! a password, starts the enrolment in two-step verification, which discloses
-//! its secret, and confirms it with a code, which uses the link up.
+//! its secret, and confirms it with a code, which uses the link up and signs
+//! them in.
 
 use std::fmt;
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::header::{SET_COOKIE, USER_AGENT};
-use axum::http::{HeaderMap, HeaderName, StatusCode};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{AppendHeaders, IntoResponse, Response};
 use provatia_api::{BearerError, InvalidField, Members, RequestError, bearer_token, member};
 use provatia_service::log;
@@ -24,6 +25,7 @@ use super::links::{self, LinkError};
 use super::passwords::{Hashing, Password};
 use super::sessions::{self, Credentials, SignInError, SignedIn};
 use super::{device_cookies, totp};
+use crate::access::Role;
 use crate::api::change::{Access, Changed, change};
 use crate::api::problem::{ApiError, Code};
 use crate::api::session::{
@@ -32,6 +34,7 @@ use crate::api::session::{
 use crate::database::{Database, organization_transaction};
 use crate::id::{OrganizationId, StaffMemberId};
 use crate::metrics::{self, Outcome};
+use crate::organizations;
 use crate::records::{Actor, AuditRecord};
 
 /// A sign-in: an email address, its password, and a one-time password. Its
@@ -114,9 +117,7 @@ pub(crate) async fn sign_in(
         &request.email_address,
         &credentials,
         totp::current_step(),
-        headers
-            .get(USER_AGENT)
-            .and_then(|user_agent| user_agent.to_str().ok()),
+        user_agent(&headers),
     )
     .await;
     metrics::record_sign_in(match &signed_in {
@@ -137,17 +138,35 @@ pub(crate) async fn sign_in(
             ApiError::internal(&error.to_string(), [("error", json!(log::chain(&error)))])
         }
     })?;
-    if let Some(former) = session_cookie(&headers) {
-        sessions::end_former(&pool, former).await?;
+    end_former(&pool, &headers).await?;
+    let cookies = [
+        set_cookie(&started.session),
+        set_device_cookie(&started.device_cookie),
+    ];
+    Ok(giving(cookies))
+}
+
+/// Ends the staff session that the browser which sent `headers` held, once
+/// another has started in it.
+async fn end_former(pool: &PgPool, headers: &HeaderMap) -> Result<(), sqlx::Error> {
+    match session_cookie(headers) {
+        Some(former) => sessions::end_former(pool, former).await,
+        None => Ok(()),
     }
-    Ok((
-        StatusCode::NO_CONTENT,
-        AppendHeaders([
-            (SET_COOKIE, set_cookie(&started.session)),
-            (SET_COOKIE, set_device_cookie(&started.device_cookie)),
-        ]),
-    )
-        .into_response())
+}
+
+/// The answer without a body that sets `cookies`.
+fn giving(cookies: impl IntoIterator<Item = String>) -> Response {
+    let headers: Vec<_> = cookies
+        .into_iter()
+        .map(|cookie| (SET_COOKIE, cookie))
+        .collect();
+    (StatusCode::NO_CONTENT, AppendHeaders(headers)).into_response()
+}
+
+/// What the browser which sent `headers` says of itself, if anything.
+fn user_agent(headers: &HeaderMap) -> Option<&str> {
+    headers.get(USER_AGENT)?.to_str().ok()
 }
 
 #[utoipa::path(
@@ -278,9 +297,14 @@ pub(crate) async fn set_password(
     .await
 }
 
-/// The two-step verification secret an enrolment discloses, once.
+/// The two-step verification secret an enrolment discloses, once, and whom
+/// it is for.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Enrollment {
+    /// The name of the organisation.
+    organization_name: String,
+    /// The staff member's roles, one or more.
+    roles: Vec<Role>,
     /// The secret in Base32 without padding, to type into an authenticator.
     secret: String,
     /// The secret's key URI, `otpauth://totp/…`, for a QR code.
@@ -294,7 +318,8 @@ pub(crate) struct Enrollment {
     tag = "sign-in",
     summary = "Start an enrolment in two-step verification",
     description = "Once a password is set through the sign-in link, generates a two-step verification secret of 160 \
-                   bits for its staff member, which replaces any the link disclosed before, and discloses it.",
+                   bits for its staff member, which replaces any the link disclosed before, and discloses it, with \
+                   the name of their organisation and their roles.",
     responses(
         (status = 200, description = "The secret, disclosed in this response alone", body = Enrollment),
         (status = 409, description = "No password was set through the link: `password_not_set`"),
@@ -314,12 +339,14 @@ pub(crate) async fn start_enrollment(
         Actor::StaffMember(staff_member),
         Access::Own,
         async |transaction| {
-            let (totp_secret, account) =
+            let (totp_secret, account, roles) =
                 links::start_enrollment(transaction, &key, organization, secret)
                     .await
                     .map_err(refusal)?;
             Ok(Changed::recorded(
                 Json(Enrollment {
+                    organization_name: organizations::load_name(transaction).await?,
+                    roles,
                     secret: totp_secret.base32(),
                     key_uri: totp_secret.key_uri(&account).into(),
                 }),
@@ -338,10 +365,12 @@ pub(crate) async fn start_enrollment(
     summary = "Confirm an enrolment in two-step verification",
     description = "Completes the enrolment when the code is the one the disclosed secret gives for the current time \
                    step of 30 seconds or the one before. The secret becomes the staff member's, the link is used up, \
-                   and the browser is given a device cookie of the staff member.",
+                   the browser is given a device cookie of the staff member, and a staff session starts as at a \
+                   sign-in, unless the staff member is deactivated: its cookie is set, and the staff session whose \
+                   cookie the request carries ends.",
     request_body(content = ConfirmEnrollment, content_type = "application/json"),
     responses(
-        (status = 204, description = "The enrolment is complete", headers(("Set-Cookie" = String, description = "The device cookie"))),
+        (status = 204, description = "The enrolment is complete", headers(("Set-Cookie" = String, description = "The staff session's cookie, if one started, and the device cookie"))),
         (status = 409, description = "No enrolment was started through the link: `enrollment_not_started`"),
         (status = 422, description = "The code is not one the secret gives now: `invalid_request`"),
     ),
@@ -352,17 +381,17 @@ pub(crate) async fn confirm_enrollment(
     State(key): State<SealingKeys>,
     headers: HeaderMap,
     members: Members<ApiError>,
-) -> Result<(StatusCode, [(HeaderName, String); 1]), ApiError> {
+) -> Result<Response, ApiError> {
     let (organization, secret) = link_secret(&headers)?;
     let ConfirmEnrollment { code } = ConfirmEnrollment::read(members)?;
     let staff_member = staff_member_of(database.pool(), organization, secret).await?;
-    change(
+    let (session, device_cookie) = change(
         &database,
         organization,
         Actor::StaffMember(staff_member),
         Access::Own,
         async |transaction| {
-            links::confirm_enrollment(
+            let is_active = links::confirm_enrollment(
                 transaction,
                 &key,
                 organization,
@@ -374,16 +403,31 @@ pub(crate) async fn confirm_enrollment(
             .map_err(refusal)?;
             let device_cookie =
                 device_cookies::insert(transaction, organization, staff_member).await?;
-            Ok(Changed::recorded(
-                (
-                    StatusCode::NO_CONTENT,
-                    [(SET_COOKIE, set_device_cookie(&device_cookie))],
-                ),
-                AuditRecord::new("staff.enroll", &staff_member),
+            let mut records = vec![AuditRecord::new("staff.enroll", &staff_member)];
+            let mut session = None;
+            if is_active {
+                let member = SignedIn {
+                    organization,
+                    staff_member,
+                };
+                session = Some(sessions::insert(transaction, member, user_agent(&headers)).await?);
+                records.push(AuditRecord::new("staff.sign_in", &staff_member));
+            }
+            Ok(Changed::of_each(
+                (session, device_cookie),
+                records,
+                Vec::new(),
             ))
         },
     )
-    .await
+    .await?;
+    if session.is_some() {
+        metrics::record_sign_in(Outcome::Accepted);
+        end_former(database.pool(), &headers).await?;
+    }
+    let session = session.as_deref().map(set_cookie);
+    let device = set_device_cookie(&device_cookie);
+    Ok(giving(session.into_iter().chain([device])))
 }
 
 /// The staff member the sign-in link of `secret` was issued for, while it

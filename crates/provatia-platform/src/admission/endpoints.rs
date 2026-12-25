@@ -149,7 +149,8 @@ fn refusal(
     entry: &Entry,
     now: OffsetDateTime,
 ) -> Option<ApiError> {
-    (!entry.open_attempt && (closing || examination.settings.window.closes_at() <= now))
+    let window = examination.settings.window_in(entry.room.as_deref());
+    (!entry.open_attempt && (closing || window.closes_at() <= now))
         .then(|| admission_closed(entry.id))
 }
 
@@ -341,9 +342,9 @@ pub(crate) async fn admit_every(
     operation_id = "refuse_entry",
     tag = "examinations",
     summary = "Refuse a waiting entry",
-    description = "Returns the entry to the state it had before it waited, `absent`, `completed`, or `admitted` while \
-                   its attempt is open in another browser, and ends the entry token it waited with. The candidate \
-                   may enter the access code again.",
+    description = "Ends the entry token the entry waited with, and makes the entry `refused`, or, where it has made \
+                   an attempt, `completed`, or `admitted` while that is open in another browser. The candidate may \
+                   enter the access code again.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry, waiting"),

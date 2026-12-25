@@ -19,9 +19,9 @@ import {
   placeOf,
   read,
   report,
-  type TrackedFile,
-  trackedFiles,
-  trackedPaths,
+  type RepositoryFile,
+  repositoryFiles,
+  repositoryPaths,
   without,
 } from "./lib/workspace.ts";
 
@@ -41,7 +41,7 @@ function withoutBlocks(text: string): string {
  * the repository's root or of its own, that lead to none of `known`.
  */
 export function brokenReferences(
-  document: TrackedFile,
+  document: RepositoryFile,
   known: ReadonlySet<string>,
 ): Finding[] {
   const text = withoutBlocks(document.text);
@@ -75,7 +75,7 @@ export function brokenReferences(
 }
 
 /** The places of the headings of `document`, as links name them. */
-export function anchorsOf({ path, text }: TrackedFile): string[] {
+export function anchorsOf({ path, text }: RepositoryFile): string[] {
   return Array.from(
     withoutBlocks(text).matchAll(/^#+ (.+)$/gm),
     ([, heading = ""]) =>
@@ -97,16 +97,13 @@ export function ruledOutTerms(glossary: string): string[] {
 }
 
 /**
- * The terms of several words that `glossary` defines, so that a term it
- * rules out inside one of them, as "session token" inside "candidate
- * session token", is that term.
+ * The terms that `glossary` defines, so that a term it rules out inside one of
+ * them, as "session token" inside "candidate session token", is that term.
  */
 export function definedTerms(glossary: string): string[] {
   return Array.from(glossary.matchAll(/^\| ([^|\n]+?) \|/gm), ([, cell = ""]) =>
     cell.split(",").map((term) => term.replace(/\(.*\)/, "").trim()),
-  )
-    .flat()
-    .filter((term) => term.includes(" "));
+  ).flat();
 }
 
 /**
@@ -114,7 +111,7 @@ export function definedTerms(glossary: string): string[] {
  * `defined` terms that hold one.
  */
 export function termFindings(
-  document: TrackedFile,
+  document: RepositoryFile,
   terms: readonly string[],
   defined: readonly string[] = [],
 ): Finding[] {
@@ -136,7 +133,7 @@ export function termFindings(
 
 /** The long sentences that stand in two places of `documents`. */
 export function repeatedSentences(
-  documents: readonly TrackedFile[],
+  documents: readonly RepositoryFile[],
 ): Finding[] {
   const places = new Map<string, string>();
   return documents.flatMap((document) =>
@@ -191,7 +188,7 @@ export function unnamedOperations(
  * screen fills in.
  */
 export function unknownControls(
-  guide: TrackedFile,
+  guide: RepositoryFile,
   strings: string,
 ): Finding[] {
   const shown = strings.replace(/\s+/g, " ");
@@ -217,10 +214,10 @@ function kindOf(line: string): string {
  * paragraphs are not, one for one, those of the same section of `original`.
  */
 export function translationFindings(
-  original: TrackedFile,
-  translation: TrackedFile,
+  original: RepositoryFile,
+  translation: RepositoryFile,
 ): Finding[] {
-  const sectionsOf = ({ text }: TrackedFile) => text.split(/^(?=#+ )/m);
+  const sectionsOf = ({ text }: RepositoryFile) => text.split(/^(?=#+ )/m);
   const kindsOf = (section = "") =>
     section
       .split("\n")
@@ -233,7 +230,7 @@ export function translationFindings(
   const at = longer.findIndex(
     (_, index) => kindsOf(originals[index]) !== kindsOf(translated[index]),
   );
-  const startIn = (file: TrackedFile, sections: readonly string[]) =>
+  const startIn = (file: RepositoryFile, sections: readonly string[]) =>
     placeOf(file, sections.slice(0, at).join("").length);
   return at < 0
     ? []
@@ -246,9 +243,9 @@ export function translationFindings(
 }
 
 if (import.meta.main) {
-  const documents = trackedFiles(/^(?!openspec\/).*\.md$/);
+  const documents = repositoryFiles(/^(?!openspec\/).*\.md$/);
   const known = new Set([
-    ...trackedPaths().flatMap((path) =>
+    ...repositoryPaths().flatMap((path) =>
       path.split("/").map((_, end, parts) => parts.slice(0, end + 1).join("/")),
     ),
     ...documents.flatMap(anchorsOf),
@@ -256,14 +253,14 @@ if (import.meta.main) {
   const glossary = read("docs/glossary.md");
   const terms = ruledOutTerms(glossary);
   const defined = definedTerms(glossary);
-  const guide = trackedFiles(/^docs\/platform-api\/.*\.md$/);
-  const strings = trackedFiles(
+  const guide = repositoryFiles(/^docs\/platform-api\/.*\.md$/);
+  const strings = repositoryFiles(
     /^packages\/[^/]+\/src\/(?:.*\/)?locales\/.*\.ts$/,
   )
     .map(({ text }) => text)
     .join("\n");
   report([
-    ...trackedFiles(/\.id\.md$/).flatMap((translation) => {
+    ...repositoryFiles(/\.id\.md$/).flatMap((translation) => {
       const path = translation.path.replace(".id.md", ".md");
       const original = { path, text: read(path) };
       return [

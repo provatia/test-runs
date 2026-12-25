@@ -1,0 +1,80 @@
+{
+  "title": "A template default that is NULL, of another base type, or of another cardinality than its template variable leaves the default that the item declares",
+  "features": ["I-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.152 \"TemplateDefault\" Class Description",
+      "quote": "The default value of a template variable in an item can be overridden based on the test context in which the template is instantiated."
+    }
+  ],
+  "interpretations": ["INT-082"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "items": {
+          "I1": {
+            "variables": {
+              "POINTS": {
+                "base": {
+                  "integer": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "variables": {
+                "POINTS": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I3": {
+              "variables": {
+                "POINTS": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

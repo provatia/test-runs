@@ -73,7 +73,7 @@ test("pressing a choice and then a gap places the choice in the gap, which shows
   expect(part("G1").getAttribute("aria-disabled")).toBe("true");
 });
 
-test("read-only, a choice refuses a drag and a press, and a gap a press, by the pointer, touch, the keyboard, and tapping", async () => {
+test("read-only, a choice refuses a drag and a press, and a gap a press, by the pointer, touch, the keyboard, and tapping, and nothing is told", async () => {
   const responses = { RESPONSE: { list: { directedPair: [["G1", "GAP1"]] } } };
   const { component, part, reported } = await placeGaps({
     responses,
@@ -100,6 +100,7 @@ test("read-only, a choice refuses a drag and a press, and a gap a press, by the 
     "Deimos",
     "",
   ]);
+  expect(partOf(component, ".told", "status").textContent.trim()).toBe("");
   expect(component.response).toEqual(responses.RESPONSE);
   expect(reported).toEqual(new Map());
 });
@@ -120,22 +121,84 @@ test("a choice placed in a gap whose match group leaves it out is refused with t
   expect(component.querySelector('[slot="messages"]')?.textContent).toBe(
     ENGLISH.strings.association.unpairable,
   );
-});
-
-test("a gap holds one choice, which another replaces, and pressing a filled gap with no choice picked empties it", async () => {
-  const { component, part, reported } = await placeGaps();
-  await userEvent.click(part("G1"));
-  await userEvent.click(part("GAP1"));
-  await component.updateComplete;
-  await userEvent.click(part("G2"));
+  // It stays picked, for a gap that takes it.
   await userEvent.click(part("GAP1"));
   expect(reported.get("RESPONSE")).toEqual({
-    list: { directedPair: [["G2", "GAP1"]] },
+    list: { directedPair: [["G1", "GAP1"]] },
   });
-  await component.updateComplete;
+});
+
+/** The gap match of a third choice, with both of its gaps filled. */
+const FILLED = {
+  markup: MOONS.replace(
+    "<p>",
+    '<qti-gap-text identifier="G3" match-max="1">Io</qti-gap-text><p>',
+  ),
+  responses: {
+    RESPONSE: {
+      list: {
+        directedPair: [
+          ["G1", "GAP1"],
+          ["G2", "GAP2"],
+        ],
+      },
+    },
+  },
+};
+
+/** player/rendering#Choice of a filled gap replaced */
+for (const modality of MODALITIES) {
+  test(`a gap has its choice replaced by another, also once every gap is filled: ${modality}`, async () => {
+    const { part, reported } = await placeGaps(FILLED, FILLED.markup);
+    if (modality === "pointer") {
+      await drag(part("G3"), part("GAP1"), modality);
+    } else if (modality === "touch") {
+      await drag(handleOf(part("G3")), part("GAP1"), modality);
+    } else {
+      await activate(part("G3"), modality);
+      await activate(part("GAP1"), modality);
+    }
+    expect(reported.get("RESPONSE")).toEqual({
+      list: {
+        directedPair: [
+          ["G2", "GAP2"],
+          ["G3", "GAP1"],
+        ],
+      },
+    });
+  });
+}
+
+test("pressing a filled gap with no choice picked empties it, and a screen reader hears what was taken out", async () => {
+  const { component, part, reported } = await placeGaps(FILLED);
   part("GAP1").focus();
   await userEvent.keyboard("{Enter}");
-  expect(reported.get("RESPONSE")).toEqual({ list: null });
+  expect(reported.get("RESPONSE")).toEqual({
+    list: { directedPair: [["G2", "GAP2"]] },
+  });
+  await component.updateComplete;
+  expect(partOf(component, '[role="status"]', "status").textContent).toBe(
+    "“Deimos” taken out.",
+  );
+});
+
+test("a choice placed where it is already changes nothing", async () => {
+  const { component, part, reported } = await placeGaps(
+    undefined,
+    MOONS.replace(
+      'identifier="G1" match-max="1"',
+      'identifier="G1" match-max="2"',
+    ),
+  );
+  for (const identifier of ["G1", "GAP1", "G1", "GAP1"]) {
+    await userEvent.click(part(identifier));
+  }
+  await component.updateComplete;
+  expect(reported.get("RESPONSE")).toEqual({
+    list: { directedPair: [["G1", "GAP1"]] },
+  });
+  expect(part("G1").getAttribute("aria-pressed")).toBe("false");
+  expect(component.querySelector('[slot="messages"]')?.textContent).toBe("");
 });
 
 test("a class qti-choices-bottom places the choices below the passage, first in the reading order still", async () => {
@@ -200,7 +263,7 @@ test("a choice that is used up says so, and a gap the content names is described
   part("G1").click();
   await component.updateComplete;
   expect(component.querySelector('[slot="messages"] span')?.textContent).toBe(
-    ENGLISH.strings.association.usedUp,
+    ENGLISH.strings.gapMatch.usedUp,
   );
   await userEvent.click(part("GAP1"));
   await component.updateComplete;

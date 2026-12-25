@@ -1,0 +1,39 @@
+{
+  "title": "A section that selects one of its two sub-sections presents every item of the one it selects, though the sub-sections are invisible and not kept together",
+  "features": ["S-3", "S-8"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.129.1 \"select\" Characteristic Description",
+      "quote": "Sub-sections always count as 1, regardless of how many child elements they have and whether or not they are visible."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 2
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "presented": ["I1", "I2", "I3"]
+        }
+      }
+    }
+  ]
+}

@@ -33,10 +33,14 @@ The assessment platform SHALL change the name and the reference of a candidate r
 - **THEN** the import creates another candidate record with the reference `2027-0042`
 
 ### Requirement: Names and references are not formulas
-The assessment platform SHALL refuse a name or a reference that starts with `=`, `+`, `-`, or `@`, or with the full-width form of one of them, so that no exported file holds a cell a spreadsheet program reads as a formula. A tab, a carriage return, and a line feed, at which such a program also starts a formula, are refused anywhere in either (`specs/platform/api-conventions` "Control characters in text").
+The assessment platform SHALL refuse a name, that of a group included, or a reference that starts with `=`, `+`, `-`, or `@`, or with the full-width form of one of them, so that no exported file holds a cell a spreadsheet program reads as a formula. A tab, a carriage return, and a line feed, at which such a program also starts a formula, are refused anywhere in either (`specs/platform/api-conventions` "Control characters in text").
 
 #### Scenario: Name that starts with an equals sign
 - **WHEN** an invigilator creates a candidate record named `=HYPERLINK("https://elsewhere.example")`
+- **THEN** the assessment platform refuses with 422, naming `/name`
+
+#### Scenario: Group whose name starts with a plus sign
+- **WHEN** an invigilator creates a group named `+Year 12`
 - **THEN** the assessment platform refuses with 422, naming `/name`
 
 #### Scenario: Hyphen inside a reference
@@ -135,11 +139,29 @@ The assessment platform SHALL list candidate records to a request with `candidat
 - **THEN** the candidate records `2027-0041` and `2027-0042` are returned and `2026-0007` is not
 
 ### Requirement: Import of candidate records
-The assessment platform SHALL import candidate records from UTF-8 comma-separated values with the columns `reference`, `name`, and `groups`, the last holding group names separated by `;`. A row whose reference exists SHALL change that candidate record's name and groups, any other row SHALL create one, and a group named and not held SHALL be created.
+The assessment platform SHALL import candidate records from UTF-8 comma-separated values with the columns `reference`, `name`, and `groups`, the last holding group names separated by `;`. A row whose reference no candidate record has SHALL create one, any other row SHALL give the candidate record of its reference the row's groups, and a group named and not held SHALL be created.
 
 #### Scenario: New and existing rows
-- **WHEN** an invigilator imports the rows `2027-0042,Budi Santoso,Year 12` and `2027-0043,Citra Dewi,Year 12;Resit` into an organisation that holds `2027-0042` under the name "Budi S."
-- **THEN** `2027-0042` is named "Budi Santoso", `2027-0043` is created, and both belong to "Year 12"
+- **WHEN** an invigilator imports the rows `2027-0042,Budi Santoso,Year 12` and `2027-0043,Citra Dewi,Year 12;Resit` into an organisation that holds `2027-0042`, Budi Santoso, in the group "Year 11"
+- **THEN** `2027-0043` is created, both belong to "Year 12", and `2027-0042` to "Year 11" no more
+
+### Requirement: Names an import replaces
+An import SHALL refuse a row that gives a candidate record's reference with another name than the record has, unless the request asks that names are replaced. It SHALL then say which candidate records it renamed, each with the name before, and how many issued score reports show such a name, which are withdrawn and issued again (`specs/platform/score-reports` "Report withdrawn when its values change").
+
+#### Scenario: Number of somebody else
+- **WHEN** an invigilator imports the row `2027-0042,Siti Aminah,` into an organisation that holds `2027-0042` under the name "Budi Santoso"
+- **THEN** the assessment platform refuses with 422, naming row 1 and `name`, and `2027-0042` is still named "Budi Santoso"
+
+#### Scenario: Names replaced on purpose
+- **WHEN** the invigilator imports that row again and asks that names are replaced, and "Budi Santoso" has one issued score report
+- **THEN** `2027-0042` is named "Siti Aminah", and the answer names `2027-0042` with "Budi Santoso", and one score report
+
+### Requirement: Preview of an import
+The assessment platform SHALL answer a request for the preview of an import as it would answer the import at that moment, its refusals included, and SHALL change and record nothing for it.
+
+#### Scenario: Preview of an import
+- **WHEN** an invigilator asks for the preview of a file that creates one candidate record and renames another
+- **THEN** the answer is that of the import sent after it, and until then no candidate record, group, score report, or audit record differs
 
 ### Requirement: Import is atomic and bounded
 An import SHALL change nothing when any row is invalid, naming each invalid row by its number, and the assessment platform SHALL refuse a file of more than 10,000 rows or 2 MiB. A row against the syntax of comma-separated values, such as one with an opening double quote and no closing one, SHALL be the last one named, since where the next row starts is unknown.
@@ -184,6 +206,28 @@ The assessment platform SHALL erase a candidate record at a request with `record
 #### Scenario: Photo erased with the record
 - **WHEN** an administrator erases a candidate record that holds a photo, during the window of an examination it has an entry in
 - **THEN** the photo is no longer returned, also to an invigilator of that examination
+
+### Requirement: Copy of what is held about a candidate
+At a request with the scopes that read each part of it, the assessment platform SHALL return, as one file, what the organisation holds about a candidate: the candidate record, its groups, and its audit records; each entry, with what happened to it, its rank, its score reports, and the result of each completed attempt with the responses, the comments, the scores, and the marks; and each file the candidate uploaded. It SHALL say of the photo alone whether one is held.
+
+#### Scenario: Candidate who asks for their data
+- **WHEN** an administrator exports a candidate record of the group "Year 12" that has an attempt with an essay and the drawing `orbits.png` in a closed examination, and an entry in a draft
+- **THEN** the archive holds the drawing and a document, which holds the name, the group, both entries, and of the first the attempt with the essay and its comment
+
+#### Scenario: Scope for a part alone
+- **WHEN** a platform credential with every scope but `marks:read` exports a candidate record
+- **THEN** the assessment platform refuses with 403, naming `marks:read`
+
+### Requirement: Results left out of a copy
+The copy SHALL leave out the rank, the score reports, and the attempts of an entry until its results are released, or, where none will be, since the candidates of the examination read nothing or the entry is withdrawn, until the close; and SHALL say so of each entry it leaves them out of. It SHALL hold the right answer to no question, which others may still be asked.
+
+#### Scenario: Results that wait for their release
+- **WHEN** an administrator exports a candidate record whose completed attempt was not released, and again after the release
+- **THEN** the first copy says that the results await their release and holds no attempt, and the second holds the attempt
+
+#### Scenario: Questions with a right answer
+- **WHEN** an administrator exports a candidate record whose released attempt holds a choice, which has a right answer
+- **THEN** the copy holds the candidate's answer and its score, and not the right one
 
 ### Requirement: Completion of an erasure
 An erasure SHALL be complete when the kernel reports the removal of the candidate identifier's data, that of an attempt an admission under way at the erasure started included, and the assessment platform SHALL then hold the candidate's name, reference, PNP document, photo, and candidate identifier in no row, and SHALL record a `candidate.erased` event.

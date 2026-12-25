@@ -10,7 +10,6 @@ publish.workspace = true
 [dependencies]
 bytes.workspace = true
 getrandom.workspace = true
-httpdate.workspace = true
 opentelemetry = { workspace = true, features = ["metrics"] }
 opentelemetry-http.workspace = true
 reqwest = { workspace = true, features = ["json", "query", "rustls"] }
@@ -24,7 +23,7 @@ tokio = { workspace = true, features = ["rt", "sync", "time"] }
 axum.workspace = true
 provatia-kernel-testing.workspace = true
 provatia-service-testing.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "test-util"] }
 
 # Needs a running kernel, so `cargo test` leaves it out; run it with
 # `cargo test --package provatia-kernel-client --test against_kernel`.

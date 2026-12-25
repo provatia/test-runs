@@ -3,13 +3,9 @@
 use serde_json::{Map, Value as Json};
 
 use super::{BindingError, BindingMember, duration, float};
+use crate::diagnostics::excerpt;
 use crate::variable_value::{File, Single, VariableValue, repeated_field};
 use crate::{BaseType, Cardinality, Identifier, Pair, Point};
-
-/// The length of the excerpt of the JSON found that a [`BindingError`]
-/// keeps: enough to recognise a value, and bounded so that an error never
-/// repeats a large input whole.
-const EXCERPT_CHARACTERS: usize = 80;
 
 /// Reads the binding of a value of a variable with `cardinality` and
 /// `base_type`.
@@ -77,17 +73,17 @@ fn read(
 ) -> Result<VariableValue, BindingError> {
     let object = json
         .as_object()
-        .ok_or_else(|| BindingError::NotAnObject(excerpt(json)))?;
+        .ok_or_else(|| BindingError::NotAnObject(excerpt(&json.to_string())))?;
     let (member, content) = match object.iter().next() {
         Some((member, content)) if object.len() == 1 => (member.as_str(), content),
-        _ => return Err(BindingError::NotOneMember(excerpt(json))),
+        _ => return Err(BindingError::NotOneMember(excerpt(&json.to_string()))),
     };
     let expected = BindingMember::of(cardinality);
     if member != expected.token() {
         return Err(BindingError::WrongMember {
             cardinality,
             expected,
-            found: member.chars().take(EXCERPT_CHARACTERS).collect(),
+            found: excerpt(member),
         });
     }
     if content.is_null() {
@@ -107,7 +103,7 @@ fn read(
                 .and_then(Json::as_array)
                 .ok_or_else(|| BindingError::NotAList {
                     base_type,
-                    found: excerpt(content),
+                    found: excerpt(&content.to_string()),
                 })?;
             let singles = list
                 .iter()
@@ -122,7 +118,7 @@ fn read(
         Cardinality::Record => {
             let fields = content
                 .as_array()
-                .ok_or_else(|| BindingError::NotARecord(excerpt(content)))?;
+                .ok_or_else(|| BindingError::NotARecord(excerpt(&content.to_string())))?;
             let fields = fields
                 .iter()
                 .map(|field| read_field(field, &mut file))
@@ -154,7 +150,7 @@ fn read_base(
         .and_then(|object| object.get(base_type.token()))
         .ok_or_else(|| BindingError::NotABase {
             base_type,
-            found: excerpt(content),
+            found: excerpt(&content.to_string()),
         })?;
     read_bare(value, base_type, file)
 }
@@ -167,7 +163,7 @@ fn read_bare(
     file: &mut FileReader<'_>,
 ) -> Result<Single, BindingError> {
     let wrong = || BindingError::WrongValue {
-        value: excerpt(value),
+        value: excerpt(&value.to_string()),
         base_type,
     };
     let pair = || -> Option<Pair> {
@@ -217,7 +213,7 @@ fn read_field(
     let name = field
         .get("name")
         .and_then(identifier)
-        .ok_or_else(|| BindingError::FieldName(excerpt(field)))?;
+        .ok_or_else(|| BindingError::FieldName(excerpt(&field.to_string())))?;
     let base = match field.get("base") {
         // A field whose value is NULL, as in the guide's example of a
         // record, is a field the record does not hold.
@@ -230,9 +226,8 @@ fn read_field(
         .next()
         .filter(|_| base.len() == 1)
         .ok_or_else(|| BindingError::FieldBaseNotOneKey(name.clone()))?;
-    let base_type = BaseType::from_token(key).ok_or_else(|| {
-        BindingError::UnknownBaseType(key.chars().take(EXCERPT_CHARACTERS).collect())
-    })?;
+    let base_type =
+        BaseType::from_token(key).ok_or_else(|| BindingError::UnknownBaseType(excerpt(key)))?;
     Ok((name, Some(read_bare(value, base_type, file)?)))
 }
 
@@ -240,13 +235,4 @@ fn read_field(
 /// the caller reports with the value.
 fn identifier(value: &Json) -> Option<Identifier> {
     value.as_str()?.parse().ok()
-}
-
-/// The text of `json`, cut to its first [`EXCERPT_CHARACTERS`] characters.
-fn excerpt(json: &Json) -> String {
-    let text = json.to_string();
-    match text.char_indices().nth(EXCERPT_CHARACTERS) {
-        Some((end, _)) => format!("{}…", &text[..end]),
-        None => text,
-    }
 }

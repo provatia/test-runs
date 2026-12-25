@@ -11,7 +11,7 @@ test("an export, a string, and a class that nothing uses are found", () => {
     "src/locales/english.ts":
       '{\n  shown: "Shown",\n  hidden: "Hidden",\n  human: "A person",\n  of_no_api: "",',
     "src/locales/first/english.ts": '{\n  shown: "Shown",\n  first: "First",',
-    "test/c.test.ts": "strings.hidden; support()",
+    "test/c.test.ts": 'strings.hidden; "of_no_api"; support()',
     "test/support.ts":
       "export function support() {}\nexport const own = 1; own;",
     "gallery/a.stories.ts": "export const Shown = {};",

@@ -1,8 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import {
-  DEFAULT_DATABASE_NAME,
-  HIGHLIGHTS_DATABASE_NAME,
-} from "@provatia/attempt-controller";
 import { endTest } from "@provatia/player-testing/end-test";
 import { storedSaves } from "@provatia/player-testing/indexed-db";
 
@@ -88,6 +84,7 @@ test("a tab opened beside one that takes an attempt asks for an access code", as
  * platform/candidate-interface#Readmitted on a second computer
  * platform/candidate-interface#Waiting to go on
  * player/attempt-controller#Attempt continued on another computer
+ * player/shell#Flags of an attempt continued on another computer
  */
 test("a candidate readmitted on a second computer goes on there, and the first shows no item at its next request and says so", async ({
   page,
@@ -104,11 +101,11 @@ test("a candidate readmitted on a second computer goes on there, and the first s
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   const highlights = () =>
-    page.evaluate(storedSaves, {
-      database: HIGHLIGHTS_DATABASE_NAME,
-      store: "highlights" as const,
-    });
+    page.evaluate(storedSaves, { store: "highlights" as const });
   await expect.poll(highlights).toHaveLength(1);
+  await page.locator('[part="flag"]').click();
+  const kept = () => page.evaluate(() => localStorage.getItem("provatia-kept"));
+  await expect.poll(kept).not.toBeNull();
 
   const computer = await browser.newContext(
     baseURL === undefined ? {} : { baseURL },
@@ -129,13 +126,14 @@ test("a candidate readmitted on a second computer goes on there, and the first s
   await expect(page.getByText(ENGLISH.elsewhere.explanation)).toBeVisible();
   await expect(page.locator("provatia-player")).toHaveCount(0);
   await expect.poll(highlights).toEqual([]);
+  expect(await kept()).toBeNull();
   await expect
     .poll(() =>
       page.evaluate(async () =>
         (await indexedDB.databases()).map(({ name }) => name),
       ),
     )
-    .not.toContain(DEFAULT_DATABASE_NAME);
+    .not.toContain("provatia-saves");
   await expect(itemOf(second)).toBeVisible();
   // The tab keeps no token of the attempt.
   await page.reload();

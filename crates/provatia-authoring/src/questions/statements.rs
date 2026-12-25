@@ -38,7 +38,7 @@ pub struct Statements {
     #[schema(required = false)]
     pub points_for: PointsFor,
     /// How many pairs a candidate makes; any number when absent.
-    #[serde(skip_serializing_if = "HowMany::is_open")]
+    #[serde(skip_serializing_if = "HowMany::is_default")]
     #[schema(required = false)]
     pub choose: HowMany,
 }
@@ -152,14 +152,18 @@ impl Statements {
             .zip(taken)
             .map(|(column, takes)| Column {
                 column,
-                takes: takes.filter(|takes| *takes as usize != count),
+                takes: takes.filter(|takes| ![0, count].contains(&(*takes as usize))),
             });
         let class = reading.interaction.attribute("class").unwrap_or_default();
+        let is_table = class.split_whitespace().any(|class| class == TABLE);
+        // Only pairs have several right columns of a statement: read as pairs,
+        // a table that has them is refused for its class.
+        let has_several = statements.iter().any(|statement| statement.right.len() > 1);
         let (points_for, points) = reading.points_for(declaration);
         let answers = Self {
             statements,
             columns: columns.collect(),
-            as_pairs: !class.split_whitespace().any(|class| class == TABLE),
+            as_pairs: !is_table || has_several,
             points_for,
             choose: HowMany::read(reading.interaction, "associations"),
         };

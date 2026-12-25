@@ -173,7 +173,8 @@ async fn results_as_qti_documents() {
         .collect();
     let result = json!({
         "attempt": "att_01m92px12qfcma3avvey6jgs5a", "delivery": "dlv_1", "status": "final",
-        "revision": 1, "reason": "completion", "revised_at": "2027-01-11T09:41:07Z",
+        "scored_test_version": 1, "revision": 1, "reason": "completion",
+        "revised_at": "2027-01-11T09:41:07Z",
         "created_at": "2027-01-11T09:41:07Z", "test_outcomes": {},
         "items": [{
             "key": "ESSAY", "item": "itm_01m92px12qfcma3avvey6jgs5a", "delivered_version": 1,
@@ -181,7 +182,7 @@ async fn results_as_qti_documents() {
             "duration": 60.0, "responses": { "RESPONSE": { "base": { "string": answer } } },
         }],
     });
-    let kernel = kernel_with_results(get(async |query| final_results(query)))
+    let kernel = kernel_with_results(get(async |query| final_results(query, |_| 4.0)))
         .route("/v1/attempts/{attempt}/result", served(&result));
     let [(few, _), (many, sent)] =
         exports_of(kernel, "results/documents", [(1, 100), (2, 1_000)]).await;
@@ -198,7 +199,7 @@ async fn results_as_qti_documents() {
 ///
 /// platform/results#Export of a large examination
 async fn results_as_a_table() {
-    let kernel = kernel_with_results(get(async |query| final_results(query)));
+    let kernel = kernel_with_results(get(async |query| final_results(query, |_| 4.0)));
     let [(few, _), (many, sent)] =
         exports_of(kernel, "results/export", [(3, 100), (4, 10_000)]).await;
     assert!(sent > 50 * 10_000, "{sent} bytes");
@@ -290,9 +291,9 @@ async fn store_attempts(instance: &Instance, number: u32, attempts: usize) {
          SELECT organization_id, lpad($1, 32, '0')::uuid, $2, 1, now()
          FROM organizations",
         "INSERT INTO entry_ranks
-             (organization_id, entry_id, examination_id, attempt_id, rank, within_cut)
+             (organization_id, entry_id, examination_id, attempt_id, rank, within_cut, basis)
          SELECT organization_id, md5($1 || '-' || n)::uuid, lpad($1, 32, '0')::uuid,
-                'att_' || lpad($1 || '0' || n, 26, '0'), n, n = 1
+                'att_' || lpad($1 || '0' || n, 26, '0'), n, n = 1, '4 false'
          FROM organizations, generate_series(1, $2) AS n",
     ] {
         sqlx::query(statement)

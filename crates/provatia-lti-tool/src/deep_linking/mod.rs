@@ -6,7 +6,6 @@
 pub(crate) mod sessions;
 
 use std::collections::BTreeMap;
-use std::num::NonZeroU32;
 
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -21,7 +20,7 @@ use provatia_lti::{
 use serde::Deserialize;
 
 use self::sessions::Session;
-use crate::binding::Binding;
+use crate::binding::{Binding, parse_attempt_limit};
 use crate::deep_links;
 use crate::id::{DeepLinkId, RegistrationId};
 use crate::pages::strings::Text;
@@ -221,8 +220,10 @@ async fn chosen(
 ) -> Result<Binding, Response> {
     let refuse =
         |reason: Text| pages.refusal(Step::Choice, StatusCode::UNPROCESSABLE_ENTITY, reason);
-    let attempt_limit =
-        attempt_limit(&choice.attempt_limit).map_err(|()| refuse(Text::AttemptLimitInvalid))?;
+    let attempt_limit = match choice.attempt_limit.trim() {
+        "" => None,
+        limit => Some(parse_attempt_limit(limit).map_err(|_| refuse(Text::AttemptLimitInvalid))?),
+    };
     let delivery = match (choice.delivery, choice.test, choice.review_policy) {
         (Some(delivery), None, _) => {
             open_delivery(pages, kernel, &DeliveryId::from(delivery)).await?
@@ -293,19 +294,8 @@ async fn create_delivery(
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, Text::AdaptiveTest));
     }
     let request = CreateDelivery {
-        test: &test.id,
-        test_version: test.version,
-        title: None,
         review_policy,
-        ends_at: None,
-        end_waits_for_answers: false,
-        answers_final_when_chosen: false,
-        exposure_limit_percent: None,
-        break_seconds: None,
-        part_schedule: &[],
-        time_warning_minutes: None,
-        safe_exam_browser: None,
-        cat_engine_credentials: &[],
+        ..CreateDelivery::of(&test.id, test.version)
     };
     // One choice of a session creates one delivery, which a repeated post
     // returns. Another choice, as after a first whose answer was lost, has a
@@ -390,21 +380,6 @@ fn line_item(description: &ContentDescription) -> Option<LineItem> {
     published_score::maximum(description).and_then(LineItem::new)
 }
 
-/// The attempt limit `text` states, `None` when it is empty; an error when
-/// it is not a whole number from 1 to the largest the tool's database
-/// stores.
-fn attempt_limit(text: &str) -> Result<Option<NonZeroU32>, ()> {
-    let text = text.trim();
-    if text.is_empty() {
-        return Ok(None);
-    }
-    text.parse::<NonZeroU32>()
-        .ok()
-        .filter(|limit| i32::try_from(limit.get()).is_ok())
-        .map(Some)
-        .ok_or(())
-}
-
 /// The page for a failure of the tool, which is logged with `context`.
 fn fail(pages: Pages<'_>, context: &str, error: &(dyn std::error::Error + 'static)) -> Response {
     pages.failure(Step::Choice, context, error)
@@ -424,18 +399,4 @@ fn kernel_failure(pages: Pages<'_>, error: &RequestError) -> Response {
         return pages.refusal(Step::Choice, status, Text::NoSuchPage);
     }
     pages.kernel_failure(Step::Choice, error, Text::NotFound, Text::ChoicesNotRead)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_attempt_limit_is_empty_or_a_whole_number_of_1_or_more() {
-        assert_eq!(attempt_limit(""), Ok(None));
-        assert_eq!(attempt_limit(" 3 "), Ok(NonZeroU32::new(3)));
-        for refused in ["0", "-1", "1.5", "three", "2147483648"] {
-            assert_eq!(attempt_limit(refused), Err(()), "{refused}");
-        }
-    }
 }

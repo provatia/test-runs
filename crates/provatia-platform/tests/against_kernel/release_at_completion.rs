@@ -11,6 +11,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::SendChecked;
+use crate::score_board::row_of;
 use crate::support::{
     Published, end, essay_package, examination_package, open_window, taken_attempt, within,
     write_essay_and_end,
@@ -293,7 +294,7 @@ async fn solutions_released_at_completion_are_shown_from_the_close_on() {
 /// platform/ranks#Rank read by a candidate
 /// platform/ranks#Reading a rank
 #[tokio::test]
-async fn a_candidate_reads_their_rank_from_the_close_and_staff_read_every_rank() {
+async fn a_candidate_reads_their_rank_so_far_and_from_the_close_and_staff_read_every_rank() {
     let mut members = at_completion("score");
     members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": true });
     let published =
@@ -310,9 +311,15 @@ async fn a_candidate_reads_their_rank_from_the_close_and_staff_read_every_rank()
     }
 
     published.final_results(3).await;
+    published.compute_ranks().await;
     let before = read_results(&published, &entry_tokens[0]).await;
-    assert!(before.get("rank").is_none(), "{before}");
+    let attempt = &before["results"][0]["attempt"];
+    assert_eq!(
+        before["rank"],
+        json!({ "rank": 1, "ranked": 3, "attempt": attempt })
+    );
     assert_eq!(before["rank_given_at"], published.read().await["closes_at"]);
+    assert!(before.get("ranked_attempt").is_none(), "{before}");
     assert_eq!(published.close().await.status(), StatusCode::OK);
     let (_, token) = published.entered(published.codes[0].0).await;
     let after = read_results(&published, &token).await;
@@ -458,6 +465,71 @@ async fn a_candidate_reads_the_solutions_as_their_result_is_released_and_one_sti
     .await;
 }
 
+/// platform/results-release#Practice test sold for months
+/// platform/ranks#Second attempt after the solutions
+/// platform/ranks#Rank read by a candidate
+/// platform/score-board#Second attempt after the solutions on the board
+#[tokio::test]
+async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_after_the_next() {
+    let mut members = solutions_at_completion();
+    members["attempt_limit"] = json!(3);
+    members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": true });
+    members["score_board"] = json!(true);
+    let published =
+        &Published::by_administrator((&provatia_service_testing::content::files(), 2), &members)
+            .await;
+    let take = |entry: usize, right: bool| async move {
+        let (entry_token, token, attempt) = started(published, entry).await;
+        if right {
+            answer(&token, &attempt, "I1", "ChoiceB").await;
+        }
+        end(&token, &attempt).await;
+        (entry_token, attempt)
+    };
+    take(1, true).await;
+    let (entry_token, first) = take(0, false).await;
+    published.final_results(2).await;
+    published.compute_ranks().await;
+
+    let so_far = read_results(published, &entry_token).await;
+    let by_first = json!({ "rank": 2, "ranked": 2, "attempt": first });
+    assert_eq!(so_far["rank"], by_first);
+    assert_eq!(
+        (
+            &so_far["ranked_attempt"],
+            &so_far["rank_given_at"],
+            &so_far["attempts_left"],
+            &so_far["solutions_readable"],
+        ),
+        (
+            &json!("first"),
+            &published.read().await["closes_at"],
+            &json!(2),
+            &json!(true),
+        )
+    );
+    let review = read_review(published, &entry_token, &first).await;
+    assert_eq!(review["review_policy"], "responses_and_solutions");
+
+    take(0, true).await;
+    published.final_results(3).await;
+    let both = |board: &Value| board["rows"].as_array().is_some_and(|rows| rows.len() == 2);
+    assert_eq!(
+        row_of(published, 0, both).await,
+        json!({ "base": { "float": 0.0 } })
+    );
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let (_, token) = published.entered(published.codes[0].0).await;
+    let closed = read_results(published, &token).await;
+    assert_eq!(closed["results"].as_array().map(Vec::len), Some(2));
+    assert_eq!(
+        (&closed["rank"], &closed["attempts_left"]),
+        (&by_first, &json!(0))
+    );
+    assert!(closed.get("rank_given_at").is_none(), "{closed}");
+}
+
 /// A result its candidate may cancel is released as they keep it, and shows
 /// them the solutions then (`specs/platform/results-release` "Solutions at
 /// completion").
@@ -594,6 +666,14 @@ async fn ranked_with_cut() -> Published {
 #[tokio::test]
 async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_rank() {
     let published = ranked_with_cut().await;
+    published.compute_ranks().await;
+    let (_, token) = published.entered(published.codes[0].0).await;
+    let before = read_results(&published, &token).await;
+    assert_eq!(before["rank"]["rank"], 2, "{before}");
+    assert_eq!(
+        (before["rank"].get("cut"), before.get("cut_label")),
+        (None, None)
+    );
     assert_eq!(published.close().await.status(), StatusCode::OK);
 
     let (_, token) = published.entered(published.codes[0].0).await;

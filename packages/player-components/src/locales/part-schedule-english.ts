@@ -5,8 +5,10 @@ export const ENGLISH_PART_SCHEDULE = {
   opensAt: (time: string) => `Opens at ${time}`,
   left: (time: string) => `${time} until it opens`,
   waiting: "Its first question appears here by itself as it opens.",
-  opened: (part: string) => `${part} is open.`,
+  /** `part` is the title of the test part, where it declares one. */
+  opened: (part: string | undefined) =>
+    `${part === undefined ? "The next part" : `The part “${part}”`} is open.`,
   /** `parts` are the names of `count` test parts. */
   closedBeforeStart: (parts: string, count: number) =>
-    `${parts} closed before you started. No time is added for ${count === 1 ? "it" : "them"}.`,
+    `Closed before you started: ${parts}. No time is added for ${count === 1 ? "it" : "them"}.`,
 };

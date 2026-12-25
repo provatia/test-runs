@@ -3,13 +3,12 @@
 
 use std::collections::{HashMap, HashSet};
 
-use provatia_api::text::bounded;
 use provatia_api::{Members, RequestError, member};
 use provatia_qti::Identifier;
 use serde_json::Value;
 
 use super::scope::Scope;
-use super::{pictures, places, points, silent_text};
+use super::{pictures, places, points, silent_text, states};
 use crate::questions::AnswerKind;
 use crate::questions::Answers;
 use crate::questions::choices::{AnswerOption, HowMany, PointsFor, ScoredOption};
@@ -27,7 +26,7 @@ use crate::questions::typed::{Accepted, Number, Typed};
 pub(super) const MAX_ANSWERS: usize = 20;
 
 /// The columns of a table of statements at most.
-const MAX_COLUMNS: usize = 5;
+const MAX_TABLE_COLUMNS: usize = 5;
 
 /// The characters at most of what a candidate is told who chooses too few
 /// or too many.
@@ -76,8 +75,9 @@ pub(super) fn read<E: From<RequestError>>(
 /// The options, and which is right.
 fn one_answer<E: From<RequestError>>(members: &mut Members<E>) -> Option<OneAnswer> {
     let mut identifiers = HashSet::new();
+    let mut line = apart("an option before it");
     let options = members.required_each("options", 2..=MAX_ANSWERS, |entry| {
-        let option = option(entry, &mut identifiers);
+        let option = option(entry, &mut identifiers, &mut line);
         let points = entry.optional("points", points);
         Some(ScoredOption {
             option: option?,
@@ -112,8 +112,9 @@ fn one_answer<E: From<RequestError>>(members: &mut Members<E>) -> Option<OneAnsw
 /// The options, and which are right.
 fn several_answers<E: From<RequestError>>(members: &mut Members<E>) -> Option<SeveralAnswers> {
     let mut identifiers = HashSet::new();
+    let mut line = apart("an option before it");
     let options = members.required_each("options", 2..=MAX_ANSWERS, |entry| {
-        option(entry, &mut identifiers)
+        option(entry, &mut identifiers, &mut line)
     });
     let right = right_ones(members, MAX_ANSWERS, options.as_ref().map(|_| &identifiers));
     let most = options.as_ref().map(Vec::len);
@@ -122,18 +123,24 @@ fn several_answers<E: From<RequestError>>(members: &mut Members<E>) -> Option<Se
         options: options?,
         right: right?,
         points_for,
-        choose,
+        choose: choose?,
     })
 }
 
 /// The statements, the columns, and which columns are right for each.
 fn statements<E: From<RequestError>>(members: &mut Members<E>) -> Option<Statements> {
     let as_pairs = members.optional("as_pairs", member::boolean);
-    let as_pairs = as_pairs.unwrap_or_default();
+    // At fault, it is taken as what allows more.
+    let as_pairs = as_pairs.unwrap_or_else(|| states(members, "as_pairs"));
     let mut identifiers = HashSet::new();
-    let most = if as_pairs { MAX_ANSWERS } else { MAX_COLUMNS };
+    let most = if as_pairs {
+        MAX_ANSWERS
+    } else {
+        MAX_TABLE_COLUMNS
+    };
+    let mut line = apart("a column before it, whose takes says how many statements it takes");
     let columns = members.required_each("columns", 2..=most, |entry| {
-        let column = option(entry, &mut identifiers);
+        let column = option(entry, &mut identifiers, &mut line);
         let takes = entry.optional("takes", number);
         Some(Column {
             column: column?,
@@ -146,8 +153,9 @@ fn statements<E: From<RequestError>>(members: &mut Members<E>) -> Option<Stateme
         Some((&column.column.id, takes))
     }));
     let most = if as_pairs { MAX_ANSWERS } else { 1 };
+    let mut line = apart("a statement before it");
     let statements = members.required_each("statements", 1..=MAX_ANSWERS, |entry| {
-        let statement = option(entry, &mut identifiers);
+        let statement = option(entry, &mut identifiers, &mut line);
         let mut named = HashSet::new();
         let right = entry.required_list("right", 1..=most, |value| {
             let right = one_of(value, columns.is_some(), &of_columns)?;
@@ -175,7 +183,7 @@ fn statements<E: From<RequestError>>(members: &mut Members<E>) -> Option<Stateme
         columns: columns?,
         as_pairs,
         points_for,
-        choose,
+        choose: choose?,
     })
 }
 
@@ -198,16 +206,33 @@ pub(super) fn typed_answer<E: From<RequestError>>(members: &mut Members<E>) -> O
         })
         .map(Accepted::Number),
         Some(TypedAnswer::Text) => {
-            // A response is saved without the white space around it, so an
-            // answer kept with it would match none.
-            let text = |value: &Value| {
-                bounded(member::string(value)?.trim(), MAX_ACCEPTED_CHARACTERS)
-                    .map_err(|error| error.to_string())
-            };
-            accepted(members, text, |text| text.to_lowercase()).map(Accepted::Text)
+            // Without the white space around it, as a response is saved.
+            let text = |value: &Value| member::line(value, MAX_ACCEPTED_CHARACTERS);
+            let texts = accepted(members, text, |text| text.to_lowercase());
+            texts.map(in_both_forms).map(Accepted::Text)
         }
         None => members.optional("accepted", |_| Ok(())).and(None),
     }
+}
+
+/// `texts`, and after them the other form of each that holds an apostrophe,
+/// unless they have it, up to as many as may be accepted: a word processor
+/// writes a curly one, and a candidate's keyboard types a straight one.
+fn in_both_forms(mut texts: Vec<String>) -> Vec<String> {
+    const CURLY: [char; 2] = ['‘', '’'];
+    for index in 0..texts.len() {
+        let straight = texts[index].replace(CURLY, "'");
+        let curly = straight.replace('\'', "’");
+        let reads_same =
+            |text: &String| text.replace(CURLY, "'").to_lowercase() == straight.to_lowercase();
+        let mut same = texts.iter().filter(|text| reads_same(text));
+        let has_curly = same.clone().any(|text| !text.contains('\''));
+        let has_straight = same.any(|text| !text.contains(CURLY));
+        texts.extend((!has_straight).then_some(straight));
+        texts.extend((!has_curly).then_some(curly));
+    }
+    texts.truncate(MAX_ANSWERS);
+    texts
 }
 
 /// How many words are asked for, and the guide for markers.
@@ -244,17 +269,32 @@ fn spoken<E: From<RequestError>>(members: &mut Members<E>) -> Option<Spoken> {
 
 /// The option, the statement, the column, or the word that `entry` states,
 /// whose `id` is none of `identifiers`, those before it, and is added to
-/// them.
+/// them, and whose text is what `text` reads.
 pub(super) fn option<E: From<RequestError>>(
     entry: &mut Members<E>,
     identifiers: &mut HashSet<Identifier>,
+    text: impl FnOnce(&Value) -> Result<Line, String>,
 ) -> Option<AnswerOption> {
     let id = entry.required("id", |value| new_id(value, identifiers));
-    let text = entry.required("text", member::parsed::<Line>);
+    let text = entry.required("text", text);
     Some(AnswerOption {
         id: id?,
         text: text?,
     })
+}
+
+/// Reads the texts of one list, and refuses one that reads the same as that
+/// of `another`.
+pub(super) fn apart(another: &str) -> impl FnMut(&Value) -> Result<Line, String> {
+    let mut lines = HashSet::new();
+    move |value| {
+        let line = member::parsed::<Line>(value)?;
+        if lines.insert(line.as_read()) {
+            Ok(line)
+        } else {
+            Err(format!("must not read the same as that of {another}"))
+        }
+    }
 }
 
 /// The identifier that `value` is, none of `identifiers`, to which it is
@@ -348,11 +388,12 @@ pub(super) fn points_for_several<E: From<RequestError>>(
     members: &mut Members<E>,
     most: Option<usize>,
     right: Option<&Vec<Identifier>>,
-) -> (PointsFor, HowMany) {
+) -> (PointsFor, Option<HowMany>) {
     let points_for = members.optional("points_for", member::enumerated::<PointsFor>);
     let choose = how_many(members, most, right);
+    let known = right.zip(choose.as_ref());
     if points_for == Some(PointsFor::EachRight)
-        && right.is_some_and(|right| !choose.is_within(right.len()))
+        && known.is_some_and(|(right, choose)| !choose.is_within(right.len()))
     {
         members.fault_within(
             "choose",
@@ -369,12 +410,15 @@ pub(super) fn number(value: &Value) -> Result<u32, String> {
 }
 
 /// How many of `most` are chosen, among them those of `right`, each unless
-/// it is at fault.
+/// it is at fault, and any number where nothing is stated.
 fn how_many<E: From<RequestError>>(
     members: &mut Members<E>,
     most: Option<usize>,
     right: Option<&Vec<Identifier>>,
-) -> HowMany {
+) -> Option<HowMany> {
+    if !states(members, "choose") {
+        return Some(HowMany::default());
+    }
     let within = |value: &Value| {
         let number = number(value)?;
         match most {
@@ -382,7 +426,7 @@ fn how_many<E: From<RequestError>>(
             _ => Ok(number),
         }
     };
-    let choose = members.optional_object("choose", |choose| {
+    members.required_object("choose", |choose| {
         let least = choose.optional("least", within);
         let greatest = choose.optional("greatest", within);
         let text = choose.optional("text", |value| member::line(value, MAX_MESSAGE_CHARACTERS));
@@ -394,7 +438,7 @@ fn how_many<E: From<RequestError>>(
                 choose.fault("greatest", "must not be below the number of right ones");
             }
         }
-        if text.is_some() && least.is_none() && greatest.is_none() {
+        if text.is_some() && !states(choose, "least") && !states(choose, "greatest") {
             choose.fault("text", "must stand beside least or greatest");
         }
         Some(HowMany {
@@ -402,8 +446,7 @@ fn how_many<E: From<RequestError>>(
             greatest,
             text,
         })
-    });
-    choose.unwrap_or_default()
+    })
 }
 
 /// The answers accepted, each read by `read`, of which no two are the same

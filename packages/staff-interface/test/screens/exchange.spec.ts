@@ -121,7 +121,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const saved = await asStaff<Test>("GET", `/v1/tests/${imported.id}`);
       expect(saved.version).toBe(3);
       await page.goto(`/item-bank/${id}`);
-      await expect(main).toContainText(used.holds(2));
+      await expect(main).toContainText(used.holds("2"));
     });
 
     test("the page of a test that uses a file of its package says why its questions cannot be exchanged", async ({

@@ -18,5 +18,5 @@ export async function completePlanets(page: Page): Promise<void> {
     }
   }
   await endTest(page);
-  await expect(page.locator('provatia-item [part="body"]')).toBeEmpty();
+  await expect(page.getByText("All your answers are saved.")).toBeVisible();
 }

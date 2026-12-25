@@ -250,7 +250,7 @@ async fn a_candidates_requests_send_as_many_statements_in_a_long_test_as_in_a_sh
             ("submission", 11),
             ("move", 12),
             ("end", 13),
-            ("review", 6),
+            ("review", 7),
         ]
     );
 }

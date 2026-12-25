@@ -22,25 +22,6 @@ pub struct UnknownNameError {
 /// `Deserialize`, `PartialSchema`, `ToSchema`, and
 /// [`member::Enumeration`](crate::member::Enumeration) by the names. With the
 /// feature `sqlx`, it is bound and read as the `text` of the name.
-///
-/// # Examples
-///
-/// ```
-/// provatia_api::named_values! {
-///     /// A locale of the interface.
-///     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-///     enum Locale("a locale", "A locale of the interface.") {
-///         English = "en",
-///         Indonesian = "id",
-///     }
-/// }
-///
-/// assert_eq!(Locale::ALL, [Locale::English, Locale::Indonesian]);
-/// assert_eq!("id".parse::<Locale>(), Ok(Locale::Indonesian));
-/// assert_eq!("fr".parse::<Locale>().unwrap_err().to_string(), "fr is not a locale");
-/// assert_eq!(serde_json::to_string(&Locale::English).unwrap(), r#""en""#);
-/// assert_eq!(provatia_api::member::values::<Locale>(), ["en", "id"]);
-/// ```
 #[macro_export]
 macro_rules! named_values {
     (
@@ -134,4 +115,28 @@ macro_rules! named_values {
 #[macro_export]
 macro_rules! __held_by_name {
     ($type:ident) => {};
+}
+
+#[cfg(test)]
+mod tests {
+    crate::named_values! {
+        /// A locale of the interface.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        enum Locale("a locale", "A locale of the interface.") {
+            English = "en",
+            Indonesian = "id",
+        }
+    }
+
+    #[test]
+    fn a_value_is_written_read_and_described_by_its_name() {
+        assert_eq!(Locale::ALL, [Locale::English, Locale::Indonesian]);
+        assert_eq!(crate::member::values::<Locale>(), ["en", "id"]);
+        let written = serde_json::to_string(&Locale::ALL).expect("JSON");
+        assert_eq!(written, r#"["en","id"]"#);
+        let read: Vec<Locale> = serde_json::from_str(&written).expect("the values");
+        assert_eq!(read, Locale::ALL);
+        let refused = "fr".parse::<Locale>().expect_err("no name of a locale");
+        assert_eq!(refused.to_string(), "fr is not a locale");
+    }
 }

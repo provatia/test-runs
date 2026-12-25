@@ -9,7 +9,6 @@ use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::response::Response;
 use provatia_api::{fingerprint, member};
-use provatia_qti_runtime::ExposureLimit;
 use reqwest::Url;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -112,10 +111,6 @@ struct CreateDelivery {
     /// are warned, from 1 to 60; 5 when omitted.
     #[schema(nullable = false, minimum = 1, maximum = 60)]
     time_warning_minutes: Option<i32>,
-    /// The share of its attempts, in per cent from 1 to 99, that may draw
-    /// an item while enough others remain; no limit when omitted.
-    #[schema(nullable = false, minimum = 1, maximum = 99)]
-    exposure_limit_percent: Option<i32>,
     /// How many seconds the breaks of one attempt may take together, from 0,
     /// which allows none, to 86,400; limited by the attempt's end alone when
     /// omitted. Only a candidate whose PNP document grants breaks takes any.
@@ -151,12 +146,6 @@ impl CreateDelivery {
         let time_warning_minutes = members.optional("time_warning_minutes", |value| {
             member::integer_within(value, MIN_WARNING_MINUTES..=MAX_WARNING_MINUTES)
         });
-        let exposure_limit_percent = members.optional("exposure_limit_percent", |value| {
-            member::integer_within(
-                value,
-                i32::from(ExposureLimit::MIN_PERCENT)..=i32::from(ExposureLimit::MAX_PERCENT),
-            )
-        });
         let break_seconds = members.optional("break_seconds", |value| {
             member::integer_within(value, 0..=MAX_BREAK_SECONDS)
         });
@@ -185,7 +174,6 @@ impl CreateDelivery {
             end_waits_for_answers,
             answers_final_when_chosen,
             time_warning_minutes,
-            exposure_limit_percent,
             break_seconds,
             safe_exam_browser,
             part_schedule,
@@ -224,7 +212,6 @@ impl CreateDelivery {
                 json!(self.end_waits_for_answers).to_string().as_bytes(),
                 json!(self.time_warning_minutes).to_string().as_bytes(),
                 json!(self.answers_final_when_chosen).to_string().as_bytes(),
-                json!(self.exposure_limit_percent).to_string().as_bytes(),
                 json!(self.break_seconds).to_string().as_bytes(),
                 json!(self.safe_exam_browser).to_string().as_bytes(),
                 json!(self.part_schedule).to_string().as_bytes(),
@@ -244,8 +231,7 @@ impl CreateDelivery {
                    `end_waits_for_answers`, a candidate's end waits until every question is answered; with \
                    `answers_final_when_chosen`, the first option chosen in a question of one choice is the \
                    final answer; with `time_warning_minutes`, its candidates are warned that many minutes \
-                   before the end of a time limit, 5 unless it states another; with `exposure_limit_percent`, each attempt draws \
-                   first the items that fewer than that share of its attempts drew; and with `break_seconds`, the \
+                   before the end of a time limit, 5 unless it states another; and with `break_seconds`, the \
                    breaks a candidate takes may take that long together. With `part_schedule`, no \
                    attempt enters a test part before it opens, each part closes for an attempt at its time, later \
                    by the attempt's additional time and the time it was suspended or granted in the part, and no \
@@ -490,10 +476,9 @@ async fn insert(
     sqlx::query(
         "INSERT INTO deliveries (tenant_id, delivery_id, test_id, test_version, title, review_policy, state,
                                  ends_at, end_waits_for_answers, time_warning_minutes,
-                                 answers_final_when_chosen, exposure_limit_percent, break_seconds,
-                                 part_schedule, safe_exam_browser_config_key,
-                                 safe_exam_browser_browser_exam_keys)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+                                 answers_final_when_chosen, break_seconds, part_schedule,
+                                 safe_exam_browser_config_key, safe_exam_browser_browser_exam_keys)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
     )
     .bind(tenant.uuid())
     .bind(id.uuid())
@@ -506,16 +491,12 @@ async fn insert(
     .bind(request.end_waits_for_answers.unwrap_or(false))
     .bind(request.time_warning_minutes.unwrap_or(DEFAULT_WARNING_MINUTES))
     .bind(request.answers_final_when_chosen.unwrap_or(false))
-    .bind(request.exposure_limit_percent)
     .bind(request.break_seconds)
     .bind(request.part_schedule.as_ref().map(sqlx::types::Json))
     .bind(request.safe_exam_browser.as_ref().map(|keys| &keys.config_key))
     .bind(request.safe_exam_browser.as_ref().map(|keys| &keys.browser_exam_keys))
     .execute(&mut **transaction)
     .await?;
-    if request.exposure_limit_percent.is_some() {
-        super::exposures::insert(transaction, tenant, id).await?;
-    }
     ends::schedule(transaction, tenant, id, request.ends_at).await?;
     events::insert(
         transaction,

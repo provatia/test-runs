@@ -60,19 +60,19 @@
       <qti-gap-img data-catalog-idref="directions-qti-gap-img" identifier="IMG1" match-max="1">
         <img src="saturn.svg" alt="A planet with rings" width="60" height="40"/>
       </qti-gap-img>
-      <qti-associable-hotspot identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/>
+      <qti-associable-hotspot identifier="H3" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/>
     </qti-graphic-gap-match-interaction>
     <qti-graphic-order-interaction data-catalog-idref="directions-qti-graphic-order-interaction" response-identifier="GRAPHIC_ORDER">
       <qti-prompt>Order the planets by size.</qti-prompt>
       <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
-      <qti-hotspot-choice identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury"/>
-      <qti-hotspot-choice identifier="H2" shape="circle" coords="240,100,30" hotspot-label="Earth"/>
+      <qti-hotspot-choice identifier="H4" shape="circle" coords="140,100,30" hotspot-label="Mercury"/>
+      <qti-hotspot-choice identifier="H5" shape="circle" coords="240,100,30" hotspot-label="Earth"/>
     </qti-graphic-order-interaction>
     <qti-hotspot-interaction data-catalog-idref="directions-qti-hotspot-interaction" response-identifier="HOTSPOT" max-choices="1">
       <qti-prompt>Select Earth.</qti-prompt>
       <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
-      <qti-hotspot-choice identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury"/>
-      <qti-hotspot-choice data-catalog-idref="directions-qti-hotspot-choice" identifier="H2" shape="circle" coords="240,100,30" hotspot-label="Earth"/>
+      <qti-hotspot-choice identifier="H6" shape="circle" coords="140,100,30" hotspot-label="Mercury"/>
+      <qti-hotspot-choice data-catalog-idref="directions-qti-hotspot-choice" identifier="H7" shape="circle" coords="240,100,30" hotspot-label="Earth"/>
     </qti-hotspot-interaction>
     <qti-hottext-interaction data-catalog-idref="directions-qti-hottext-interaction" response-identifier="HOTTEXT" max-choices="1">
       <qti-prompt>Select the word for the path of Mars.</qti-prompt>
@@ -98,8 +98,8 @@
     </qti-media-interaction>
     <qti-order-interaction data-catalog-idref="directions-qti-order-interaction" response-identifier="ORDER">
       <qti-prompt>Arrange the planets from the Sun.</qti-prompt>
-      <qti-simple-choice identifier="A">Earth</qti-simple-choice>
-      <qti-simple-choice identifier="B">Mars</qti-simple-choice>
+      <qti-simple-choice identifier="C">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="D">Mars</qti-simple-choice>
     </qti-order-interaction>
     <qti-portable-custom-interaction data-catalog-idref="directions-qti-portable-custom-interaction" response-identifier="PORTABLE_CUSTOM" module="count"
         custom-interaction-type-identifier="urn:fdc:provatia.com:2026:pci:count"

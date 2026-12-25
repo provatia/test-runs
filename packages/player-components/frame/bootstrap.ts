@@ -195,13 +195,41 @@ declare function define(
   }
 
   /**
+   * Reports each change of the height of the frame's content, for the frame to
+   * take it; but not one that this alone brings about, as in content given a
+   * height in `vh`, whose reports would never end. Such content scrolls.
+   */
+  function watchHeight(): void {
+    const { documentElement } = document;
+    /** The height of the frame, and of its content, when last measured. */
+    let frame = innerHeight;
+    let content: number | undefined;
+    /** The height last reported. */
+    let told = 0;
+    const measure = () => {
+      const height = Math.ceil(documentElement.getBoundingClientRect().height);
+      // A frame on a page zoomed takes the height to within a pixel.
+      const isTaken =
+        innerHeight !== frame && Math.abs(innerHeight - told) <= 1;
+      if (isTaken) {
+        documentElement.style.overflowY = "auto";
+      } else if (height !== content) {
+        told = height;
+        send({ type: "size", height });
+      }
+      frame = innerHeight;
+      content = height;
+    };
+    new ResizeObserver(measure).observe(documentElement);
+    addEventListener("resize", measure);
+  }
+
+  /**
    * Constructs the interaction `message` describes, once its modules have
    * loaded, in an element holding its markup inside an element of its
    * classes, which the content's styles may select. Each
    * `qti-interaction-changed` it sends is reported with its response and
-   * state, read from the interaction the event names, and each change of
-   * the height of the frame's content is reported, for the frame to take
-   * it.
+   * state, read from the interaction the event names.
    */
   function constructInteraction(message: Construct): void {
     if (!factories.has(message.typeIdentifier)) {
@@ -216,14 +244,7 @@ declare function define(
     container.append(dom);
     document.head.insertAdjacentHTML("beforeend", message.stylesheets.join(""));
     document.body.append(container);
-    new ResizeObserver(() => {
-      send({
-        type: "size",
-        height: Math.ceil(
-          document.documentElement.getBoundingClientRect().height,
-        ),
-      });
-    }).observe(document.documentElement);
+    watchHeight();
     dom.addEventListener("qti-interaction-changed", (event) => {
       const named = (event as CustomEvent<{ interaction?: Instance } | null>)
         .detail?.interaction;
@@ -335,20 +356,14 @@ declare function define(
         break;
       }
       case "read":
-        send({
-          type: "current",
-          request: message.request,
-          ...reportOf(instance),
-        });
-        break;
       case "complete": {
         // Section 3.7.19.4 of the guide: "Typically, the delivery engine
         // will call getResponse and getState before calling oncompleted".
         const report = reportOf(instance);
-        if (instance !== undefined) {
+        if (message.type === "complete" && instance !== undefined) {
           guarded(() => bridge.oncompleted(instance), undefined);
         }
-        send({ type: "completed", request: message.request, ...report });
+        send({ type: "current", request: message.request, ...report });
         break;
       }
     }

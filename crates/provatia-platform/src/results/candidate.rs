@@ -2,6 +2,7 @@
 //! the outcomes its test names for candidates, and the review of one.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::State;
@@ -14,8 +15,8 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::ranks::{self, Placed};
-use super::{Standing, TestResult};
+use super::ranks::{self, DecidingAttempt, Placed};
+use super::{Results, Standing, Values};
 use crate::admission;
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::candidate::AttemptAccess;
@@ -23,8 +24,8 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::examinations::entries::{self, AdmittedAttempt, Entry};
-use crate::examinations::offered_test::described;
-use crate::examinations::{self, Examination, ExaminationState};
+use crate::examinations::offered_test::described_scoring;
+use crate::examinations::{self, Examination, ExaminationState, SolutionsShown};
 use crate::id::{self, EntryId, OrganizationId};
 use crate::marking::marks;
 use crate::safe_exam_browser::Hashes;
@@ -38,22 +39,34 @@ pub(crate) struct CandidateResults {
     /// `POST /v1/entry/attempts/{attempt}/candidate-session-tokens` returns:
     /// the examination lets its candidates read their responses.
     reviewable: bool,
+    /// Whether that review shows the solutions and the explanations now.
+    solutions_readable: bool,
+    /// How many attempts more the entry may start with its access code, none
+    /// once the examination admits no new one.
+    #[schema(minimum = 0)]
+    attempts_left: i64,
     /// A result for each completed attempt whose result is not cancelled.
     results: Vec<CandidateResult>,
     /// The entry's rank, in an examination whose candidates read theirs,
-    /// once it is closed and the entry is ranked.
+    /// once the entry is ranked; its `cut` once the examination is closed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     rank: Option<Placed>,
+    /// Which attempt of each entry decides its rank, in an examination whose
+    /// candidates read their rank and may make several attempts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    ranked_attempt: Option<DecidingAttempt>,
     /// The label of the cut, the rule of the testing programme it applies,
-    /// with the rank, where the examination's rank states a cut.
+    /// with the rank's `cut`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     cut_label: Option<String>,
-    /// When the rank is given, the examination's `closes_at`, in an
-    /// examination whose candidates read their rank, before its close; absent
-    /// where the attempt that decides the rank was terminated, which leaves
-    /// the entry without one.
+    /// When the rank is given for good, the examination's `closes_at`, in one
+    /// whose candidates read their rank, before its close: until then `rank`
+    /// is the one so far or, where it is absent, still to come. Absent where
+    /// the attempt that decides the rank was terminated, which leaves the
+    /// entry without one.
     #[serde(
         with = "time::serde::rfc3339::option",
         skip_serializing_if = "Option::is_none"
@@ -74,10 +87,11 @@ pub(crate) struct CandidateResults {
                    or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that \
                    hold a value, and without one those that rest on a score still awaited, 20 at most, with the \
                    comments of its markers where the examination's candidates read them; whether \
-                   the candidate may review the attempts; and, in an examination whose candidates read their \
-                   rank, the entry's rank and the number ranked once the examination is closed, with whether it \
-                   is within the rank's cut and the cut's label where the rank states one, or before its close \
-                   when the rank is given; a terminated attempt leaves the entry without one.",
+                   the candidate may review the attempts, and with the solutions; how many attempts they may still \
+                   make; and, in an examination whose candidates read their rank, the entry's rank and the number \
+                   ranked, before the close so far and with the time of the close, and from it with whether it is \
+                   within the rank's cut and the cut's label where the rank states one. Ranks are computed within 30 \
+                   seconds of a result; a terminated attempt leaves the entry without one.",
     responses(
         (status = 200, description = "The results", body = CandidateResults),
         (status = 409, description = "No result of the entry is released, or the examination lets its candidates read none: `results_not_released`"),
@@ -103,12 +117,15 @@ pub(crate) async fn results(
         .as_ref()
         .filter(|rank| rank.shown_to_candidates);
     let closed = examination.state == ExaminationState::Closed;
-    let is_unranked = ranks::deciding(&admitted).is_some_and(|attempt| attempt.terminated);
+    let deciding = DecidingAttempt::of(examination.settings.solutions_shown);
+    let is_unranked = deciding
+        .among(&admitted)
+        .is_some_and(|attempt| attempt.terminated);
     let rank = match read_rank {
-        Some(_) if closed => ranks::list(&mut transaction, [(entry.id, admitted.as_slice())])
+        Some(_) => ranks::list(&mut transaction, [(entry.id, admitted.as_slice())])
             .await?
             .remove(&entry.id),
-        _ => None,
+        None => None,
     };
     let reported = if examination.settings.score_reports {
         Some(score_reports::endpoints::load_of_entry(&mut transaction, entry.id).await?)
@@ -130,24 +147,44 @@ pub(crate) async fn results(
     }
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
+    let (description, results) =
+        read_results((&state, &client), organization, &examination, &admitted).await?;
+    let mut rank = rank.and_then(|computed| computed.beside(read_rank, &results));
+    if let Some(rank) = rank.as_mut().filter(|_| !closed) {
+        rank.cut = None;
+    }
     let cut_label = rank
         .as_ref()
+        .and_then(|rank| rank.cut)
         .and(read_rank)
         .and_then(|read| read.cut.as_ref())
         .map(|cut| cut.label.clone());
+    let attempts_left =
+        if admission::admission_closed(&examination, &entry, OffsetDateTime::now_utc()) {
+            0
+        } else {
+            i64::from(examination.settings.attempt_limit) - entry.attempts
+        };
     let mut results = candidate_results(
-        (&state, &client),
-        organization,
         &examination,
+        (&description, results),
         (admitted, reported.as_ref()),
-    )
-    .await?;
+    );
     for result in &mut results {
         result.marker_comments = comments.remove(&result.attempt).unwrap_or_default();
     }
     Ok(Json(CandidateResults {
         reviewable: examination.settings.candidates_read.responses(),
+        solutions_readable: match examination.settings.solutions_shown {
+            None => false,
+            Some(SolutionsShown::AtClose) => closed,
+            Some(SolutionsShown::AtCompletion) => true,
+        },
+        attempts_left: attempts_left.max(0),
         rank,
+        ranked_attempt: read_rank
+            .filter(|_| examination.settings.attempt_limit > 1)
+            .map(|_| deciding),
         cut_label,
         rank_given_at: read_rank
             .filter(|_| !closed && !is_unranked)
@@ -265,11 +302,11 @@ pub(crate) struct CandidateResult {
     /// awaited. Where the test declares none, its `SCORE`, if it declares
     /// one.
     outcomes: Vec<CandidateOutcome>,
-    /// The comment of the mark that settled each response a person marked,
-    /// in the order the attempt presented them, in an examination whose
-    /// candidates read them, and where its marker was told so; absent when
-    /// there is none, and in a result whose candidate chooses whether to
-    /// cancel it.
+    /// The last comment of the marks that made the score of each response a
+    /// person marked, in the order the attempt presented them, in an
+    /// examination whose candidates read them, and where its marker was told
+    /// so; absent when there is none, and in a result whose candidate chooses
+    /// whether to cancel it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     marker_comments: Vec<MarkerComment>,
@@ -370,19 +407,20 @@ pub(crate) fn outcomes_for_candidates(
         .collect()
 }
 
-/// What a candidate reads of `result`, a result of the test `described`
+/// What a candidate reads of a result of the test `described` whose outcomes
+/// are `outcomes`, of which `unsettled` rest on a score still awaited
 /// (`specs/platform/results-release` "Scores without a value").
 pub(crate) fn outcomes_read(
     described: &ContentDescription,
-    result: &TestResult,
+    outcomes: &Values,
+    unsettled: &[QtiIdentifier],
 ) -> Vec<CandidateOutcome> {
+    let settled = |identifier: &_| super::settled(outcomes, unsettled, identifier);
     outcomes_for_candidates(described)
         .into_iter()
-        .filter(|(identifier, _)| {
-            result.unsettled.contains(identifier) || result.settled(identifier).is_some()
-        })
+        .filter(|(identifier, _)| unsettled.contains(identifier) || settled(identifier).is_some())
         .map(|(identifier, label)| CandidateOutcome {
-            value: result.settled(&identifier).map(|value| value.0.clone()),
+            value: settled(&identifier).map(|value| value.0.clone()),
             maximum: described
                 .outcome(identifier.as_str())
                 .and_then(|outcome| outcome.maximum),
@@ -393,23 +431,33 @@ pub(crate) fn outcomes_read(
         .collect()
 }
 
-/// The results a candidate reads, of `examination`: each completed attempt
-/// of `admitted`, those their entry was admitted to, whose result is not
-/// cancelled, as the kernel holds its result now, read with `client`, and,
-/// where the examination issues score reports, the number of its issued one
-/// in `reported`, by attempt.
-pub(crate) async fn candidate_results(
+/// The description that says how `examination` is scored, and the results of
+/// `admitted`, attempts of an entry of it, as the kernel holds them now, read
+/// with `client`.
+pub(crate) async fn read_results(
     (state, client): (&ApiState, &Client),
     organization: OrganizationId,
     examination: &Examination,
-    (admitted, reported): (Vec<AdmittedAttempt>, Option<&BTreeMap<AttemptId, String>>),
-) -> Result<Vec<CandidateResult>, ApiError> {
-    let (description, mut results) = tokio::try_join!(
-        described(state, client, organization, examination),
+    admitted: &[AdmittedAttempt],
+) -> Result<(Arc<ContentDescription>, Results), ApiError> {
+    tokio::try_join!(
+        described_scoring(state, client, organization, examination),
         super::read(client, examination, admitted.iter()),
     )
-    .map_err(|error| kernel::failure(&error))?;
-    Ok(super::numbered(admitted, &mut results)
+    .map_err(|error| kernel::failure(&error))
+}
+
+/// The results a candidate reads, of `examination`: each completed attempt
+/// of `admitted`, those their entry was admitted to, whose result, as
+/// [`read_results`] gave it with the description, is not cancelled, and,
+/// where the examination issues score reports, the number of its issued one
+/// in `reported`, by attempt.
+pub(crate) fn candidate_results(
+    examination: &Examination,
+    (description, mut results): (&ContentDescription, Results),
+    (admitted, reported): (Vec<AdmittedAttempt>, Option<&BTreeMap<AttemptId, String>>),
+) -> Vec<CandidateResult> {
+    super::numbered(admitted, &mut results)
         .into_iter()
         .filter_map(|numbered| Some((numbered.attempt, numbered.result?)))
         .filter(|(_, result)| result.standing != Standing::Cancelled)
@@ -429,8 +477,8 @@ pub(crate) async fn candidate_results(
                 Standing::AwaitingOutcome => Standing::AwaitingMarking,
                 standing => standing,
             },
-            outcomes: outcomes_read(&description, &result),
+            outcomes: outcomes_read(description, &result.outcomes, &result.unsettled),
             marker_comments: Vec::new(),
         })
-        .collect())
+        .collect()
 }

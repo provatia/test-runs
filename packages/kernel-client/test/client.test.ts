@@ -43,6 +43,37 @@ function connect(
   });
 }
 
+/**
+ * A request whose answer, JSON, arrives as `parts`, one each 20 seconds, and
+ * then ends, unless it `stalls`; aborting the request ends it, as a browser
+ * does.
+ */
+function arriving(
+  parts: readonly string[],
+  { stalls }: { readonly stalls: boolean },
+): (signal: AbortSignal) => Promise<Response> {
+  return (signal) => {
+    const bytes = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start: (answer) => {
+        signal.addEventListener("abort", () => answer.error(signal.reason));
+        parts.forEach((part, index) => {
+          setTimeout(
+            () => answer.enqueue(bytes.encode(part)),
+            (index + 1) * 20_000,
+          );
+        });
+        if (!stalls) {
+          setTimeout(() => answer.close(), parts.length * 20_000);
+        }
+      },
+    });
+    return Promise.resolve(
+      new Response(body, { headers: { "Content-Type": "application/json" } }),
+    );
+  };
+}
+
 /** A request the kernel never answers: it settles only when aborted. */
 function unanswered(signal: AbortSignal): Promise<Response> {
   return new Promise((_, reject) => {
@@ -83,11 +114,37 @@ test("a waiting request is given its wait and a margin before it times out", asy
   await rejected;
 });
 
-test("an upload is given the time its file takes to send at 750 kbit/s before it times out", async () => {
+/** player/attempt-controller#Answer over a slow network */
+test("an answer whose bytes keep coming is waited for, however long it takes", async () => {
+  const client = await connect(
+    arriving(['{"item":', '"I1",', '"revision":', "0}"], { stalls: false }),
+  );
+  vi.useFakeTimers();
+  const item = client.item();
+  await vi.advanceTimersByTimeAsync(80_000);
+  await expect(item).resolves.toEqual({ item: "I1", revision: 0 });
+});
+
+test("an answer that stops coming is given up a timeout after its last byte", async () => {
+  const client = await connect(arriving(['{"item":'], { stalls: true }));
+  vi.useFakeTimers();
+  let settled = false;
+  const item = client.item().finally(() => {
+    settled = true;
+  });
+  const rejected = expect(item).rejects.toMatchObject({ name: "TimeoutError" });
+  await vi.advanceTimersByTimeAsync(20_000 + REQUEST_TIMEOUT_MILLISECONDS - 1);
+  expect(settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  await rejected;
+});
+
+/** player/attempt-controller#Upload over a shared network */
+test("an upload is given the time its file takes to send at 100 kbit/s before it times out", async () => {
   const client = await connect(unanswered);
   vi.useFakeTimers();
   let settled = false;
-  // 93,750 bytes are 750,000 bits, which take 1 second at 750 kbit/s.
+  // 5 MB are 40,000 kbit, which take 400 seconds at 100 kbit/s.
   const uploaded = client
     .upload(
       "I1" as ItemKey,
@@ -96,7 +153,7 @@ test("an upload is given the time its file takes to send at 750 kbit/s before it
         save: "upload-0001" as SaveId,
         revision: 0,
       },
-      new Blob([new Uint8Array(93_750)], { type: "application/octet-stream" }),
+      new Blob([new Uint8Array(5_000_000)], { type: "image/jpeg" }),
     )
     .finally(() => {
       settled = true;
@@ -104,7 +161,7 @@ test("an upload is given the time its file takes to send at 750 kbit/s before it
   const rejected = expect(uploaded).rejects.toMatchObject({
     name: "TimeoutError",
   });
-  await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MILLISECONDS + 999);
+  await vi.advanceTimersByTimeAsync(400_000 + REQUEST_TIMEOUT_MILLISECONDS - 1);
   expect(settled).toBe(false);
   await vi.advanceTimersByTimeAsync(1);
   await rejected;

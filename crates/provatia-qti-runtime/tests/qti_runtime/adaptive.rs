@@ -94,54 +94,26 @@ fn a_stage_of_an_item_presented_already_a_section_not_awaited_or_a_mistyped_outc
     assert_eq!(session.state(), TestState::AwaitingStage);
 }
 
-/// The test of interpretation INT-112 of the conformance suite.
-///
-/// qti/test-processing#Outcome of an item not presented
+/// The item declares its outcome `WEIGHT` as a float.
 #[test]
-fn an_item_outcome_of_a_stage_is_ignored_for_an_item_no_stage_names_and_rejected_when_mistyped() {
+fn an_item_outcome_of_a_stage_of_another_type_is_rejected() {
     let content = test("adaptive-section/item-outcomes");
-    let weight = |item: &'static str, value| StageOutcomes {
-        items: BTreeMap::from([(
-            Identifier::from_static(item),
-            BTreeMap::from([(
-                Identifier::from_static("WEIGHT"),
-                VariableValue::Single(value),
-            )]),
-        )]),
+    let [item, outcome] = ["Q1", "WEIGHT"].map(Identifier::from_static);
+    let weight = VariableValue::Single(Single::Integer(1));
+    let outcomes = StageOutcomes {
+        items: BTreeMap::from([(item.clone(), BTreeMap::from([(outcome.clone(), weight)]))]),
         ..StageOutcomes::default()
     };
-    let section = Identifier::from_static("A");
-    let new = TestSession::new(&content, at(0), 1);
-    let staged = |item, outcomes| {
-        let mut session = new.clone();
-        session
-            .stage(
-                &content,
-                at(1_000),
-                &section,
-                &identifiers(&[item]),
-                outcomes,
-            )
-            .map(|()| session)
-    };
+    let mut session = TestSession::new(&content, at(0), 1);
     assert_eq!(
-        staged("Q2", weight("Q1", Single::Float(2.5))),
-        staged("Q2", StageOutcomes::default())
-    );
-    let presented = staged("Q1", weight("Q1", Single::Float(2.5))).expect("Q1 is in the pool");
-    let item = presented
-        .item_session(&content, &key("Q1"))
-        .expect("Q1 is presented");
-    assert_eq!(
-        item.variable(&Identifier::from_static("WEIGHT")),
-        Some(VariableValue::Single(Single::Float(2.5)))
-    );
-    assert_eq!(
-        staged("Q1", weight("Q1", Single::Integer(1))),
-        Err(TestInputError::StageItemOutcome {
-            item: Identifier::from_static("Q1"),
-            outcome: Identifier::from_static("WEIGHT"),
-        })
+        session.stage(
+            &content,
+            at(1_000),
+            &Identifier::from_static("A"),
+            &identifiers(&["Q1"]),
+            outcomes,
+        ),
+        Err(TestInputError::StageItemOutcome { item, outcome })
     );
 }
 
@@ -242,14 +214,41 @@ fn an_adaptive_section_whose_pre_condition_is_false_is_skipped() {
     );
 }
 
+/// The session awaits the first stage of `S1`, whose part presents nothing
+/// else, and then the one after `q2`.
 #[test]
-fn a_session_awaiting_the_first_stage_of_a_part_with_no_other_item_restores() {
+fn a_session_awaiting_a_stage_restores_and_so_does_one_terminated_there() {
     let content = test("adaptive-section/waiting-excluded");
-    let session = TestSession::new(&content, at(0), 1);
-    assert_eq!(session.state(), TestState::AwaitingStage);
-    let restored = TestSession::restore(&content, &session.save(), Restored::All)
-        .expect("the session restores at the end of its plan");
-    assert_eq!(restored, session);
+    let restores = |session: &TestSession| {
+        let restored = TestSession::restore(&content, &session.save(), Restored::All)
+            .expect("the session restores");
+        assert_eq!(restored, *session);
+    };
+    let mut session = TestSession::new(&content, at(0), 1);
+    for stage in [None, Some("q2")] {
+        if let Some(item) = stage {
+            session
+                .stage(
+                    &content,
+                    at(1_000),
+                    &Identifier::from_static("S1"),
+                    &identifiers(&[item]),
+                    StageOutcomes::default(),
+                )
+                .expect("q2 is in the pool");
+            session
+                .navigate(&content, at(2_000), Move::Next)
+                .expect("the stage is exhausted");
+        }
+        assert_eq!(session.state(), TestState::AwaitingStage);
+        restores(&session);
+        let mut terminated = session.clone();
+        terminated
+            .terminate(&content, at(3_000))
+            .expect("a session awaiting a stage is terminated");
+        assert_eq!(terminated.state(), TestState::Closed);
+        restores(&terminated);
+    }
 }
 
 #[test]
@@ -326,58 +325,6 @@ fn a_section_cut_short_that_ends_its_part_ends_the_test_and_one_not_awaited_is_r
         "S1 is the part's last section"
     );
     assert_eq!(session.stage_request(&content), None);
-}
-
-#[test]
-fn the_delivery_system_terminates_a_session_awaiting_a_stage() {
-    let content = test("adaptive-section/two-stages");
-    let mut session = TestSession::new(&content, at(0), 1);
-    session
-        .terminate(&content, at(1_000))
-        .expect("a session awaiting a stage is terminated");
-    assert_eq!(session.state(), TestState::Closed);
-    assert_eq!(
-        session.terminate(&content, at(2_000)),
-        Err(TestInputError::Closed)
-    );
-}
-
-#[test]
-fn a_session_terminated_while_awaiting_the_first_stage_restores() {
-    let content = test("adaptive-section/waiting-excluded");
-    let mut session = TestSession::new(&content, at(0), 1);
-    session
-        .terminate(&content, at(1_000))
-        .expect("a session awaiting a stage is terminated");
-    let restored = TestSession::restore(&content, &session.save(), Restored::All)
-        .expect("the session restores where the delivery system ended it");
-    assert_eq!(restored, session);
-}
-
-#[test]
-fn a_session_terminated_while_awaiting_a_later_stage_restores() {
-    let content = test("adaptive-section/waiting-excluded");
-    let s1 = Identifier::from_static("S1");
-    let mut session = TestSession::new(&content, at(0), 1);
-    session
-        .stage(
-            &content,
-            at(1_000),
-            &s1,
-            &identifiers(&["q2"]),
-            StageOutcomes::default(),
-        )
-        .expect("q2 is in the pool");
-    session
-        .navigate(&content, at(2_000), Move::Next)
-        .expect("the stage is exhausted");
-    assert_eq!(session.state(), TestState::AwaitingStage);
-    session
-        .terminate(&content, at(3_000))
-        .expect("a session awaiting a stage is terminated");
-    let restored = TestSession::restore(&content, &session.save(), Restored::All)
-        .expect("the session restores where the delivery system ended it");
-    assert_eq!(restored, session);
 }
 
 #[test]
@@ -567,7 +514,8 @@ fn an_adaptive_section_whose_maximum_time_elapsed_asks_for_no_further_stage() {
 }
 
 /// The part `P1` holds `a1` in a section, the adaptive sections `A1` and
-/// `A2`, and `z1`; `P2` the adaptive section `A3` alone; and `P3` `z2`. The
+/// `A2`, and `z1`; `P2` the adaptive section `A3` alone; and `P3` `z2` and,
+/// at the end of the test, the adaptive section `A4`. The
 /// branch rules of `a1`, `A1`, and `P1` lead where a case gives them a
 /// target, no engine has a stage, and the candidate moves on from each item.
 /// A rule that targets `q2`, an item of `A2`, is ignored.
@@ -599,28 +547,33 @@ fn a_branch_rule_leads_past_the_adaptive_sections_before_its_target_and_no_furth
                 linear,
                 &adaptive_section("A3", "", &item_ref("q3", "")),
             ),
-            test_part("P3", linear, &section("S2", &item_ref("z2", ""))),
+            test_part(
+                "P3",
+                linear,
+                &(section("S2", &item_ref("z2", ""))
+                    + &adaptive_section("A4", "", &item_ref("q4", ""))),
+            ),
         ])
     };
     for (item, section, part, path) in [
-        ("", "", "", "a1 A1 A2 z1 A3 z2"),
-        ("A2", "", "", "a1 A2 z1 A3 z2"),
-        ("z1", "", "", "a1 z1 A3 z2"),
-        ("S1", "", "", "a1 z1 A3 z2"),
-        ("q2", "", "", "a1 A1 A2 z1 A3 z2"),
-        ("EXIT_SECTION", "", "", "a1 A1 A2 z1 A3 z2"),
-        ("EXIT_TESTPART", "", "", "a1 A3 z2"),
+        ("", "", "", "a1 A1 A2 z1 A3 z2 A4"),
+        ("A2", "", "", "a1 A2 z1 A3 z2 A4"),
+        ("z1", "", "", "a1 z1 A3 z2 A4"),
+        ("S1", "", "", "a1 z1 A3 z2 A4"),
+        ("q2", "", "", "a1 A1 A2 z1 A3 z2 A4"),
+        ("EXIT_SECTION", "", "", "a1 A1 A2 z1 A3 z2 A4"),
+        ("EXIT_TESTPART", "", "", "a1 A3 z2 A4"),
         ("EXIT_TEST", "", "", "a1"),
-        ("", "A2", "", "a1 A1 A2 z1 A3 z2"),
-        ("", "z1", "", "a1 A1 z1 A3 z2"),
-        ("", "q2", "", "a1 A1 A2 z1 A3 z2"),
-        ("", "EXIT_SECTION", "", "a1 A1 A2 z1 A3 z2"),
-        ("", "EXIT_TESTPART", "", "a1 A1 A3 z2"),
+        ("", "A2", "", "a1 A1 A2 z1 A3 z2 A4"),
+        ("", "z1", "", "a1 A1 z1 A3 z2 A4"),
+        ("", "q2", "", "a1 A1 A2 z1 A3 z2 A4"),
+        ("", "EXIT_SECTION", "", "a1 A1 A2 z1 A3 z2 A4"),
+        ("", "EXIT_TESTPART", "", "a1 A1 A3 z2 A4"),
         ("", "EXIT_TEST", "", "a1 A1"),
-        ("", "", "P2", "a1 A1 A2 z1 A3 z2"),
-        ("", "", "P3", "a1 A1 A2 z1 z2"),
-        ("", "", "EXIT_SECTION", "a1 A1 A2 z1 A3 z2"),
-        ("", "", "EXIT_TESTPART", "a1 A1 A2 z1 A3 z2"),
+        ("", "", "P2", "a1 A1 A2 z1 A3 z2 A4"),
+        ("", "", "P3", "a1 A1 A2 z1 z2 A4"),
+        ("", "", "EXIT_SECTION", "a1 A1 A2 z1 A3 z2 A4"),
+        ("", "", "EXIT_TESTPART", "a1 A1 A2 z1 A3 z2 A4"),
         ("", "", "EXIT_TEST", "a1 A1 A2 z1"),
     ] {
         let content = content(item, section, part);
@@ -636,7 +589,7 @@ fn a_branch_rule_leads_past_the_adaptive_sections_before_its_target_and_no_furth
             stood.push(stands);
         }
         assert_eq!(session.state(), TestState::Closed);
-        if path.ends_with("A3 z2") {
+        if path.ends_with("A3 z2 A4") {
             let ended = &session.save_test()["state"]["partsEnded"];
             assert_eq!(*ended, json!(["P1", "P2", "P3"]));
         }
@@ -646,6 +599,41 @@ fn a_branch_rule_leads_past_the_adaptive_sections_before_its_target_and_no_furth
             "a1 to {item:?}, A1 to {section:?}, P1 to {part:?}"
         );
     }
+}
+
+/// The rule of `A` exits the test part, whose last item is `z`.
+#[test]
+fn an_adaptive_section_is_left_by_its_rule_once_no_stage_follows() {
+    let exit = rule(
+        "qti-branch-rule",
+        r#"target="EXIT_TESTPART""#,
+        &constant("boolean", "true"),
+    );
+    let pool = item_ref("q1", "") + &item_ref("q2", "");
+    let held = adaptive_section("A", &exit, &pool) + &section("S", &item_ref("z", ""));
+    let content = points(&[test_part("P", ["linear", "individual"], &held)]);
+    let section = Identifier::from_static("A");
+    let mut session = TestSession::new(&content, at(0), 1);
+    for item in ["q1", "q2"] {
+        assert_eq!(standing(&session, &content).as_deref(), Some("A"));
+        session
+            .stage(
+                &content,
+                at(0),
+                &section,
+                &identifiers(&[item]),
+                StageOutcomes::default(),
+            )
+            .expect("the item is in the pool");
+        assert_eq!(standing(&session, &content).as_deref(), Some(item));
+        session
+            .navigate(&content, at(0), Move::Next)
+            .expect("the item is left");
+    }
+    session
+        .no_stage(&content, at(0), &section)
+        .expect("the section awaits a stage");
+    assert_eq!(session.state(), TestState::Closed);
 }
 
 #[test]
@@ -750,7 +738,7 @@ fn a_section_whose_maximum_time_elapses_leads_into_the_adaptive_section_that_end
     let content = test_with("adaptive-section/two-stages", |test| {
         let first = r#"<qti-assessment-section identifier="S0" title="Timed" visible="true">
                          <qti-time-limits max-time="10"/>
-                         <qti-assessment-item-ref identifier="a1" href="item-1.xml"/>
+                         <qti-assessment-item-ref identifier="a1" href="item.xml"/>
                        </qti-assessment-section><qti-assessment-section identifier="S1""#;
         let (kept, _) = test
             .split_once(r#"<qti-assessment-section identifier="S2""#)
@@ -763,6 +751,39 @@ fn a_section_whose_maximum_time_elapses_leads_into_the_adaptive_section_that_end
         .end_elapsed(&content, at(10_000))
         .expect("every item is held");
     assert_eq!(standing(&session, &content).as_deref(), Some("S1"));
+}
+
+/// qti/test-processing#Outcome that names a variable of an item
+#[test]
+fn an_outcome_of_a_stage_that_names_a_variable_of_an_item_or_a_duration_is_ignored() {
+    let content = test("adaptive-section/two-stages");
+    let mut session = TestSession::new(&content, at(0), 1);
+    let reported = [
+        "THETA",
+        "q1.SCORE",
+        "q1.1.SCORE",
+        "duration",
+        "P1.duration",
+        "S1.duration",
+        "S9.duration",
+    ];
+    let value = VariableValue::Single(Single::Float(5.0));
+    let test = reported.map(|name| (Identifier::from_static(name), value.clone()));
+    session
+        .stage(
+            &content,
+            at(1_000),
+            &Identifier::from_static("S1"),
+            &identifiers(&["q1"]),
+            StageOutcomes {
+                test: test.into(),
+                ..StageOutcomes::default()
+            },
+        )
+        .expect("q1 is in the pool");
+    let set = session.outcomes().filter(|(_, held)| **held == value);
+    let set: Vec<&str> = set.map(|(name, _)| name.as_str()).collect();
+    assert_eq!(set, ["S9.duration", "THETA"], "the test has no S9");
 }
 
 /// qti/test-processing#Outcome a CAT engine has set

@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::item_faults::{CompanionMaterial, KeyFault, UnmatchedKey};
 use super::test_assembly::NavigationMode;
 use super::topics::UpdateContent;
 use super::{ContentKind, previews, question_sets, readings};
@@ -435,11 +436,24 @@ pub(crate) struct ContentDescription {
     /// those of the items its version pins, and for a section document,
     /// those of the items its references name.
     question_kinds: Vec<QuestionKind>,
+    /// Whether it declares a context variable, `QTI_CONTEXT` included, whose
+    /// value a preview or an examination gives; those of the same items
+    /// count.
+    declares_context: bool,
     /// Each element of its document whose behaviour QTI leaves to a vendor.
     vendor_extensions: Vec<VendorExtension>,
     /// Each processing rule of its document that never gives its variable a
     /// value.
     misfit_rules: Vec<MisfitRule>,
+    /// What is wrong with the key of an item; absent where nothing is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    key_fault: Option<KeyFault>,
+    /// Each response variable of an item whose key no candidate can give, in
+    /// document order.
+    unmatched_keys: Vec<UnmatchedKey>,
+    /// Each companion material an item declares, by kind.
+    companion_materials: Vec<CompanionMaterial>,
     /// The test parts and sections of a test, with their time limits;
     /// absent for another kind of content.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -623,6 +637,7 @@ impl ContentDescription {
             title: described.title,
             outcomes,
             question_kinds: QuestionKind::of_content(&described.interactions),
+            declares_context: !described.context_variables.is_empty(),
             vendor_extensions: described
                 .vendor_extensions
                 .into_iter()
@@ -643,6 +658,17 @@ impl ContentDescription {
                     column: rule.column,
                 })
                 .collect(),
+            key_fault: described.key_fault.map(KeyFault::from),
+            unmatched_keys: described
+                .unmatched_keys
+                .into_iter()
+                .map(UnmatchedKey::from)
+                .collect(),
+            companion_materials: described
+                .companion_materials
+                .into_iter()
+                .map(CompanionMaterial::from)
+                .collect(),
         })
     }
 }
@@ -655,7 +681,8 @@ impl ContentDescription {
     summary = "Describe a content version",
     description = "What a version of a content object of the item bank declares and uses, read without \
                    executing it: its title, its outcomes with their ranges and who scores them externally, \
-                   the kinds of question it asks, its vendor-defined extensions, and, for a test, its test parts and sections with their time limits.",
+                   the kinds of question it asks, its vendor-defined extensions, what will not work in an \
+                   item, and, for a test, its test parts and sections with their time limits.",
     params(
         ("content" = String, Path, description = "The content object's identifier in the kernel, with the prefix of its kind"),
         ("version" = u32, Path, minimum = 1, description = "The number of the version"),

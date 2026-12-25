@@ -42,7 +42,8 @@ export function ConfirmedButton({
   /** Its accessible name where it stands beside others of its label. */
   readonly name?: string;
   readonly variant?: ButtonVariant;
-  readonly confirmation?: Confirmation;
+  /** What is asked, or what tells it as the button is pressed. */
+  readonly confirmation?: Confirmation | (() => Confirmation | undefined);
   readonly onConfirm: Act;
 }): ReactNode {
   const strings = useStrings();
@@ -55,10 +56,12 @@ export function ConfirmedButton({
         variant={variant}
         {...(name === undefined ? {} : { label: name })}
         onPress={() => {
-          if (confirmation === undefined) {
+          const asking =
+            typeof confirmation === "function" ? confirmation() : confirmation;
+          if (asking === undefined) {
             onConfirm();
           } else {
-            setAsked({ ...confirmation, confirmLabel: label, onConfirm });
+            setAsked({ ...asking, confirmLabel: label, onConfirm });
           }
         }}
       >

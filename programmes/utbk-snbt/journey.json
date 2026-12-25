@@ -4,6 +4,23 @@
       "screen": "Pemeriksaan identitas",
       "statements": [
         {
+          "statement": "The candidate brings a card, downloaded before the test, with their photo, name, and participant number, and the day, hour, place, and room of the test.",
+          "cites": [
+            {
+              "document": "PP26",
+              "at": "p. 34",
+              "quote": "Kartu Peserta harus dibawa saat pelaksanaan ujian berlangsung"
+            },
+            {
+              "document": "PP26",
+              "at": "p. 36, sample card",
+              "quote": "KARTU TANDA PESERTA"
+            }
+          ],
+          "demands": ["slip-with-photo"],
+          "note": "An access code stands for what the candidate signs in with, which no document of the owner says."
+        },
+        {
           "statement": "Staff check each candidate's identity and documents in the room before the practice.",
           "cites": [
             {
@@ -81,6 +98,17 @@
           ],
           "demands": ["kinds-of-question"],
           "note": "SIM25, the owner's practice site of 2025, calls itself a model of the screen of the test; its question screen is not held by the Internet Archive."
+        },
+        {
+          "statement": "A candidate who is blind takes the test with a screen reader.",
+          "cites": [
+            {
+              "document": "PP26",
+              "at": "p. 10, declaration of the head of the school",
+              "quote": "adalah penyandang tunanetra/buta dan memerlukan alat bantu khusus (screen reader) pada saat mengikuti UTBK tahun 2026"
+            }
+          ],
+          "demands": ["screen-reader-operation"]
         },
         {
           "statement": "Each session has its own package of questions, the morning and the afternoon of one day included, except the questions used for equating.",
