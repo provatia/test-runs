@@ -112,8 +112,9 @@ CALL provatia_isolate('corrections');
 
 GRANT SELECT, INSERT, DELETE, UPDATE (pending, recorded_at) ON corrections TO provatia_platform_organization;
 
--- Each item version the kernel is asked to rescore an examination's delivery
--- with, from before it is asked, with who asks. One the kernel accepted has
+-- Each version the kernel is asked to rescore an examination's delivery with,
+-- from before it is asked, with who asks: of an item, or of the examination's
+-- test, as the prefix of content_id says. One the kernel accepted has
 -- recorded_at, the time its audit record was written, and stays as long as
 -- its examination, so that a rescoring the delivery lists and none of them
 -- accounts for is one whose answer was lost.
@@ -121,7 +122,7 @@ CREATE TABLE rescorings (
     organization_id uuid        NOT NULL,
     rescoring_id    uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
-    item_id         text        NOT NULL,
+    content_id      text        NOT NULL,
     version         integer     NOT NULL CHECK (version > 0),
     actor           text        NOT NULL CHECK (actor IN ('staff_member', 'platform_credential')),
     actor_id        uuid        NOT NULL,

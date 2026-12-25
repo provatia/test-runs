@@ -78,16 +78,15 @@ impl Manifest {
         let root = xml::parse_within(text, MAX_MANIFEST_NODES)?;
         let mut problems = CappedList::new(MAX_DIAGNOSTICS_REPORTED);
         if !root.name.is(Some(MANIFEST_NAMESPACE), "manifest") {
-            let message = match earlier_qti(&root) {
-                Some(version) => format!(
-                    "this is a QTI {version} package, and Provatia reads QTI 3: convert it to QTI 3 first"
+            problems.push(match earlier_qti(&root) {
+                Some(version) => Diagnostic::new(
+                    root.position,
+                    format!(
+                        "this is a QTI {version} package, and Provatia reads QTI 3: convert it to QTI 3 first"
+                    ),
                 ),
-                None => format!(
-                    "the root element is {}; expected manifest in the namespace {MANIFEST_NAMESPACE}",
-                    root.qualified
-                ),
-            };
-            problems.push(Diagnostic::new(root.position, message));
+                None => root.unexpected_root("manifest", MANIFEST_NAMESPACE),
+            });
             return Err(DocumentError::new(problems));
         }
         // `xsi:schemaLocation` addresses a validator, and the manifest is

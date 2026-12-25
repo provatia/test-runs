@@ -7,6 +7,7 @@
 import { type ReactNode, useRef } from "react";
 
 import type { Act } from "./act.ts";
+import type { ButtonVariant } from "./button.tsx";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
 /** The properties of a file field. */
@@ -15,8 +16,13 @@ interface FileFieldProps {
   readonly label: string;
   /** The name of the file chosen, if one is. */
   readonly fileName?: string;
-  /** What the field shows while no file is chosen. */
-  readonly emptyText: string;
+  /**
+   * What the field shows while no file is chosen, unless choosing one is all
+   * it does.
+   */
+  readonly emptyText?: string;
+  /** How the button looks. */
+  readonly variant?: ButtonVariant;
   /** The media types and extensions the chooser offers, such as `.zip`. */
   readonly acceptedFileTypes?: readonly string[];
   /** What choosing a file does. */
@@ -34,6 +40,7 @@ export function FileField({
   label,
   fileName,
   emptyText,
+  variant = "secondary",
   acceptedFileTypes,
   onSelect,
   description,
@@ -43,6 +50,7 @@ export function FileField({
   const ids = useFieldIds();
   const chooser = useRef<HTMLInputElement>(null);
   const notes = describedBy(ids, description, errorMessage);
+  const chosen = fileName ?? emptyText;
   return (
     // A button is not announced as invalid, so the field says it for the form
     // that focuses the first one refused.
@@ -67,18 +75,23 @@ export function FileField({
         />
         <button
           className="provatia-button"
+          data-variant={variant}
           type="button"
           disabled={isDisabled}
-          aria-describedby={[ids.control, notes]
-            .filter((part) => part !== undefined)
-            .join(" ")}
+          aria-describedby={
+            [chosen === undefined ? undefined : ids.control, notes]
+              .filter((part) => part !== undefined)
+              .join(" ") || undefined
+          }
           onClick={() => chooser.current?.click()}
         >
           {label}
         </button>
-        <span id={ids.control} className="provatia-field-description">
-          {fileName ?? emptyText}
-        </span>
+        {chosen === undefined ? null : (
+          <span id={ids.control} className="provatia-field-description">
+            {chosen}
+          </span>
+        )}
       </div>
       <FieldNotes
         ids={ids}

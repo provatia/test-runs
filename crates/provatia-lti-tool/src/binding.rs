@@ -14,6 +14,19 @@ pub struct Binding {
     pub attempt_limit: Option<NonZeroU32>,
 }
 
+/// The attempt limit `text` states.
+///
+/// # Errors
+///
+/// Returns what is wrong when `text` is not a whole number from 1 to the
+/// largest an `attempt_limit` column stores.
+pub fn parse_attempt_limit(text: &str) -> Result<NonZeroU32, &'static str> {
+    text.parse::<NonZeroU32>()
+        .ok()
+        .filter(|limit| i32::try_from(limit.get()).is_ok())
+        .ok_or("not a whole number from 1 to 2147483647")
+}
+
 impl Binding {
     /// The binding to `delivery` with the stored `attempt_limit`; an error
     /// when the limit is below 1.
@@ -42,5 +55,19 @@ impl Binding {
             .map(|limit| i32::try_from(limit.get()))
             .transpose()
             .map_err(|error| sqlx::Error::Encode(Box::new(error)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_attempt_limit_is_a_whole_number_from_1_to_what_the_database_stores() {
+        assert_eq!(parse_attempt_limit("1"), Ok(NonZeroU32::MIN));
+        assert!(parse_attempt_limit("2147483647").is_ok());
+        for refused in ["", "0", "-1", "1.5", "three", "2147483648"] {
+            assert!(parse_attempt_limit(refused).is_err(), "{refused}");
+        }
     }
 }

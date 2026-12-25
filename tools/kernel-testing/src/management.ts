@@ -48,8 +48,8 @@ export function manage(
 }
 
 /**
- * The entries of each page of the list at `path`, such as `/v1/content`,
- * read a page of 100 at a time by its cursor, as `docs/kernel-api/conventions.md`
+ * The entries of each page of the list at `path`, such as `/v1/content`, read a
+ * page of 100 at a time by its cursor, as `docs/kernel-api/conventions.md`
  * describes; `T` is the form of an entry.
  */
 export async function* pages<T>(path: string): AsyncGenerator<readonly T[]> {

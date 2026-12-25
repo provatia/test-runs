@@ -9,9 +9,9 @@ use provatia_authoring::{CohortScore, Method};
 use serde::Serialize;
 
 use super::context::ContextValues;
-use super::linking::LinkingItems;
 use super::part_schedule::ScheduledPart;
 use super::rank::Rank;
+use super::room_hours::RoomHours;
 use super::supports::OfferedSupports;
 use super::window::Window;
 use crate::id::TestId;
@@ -33,13 +33,6 @@ pub(super) const MIN_WARNING_MINUTES: i32 = 1;
 
 /// See [`MIN_WARNING_MINUTES`].
 pub(super) const MAX_WARNING_MINUTES: i32 = 60;
-
-/// The least share of an examination's attempts, in per cent, that its
-/// exposure limit lets draw an item.
-pub(super) const MIN_EXPOSURE_LIMIT_PERCENT: i32 = 1;
-
-/// See [`MIN_EXPOSURE_LIMIT_PERCENT`].
-pub(super) const MAX_EXPOSURE_LIMIT_PERCENT: i32 = 99;
 
 /// The most minutes the breaks of one attempt may be limited to, a day, as
 /// the kernel limits the `break_seconds` of a delivery.
@@ -209,9 +202,6 @@ pub struct ExaminationSettings {
     /// Whether the first option a candidate chooses in a question of one
     /// choice is their final answer.
     pub(crate) answers_final_when_chosen: bool,
-    /// The share of its attempts, in per cent from 1 to 99, that may draw
-    /// an item while enough others remain, if it has an exposure limit.
-    pub(crate) exposure_limit_percent: Option<i32>,
     /// The minutes, from 0 to 1,440, that the breaks of one attempt may take
     /// together, for the candidates whose PNP document grants them,
     /// if they are limited.
@@ -223,10 +213,9 @@ pub struct ExaminationSettings {
     /// order; none when empty.
     #[sqlx(json)]
     pub(crate) part_schedule: Vec<ScheduledPart>,
-    /// The QTI identifiers of the items it shares with other examinations
-    /// on purpose.
+    /// The rooms with hours of their own.
     #[sqlx(json)]
-    pub(crate) linking_items: LinkingItems,
+    pub(crate) room_hours: Vec<RoomHours>,
     /// The minutes before the end of a time limit at which a candidate is
     /// warned.
     pub(crate) time_warning_minutes: i32,
@@ -310,11 +299,10 @@ impl ExaminationSettings {
             device_check: DeviceCheck::default(),
             end_waits_for_answers: false,
             answers_final_when_chosen: false,
-            exposure_limit_percent: None,
             break_minutes: None,
             start_code_minutes: None,
             part_schedule: Vec::new(),
-            linking_items: LinkingItems::new(),
+            room_hours: Vec::new(),
             time_warning_minutes: DEFAULT_WARNING_MINUTES,
             offered_supports: None,
             results_released: ResultsReleased::default(),
@@ -340,8 +328,8 @@ impl ExaminationSettings {
         self.solutions_shown = stated.or(read.then_some(held));
     }
 
-    /// The settings that do not go together, each named at its member, or at
-    /// that of `members`.
+    /// The settings that do not go together, the hours of a room outside the
+    /// window among them, each named at its member, or at that of `members`.
     ///
     /// `specs/platform/results-release` says why under "When results are
     /// released", "Cancelling offered", "Rank of an examination", "When
@@ -419,27 +407,20 @@ impl ExaminationSettings {
             .into_iter()
             .filter(|(at_fault, ..)| *at_fault)
             .map(|(_, member, fault)| InvalidField::new(format!("/{member}"), fault))
+            .chain(self.hours_outside())
             .collect()
     }
 
     /// Why solutions are not shown when the settings say: where candidates
-    /// read none; and, as each result is released, where a candidate could
-    /// take the items again, or be ranked, after reading them.
+    /// read none, and, as each result is released, where staff release them.
     fn solutions_fault(&self) -> Option<&'static str> {
         let shown = self.solutions_shown?;
         if self.candidates_read != CandidatesRead::ScoreResponsesAndSolutions {
-            return Some("must be omitted in an examination whose candidates read no solutions");
-        }
-        if shown != SolutionsShown::AtCompletion {
-            None
-        } else if self.results_released != ResultsReleased::AtCompletion {
+            Some("must be omitted in an examination whose candidates read no solutions")
+        } else if shown == SolutionsShown::AtCompletion
+            && self.results_released != ResultsReleased::AtCompletion
+        {
             Some("solutions at completion need results released at completion")
-        } else if self.attempt_limit != 1 {
-            Some("solutions at completion need an attempt limit of 1")
-        } else if self.rank.is_some() {
-            Some("solutions at completion leave the entries unranked")
-        } else if self.score_board {
-            Some("solutions at completion leave the score board off")
         } else {
             None
         }

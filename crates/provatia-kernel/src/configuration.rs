@@ -6,13 +6,10 @@ use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::time::Duration;
 
 use provatia_service::sealing::SealingKeys;
 use provatia_service::secret_key::SecretKeyVariables;
-use provatia_service::{
-    ConfigurationError, Configured, DatabaseUrl, Variables, is_host_without_user_information,
-};
+use provatia_service::{ConfigurationError, Configured, DatabaseUrl, Variables};
 use serde::Serialize;
 use thiserror::Error;
 
@@ -26,9 +23,6 @@ pub const DATABASE_URL: &str = "PROVATIA_DATABASE_URL";
 pub const DATABASE_URL_PREFIX: &str = "PROVATIA_DATABASE_URL_";
 /// The variable naming the address the HTTP API listens on.
 pub const LISTEN_ADDRESS: &str = "PROVATIA_LISTEN_ADDRESS";
-/// The variable setting how long a window of asset URL validity lasts, in
-/// seconds.
-const ASSET_URL_WINDOW: &str = "PROVATIA_ASSET_URL_WINDOW";
 /// The variable naming the object store that holds binary content.
 pub const OBJECT_STORE_URL: &str = "PROVATIA_OBJECT_STORE_URL";
 /// The variable naming the S3-compatible service of an `s3://` object
@@ -69,17 +63,11 @@ const MAIN: &str = "main";
 /// The address the HTTP API listens on unless configured otherwise: port
 /// 8080 of every interface.
 const DEFAULT_LISTEN_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 8080);
-/// The connections an instance keeps to each database unless configured
-/// otherwise; `docs/kernel.md#limits` gives the reason.
+/// The connections an instance keeps to each database for requests unless
+/// configured otherwise: as many as `performance/` measures the budgets of
+/// `specs/kernel/performance` with. Each counts against `max_connections` of
+/// the server (`docs/installing.md#databases`).
 pub(crate) const DEFAULT_DATABASE_POOL_SIZE: u32 = 32;
-/// An hour, the length of a window of asset URL validity unless configured
-/// otherwise.
-const DEFAULT_ASSET_URL_WINDOW: Duration = Duration::from_hours(1);
-/// Minimum window of asset URL validity: half of it, the least time
-/// an item view's URLs remain valid once the attempt controller is due to
-/// retrieve the item again, holds the retries `specs/player/attempt-controller`
-/// "Asset URLs renewed before expiry" needs.
-const MIN_ASSET_URL_WINDOW: Duration = Duration::from_mins(10);
 /// Minimum length of an operator credential, in characters: 32 random bytes in
 /// base64 (RFC 4648, section 4) without padding, as many random bytes as an
 /// API credential holds.
@@ -97,9 +85,6 @@ pub struct Configuration {
     pub listen_address: SocketAddr,
     /// The object store that holds binary content.
     pub object_store: ObjectStore,
-    /// How long a window of asset URL validity lasts; an asset URL is valid
-    /// for the window it was issued in and the next.
-    pub asset_url_window: Duration,
     /// The base URL of the OpenTelemetry collector, without a trailing `/`;
     /// nothing is exported when it is `None`.
     pub otlp_endpoint: Option<String>,
@@ -122,7 +107,6 @@ impl Configured for Configuration {
             databases: DatabaseConfiguration::from_variables(variables)?,
             database_pool_size: database_pool_size(variables.value(DATABASE_POOL_SIZE))?,
             object_store: object_store(variables)?,
-            asset_url_window: asset_url_window(variables.value(ASSET_URL_WINDOW))?,
             listen_address: variables.listen_address(LISTEN_ADDRESS, DEFAULT_LISTEN_ADDRESS)?,
             otlp_endpoint: variables.otlp_endpoint(OTLP_ENDPOINT)?,
             allow_insecure_cat_engines: allow_insecure_cat_engines(
@@ -379,24 +363,14 @@ fn object_store(variables: &Variables) -> Result<ObjectStore, ConfigurationError
                     .all(|byte| byte.is_ascii_graphic() && byte != b'/')
         })
         .ok_or_else(|| ConfigurationError::invalid(OBJECT_STORE_URL, REQUIREMENT))?;
-    let endpoint = variables.required(
-        S3_ENDPOINT,
-        "with an s3:// object store, the http:// or https:// base URL of the S3-compatible service",
-    )?;
-    if !["http://", "https://"].iter().any(|scheme| {
-        endpoint
-            .strip_prefix(scheme)
-            .is_some_and(is_host_without_user_information)
-    }) {
-        return Err(ConfigurationError::invalid(
-            S3_ENDPOINT,
-            "the http:// or https:// base URL of the S3-compatible service, without a user name or password",
-        ));
-    }
     let requirement = "with an s3:// object store, a credential of the S3-compatible service";
     Ok(ObjectStore::S3(S3Bucket {
         bucket: bucket.to_owned(),
-        endpoint: endpoint.trim_end_matches('/').to_owned(),
+        endpoint: variables
+            .base_url(S3_ENDPOINT)?
+            .as_str()
+            .trim_end_matches('/')
+            .to_owned(),
         region: variables.value(S3_REGION).map(str::to_owned),
         access_key_id: variables
             .required(S3_ACCESS_KEY_ID, requirement)?
@@ -405,23 +379,6 @@ fn object_store(variables: &Variables) -> Result<ObjectStore, ConfigurationError
             .required(S3_SECRET_ACCESS_KEY, requirement)?
             .to_owned(),
     }))
-}
-
-fn asset_url_window(seconds: Option<&str>) -> Result<Duration, ConfigurationError> {
-    let Some(seconds) = seconds else {
-        return Ok(DEFAULT_ASSET_URL_WINDOW);
-    };
-    seconds
-        .parse::<u64>()
-        .ok()
-        .map(Duration::from_secs)
-        .filter(|window| *window >= MIN_ASSET_URL_WINDOW)
-        .ok_or_else(|| {
-            ConfigurationError::invalid(
-                ASSET_URL_WINDOW,
-                "a whole number of seconds from 600, such as 3600",
-            )
-        })
 }
 
 /// The operator credential: at least [`MIN_OPERATOR_CREDENTIAL_LENGTH`]
@@ -552,7 +509,11 @@ mod tests {
             assert_eq!(refused(&kept).variable, omitted);
         }
         let mut invalid = variables.to_vec();
-        for endpoint in ["ftp://127.0.0.1", "http://user:secret@127.0.0.1:8334"] {
+        for endpoint in [
+            "ftp://127.0.0.1",
+            "http://user:secret@127.0.0.1:8334",
+            "http://127.0.0.1:8334?bucket=provatia",
+        ] {
             invalid[2] = ("PROVATIA_S3_ENDPOINT", endpoint);
             assert_eq!(refused(&invalid).variable, "PROVATIA_S3_ENDPOINT");
         }
@@ -675,19 +636,6 @@ mod tests {
         }
     }
 
-    /// kernel/candidate-session#Validity window too short
-    #[test]
-    fn an_asset_url_window_is_an_hour_unless_configured_from_10_minutes() {
-        let database = ("PROVATIA_DATABASE_URL", "postgres://localhost/d");
-        assert_eq!(valid(&[database]).asset_url_window.as_secs(), 3600);
-        let config = valid(&[database, ("PROVATIA_ASSET_URL_WINDOW", "600")]);
-        assert_eq!(config.asset_url_window.as_secs(), 600);
-        for seconds in ["599", "0", "-5", "an hour"] {
-            let error = refused(&[database, ("PROVATIA_ASSET_URL_WINDOW", seconds)]);
-            assert_eq!(error.variable, "PROVATIA_ASSET_URL_WINDOW", "{seconds}");
-        }
-    }
-
     #[test]
     fn a_pool_holds_32_connections_unless_configured() {
         let database = ("PROVATIA_DATABASE_URL", "postgres://localhost/d");
@@ -700,11 +648,12 @@ mod tests {
         }
     }
 
+    /// kernel/access#Short operator credential
     #[test]
     fn the_operator_credential_is_a_long_bearer_token_of_no_other_secret_s_form() {
         let database = ("PROVATIA_DATABASE_URL", "postgres://localhost/d");
         assert!(valid(&[database]).operator_credential.is_none());
-        let credential = format!("{}c7J+/=", "kq0X".repeat(10));
+        let credential = format!("{}J+/=", "kq0X".repeat(10));
         let credential = credential.as_str();
         let config = valid(&[database, ("PROVATIA_OPERATOR_CREDENTIAL", credential)]);
         let configured = config
@@ -718,7 +667,7 @@ mod tests {
         let random = "0".repeat(64);
         for credential in [
             String::new(),
-            "too-short".to_owned(),
+            "a".repeat(42),
             format!("{} {}", "a".repeat(40), "b".repeat(40)),
             format!("{}=a", "a".repeat(43)),
             format!("pvk_{tenant}_{random}"),

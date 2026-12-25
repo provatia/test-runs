@@ -7,4 +7,4 @@
 | File | Holds |
 |---|---|
 | `src/lib.rs` | `ToolDatabase`, on a [`TestDatabase`](../provatia-service-testing/README.md), `Installation`, `DeepLinking`, and `DEPLOYMENT_ID` |
-| `player/` | The bundle the tests serve as the player: the hash sources alone, which a launch reads, so that no test needs the player to be built |
+| `player/` | What the tool serves as the player's bundle where no kernel runs: the hash sources alone, which it reads as it starts. A suite against a kernel serves the bundle that `pnpm build` writes |

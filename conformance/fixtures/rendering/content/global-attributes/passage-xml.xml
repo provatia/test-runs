@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="passage-xml" title="The passage on Mars" xml:lang="id">
-  <qti-stylesheet href="marked.css" type="text/css"/>
-  <qti-stimulus-body id="stimulus-body-xml" class="marked" xml:lang="ms" dir="rtl" role="note" aria-activedescendant="xml-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="xml-note" aria-current="step" aria-describedby="xml-note" aria-details="xml-note" aria-disabled="false" aria-errormessage="xml-note" aria-expanded="true" aria-flowto="xml-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The qti-stimulus-body element" aria-labelledby="xml-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="xml-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">
-    <p id="xml-note">Mars has a thin atmosphere.</p>
-  </qti-stimulus-body>
-</qti-assessment-stimulus>

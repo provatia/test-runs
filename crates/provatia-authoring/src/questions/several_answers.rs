@@ -26,7 +26,7 @@ pub struct SeveralAnswers {
     #[schema(required = false)]
     pub points_for: PointsFor,
     /// How many a candidate chooses; any number when absent.
-    #[serde(skip_serializing_if = "HowMany::is_open")]
+    #[serde(skip_serializing_if = "HowMany::is_default")]
     #[schema(required = false)]
     pub choose: HowMany,
 }

@@ -2,7 +2,6 @@
 //! what becomes of one that fails.
 
 use std::collections::HashMap;
-use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -13,7 +12,7 @@ use provatia_lti::{
     AccessTokenError, ActivityProgress, GradingProgress, Points, Score, ScoreError, publish_score,
 };
 use provatia_service::log;
-use provatia_service::transactions::{LONGEST_SILENCE, unless_silent};
+use provatia_service::transactions::unless_server_gone;
 use reqwest::StatusCode;
 use serde_json::json;
 use thiserror::Error;
@@ -78,9 +77,7 @@ pub(super) async fn publish_pending(
                 Ok(Some(claimed)) => {
                     let publisher = Arc::clone(&publisher);
                     publications.spawn(async move {
-                        unless_silent(LONGEST_SILENCE, publisher.attempt(&claimed))
-                            .await
-                            .unwrap_or_else(|| Err(io::Error::from(io::ErrorKind::TimedOut).into()))
+                        unless_server_gone(publisher.attempt(&claimed)).await
                     });
                 }
                 Ok(None) => break,
@@ -126,12 +123,15 @@ struct Publisher {
     kernel: Client,
     registration_id: RegistrationId,
     registration: Arc<Registration>,
-    /// By a delivery's identifier, the maximum its test declares for
-    /// [`SCORE_OUTCOME`], if it declares one above 0, which never changes:
-    /// each read once, the publications that need it meanwhile waiting for
-    /// the one that reads it.
-    maximums: Mutex<HashMap<String, Arc<OnceCell<Option<f64>>>>>,
+    /// By a delivery's identifier and a version of its test, the maximum the
+    /// version declares for [`SCORE_OUTCOME`], if it declares one above 0,
+    /// which never changes: each read once, the publications that need it
+    /// meanwhile waiting for the one that reads it.
+    maximums: Mutex<HashMap<(String, u32), Maximum>>,
 }
+
+/// A maximum read once, for every publication that needs it.
+type Maximum = Arc<OnceCell<Option<f64>>>;
 
 impl Publisher {
     /// Publishes `claimed`. A score published or refused for good is
@@ -272,7 +272,10 @@ impl Publisher {
                 }
                 failure => PublicationError::from(failure),
             })?;
-        let Some(maximum) = self.maximum(&result.delivery).await? else {
+        let maximum = self
+            .maximum(&result.delivery, result.scored_test_version)
+            .await?;
+        let Some(maximum) = maximum else {
             return Ok(false);
         };
         let signing_key = self
@@ -308,14 +311,18 @@ impl Publisher {
         Ok(true)
     }
 
-    /// The maximum above 0 that the test of `delivery` declares for
-    /// [`SCORE_OUTCOME`], if it declares one.
-    async fn maximum(&self, delivery: &DeliveryId) -> Result<Option<f64>, RequestError> {
+    /// The maximum above 0 that `version` of the test of `delivery` declares
+    /// for [`SCORE_OUTCOME`], if it declares one.
+    async fn maximum(
+        &self,
+        delivery: &DeliveryId,
+        version: u32,
+    ) -> Result<Option<f64>, RequestError> {
         let maximum = Arc::clone(
             self.maximums
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .entry(delivery.as_str().to_owned())
+                .entry((delivery.as_str().to_owned(), version))
                 .or_default(),
         );
         maximum
@@ -323,7 +330,7 @@ impl Publisher {
                 let delivery = self.kernel.get_delivery(delivery).await?;
                 let description = self
                     .kernel
-                    .describe_content_version(&delivery.test, delivery.test_version)
+                    .describe_content_version(&delivery.test, version)
                     .await?;
                 Ok(published_score::maximum(&description))
             })
@@ -449,58 +456,5 @@ fn kernel_status(error: &RequestError) -> Option<StatusCode> {
         | RequestError::OversizedBody { status }
         | RequestError::MalformedBody { status, .. } => Some(*status),
         RequestError::Transport(_) => None,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use provatia_kernel_client::Problem;
-
-    use super::*;
-
-    /// A failure of the token endpoint answering with `status`.
-    fn token_refused(status: StatusCode) -> PublicationError {
-        PublicationError::Score(ScoreError::AccessToken(AccessTokenError::Refused {
-            status,
-            error: None,
-        }))
-    }
-
-    /// A failure of the kernel answering with `status`.
-    fn kernel_refused(status: StatusCode, code: ProblemCode) -> PublicationError {
-        PublicationError::Kernel(RequestError::Problem(Problem {
-            status,
-            code,
-            detail: "a stand-in".to_owned(),
-            errors: Vec::new(),
-            position: None,
-            referenced_by: None,
-        }))
-    }
-
-    /// lti/score-publication#Access token refused
-    /// lti/score-publication#API credential revoked
-    #[test]
-    fn a_4xx_from_the_token_endpoint_or_the_kernel_is_logged_as_an_error() {
-        assert!(token_refused(StatusCode::UNAUTHORIZED).needs_correction());
-        assert!(
-            kernel_refused(StatusCode::UNAUTHORIZED, ProblemCode::Unauthenticated)
-                .needs_correction()
-        );
-    }
-
-    /// lti/score-publication#Token endpoint unavailable
-    /// lti/score-publication#Score service unavailable
-    #[test]
-    fn a_5xx_from_the_token_endpoint_the_kernel_or_the_score_service_is_logged_as_a_warning() {
-        let score_refused: PublicationError =
-            PublicationError::Score(ScoreError::Refused(StatusCode::SERVICE_UNAVAILABLE));
-        for error in [
-            token_refused(StatusCode::SERVICE_UNAVAILABLE),
-            kernel_refused(StatusCode::SERVICE_UNAVAILABLE, ProblemCode::InternalError),
-            score_refused,
-        ] {
-            assert!(!error.needs_correction(), "{error:?}");
-        }
     }
 }

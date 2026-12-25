@@ -4,7 +4,6 @@
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
-use provatia_api::text::bounded;
 use provatia_api::{
     EntityTag, IfMatch, InvalidField, MergePatch, Page, PageQuery, RequestError, Tagged, member,
 };
@@ -41,15 +40,10 @@ pub(crate) struct UpdateContent {
 impl UpdateContent {
     /// The change `members` hold.
     fn read(MergePatch(mut members): MergePatch<ApiError>) -> Result<Self, ApiError> {
+        let topic = |value: &Value| member::line(value, MAX_CHARACTERS);
         let topic = members.optional("topic", member::removable(topic));
         members.finish(Some(Self { topic }))
     }
-}
-
-/// The topic that the member `value` states, without the white space around
-/// it.
-fn topic(value: &Value) -> Result<String, String> {
-    bounded(member::string(value)?.trim(), MAX_CHARACTERS).map_err(|error| error.to_string())
 }
 
 #[utoipa::path(

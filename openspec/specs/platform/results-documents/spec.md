@@ -44,11 +44,11 @@ The document SHALL name the candidate by the identifier of the candidate record 
 - **THEN** the column `attempt_id` of the table holds the identifier each document has as its `sessionIdentifier`
 
 ### Requirement: Scores a document waits for
-An `itemResult` that waits for a marker SHALL have the `sessionStatus` `pendingExternalScoring`, and every other `final`. Each result SHALL have as `datestamp` the time of the revision it holds, so that a later document of the same attempt is known as the later.
+An outcome of the test or of an item that rests on a score still awaited (`specs/platform/results` "Scores still awaited") SHALL hold no value. An `itemResult` that waits for a score SHALL have the `sessionStatus` `pendingExternalScoring`, and every other `final`. Each result SHALL have as `datestamp` the time of the revision it holds, so that a later document of the same attempt is known as the later.
 
 #### Scenario: Essay not marked yet
 - **WHEN** the document of an attempt is read before and after its essay is marked 7 of 10
-- **THEN** the essay is `pendingExternalScoring` in the first and `final` with 7 in the second, whose `datestamp` is later
+- **THEN** the essay is `pendingExternalScoring` in the first, where neither its `SCORE` nor the test's holds a value, and `final` with 7 in the second, whose `datestamp` is later
 
 ### Requirement: Cancelled result as a QTI document
 The assessment platform SHALL refuse the document of a cancelled result with 409 and the code `result_cancelled`, since the format has no word for one.

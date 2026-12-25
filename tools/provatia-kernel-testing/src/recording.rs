@@ -139,20 +139,24 @@ impl Held {
     /// path and query after it, with `problem`, a problem document whose
     /// `status` is the answer's.
     pub fn refuse(&self, problem: Value) {
-        *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = Some(Refusal {
+        self.answer(Refusal {
             problem,
             each: true,
         });
-        self.release();
     }
 
     /// Answers the request in the kernel's place with `problem`, and passes
     /// each one after it on, as a kernel busy for a moment does.
     pub fn refuse_once(&self, problem: Value) {
-        *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = Some(Refusal {
+        self.answer(Refusal {
             problem,
             each: false,
         });
+    }
+
+    /// Lets the request go on to `refusal`.
+    fn answer(&self, refusal: Refusal) {
+        *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = Some(refusal);
         self.release();
     }
 

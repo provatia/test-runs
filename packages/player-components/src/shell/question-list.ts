@@ -31,11 +31,15 @@ export const QUESTION_LIST_STYLES: readonly CSSResultOrNative[] = [
     [part="list"][data-below] {
       inset-block: calc(100% + var(--provatia-semantic-space-gap-medium)) auto;
     }
+    /* A column has room for a number of three digits, however large. */
     ol {
       display: grid;
       grid-template-columns: repeat(
         auto-fill,
-        var(--provatia-semantic-size-target)
+        max(
+          var(--provatia-semantic-size-target),
+          2 * var(--provatia-semantic-font-size-body)
+        )
       );
       justify-content: space-between;
       gap: var(--provatia-semantic-space-gap-small);

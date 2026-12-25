@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="adaptive-section-part-passed-by" title="A harder and an easier part">
+  <qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>
+  <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="S1" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="item.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="P2" navigation-mode="linear" submission-mode="individual">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-variable identifier="TOTAL"/>
+        <qti-base-value base-type="float">2</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-assessment-section identifier="S2" title="S2" visible="true">
+      <qti-adaptive-selection>
+        <qti-adaptive-engine-ref identifier="engine-S2" href="https://cat.example.org/engines/part-passed-by"/>
+      </qti-adaptive-selection>
+      <qti-assessment-item-ref identifier="q1" href="item.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="P3" navigation-mode="linear" submission-mode="individual">
+    <qti-pre-condition>
+      <qti-lt>
+        <qti-variable identifier="TOTAL"/>
+        <qti-base-value base-type="float">2</qti-base-value>
+      </qti-lt>
+    </qti-pre-condition>
+    <qti-assessment-section identifier="S3" title="S3" visible="true">
+      <qti-adaptive-selection>
+        <qti-adaptive-engine-ref identifier="engine-S3" href="https://cat.example.org/engines/part-passed-by"/>
+      </qti-adaptive-selection>
+      <qti-assessment-item-ref identifier="q2" href="item.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="TOTAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

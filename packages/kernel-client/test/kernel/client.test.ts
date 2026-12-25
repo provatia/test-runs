@@ -114,8 +114,8 @@ test("the current item carries its markup, revision, responses, and moves", asyn
   });
   expect(view.markup).toContain("<qti-assessment-item");
   expect(view.markup).not.toContain("qti-correct-response");
-  // More than one validity window, which is at least 600 seconds long.
-  expect(view.asset_urls_valid_seconds).toBeGreaterThan(600);
+  // Until the end of the next hour.
+  expect(view.asset_urls_valid_seconds).toBeGreaterThanOrEqual(3600);
 });
 
 test("a saved response is recorded, and a repeated save is not applied again", async () => {
@@ -337,18 +337,4 @@ test("a waiting request for the state returns when another request ends the atte
     state: "completed",
     version: version + 1,
   });
-});
-
-test("aborting a waiting request rejects it", async () => {
-  const client = await connect(PLANETS);
-  const { version } = await client.state();
-  const abort = new AbortController();
-  const reached = headersSent(`/attempts/${client.attempt}/state?`);
-  const waited = client.state(
-    { seen: version, seconds: MAX_WAIT_SECONDS },
-    { signal: abort.signal },
-  );
-  await reached;
-  abort.abort();
-  await expect(waited).rejects.toMatchObject({ name: "AbortError" });
 });

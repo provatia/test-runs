@@ -81,8 +81,6 @@ export interface Way {
    */
   released:
     { readonly entryToken: string; readonly view: ResultView } | undefined;
-  /** The steps that follow an accepted access code, once loaded. */
-  entered: EnteredFlow | undefined;
 }
 
 /** The way of the candidates of a tab that has shown no page yet. */
@@ -93,7 +91,6 @@ export function wayOf(options: FlowOptions): Way {
     view: { page: "reading" },
     entry: undefined,
     released: undefined,
-    entered: undefined,
   };
 }
 
@@ -110,10 +107,16 @@ export function refusalOf(
       return { reason: "withdrawn" };
     case "attempt_limit_reached":
       return { reason: "noAttemptLeft" };
+    case "attempt_terminated":
+      return { reason: "terminated" };
     case "examination_not_open":
       return problem.opens_at === undefined
         ? { reason: "unavailable" }
-        : { reason: "notOpen", opensAt: problem.opens_at };
+        : {
+            reason: "notOpen",
+            opensAt: problem.opens_at,
+            room: problem.room,
+          };
     case "entry_moved":
       return problem.examination_title === undefined ||
         problem.opens_at === undefined
@@ -167,12 +170,16 @@ export function ask(way: Way, refusal?: EntryRefusal): void {
 }
 
 /**
- * Asks for the access code again, as the entry token has expired. What the
- * device holds of an attempt stays, for the attempt taken again.
+ * Asks for the access code again, as the entry token has expired, or for
+ * `refusal`. What the device holds of an attempt stays, for the attempt taken
+ * again.
  */
-export function askAnew(way: Way): void {
+export function askAnew(
+  way: Way,
+  refusal: EntryRefusal = { reason: "expired" },
+): void {
   way.options.storage.removeItem(ENTRY_TOKEN_KEY);
-  ask(way, { reason: "expired" });
+  ask(way, refusal);
 }
 
 /**
@@ -188,15 +195,14 @@ export async function follow(
   signal: AbortSignal,
 ): Promise<void> {
   way.entry = entry;
-  const entered = way.entered ?? (await way.options.loadEntered());
+  const steps = await way.options.loadEntered();
   if (signal.aborted) {
     return;
   }
-  way.entered = entered;
-  if (entered === undefined) {
+  if (steps === undefined) {
     show(way, { page: "unanswered" });
   } else {
-    await entered.showEntry(way, entryToken, signal);
+    await steps.showEntry(way, entryToken, signal);
   }
 }
 
@@ -249,19 +255,6 @@ export async function goOnWith(
     return;
   }
   const { candidate_entry: entry, entry_token: entryToken } = entered.value;
-  if (
-    entry.state === "completed" &&
-    entry.examination_state !== "closed" &&
-    !entry.results_readable &&
-    entry.result_choice !== "open"
-  ) {
-    // Until admission ends, the access code of a completed entry is
-    // refused unless its result is released to the candidate, or awaits
-    // their choice.
-    way.entry = entry;
-    show(way, { page: "admissionOver" });
-    return;
-  }
   way.options.storage.setItem(ENTRY_TOKEN_KEY, entryToken);
   await follow(way, entryToken, entry, signal);
 }
@@ -276,6 +269,8 @@ export async function enter(way: Way, typed: string): Promise<void> {
     return;
   }
   show(way, { page: "entry", refusal: undefined, isEntering: true });
+  // The steps of the entry load while its code is checked.
+  void way.options.loadEntered();
   const entered = await way.options.endpoints.enter(accessCode, signal);
   await goOnWith(way, accessCode, entered, signal);
 }

@@ -10,12 +10,7 @@ import {
   itemBankStrings,
   textEditorStrings,
 } from "../../../locales/part-strings.ts";
-import {
-  part,
-  Parts,
-  reloadPage,
-  Unavailable,
-} from "../../../navigation/parts.tsx";
+import { part, Parts } from "../../../navigation/parts.tsx";
 
 const TextEditor = part(async (language) => {
   const [{ TextEditor: Loaded }] = await Promise.all([
@@ -49,9 +44,7 @@ export function InstructionsField({
         <RefusedGroup>{words.rules.instructions}</RefusedGroup>
       ) : null}
       {wasOpened ? (
-        <Parts
-          failed={<Unavailable language={language} onRetry={reloadPage} />}
-        >
+        <Parts>
           <TextEditor
             label={words.instructions}
             description={description}

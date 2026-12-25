@@ -119,7 +119,7 @@ pub(crate) async fn abandon(
     let released: Result<(), sqlx::Error> = async {
         let mut transaction = tenant_transaction(database, tenant).await?;
         for section in created {
-            calls::release(&mut transaction, &section.ending).await?;
+            section.ending.release(&mut transaction).await?;
         }
         transaction.commit().await
     }
@@ -259,7 +259,7 @@ pub(crate) async fn insert(
         .bind(section.engine_section.as_str())
         .execute(&mut **transaction)
         .await?;
-        if !calls::delete_claimed(transaction, &section.ending).await? {
+        if !section.ending.delete(transaction).await? {
             return Err(outlasted());
         }
     }
@@ -428,7 +428,9 @@ async fn extend(
     created: &mut [CreatedSection<'_>],
 ) -> Result<(), CreationProblem> {
     for section in created {
-        let held = calls::extend(database, &mut section.ending)
+        let held = section
+            .ending
+            .extend(database)
             .await
             .map_err(|error| CreationProblem::Kernel(error.into()))?;
         if !held {

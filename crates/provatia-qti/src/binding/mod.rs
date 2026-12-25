@@ -101,7 +101,7 @@ fn bare(single: &Single) -> Json {
 
 #[cfg(test)]
 mod tests {
-    use crate::{BaseType, Identifier, Pair};
+    use crate::{BaseType, Identifier, MAX_QUOTED_BYTES, Pair};
 
     use super::*;
     use crate::variable_value::File;
@@ -631,12 +631,12 @@ mod tests {
 
     #[test]
     fn a_failure_keeps_an_excerpt_of_a_large_input() {
-        let long = "A".repeat(1_000);
+        let long = "A".repeat(MAX_QUOTED_BYTES);
         let Err(BindingError::NotAnObject(found)) =
             from_json(&json!(long), Cardinality::Single, Some(BaseType::String))
         else {
             panic!("a string is not a binding object");
         };
-        assert_eq!(found, format!("\"{}…", "A".repeat(79)));
+        assert_eq!(found, format!("\"{}…", "A".repeat(MAX_QUOTED_BYTES - 1)));
     }
 }

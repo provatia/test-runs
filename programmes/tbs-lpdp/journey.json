@@ -22,7 +22,6 @@
               "quote": "Hasil dari tes contoh ini tidak dinilai dan tidak mempengaruhi hasil tes Anda yang sebenarnya."
             }
           ],
-          "demands": [],
           "note": "Tahap 1 recommended it, and Tahap 2 requires it. It is an examination of its own."
         },
         {
@@ -81,7 +80,6 @@
               "quote": "Peserta memasukkan username dan password yang telah diberikan oleh panitia seleksi LPDP"
             }
           ],
-          "demands": [],
           "note": "An access code stands for the username and the password in a simulation."
         }
       ]
@@ -172,7 +170,6 @@
               "quote": "menu Informasi Soal yang berisi penjelasan tentang soal yang ditampilkan"
             }
           ],
-          "demands": [],
           "note": "The guide does not say what it holds; a simulation puts what a candidate needs to know into the question."
         },
         {
@@ -421,8 +418,7 @@
               "at": "table of the stages of Tahap 2",
               "quote": "Pengumuman Hasil Seleksi Bakat Skolastik"
             }
-          ],
-          "demands": []
+          ]
         }
       ]
     }

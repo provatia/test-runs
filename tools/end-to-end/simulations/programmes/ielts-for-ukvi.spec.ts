@@ -14,6 +14,6 @@ test("a candidate of IELTS for UKVI in its Academic form takes Listening, Readin
     // The Reading of General Training stands between, which a candidate of
     // the Academic form does not meet.
     lastTask: 122,
-    chosen: ["reading-academic", "writing-academic"],
+    chosen: ["Reading, Academic", "Writing, Academic"],
   });
 });

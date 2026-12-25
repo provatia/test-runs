@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use provatia_qti::{BaseType, Cardinality, Identifier, VariableValue};
 
-use super::{Feedback, ItemContent, ItemInput, ItemInputError, ItemSession, ItemState, processing};
+use super::{Feedback, ItemContent, ItemInput, ItemInputError, ItemSession, ItemState};
 
 impl ItemSession {
     /// Re-evaluates the closed session against `version`, another version of
@@ -17,9 +17,11 @@ impl ItemSession {
     /// was re-evaluated before. The template defaults and context values the
     /// session was set up with that `version` declares alike, the choice
     /// orders, the recorded responses, the attempts, and `duration` carry
-    /// over, and `version`'s response processing runs on the responses. An
+    /// over, and `version`'s response processing runs on the responses, with
+    /// the `duration` and the random numbers of the last attempt. An
     /// externally scored outcome keeps the value supplied for it when
-    /// `version` declares it externally scored alike, and an outcome a CAT
+    /// `version` declares it externally scored alike, which the rules then
+    /// read as [`ItemSession::score_externally`] says, and an outcome a CAT
     /// engine set keeps its value when `version` lets an engine set it alike.
     ///
     /// # Errors
@@ -41,9 +43,7 @@ impl ItemSession {
         }
         let mut session = self.recreated(delivered, version)?;
         session.state = ItemState::Closed;
-        session.reevaluated = true;
         session.given.clone_from(&self.given);
-        session.completion_status = self.completion_status;
         session.stopped_interacting = self.stopped_interacting;
         session.validate_responses = self.validate_responses;
         session.max_attempts = self.max_attempts;
@@ -56,21 +56,15 @@ impl ItemSession {
             })
             .map(|(identifier, value)| (identifier.clone(), value.clone()))
             .collect();
-        processing::run(version, &mut session);
-        for scored in &self.externally_scored {
+        session.process_again(version);
+        let scores = self.externally_scored.iter().filter_map(|scored| {
             let declared = version
                 .outcome_declaration(scored)
                 .filter(|declaration| declaration.external_scored.is_some())
                 .map(|declaration| (declaration.cardinality, declaration.base_type));
-            if let Some((identifier, value)) = self
-                .outcomes
-                .get(scored)
-                .and_then(|value| alike(scored, value, declared))
-            {
-                session.outcomes.insert(identifier, value);
-                session.externally_scored.insert(scored.clone());
-            }
-        }
+            alike(scored, self.outcomes.get(scored)?, declared)
+        });
+        session.take_scores(version, scores);
         *self = session;
         Ok(())
     }
@@ -82,17 +76,19 @@ impl ItemSession {
     /// candidate was shown.
     ///
     /// Template processing runs from the session's seed. Where a template
-    /// variable that `version` only draws then holds another value than in
-    /// this session, as when it draws from a wider range or one value more,
-    /// it runs again with the values this session holds in the place of those
-    /// drawn, and computes the others from them. A session no attempt began
-    /// in showed nothing and holds no answer.
+    /// variable that `version` only draws then holds another value than the
+    /// candidate received, as when it draws from a wider range or one value
+    /// more, it runs again with the values received in the place of those
+    /// drawn, and computes the others from them. A version the session was
+    /// re-evaluated against before loses none of them, whatever it declares.
+    /// A session no attempt began in showed nothing and holds no answer.
     ///
     /// # Errors
     ///
     /// Rejects an adaptive version once the candidate made several attempts,
-    /// each of which it would evaluate from the outcomes of the one before,
-    /// and a version that shows the candidate other values nonetheless.
+    /// counted or not, each of which it would evaluate from the outcomes of
+    /// the one before, and a version that shows the candidate other values
+    /// nonetheless.
     pub fn check_version(
         &self,
         delivered: &ItemContent,
@@ -103,13 +99,14 @@ impl ItemSession {
 
     /// The session `version` creates for the candidate of this one, as
     /// [`ItemSession::check_version`] says, with the choice orders, the
-    /// responses, the attempts, and the duration of this one.
+    /// responses, and the attempts of this one, before the response
+    /// processing of the last.
     fn recreated(
         &self,
         delivered: &ItemContent,
         version: &ItemContent,
     ) -> Result<Self, ItemInputError> {
-        if version.item().is_adaptive() && self.num_attempts > 1 {
+        if version.item().is_adaptive() && self.further_attempts > 0 {
             return Err(ItemInputError::EarlierAttempts);
         }
         let template_defaults: BTreeMap<_, _> = self
@@ -123,42 +120,40 @@ impl ItemSession {
                 alike(identifier, value, declared)
             })
             .collect();
-        let contexts: BTreeMap<_, _> = version
-            .context_identifiers()
-            .map(|identifier| {
-                let declared = version
-                    .context_declaration(identifier)
-                    .map(|declaration| (declaration.cardinality, declaration.base_type));
-                self.contexts
-                    .get(identifier)
-                    .and_then(|value| alike(identifier, value, declared))
-                    .unwrap_or_else(|| (identifier.clone(), version.declared_default(identifier)))
-            })
-            .collect();
-        let created = |received: &BTreeMap<Identifier, VariableValue>| {
+        // The value first received of a variable holds, whatever a version
+        // since has made of it.
+        let mut received = self.templates.clone();
+        received.extend(self.contexts.clone());
+        received.extend(self.received.clone().unwrap_or_default());
+        let created = |drawn: &BTreeMap<Identifier, VariableValue>| {
             let mut session = Self::created(
                 version,
                 self.seed,
-                received,
+                drawn,
                 template_defaults.clone(),
                 self.qti_context.clone(),
-                contexts.clone(),
+                version.context_values(&received),
             );
             session.choice_orders.clone_from(&self.choice_orders);
             session.responses.clone_from(&self.responses);
             session.num_attempts = self.num_attempts;
+            session.completion_status = session.starting_status();
+            session.further_attempts = self.further_attempts;
+            session.random = self.random;
             session.duration = self.duration;
+            session.since_attempt = self.since_attempt;
             session
         };
         let mut session = created(&BTreeMap::new());
         let is_moved = version.drawn().iter().any(|variable| {
-            self.templates
+            received
                 .get(variable)
-                .is_some_and(|received| session.templates.get(variable) != Some(received))
+                .is_some_and(|value| session.templates.get(variable) != Some(value))
         });
         if is_moved {
-            session = created(&self.templates);
+            session = created(&received);
         }
+        session.received = Some(received);
         if self.num_attempts == 0 || self.shows_alike(&session, delivered) {
             Ok(session)
         } else {
@@ -167,29 +162,24 @@ impl ItemSession {
     }
 
     /// Whether `other` shows a candidate `delivered` as this session does
-    /// before any feedback: the item presented, the template variables its
-    /// portable custom interactions are given, and the default responses
-    /// that template processing set. Feedback is left out, since it answers
-    /// what the candidate gave, so that what it prints, such as the right
-    /// answer, is what a new version may correct.
+    /// before any feedback: the item presented, the template and context
+    /// variables its portable custom interactions are given, and the default
+    /// responses, those declared where template processing set none. Feedback
+    /// is left out, since it answers what the candidate gave, so that what it
+    /// prints, such as the right answer, is what a new version may correct.
     fn shows_alike(&self, other: &Self, delivered: &ItemContent) -> bool {
-        let item = delivered.item();
-        if item.template_declarations.is_empty() && delivered.template_rules().is_empty() {
-            return true;
-        }
-        delivered
-            .response_identifiers()
-            .all(|response| self.defaults.get(response) == other.defaults.get(response))
-            && item
-                .portable_custom_interactions()
-                .into_iter()
-                .flat_map(|interaction| &interaction.template_variables)
-                .all(|variable| {
-                    self.value_of(&variable.template_identifier)
-                        == other.value_of(&variable.template_identifier)
-                })
-            && self.presented(delivered, Feedback::Withheld)
-                == other.presented(delivered, Feedback::Withheld)
+        let interactions = delivered.item().portable_custom_interactions();
+        delivered.response_identifiers().all(|response| {
+            self.default_value(delivered, response) == other.default_value(delivered, response)
+        }) && interactions.into_iter().all(|interaction| {
+            let templates = interaction.template_variables.iter();
+            let contexts = interaction.context_variables.iter();
+            templates
+                .map(|variable| &variable.template_identifier)
+                .chain(contexts.map(|variable| &variable.identifier))
+                .all(|variable| self.value_of(variable) == other.value_of(variable))
+        }) && self.presented(delivered, Feedback::Withheld)
+            == other.presented(delivered, Feedback::Withheld)
     }
 }
 
@@ -203,4 +193,84 @@ fn alike(
     declared
         .is_some_and(|(cardinality, base_type)| value.fits(cardinality, base_type))
         .then(|| (identifier.clone(), value.clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use provatia_qti::{AssessmentItem, Single};
+
+    use super::*;
+    use crate::time::Timestamp;
+
+    /// The rules read what goes on once they have run: `completionStatus`,
+    /// which they set themselves, the time counted until the session closes,
+    /// the random numbers, and the score a person gives, which those of an
+    /// adaptive item read as it was.
+    ///
+    /// qti/item-processing#Version that scored the session
+    ///
+    /// The test of interpretation INT-044 of the conformance suite.
+    #[test]
+    fn re_evaluation_against_the_version_that_scored_a_session_keeps_its_variables() {
+        for (adaptive, attempts) in [("false", 2), ("true", 1)] {
+            let item = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="moons" title="Moons" adaptive="ADAPTIVE" time-dependent="true">
+                 <qti-outcome-declaration identifier="STATUS" cardinality="single" base-type="identifier"/>
+                 <qti-outcome-declaration identifier="SPENT" cardinality="single" base-type="duration"/>
+                 <qti-outcome-declaration identifier="DRAWN" cardinality="single" base-type="integer"/>
+                 <qti-outcome-declaration identifier="ESSAY" cardinality="single" base-type="integer" external-scored="human"/>
+                 <qti-outcome-declaration identifier="SUM" cardinality="single" base-type="integer"/>
+                 <qti-response-processing>
+                   <qti-set-outcome-value identifier="SUM"><qti-sum><qti-variable identifier="ESSAY"/><qti-base-value base-type="integer">1</qti-base-value></qti-sum></qti-set-outcome-value>
+                   <qti-set-outcome-value identifier="STATUS"><qti-variable identifier="completionStatus"/></qti-set-outcome-value>
+                   <qti-set-outcome-value identifier="SPENT"><qti-variable identifier="duration"/></qti-set-outcome-value>
+                   <qti-set-outcome-value identifier="DRAWN"><qti-random-integer min="1" max="1000000"/></qti-set-outcome-value>
+                   <qti-set-outcome-value identifier="completionStatus"><qti-base-value base-type="identifier">completed</qti-base-value></qti-set-outcome-value>
+                 </qti-response-processing>
+               </qti-assessment-item>"#
+                .replace("ADAPTIVE", adaptive);
+            let content = ItemContent::new(AssessmentItem::read(&item).expect("the item reads"))
+                .expect("the runtime runs the item");
+            let at = Timestamp::from_unix_milliseconds;
+            let mut session = ItemSession::new(&content, 1);
+            session.max_attempts = 3;
+            session.begin(&content, at(0)).expect("an attempt begins");
+            for attempt in 1..=attempts {
+                session
+                    .submit(&content, at(attempt * 1_000))
+                    .expect("the attempt ends");
+            }
+            session.close(&content, at(9_000));
+            assert_eq!(
+                session.variable(&Identifier::from_static("STATUS")),
+                Some(VariableValue::Single(Single::Identifier(
+                    Identifier::from_static("unknown")
+                ))),
+                "the last attempt starts anew"
+            );
+            let essay = Identifier::from_static("ESSAY");
+            let integer = |value| VariableValue::Single(Single::Integer(value));
+            let mut scored = session.clone();
+            let sum = if adaptive == "true" { 1 } else { 5 };
+            scored.outcomes.extend([
+                (essay.clone(), integer(4)),
+                (Identifier::from_static("SUM"), integer(sum)),
+            ]);
+            scored.externally_scored.insert(essay.clone());
+            session
+                .score_externally(&content, &essay, integer(4))
+                .expect("a person scores the essay");
+            assert_eq!(session, scored, "adaptive: {adaptive}");
+            scored.received = Some(BTreeMap::new());
+            for _ in 0..2 {
+                session
+                    .reevaluate(&content, &content, &content)
+                    .expect("the version scored the session");
+                assert_eq!(session, scored, "adaptive: {adaptive}");
+            }
+            assert_eq!(
+                ItemSession::restore(&content, &session.save()).expect("the session restores"),
+                scored
+            );
+        }
+    }
 }

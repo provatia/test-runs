@@ -11,7 +11,7 @@ import { Link } from "../../../navigation/routing.tsx";
 import type { Offered } from "../offered.ts";
 import { AdmissionField, SafeExamBrowserField } from "./admission.tsx";
 import { type FieldsProps, SettingsGroup } from "./group.tsx";
-import { FormsFields, MarkingFields, SettingsContext } from "./offer.tsx";
+import { MarkingFields } from "./offer.tsx";
 import { QuestionScreenFields } from "./question-screen.tsx";
 import { RankField } from "./rank.tsx";
 import {
@@ -153,17 +153,6 @@ export function SettingsFields(props: SettingsFieldsProps): ReactNode {
         offered={examination?.offered_needs ?? []}
         {...(state === "closed" ? {} : { parts: offered.test?.parts ?? [] })}
       />
-      <FormsFields {...fields} isFixed={isFixed} listsLinking={readsContent} />
-      {state === "closed" ? null : (
-        <SettingsContext
-          {...fields}
-          isDeclared={
-            // Of a test that cannot be read, any may be needed.
-            offered.test?.declares_context_variables ??
-            fields.settings.test !== ""
-          }
-        />
-      )}
       {isFixed ? null : <MarkingFields {...fields} />}
       <ResultsFields {...props} />
       {examination !== undefined && readsContent ? (

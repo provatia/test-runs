@@ -40,6 +40,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   get_content: "/item-bank/:content",
   update_content: "/item-bank/:content",
   list_content_references: "/item-bank/:content",
+  list_content_examinations: "/item-bank/:content",
   describe_content_version: "/item-bank/:content",
   get_content_version: "/item-bank/:content",
   delete_content: "/item-bank/:content",
@@ -61,6 +62,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   import_candidate_records: "/candidates/import",
   get_candidate_record: "/candidates/:record",
   update_candidate_record: "/candidates/:record",
+  export_candidate_record: "/candidates/:record",
   erase_candidate_record: "/candidates/:record",
   list_candidate_record_results: "/candidates/:record",
   store_photo: "/candidates/:record",
@@ -77,6 +79,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   list_examinations: "/examinations",
   list_tests: "/examinations/new",
   create_examination: "/examinations/new",
+  get_test: "/examinations/new",
   get_examination: "/examinations/:examination",
   publish_examination: "/examinations/:examination",
   close_examination: "/examinations/:examination",
@@ -85,10 +88,13 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   get_safe_exam_browser_configuration: "/examinations/:examination/settings",
   list_entries: "/examinations/:examination/candidates",
   add_entries: "/examinations/:examination/candidates",
-  delete_entry: "/examinations/:examination/candidates",
-  withdraw_entry: "/examinations/:examination/candidates",
-  update_entry: "/examinations/:examination/candidates",
-  reinstate_entry: "/examinations/:examination/candidates",
+  import_entries: "/examinations/:examination/candidates",
+  update_entry: "/examinations/:examination/candidates/:entry",
+  give_entry_outcome: "/examinations/:examination/candidates/:entry",
+  delete_entry: "/examinations/:examination/candidates/:entry",
+  withdraw_entry: "/examinations/:examination/candidates/:entry",
+  reinstate_entry: "/examinations/:examination/candidates/:entry",
+  change_room: "/examinations/:examination/rooms/:room",
   disclose_access_codes: "/examinations/:examination/access-codes",
   replace_access_code: "/examinations/:examination/access-codes",
 
@@ -140,6 +146,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   give_result_outcome: "/examinations/:examination/results/:attempt",
   list_marks: "/examinations/:examination/results/:attempt/:scored",
   correct_score: "/examinations/:examination/results/:attempt/:scored",
+  list_corrected_content: "/examinations/:examination/results/rescoring",
   rescore_examination: "/examinations/:examination/results/rescoring",
   compute_cohort_scores: "/examinations/:examination/cohort-scores",
 
@@ -170,8 +177,6 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
 export const WITHOUT_A_SCREEN: Readonly<Record<string, string>> = {
   get_result_document:
     "Another program takes the document of a result as it is released; a staff member downloads those of an examination together.",
-  get_test:
-    "A screen finds a test in the list of tests, which shows each as this operation reads one, and an author revises it through its assembly.",
   list_events:
     "Another program reads the event log, to follow what happens; a staff member reads the audit trail and the record of an entry.",
 };

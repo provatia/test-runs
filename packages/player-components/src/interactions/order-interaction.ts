@@ -1,11 +1,10 @@
 import { ICON } from "@provatia/tokens/parts/icon";
-import type { QtiValue } from "@provatia/kernel-client";
-import { BUTTON } from "@provatia/tokens/parts/button";
-import { css, html, nothing, type PropertyValues } from "lit";
+import { css, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 
 import { copyAria, copySupportAttributes } from "../content/html-subset.js";
+import { responseOf, valuesOf } from "../content/response-values.js";
 import { applyChoicesContainerWidth } from "../content/shared-css.js";
 import { DRAG_STYLES } from "./drag-styles.js";
 import { type DragPoint, followDrag, startsDrag } from "./dragging.js";
@@ -16,7 +15,6 @@ import {
 } from "./interaction-element.js";
 import { LABEL_STYLES } from "./label-styles.js";
 import { slottedContent } from "./slotted.js";
-import { responseOf, valuesOf } from "../content/response-values.js";
 
 /** The lists of the order interaction: the candidate's order and the rest. */
 type List = "answer" | "choices";
@@ -52,7 +50,6 @@ interface DropPlace {
 class ProvatiaOrderInteraction extends InteractionElement {
   static override styles = [
     INTERACTION_STYLES,
-    BUTTON,
     LABEL_STYLES,
     ICON,
     DRAG_STYLES,
@@ -140,9 +137,6 @@ class ProvatiaOrderInteraction extends InteractionElement {
       .handle {
         inline-size: var(--provatia-semantic-size-target);
       }
-      .grip {
-        fill: var(--provatia-semantic-color-text-muted);
-      }
       /* The buttons go below a content that has too little room beside them. */
       .content {
         flex: 1 1 calc(var(--provatia-semantic-size-column) / 4);
@@ -161,64 +155,51 @@ class ProvatiaOrderInteraction extends InteractionElement {
   #choices: readonly string[] = [];
   /** The place of each choice in the order of presentation, by identifier. */
   #places: ReadonlyMap<string, number> = new Map();
-  /** The candidate's order, as the component shows it. */
-  #order: readonly string[] = [];
-  /** The response the component reported last, which it shows. */
-  #reported: QtiValue | undefined;
   /** The choice being dragged, if any. */
   #dragged: string | undefined;
   /** Where the dragged choice would be dropped, if anywhere. */
   #target: DropPlace | undefined;
 
+  protected override renderContent(): void {
+    const choices = [...this.interaction.children].filter(
+      (child) => child.localName === "qti-simple-choice",
+    );
+    this.#choices = choices.map(
+      (choice) => choice.getAttribute("identifier") ?? "",
+    );
+    this.#places = new Map(
+      this.#choices.map((identifier, place) => [identifier, place]),
+    );
+    this.replaceChildren(
+      ...this.promptContent(),
+      ...choices.map((choice, index) => {
+        const content = slottedContent(
+          "span",
+          `choice-${String(index)}`,
+          this.context.renderChildren(choice),
+          choice,
+        );
+        // A row of the order holds no one control that shows the choice,
+        // so its content carries the role and ARIA attributes, and then
+        // the speech it suppresses, which hides it from a screen reader.
+        copyAria(choice, content);
+        copySupportAttributes(choice, content);
+        return content;
+      }),
+    );
+  }
+
   /**
-   * Renders the prompt and the content of the choices as children of the
-   * component, which its slots show, and shows the order the response
-   * the item renderer gives holds, unless the candidate's moves gave it.
+   * The candidate's order: the choices of the response, and after them, where
+   * every choice is ordered, the others as they are presented.
    */
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      const choices = [...this.interaction.children].filter(
-        (child) => child.localName === "qti-simple-choice",
-      );
-      this.#choices = choices.map(
-        (choice) => choice.getAttribute("identifier") ?? "",
-      );
-      this.#places = new Map(
-        this.#choices.map((identifier, place) => [identifier, place]),
-      );
-      this.replaceChildren(
-        ...this.promptContent(),
-        ...choices.map((choice, index) => {
-          const content = slottedContent(
-            "span",
-            `choice-${String(index)}`,
-            this.context.renderChildren(choice),
-            choice,
-          );
-          // A row of the order holds no one control that shows the choice,
-          // so its content carries the role and ARIA attributes, and then
-          // the speech it suppresses, which hides it from a screen reader.
-          copyAria(choice, content);
-          copySupportAttributes(choice, content);
-          return content;
-        }),
-      );
-    }
-    if (
-      changed.has("interaction") ||
-      (changed.has("response") && this.response !== this.#reported)
-    ) {
-      const recorded = valuesOf(this.response, "identifier")
-        .map(String)
-        .filter((identifier) => this.#places.has(identifier));
-      const ordered = new Set(recorded);
-      this.#order = this.#isSubset
-        ? recorded
-        : [
-            ...recorded,
-            ...this.#choices.filter((choice) => !ordered.has(choice)),
-          ];
-    }
+  get #order(): readonly string[] {
+    const recorded = valuesOf(this.response, "identifier")
+      .map(String)
+      .filter((identifier) => this.#places.has(identifier));
+    return this.#isSubset
+      ? recorded
+      : [...new Set([...recorded, ...this.#choices])];
   }
 
   /** Whether the candidate orders a subset of the choices. */
@@ -232,12 +213,9 @@ class ProvatiaOrderInteraction extends InteractionElement {
     return most > 0 && this.#order.length >= most;
   }
 
-  /** Records `order` as the candidate's and reports it. */
+  /** Gives `order` as the candidate's. */
   #arrange(order: readonly string[]): void {
-    this.#order = order;
-    const response = responseOf(order, "identifier", "ordered");
-    this.#reported = response;
-    this.respond(response);
+    this.respond(responseOf(order, "identifier", "ordered"));
   }
 
   /**
@@ -349,12 +327,10 @@ class ProvatiaOrderInteraction extends InteractionElement {
       this.#target !== undefined &&
       this.#target.list === list &&
       (this.#target.index === index || this.#target.index === index + 1);
-    // An unavailable control refuses its activation, as `refused` tells.
     const button = (
       move: "up" | "down" | "add" | "remove",
       action: () => void,
       isUnavailable: boolean,
-      refused: () => void = () => undefined,
     ) =>
       html`<button
         class="provatia-button"
@@ -367,10 +343,10 @@ class ProvatiaOrderInteraction extends InteractionElement {
           if (this.readOnly) {
             return;
           }
-          if (isUnavailable) {
-            refused();
-          } else {
+          if (!isUnavailable) {
             action();
+          } else if (move === "add") {
+            this.refuse("max_choices");
           }
         }}
       >
@@ -406,14 +382,12 @@ class ProvatiaOrderInteraction extends InteractionElement {
                 "up",
                 () => {
                   this.#move(identifier, { list, index: index - 1 });
-                  this.keepFocusAfterUpdate(`#up-${String(choice)}`);
                 },
                 index === 0,
               )}${button(
                 "down",
                 () => {
                   this.#move(identifier, { list, index: index + 2 });
-                  this.keepFocusAfterUpdate(`#down-${String(choice)}`);
                 },
                 index === count - 1,
               )}${
@@ -438,7 +412,6 @@ class ProvatiaOrderInteraction extends InteractionElement {
                   this.focusAfterUpdate(`#remove-${String(choice)}`);
                 },
                 this.#isFull,
-                () => this.refuse("max_choices"),
               )
         }
       </span>
@@ -514,6 +487,7 @@ class ProvatiaOrderInteraction extends InteractionElement {
             : nothing
         }
       </div>
+      ${this.#isSubset ? nothing : this.clearTemplate(() => this.response)}
       ${this.messagesTemplate()}`;
   }
 }

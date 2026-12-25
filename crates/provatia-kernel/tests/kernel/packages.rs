@@ -1,23 +1,26 @@
 //! Importing a content package.
 
 use std::fmt::Write;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use axum::Router;
 use provatia_qti::{AssessmentItem, AssessmentTest};
 use provatia_qti_package::resolve_href;
-use provatia_service_testing::wait_for_locks;
+use provatia_service_testing::{LocalServer, wait_for_locks};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use tokio::io::AsyncReadExt;
-use tokio::net::TcpListener;
+use tokio::sync::Notify;
 
 use crate::support::adaptive::{adaptive_package, adaptive_section};
 use crate::support::documents::{
-    IMAGE, ITEM_TYPE, MOONS, STIMULUS_TYPE, TEST_TYPE, half_credit, item, item_ref, moons, package,
-    package_with_parts, processed_item_package, section, section_ref, stimulus, test,
+    IMAGE, ITEM_TYPE, MOONS, STIMULUS_TYPE, TEST_TYPE, half_credit, item, item_ref, keyed_item,
+    moons, package, package_with_parts, processed_item_package, section, section_ref, stimulus,
+    test,
 };
 use crate::support::{
     BACKENDS, Backend, CandidateAttempt, Checked, Installation, Tenant, TenantClient, lock_table,
+    poll,
 };
 
 /// The text of the planets package's file at `path`.
@@ -636,6 +639,67 @@ async fn a_repeated_import_lists_the_versions_it_stored() {
     assert_eq!(repeated.json(), first);
 }
 
+/// kernel/content-repository#Import repeated after the question was mended
+/// kernel/content-repository#Item mended by a second version
+#[tokio::test]
+async fn an_import_and_a_read_say_what_will_not_work_in_the_version_they_return() {
+    let tenant = content_tenant().await;
+    let client = &tenant.client;
+    let calculator = "<qti-calculator><qti-calculator-type>basic</qti-calculator-type><qti-description>A calculator</qti-description></qti-calculator>";
+    let globe = "<qti-physical-material>A globe of Mars</qti-physical-material>";
+    let materials = format!("{calculator}{calculator}{globe}");
+    let files = package(&[(
+        ITEM_TYPE,
+        "items/phobos.xml".to_owned(),
+        keyed_item("phobos", "C", &materials),
+    )]);
+    let archive = provatia_service_testing::content::archive(&files);
+    let import = || {
+        let request = client
+            .request(Method::POST, "/v1/packages")
+            .header("content-type", "application/zip")
+            .header("idempotency-key", "import-phobos")
+            .body(archive.clone());
+        client.send(request)
+    };
+    let first = import().await;
+    assert_eq!(first.status, StatusCode::CREATED, "{}", first.text());
+    let first = first.json();
+    let imported = &first["items"][0];
+    let kinds = json!(["calculator", "physical_material"]);
+    assert_eq!(
+        (&imported["key_fault"], &imported["companion_materials"]),
+        (&json!("scores_nobody"), &kinds)
+    );
+    let text = |member: &str| imported[member].as_str().expect("a text").to_owned();
+    let (id, root) = (text("id"), text("root"));
+    let mended = client
+        .create_version(
+            &id,
+            &root,
+            "items/phobos.xml",
+            &keyed_item("phobos", "B", ""),
+            None,
+        )
+        .await;
+    assert_eq!(mended.status, StatusCode::CREATED, "{}", mended.text());
+
+    assert_eq!(import().await.json(), first);
+    let now = client.get(&format!("/v1/content/{id}")).await.json();
+    assert_eq!(
+        (now.get("key_fault"), &now["companion_materials"]),
+        (None, &json!([]))
+    );
+    let before = client
+        .get(&format!("/v1/content/{id}?version=1"))
+        .await
+        .json();
+    assert_eq!(
+        (&before["key_fault"], &before["companion_materials"]),
+        (&json!("scores_nobody"), &kinds)
+    );
+}
+
 /// An import refused because its idempotency key came with another package
 /// stores none of its package's objects.
 #[tokio::test]
@@ -670,41 +734,36 @@ async fn an_import_refused_for_its_reused_idempotency_key_stores_no_object() {
     assert_eq!(tenant.stored_objects().await, stored, "no asset is stored");
 }
 
-/// The object store receives what the first import stores and never answers.
+/// The object store answers the instance as it starts, and never what the
+/// first import stores.
+///
 /// kernel/content-repository#Turn that does not come
 #[tokio::test]
 async fn an_import_that_waits_ten_seconds_for_its_turn_is_refused_until_later() {
-    let store = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("a local port is free");
-    let endpoint = format!("http://{}", store.local_addr().expect("it has an address"));
+    let storing = Arc::new(Notify::new());
+    let received = Arc::clone(&storing);
+    let store = LocalServer::start(async {
+        Router::new().fallback(|method: Method| async move {
+            if method == Method::PUT {
+                received.notify_one();
+                std::future::pending::<()>().await;
+            }
+            "<ListBucketResult/>"
+        })
+    })
+    .await;
     let installation = Installation::on_backend(Backend::S3).await;
     let server = installation
-        .serve_with(&[("PROVATIA_S3_ENDPOINT", &endpoint)])
+        .serve_with(&[("PROVATIA_S3_ENDPOINT", store.url().as_str())])
         .await;
     let credential = installation.credential(&["content:read", "content:write"]);
     let client = &TenantClient::new(server.url(), credential).await;
     let files = provatia_service_testing::content::files();
-    let mut connections = Vec::new();
-    let storing = async {
-        loop {
-            let (mut connection, _) = store.accept().await.expect("the kernel connects");
-            let mut method = [0; 4];
-            connection
-                .read_exact(&mut method)
-                .await
-                .expect("the kernel sends a request");
-            connections.push(connection);
-            if &method == b"PUT " {
-                return;
-            }
-        }
-    };
     let first = client.import(&files);
     tokio::pin!(first);
     tokio::select! {
         _ = &mut first => panic!("the object store has not answered"),
-        () = storing => {}
+        () = storing.notified() => {}
     }
     let root = client.create_root().await;
     let pluto = item("pluto", "Pluto", None);
@@ -737,7 +796,7 @@ async fn an_import_that_waits_ten_seconds_for_its_turn_is_refused_until_later() 
 /// kernel/content-repository#Client that leaves
 #[tokio::test]
 async fn an_import_and_a_document_are_stored_though_their_clients_leave() {
-    let tenant = Tenant::new(&["content:read", "content:write", "events:read"]).await;
+    let tenant = content_tenant().await;
     let (client, database) = (&tenant.client, tenant.database());
     let root = &client.create_root().await;
     let import = || {
@@ -758,17 +817,16 @@ async fn an_import_and_a_document_are_stored_though_their_clients_leave() {
         () = wait_for_locks(&database, 2) => {}
     }
     held.commit().await.expect("the lock is given up");
-    let versioned = client
-        .events("content.versioned", |events| events.len() >= 5)
-        .await;
+    let stored = poll(
+        async || client.content().await,
+        |content| content["data"].as_array().map(Vec::len) == Some(5),
+    )
+    .await;
     let (imported, created) = tokio::join!(import(), create());
     for repeated in [&imported, &created] {
         assert_eq!(repeated.status, StatusCode::CREATED, "{}", repeated.text());
     }
-    let stored = client
-        .events("content.versioned", |events| events.len() >= 5)
-        .await;
-    assert_eq!(stored, versioned, "the repeats store nothing");
+    assert_eq!(client.content().await, stored, "the repeats store nothing");
 }
 
 /// kernel/content-repository#Package with a template and a fragment

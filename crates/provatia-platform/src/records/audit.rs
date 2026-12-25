@@ -140,7 +140,7 @@ pub(crate) async fn list(
             from: checked.from,
             to: checked.to,
         },
-        page,
+        Some(page),
     )
     .await?;
     transaction.commit().await?;

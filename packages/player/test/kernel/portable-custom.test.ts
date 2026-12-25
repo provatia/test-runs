@@ -11,6 +11,7 @@ import {
 import type { ItemKey, ItemView, SaveId } from "@provatia/kernel-client";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { jsonResponse } from "@provatia/kernel-testing/responses";
 import {
   MOONS,
   PORTABLE,
@@ -30,6 +31,9 @@ import "../../src/index.ts";
 import type { ProvatiaPlayer } from "../../src/index.ts";
 import {
   candidateClient,
+  chooseDisplay,
+  interceptRequests,
+  isForItem,
   openPlayer,
   placePlayer,
   recordRequests,
@@ -105,6 +109,27 @@ test("the response an interaction reports reaches the kernel", async () => {
   await recorded(candidateSessionToken, { base: { string: "Phobos" } });
 });
 
+/** player/portable-custom-interactions#Default left as it is */
+test("the state an interaction starts in reaches the kernel without the default of its response, which the candidate has not given", async () => {
+  let held: ItemView | undefined;
+  interceptRequests(isForItem, async (send) => {
+    held = (await (await send()).json()) as ItemView;
+    return jsonResponse({
+      ...held,
+      responses: { RESPONSE: { base: { string: "Phobos" } } },
+    });
+  });
+  const { candidateSessionToken } = await startAttemptOf(PORTABLE);
+  placePlayer(candidateSessionToken);
+  await expect
+    .poll(async () => {
+      await currentItem(candidateSessionToken);
+      return held?.portable_custom_interactions[0]?.state;
+    })
+    .toBeDefined();
+  expect(JSON.stringify(held?.responses)).not.toContain("Phobos");
+});
+
 /** player/portable-custom-interactions#Support turned on */
 test("turning on magnification, which the PNP document offers, tells the interaction the supports now active", async () => {
   const player = await openPlayer(PORTABLE, {
@@ -117,7 +142,7 @@ test("turning on magnification, which the PNP document offers, tells the interac
   // constructed.
   await player.shadowRoot?.querySelector("provatia-item")?.updateComplete;
   const count = await reportCount();
-  await userEvent.click(await whenShown(player, '[part="toggle"]'));
+  await chooseDisplay(player, "200%");
   const reports = await reportsUntil(count, "setRenderingProperties");
   expect(reports.at(-1)).toEqual({
     method: "setRenderingProperties",

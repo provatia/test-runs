@@ -1,6 +1,6 @@
 {
   "title": "A text entry and an extended text interaction bound to integer responses read the number typed in the base each declares",
-  "features": ["Q-5", "Q-20"],
+  "features": ["I-17", "Q-5", "Q-20"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

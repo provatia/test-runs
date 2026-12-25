@@ -18,7 +18,7 @@ import {
 
 import { listenTo } from "../window-events.ts";
 
-/** The event a refusal for an ended staff session dispatches on the window. */
+/** The event dispatched on the window as the staff session has ended. */
 const SESSION_ENDED = "provatia-staff-session-ended";
 
 /**
@@ -73,15 +73,31 @@ async function fetchAgain(path: string, init: RequestInit): Promise<Response> {
   }
 }
 
+/** The staff member whose screens the page shows. */
+let shownTo: string | undefined;
+
 /**
- * `options` of a request by `method`: a read may be sent again, and any other
- * is sent once, since what it changes may have changed.
+ * Has every request name the staff member `id`, whose screens the page shows
+ * from now on. The assessment platform then refuses what was pressed there
+ * once somebody else has signed in in another tab.
  */
-function repeatable(
-  method: string,
-  options: RequestOptions | undefined,
-): RequestOptions | undefined {
-  return method === "GET" ? { ...options, fetch: fetchAgain } : options;
+export function sendFor(id: string): void {
+  shownTo = id;
+}
+
+/**
+ * `options` of a request by `method`, with whose screen it comes from. A read
+ * may be sent again, and any other is sent once, since what it changes may
+ * have changed.
+ */
+function ofScreen(method: string, options?: RequestOptions): RequestOptions {
+  return {
+    ...options,
+    ...(method === "GET" ? { fetch: fetchAgain } : {}),
+    ...(shownTo === undefined
+      ? {}
+      : { headers: { "provatia-staff-member": shownTo } }),
+  };
 }
 
 /** Whether `answer` is a refusal with the code `code`. */
@@ -97,11 +113,42 @@ export function isUnconfirmed(answer: Answer<unknown>): boolean {
   return isRefusedAs(answer, "confirmation_required");
 }
 
-/** The answer to what `ask` sends, again where the first says why. */
+/** Tells the interface that the staff session has ended. */
+export function endSession(): void {
+  window.dispatchEvent(new Event(SESSION_ENDED));
+}
+
+/** Calls `listener` when the staff session has ended; returns its removal. */
+export function onSessionEnded(listener: () => void): () => void {
+  return listenTo([SESSION_ENDED], listener);
+}
+
+/**
+ * Whether `path` leads where the screen that wrote it meant. A link can hold
+ * anything in the place of an identifier: with `../users/me` the browser would
+ * resolve the path to another, and `?` or `#` would cut off what follows. What
+ * a screen writes into a query is encoded, so that neither these nor a slash
+ * stand there. A `?` in the last segment cannot be told from the screen's own,
+ * and leads to nothing but what stands before it.
+ */
+function isAsWritten(path: string): boolean {
+  return (
+    /^[^?#]*(\?[^?#/]*)?$/.test(path) &&
+    new URL(path, window.location.href).pathname === path.split("?")[0]
+  );
+}
+
+/**
+ * The answer to what `ask` sends to `path`, again where the first says why.
+ */
 async function answered<Value>(
+  path: string,
   ask: () => Promise<Answer<Value>>,
   act?: string,
 ): Promise<Answer<Value>> {
+  if (!isAsWritten(path)) {
+    return { ok: false, status: 404, problem: undefined };
+  }
   let answer = await ask();
   if (
     isRefusedAs(answer, "unauthenticated") &&
@@ -122,14 +169,9 @@ async function answered<Value>(
     }
   }
   if (isRefusedAs(answer, "unauthenticated")) {
-    window.dispatchEvent(new Event(SESSION_ENDED));
+    endSession();
   }
   return answer;
-}
-
-/** Calls `listener` when the staff session has ended; returns its removal. */
-export function onSessionEnded(listener: () => void): () => void {
-  return listenTo([SESSION_ENDED], listener);
 }
 
 /** Has `ask` ask the staff member who they are; returns its removal. */
@@ -150,8 +192,8 @@ export async function request<Value>(
   options?: Parameters<typeof send>[2],
   act?: string,
 ): Promise<Answer<Value>> {
-  const sent = repeatable(method, options);
-  return answered(() => send<Value>(method, path, sent), act);
+  const sent = ofScreen(method, options);
+  return answered(path, () => send<Value>(method, path, sent), act);
 }
 
 /**
@@ -164,54 +206,6 @@ export async function requestFile(
   options?: Parameters<typeof sendForFile>[2],
   act?: string,
 ): Promise<Answer<Blob>> {
-  const sent = repeatable(method, options);
-  return answered(() => sendForFile(method, path, sent), act);
-}
-
-/** A page of a list of the API. */
-export interface Page<Value> {
-  readonly data: readonly Value[];
-  readonly next_cursor?: string;
-}
-
-/** `path` with the query parameter `name` set to `value`. */
-export function withParameter(
-  path: string,
-  name: string,
-  value: string,
-): string {
-  return `${path}${path.includes("?") ? "&" : "?"}${name}=${encodeURIComponent(value)}`;
-}
-
-/**
- * Reads every entry of the list `path`, a page after another, each once its
- * cursor is known. `onPage` is given the entries read so far. Answers with
- * them, or with the refusal of a page.
- */
-export async function readEvery<Value>(
-  path: string,
-  {
-    signal,
-    onPage,
-  }: {
-    readonly signal?: AbortSignal;
-    readonly onPage?: (entries: readonly Value[]) => void;
-  } = {},
-): Promise<Answer<readonly Value[]>> {
-  const entries: Value[] = [];
-  let cursor: string | undefined;
-  do {
-    const answer = await request<Page<Value>>(
-      "GET",
-      cursor === undefined ? path : withParameter(path, "cursor", cursor),
-      signal === undefined ? {} : { signal },
-    );
-    if (!answer.ok) {
-      return answer;
-    }
-    entries.push(...answer.value.data);
-    cursor = answer.value.next_cursor;
-    onPage?.([...entries]);
-  } while (cursor !== undefined);
-  return { ok: true, value: entries };
+  const sent = ofScreen(method, options);
+  return answered(path, () => sendForFile(method, path, sent), act);
 }

@@ -17,7 +17,7 @@ use provatia_qti::{AssessmentSection, AssessmentTest, Identifier, SectionMember,
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::decimals::of_hundredths;
-use crate::examinations::held;
+use crate::examinations::{held, needs};
 use crate::id::OrganizationId;
 use crate::state::ApiState;
 
@@ -278,9 +278,10 @@ pub(crate) async fn check(
 
 /// The fault of each test outcome the test `described` declares `human` or
 /// `externalMachine` that none of `scores` targets, since nothing else would
-/// score it, named at `/cohort_scores`. An outcome `externalMachine` of a
-/// test with an adaptive section is no fault, since the section's CAT engine
-/// can set it: which outcomes it sets, no content names.
+/// score it, named at `/cohort_scores`. A score that comes from elsewhere is
+/// no fault, since staff give it, nor is an outcome `externalMachine` of a
+/// test with an adaptive section, since the section's CAT engine can set it:
+/// which outcomes it sets, no content names.
 pub(crate) fn untargeted(
     described: &ContentDescription,
     scores: &[CohortScore],
@@ -290,7 +291,9 @@ pub(crate) fn untargeted(
         .outcomes
         .iter()
         .filter(|outcome| match outcome.external_scored {
-            Some(ExternalScored::ExternalMachine) => !adaptive,
+            Some(ExternalScored::ExternalMachine) => {
+                !adaptive && !needs::is_needed(described, outcome, scores)
+            }
             Some(_) => true,
             None => false,
         })

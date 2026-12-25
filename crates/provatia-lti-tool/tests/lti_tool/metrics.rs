@@ -1,8 +1,6 @@
 //! The metrics and traces the tool's executable exports to a stand-in
 //! collector.
 
-use std::time::Duration;
-
 use opentelemetry_proto::tonic::common::v1::KeyValue;
 use opentelemetry_proto::tonic::common::v1::any_value::Value as Attribute;
 use opentelemetry_proto::tonic::metrics::v1::metric::Data;
@@ -12,7 +10,7 @@ use provatia_service_testing::{StandIn, metric_data};
 use provatia_test_learning_platform::{Browser, LaunchRequest, Role};
 use reqwest::StatusCode;
 
-use crate::support::{KERNEL, UNUSED_CREDENTIAL};
+use crate::support::{KERNEL, UNUSED_CREDENTIAL, until};
 
 /// The media type of an OTLP/HTTP export's answer, which the stand-in
 /// collector answers with.
@@ -32,6 +30,29 @@ async fn exporting_tool(collector: &StandIn) -> Installation {
     )
     .await
     .0
+}
+
+/// A tool that cannot count the scores waiting says so in its log.
+///
+/// lti/operations#Tool without a collector
+#[tokio::test]
+async fn the_scores_waiting_are_counted_for_a_collector_alone() {
+    let collector = StandIn::start(StatusCode::OK, COLLECTOR_MEDIA_TYPE, Vec::new()).await;
+    let mut tool = exporting_tool(&collector).await;
+    sqlx::raw_sql("REVOKE SELECT ON pending_scores FROM provatia_lti_directory")
+        .execute(&tool.database.pool)
+        .await
+        .expect("the right is revoked");
+    let executable = env!("CARGO_BIN_EXE_provatia-lti-tool");
+    let endpoint = collector.url().to_string();
+    let failed = "the scores waiting to be published cannot be counted";
+    tool.kill();
+    let exporting = [(configuration::OTLP_ENDPOINT, endpoint.as_str())];
+    tool.serve_again(executable, &exporting).await;
+    until(async || tool.logs().contains(failed)).await;
+    tool.kill();
+    tool.serve_again(executable, &[]).await;
+    assert!(!tool.logs().contains(failed), "{}", tool.logs());
 }
 
 /// Whether the attribute `key` of `attributes` is the text `value`.
@@ -66,19 +87,6 @@ fn gauged(collector: &StandIn, name: &str) -> bool {
     metric_data(collector, name)
         .iter()
         .any(|data| matches!(data, Data::Gauge(gauge) if !gauge.data_points.is_empty()))
-}
-
-/// Waits until `ready` holds, reading it every 100 ms until a deadline of
-/// 20 seconds; the collector notifies no one of an export.
-async fn until(mut ready: impl FnMut() -> bool) -> bool {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
-    while !ready() {
-        if tokio::time::Instant::now() >= deadline {
-            return false;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    true
 }
 
 /// lti/operations#Telemetry exported
@@ -119,37 +127,16 @@ async fn launches_publications_requests_and_waiting_scores_are_exported() {
     assert_eq!(page.status, StatusCode::UNAUTHORIZED, "{}", page.body);
 
     let launches = "provatia.lti.launches";
-    for outcome in ["accepted", "invalid_token"] {
-        assert!(
-            until(|| exported(&collector, launches, "provatia.lti.launch.outcome", outcome)).await,
-            "{launches} counts a launch as {outcome}"
-        );
-    }
+    let outcome = "provatia.lti.launch.outcome";
+    until(async || exported(&collector, launches, outcome, "accepted")).await;
+    until(async || exported(&collector, launches, outcome, "invalid_token")).await;
     // The kernel cannot be reached, so the waiting score's publication is
     // retried.
     let publications = "provatia.lti.score.publications";
-    assert!(
-        until(|| exported(
-            &collector,
-            publications,
-            "provatia.lti.publication.outcome",
-            "retried"
-        ))
-        .await,
-        "{publications} is exported"
-    );
+    let outcome = "provatia.lti.publication.outcome";
+    until(async || exported(&collector, publications, outcome, "retried")).await;
     let requests = "http.server.request.duration";
-    assert!(
-        until(|| exported(&collector, requests, "http.route", "/launch")).await,
-        "{requests} is exported"
-    );
-    for gauge in [
-        "provatia.lti.scores.pending",
-        "provatia.lti.scores.pending.oldest_age",
-    ] {
-        assert!(
-            until(|| gauged(&collector, gauge)).await,
-            "{gauge} is exported"
-        );
-    }
+    until(async || exported(&collector, requests, "http.route", "/launch")).await;
+    until(async || gauged(&collector, "provatia.lti.scores.pending")).await;
+    until(async || gauged(&collector, "provatia.lti.scores.pending.oldest_age")).await;
 }

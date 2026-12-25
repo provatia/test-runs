@@ -2,11 +2,11 @@
 
 use std::f64::consts::{E, PI};
 
+use provatia_qti::Identifier;
 use provatia_qti::expression::{
     AnyN, BinaryOperator, EqualRounded, Expression as Model, Inside, ItemSubset, MathConstant,
     RoundTo, RoundingMode, UnaryOperator, VariadicOperator,
 };
-use provatia_qti::{Identifier, Single};
 
 use super::area::Area;
 use super::arithmetic::{Aggregate, Arithmetic, Conversion, Divisors};
@@ -35,7 +35,7 @@ impl Expression {
         let count =
             |count, subset: &ItemSubset| items(ItemSubsetExpression::Count(count, subset.clone()));
         Ok(match expression {
-            Model::BaseValue(value) => Expression::BaseValue(Single::from(value)),
+            Model::BaseValue(value) => Expression::BaseValue(value.value().clone()),
             Model::Variable(variable) => {
                 let identifier = scope.variable(&variable.identifier)?.clone();
                 match &variable.weight_identifier {

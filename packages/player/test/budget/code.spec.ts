@@ -20,9 +20,9 @@ import { promptVisibleAt, watchPrompt } from "./prompt-visible.ts";
 /** The directory of the bundle the host page loads. */
 const BUNDLE = new URL("../../dist/bundle/", import.meta.url);
 
-/** A PNP document whose interface language is Indonesian. */
+/** A PNP document that gives more time, and Indonesian as interface language. */
 const INDONESIAN_INTERFACE = pnpDocument(
-  '<language-of-interface xml:lang="id"/>',
+  '<language-of-interface xml:lang="id"/><additional-testing-time><time-multiplier>1.5</time-multiplier></additional-testing-time>',
 );
 
 /** The path of a file of the bundle within it, from its URL. */

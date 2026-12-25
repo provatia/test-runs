@@ -6,14 +6,15 @@
 //! references of what is placed there resolve in the root that stored it,
 //! and the root of the test holds what they name in the directory of the
 //! placement. What a test version's references resolve to when it is
-//! created is what the version pins.
+//! created is what the version pins. An item version pins nothing: the
+//! stimuli it refers to are resolved when it is exported.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::xml::Element;
 use provatia_qti::{
-    AssessmentItem, AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentTest,
-    DeclaredVariables, Description, Identifier,
+    AssessmentItem, AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentStimulus,
+    AssessmentStimulusRef, AssessmentTest, DeclaredVariables, Description, Identifier,
 };
 use provatia_qti_package::{reading_bytes, resolve_href};
 use uuid::Uuid;
@@ -47,6 +48,9 @@ pub(super) struct Referenced {
     pub(super) sections: BTreeMap<String, AssessmentSection>,
     /// The descriptions of the items.
     pub(super) items: BTreeMap<String, Description>,
+    /// Whether a shared stimulus that a test version pins plays a sound;
+    /// `false` for a section document, whose items' stimuli are not read.
+    pub(super) plays_sound: bool,
 }
 
 /// What the test `test`, whose tree is `tree`, pins when it is stored at
@@ -102,12 +106,8 @@ pub(super) async fn resolve(
         else {
             continue;
         };
-        stimulus_refs.extend(refs.iter().map(|stimulus_ref| Reference {
-            file: path.clone(),
-            holder: stored.location.clone(),
-            what: format!("stimulus reference {}", stimulus_ref.identifier),
-            href: stimulus_ref.href.clone(),
-        }));
+        let holder = (path.as_str(), &stored.location);
+        stimulus_refs.extend(refs.iter().map(|each| stimulus_reference(holder, each)));
         variables.insert(path, declared.clone());
     }
     let references: Vec<&Reference> = stimulus_refs.iter().collect();
@@ -201,12 +201,14 @@ pub(super) async fn resolve_section(
             .into_iter()
             .filter_map(|(path, named)| Some((path, items.get(&named)?.clone())))
             .collect(),
+        plays_sound: false,
     })
 }
 
 /// The section documents version `version` of `test` pins, read, and the
 /// descriptions of the items it pins, by the path the test's root holds each
-/// at, which its references name.
+/// at, which its references name, and whether a stimulus it pins plays a
+/// sound.
 pub(super) async fn read_pinned(
     transaction: &mut Transaction,
     test: TestId,
@@ -214,9 +216,11 @@ pub(super) async fn read_pinned(
 ) -> Result<Referenced, ApiError> {
     let mut sections = BTreeMap::new();
     let mut items = BTreeMap::new();
+    let mut stimuli = BTreeMap::new();
     for held in pins::list_held(transaction, test, version).await? {
         let of_kind = match held.kind {
             ContentKind::Item => &mut items,
+            ContentKind::Stimulus => &mut stimuli,
             _ => &mut sections,
         };
         of_kind.insert((held.held_root, held.held_path), held.stored);
@@ -230,6 +234,10 @@ pub(super) async fn read_pinned(
     let items = resolution
         .read(transaction, ContentKind::Item, &items, describe)
         .await?;
+    let plays_sound = |stimulus: AssessmentStimulus| stimulus.describe().plays_sound;
+    let stimuli = resolution
+        .read(transaction, ContentKind::Stimulus, &stimuli, plays_sound)
+        .await?;
     // Each is named by the test's root and the path at which it holds it.
     let by_path = |((_, path), document)| (path, document);
     Ok(Referenced {
@@ -238,7 +246,68 @@ pub(super) async fn read_pinned(
             .into_iter()
             .map(|((_, path), description)| (path, description))
             .collect(),
+        plays_sound: stimuli.into_values().any(|plays| plays),
     })
+}
+
+/// The stimuli that the items among `versions`, each a content object and
+/// the number of its version, refer to, each in the version its path holds.
+///
+/// # Errors
+///
+/// Refuses, at `field`, the member of the request that names the items, each
+/// reference that resolves to nothing.
+pub(super) async fn resolve_stimuli(
+    transaction: &mut Transaction,
+    versions: &[(Uuid, i32)],
+    field: &str,
+) -> Result<BTreeSet<(Uuid, i32)>, ApiError> {
+    let sizes = versions::list_sizes(transaction, versions).await?;
+    let items = sizes
+        .into_iter()
+        .filter(|size| size.kind == ContentKind::Item)
+        .map(|size| {
+            let held = (size.location.root, size.location.path.clone());
+            let stored = StoredVersion {
+                id: size.id,
+                version: size.version,
+                location: size.location,
+                bytes: size.bytes,
+            };
+            (held, stored)
+        })
+        .collect();
+    let mut resolution = Resolution::within(u64::MAX);
+    let keep = |item: AssessmentItem| item.stimulus_refs;
+    let read = resolution
+        .read(transaction, ContentKind::Item, &items, keep)
+        .await?;
+    let references: Vec<Reference> = read
+        .iter()
+        .flat_map(|(held, refs)| {
+            let holder = (held.1.as_str(), &items[held].location);
+            refs.iter()
+                .map(move |each| stimulus_reference(holder, each))
+        })
+        .collect();
+    let references: Vec<&Reference> = references.iter().collect();
+    let stimuli = resolution
+        .load(transaction, ContentKind::Stimulus, &references)
+        .await?;
+    if !resolution.unresolved.is_empty() {
+        let refused = resolution
+            .unresolved
+            .into_iter()
+            .map(|invalid| match invalid {
+                Invalid::File { file, detail, .. } => {
+                    Invalid::field(field, format!("holds the item at {file}, whose {detail}"))
+                }
+                invalid => invalid,
+            });
+        return Err(ApiError::invalid_request(refused.collect()));
+    }
+    let versions = stimuli.values().map(|stored| (stored.id, stored.version));
+    Ok(versions.collect())
 }
 
 /// A reference from a document to another of its root.
@@ -309,6 +378,19 @@ fn section_reference(
         holder: holder.clone(),
         what: format!("section reference {}", section_ref.identifier),
         href: section_ref.href.clone(),
+    }
+}
+
+/// The stimulus reference `stimulus_ref`, held as [`item_reference`] states.
+fn stimulus_reference(
+    (path, holder): (&str, &Location),
+    stimulus_ref: &AssessmentStimulusRef,
+) -> Reference {
+    Reference {
+        file: path.to_owned(),
+        holder: holder.clone(),
+        what: format!("stimulus reference {}", stimulus_ref.identifier),
+        href: stimulus_ref.href.clone(),
     }
 }
 

@@ -141,11 +141,10 @@ for (const subject of SUBJECTS) {
 
     const page = await newPage(browser);
     const requests = recordApiRequests(page);
-    const emailAddress = `author.${mark}@example.org`;
-    await joinStaff(page, {
-      link: createAdministrator(emailAddress, "Dewi Lestari"),
-      emailAddress,
-    });
+    await joinStaff(
+      page,
+      createAdministrator(`author.${mark}@example.org`, "Dewi Lestari"),
+    );
     let corrected = "";
     for (const question of questions) {
       await test.step(`write: ${question.kind}`, () =>
@@ -209,12 +208,11 @@ for (const subject of SUBJECTS) {
     await expect(save).toBeVisible();
     await question?.correct?.(page);
     await save.press("Enter");
-    await page.getByRole("link", { name: examination, exact: true }).click();
     await page
-      .getByRole("button", {
-        name: EXAMINATIONS.results.startRescoring,
-        exact: true,
-      })
+      .getByRole("link", { name: ITEM_BANK.used.rescore, exact: true })
+      .press("Enter");
+    await page
+      .getByRole("button", { name: EXAMINATIONS.results.rescoreWith("") })
       .press("Enter");
     await expect(async () => {
       await expectResult(

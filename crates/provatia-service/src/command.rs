@@ -77,7 +77,11 @@ where
             return ExitCode::FAILURE;
         }
     };
-    match runtime.block_on(command(configuration)) {
+    let ended = runtime.block_on(command(configuration));
+    // Dropped, the runtime would wait for its threads, one of which may ask a
+    // server that does not answer for the address of a name.
+    runtime.shutdown_background();
+    match ended {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{program}: {}", log::chain(&*error));
@@ -113,5 +117,43 @@ where
     match line.trim() {
         "" => Err(RefusalError::new(missing).into()),
         secret => Ok(parse(secret.to_owned()).map_err(RefusalError::new)?),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use tokio::sync::oneshot;
+
+    use crate::configuration::{ConfigurationError, Variables};
+
+    /// The configuration of a command that takes none.
+    struct Unconfigured;
+
+    impl Configured for Unconfigured {
+        const PREFIX: &'static str = "PROVATIA_SERVICE_TEST";
+
+        fn from_variables(_: &Variables) -> Result<Self, ConfigurationError> {
+            Ok(Self)
+        }
+    }
+
+    #[test]
+    fn a_command_that_has_ended_does_not_wait_for_a_thread_that_works_on() {
+        let (end, ended) = mpsc::channel::<()>();
+        let exit = run_command("provatia-service", async |_: Unconfigured| {
+            let (at_work, works) = oneshot::channel();
+            tokio::task::spawn_blocking(move || {
+                at_work.send(()).expect("the command waits");
+                let _ = ended.recv_timeout(Duration::from_secs(30));
+            });
+            Ok(works.await?)
+        });
+        assert_eq!(exit, ExitCode::SUCCESS);
+        assert!(end.send(()).is_ok(), "it has waited until the thread ended");
     }
 }

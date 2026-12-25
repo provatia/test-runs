@@ -1,6 +1,6 @@
 {
   "title": "For a candidate without a PNP document, the content that refers to a catalog is shown and none of the catalog's cards is",
-  "features": ["I-14"],
+  "features": ["I-14", "A-5", "A-22", "A-28", "A-29", "A-44"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

@@ -1,5 +1,5 @@
 {
-  "title": "A portable custom interaction is given its markup, with the content of a template in it, and the values of the template and context variables it binds, which its response reports",
+  "title": "A portable custom interaction is given its markup, with the content of a template in it, its data- attributes as properties, the values of the template and context variables it binds, and the value of its response, which the response it reports states",
   "features": ["Q-16"],
   "sources": [
     {
@@ -10,16 +10,33 @@
     {
       "document": "QTI 3 Best Practices and Implementation Guide",
       "section": "3.7.12.7.1 PCI API - PCI Module Factory",
+      "quote": "An object containing all of the key/value pairs from the data- attributes set on the qti-portable-custom-interaction."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.7.1 PCI API - PCI Module Factory",
       "quote": "An object containing all of the template variables referenced (via qti-template-variable elements) in the qti-portable-custom-interaction and their current values."
     },
     {
       "document": "QTI 3 Best Practices and Implementation Guide",
       "section": "3.7.12.7.1 PCI API - PCI Module Factory",
       "quote": "An object containing all of the context variables referenced (via qti-context-variable elements) in the qti-portable-custom-interaction and their current values."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.7.1 PCI API - PCI Module Factory",
+      "quote": "The value of the response variable of this qti-portable-custom-interaction."
     }
   ],
   "subject": {
-    "item": "item.xml"
+    "item": "item.xml",
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "string": "Phobos"
+        }
+      }
+    }
   },
   "expect": {
     "responses": {

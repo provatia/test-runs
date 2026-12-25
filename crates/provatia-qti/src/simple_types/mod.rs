@@ -1,11 +1,11 @@
-//! Simple types of the QTI 3.0.1 binding: identifiers, lists of them, and
+//! Simple types of the QTI 3.0.1 XSD: identifiers, lists of them, and
 //! references to IDs; languages; numbers and booleans that keep the text
 //! they were written as, decimals among them; numbers that a variable or an
 //! identifier may give instead; media types; shapes and their coordinates;
 //! the images of a `srcset`; views; attributes kept as written; and the
 //! definition of enumerations.
 //!
-//! The binding's types read their text as XML Schema does: whitespace is
+//! The XSD's types read their text as XML Schema does: whitespace is
 //! the four characters XML names so (space, tab, carriage return, and line
 //! feed), and a token type ignores it around the token.
 
@@ -18,9 +18,8 @@ mod view;
 
 pub(crate) use enumeration::qti_enumeration;
 pub use identifier::{IdReferences, Identifier, IdentifierError, Identifiers};
-pub(crate) use identifier::{is_name_continuation, is_ncname};
-pub use number::{Canonical, Decimal, IntOrIdentifier, Lexical, NumberOrVariable, parse_double};
-pub(crate) use number::{NonNegative, Positive, Sealed, signed_digits};
+pub use number::{Canonical, Decimal, Lexical, NumberOrVariable, parse_double};
+pub(crate) use number::{NonNegative, Positive, signed_digits};
 pub use shape::{Coords, Shape};
 pub use view::{View, Views};
 
@@ -186,7 +185,7 @@ impl FromText for MimeType {
 /// the pattern `[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*`, or the empty string,
 /// which undeclares the language the content inherits (the XML namespace's
 /// schema, `xml.xsd`). It keeps the text it was written as.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Language(String);
 
 impl Language {

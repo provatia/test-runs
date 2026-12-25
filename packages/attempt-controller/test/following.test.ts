@@ -2,11 +2,7 @@ import { ProblemError } from "@provatia/kernel-client";
 import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
 import { expect, test, vi } from "vitest";
 
-import {
-  AttemptController,
-  ControllerClosedError,
-  memoryStore,
-} from "../src/index.ts";
+import { ControllerClosedError, memoryStore } from "../src/index.ts";
 import { pass } from "./clock.ts";
 import { storeForEnvironment } from "./environment.ts";
 import { firstSnapshot } from "./first-snapshot.ts";
@@ -14,6 +10,7 @@ import { CHOICE_B } from "./given-responses.ts";
 import { takeWholePauses } from "./retries.ts";
 import {
   FIRST_ITEM,
+  itemRetrievals,
   RESPONSE,
   ScriptedKernel,
   SECOND_ITEM,
@@ -64,6 +61,22 @@ test("a waiting request an intermediary answers is sent again after a pause, and
       controller,
       (snapshot) => snapshot.state === "suspended",
     );
+  } finally {
+    controller.close();
+  }
+});
+
+test("an hour in which nothing happens costs a waiting request each 55 seconds, and a retrieval of the item each half hour, before its asset URLs lapse", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.endsWaits = true;
+  const controller = await kernel.open(memoryStore());
+  try {
+    await pass(3_600_000);
+    expect(itemRetrievals(kernel)).toBe(3);
+    expect(kernel.waitingRequests).toBe(66);
+    // Beside the candidate session, read as the attempt opens.
+    expect(kernel.routes).toHaveLength(1 + 3 + 66);
   } finally {
     controller.close();
   }
@@ -231,20 +244,15 @@ test("an answer and a comment given once a client has suspended the attempt are 
 test("the answer to a save that was sent before a suspension, and comes after it, leaves the attempt suspended", async () => {
   const kernel = new ScriptedKernel();
   const suspended = Promise.withResolvers<undefined>();
-  const controller = await AttemptController.open(
-    {
-      baseUrl: "https://kernel.example",
-      candidateSessionToken: `ten_06hzp1s2bq4m9c7xk3d5r8tvwa_${"b".repeat(64)}`,
-      fetch: async (input, init) => {
-        const answer = await kernel.fetch(input, init);
-        if (init?.method === "POST") {
-          await suspended.promise;
-        }
-        return answer;
-      },
-    },
-    { store: memoryStore() },
-  );
+  const send = kernel.fetch;
+  vi.spyOn(kernel, "fetch").mockImplementation(async (input, init) => {
+    const answer = await send(input, init);
+    if (init?.method === "POST") {
+      await suspended.promise;
+    }
+    return answer;
+  });
+  const controller = await kernel.open(memoryStore());
   try {
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
     await kernel.receiving(1);

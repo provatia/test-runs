@@ -19,19 +19,36 @@ export const INDONESIAN: typeof ENGLISH = {
   groups: "Grup",
   startsWith: "Cari awal nama atau nomor",
   hasNeeds: "punya kebutuhan khusus",
-  none: "Belum ada peserta. Impor berkas berisi peserta, atau tambahkan satu per satu.",
+  none: "Belum ada peserta. Masukkan daftar peserta, atau tambahkan satu per satu.",
   noMatch: "Tidak ada nama atau nomor yang diawali ini.",
-  importNotes: [
-    "Nomor yang belum ada menambah peserta. Nomor yang sudah ada mendapat nama dan grup di barisnya.",
-    "Nama-nama grup dipisahkan titik koma, dan grup yang belum ada akan dibuat.",
-  ],
-  fileDescription: "Berkas CSV, paling banyak 10.000 peserta.",
+  importTitle: "Masukkan daftar peserta",
+  importNote:
+    "Paling banyak 10.000 peserta. Peserta yang sudah ada mendapat grup di barisnya.",
+  fileName: "peserta",
+  toImport: (count) => `${shown(count)} peserta akan dimasukkan`,
+  import: (count) => `Masukkan ${shown(count)} peserta`,
+  notYet: (file) => `Belum ada yang dimasukkan dari ${file}.`,
+  wouldImport: {
+    created: (count) => `${shown(count)} baru.`,
+    changed: (count) => `${shown(count)} berubah.`,
+    unchanged: (count) => `${shown(count)} sama dengan yang sudah ada.`,
+  },
   imported: {
     created: (count) => `${shown(count)} ditambahkan.`,
     changed: (count) => `${shown(count)} diubah.`,
     unchanged: (count) => `${shown(count)} tetap seperti semula.`,
   },
-  toList: "Lihat peserta",
+  otherNames: (count) => `${shown(count)} nomor sudah milik orang lain di sini`,
+  becomes: (before, after) => `${before} menjadi ${after}`,
+  replaceNames: (count) => `Ganti nama ${shown(count)} peserta ini`,
+  replaceNamesConsequence: (reports) =>
+    `Semua hasil mereka memakai nama baru.${
+      reports === 0
+        ? ""
+        : ` ${shown(reports)} laporan skor ditarik, lalu diterbitkan lagi.`
+    }`,
+  replaceNamesRule:
+    "Centang ini jika orangnya memang sama. Jika bukan, beri mereka nomor lain di berkasnya.",
   examinationsTaken: "Ujian",
   tookNone: "Belum mengikuti ujian.",
   detailsHeading: "Nama dan nomor",
@@ -56,6 +73,9 @@ export const INDONESIAN: typeof ENGLISH = {
   removePhotoConsequences:
     "Foto langsung dihapus. Yang menerima peserta ini tidak melihat foto sampai foto lain disimpan.",
   photoRemoved: "Fotonya dihapus.",
+  copy: "Unduh semua tentang orang ini",
+  copyPurpose:
+    "Untuk peserta yang meminta datanya. Hasil sebuah ujian ada di dalamnya setelah dirilis.",
   erase: "Hapus semua tentang orang ini",
   eraseTitle: (name, reference) => `Hapus ${name}, ${reference}?`,
   eraseConsequences:
@@ -65,7 +85,6 @@ export const INDONESIAN: typeof ENGLISH = {
   noGroups: "Belum ada grup.",
   newGroup: "Grup baru",
   groupName: "Nama",
-  groupRules: { "/name": "Isi nama dengan 1 sampai 200 karakter." },
   createGroup: "Buat grup",
   renameGroup: "Nama grup",
   renameGroupDescription:

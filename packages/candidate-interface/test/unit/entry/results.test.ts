@@ -3,6 +3,7 @@ import type {
   AttemptAccess,
   CandidateEntry,
   CandidateReport,
+  CandidateResults,
 } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
@@ -53,8 +54,7 @@ test("a closed examination shows released results, and that it is closed otherwi
     {
       page: "result",
       name: "Ani Wulandari",
-      results: RESULTS.results,
-      isReviewable: true,
+      read: RESULTS,
       unopened: undefined,
     },
   ]);
@@ -73,6 +73,7 @@ test("the access code of an entry whose result awaits its choice offers the resu
   expect(held.views.at(-1)).toEqual({
     ...OFFERED,
     end: undefined,
+    endedAt: undefined,
     allSaved: false,
   });
 
@@ -87,6 +88,7 @@ test("the access code of an entry whose result awaits its choice offers the resu
   expect(held.views.at(-1)).toEqual({
     ...ENDED,
     end: undefined,
+    endedAt: undefined,
     allSaved: false,
     chosen: "cancelled",
   });
@@ -104,6 +106,44 @@ test("the access code of an entry whose result was released as its last attempt 
 });
 
 /** platform/candidate-interface#Second attempt of three */
+/**
+ * platform/ranks#Result read before the ranks are computed
+ * platform/candidate-interface#Rank computed after the page
+ */
+test("a rank still to be computed is asked for again until it comes, four times at most, also after a review, and never while a mark is awaited", async () => {
+  const readable = { ...CLOSED, results_readable: true };
+  const read = { ...RESULTS, rank_given_at: "2027-03-31T16:59:00Z" };
+  const ranked = { ...read, rank: { rank: 3, ranked: 812, attempt: "att_1" } };
+  const shown = async (...answers: readonly CandidateResults[]) => {
+    const { flow, endpoints, views } = tab();
+    endpoints.enter.mockResolvedValueOnce(entered(readable));
+    for (const answer of answers) {
+      endpoints.results.mockResolvedValueOnce(ok(answer));
+    }
+    void flow.enter("7K3M-9QX2-T4HW");
+    await settle();
+    return { flow, endpoints, last: () => views.at(-1) };
+  };
+
+  const soon = await shown(read, read, ranked);
+  expect(soon.last()).toMatchObject({ page: "result", read });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(soon.last()).toMatchObject({ page: "result", read: ranked });
+  expect(soon.endpoints.results).toHaveBeenCalledTimes(3);
+
+  const never = await shown(read, read, read, read, read, ranked);
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(never.endpoints.results).toHaveBeenCalledTimes(5);
+  void never.flow.showResults();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(never.last()).toMatchObject({ page: "result", read: ranked });
+
+  const results = [{ ...RESULT, status: "awaiting_marking" as const }];
+  const awaited = await shown({ ...read, results });
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(awaited.endpoints.results).toHaveBeenCalledTimes(1);
+});
+
 test("a candidate who waits for another attempt is shown the results released of the earlier ones", async () => {
   const held = tab();
   const waiting = {
@@ -122,8 +162,7 @@ test("a candidate who waits for another attempt is shown the results released of
     earlier: {
       page: "result",
       name: "Ani Wulandari",
-      results: RESULTS.results,
-      isReviewable: true,
+      read: RESULTS,
       unopened: undefined,
     },
   });

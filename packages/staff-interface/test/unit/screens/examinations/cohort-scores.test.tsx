@@ -1,5 +1,5 @@
-import { expect, onTestFinished, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import type { CohortScore } from "@provatia/platform-client";
+import { expect, test } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { CohortScores } from "../../../../src/screens/examinations/cohort-scores.tsx";
@@ -11,6 +11,8 @@ import {
 } from "../../../support.tsx";
 import { DRAFT, refusal } from "./support.ts";
 
+const WORDS = EXAMINATIONS.results.cohort;
+
 /** The scopes and roles of who changes cohort scores. */
 const SCORER = {
   assignments: [],
@@ -18,130 +20,172 @@ const SCORER = {
   scopes: ["examinations:write", "content:read"],
 } as const;
 
-test("cohort scores that are saved leave the focus on their button, as numbers, and are changed again", async () => {
-  const words = EXAMINATIONS.results.cohort;
-  const sent: (string | undefined)[] = [];
-  let mean = 500;
-  const held = () =>
-    Response.json(
-      {
-        ...DRAFT,
-        cohort_scores: [
-          {
-            method: "standardised",
-            target: "UTBK",
-            source: "RAW",
-            mean,
-            standard_deviation: 100,
-          },
-        ],
-      },
-      { headers: { ETag: `"${String(mean)}"` } },
-    );
-  const fetching = vi
-    .spyOn(window, "fetch")
-    .mockImplementation(async (input, init) => {
-      const request = new Request(input, init);
-      if (request.method === "PATCH") {
-        sent.push(request.headers.get("If-Match") ?? undefined);
-        const { cohort_scores: scores } = (await request.json()) as {
-          readonly cohort_scores: readonly { readonly mean: number }[];
-        };
-        mean = scores[0]?.mean ?? 0;
-      }
-      return held();
-    });
-  onTestFinished(() => fetching.mockRestore());
-  const { host } = showScreen(<CohortScores id="exm_1" me={SCORER} />);
-  await expect.poll(() => host.querySelectorAll("fieldset").length).toBe(1);
-  const field = () =>
-    [...host.querySelectorAll("label")].find(
-      ({ textContent }) => textContent === words.mean,
-    )?.control as HTMLInputElement;
-  await userEvent.fill(field(), "510,0");
-  buttonOf(host, words.save).focus();
-  press(buttonOf(host, words.save));
-  await expect.poll(() => field().value).toBe("510");
-  await expect.poll(() => field().closest("[inert]")).toBeNull();
-  expect(document.activeElement).toBe(buttonOf(host, words.save));
-
-  await userEvent.fill(field(), "520");
-  press(buttonOf(host, words.save));
-  await expect.poll(() => sent).toEqual(['"500"', '"510"']);
-});
-
-/** platform/staff-interface/accessibility#Mean of a thousand */
-test("a mean of a thousand is refused with how it is written, and not saved as 1", async () => {
-  const words = EXAMINATIONS.results.cohort;
-  const sent: string[] = [];
-  const score = {
+/** A standardised score, as an examination states it. */
+function standardised(target: string, mean = 500): CohortScore {
+  return {
     method: "standardised",
-    target: "UTBK",
+    target,
     source: "RAW",
-    mean: 500,
+    mean,
     standard_deviation: 100,
   };
+}
+
+/**
+ * The screen of a draft that states `PU_STD` and `PM_STD`, with the bodies it
+ * sends, each answered by `answer` where that gives anything, and with the
+ * draft's scores from then on where it does not; `choose` gives it a file.
+ */
+async function shown(answer: () => unknown = () => undefined) {
+  const sent: unknown[] = [];
+  let held: unknown = [standardised("PU_STD"), standardised("PM_STD")];
   answerRequests((_, body) => {
-    if (body === undefined) {
-      return { ...DRAFT, cohort_scores: [score] };
+    if (body !== undefined) {
+      const change = JSON.parse(body) as { readonly cohort_scores: unknown };
+      sent.push(change);
+      const answered = answer();
+      if (answered !== undefined) {
+        return answered;
+      }
+      held = change.cohort_scores;
     }
-    sent.push(body);
+    return { ...DRAFT, cohort_scores: held };
+  });
+  const { host } = showScreen(<CohortScores id="exm_1" me={SCORER} />);
+  await expect.poll(() => host.querySelectorAll("table").length).toBe(1);
+  const choose = (text: string) => {
+    const field = host.querySelector<HTMLInputElement>("input[type=file]");
+    const chosen = new DataTransfer();
+    chosen.items.add(new File([text], "cohort-scores.json"));
+    if (field !== null) {
+      field.files = chosen.files;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  };
+  const targets = () =>
+    [...host.querySelectorAll("table")].map((table) =>
+      [...table.querySelectorAll("tbody th")].map(
+        ({ textContent }) => textContent,
+      ),
+    );
+  return { host, sent, choose, targets };
+}
+
+/** platform/staff-interface/examinations#File in the place of the scores stated */
+test("a file of cohort scores is shown with what it changes, and takes their place once pressed", async () => {
+  const { host, sent, choose, targets } = await shown();
+  const scores = [standardised("PU_STD", 510), standardised("BIN_STD")];
+
+  choose(JSON.stringify(scores));
+
+  await expect.poll(targets).toEqual([
+    ["PU_STD", "PM_STD"],
+    ["PU_STD", "BIN_STD"],
+  ]);
+  const names = [...host.querySelectorAll("table")].map(
+    ({ ariaLabel }) => ariaLabel,
+  );
+  expect(names).toEqual([WORDS.scores, "cohort-scores.json"]);
+  expect(host.textContent).toContain(
+    "Other than now: PU_STD. New: BIN_STD. No longer stated: PM_STD.",
+  );
+  expect(sent).toEqual([]);
+
+  press(buttonOf(host, WORDS.use));
+
+  await expect.poll(targets).toEqual([["PU_STD", "BIN_STD"]]);
+  expect(sent).toEqual([{ cohort_scores: scores }]);
+});
+
+test("a file that states the same in another order says so", async () => {
+  const { host, choose } = await shown();
+  const reordered = [standardised("PM_STD"), standardised("PU_STD")].map(
+    (score) => Object.fromEntries(Object.entries(score).toReversed()),
+  );
+  choose(JSON.stringify(reordered));
+  await expect.poll(() => host.textContent).toContain(WORDS.unchanged);
+});
+
+/** platform/staff-interface/examinations#File that lacks a score */
+test("what the test cannot take of a file is said with the score it lacks, until another is chosen", async () => {
+  const { host, choose, targets } = await shown(() => {
     const [problem, init] = refusal(422, "invalid_request");
     return Response.json(
       {
         ...problem,
-        errors: [{ field: "/cohort_scores/0/mean", detail: "is no number" }],
+        errors: [
+          {
+            field: "/cohort_scores",
+            detail: "must have a score that targets PM_STD",
+          },
+        ],
       },
       init,
     );
   });
-  const { host } = showScreen(<CohortScores id="exm_1" me={SCORER} />);
-  await expect.poll(() => host.querySelectorAll("fieldset").length).toBe(1);
-  const mean = [...host.querySelectorAll("label")].find(
-    ({ textContent }) => textContent === words.mean,
-  )?.control;
-  await userEvent.fill(mean ?? host, "1.000");
-  press(buttonOf(host, words.save));
+  choose(JSON.stringify([standardised("PU_STD")]));
+  await expect.poll(targets).toHaveLength(2);
+  press(buttonOf(host, WORDS.use));
 
-  await expect.poll(() => host.textContent).toContain(words.rules.mean);
-  expect(sent).toHaveLength(1);
-  expect(sent[0]).toContain('"mean":"1.000"');
+  await expect.poll(() => host.textContent).toContain(WORDS.refusedFile);
+  expect(host.textContent).toContain("must have a score that targets PM_STD");
+  expect(targets()[0]).toEqual(["PU_STD", "PM_STD"]);
+
+  choose(JSON.stringify([standardised("PM_STD")]));
+  await expect.poll(() => host.textContent).not.toContain(WORDS.refusedFile);
 });
 
-test("a cohort score removed leaves the focus on the button that adds one", async () => {
-  const score = {
-    method: "standardised",
-    target: "UTBK",
-    source: "RAW",
-    mean: 500,
-    standard_deviation: 100,
-  } as const;
-  answerRequests(() => ({ ...DRAFT, cohort_scores: [score, score] }));
-  const words = EXAMINATIONS.results.cohort;
-  const { host } = showScreen(<CohortScores id="exm_1" me={SCORER} />);
-  await expect.poll(() => host.querySelectorAll("fieldset").length).toBe(2);
-  const remove = buttonOf(host, words.remove(1));
-  remove.focus();
-  press(remove);
-  await expect.poll(() => host.querySelectorAll("fieldset").length).toBe(1);
-  expect(document.activeElement).toBe(buttonOf(host, words.add));
+/** platform/staff-interface/examinations#File of something else */
+test.each([
+  ["no JSON", "PU_STD,500,100"],
+  ["the settings of an examination", '{ "cohort_scores": [] }'],
+  ["an empty list", "[]"],
+  ["scores that cannot be shown", '[{ "target": { "id": "PU_STD" } }]'],
+])(
+  "a file with %s is refused at its field, and the scores stay",
+  async (_, text) => {
+    const { host, choose, targets } = await shown();
+    choose(text);
+    await expect.poll(() => host.textContent).toContain(WORDS.fileRule);
+    expect(targets()).toEqual([["PU_STD", "PM_STD"]]);
+    expect(host.textContent).not.toContain(WORDS.use);
+  },
+);
+
+test("an ability is shown with the parameters it reads, and the section it is of", async () => {
+  answerRequests(() => ({
+    ...DRAFT,
+    cohort_scores: [
+      {
+        method: "irt_2pl",
+        target: "BIN_COHORT",
+        discrimination: "A",
+        difficulty: "B",
+        items_of: "BIN",
+        mean: 50,
+        standard_deviation: 12.5,
+      },
+    ],
+  }));
+  const { host } = showScreen(
+    <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />,
+  );
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll("tbody tr > *")].map(
+        ({ textContent }) => textContent,
+      ),
+    )
+    .toEqual(["BIN_COHORT", WORDS.ability("A", "B"), "BIN", "50", "12.5"]);
+  expect(host.querySelector("input")).toBeNull();
 });
 
 /** platform/staff-interface/results#Cohort scores after a withdrawal */
 test("the cohort scores of a closed examination say beside their computation that withdrawn candidates are left out", async () => {
-  const words = EXAMINATIONS.results.cohort;
   answerRequests(() => ({
     ...DRAFT,
     state: "closed",
-    cohort_scores: [
-      {
-        method: "standardised",
-        target: "UTBK",
-        source: "RAW",
-        mean: 500,
-        standard_deviation: 100,
-      },
-    ],
+    cohort_scores: [standardised("PU_STD")],
   }));
   const { host } = showScreen(
     <CohortScores
@@ -151,5 +195,5 @@ test("the cohort scores of a closed examination say beside their computation tha
   );
   await expect
     .poll(() => host.textContent)
-    .toContain(`${words.withoutWithdrawn}${words.computeAgain}`);
+    .toContain(`${WORDS.withoutWithdrawn}${WORDS.computeAgain}`);
 });

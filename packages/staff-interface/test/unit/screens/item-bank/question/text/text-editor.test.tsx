@@ -29,6 +29,7 @@ import {
   drawn,
   moveCursor,
   press,
+  settle,
   showScreen,
 } from "../../../../../support.tsx";
 
@@ -218,6 +219,19 @@ test("a text in Arabic runs from right to left, and what stands around it does n
   expect(getComputedStyle(host).direction).toBe("ltr");
   const line = show("", { language: "ar-EG", isLine: true });
   expect(getComputedStyle(line.field).direction).toBe("rtl");
+});
+
+/** platform/staff-interface/questions#Language that only a school knows */
+test("a text in a language of private use is written from left to right, and its words are marked", async () => {
+  const { field, made, host } = show("<p>Kala mai</p>", {
+    language: "x-school",
+    marks: "word",
+  });
+  expect(getComputedStyle(field).direction).toBe("ltr");
+  expect(field.lang).toBe("x-school");
+  await choose(field, 2, 2);
+  press(buttonOf(host, MARK));
+  await expect.poll(() => made.map(({ words }) => words)).toEqual(["Kala"]);
 });
 
 /** platform/staff-interface/questions#Paragraph of a word processor */
@@ -777,7 +791,7 @@ test("two columns stand side by side and named as kept, and are as they were onc
   await expect.poll(value).toBe(`<p>Which is it?</p>${columns}`);
 
   // What is done within half a second is undone together.
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  settle(600);
   await choose(field.querySelector("p") ?? field, 12, 12);
   await userEvent.keyboard("{ArrowDown}{Backspace}");
   await expect.poll(value).toBe("<p>Which is it?</p>");

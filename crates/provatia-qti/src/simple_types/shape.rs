@@ -26,7 +26,7 @@ qti_enumeration! {
 
 /// The coordinates of an area, as written: lengths separated by commas, each
 /// digits with an optional `%`, three or four of them, or an even number of
-/// at least six (the binding's `CoordsDType`).
+/// at least six (the XSD's `CoordsDType`).
 ///
 /// ```
 /// use provatia_qti::{Shape, expression::Expression};
@@ -94,7 +94,7 @@ mod tests {
 
     /// The test of interpretation INT-088 of the conformance suite.
     #[test]
-    fn coords_read_the_counts_and_lengths_of_the_binding() {
+    fn coords_read_the_counts_and_lengths_of_the_xsd() {
         for text in [
             "1,2,3",
             "0,0,10%,20",

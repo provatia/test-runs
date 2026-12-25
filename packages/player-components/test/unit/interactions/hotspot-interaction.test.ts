@@ -91,17 +91,30 @@ test("read-only, radio hotspots refuse the pointer, touch, and the keyboard, who
 
 test("with several to select, once max-choices are selected the other hotspots refuse activation", async () => {
   const { component, hotspot, reported } = await placeHotspots(
-    planets("multiple", 1),
+    planets("multiple", 2),
     "provatia-hotspot-interaction",
   );
   await userEvent.click(hotspot("H1"));
+  await userEvent.click(hotspot("H3"));
   await component.updateComplete;
   expect(hotspot("H2").getAttribute("role")).toBe("checkbox");
   expect(hotspot("H2").getAttribute("aria-disabled")).toBe("true");
   hotspot("H2").dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(reported.get("RESPONSE")).toEqual({
-    list: { identifier: ["H1"] },
+    list: { identifier: ["H1", "H3"] },
   });
+});
+
+/** player/rendering#One choice replaced */
+test("one hotspot of a response that may hold several is a radio button, which the next one replaces", async () => {
+  const { hotspot, reported } = await placeHotspots(
+    planets("multiple", 1),
+    "provatia-hotspot-interaction",
+  );
+  await userEvent.click(hotspot("H1"));
+  expect(hotspot("H1").getAttribute("role")).toBe("radio");
+  await userEvent.click(hotspot("H2"));
+  expect(reported.get("RESPONSE")).toEqual({ list: { identifier: ["H2"] } });
 });
 
 test("in an interaction of the class qti-unselected-hidden, a hotspot is drawn only once selected", async () => {

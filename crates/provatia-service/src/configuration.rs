@@ -5,20 +5,18 @@ use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::ops::Deref;
 use std::path::PathBuf;
+use std::str::FromStr;
 
 use reqwest::Url;
+use sqlx::postgres::{PgConnectOptions, PgSslMode};
 use thiserror::Error;
 
 /// What a PostgreSQL URL must be.
-const POSTGRES_URL: &str = "a PostgreSQL URL, postgres://user:password@host:port/database";
-/// What the URL of a PostgreSQL server on another machine must state, since
-/// a connection whose URL states nothing goes on in plain text when the
-/// server offers no TLS, and trusts any certificate when it does.
-const POSTGRES_URL_OVER_NETWORK: &str = "a PostgreSQL URL that states an sslmode, since its host is not this machine: ?sslmode=verify-full, or ?sslmode=disable for plain text inside a private network";
+const POSTGRES_URL: &str = "a PostgreSQL URL, postgres://user:password@host:port/database, which for a host other than this machine ends in ?sslmode=verify-full, or in ?sslmode=disable for plain text inside a private network";
 /// What a listen address must be.
 const LISTEN_ADDRESS: &str = "an address and port, such as 127.0.0.1:8080";
 /// What a collector's endpoint must be.
-const OTLP_ENDPOINT: &str = "the http:// URL of an OpenTelemetry collector, without a user name or password, such as http://127.0.0.1:4318";
+const OTLP_ENDPOINT: &str = "the http:// base URL of an OpenTelemetry collector, without a user name, a password, a query, or a fragment, such as http://127.0.0.1:4318";
 
 /// What a base URL must be. Paths are appended to it, so it has no query or
 /// fragment, and it is logged and shown to browsers, so it has no password.
@@ -146,11 +144,15 @@ impl Variables {
     /// # Errors
     ///
     /// Returns that the variable is missing, holds no `postgres://` or
-    /// `postgresql://` URL, or one that names another machine and states no
-    /// `sslmode`.
+    /// `postgresql://` URL, or one that names another machine and states
+    /// neither `sslmode=verify-full` nor `sslmode=disable`.
     pub fn postgres_url(&self, name: &str) -> Result<DatabaseUrl, ConfigurationError> {
         let url = self.required(name, POSTGRES_URL)?;
-        postgres_url(name, url)
+        if is_safe_postgres_url(url) {
+            Ok(DatabaseUrl(url.to_owned()))
+        } else {
+            Err(ConfigurationError::invalid(name, POSTGRES_URL))
+        }
     }
 
     /// The base URL the variable `name` holds.
@@ -218,15 +220,14 @@ impl Variables {
     ///
     /// # Errors
     ///
-    /// Returns that the value is not an `http://` URL with a host and
-    /// without user information.
+    /// Returns that the value is no base URL, as [`Variables::base_url`] says,
+    /// or one of another scheme.
     pub fn otlp_endpoint(&self, name: &str) -> Result<Option<String>, ConfigurationError> {
         self.value(name)
             .map(|endpoint| {
-                endpoint
-                    .strip_prefix("http://")
-                    .filter(|rest| is_host_without_user_information(rest))
-                    .map(|_| endpoint.trim_end_matches('/').to_owned())
+                base_url(endpoint)
+                    .filter(|url| url.scheme() == "http")
+                    .map(|url| url.as_str().trim_end_matches('/').to_owned())
                     .ok_or_else(|| ConfigurationError::invalid(name, OTLP_ENDPOINT))
             })
             .transpose()
@@ -306,15 +307,6 @@ impl ConfigurationError {
     }
 }
 
-/// Whether `rest`, a URL after its `scheme://`, names a host and carries no
-/// user name or password, which a log of the URL would show (RFC 3986,
-/// section 3.2.1).
-#[must_use]
-pub fn is_host_without_user_information(rest: &str) -> bool {
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    !authority.is_empty() && !authority.contains('@')
-}
-
 /// Whether `url` is an `http://` or `https://` URL that carries no user name
 /// or password, which a log of the URL would show.
 #[must_use]
@@ -334,49 +326,36 @@ fn base_url(text: &str) -> Option<Url> {
     })
 }
 
-/// `url`, the value of `variable`, when it is a PostgreSQL URL that leaves
-/// no connection over a network to chance. The value is not repeated in the
-/// error, since it can hold a password.
-fn postgres_url(variable: &str, url: &str) -> Result<DatabaseUrl, ConfigurationError> {
-    let parsed = Url::parse(url)
-        .ok()
-        .filter(|url| matches!(url.scheme(), "postgres" | "postgresql"))
-        .ok_or_else(|| ConfigurationError::invalid(variable, POSTGRES_URL))?;
-    let states_tls = parsed
-        .query_pairs()
-        .any(|(name, _)| matches!(&*name, "sslmode" | "ssl-mode"));
-    if states_tls || is_on_this_machine(&parsed) {
-        Ok(DatabaseUrl(url.to_owned()))
-    } else {
-        Err(ConfigurationError::invalid(
-            variable,
-            POSTGRES_URL_OVER_NETWORK,
-        ))
-    }
+/// Whether `text` is a PostgreSQL URL whose connections stay on this machine,
+/// or go on over a network as the operator has written. Every other mode of
+/// TLS lets in whoever answers: `sqlx` goes on in plain text for `allow`, and
+/// for `prefer` when the server offers no TLS; `require` takes any
+/// certificate; and `verify-ca` takes one for any name that an authority of
+/// the machine has signed, since the file of `sslrootcert` only adds to them.
+fn is_safe_postgres_url(text: &str) -> bool {
+    let (Ok(url), Ok(options)) = (Url::parse(text), PgConnectOptions::from_str(text)) else {
+        return false;
+    };
+    matches!(url.scheme(), "postgres" | "postgresql")
+        && (matches!(
+            options.get_ssl_mode(),
+            PgSslMode::VerifyFull | PgSslMode::Disable
+        ) || is_on_this_machine(&url, &options))
 }
 
-/// Whether the PostgreSQL URL `url` names a server on this machine: a
-/// loopback address, a socket's directory, or no host. A parameter takes the
-/// place of the host, and `hostaddr` that of both, as `sqlx` reads them.
-fn is_on_this_machine(url: &Url) -> bool {
-    let parameter = |sought: &str| {
-        url.query_pairs()
-            .filter(|(name, _)| name == sought)
-            .last()
-            .map(|(_, value)| value.into_owned())
-    };
-    let host = parameter("hostaddr")
-        .or_else(|| parameter("host"))
-        .or_else(|| url.host_str().map(str::to_owned))
-        .unwrap_or_default();
-    let is_socket = host.starts_with('/') || host.to_ascii_lowercase().starts_with("%2f");
-    let address = host.trim_start_matches('[').trim_end_matches(']');
-    host.is_empty()
-        || is_socket
-        || address.eq_ignore_ascii_case("localhost")
+/// Whether the server of `url`, which `sqlx` reads as `options`, is on this
+/// machine: behind a socket, or at a loopback address. The options do not
+/// show a `hostaddr`, which takes the place of the host.
+fn is_on_this_machine(url: &Url, options: &PgConnectOptions) -> bool {
+    let host = options.get_host();
+    let address = host.trim_matches(['[', ']']);
+    let is_loopback = address.eq_ignore_ascii_case("localhost")
         || address
             .parse::<IpAddr>()
-            .is_ok_and(|address| address.is_loopback())
+            .is_ok_and(|address| address.is_loopback());
+    options.get_socket().is_some()
+        || host.starts_with('/')
+        || is_loopback && !url.query_pairs().any(|(name, _)| name == "hostaddr")
 }
 
 #[cfg(test)]
@@ -409,27 +388,25 @@ mod tests {
         let invalid = variables.postgres_url("C_URL").expect_err("not PostgreSQL");
         assert_eq!(
             crate::log::chain(&invalid),
-            "C_URL: must be a PostgreSQL URL, postgres://user:password@host:port/database"
+            format!("C_URL: must be {POSTGRES_URL}")
         );
         let missing = variables.postgres_url("D_URL").expect_err("not set");
         assert_eq!(
             crate::log::chain(&missing),
-            "D_URL: is not set; it must be a PostgreSQL URL, postgres://user:password@host:port/database"
+            format!("D_URL: is not set; it must be {POSTGRES_URL}")
         );
     }
 
     /// services/operations#Database on another machine
-    /// services/operations#Database on another machine
-    /// services/operations#Database on another machine
     #[test]
-    fn a_database_on_another_machine_is_refused_until_its_url_states_an_sslmode() {
+    fn a_database_on_another_machine_is_refused_unless_its_url_verifies_it_or_disables_tls() {
         let read = |url: &str| {
             let variables: Variables = [("A_URL", url)].into_iter().collect();
             variables.postgres_url("A_URL")
         };
         for accepted in [
             "postgres://u@localhost/d",
-            "postgres://u@127.0.0.1:5433/d",
+            "postgres://u@127.0.0.1:5433/d?sslmode=prefer",
             "postgres://u@[::1]/d",
             "postgres:///d",
             "postgres://u@%2Fvar%2Frun%2Fpostgresql/d",
@@ -447,12 +424,15 @@ mod tests {
             "postgres://u:secret@localhost.example/d",
             "postgres://u:secret@localhost/d?host=db.example",
             "postgres://u:secret@localhost/d?hostaddr=10.0.0.5",
+            "postgres://u:secret@db.example/d?sslmode=allow",
+            "postgres://u:secret@db.example/d?sslmode=prefer",
+            "postgres://u:secret@db.example/d?sslmode=require",
+            "postgres://u:secret@db.example/d?sslmode=verify-ca&sslrootcert=/ca.pem",
+            "postgres://u:secret@db.example/d?sslmode=verify_full",
+            "postgres://u:secret@db.example/d?sslmode=verify-full&sslmode=require",
         ] {
             let error = read(refused).expect_err(refused);
-            let told = crate::log::chain(&error);
-            assert!(told.starts_with("A_URL: must be"), "{told}");
-            assert!(told.contains("sslmode=verify-full"), "{told}");
-            assert!(!told.contains("secret"), "{told}");
+            assert_eq!(error, ConfigurationError::invalid("A_URL", POSTGRES_URL));
         }
     }
 
@@ -525,6 +505,7 @@ mod tests {
             ("B_ENDPOINT", "https://collector:4318"),
             ("C_ENDPOINT", "http://"),
             ("E_ENDPOINT", "http://user:secret@collector:4318"),
+            ("F_ENDPOINT", "http://collector:4318?tenant=1"),
         ]
         .into_iter()
         .collect();
@@ -532,7 +513,7 @@ mod tests {
             variables.otlp_endpoint("A_ENDPOINT"),
             Ok(Some("http://collector:4318".to_owned()))
         );
-        for refused in ["B_ENDPOINT", "C_ENDPOINT", "E_ENDPOINT"] {
+        for refused in ["B_ENDPOINT", "C_ENDPOINT", "E_ENDPOINT", "F_ENDPOINT"] {
             let error = variables.otlp_endpoint(refused).expect_err("not http://");
             assert_eq!(error, ConfigurationError::invalid(refused, OTLP_ENDPOINT));
         }

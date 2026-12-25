@@ -12,14 +12,14 @@ import { editedPackage } from "@provatia/platform-testing/packages";
 import { checkScreen, reach } from "@provatia/platform-testing/screen-check";
 
 import { ENGLISH } from "../../src/locales/english.ts";
-import { INDONESIAN } from "../../src/locales/indonesian.ts";
 import {
   admitEvery,
   CANDIDATE_NAME,
+  dataOf,
   deviceCheckOf,
   enterCode,
   expectPage,
-  ORGANIZATION,
+  PAGE_STRINGS,
   publishedExamination,
   startPage,
   test,
@@ -115,10 +115,11 @@ function heldMedia(page: Page) {
   });
 }
 
-for (const [browserLocale, strings, player] of [
-  ["en-US", ENGLISH, PLAYER_ENGLISH],
-  ["id-ID", INDONESIAN, PLAYER_INDONESIAN],
+for (const [browserLocale, shown, player] of [
+  ["en-US", PAGE_STRINGS.en, PLAYER_ENGLISH],
+  ["id-ID", PAGE_STRINGS.id, PLAYER_INDONESIAN],
 ] as const) {
+  const strings = shown.pages;
   const words = strings.deviceCheck;
   const { volume } = player.strings.media;
 
@@ -139,14 +140,7 @@ for (const [browserLocale, strings, player] of [
       const { step, status, timer, button } = deviceCheckOf(page);
       const start = page.getByRole("button", { name: strings.start.start });
       const check = () =>
-        checkScreen(page, strings, [
-          CANDIDATE_NAME,
-          examination.reference,
-          examination.title,
-          ORGANIZATION,
-          volume,
-          PERCENT,
-        ]);
+        checkScreen(page, shown, [...dataOf(examination), volume, PERCENT]);
       const press = async (name: string) => {
         await reach(page, button(name));
         await page.keyboard.press("Enter");
@@ -288,12 +282,7 @@ test("a candidate who did not hear the sound is told to tell the invigilator, an
   await expect(step).toBeFocused();
   await expect(button(words.again)).toBeVisible();
   await expect(start).toHaveCount(0);
-  await checkScreen(page, ENGLISH, [
-    CANDIDATE_NAME,
-    examination.reference,
-    examination.title,
-    ORGANIZATION,
-  ]);
+  await checkScreen(page, PAGE_STRINGS.en, dataOf(examination));
   await button(words.goOn).click();
   await expect(step).toHaveText(words.skipped);
   await start.click();

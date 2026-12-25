@@ -28,11 +28,12 @@ stateDiagram-v2
 | `pnp_document` | The attempt's [PNP document](accommodations.md#returning-the-pnp-document), as the client sent it |
 | `status` | `pending_external_scoring` while an item, or the test, awaits the score of an outcome it declares as externally scored, or its [processing stopped](#processing-that-stopped), and `final` otherwise |
 | `revision` | The number of the current revision. The first is written at completion; each later change adds one, and none ever changes |
-| `reason`, `revised_at` | Why the revision was made, and when: `completion` for the first, `external_score` and `external_score_corrected` for a [score](#external-scores), and `rescored` for outcomes a [rescoring](deliveries.md#rescoring-a-delivery) changed, an item it left out, or processing that stopped |
-| `change` | What the revision changed, null for the first, its `kind` naming what: `external_score`, with the `scorer` and the `scores`, each with the item's `key`, absent for an outcome of the test, the `outcome`, and the `value` as the outcome took it; or `rescoring`, with the `replacements` the item sessions were re-evaluated against, each an item and its version |
+| `reason`, `revised_at` | Why the revision was made, and when: `completion` for the first, `external_score` and `external_score_corrected` for a [score](#external-scores), and `rescored` for the versions a [rescoring](deliveries.md#rescoring-a-delivery) scored it with, an item it left out, or processing that stopped |
+| `change` | What the revision changed, null for the first, its `kind` naming what: `external_score`, with the `scorer`, the `explanation`, where they gave one, and the `scores`, each with the item's `key`, absent for an outcome of the test, the `outcome`, and the `value` as the outcome took it; or `rescoring`, with the `replacements` the item sessions were re-evaluated against, each an item and its version |
+| `scored_test_version` | The version of the test whose scoring gave the test's outcomes: the delivered one, until a [rescoring](deliveries.md#rescoring-a-delivery) puts that of another in place |
 | `test_outcomes` | The test's outcome variables, each in the JSON binding of QTI values |
 | `awaiting_scores` | The test's outcomes declared externally scored that await their [score](#external-scores), in the order declared |
-| `unsettled_outcomes` | The test's outcomes whose value rests on a score still awaited, of an item or of the test, in the order declared: those of `awaiting_scores`, and each that a rule of outcome processing reads from such a score, or sets where one decides whether it does. An item's score is 0 until its scorer gives it, so a total that counts it is no result yet. An item whose [processing stopped](#processing-that-stopped) awaits its scores too, and where the test's outcome processing stopped, every outcome of the test does |
+| `unsettled_outcomes` | The test's outcomes whose value rests on a score still awaited, of an item or of the test, in the order declared: those of `awaiting_scores`, and each that a rule of outcome processing reads from such a score, or from an item's outcome that counts one, or sets where one decides whether it does. An item's score is 0 until its scorer gives it, so a total that counts it is no result yet. An item whose [processing stopped](#processing-that-stopped) awaits its scores too, and where the test's outcome processing stopped, every outcome of the test does |
 | `outcome_processing_stopped` | Whether the test's [outcome processing stopped](#processing-that-stopped) |
 | `items` | Each item presented, in the order the test presents them: its `key`, as the [candidate endpoints](candidate.md) name it; the `item`; the `delivered_version`, which the candidate was shown, and the `scored_version`, whose processing gave the outcomes, which differ once a [rescoring](deliveries.md#rescoring-a-delivery) has replaced the item; `left_out`, only where the last rescoring of the item left it as it was, with the `version` it was rescored with and the [`reason`](deliveries.md#rescoring-a-delivery), `several_adaptive_attempts`, `other_values`, or `score_out_of_range`; `stopped_processing`, only where its `template` or `response` [processing stopped](#processing-that-stopped); its outcome variables; `awaiting_scores`, those of them declared externally scored that await their [score](#external-scores), which tells an essay nobody has marked from one given 0; the candidate's responses; the values its template processing gave the attempt, of which a rescoring changes none the candidate was shown; the candidate's comment or null; `num_attempts`, QTI's `numAttempts`; and the time spent on it, in seconds. An item never presented is not listed. A file response carries the `id` of the [candidate file](#candidate-files) |
 | `sections_cut_short` | The QTI identifier of each adaptive section a CAT engine failure cut short, in the order cut: the engine failed for the whole retry period, and the section ended with the items it had presented |
@@ -47,7 +48,7 @@ One run of an item's template or response processing, or of the test's outcome p
 |---|---|---|
 | The response processing of an item | The values they started with | A [rescoring](deliveries.md#rescoring-a-delivery) with a version of the item that does less |
 | The template processing of an item, which the candidate was given with its template variables at their defaults | What response processing gave that item | The same, from the values the candidate was given |
-| The test's outcome processing | The test's, the values they started with; the items', their scores | A client, from the outcomes of the items: a rescoring replaces items, and no test |
+| The test's outcome processing | The test's, the values they started with; the items', their scores | A [rescoring](deliveries.md#rescoring-a-delivery) with a version of the test that does less |
 
 ## Listing a delivery's results
 
@@ -73,15 +74,42 @@ api "$PROVATIA_URL/v1/deliveries/$delivery/results?candidate=candidate-7f3a" \
 [ { "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "candidate": "candidate-7f3a", "status": "final", "revision": 1, "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } } } ]
 ```
 
-## An item in a role's view
+## The answers of an attempt
 
-`GET /v1/attempts/<attempt>/result/items/<item_key>?view=scorer` returns an item the attempt presented, in the QTI view of `author`, `proctor`, `scorer`, `testConstructor`, or `tutor`. The view `candidate` is refused with `invalid_request`, since the candidate endpoints give it:
+`GET /v1/attempts/<attempt>/result/answers` returns each item a completed attempt was given, in the order of the numbers its candidate saw, for a client that explains a score. The answer holds the answer key of the items opened, whatever the review policy shows the candidate:
+
+```sh
+answered=$(api "$PROVATIA_URL/v1/deliveries/$delivery/results?candidate=candidate-7f3a" \
+  --header "Authorization: Bearer $PROVATIA_CREDENTIAL" | jq --raw-output '.data[0].attempt')
+api "$PROVATIA_URL/v1/attempts/$answered/result/answers" \
+  --header "Authorization: Bearer $PROVATIA_CREDENTIAL" |
+  jq '.answers[0] | {key, number, version, opened, correct, correct_responses}'
+```
+
+```json
+{ "key": "I1", "number": 1, "version": 1, "opened": true, "correct": true, "correct_responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } } }
+```
 
 | Member | Holds |
 |---|---|
-| `markup` | The item version the candidate was delivered, even after a rescoring replaced it, as the view shows it: with its rubric blocks, declarations, processing, and feedback, and asset URLs as in the [item view](candidate.md) |
+| `number`, `last_number` | The number of the item's first question, and of its last where it holds several, as the item view states them; absent for an item without a question |
+| `version` | The number of the item version that scored it or, of one not opened, would have |
+| `opened` | Whether the candidate opened it. The result lists an item opened, and no other |
+| `maximum_score` | The greatest value that version declares its `SCORE` normally takes, where it does |
+| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none is declared, its responses match the correct ones; absent for an item without a correct response |
+| `chosen_labels`, `correct_labels` | The labels of the choices chosen and of the right ones, as the candidate saw them, of an item opened whose only interaction is a choice with labels |
+| `correct_responses` | The correct response of each response variable of an item opened, NULL where it has none |
+
+An item that a pre-condition or a branch rule passed over is left out.
+
+## An item in a role's view
+
+`GET /v1/attempts/<attempt>/result/items/<item_key>?view=scorer` returns an item as the attempt presented it, with its choices in their order and the values drawn for it in their places, in the QTI view of `author`, `candidate`, `proctor`, `scorer`, `testConstructor`, or `tutor`:
+
+| Member | Holds |
+|---|---|
+| `markup` | The item version the candidate was delivered, even after a rescoring replaced it, with the rubric blocks of the view, its asset URLs as in the [item view](candidate.md), and, in every view but `candidate`, its declarations, processing, and feedback |
 | `responses` | The candidate's responses |
-| `template_values` | The values template processing drew for the attempt |
 | `outcomes` | Those of the version that scored the item |
 | `awaiting_scores` | The outcomes that await an external score |
 
@@ -102,13 +130,14 @@ A client holding `results:score` supplies the scores one scorer gives outcomes d
 | Member | Holds |
 |---|---|
 | `scorer` | Who gave the scores: opaque to the kernel, of 1 to 255 characters |
+| `explanation` | Why, in their words, of 1 to 2,000 characters; absent where they give none |
 | `scores` | 1 to 100 scores, no two of one outcome. A client with more sends another request, which adds a revision |
 | `key` | The key of the item, as the result names it; absent for an outcome of the test, such as a score computed over every candidate's attempt |
 | `outcome` | The identifier of the outcome |
 | `value` | Its score, of the outcome's cardinality and base type, finite and within its `normal-minimum` and `normal-maximum` where it is a float; NULL only for an outcome of the test, which it settles with no value |
 
 - The kernel takes all of them or none. A request with a score it refuses changes nothing, and is refused with `invalid_request`, naming the `key`, `outcome`, or `value` of each such score, as `/scores/1/value`.
-- The test's outcomes are processed again, an outcome of the test holding its score whatever a rule sets ([INT-096](../../conformance/interpretations.md#int-096-a-test-outcome-scored-outside-outcome-processing)). The answer is the result as of the one revision that records the scores, whose `reason` is `external_score`, or `external_score_corrected` where one of the outcomes was scored before, and whose `change` names them.
+- The responses of each item scored are processed again, unless it is adaptive, and then the test's outcomes: a rule that adds `CONTENT` and `LANGUAGE` to the score of a choice counts them, and an outcome holds its score whatever a rule sets ([INT-044](../../conformance/interpretations.md#int-044-a-response-rule-that-sets-an-externally-scored-outcome-or-reads-one), [INT-096](../../conformance/interpretations.md#int-096-a-test-outcome-scored-outside-outcome-processing)). The answer is the result as of the one revision that records the scores, whose `reason` is `external_score`, or `external_score_corrected` where one of the outcomes was scored before, and whose `change` names them.
 - A request sent again with its [idempotency key](conventions.md#idempotency) adds no revision, and is answered with the result as it is.
 - The [state diagram](#the-result-of-an-attempt) gives the event each revision records.
 
@@ -220,7 +249,7 @@ api "$PROVATIA_URL/v1/attempts/$essay_attempt/result/revisions/2" \
   jq --exit-status '.items[0].outcomes.SCORE.base.float == 4' >/dev/null
 ```
 
-A [rescoring](deliveries.md#rescoring-a-delivery) of the delivery adds a revision with the reason `rescored` to each result whose outcomes it changes or an item of which it leaves out, and none to the others.
+A [rescoring](deliveries.md#rescoring-a-delivery) of the delivery adds a revision with the reason `rescored` to each result that another version then scores or an item of which it leaves out, and none to the others.
 
 ## Candidate files
 

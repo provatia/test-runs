@@ -4,7 +4,7 @@
  * Importing it loads the editor before the first test, and clears what the
  * browser keeps before each.
  */
-import type { Me, StoredQuestion } from "@provatia/platform-client";
+import type { Me, Scope, StoredQuestion } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 import { beforeAll, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -44,8 +44,8 @@ const ANI: Me = {
   assignments: [],
 };
 
-/** The screen of the page's path, as the shell shows it. */
-function Shown(): ReactNode {
+/** The screen of the page's path, as the shell shows it to `me`. */
+function Shown({ me }: { readonly me: Me }): ReactNode {
   const path = usePath();
   const screen = screenAt(path)?.screen;
   if (
@@ -53,14 +53,14 @@ function Shown(): ReactNode {
     screen === "/item-bank/questions/new/preview" ||
     screen === "/item-bank/passages/new"
   ) {
-    return itemBankScreens[screen]({}, ANI, () => undefined);
+    return itemBankScreens[screen]({}, me, () => undefined);
   }
   return screen === "/item-bank/:content/revision" ||
     screen === "/item-bank/:content/revision/preview" ||
     (screen === "/item-bank/:content" && path !== "/item-bank/itm_1")
     ? itemBankScreens[screen](
         { content: path.split("/")[2] ?? "" },
-        ANI,
+        me,
         () => undefined,
       )
     : null;
@@ -73,14 +73,17 @@ beforeAll(async () => {
   await textEditorStrings.load("en");
 });
 
-/** The screen at `path`, in a page that `ANI` has just opened. */
-export async function open(path = "/item-bank/questions/new") {
+/** The screen at `path`, in a page that `ANI` with `scopes` has just opened. */
+export async function open(
+  path = "/item-bank/questions/new",
+  scopes: readonly Scope[] = ANI.scopes,
+) {
   navigate(path);
   const { host, show } = showScreen(
     <main>
-      <Parts failed="failed">
+      <Parts>
         <Toasts>
-          <Shown />
+          <Shown me={{ ...ANI, scopes: [...scopes] }} />
         </Toasts>
       </Parts>
     </main>,
@@ -228,11 +231,12 @@ export function contentPage(
         ? {
             title: "Red planet",
             vendor_extensions: [],
+            companion_materials: [],
             misfit_rules: [],
             question_kinds: ["choice"],
             outcomes: [],
           }
-        : path.endsWith("/references") || path === "/v1/topics"
+        : /\/(references|examinations|topics)$/.test(path)
           ? { data: [] }
           : { ...RED, version }),
   );

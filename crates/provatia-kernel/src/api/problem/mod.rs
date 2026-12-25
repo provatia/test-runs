@@ -4,18 +4,20 @@
 mod responses;
 
 use std::fmt::Write;
-use std::num::NonZeroU32;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use opentelemetry::metrics::Counter;
+use opentelemetry::{KeyValue, global};
 use provatia_api::{
     BearerError, InvalidField, ProblemHeader, RequestCode, RequestError, UNAVAILABLE_RETRY_AFTER,
     capped, note_omitted, problem_response,
 };
 use provatia_qti::{Diagnostic, Position};
-use provatia_service::telemetry::RefusalCode;
+use provatia_service::telemetry::{RefusalCode, SCOPE};
 use provatia_service::{is_database_unavailable, log};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -28,46 +30,45 @@ pub(crate) use self::responses::{
 use crate::id::{DeliveryId, TestId};
 use crate::storage::NamingLate;
 
-/// An error the API answers with.
+/// How often the kernel could not use data it stored, by the kind of data.
+static UNUSABLE_STORED: LazyLock<Counter<u64>> = LazyLock::new(|| {
+    global::meter(SCOPE)
+        .u64_counter("provatia.stored_data.unusable")
+        .with_description("Stored data found not to be usable")
+        .build()
+});
+
+/// An error the API answers with, boxed where it is large, so that a result
+/// that holds one stays small.
 #[derive(Debug)]
 pub(crate) struct ApiError {
-    code: Code,
-    detail: String,
-    errors: Vec<Invalid>,
-    current_revision: Option<i32>,
-    /// In milliseconds, the runtime's precision, up to 49 days, which keeps
-    /// the problem small.
-    milliseconds_until_allowed: Option<NonZeroU32>,
-    /// Boxed, so that every other problem, which carries none, stays small.
-    unanswered_items: Option<Box<UnansweredItems>>,
-    position: Option<Box<str>>,
-    /// Boxed, so that every other problem, which carries none, stays small.
-    referenced_by: Option<Box<ReferencedBy>>,
-    /// A header the response carries besides its media type, boxed as
-    /// `referenced_by` is.
-    header: Option<Box<ProblemHeader>>,
+    problem: Box<Problem>,
+    /// A header the response carries besides its media type.
+    header: Option<ProblemHeader>,
     /// Whether the database or the object store failed.
     service_failed: bool,
 }
-
-/// The numbers of the questions a problem names as not answered.
-#[derive(Debug)]
-struct UnansweredItems(Vec<usize>);
 
 impl ApiError {
     /// A problem with the `code` of its condition and a `detail` for this
     /// occurrence.
     #[must_use]
     pub(crate) fn new(code: Code, detail: impl Into<String>) -> Self {
+        let status = code.status();
         Self {
-            code,
-            detail: detail.into(),
-            errors: Vec::new(),
-            current_revision: None,
-            milliseconds_until_allowed: None,
-            unanswered_items: None,
-            position: None,
-            referenced_by: None,
+            problem: Box::new(Problem {
+                kind: "about:blank",
+                title: status.canonical_reason().unwrap_or("Error"),
+                status: status.as_u16(),
+                code,
+                detail: detail.into(),
+                errors: Vec::new(),
+                current_revision: None,
+                seconds_until_allowed: None,
+                unanswered_items: None,
+                position: None,
+                referenced_by: None,
+            }),
             header: None,
             service_failed: false,
         }
@@ -77,17 +78,18 @@ impl ApiError {
     /// stale change was based on.
     #[must_use]
     pub(crate) fn with_current_revision(mut self, revision: i32) -> Self {
-        self.current_revision = Some(revision);
+        self.problem.current_revision = Some(revision);
         self
     }
 
     /// The problem reporting how long the candidate waits before a
-    /// minimum time allows what they asked for: `wait`, which the runtime
-    /// measures to the millisecond.
+    /// minimum time allows what they asked for: `wait`, rounded up to the
+    /// millisecond, so that who waits as long is not refused again.
     #[must_use]
     pub(crate) fn with_seconds_until_allowed(mut self, wait: Duration) -> Self {
-        let milliseconds = u32::try_from(wait.as_millis()).unwrap_or(u32::MAX);
-        self.milliseconds_until_allowed = NonZeroU32::new(milliseconds);
+        let milliseconds = u64::try_from(wait.as_nanos().div_ceil(1_000_000)).unwrap_or(u64::MAX);
+        self.problem.seconds_until_allowed =
+            Some(Duration::from_millis(milliseconds).as_secs_f64());
         self
     }
 
@@ -95,7 +97,7 @@ impl ApiError {
     /// their questions in the test.
     #[must_use]
     pub(crate) fn with_unanswered_items(mut self, numbers: Vec<usize>) -> Self {
-        self.unanswered_items = Some(Box::new(UnansweredItems(numbers)));
+        self.problem.unanswered_items = Some(numbers);
         self
     }
 
@@ -103,7 +105,7 @@ impl ApiError {
     /// the client has read the resources again.
     #[must_use]
     pub(crate) fn with_position(mut self, position: String) -> Self {
-        self.position = Some(position.into());
+        self.problem.position = Some(position);
         self
     }
 
@@ -111,14 +113,14 @@ impl ApiError {
     /// `media_type`, the patch format the endpoint takes.
     #[must_use]
     fn with_accept_patch(mut self, media_type: &'static str) -> Self {
-        self.header = Some(Box::new(ProblemHeader::AcceptPatch(media_type)));
+        self.header = Some(ProblemHeader::AcceptPatch(media_type));
         self
     }
 
     /// The problem asking the client to repeat the request after `wait`.
     #[must_use]
     pub(crate) fn with_retry_after(mut self, wait: Duration) -> Self {
-        self.header = Some(Box::new(ProblemHeader::RetryAfter(wait)));
+        self.header = Some(ProblemHeader::RetryAfter(wait));
         self
     }
 
@@ -138,7 +140,7 @@ impl ApiError {
         realm: &'static str,
         error: Option<BearerError>,
     ) -> Self {
-        self.header = Some(Box::new(ProblemHeader::Challenge { realm, error }));
+        self.header = Some(ProblemHeader::Challenge { realm, error });
         self
     }
 
@@ -158,14 +160,14 @@ impl ApiError {
                 .into_iter()
                 .map(|(test, version)| TestVersion { test, version }),
         );
-        self.referenced_by = Some(Box::new(ReferencedBy {
+        self.problem.referenced_by = Some(ReferencedBy {
             deliveries,
             test_versions,
-        }));
+        });
         let omitted = omitted_deliveries + omitted_test_versions;
         if omitted > 0 {
             // Writing to a string does not fail.
-            let _ = write!(self.detail, "; {omitted} more are not listed");
+            let _ = write!(self.problem.detail, "; {omitted} more are not listed");
         }
         self
     }
@@ -177,7 +179,7 @@ impl ApiError {
     #[must_use]
     pub(crate) fn with_errors(mut self, errors: impl IntoIterator<Item = Invalid>) -> Self {
         let (errors, omitted) = capped(errors);
-        self.errors = errors;
+        self.problem.errors = errors;
         self.with_omitted(omitted)
     }
 
@@ -185,7 +187,7 @@ impl ApiError {
     /// not listed.
     #[must_use]
     pub(crate) fn with_omitted(mut self, count: usize) -> Self {
-        note_omitted(&mut self.detail, count);
+        note_omitted(&mut self.problem.detail, count);
         self
     }
 
@@ -220,20 +222,22 @@ impl ApiError {
         )
     }
 
-    /// The database did not answer in time, as when its server is gone.
+    /// The `service`, the database or the object store, did not answer in
+    /// time, as when its server is gone.
     #[must_use]
-    pub(crate) fn database_unavailable() -> Self {
+    pub(crate) fn unavailable(service: &str) -> Self {
         Self::new(
             Code::TemporarilyUnavailable,
-            "the database did not answer in time; the request may be repeated",
+            format!("the {service} did not answer in time; the request may be repeated"),
         )
     }
 
     /// The kernel cannot use data it stored, which storing it validated:
-    /// the kernel failed. `stored` names the data, such as `content`, and
-    /// `reason` says what is wrong with it.
+    /// the kernel failed, and counts it. `stored` names the kind of data,
+    /// such as `content`, and `reason` says what is wrong with it.
     #[must_use]
-    pub(crate) fn unusable_stored(stored: &str, reason: &str) -> Self {
+    pub(crate) fn unusable_stored(stored: &'static str, reason: &str) -> Self {
+        UNUSABLE_STORED.add(1, &[KeyValue::new("provatia.stored_data", stored)]);
         Self::internal(
             &format!("stored {stored} cannot be used"),
             [("reason", json!(reason))],
@@ -243,7 +247,7 @@ impl ApiError {
     /// Whether the problem is that the path names no resource, as when a
     /// background worker finds the attempt it claimed removed since.
     pub(crate) fn is_not_found(&self) -> bool {
-        matches!(self.code, Code::NotFound)
+        matches!(self.problem.code, Code::NotFound)
     }
 
     /// Whether the problem is a failure of the database or the object
@@ -257,33 +261,13 @@ impl ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let status = self.code.status();
-        let document = Problem {
-            kind: "about:blank",
-            title: status.canonical_reason().unwrap_or("Error"),
-            status: status.as_u16(),
-            code: self.code,
-            detail: self.detail,
-            errors: self.errors,
-            current_revision: self.current_revision,
-            unanswered_items: self.unanswered_items.map(|items| items.0),
-            seconds_until_allowed: self
-                .milliseconds_until_allowed
-                .map(|wait| Duration::from_millis(wait.get().into()).as_secs_f64()),
-            position: self.position.map(String::from),
-            referenced_by: self.referenced_by.map(|referenced_by| *referenced_by),
-        };
-        let header = match (self.header, self.code) {
-            (Some(header), _) => Some(*header),
-            (None, Code::TemporarilyUnavailable) => {
-                Some(ProblemHeader::RetryAfter(UNAVAILABLE_RETRY_AFTER))
-            }
-            (None, _) => None,
-        };
-        let mut response = problem_response(status, document, header);
-        response
-            .extensions_mut()
-            .insert(RefusalCode(json!(self.code)));
+        let code = self.problem.code;
+        let header = self.header.or_else(|| {
+            matches!(code, Code::TemporarilyUnavailable)
+                .then_some(ProblemHeader::RetryAfter(UNAVAILABLE_RETRY_AFTER))
+        });
+        let mut response = problem_response(code.status(), self.problem, header);
+        response.extensions_mut().insert(RefusalCode(json!(code)));
         response
     }
 }
@@ -321,7 +305,7 @@ impl From<sqlx::Error> for ApiError {
                 "the database was unavailable",
                 [("error", json!(log::chain(&error)))],
             );
-            ApiError::database_unavailable()
+            ApiError::unavailable("database")
         } else {
             ApiError::internal("database error", [("error", json!(log::chain(&error)))])
         };
@@ -334,11 +318,20 @@ impl From<sqlx::Error> for ApiError {
 
 impl From<object_store::Error> for ApiError {
     /// An object store error is reported to the operator, never to the
-    /// client.
+    /// client. An object missing that a row names is the kernel's failure;
+    /// any other error may not meet a repeated request, and is answered
+    /// `temporarily_unavailable`.
     fn from(error: object_store::Error) -> Self {
+        let fields = [("error", json!(log::chain(&error)))];
+        let problem = if matches!(error, object_store::Error::NotFound { .. }) {
+            ApiError::internal("object store error", fields)
+        } else {
+            log::warning("the object store was unavailable", fields);
+            ApiError::unavailable("object store")
+        };
         ApiError {
             service_failed: true,
-            ..ApiError::internal("object store error", [("error", json!(log::chain(&error)))])
+            ..problem
         }
     }
 }
@@ -504,10 +497,9 @@ pub(crate) enum Code {
     /// A CAT engine or its token endpoint could not be reached, or did not
     /// accept a call; the request may be repeated.
     CatEngineFailed,
-    /// The kernel instance cannot tell whether the tenant is suspended, as
-    /// it has not read the tenant directory for too long, did not record
-    /// what the request stored in time, or the database did not answer in
-    /// time; the request may be repeated.
+    /// The kernel did not record what the request stored in time, or the
+    /// database or the object store did not answer in time; the request may
+    /// be repeated.
     TemporarilyUnavailable,
 }
 
@@ -829,12 +821,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_wait_is_rounded_up_to_the_millisecond() {
+        let refused = ApiError::new(Code::MinimumTimeNotElapsed, "too early")
+            .with_seconds_until_allowed(Duration::from_micros(1_200));
+        assert_eq!(refused.problem.seconds_until_allowed, Some(0.002));
+    }
+
+    #[test]
     fn every_temporarily_unavailable_asks_for_a_wait() {
         for (problem, wait) in [
-            (ApiError::database_unavailable(), "1"),
+            (ApiError::unavailable("database"), "1"),
             (ApiError::from(NamingLate), "1"),
             (
-                ApiError::database_unavailable().with_retry_after(Duration::from_secs(10)),
+                ApiError::unavailable("database").with_retry_after(Duration::from_secs(10)),
                 "10",
             ),
         ] {

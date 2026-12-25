@@ -78,7 +78,7 @@ async fn a_result_out_of_100_waits_for_the_mark_of_an_essay() {
     };
     assert_eq!(
         held().await,
-        [json!("awaiting_marking"), json!(20.0), json!(false)]
+        [json!("awaiting_marking"), Value::Null, Value::Null]
     );
 
     let marking = Duration::from_secs(30);
@@ -110,6 +110,72 @@ async fn a_result_out_of_100_waits_for_the_mark_of_an_essay() {
             &json!(100.0)
         ]
     );
+}
+
+/// platform/examinations#Two of four essays
+/// platform/examinations#Score turned to one out of 100
+#[tokio::test]
+async fn a_draft_says_what_its_papers_are_worth_until_its_test_is_scored_out_of_100() {
+    let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let package = scored_package(&[3, 3, 3, 3, 3, 1, 2, 3, 5].map(|points| (points, "A")));
+    let items: Vec<Value> = imported_items(&instance, &session, &package)
+        .await
+        .iter()
+        .map(|item| json!({ "item": item }))
+        .collect();
+    let (choices, essays) = items.split_at(5);
+    let essays = instance
+        .post(
+            "/v1/question-sets",
+            &session,
+            &json!({ "title": "Essays", "select": 2, "items": essays }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
+    let mut stated = json!({
+        "title": "Biology",
+        "navigation_mode": "nonlinear",
+        "parts": [{ "title": "Biology", "sections": [
+            { "title": "Choices", "items": choices },
+            { "question_set": essays["id"] },
+        ] }],
+    });
+    let test = assembled(&instance, &session, &stated).await;
+    let examination = examination_of(&instance, &session, (&test, 1), &open_window()).await;
+    let path = format!("/v1/examinations/{examination}");
+
+    // 15 points of the choices, and 1 and 2, or 3 and 5, of the essays.
+    assert_eq!(
+        instance.read(&path, &session).await["paper_points"],
+        json!({
+            "least": 18.0, "most": 23.0,
+            "sections": [{ "title": "Essays", "select": 2, "items": 4 }],
+        })
+    );
+
+    stated["score_scale"] = json!("out_of_100");
+    let versions = format!(
+        "/v1/tests/{}/versions",
+        test["id"].as_str().expect("an identifier")
+    );
+    let next = instance
+        .post(&versions, &session, &stated)
+        .await
+        .json_with(StatusCode::CREATED);
+    let offered = json!({ "test_version": next["version"] });
+    let changed = instance.patch(&path, &session, &offered).await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    assert_eq!(
+        instance.read(&path, &session).await.get("paper_points"),
+        None
+    );
+    // Both are written with their assembly, and computed by no reading.
+    let written: Vec<bool> =
+        sqlx::query_scalar("SELECT paper_points IS NOT NULL FROM assemblies ORDER BY version")
+            .fetch_all(&instance.database.pool)
+            .await
+            .expect("the assemblies");
+    assert_eq!(written, [true, false]);
 }
 
 /// platform/test-assembly#Imported question without a maximum

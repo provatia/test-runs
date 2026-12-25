@@ -243,7 +243,9 @@ async fn a_root_holds_a_section_of_another_in_the_version_it_had() {
             .describe_content_version(&test.id, version)
             .await
             .expect("a description");
-        let items: Vec<&str> = described.items.iter().map(QtiIdentifier::as_str).collect();
+        let items: Vec<&str> = (described.items.iter())
+            .map(|item| item.qti_identifier.as_str())
+            .collect();
         assert_eq!(items, [import.items[0].qti_identifier.as_str()]);
     }
 }

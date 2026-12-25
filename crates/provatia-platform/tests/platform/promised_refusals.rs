@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use axum::Router;
 use provatia_api::MAX_DOCUMENT_BYTES;
 use provatia_platform::id::{
-    AttemptId, CandidateRecordId, GroupId, ResponseToMarkId, SectionId, StaffMemberId, TestId,
+    AttemptId, CandidateRecordId, ExaminationId, GroupId, ResponseToMarkId, SectionId,
+    StaffMemberId, TestId,
 };
 use provatia_service_testing::LocalServer;
 use reqwest::header::{CONTENT_TYPE, IF_MATCH};
@@ -31,7 +32,7 @@ const WRITING: &str = "
         SELECT organization_id, 'att_00000000000000000000000007', entry_id, now() FROM entries;
     UPDATE entries SET attempt_id = 'att_00000000000000000000000007', state = 'admitted';
     UPDATE entry_tokens SET standing = 'admitted';
-    UPDATE examinations SET rescored = true;
+    UPDATE examinations SET rescorings_ended = 1;
     INSERT INTO responses (organization_id, response_id, examination_id, entry_id, attempt_id,
                            item_key, item_title, outcomes, reserved_by, reserved_by_id, reserved_at)
         SELECT organization_id, '00000000-0000-0000-0000-000000000007', examination_id, entry_id,
@@ -60,6 +61,25 @@ const CHOOSING: &str = "
     UPDATE entry_attempts SET completed_at = now();
     UPDATE entries SET state = 'completed';
     UPDATE examinations SET candidates_may_cancel = true, results_released = 'at_completion';";
+
+/// Another examination offers another version of the test, and holds an entry
+/// of a candidate of its own: every entry states additional time.
+const BESIDE_ANOTHER: &str = r#"
+    INSERT INTO candidate_records
+            (organization_id, candidate_record_id, name, reference, candidate)
+        SELECT organization_id, '00000000-0000-0000-0000-000000000007', 'Budi Santoso', 'P007',
+               gen_random_uuid()::text
+        FROM organizations;
+    INSERT INTO examinations
+        SELECT (jsonb_populate_record(made, '{
+                   "examination_id": "00000000-0000-0000-0000-000000000007",
+                   "test_version": 2, "state": "draft", "delivery_id": null }')).*
+        FROM examinations AS made;
+    INSERT INTO entries (organization_id, entry_id, examination_id, candidate_record_id)
+        SELECT organization_id, gen_random_uuid(), '00000000-0000-0000-0000-000000000007',
+               '00000000-0000-0000-0000-000000000007'
+        FROM organizations;
+    UPDATE entries SET additional_seconds = '{ "P1": 600 }';"#;
 
 /// The examination is taken in Safe Exam Browser.
 const IN_SAFE_EXAM_BROWSER: &str = "
@@ -195,6 +215,7 @@ impl Stand {
     }
 }
 
+/// platform/rescoring#Corrections of a draft
 #[tokio::test]
 async fn every_endpoint_that_needs_a_published_examination_refuses_a_draft() {
     let stand = Stand::after(&[DRAFT]).await;
@@ -263,6 +284,22 @@ fn asking_the_kernel(operation: &Operation) -> (&'static [&'static str], Option<
             set(
                 "context_values",
                 json!({ "FORM": { "base": { "identifier": "A" } } }),
+            );
+            &[]
+        }
+        ("POST", "/v1/examinations/{examination}/entries") => {
+            set("candidate_records", json!([CandidateRecordId::from(ADDED)]));
+            set("take_along_from", json!(ExaminationId::from(ADDED)));
+            &[BESIDE_ANOTHER]
+        }
+        ("POST", "/v1/examinations/{examination}/entries/{entry}/move") => {
+            set("examination", json!(ExaminationId::from(ADDED)));
+            &[BESIDE_ANOTHER]
+        }
+        ("POST", "/v1/examinations/{examination}/entries/import") => {
+            set(
+                "candidates",
+                json!([{ "reference": "P001", "name": "Ani Wijaya", "outcomes": { "SKD": 398 } }]),
             );
             &[]
         }

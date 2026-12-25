@@ -1,5 +1,7 @@
 import { css } from "lit";
 
+import { PICTURE } from "../content/picture-styles.js";
+
 /**
  * The styles of dragging, which the gap match, the graphic gap match, and
  * the order interaction share: the handle a choice is dragged by, holding
@@ -8,6 +10,7 @@ import { css } from "lit";
  * them takes the part `ICON` too, for the grip.
  */
 export const DRAG_STYLES = css`
+  ${PICTURE}
   .handle {
     display: inline-flex;
     align-self: stretch;

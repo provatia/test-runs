@@ -40,17 +40,12 @@ pub(crate) fn names(root: &Path, programme: &Programme) -> Result<Vec<String>> {
 }
 
 /// The scripts of `programme`, below `root`, by name, each step that answers
-/// sections of `sheet`, its format sheet, written out as the steps that give
-/// each answer.
-pub(crate) fn read(
-    root: &Path,
-    programme: &Programme,
-    sheet: &FormatSheet,
-) -> Result<BTreeMap<String, Value>> {
+/// sections of its test written out as the steps that give each answer.
+pub(crate) fn read(root: &Path, programme: &Programme) -> Result<BTreeMap<String, Value>> {
     let runs = root.join(&programme.name).join(RUNS);
     let scripts = names(root, programme)?.into_iter().map(|name| {
         let script = sheets::parse(&runs.join(&name))?;
-        let script = written_out(script, sheet)
+        let script = written_out(script, &programme.sheet)
             .map_err(|error| format!("{}/{name}: {error}", programme.path(RUNS)))?;
         Ok((name, script))
     });
@@ -138,6 +133,9 @@ impl Answers {
 /// `letters`, one for each question, give it.
 fn responses(section: &Section, letters: &str) -> Result<Vec<(String, Map<String, Value>)>> {
     let identifier = &section.identifier;
+    if section.parallel_forms.is_some() {
+        return Err(format!("{identifier} is given in versions, which letters do not name").into());
+    }
     let (given, count) = (letters.chars().count(), section.questions.count);
     if given != count {
         return Err(format!("{identifier} has {count} questions, not {given}").into());
@@ -156,7 +154,7 @@ fn responses(section: &Section, letters: &str) -> Result<Vec<(String, Map<String
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_material::programme;
+    use crate::test_material::{cited, programme, sheet};
 
     /// The steps that each of `answers` in turn stands for in the made-up
     /// testing programme, whose sections `listening1` and `reading1` each have
@@ -167,14 +165,21 @@ mod tests {
         for part in format["parts"].as_array_mut().expect("the parts") {
             part["sections"][0]["questions"]["count"] = 6.into();
         }
+        let sections = format["parts"][0]["sections"].as_array_mut();
+        sections.expect("the sections").push(json!({
+            "identifier": "listening2",
+            "title": "Listening in versions",
+            "questions": cited(json!({ "count": 1 })),
+            "parallelForms": cited(json!({ "count": 2 })),
+            "questionKinds": [cited(json!({ "interaction": "choice", "choices": 4 }))],
+            "scoring": cited(json!({ "correct": 1, "incorrect": 0, "unanswered": 0 })),
+        }));
         let reading = &mut format["parts"][1];
-        reading["navigation"] = json!({ "mode": "linear", "demands": [] });
-        reading["sections"][0]["questionKinds"] = json!([
-            { "interaction": "choice", "choices": 4, "together": 2, "count": 2, "demands": [] },
-            { "interaction": "choice", "choices": 3, "count": 3, "demands": [] },
-            { "interaction": "textEntry", "count": 1, "demands": [] },
-        ]);
-        let sheet = FormatSheet::new(&format).expect("the sheet is read");
+        reading["navigation"] = cited(json!({ "mode": "linear" }));
+        reading["sections"][0]["questionKinds"] = cited(
+            json!([{ "interaction": "choice", "choices": 4, "together": 2, "count": 2 }, { "interaction": "choice", "choices": 3, "count": 3 }, { "interaction": "textEntry", "count": 1 }]),
+        );
+        let sheet = sheet(&format);
         let mut steps: Vec<Value> = answers
             .iter()
             .map(|answers| json!({ "at": "2027-04-10T09:00:00+07:00", "answers": answers }))
@@ -261,6 +266,10 @@ mod tests {
                 "the test has no section speaking1",
             ),
             (
+                json!({ "listening2": "A" }),
+                "listening2 is given in versions, which letters do not name",
+            ),
+            (
                 json!({ "listening1": "ABCD." }),
                 "listening1 has 6 questions, not 5",
             ),
@@ -290,7 +299,7 @@ mod tests {
 
     #[test]
     fn a_step_that_answers_and_does_more_is_refused() {
-        let sheet = FormatSheet::new(&programme().format).expect("the sheet is read");
+        let sheet = programme().read().sheet;
         let step = json!({ "at": "2027-04-10T09:00:00+07:00", "answers": {}, "expect": {} });
         let error = written_out(json!({ "steps": [step] }), &sheet).expect_err("it is refused");
         assert_eq!(

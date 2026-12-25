@@ -84,9 +84,10 @@ While a tenant is suspended, its data is kept, and requests are answered so:
 |---|---|
 | With a valid API credential or candidate session token of the tenant | `403` and `tenant_suspended` |
 | With any other secret | `401` and `unauthenticated` |
-| Of any tenant, to an instance that has not read the suspended tenants for 5 seconds | `503` and `temporarily_unavailable`, until a read succeeds ([Caches](../kernel.md#caches)) |
 
-The instance that suspends a tenant refuses its requests from then on, and every other within 5 seconds. Once the tenant is reinstated, the same credentials and tokens are accepted. The suspension stops no time: an attempt whose time ends meanwhile is completed, and a delivery closes at its `ends_at`.
+Every instance refuses the requests it receives after the answer to the suspension; one received before, such as a read that waits for an event, is answered. Once the tenant is reinstated, the same credentials and tokens are accepted. The suspension stops no time and no work asked for before: an attempt whose time ends meanwhile is completed, a delivery closes at its `ends_at`, and an erasure is carried out.
+
+The state is stored on the tenant's database, where each request finds it, and in the tenant directory on `main`, which these endpoints show. When a database fails between the two, the answer is `internal_error` or `temporarily_unavailable`, and the tenant may be shown as `active` while its requests are refused, never as `suspended` while they are accepted. Give the request again, with the same idempotency key or without, to complete it.
 
 No endpoint deletes a tenant; [a command on the host](../kernel.md#deleting-a-tenant) does. Meanwhile its `state` is `deleting`, its requests are answered as a suspended tenant's, and suspending it, reinstating it, or reading its use is refused with `409` and `tenant_deleting`. Then no endpoint knows it.
 
@@ -109,7 +110,7 @@ The answer is `201 Created`, with `Location: /v1/tenants/<tenant>/credentials/<c
 
 A tenant has one client that starts attempts, since whoever holds a second credential with `attempts:write` starts attempts in every delivery of the tenant, those of the other client included. While one is neither revoked nor expired, another is refused with `409` and `another_starts_attempts`, whose `detail` names the first: create a tenant for the new client. To replace the credential of the client there is, add `"even_if_another_starts_attempts": true`, and revoke the old one once the client has the new.
 
-A repeat with an idempotency key returns the credential the first request issued, without its secret, and issues no second one. The credential is committed on the tenant's database before the key is recorded in the tenant directory, so a request answered with `internal_error` may have issued a credential whose secret no response held: listing the tenant's credentials shows it, as does a repeat refused with `another_starts_attempts`, and revoking it ends it. An unknown tenant is answered with `not_found`, and a request is refused with `invalid_request` when:
+A repeat with an idempotency key returns the credential the first request issued, without its secret, and issues no second one. The credential is committed on the tenant's database before the key is recorded in the tenant directory, so a request answered with `internal_error` or `temporarily_unavailable` may have issued a credential whose secret no response held: listing the tenant's credentials shows it, as does a repeat refused with `another_starts_attempts`, and revoking it ends it. An unknown tenant is answered with `not_found`, and a request is refused with `invalid_request` when:
 
 | Condition | Names |
 |---|---|

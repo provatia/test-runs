@@ -2,6 +2,7 @@ import { voiceOverTest as test } from "@guidepup/playwright";
 import { expectSpoken } from "@provatia/browser-testing/voice-over";
 
 import { ENGLISH } from "../../src/locales/english.ts";
+import { CHOICE_LABELS } from "../../src/locales/languages.ts";
 import {
   admitEvery,
   CANDIDATE_NAME,
@@ -15,14 +16,14 @@ test("VoiceOver says the name of a candidate who enters their access code with t
   page,
   voiceOver,
 }) => {
-  const { attempt, entry, language, start, waiting } = ENGLISH;
+  const { attempt, entry, start, waiting } = ENGLISH;
   const examination = await publishedExamination("nothing");
   await page.goto(PAGES);
   await expectPage(page, entry.title);
   await voiceOver.navigateToWebContent();
 
   await voiceOver.press("Tab", { capture: false });
-  await expectSpoken(language);
+  await expectSpoken(CHOICE_LABELS.en);
   await voiceOver.press("Tab", { capture: false });
   await expectSpoken(entry.accessCode);
   // The last symbol enters, which the field's description has said.

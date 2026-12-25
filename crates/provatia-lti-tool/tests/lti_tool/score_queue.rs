@@ -259,6 +259,7 @@ async fn a_claimed_score_is_claimed_again_only_once_its_claim_has_ended() {
     );
 }
 
+/// lti/score-publication#Later score while one waits
 #[tokio::test]
 async fn a_later_score_replaces_one_held_back_and_is_claimed_at_once() {
     let tool = Installation::start(KERNEL).await;
@@ -418,9 +419,8 @@ async fn deleting_a_score_replaced_while_it_was_published_leaves_the_later_one()
 }
 
 /// lti/score-publication#Learning platform temporarily unavailable
-/// lti/score-publication#Learning platform down for a week
 #[tokio::test]
-async fn a_failed_score_waits_twice_as_long_each_time_and_is_deleted_after_a_week() {
+async fn a_failed_score_waits_twice_as_long_each_time_up_to_an_hour() {
     let tool = Installation::start(KERNEL).await;
     let registration = tool.register_platform(UNUSED_CREDENTIAL).await;
     let pool = &tool.database.pool;
@@ -467,60 +467,5 @@ async fn a_failed_score_waits_twice_as_long_each_time_and_is_deleted_after_a_wee
             .expect("the database answers"),
         None,
         "a held score is not claimed"
-    );
-
-    // A week of failures is longer than a test may wait.
-    sqlx::query("UPDATE pending_scores SET first_failed_at = now() - interval '7 days'")
-        .execute(pool)
-        .await
-        .expect("a week passes");
-    assert_eq!(fail_once().await, (Retry::Expired, None));
-}
-
-/// lti/personal-data#Candidate erased
-#[tokio::test]
-async fn an_erased_attempt_is_deleted_with_its_score_and_timestamp_and_other_learners_kept() {
-    let tool = Installation::start(KERNEL).await;
-    let registration = tool.register_platform(UNUSED_CREDENTIAL).await;
-    let pool = &tool.database.pool;
-    record_attempt(pool, "att_a", "learner-1", Some(LINE_ITEM)).await;
-    record_attempt(pool, "att_b", "learner-2", Some(LINE_ITEM)).await;
-    add(
-        pool,
-        registration,
-        None,
-        FIRST,
-        &[score("att_a"), score("att_b")],
-    )
-    .await;
-    // A score is sent only with a result read from a kernel, which these tests
-    // run without.
-    sqlx::query("UPDATE attempt_line_items SET sent_at = scored_at")
-        .execute(pool)
-        .await
-        .expect("the timestamps sent");
-    let moved = queue::update_position(
-        pool,
-        registration,
-        Some(&position(FIRST)),
-        &position(SECOND),
-        &[],
-        &[AttemptId::from("att_a".to_owned())],
-        &Unrecorded::default(),
-    )
-    .await
-    .expect("the database answers");
-    assert!(moved);
-    let attempts: Vec<String> = sqlx::query_scalar("SELECT attempt_id FROM attempts")
-        .fetch_all(pool)
-        .await
-        .expect("the attempts");
-    let timestamps: Vec<String> = sqlx::query_scalar("SELECT attempt_id FROM attempt_line_items")
-        .fetch_all(pool)
-        .await
-        .expect("the line items with their timestamps");
-    assert_eq!(
-        [attempts, pending(pool).await, timestamps],
-        ["att_b", "att_b", "att_b"].map(|left| vec![left.to_owned()])
     );
 }

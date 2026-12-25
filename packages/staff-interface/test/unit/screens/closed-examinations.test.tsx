@@ -3,11 +3,18 @@ import type { Organization } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { ENGLISH } from "../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../src/locales/examinations/english.ts";
 import { ENGLISH as SETTINGS } from "../../../src/locales/settings/english.ts";
 import { ExaminationScreen } from "../../../src/screens/examinations/examination.tsx";
 import { ClosedExaminationSettings } from "../../../src/screens/settings/closed-examinations.tsx";
-import { answerRequests, buttonOf, showScreen } from "../../support.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  drawn,
+  press,
+  showScreen,
+} from "../../support.tsx";
 import { DRAFT } from "./examinations/support.ts";
 
 /** An organisation that keeps its closed examinations. */
@@ -95,6 +102,41 @@ test("a retention out of range is refused with the days it may have", async () =
   buttonOf(host, words.turnOn).click();
 
   await expect.poll(() => host.textContent).toContain(words.retentionRule);
+});
+
+/** platform/staff-interface/actions#Deleting an examination with score reports */
+test("the question before a deletion names the score reports that go with the examination, where there are any", async () => {
+  const words = EXAMINATIONS.examinations;
+  const me = {
+    assignments: [],
+    roles: ["administrator"],
+    scopes: ["records:delete"],
+  };
+  const asked = async (issued: object) => {
+    answerRequests(() => ({
+      ...DRAFT,
+      state: "closed",
+      entries: 30,
+      ...issued,
+    }));
+    const { host, show } = showScreen(
+      <ExaminationScreen id="exm_1" me={me as never} />,
+    );
+    await expect.poll(() => host.textContent).toContain(words.stages.done);
+    press(buttonOf(host, ENGLISH.more));
+    await drawn();
+    press(buttonOf(host, words.delete));
+    await drawn();
+    const question = document.querySelector("dialog:modal")?.textContent;
+    show(null);
+    return question;
+  };
+
+  expect(await asked({ score_reports_issued: 28 })).toContain(
+    `${words.deleteClosedConsequences} ${words.deleteReports(28)}`,
+  );
+  expect(await asked({})).toContain(words.deleteClosedConsequences);
+  expect(await asked({})).not.toContain("score report");
 });
 
 /** platform/staff-interface/settings#Page of a closed examination */

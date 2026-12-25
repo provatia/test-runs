@@ -13,9 +13,21 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { admissionRuns, deliveryRuns } from "../steps/delivery.ts";
-import { reportRuns, terminatedRuns } from "../steps/results.ts";
-import { answerStatements, expectOptions } from "../steps/question-screen.ts";
+import {
+  admissionRuns,
+  deliveryRuns,
+  identityRuns,
+} from "../steps/delivery.ts";
+import {
+  reportRuns,
+  resultLaterRun,
+  terminatedRuns,
+} from "../steps/results.ts";
+import {
+  answerStatements,
+  expectOptions,
+  screenReaderRun,
+} from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
 
 test.use({ timezoneId: TIME_ZONE });
@@ -67,6 +79,7 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
   await ani.getByRole("button", { name: "Start" }).click();
 
   // The practice asks one question of each kind.
+  await screenReaderRun(runs, ani, 5);
   await runs.run("three kinds of question", async () => {
     await expectOptions(ani, "ABCDE");
     await answer(ani, "A");
@@ -90,7 +103,7 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
   }
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  const scoresAtEnd = await ani.locator(".score").count();
+  await resultLaterRun(runs, ani);
 
   // Budi and Citra answer nothing.
   await takeUnanswered(await newPage(browser), codeOf(BUDI));
@@ -99,7 +112,6 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
   await closeExamination(administrator, id);
   await releaseOnceScored(administrator, id, 3);
   await runs.run("result after release", async () => {
-    expect(scoresAtEnd, "scores shown on the end page").toBe(0);
     await expectResult(ani, codeOf(ANI), "641.42");
   });
   // A score of each subtest, and none of the whole test.
@@ -145,9 +157,16 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
     programme: "utbk-snbt",
     test: "UTBK SNBT",
   });
+  await identityRuns(
+    runs,
+    browser,
+    { programme: "utbk-snbt", test: "UTBK SNBT" },
+    ["slip with photo and room"],
+  );
   await terminatedRuns(runs, browser, {
     programme: "utbk-snbt",
     test: "UTBK SNBT",
+    rank: ["SCORE"],
   });
   runs.write();
 });

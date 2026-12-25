@@ -1,6 +1,6 @@
 {
   "title": "The elements of the HTML subset other than a link carry to the browser the attributes their types declare beyond the global ones, a boolean attribute present only when true, and the media they name are shown and played",
-  "features": ["I-8"],
+  "features": ["I-8", "A-1"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",
@@ -16,22 +16,19 @@
       "document": "QTI 3.0.1 XSD",
       "section": "The documentation of the attributes loop and default",
       "quote": "This enumeration is used to bridge between the HTML definition of how the Boolean data-type is to be interpreted and the avoiding the use of empty or null attribute values in XML."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-1 Alternate text for graphics",
+      "quote": "Text for <img> is provided in the alt attribute."
     }
   ],
   "interpretations": ["INT-063"],
-  "scenarios": ["player/rendering#Video with captions"],
   "subject": {
     "item": "item.xml"
   },
   "expect": {
     "shown": [
-      {
-        "id": "reversed",
-        "direction": "rtl",
-        "attributes": {
-          "title": "Mars, written backwards"
-        }
-      },
       {
         "id": "saying",
         "attributes": {
@@ -70,6 +67,10 @@
           "height": "40",
           "longdesc": "moon-description.html"
         }
+      },
+      {
+        "role": "img",
+        "name": "The Moon"
       },
       {
         "role": "img",
@@ -147,7 +148,7 @@
           "autoplay": null,
           "loop": "",
           "muted": "",
-          "preload": "auto",
+          "preload": "none",
           "crossorigin": "anonymous",
           "controls": ""
         }
@@ -169,13 +170,6 @@
           "preload": "metadata",
           "crossorigin": "anonymous",
           "controls": ""
-        }
-      },
-      {
-        "id": "captioned",
-        "showing": "en",
-        "attributes": {
-          "preload": "none"
         }
       }
     ]

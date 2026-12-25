@@ -18,7 +18,7 @@ use provatia_authoring::questions::Question;
 use provatia_kernel_client::{
     AttemptQuery, AttemptState, CandidateId, CatEngineCredentials, Client, ContentKind,
     ContentQuery, CreateDelivery, Delivery, ItemToPlace, PlacedItem, ProblemCode, QtiValue,
-    RequestError, ResourceId, ReviewPolicy, RootId, StartAttempt, TestId,
+    RequestError, ResourceId, RootId, StartAttempt, TestId,
 };
 use provatia_qti::Identifier;
 use provatia_service::log;
@@ -709,19 +709,9 @@ async fn attempt(
     let delivery = client
         .create_delivery(
             &CreateDelivery {
-                test,
-                test_version,
                 title: Some(&name),
-                review_policy: ReviewPolicy::None,
-                ends_at: None,
-                end_waits_for_answers: false,
-                answers_final_when_chosen: false,
-                exposure_limit_percent: None,
-                break_seconds: None,
-                part_schedule: &[],
-                time_warning_minutes: None,
-                safe_exam_browser: None,
                 cat_engine_credentials: &request.cat_engine_credentials,
+                ..CreateDelivery::of(test, test_version)
             },
             &format!("{name}-delivery"),
         )

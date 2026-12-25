@@ -4,10 +4,10 @@
 //! repeat has the effect of one request (section 9.2.2), and only while the
 //! answer can still come within the time a request has.
 
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use reqwest::header::RETRY_AFTER;
-use reqwest::{Method, Request, Response, StatusCode};
+use reqwest::{Request, Response, StatusCode};
 use tokio::time::Instant;
 
 use super::{HttpClient, IDEMPOTENCY_KEY};
@@ -57,41 +57,83 @@ impl Repeats {
     }
 }
 
-/// The time the `Retry-After` of `response` asks the client to wait (RFC
-/// 9110, section 10.2.3): its delay in seconds, or the time until its
-/// HTTP-date, in any of the three formats a recipient accepts (section
-/// 5.6.7); none when it has neither.
+/// The time the `Retry-After` of `response` asks the client to wait, in the
+/// seconds that the kernel writes; none when it holds no such number.
 fn retry_after(response: &Response) -> Duration {
-    let Some(value) = response
+    response
         .headers()
         .get(RETRY_AFTER)
-        .and_then(|value| value.to_str().ok())
-        .map(str::trim)
-    else {
-        return Duration::ZERO;
-    };
-    if !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()) {
-        // A delay past what a `u64` holds is one no request outlasts.
-        return value.parse().map_or(Duration::MAX, Duration::from_secs);
-    }
-    httpdate::parse_http_date(value)
-        .ok()
-        .and_then(|date| date.duration_since(SystemTime::now()).ok())
-        .unwrap_or(Duration::ZERO)
+        .and_then(|value| value.to_str().ok()?.parse().ok())
+        .map_or(Duration::ZERO, Duration::from_secs)
 }
 
 /// Whether `request` has the effect of one when it is sent again, as its
 /// method (RFC 9110, section 9.2.2) or its `Idempotency-Key` says.
 pub(super) fn is_idempotent(request: &Request) -> bool {
-    matches!(
-        *request.method(),
-        Method::GET | Method::HEAD | Method::PUT | Method::DELETE | Method::OPTIONS
-    ) || request.headers().contains_key(IDEMPOTENCY_KEY)
+    request.method().is_idempotent() || request.headers().contains_key(IDEMPOTENCY_KEY)
 }
 
-/// A number drawn from 0 up to 1.
+/// A number drawn from 0 to below 1.
 fn random_fraction() -> f64 {
     let mut bytes = [0; 4];
     getrandom::fill(&mut bytes).expect("the operating system supplies random bytes");
-    f64::from(u32::from_le_bytes(bytes)) / f64::from(u32::MAX)
+    f64::from(u32::from_le_bytes(bytes)) / 2_f64.powi(32)
+}
+
+#[cfg(test)]
+mod tests {
+    use reqwest::header::HeaderValue;
+    use reqwest::{Method, Url};
+
+    use super::*;
+
+    /// An answer of 503 that asks to wait `seconds`, or for no time.
+    fn busy(seconds: Option<u32>) -> Response {
+        let mut busy = axum::http::Response::new("");
+        *busy.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+        if let Some(seconds) = seconds {
+            busy.headers_mut().insert(RETRY_AFTER, seconds.into());
+        }
+        busy.into()
+    }
+
+    /// platform/api-conventions#Time the kernel asks to wait
+    #[tokio::test(start_paused = true)]
+    async fn a_pause_is_the_time_asked_for_and_a_share_of_a_ceiling_that_doubles_to_8_seconds() {
+        let mut repeats = Repeats::new();
+        for (asked, ceiling) in [
+            (Some(1), 1.0),
+            (None, 2.0),
+            (None, 4.0),
+            (None, 8.0),
+            (None, 8.0),
+        ] {
+            let pause = repeats.pause(&busy(asked)).expect("a repeat");
+            let drawn = pause.as_secs_f64() - asked.map_or(0.0, f64::from);
+            assert!(
+                drawn > ceiling / 2.0 && drawn <= ceiling,
+                "{pause:?} under a ceiling of {ceiling} s"
+            );
+        }
+    }
+
+    /// platform/api-conventions#Kernel busy past the time of a request
+    #[tokio::test(start_paused = true)]
+    async fn no_repeat_begins_past_the_time_of_a_request() {
+        let mut repeats = Repeats::new();
+        assert_eq!(repeats.pause(&busy(Some(30))), None);
+        tokio::time::advance(REPEATS_WITHIN).await;
+        assert_eq!(repeats.pause(&busy(None)), None);
+    }
+
+    #[test]
+    fn a_post_has_the_effect_of_one_with_a_key() {
+        let url = Url::parse("https://kernel.example/v1/deliveries").expect("a URL");
+        assert!(is_idempotent(&Request::new(Method::GET, url.clone())));
+        let mut post = Request::new(Method::POST, url);
+        assert!(!is_idempotent(&post));
+        post.headers_mut()
+            .insert(IDEMPOTENCY_KEY, HeaderValue::from_static("delivery-1"));
+        assert!(is_idempotent(&post));
+    }
 }

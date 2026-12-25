@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import type { StartCode } from "@provatia/platform-client";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 
+import { ATTEMPT_STRINGS } from "../../src/locales/attempt.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import {
   admitEvery,
@@ -60,7 +61,7 @@ test("a waiting candidate who is admitted is shown the start page, and no attemp
       ENGLISH.waiting.identity(CANDIDATE_NAME, examination.reference),
     ),
   ).toBeVisible();
-  await expect(page.getByText(ENGLISH.start.explanation)).toBeVisible();
+  await expect(page.getByText(ATTEMPT_STRINGS.en.fromStart)).toBeVisible();
   await expect(page.locator("provatia-item")).toHaveCount(0);
   expect((await entryOf(examination)).attempt_count).toBe(0);
 });
@@ -75,7 +76,7 @@ test("a candidate who presses Start is shown the first item and the test's whole
   const examination = await publishedExamination("nothing");
   await waiting(page, examination);
   await admitEvery(examination);
-  await expect(page.getByText(ENGLISH.start.explanation)).toBeVisible();
+  await expect(page.getByText(ATTEMPT_STRINGS.en.fromStart)).toBeVisible();
 
   await pressStart(page);
 

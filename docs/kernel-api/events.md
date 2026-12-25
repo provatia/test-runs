@@ -32,8 +32,6 @@ A position is opaque, and reveals nothing of other tenants ([Event positions](..
 
 | Type | Recorded when | Actor | `state` |
 |---|---|---|---|
-| `content.versioned` | An item, a test, a section, or a stimulus gains a version, created or imported | The credential | `version` |
-| `content.deleted` | An item, a test, a section, or a stimulus is deleted, with every version | The credential | None |
 | `delivery.created` | A delivery is created | The credential | `test`, `test_version`, `state` |
 | `delivery.updated` | A delivery's title, review policy, end, schedule, or keys of Safe Exam Browser change | The credential | `title`, `review_policy`, `ends_at` when the delivery has an end, and `part_schedule` when it has one |
 | `delivery.closed` | A delivery is closed, on request or at its end | The credential, or the kernel at the delivery's end | `state` |
@@ -47,7 +45,7 @@ A position is opaque, and reveals nothing of other tenants ([Event positions](..
 | `candidate.removed` | The data of an erasure's attempts is removed; the resource is as for `candidate.erased` | The kernel | `erasure` and `attempts`, as for `candidate.erased` |
 | `attempt.completed` | An attempt is completed | The candidate; the credential that terminated it; or the kernel, when the test's maximum time elapses or the delivery ends | `delivery`, `state` |
 | `result.created` | A completed attempt's result is created | The actor of its `attempt.completed` | `attempt`, `status`, `revision` |
-| `result.revised` | A result gains a revision that does not make it final: a score supplied while another is still missing, a score corrected, or outcomes a rescoring changed | The credential that supplied the score; the kernel, for a rescoring | `attempt`, `status`, `revision` |
+| `result.revised` | A result gains a revision that does not make it final: a score supplied while another is still missing, a score corrected, or other versions that a rescoring scored it with | The credential that supplied the score; the kernel, for a rescoring | `attempt`, `status`, `revision` |
 | `result.finalized` | A result becomes final: at once for a fully machine-scored attempt, or in the revision that records its last missing score, which records no `result.revised` | The actor of its `attempt.completed`, or the credential that supplied the last score | `attempt`, `status`, `revision` |
 
 An event's actor is a credential, named by its identifier, the candidate, or the kernel. `preview` is true on the events of a [preview attempt](attempts.md#preview-attempts) and of its result, and on those of an erasure whose attempts are all previews, and false on every other. No event holds a candidate identifier, a response, a file, a comment, or a PNP document.

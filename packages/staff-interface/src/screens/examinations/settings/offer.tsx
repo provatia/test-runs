@@ -4,13 +4,9 @@ import type { ReactNode } from "react";
 
 import { errorAt } from "../../../api/refusal.tsx";
 import { RadioGroup, Select, TextField } from "../../../components/index.ts";
-import {
-  ContextFields,
-  useContextShown,
-} from "../../../forms/attempt-context.tsx";
 import { useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
-import { type FieldsProps, Fixed, SettingsGroup } from "./group.tsx";
+import { type FieldsProps, SettingsGroup } from "./group.tsx";
 import type { Settings } from "./settings.ts";
 
 /** The scores two marks may give, in the order offered. */
@@ -154,106 +150,4 @@ export function MarkingFields({
       )}
     </SettingsGroup>
   );
-}
-
-/**
- * Which questions each candidate is given, which a draft alone changes: the
- * share of candidates who may be given one question, and, for whom
- * `listsLinking`, the questions shared on purpose with other examinations.
- */
-export function FormsFields({
-  settings,
-  rules,
-  refusal,
-  onChange,
-  isFixed = false,
-  listsLinking = false,
-}: FieldsProps & {
-  readonly isFixed?: boolean;
-  readonly listsLinking?: boolean;
-}): ReactNode {
-  const words = examinationsStrings.useStrings().examinations;
-  return (
-    <SettingsGroup title={words.forms}>
-      {isFixed ? (
-        <Fixed reason={words.publishedFixed}>
-          <p>
-            {settings.exposureLimit === ""
-              ? words.exposureUnlimitedFixed
-              : words.exposureLimitFixed(Number(settings.exposureLimit))}
-          </p>
-          {listsLinking ? (
-            <p>
-              {settings.linkingItems === ""
-                ? words.noLinkingItemsFixed
-                : words.linkingItemsFixed(
-                    settings.linkingItems.replaceAll(" ", ", "),
-                  )}
-            </p>
-          ) : null}
-        </Fixed>
-      ) : (
-        <>
-          <TextField
-            label={words.exposureLimit}
-            description={words.exposureLimitDescription}
-            name="exposure_limit_percent"
-            inputMode="numeric"
-            autoComplete="off"
-            value={settings.exposureLimit}
-            onChange={(exposureLimit) => {
-              onChange({ ...settings, exposureLimit });
-            }}
-            {...errorAt(refusal, rules, "/exposure_limit_percent")}
-          />
-          {listsLinking ? (
-            <TextField
-              label={words.linkingItems}
-              description={words.linkingItemsDescription}
-              name="linking_items"
-              autoComplete="off"
-              value={settings.linkingItems}
-              onChange={(linkingItems) => {
-                onChange({ ...settings, linkingItems });
-              }}
-              {...errorAt(refusal, rules, "/linking_items")}
-            />
-          ) : null}
-        </>
-      )}
-    </SettingsGroup>
-  );
-}
-
-/**
- * What the items of the test read of where and for whom it is held, if they
- * read anything of it.
- */
-export function SettingsContext({
-  settings,
-  rules,
-  refusal,
-  onChange,
-  isDeclared,
-}: FieldsProps & {
-  /** Whether the test declares context variables. */
-  readonly isDeclared: boolean;
-}): ReactNode {
-  const words = examinationsStrings.useStrings().examinations;
-  const { variables, others } = settings.context;
-  const isShown = useContextShown(
-    isDeclared,
-    variables.length > 0 || others.length > 0,
-  );
-  return isShown ? (
-    <SettingsGroup title={words.context}>
-      <p>{words.contextDescription}</p>
-      <ContextFields
-        context={settings.context}
-        rules={rules}
-        refusal={refusal}
-        onChange={(context) => onChange({ ...settings, context })}
-      />
-    </SettingsGroup>
-  ) : null;
 }

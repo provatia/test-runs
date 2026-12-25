@@ -1,5 +1,5 @@
 /**
- * The design tokens of the Provatia player: the stylesheet of their CSS
+ * The design tokens of Provatia's interfaces: the stylesheet of their CSS
  * custom properties, the names of the semantic ones, and the variants of the
  * default theme. The stylesheet is also `@provatia/tokens/tokens.css`, the
  * token files are under `@provatia/tokens/tokens/`, the parts that every

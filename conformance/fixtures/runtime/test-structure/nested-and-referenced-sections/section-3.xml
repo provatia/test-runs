@@ -2,5 +2,10 @@
 <qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="S3" title="Referenced" visible="true">
-  <qti-assessment-item-ref identifier="I3" href="item-3.xml"/>
+  <qti-rubric-block id="referenced" use="instructions" view="candidate">
+    <qti-content-body>
+      <p>Read the text.</p>
+    </qti-content-body>
+  </qti-rubric-block>
+  <qti-assessment-item-ref identifier="I3" href="item.xml"/>
 </qti-assessment-section>

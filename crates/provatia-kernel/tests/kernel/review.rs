@@ -6,11 +6,12 @@
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
+use crate::results::supply;
 use crate::support::documents::{
-    ITEM_TYPE, QTI, TEST_TYPE, first_asking_nothing, item_of, item_ref, notes, package,
+    ESSAY, ITEM_TYPE, QTI, TEST_TYPE, first_asking_nothing, item_of, item_ref, notes, package,
     processed_item_of, test,
 };
-use crate::support::{CandidateAttempt, Checked, attempt_uuid, choice};
+use crate::support::{CandidateAttempt, Checked, attempt_uuid, choice, float};
 
 /// The text of the feedback block shown for a right response.
 const RIGHT: &str = "Mars is the red planet.";
@@ -170,7 +171,10 @@ fn markup(item: &Value) -> &str {
 async fn a_review_under_policy_none_holds_the_end_of_test_feedback_and_no_items() {
     let attempt = completed(r#"show-solution="true""#, false, &["ChoiceB"], "none").await;
     let review = attempt.review().await;
-    assert_eq!(review["items"], json!([]));
+    assert_eq!(
+        (&review["result_status"], &review["items"]),
+        (&json!("final"), &json!([]))
+    );
     let feedback = review["test_feedback"]
         .as_array()
         .expect("a review lists its test feedback");
@@ -224,6 +228,101 @@ async fn a_review_of_responses_shows_no_correct_response_or_score() {
     assert_eq!(item["responses"], choice("ChoiceB"));
     assert!(item.get("correct_responses").is_none() && item.get("outcomes").is_none());
     assert!(!markup(item).contains(RIGHT), "no feedback under responses");
+}
+
+/// kernel/review#Review before an essay is scored
+#[tokio::test]
+async fn a_review_gives_an_essay_no_score_until_a_person_has_scored_it() {
+    let test = test("essay", &item_ref("I1", "essay.xml")).replace(
+        "<qti-assessment-section ",
+        r#"<qti-item-session-control show-solution="true"/><qti-assessment-section "#,
+    );
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test),
+        (ITEM_TYPE, "essay.xml".to_owned(), ESSAY.to_owned()),
+    ]))
+    .await;
+    attempt.write_essays(&[20]).await;
+    assert_eq!(attempt.end().await.status, StatusCode::OK);
+    attempt.set_review_policy("responses_and_solutions").await;
+    let read = async || {
+        let review = attempt.review().await;
+        let essay = &items(&review)[0];
+        json!([
+            review["result_status"],
+            essay["outcomes"],
+            essay["unsettled_outcomes"]
+        ])
+    };
+    assert_eq!(
+        read().await,
+        json!(["pending_external_scoring", {}, ["SCORE"]])
+    );
+
+    let scorer = attempt.tenant.client_with(&["results:score"]).await;
+    let supplied = supply(&scorer, &attempt, "SCORE", float(4.0)).await;
+    assert_eq!(supplied.status, StatusCode::OK, "{}", supplied.text());
+    assert_eq!(read().await, json!(["final", { "SCORE": float(4.0) }, []]));
+}
+
+/// kernel/review#Review before marks are added to a score
+#[tokio::test]
+async fn a_score_and_its_feedback_are_shown_once_the_marks_it_adds_are_given() {
+    let test = test("essay", &item_ref("I1", "essay.xml")).replace(
+        "<qti-assessment-section ",
+        r#"<qti-item-session-control show-solution="true" show-feedback="true"/><qti-assessment-section "#,
+    );
+    // Its score is a point for writing and the marks a person gives.
+    let essay = processed_item_of(
+        "reasons",
+        r#"
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+  <qti-outcome-declaration identifier="MARKS" cardinality="single" base-type="float" external-scored="human"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="identifier"/>"#,
+        r#"
+    <qti-extended-text-interaction response-identifier="RESPONSE"/>
+    <qti-feedback-block outcome-identifier="LEVEL" identifier="low" show-hide="show">
+      <qti-content-body><p>Name more causes.</p></qti-content-body>
+    </qti-feedback-block>"#,
+        r#"
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum><qti-base-value base-type="float">1</qti-base-value><qti-variable identifier="MARKS"/></qti-sum>
+    </qti-set-outcome-value>
+    <qti-response-condition><qti-response-if>
+      <qti-lt><qti-variable identifier="SCORE"/><qti-base-value base-type="float">3</qti-base-value></qti-lt>
+      <qti-set-outcome-value identifier="LEVEL"><qti-base-value base-type="identifier">low</qti-base-value></qti-set-outcome-value>
+    </qti-response-if></qti-response-condition>"#,
+    );
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test),
+        (ITEM_TYPE, "essay.xml".to_owned(), essay),
+    ]))
+    .await;
+    let is_told = |item: &Value| markup(item).contains("Name more causes.");
+    attempt.write_essays(&[20]).await;
+    let submitted = attempt.submit("I1", 1).await;
+    assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
+    assert!(!is_told(&submitted.json()), "{}", submitted.text());
+    assert_eq!(attempt.end().await.status, StatusCode::OK);
+    attempt.set_review_policy("responses_and_solutions").await;
+    let review = attempt.review().await;
+    let essay = &items(&review)[0];
+    assert_eq!(essay["outcomes"], json!({}));
+    assert_eq!(
+        essay["unsettled_outcomes"],
+        json!(["LEVEL", "MARKS", "SCORE"])
+    );
+    assert!(!is_told(essay), "{review}");
+
+    let scorer = attempt.tenant.client_with(&["results:score"]).await;
+    let supplied = supply(&scorer, &attempt, "MARKS", float(1.0)).await;
+    assert_eq!(supplied.status, StatusCode::OK, "{}", supplied.text());
+    let review = attempt.review().await;
+    let low = json!({ "base": { "identifier": "low" } });
+    let outcomes = json!({ "MARKS": float(1.0), "SCORE": float(2.0), "LEVEL": low });
+    assert_eq!(items(&review)[0]["outcomes"], outcomes);
+    assert!(is_told(&items(&review)[0]), "{review}");
 }
 
 /// kernel/review#Solutions not declared

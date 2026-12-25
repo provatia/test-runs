@@ -85,7 +85,7 @@ async fn an_entry_is_observed_with_the_time_it_last_began_to_wait_until_it_is_re
     let since = OffsetDateTime::parse(since, &Rfc3339).expect("a time");
     assert!(before <= since && since <= after);
     assert_eq!(alone, waiting);
-    assert_eq!(refused["state"], "absent");
+    assert_eq!(refused["state"], "refused");
     assert_eq!(refused.get("waiting_began_at"), None);
 }
 

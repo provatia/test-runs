@@ -9,13 +9,16 @@ import { part } from "../../navigation/parts.tsx";
 import { screenAt } from "../../navigation/paths.ts";
 import { preloadWhenNeared } from "../../navigation/routing.tsx";
 import type { PathsOf, Screens } from "../screens.ts";
+import { AbsentCandidates } from "./absent.tsx";
 import { AccessCodeScreen } from "./access-codes.tsx";
+import { CandidateOfExamination } from "./candidate.tsx";
 import { ExaminationCandidates } from "./candidates.tsx";
 import { ChangeExamination } from "./change.tsx";
 import { CohortScores } from "./cohort-scores.tsx";
 import { ExaminationScreen } from "./examination.tsx";
 import { InvigilatedEntry } from "./invigilation/entry.tsx";
 import { MoveEntryScreen } from "./invigilation/move.tsx";
+import { MoveCandidatesScreen } from "./invigilation/move-several.tsx";
 import { Invigilation } from "./invigilation/screen.tsx";
 import { Examinations } from "./list.tsx";
 import { ExaminationsToMarkScreen } from "./marking/examinations.tsx";
@@ -25,6 +28,8 @@ import { ReportScreen } from "./report.tsx";
 import { ExaminationResults } from "./results/examination-results.tsx";
 import { Rescoring } from "./results/rescoring.tsx";
 import { WithdrawalScreen } from "./results/withdrawal.tsx";
+import { RoomsScreen } from "./rooms/list.tsx";
+import { RoomScreen } from "./rooms/room.tsx";
 
 /** A taken response, which loads the player's item renderer. */
 const TakenResponseScreen = part(
@@ -91,35 +96,63 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
     scopes.includes("candidates:read") ? (
       <ExaminationCandidates id={examination} scopes={scopes} />
     ) : undefined,
+  "/examinations/:examination/candidates/:entry": (
+    { examination, entry },
+    { scopes },
+  ) =>
+    scopes.includes("examinations:read") &&
+    scopes.includes("candidates:read") ? (
+      <CandidateOfExamination
+        key={entry}
+        id={examination}
+        entry={entry}
+        scopes={scopes}
+      />
+    ) : undefined,
+  "/examinations/:examination/absent": ({ examination }, me) =>
+    me.scopes.includes("examinations:write") &&
+    me.scopes.includes("candidates:read") ? (
+      <AbsentCandidates id={examination} me={me} />
+    ) : undefined,
+  "/examinations/:examination/rooms": ({ examination }, me) =>
+    me.scopes.includes("examinations:write") ? (
+      <RoomsScreen id={examination} me={me} />
+    ) : undefined,
+  "/examinations/:examination/rooms/:room": ({ examination, room }, me) =>
+    me.scopes.includes("examinations:write") ? (
+      <RoomScreen id={examination} name={room} me={me} />
+    ) : undefined,
+  "/examinations/:examination/new-room": ({ examination }, me) =>
+    me.scopes.includes("examinations:write") ? (
+      <RoomScreen id={examination} me={me} />
+    ) : undefined,
   "/examinations/:examination/access-codes": ({ examination }, me) =>
     me.scopes.includes("examinations:write") ? (
       <AccessCodeScreen id={examination} me={me} />
     ) : undefined,
-  "/examinations/:examination/invigilation": (
-    { examination },
-    { scopes, photos_held },
-  ) =>
-    scopes.includes("invigilation:read") ? (
-      <Invigilation
-        id={examination}
-        scopes={scopes}
-        arePhotosHeld={photos_held}
-      />
+  "/examinations/:examination/invigilation": ({ examination }, me) =>
+    me.scopes.includes("invigilation:read") ? (
+      <Invigilation id={examination} me={me} arePhotosHeld={me.photos_held} />
+    ) : undefined,
+  "/examinations/:examination/invigilation/move": ({ examination }, me) =>
+    me.scopes.includes("examinations:write") &&
+    me.scopes.includes("invigilation:read") ? (
+      <MoveCandidatesScreen id={examination} me={me} />
     ) : undefined,
   "/examinations/:examination/invigilation/:entry": (
     { examination, entry },
-    { scopes },
+    me,
   ) =>
-    scopes.includes("invigilation:read") ? (
-      <InvigilatedEntry id={examination} entry={entry} scopes={scopes} />
+    me.scopes.includes("invigilation:read") ? (
+      <InvigilatedEntry id={examination} entry={entry} me={me} />
     ) : undefined,
   "/examinations/:examination/invigilation/:entry/move": (
     { examination, entry },
-    { scopes },
+    me,
   ) =>
-    scopes.includes("examinations:write") &&
-    scopes.includes("invigilation:read") ? (
-      <MoveEntryScreen id={examination} entry={entry} />
+    me.scopes.includes("examinations:write") &&
+    me.scopes.includes("invigilation:read") ? (
+      <MoveEntryScreen id={examination} entry={entry} me={me} />
     ) : undefined,
   "/examinations/:examination/report": ({ examination }, { scopes }) =>
     scopes.includes("invigilation:read") ? (
@@ -155,7 +188,7 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
     { scopes },
   ) =>
     scopes.includes("results:write") ? (
-      <Rescoring id={examination} />
+      <Rescoring id={examination} scopes={scopes} />
     ) : undefined,
   "/examinations/:examination/results/:attempt": (
     { examination, attempt },

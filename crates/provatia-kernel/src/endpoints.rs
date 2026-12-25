@@ -11,7 +11,7 @@ use axum::http::{HeaderValue, Uri, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Router, middleware};
-use provatia_api::{cors, described, refuse_method, refuse_null_characters};
+use provatia_api::{cors, refuse_method, refuse_null_characters};
 use provatia_service::transactions::end_silent;
 use provatia_service::{headers, telemetry};
 use utoipa::openapi::OpenApi as Description;
@@ -52,7 +52,9 @@ pub fn router(instance: Instance) -> Router {
 
 /// The router of every endpoint, and the description of the API.
 fn router_and_description() -> (Router<Instance>, Description) {
-    described(OpenApiRouter::with_openapi(Api::openapi()).nest("/v1", endpoints()))
+    provatia_api::router_and_description(
+        OpenApiRouter::with_openapi(Api::openapi()).nest("/v1", endpoints()),
+    )
 }
 
 #[derive(OpenApi)]
@@ -86,27 +88,15 @@ struct SecuritySchemes;
 
 impl Modify for SecuritySchemes {
     fn modify(&self, description: &mut Description) {
-        description
-            .components
-            .get_or_insert_default()
-            .add_security_scheme(
-                API_CREDENTIAL_SCHEME,
-                SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
-            );
-        description
-            .components
-            .get_or_insert_default()
-            .add_security_scheme(
-                CANDIDATE_SESSION_TOKEN_SCHEME,
-                SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
-            );
-        description
-            .components
-            .get_or_insert_default()
-            .add_security_scheme(
-                OPERATOR_CREDENTIAL_SCHEME,
-                SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
-            );
+        let components = description.components.get_or_insert_default();
+        for scheme in [
+            API_CREDENTIAL_SCHEME,
+            CANDIDATE_SESSION_TOKEN_SCHEME,
+            OPERATOR_CREDENTIAL_SCHEME,
+        ] {
+            let bearer = Http::new(HttpAuthScheme::Bearer);
+            components.add_security_scheme(scheme, SecurityScheme::Http(bearer));
+        }
     }
 }
 
@@ -123,6 +113,7 @@ fn endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(content::versions::get))
         .routes(routes!(content::description::describe))
         .routes(routes!(content::referrers::list))
+        .routes(routes!(content::deliveries::list))
         .routes(routes!(content::topics::list))
         .routes(routes!(content::roots::create))
         .routes(routes!(content::roots::file))
@@ -142,6 +133,7 @@ fn endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::interventions::grant_time))
         .routes(routes!(attempts::result::scoring::supply))
         .routes(routes!(attempts::rescoring::rescore))
+        .routes(routes!(attempts::corrected_content::list))
         .routes(routes!(attempts::erasure::erase))
         .routes(routes!(
             tenancy::tenants::list_tenants,
@@ -166,6 +158,7 @@ fn endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::result::get_revision))
         .routes(routes!(attempts::result::listing::list))
         .routes(routes!(attempts::result::views::get_item))
+        .routes(routes!(attempts::result::answers::get))
         .routes(routes!(attempts::files::download))
         .routes(routes!(events::list))
         .routes(routes!(tenancy::tenants::get_tenant))
@@ -204,7 +197,7 @@ async fn openapi_document() -> impl IntoResponse {
 /// answer.
 async fn end_silence(request: Request, next: Next) -> Response {
     end_silent(request, next, || {
-        ApiError::database_unavailable().into_response()
+        ApiError::unavailable("database").into_response()
     })
     .await
 }
@@ -221,7 +214,7 @@ fn asset_endpoint() -> OpenApiRouter<Instance> {
 /// The request headers a page of any origin may send to a candidate
 /// endpoint.
 const CANDIDATE_REQUEST_HEADERS: &str = concat!(
-    "authorization, content-type, idempotency-key, ",
+    "authorization, content-type, ",
     "safe-exam-browser-page, safe-exam-browser-config-key-hash, safe-exam-browser-request-hash"
 );
 
@@ -244,8 +237,8 @@ fn candidate_endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::following::state))
         .route_layer(middleware::from_fn(end_silence))
         .route_layer(middleware::from_fn(refuse_null_characters::<ApiError>))
-        // A candidate endpoint may take a JSON body, an idempotency key, and
-        // the hashes of Safe Exam Browser a page read.
+        // A candidate endpoint may take a JSON body, and the hashes of Safe
+        // Exam Browser a page read.
         .route_layer(middleware::from_fn_with_state(
             HeaderValue::from_static(CANDIDATE_REQUEST_HEADERS),
             cors::answer_preflight,

@@ -258,7 +258,7 @@ function choiceControls(interaction: Element, choice: string): Element[] {
     const [source, target] = (control.getAttribute("data-pair") ?? "").split(
       " ",
     );
-    const group = control.closest('[role="group"]');
+    const group = control.closest('[role="group"], [role="radiogroup"]');
     return target === choice
       ? [control]
       : source === choice && group !== null
@@ -435,6 +435,26 @@ function shownSize(element: Element): number {
   return Number.parseFloat(getComputedStyle(element).fontSize) * zoom;
 }
 
+/** What a PNP document multiplies of how an element is shown. */
+export interface Dimensions {
+  readonly size: number;
+  /** The space from one of its lines to the next, in its font size. */
+  readonly lineHeight: number;
+}
+
+function dimensionsOf(element: Element): Dimensions {
+  const { fontSize, lineHeight } = getComputedStyle(element);
+  return {
+    size: shownSize(element),
+    lineHeight: Number.parseFloat(lineHeight) / Number.parseFloat(fontSize),
+  };
+}
+
+/** Whether `observation` states what a PNP document multiplies. */
+export function isRelative({ magnified, lineHeight }: Observation): boolean {
+  return magnified !== undefined || lineHeight !== undefined;
+}
+
 /**
  * The colour `element` is shown on: its own background colour, or that of
  * the nearest element around it in the flat tree that has one; the page's
@@ -523,13 +543,20 @@ function cornerOnImage(element: Element): [number, number] | undefined {
   ];
 }
 
+/** The text tracks that `media` shows, whether or not their files have loaded. */
+function shownTracks(media: HTMLMediaElement): HTMLTrackElement[] {
+  return [...media.querySelectorAll("track")].filter(
+    ({ track }) => track.mode === "showing",
+  );
+}
+
 /** What of `observation` `element` breaks, if anything. */
 function departures(
   element: Element,
   observation: Observation,
   item: Element,
   base: URL,
-  sizes: ReadonlyMap<Observation, number>,
+  defaults: ReadonlyMap<Observation, Dimensions>,
 ): string[] {
   const broken: string[] = [];
   const style = getComputedStyle(element);
@@ -612,14 +639,22 @@ function departures(
   ) {
     broken.push(`its description is "${descriptionOf(element)}"`);
   }
-  const unmagnified = sizes.get(observation);
-  if (observation.magnified !== undefined && unmagnified !== undefined) {
-    const ratio = shownSize(element) / unmagnified;
+  const byDefault = defaults.get(observation);
+  if (byDefault !== undefined) {
+    const { size, lineHeight } = dimensionsOf(element);
+    const magnified = size / byDefault.size;
     if (
-      Math.abs(ratio - observation.magnified) >
-      0.05 * observation.magnified
+      observation.magnified !== undefined &&
+      Math.abs(magnified - observation.magnified) > 0.05 * observation.magnified
     ) {
-      broken.push(`it is shown ${ratio.toFixed(2)} times as large`);
+      broken.push(`it is shown ${magnified.toFixed(2)} times as large`);
+    }
+    const spaced = lineHeight / byDefault.lineHeight;
+    if (
+      observation.lineHeight !== undefined &&
+      Math.abs(spaced - observation.lineHeight) > 0.01
+    ) {
+      broken.push(`its lines are ${spaced.toFixed(2)} times as far apart`);
     }
   }
   if (
@@ -635,15 +670,6 @@ function departures(
     broken.push(
       `its text, ${style.color}, is not lighter than ${backgroundOf(element)}`,
     );
-  }
-  if (observation.lineHeight !== undefined) {
-    const ratio =
-      Number.parseFloat(style.lineHeight) / Number.parseFloat(style.fontSize);
-    if (Math.abs(ratio - observation.lineHeight) > 0.01) {
-      broken.push(
-        `its lines are ${ratio.toFixed(2)} times its font size apart`,
-      );
-    }
   }
   if (observation.fontSizeOf !== undefined) {
     const other = getComputedStyle(shownText(observation.fontSizeOf)).fontSize;
@@ -707,9 +733,12 @@ function departures(
     }
   }
   if (element instanceof HTMLMediaElement) {
-    const shownCaptions = [...element.textTracks]
-      .filter((track) => track.kind === "captions" && track.mode === "showing")
-      .map((track) => track.language);
+    const shownCaptions = shownTracks(element)
+      .filter(
+        ({ kind, readyState }) =>
+          kind === "captions" && readyState === HTMLTrackElement.LOADED,
+      )
+      .map(({ track }) => track.language);
     if (
       observation.showing !== undefined &&
       !shownCaptions.includes(observation.showing)
@@ -739,6 +768,13 @@ function departures(
   return broken;
 }
 
+/** Resolves once the file of `track`, which is shown, has loaded or failed to. */
+async function trackSettled(track: HTMLTrackElement): Promise<void> {
+  if (track.readyState < HTMLTrackElement.LOADED) {
+    await Promise.race([nextEvent(track, "load"), nextEvent(track, "error")]);
+  }
+}
+
 /**
  * Resolves once `media` has chosen the resource it plays, if it names one:
  * a media element fires `loadstart` once it has set its current source.
@@ -752,59 +788,61 @@ async function resourceChosen(media: HTMLMediaElement): Promise<void> {
 }
 
 /**
- * Resolves once every image the page shows has loaded or failed to, and
- * every audio and video has chosen the resource it plays, so that the file
- * each shows and the size it takes are settled.
+ * Resolves once every image the page shows and every caption track of its
+ * media has loaded or failed to, and every audio and video has chosen the
+ * resource it plays, so that what each shows and the size it takes are
+ * settled.
  */
 export async function mediaSettled(): Promise<void> {
   const elements = allThroughShadowRoots(document, "img, audio, video");
   await Promise.all(
-    elements.map((element) =>
-      element instanceof HTMLImageElement
-        ? element.decode().catch(() => undefined)
-        : resourceChosen(element as HTMLMediaElement),
-    ),
+    elements.map(async (element) => {
+      if (element instanceof HTMLImageElement) {
+        await element.decode().catch(() => undefined);
+      } else if (element instanceof HTMLMediaElement) {
+        await resourceChosen(element);
+        await Promise.all(shownTracks(element).map(trackSettled));
+      }
+    }),
   );
 }
 
 /**
- * The size each observation of `observations` that states `magnified`
- * finds its element shown at, which the player shows without the PNP
- * document when this is measured.
+ * The dimensions of the element each relative observation of `observations`
+ * finds, which the player shows without the PNP document when this is
+ * measured.
  */
-export function unmagnifiedSizes(
+export function defaultDimensions(
   observations: readonly Observation[],
-): Map<Observation, number> {
+): Map<Observation, Dimensions> {
   return new Map(
-    observations
-      .filter((observation) => observation.magnified !== undefined)
-      .map((observation) => {
-        const [element] = found(observation);
-        if (element === undefined) {
-          throw new Error(
-            `without the PNP document, nothing the player shows is found for ${JSON.stringify(observation)}`,
-          );
-        }
-        return [observation, shownSize(element)];
-      }),
+    observations.filter(isRelative).map((observation) => {
+      const [element] = found(observation);
+      if (element === undefined) {
+        throw new Error(
+          `without the PNP document, nothing the player shows is found for ${JSON.stringify(observation)}`,
+        );
+      }
+      return [observation, dimensionsOf(element)];
+    }),
   );
 }
 
 /**
  * Expects the player in `item`, and the page around it, to show what
  * `observation` describes: an element its locators find of which every
- * statement holds, a magnification measured against `sizes`. The
+ * statement holds, a relative one measured against `defaults`. The
  * fixture's files are served under `base`.
  */
 export function expectShown(
   item: Element,
   observation: Observation,
   base: string,
-  sizes: ReadonlyMap<Observation, number>,
+  defaults: ReadonlyMap<Observation, Dimensions>,
 ): void {
   const candidates = found(observation);
   const reasons = candidates.map((element) =>
-    departures(element, observation, item, new URL(base), sizes),
+    departures(element, observation, item, new URL(base), defaults),
   );
   expect(
     reasons.some((broken) => broken.length === 0)
@@ -820,17 +858,16 @@ export function expectShown(
  * Expects the player in `item`, and the page around it, to show nothing
  * that `observation` describes: no element its locators find of which
  * every statement holds. The fixture's files are served under `base`.
- * A size measured against the unmagnified rendering says nothing of what
- * is hidden, so an observation that states `magnified` is refused.
+ * A relative observation says nothing of what is hidden, and is refused.
  */
 export function expectHidden(
   item: Element,
   observation: Observation,
   base: string,
 ): void {
-  if (observation.magnified !== undefined) {
+  if (isRelative(observation)) {
     throw new Error(
-      `a hidden observation states a magnification: ${JSON.stringify(observation)}`,
+      `a hidden observation is relative: ${JSON.stringify(observation)}`,
     );
   }
   const shown = found(observation).filter(

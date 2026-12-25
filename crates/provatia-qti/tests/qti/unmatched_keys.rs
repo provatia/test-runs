@@ -1,0 +1,384 @@
+//! The keys that no candidate can give, and the items that score nobody.
+
+use provatia_qti::{AssessmentItem, Identifier, UnmatchedKey};
+
+use crate::support;
+
+/// The body of a question whose options are `A` and `B`.
+const TWO_CHOICES: &str = r#"<qti-choice-interaction response-identifier="RESPONSE"><qti-simple-choice identifier="A">Phobos</qti-simple-choice><qti-simple-choice identifier="B">Deimos</qti-simple-choice></qti-choice-interaction>"#;
+
+/// The item that declares `RESPONSE` as `declared` with the key `key`, holds
+/// `body`, and is scored by the standard template `template`.
+fn item(declared: &str, key: &str, body: &str, template: &str) -> AssessmentItem {
+    AssessmentItem::read(&format!(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" {declared}>{key}</qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>{body}</qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/{template}.xml"/>
+</qti-assessment-item>"#
+    ))
+    .unwrap_or_else(|error| panic!("{declared} {key}: {error}"))
+}
+
+/// A correct response of `values`, separated by commas.
+fn correct(values: &str) -> String {
+    let values = values.replace(", ", "</qti-value><qti-value>");
+    format!("<qti-correct-response><qti-value>{values}</qti-value></qti-correct-response>")
+}
+
+/// An element `element` of each of `identifiers`, with further `attributes`
+/// and `content`.
+fn each(element: &str, identifiers: [&str; 3], attributes: &str, content: &str) -> String {
+    identifiers
+        .map(|identifier| {
+            format!(r#"<{element} identifier="{identifier}"{attributes}>{content}</{element}>"#)
+        })
+        .concat()
+}
+
+/// Each of `keys` as `variable: values beside options at line:column`.
+fn written(keys: &[UnmatchedKey]) -> Vec<String> {
+    keys.iter()
+        .map(|key| {
+            let values: Vec<&str> = key.values.iter().map(String::as_str).collect();
+            let options: Vec<&str> = key.options.iter().map(Identifier::as_str).collect();
+            let position = key.location.position().expect("the document was read");
+            format!(
+                "{}: {} beside {} at {position}",
+                key.variable,
+                values.join(", "),
+                options.join(", ")
+            )
+        })
+        .collect()
+}
+
+/// qti/content-inspection#Correct response beside the options
+/// qti/content-inspection#Only key beside the options
+/// qti/content-inspection#Pair with an end that is gone
+/// qti/content-inspection#Pair the wrong way round
+#[test]
+fn a_correct_response_that_an_interaction_does_not_offer_is_reported_and_scores_nobody() {
+    const IMAGE: &str = r#"<img src="orbits.svg" alt="Orbits" width="400" height="200"/>"#;
+    let hotspots = |element: &str, more: &str| {
+        ["H1", "H2"]
+            .map(|identifier| {
+                format!(
+                    r#"<{element} identifier="{identifier}" shape="circle" coords="9,9,9"{more}/>"#
+                )
+            })
+            .concat()
+    };
+    let choices = |element: &str, more: &str| {
+        ["A", "B"]
+            .map(|identifier| {
+                format!(r#"<{element} identifier="{identifier}"{more}>x</{element}>"#)
+            })
+            .concat()
+    };
+    let used_once = r#" match-max="1""#;
+    let single = r#"cardinality="single" base-type="identifier""#;
+    let ordered = r#"cardinality="ordered" base-type="identifier""#;
+    let pairs = r#"cardinality="multiple" base-type="pair""#;
+    let directed = r#"cardinality="multiple" base-type="directedPair""#;
+    let row = choices("qti-simple-associable-choice", used_once);
+    // The interaction, the type of its variable, its content, a key it
+    // offers, one it does not, and its options.
+    let cases = [
+        ("choice", single, choices("qti-simple-choice", ""), "B", "C", "A, B"),
+        ("order", ordered, choices("qti-simple-choice", ""), "B, A", "B, C", "A, B"),
+        ("associate", pairs, row.clone(), "B A", "A C", "A, B"),
+        (
+            "match",
+            directed,
+            format!(
+                "<qti-simple-match-set>{row}</qti-simple-match-set><qti-simple-match-set>{}</qti-simple-match-set>",
+                row.replace(r#""A""#, r#""X""#).replace(r#""B""#, r#""Y""#)
+            ),
+            "A Y",
+            "C Y",
+            "A, B, X, Y",
+        ),
+        (
+            "gap-match",
+            directed,
+            r#"<qti-gap-text identifier="T1" match-max="1">Mars</qti-gap-text><p><qti-gap identifier="G1"/> <qti-gap identifier="G2"/></p>"#.to_owned(),
+            "T1 G2",
+            "T1 G3",
+            "T1, G1, G2",
+        ),
+        ("inline-choice", single, choices("qti-inline-choice", ""), "A", "C", "A, B"),
+        ("hottext", single, format!("<p>{}</p>", choices("qti-hottext", "")), "A", "C", "A, B"),
+        ("hotspot", single, format!("{IMAGE}{}", hotspots("qti-hotspot-choice", "")), "H2", "H3", "H1, H2"),
+        ("graphic-order", ordered, format!("{IMAGE}{}", hotspots("qti-hotspot-choice", "")), "H2, H1", "H2, H3", "H1, H2"),
+        ("graphic-associate", pairs, format!("{IMAGE}{}", hotspots("qti-associable-hotspot", used_once)), "H1 H2", "H1 H3", "H1, H2"),
+        (
+            "graphic-gap-match",
+            directed,
+            format!(
+                r#"{IMAGE}<qti-gap-img identifier="T1" match-max="1">{IMAGE}</qti-gap-img>{}"#,
+                hotspots("qti-associable-hotspot", used_once)
+            ),
+            "T1 H1",
+            "T2 H1",
+            "T1, H1, H2",
+        ),
+    ];
+    for (interaction, declared, content, offered, missing, options) in cases {
+        let element = format!("qti-{interaction}-interaction");
+        let body = format!(r#"<{element} response-identifier="RESPONSE">{content}</{element}>"#);
+        let body = if interaction == "inline-choice" {
+            format!("<p>{body}</p>")
+        } else {
+            body
+        };
+        let sound = item(declared, &correct(offered), &body, "match_correct");
+        assert_eq!(
+            written(&sound.unmatched_keys()),
+            Vec::<String>::new(),
+            "{interaction}"
+        );
+        assert!(!sound.scores_nobody(), "{interaction}");
+        let mut faulty = vec![missing.to_owned()];
+        if declared == directed {
+            let (source, target) = offered.split_once(' ').expect("the key is a pair");
+            faulty.extend([
+                format!("{target} {source}"),
+                format!("{source} {source}"),
+                format!("{target} {target}"),
+            ]);
+        }
+        for key in faulty {
+            let faulty = item(declared, &correct(&key), &body, "match_correct");
+            let wrong = key.rsplit(", ").next().unwrap_or_default();
+            assert_eq!(
+                written(&faulty.unmatched_keys()),
+                [format!("RESPONSE: {wrong} beside {options} at 2:3")],
+                "{interaction}"
+            );
+            assert!(faulty.scores_nobody(), "{interaction} {key}");
+        }
+    }
+}
+
+/// qti/content-inspection#Three correct options of which two may be chosen
+/// qti/content-inspection#Three correct options, each worth a point
+#[test]
+fn a_key_of_more_answers_than_a_candidate_can_give_is_reported_where_all_of_it_is_asked_for() {
+    const IMAGE: &str = r#"<img src="orbits.svg" alt="Orbits" width="400" height="200"/>"#;
+    const ABC: [&str; 3] = ["A", "B", "C"];
+    const XYZ: [&str; 3] = ["X", "Y", "Z"];
+    let once = r#" match-max="1""#;
+    let choices = each("qti-simple-choice", ABC, "", "x");
+    let row = |identifiers| each("qti-simple-associable-choice", identifiers, once, "x");
+    let spots = |element, identifiers, more: &str| {
+        let attributes = format!(r#" shape="circle" coords="9,9,9"{more}"#);
+        each(element, identifiers, &attributes, "")
+    };
+    let hotspots = format!("{IMAGE}{}", spots("qti-hotspot-choice", ABC, ""));
+    // The interaction, the type of its variable, and its content.
+    let cases = [
+        ("choice", "identifier", choices.clone()),
+        ("hotspot", "identifier", hotspots.clone()),
+        (
+            "hottext",
+            "identifier",
+            format!("<p>{}</p>", each("qti-hottext", ABC, "", "x")),
+        ),
+        ("order", "identifier", choices),
+        ("graphic-order", "identifier", hotspots),
+        ("associate", "pair", row(ABC)),
+        (
+            "graphic-associate",
+            "pair",
+            format!("{IMAGE}{}", spots("qti-associable-hotspot", ABC, once)),
+        ),
+        (
+            "match",
+            "directedPair",
+            [ABC, XYZ]
+                .map(|set| format!("<qti-simple-match-set>{}</qti-simple-match-set>", row(set)))
+                .concat(),
+        ),
+        (
+            "gap-match",
+            "directedPair",
+            format!(
+                "{}<p>{}</p>",
+                each("qti-gap-text", ABC, once, "x"),
+                each("qti-gap", XYZ, "", "")
+            ),
+        ),
+        (
+            "graphic-gap-match",
+            "directedPair",
+            format!(
+                "{IMAGE}{}{}",
+                each("qti-gap-img", ABC, once, IMAGE),
+                spots("qti-associable-hotspot", XYZ, once)
+            ),
+        ),
+    ];
+    let reported = |item: &AssessmentItem| {
+        let keys = item.unmatched_keys();
+        let keys: Vec<_> = keys
+            .iter()
+            .map(|key| (key.values.len(), key.most))
+            .collect();
+        (keys, item.scores_nobody())
+    };
+    for (interaction, base_type, content) in cases {
+        let (cardinality, least) = if interaction.ends_with("order") {
+            ("ordered", r#" min-choices="1""#)
+        } else {
+            ("multiple", "")
+        };
+        let (limit, key) = match base_type {
+            "identifier" => ("max-choices", "A, B, C"),
+            "pair" => ("max-associations", "A B, B C, C A"),
+            _ => ("max-associations", "A X, B Y, C Z"),
+        };
+        let declared = format!(r#"cardinality="{cardinality}" base-type="{base_type}""#);
+        let limited_to = |most: u64| {
+            let element = format!("qti-{interaction}-interaction");
+            let body = format!(
+                r#"<{element} response-identifier="RESPONSE" {limit}="{most}"{least}>{content}</{element}>"#
+            );
+            item(&declared, &correct(key), &body, "match_correct")
+        };
+        let two = reported(&limited_to(2));
+        assert_eq!(two, (vec![(0, Some(2))], true), "{interaction}");
+        assert_eq!(reported(&limited_to(3)), (vec![], false), "{interaction}");
+    }
+
+    let chosen = |most: u64, key: &str, template: &str| {
+        let body = format!(
+            r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="{most}">{}</qti-choice-interaction>"#,
+            each("qti-simple-choice", ABC, "", "x")
+        );
+        let declared = r#"cardinality="multiple" base-type="identifier""#;
+        reported(&item(declared, key, &body, template))
+    };
+    let unlimited = chosen(0, &correct("A, B, C"), "match_correct");
+    assert_eq!(unlimited, (vec![], false), "no limit");
+    let entries = ABC.map(|key| format!(r#"<qti-map-entry map-key="{key}" mapped-value="1"/>"#));
+    let mapped = correct("A, B, C") + "<qti-mapping>" + &entries.concat() + "</qti-mapping>";
+    let mapped = chosen(2, &mapped, "map_response");
+    assert_eq!(mapped, (vec![], false), "a point for each");
+}
+
+/// qti/content-inspection#Key that template processing sets
+#[test]
+fn a_correct_response_that_template_processing_sets_is_not_reported() {
+    let item = AssessmentItem::read(&format!(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">{}</qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-template-processing><qti-set-correct-response identifier="RESPONSE"><qti-base-value base-type="identifier">A</qti-base-value></qti-set-correct-response></qti-template-processing>
+  <qti-item-body>{TWO_CHOICES}</qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>"#,
+        correct("C")
+    ))
+    .expect("the item reads");
+    assert_eq!(written(&item.unmatched_keys()), Vec::<String>::new());
+    assert!(!item.scores_nobody());
+}
+
+/// qti/content-inspection#Entry that takes points away
+/// qti/content-inspection#One entry of several beside the options
+#[test]
+fn a_mapping_scores_nobody_when_nothing_a_candidate_can_give_is_worth_points() {
+    let entries = |attributes: &str, entries: &[(&str, &str)]| {
+        let entries = entries
+            .iter()
+            .map(|(key, value)| {
+                format!(r#"<qti-map-entry map-key="{key}" mapped-value="{value}"/>"#)
+            })
+            .collect::<Vec<_>>()
+            .concat();
+        format!("<qti-mapping{attributes}>{entries}</qti-mapping>")
+    };
+    let reported = "RESPONSE: E beside A, B at 2:3";
+    // The key, what is reported of it, and whether it scores nobody.
+    let cases = [
+        (
+            entries("", &[("A", "1"), ("B", "1"), ("E", "-1")]),
+            None,
+            false,
+        ),
+        (
+            entries("", &[("A", "1"), ("E", "1")]),
+            Some(reported),
+            false,
+        ),
+        (entries("", &[("E", "1")]), Some(reported), true),
+        (
+            entries(r#" default-value="0.5""#, &[("E", "1")]),
+            Some(reported),
+            false,
+        ),
+        (
+            entries(r#" lower-bound="1""#, &[("E", "1")]),
+            Some(reported),
+            false,
+        ),
+        (entries("", &[("A", "0"), ("B", "-1")]), None, true),
+        (
+            correct("A, E") + &entries("", &[("A", "1"), ("E", "1"), ("F", "1")]),
+            Some("RESPONSE: E, F beside A, B at 2:3"),
+            false,
+        ),
+    ];
+    for (key, expected, scores_nobody) in cases {
+        let declared = r#"cardinality="multiple" base-type="identifier""#;
+        let item = item(declared, &key, TWO_CHOICES, "map_response");
+        let expected: Vec<&str> = expected.into_iter().collect();
+        assert_eq!(written(&item.unmatched_keys()), expected, "{key}");
+        assert_eq!(item.scores_nobody(), scores_nobody, "{key}");
+    }
+    let typed = item(
+        r#"cardinality="single" base-type="string""#,
+        &entries("", &[("York", "1")]),
+        r#"<p><qti-text-entry-interaction response-identifier="RESPONSE"/></p>"#,
+        "map_response",
+    );
+    assert_eq!(written(&typed.unmatched_keys()), Vec::<String>::new());
+    assert!(!typed.scores_nobody());
+}
+
+/// A fault told of a sound item would send its author to look for nothing. The
+/// one example of 1EdTech that is told of has a graphic gap match interaction,
+/// whose pairs run from an image to a hotspot, and a key that runs from the
+/// hotspot `C1` to the image `squirrel`.
+#[test]
+fn of_the_examples_and_the_items_here_only_a_key_the_wrong_way_round_is_reported() {
+    const SQUIRRELS: &str =
+        "conformance/sources/qti-examples/qtiv3-examples/packaging/items/media_coords.xml";
+    let mut reported = Vec::new();
+    for directory in [
+        "conformance/sources/qti-examples",
+        "conformance/fixtures",
+        "content",
+    ] {
+        for path in support::documents_under(directory) {
+            let Ok(item) = AssessmentItem::read(&support::document(&path)) else {
+                continue;
+            };
+            for key in written(&item.unmatched_keys()) {
+                reported.push(format!("{path}: {key}"));
+            }
+            if item.scores_nobody() {
+                reported.push(format!("{path}: scores nobody"));
+            }
+        }
+    }
+    assert_eq!(
+        reported,
+        [
+            format!("{SQUIRRELS}: RESPONSE: C1 squirrel beside squirrel, C1 at 5:3"),
+            format!("{SQUIRRELS}: scores nobody"),
+        ]
+    );
+}

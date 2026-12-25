@@ -1,0 +1,71 @@
+{
+  "title": "A weight makes a float of an integer, a weight the item reference does not define is 1.0, and a weight leaves a value that is no number as it is",
+  "features": ["T-9"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.47.2 \"weight-identifier\" Characteristic Description",
+      "quote": "If no matching definition is found the weight is assumed to be 1.0. Weights only apply to item variables with base-types integer and float. If the item variable is of any other type the weight is ignored."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.47.2 \"weight-identifier\" Characteristic Description",
+      "quote": "When applying a weight to the value of a variable with base-type integer the value is subject to type promotion and the result of the expression has base-type float."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "POINTS": {
+              "base": {
+                "float": 1.5
+              }
+            },
+            "UNWEIGHTED": {
+              "base": {
+                "float": 3
+              }
+            },
+            "ANSWER": {
+              "base": {
+                "identifier": "B"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

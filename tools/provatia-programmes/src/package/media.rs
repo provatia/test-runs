@@ -1,81 +1,111 @@
-//! What the items of the reference simulation show and play: the figure,
-//! the recording and the stimulus that shares it, and the module of the
-//! recording interaction.
+//! What the items of the reference simulation show, play, and load from files
+//! of their own, and the stimuli that they share.
+
+use std::iter;
 
 use quick_xml::escape::escape;
 
-use super::{SCHEMA, document};
+use super::SCHEMA;
+use super::element::{Element, document, element, empty};
+use crate::format_sheet::QuestionKind;
 
-/// The image of an item that shows a figure.
-pub(super) const FIGURE: &str = "images/figure.svg";
-
-/// The figure: four squares, each larger than the one before.
-pub(super) fn figure() -> String {
-    let mut lines = vec![
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80" viewBox="0 0 320 80">"#
-            .to_owned(),
-        r##"  <rect width="320" height="80" fill="#ffffff"/>"##.to_owned(),
-    ];
-    lines.extend((0..4).map(|step| {
-        let side = 20 + 15 * step;
-        format!(
-            r##"  <rect x="{}" y="{}" width="{side}" height="{side}" fill="none" stroke="#1a1a1a" stroke-width="3"/>"##,
-            10 + 80 * step,
-            70 - side
-        )
-    }));
-    lines.push("</svg>".to_owned());
-    document(&lines)
+/// A file that an item shows, plays, or loads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Media {
+    /// Four squares, each larger than the one before.
+    Figure,
+    /// The recording that begins with so many seconds of silence.
+    Recording(u32),
+    /// The module of the recording interaction, which a package names for a
+    /// player that does not ship it.
+    RecordingModule,
+    /// The figure of the option at a place of [`OPTION_FIGURES`].
+    OptionFigure(usize),
 }
 
 /// The figures of the options of a question whose options are figures: the
-/// path of each, what it shows, and its shape.
+/// name of each, what it shows, and its shape.
 pub(super) const OPTION_FIGURES: [(&str, &str, &str); 4] = [
+    ("circle", "Lingkaran", r#"circle cx="40" cy="40" r="28""#),
     (
-        "images/circle.svg",
-        "Lingkaran",
-        r#"<circle cx="40" cy="40" r="28""#,
-    ),
-    (
-        "images/square.svg",
+        "square",
         "Persegi",
-        r#"<rect x="14" y="14" width="52" height="52""#,
+        r#"rect x="14" y="14" width="52" height="52""#,
     ),
     (
-        "images/triangle.svg",
+        "triangle",
         "Segitiga",
-        r#"<polygon points="40,12 68,66 12,66""#,
+        r#"polygon points="40,12 68,66 12,66""#,
     ),
-    (
-        "images/cross.svg",
-        "Silang",
-        r#"<path d="M14 14 L66 66 M66 14 L14 66""#,
-    ),
+    ("cross", "Silang", r#"path d="M14 14 L66 66 M66 14 L14 66""#),
 ];
 
-/// The image of an option of the shape `shape`.
-pub(super) fn option_figure(shape: &str) -> String {
-    document(&[
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">"#
-            .to_owned(),
-        r##"  <rect width="80" height="80" fill="#ffffff"/>"##.to_owned(),
-        format!(r##"  {shape} fill="none" stroke="#1a1a1a" stroke-width="3"/>"##),
-        "</svg>".to_owned(),
-    ])
-}
+impl Media {
+    /// What an item of `kind` shows, plays, and loads.
+    pub(super) fn of(kind: &QuestionKind) -> impl Iterator<Item = Self> {
+        let options = if kind.has_option_figures() {
+            OPTION_FIGURES.len()
+        } else {
+            0
+        };
+        let figure = kind.figure.then_some(Self::Figure);
+        let recording = kind
+            .recording
+            .then_some(Self::Recording(kind.silent_seconds));
+        let module = kind.is_spoken().then_some(Self::RecordingModule);
+        let one = [figure, recording, module].into_iter().flatten();
+        one.chain((0..options).map(Self::OptionFigure))
+    }
 
-/// The identifier of the recording that begins with `silent` seconds of
-/// silence.
-pub(super) fn recording_identifier(silent: u32) -> String {
-    match silent {
-        0 => "recording".to_owned(),
-        silent => format!("recording-after-{silent}"),
+    /// Its identifier in the manifest.
+    pub(super) fn identifier(self) -> String {
+        match self {
+            Self::Figure => "figure".to_owned(),
+            Self::Recording(0) => "recording".to_owned(),
+            Self::Recording(silent) => format!("recording-after-{silent}"),
+            Self::RecordingModule => "recording-module".to_owned(),
+            Self::OptionFigure(place) => OPTION_FIGURES[place].0.to_owned(),
+        }
+    }
+
+    /// Its path in the package.
+    pub(super) fn path(self) -> String {
+        match self {
+            Self::Figure | Self::OptionFigure(_) => format!("images/{}.svg", self.identifier()),
+            Self::Recording(_) => format!("media/{}.wav", self.identifier()),
+            Self::RecordingModule => "modules/recording.js".to_owned(),
+        }
+    }
+
+    /// What the file holds.
+    pub(super) fn content(self) -> Vec<u8> {
+        match self {
+            Self::Figure => {
+                let squares = (0..4).map(|step| {
+                    let side = 20 + 15 * step;
+                    let (x, y) = (10 + 80 * step, 70 - side);
+                    format!(r#"rect x="{x}" y="{y}" width="{side}" height="{side}""#)
+                });
+                image(320, squares)
+            }
+            Self::Recording(silent) => recording(silent),
+            Self::RecordingModule => include_bytes!("recording.js").to_vec(),
+            Self::OptionFigure(place) => image(80, [OPTION_FIGURES[place].2.to_owned()]),
+        }
     }
 }
 
-/// The path of the recording that begins with `silent` seconds of silence.
-pub(super) fn recording_path(silent: u32) -> String {
-    format!("media/{}.wav", recording_identifier(silent))
+/// The image of `shapes`, `width` pixels wide and 80 high.
+fn image(width: u32, shapes: impl IntoIterator<Item = String>) -> Vec<u8> {
+    let ground = format!(r##"rect width="{width}" height="80" fill="#ffffff""##);
+    let drawn = shapes
+        .into_iter()
+        .map(|shape| format!(r##"{shape} fill="none" stroke="#1a1a1a" stroke-width="3""##));
+    let tag = format!(
+        r#"svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="80" viewBox="0 0 {width} 80""#
+    );
+    let image = element(tag, iter::once(ground).chain(drawn).map(empty));
+    image.to_string().into_bytes()
 }
 
 /// How long the recording sounds.
@@ -85,7 +115,7 @@ const RECORDING_SECONDS: u32 = 10;
 /// sounds for half a second and rests for half a second, as WAVE of 8,000
 /// samples a second of 8 bits, mono. Its samples are whole numbers, which
 /// every machine writes alike.
-pub(super) fn recording(silent: u32) -> Vec<u8> {
+fn recording(silent: u32) -> Vec<u8> {
     const RATE: u32 = 8_000;
     // A period of 20 samples is 400 Hz; its triangle rises and falls by 8
     // a sample, 40 above and below the middle, 128.
@@ -120,37 +150,18 @@ pub(super) fn recording(silent: u32) -> Vec<u8> {
 }
 
 /// The stimulus `identifier`, titled `title`, which the questions that
-/// share it refer to, with the lines `body`.
-pub(super) fn stimulus(identifier: &str, title: &str, body: Vec<String>) -> String {
-    let mut lines = vec![
-        r#"<?xml version="1.0" encoding="UTF-8"?>"#.to_owned(),
-        format!("<qti-assessment-stimulus {SCHEMA}"),
-        format!(
-            r#"    identifier="{identifier}" title="{}" xml:lang="id">"#,
-            escape(title)
-        ),
-        "  <qti-stimulus-body>".to_owned(),
-    ];
-    lines.extend(body);
-    lines.extend([
-        "  </qti-stimulus-body>".to_owned(),
-        "</qti-assessment-stimulus>".to_owned(),
-    ]);
-    document(&lines)
+/// share it refer to, with the content `shown`.
+pub(super) fn stimulus(identifier: &str, title: &str, shown: Element) -> String {
+    let title = escape(title);
+    let tag = format!(
+        "qti-assessment-stimulus {SCHEMA}\n    identifier=\"{identifier}\" title=\"{title}\" xml:lang=\"id\""
+    );
+    document(&element(tag, [element("qti-stimulus-body", [shown])]))
 }
 
 /// The recording that questions share, which starts by itself and offers no
 /// control that would pause it or play it again, so that it is heard once.
-pub(super) fn shared_recording() -> Vec<String> {
-    vec![format!(
-        r#"    <audio src="../{}" autoplay="autoplay"/>"#,
-        recording_path(0)
-    )]
+pub(super) fn shared_recording() -> Element {
+    let path = Media::Recording(0).path();
+    empty(format!(r#"audio src="../{path}" autoplay="autoplay""#))
 }
-
-/// The module of the recording interaction, which a package names for a
-/// player that does not ship it.
-pub(super) const RECORDING_MODULE: &str = "modules/recording.js";
-
-/// What the module of the recording interaction holds.
-pub(super) const RECORDING_MODULE_SCRIPT: &str = include_str!("recording.js");

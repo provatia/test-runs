@@ -60,18 +60,20 @@ fn main() -> ExitCode {
 
 | Export | Holds |
 |---|---|
-| `run_command`, `RefusalError`, `read_secret_line` | The command-line `main`, with its exit statuses, and a secret read from standard input |
+| `run_command`, `RefusalError`, `refused_if`, `read_secret_line` | The command-line `main`, with its exit statuses, and a secret read from standard input |
 | `Configured`, `Variables`, `ConfigurationError` | The configuration of a command, the environment variables of a binary's prefix it is read from, and the ones every binary reads alike |
-| `DatabaseUrl` | The URL of a database, which `Debug` leaves out |
-| `Service`, `Process`, `app` | What a service says of itself; its process, with telemetry, health, and the stop; and what the process serves, for a test that serves it otherwise |
+| `DatabaseUrl`, `is_web_url_without_user_information` | The URL of a database, which `Debug` leaves out, and whether a URL can stand in a log |
+| `Service`, `Process`, `app` | What a service says of itself; its process, with telemetry, health, and the stop; and what the process serves, for a test that serves it otherwise: each answer given at once, and what it has left of the body read out beside it |
 | `SHUTDOWN`, `TERMINATION_PERIOD` | The times of the stop |
+| `VERSION` | The version of the release |
 | `health::reachable` | Whether what a service depends on answers in time, logged when it does not |
 | `ServiceDatabase` | The database of a service whose secrets are sealed: migrated, opened once its schema and its key are right, and its key replaced |
 | `headers::with_answer_headers` | The router of an API whose answers a browser neither runs, frames, nor stores |
 | `telemetry`, `log` | Spans, the request histogram, and their export over OTLP; the records on standard output, and an error with its causes |
-| `connect_options`, `pool_options`, `within`, `is_database_unavailable` | The bounds on connecting to the database, on a statement, and on a lock |
+| `open_pool`, `connect_options`, `pool_options`, `within`, `DATABASE_CONNECT_TIMEOUT`, `is_database_unavailable` | A pool of connections to the database, the bounds on connecting to it, on a statement, and on a lock, and whether an error says that it does not answer |
 | `pool_attributes` | The attributes that name a pool of connections in a metric |
-| `transactions` | Connections and transactions given back within a limit, and the layer that answers a request whose server is gone, after 50 seconds |
+| `transactions` | Connections and transactions given back within a limit, the layer that answers a request whose server is gone, after 50 seconds, and the same bound on work beside the requests, and on work that goes on without the request that began it |
+| `Background` | A task that goes on beside the requests until it is dropped |
 | `notifications` | Waking the requests of every instance that wait for a change committed on a database |
 | `schema` | The check that a database holds every migration of a release, as the release embeds it |
 | `sealing` | Secrets a service stores and reads back |
@@ -86,7 +88,9 @@ sequenceDiagram
   participant signals as Signals
   participant process as Process
   participant service as Service
-  process->>process: bind the address, and await the signals from now on
+  process->>process: await the signals from now on
+  service->>process: the service, once it has its databases; a signal before ends the process at once
+  process->>process: bind the address
   process->>service: router, pools: what to serve, and whom readiness asks
   signals->>process: SIGINT or SIGTERM
   process->>process: answer readiness with 503

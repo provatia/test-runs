@@ -1,20 +1,16 @@
 import { PICK } from "@provatia/tokens/parts/pick";
-import { css, html, nothing, type PropertyValues, svg } from "lit";
+import { css, html, nothing, svg } from "lit";
 import { ref } from "lit/directives/ref.js";
 
 import { activates } from "./activation.js";
-import { CHOICE_STATES, exposeChoice, referencedElements } from "./aria.js";
+import { CHOICE_STATES, referencedElements } from "./aria.js";
 import { associable, type Associable } from "./associations.js";
 import { CHOICES_POSITION_STYLES } from "./choices-position-styles.js";
-import {
-  GAP_FILLING_STYLES,
-  type GapChoice,
-  GapFilling,
-} from "./gap-filling.js";
+import { exposeChoice } from "./exposed-choice.js";
+import { GAP_FILLING_STYLES, GapFilling } from "./gap-filling.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { boxOf, drawnHotspots, type Shape } from "./graphic.js";
 import { slottedContent } from "./slotted.js";
-import { textAlternativeOf } from "./text-alternative.js";
 
 /**
  * The attributes the component sets on a hotspot from what the candidate
@@ -27,21 +23,10 @@ const HELD_STATES: ReadonlySet<string> = new Set([
   "aria-describedby",
 ]);
 
-/** A choice, with what shows it once placed on a hotspot. */
-interface GraphicGapChoice extends GapChoice {
-  /**
-   * The text that names it: its `object-label`, its image's alternative
-   * text, or its text.
-   */
-  readonly name: string;
+/** A choice, which a hotspot shows by its image or by its name. */
+interface GraphicGapChoice extends Associable {
   /** The URL of its image, as rendered, if it is an image. */
   readonly source: string | undefined;
-}
-
-/** A hotspot of the graphic gap match interaction. */
-interface GapHotspot extends Associable {
-  /** The hotspot's QTI element. */
-  readonly element: Element;
 }
 
 /**
@@ -98,24 +83,25 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
   /** The choices, by identifier, in the order of the content. */
   #choices: ReadonlyMap<string, GraphicGapChoice> = new Map();
   /** The hotspots, by identifier, in the order of the content. */
-  #hotspots: ReadonlyMap<string, GapHotspot> = new Map();
-  readonly #filling: GapFilling<GraphicGapChoice> =
-    new GapFilling<GraphicGapChoice>(this);
+  #hotspots: ReadonlyMap<string, Associable> = new Map();
+  #filling: GapFilling = new GapFilling(this, [], []);
 
   protected override groupRole(): "group" {
     return "group";
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    super.willUpdate(changed);
-    if (changed.has("interaction") || changed.has("context")) {
-      this.#hotspots = new Map(
-        this.hotspotsOf("qti-associable-hotspot").map((element) => {
-          const hotspot = { ...associable(element), element };
-          return [hotspot.identifier, hotspot];
-        }),
-      );
-    }
+  protected override renderContent(): void {
+    super.renderContent();
+    this.#hotspots = new Map(
+      this.hotspotsOf("qti-associable-hotspot")
+        .map((element) => associable(element, this.hotspotName(element)))
+        .map((hotspot) => [hotspot.identifier, hotspot]),
+    );
+    this.#filling = new GapFilling(
+      this,
+      [...this.#choices.values()],
+      [...this.#hotspots.values()],
+    );
   }
 
   /** Renders the content of each choice, which the choice's slot shows. */
@@ -134,18 +120,9 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
     );
     this.#choices = new Map(
       elements.map((element, index) => {
-        const image = contents[index]?.querySelector("img");
-        const associated = associable(element);
-        const alternative = textAlternativeOf(element);
-        const choice = {
-          ...associated,
-          element,
-          name:
-            element.getAttribute("object-label") ??
-            (alternative === "" ? associated.identifier : alternative),
-          source: image?.src,
-        };
-        return [choice.identifier, choice];
+        const choice = associable(element);
+        const source = contents[index]?.querySelector("img")?.src;
+        return [choice.identifier, { ...choice, source }];
       }),
     );
     return contents;
@@ -175,8 +152,8 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
   }
 
   /** The name of `hotspot` without the choices it holds. */
-  #ownName({ element }: GapHotspot): string {
-    return element.getAttribute("aria-label") ?? this.hotspotName(element);
+  #ownName({ element, name }: Associable): string {
+    return element.getAttribute("aria-label") ?? name;
   }
 
   /**
@@ -184,7 +161,7 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
    * too where the content names it by another element.
    */
   #describing(
-    { element }: GapHotspot,
+    { element }: Associable,
     held: readonly GraphicGapChoice[],
   ): readonly GraphicGapChoice[] {
     return element.hasAttribute("aria-labelledby")
@@ -216,7 +193,6 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
       })}
       <div class="layout">
         ${this.#filling.choicesTemplate(
-          [...this.#choices.values()],
           this.renderRoot as ShadowRoot,
           (stack) => {
             const identifier = stack

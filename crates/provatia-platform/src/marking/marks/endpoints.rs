@@ -94,7 +94,7 @@ pub(crate) fn markable<'d>(
 /// and the description of the version whose declarations the kernel checks its
 /// scores against: the one a rescoring of the delivery put in its place, or
 /// else the one that gave its outcomes. The result names the replacement only
-/// once an outcome has changed since, so the delivery is asked.
+/// once the rescoring has reached the attempt, so the delivery is asked.
 pub(crate) async fn described_item(
     state: &ApiState,
     client: &Client,

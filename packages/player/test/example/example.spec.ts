@@ -169,6 +169,7 @@ test("a candidate who completes a test of only choice items downloads the initia
       "../player-components/dist/locales/later-indonesian.js",
     ),
     ...chunkFiles(manifest, "../attempt-controller/dist/highlight-holding.js"),
+    ...chunkFiles(manifest, "src/bars.ts"),
     // The review the end of the test shows, which loads with it.
     ...chunkFiles(
       manifest,

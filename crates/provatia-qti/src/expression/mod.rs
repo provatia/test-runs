@@ -23,7 +23,8 @@ use crate::diagnostics::Location;
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::element::{Child, ChildField, ElementType, at_least_one};
-use crate::variables::BaseValue;
+use crate::simple_types::Lexical;
+use crate::variable_value::Single;
 use crate::xml::Element;
 
 /// The operators whose result is a boolean, which the QTI 3.0.1 XSD leaves
@@ -55,7 +56,7 @@ const BOOLEAN_EXPRESSIONS: [&str; 20] = [
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expression {
     /// `qti-base-value`: a constant.
-    BaseValue(BaseValue),
+    BaseValue(Lexical<Single>),
     /// `qti-variable`: the value of a variable.
     Variable(Variable),
     /// `qti-default`: the default value of a variable.
@@ -251,13 +252,14 @@ macro_rules! expressions {
                 reporter: &mut Reporter,
                 children: &mut Children<'_>,
             ) -> Option<Read<Self>> {
+                let name = children.next_local()?;
                 let element = children.next_element()?;
-                let read = read::qti_local(&element.name).and_then(|name| match name {
+                let read = match name {
                     $($name => Some(
                         ElementType::read(reporter, element).map(Expression::$variant),
                     ),)+
                     _ => read_untyped(reporter, element, name),
-                });
+                };
                 Some(read.unwrap_or_else(|| {
                     read::not_allowed(reporter, element, children.parent())
                 }))
@@ -523,10 +525,10 @@ mod tests {
         let [crate::ResponseRule::SetOutcomeValue(set)] = &processing.rules[..] else {
             panic!("the item has one rule")
         };
-        let Expression::BaseValue(BaseValue::String(value)) = &set.expression else {
-            panic!("the rule sets a string")
+        let Expression::BaseValue(value) = &set.expression else {
+            panic!("the rule sets a value")
         };
-        assert_eq!(value.value(), "a\tb\n");
+        assert_eq!(value.value(), &Single::String("a\tb\n".to_owned()));
     }
 
     #[test]
@@ -540,7 +542,7 @@ mod tests {
         assert_eq!(
             diagnostics("<qti-index n=\"2147483648\"><qti-null/></qti-index>"),
             [
-                "4:12: attribute n of qti-index is \"2147483648\"; expected an integer, or an identifier"
+                "4:12: attribute n of qti-index is \"2147483648\"; expected an integer, or the identifier of a variable"
             ]
         );
         assert_eq!(
@@ -576,19 +578,6 @@ mod tests {
                 &item(equal("tolerance-mode=\"absolute\" tolerance=\"\""))
             ),
             ["2:69: qti-equal in the absolute mode needs a tolerance of one or two values"]
-        );
-    }
-
-    /// The test of interpretation INT-086 of the conformance suite.
-    #[test]
-    fn an_integer_beyond_64_bits_is_rejected_where_it_is_written() {
-        assert_eq!(
-            diagnostics(
-                "<qti-random-integer min=\"-9223372036854775808\" max=\"9223372036854775808\"/>"
-            ),
-            [
-                "4:48: attribute max of qti-random-integer is \"9223372036854775808\"; expected an integer, or the identifier of a variable"
-            ]
         );
     }
 

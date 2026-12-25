@@ -1,5 +1,3 @@
-import { copyLanguage, copySupportAttributes } from "../content/html-subset.js";
-
 /**
  * The role and states that a component sets on the control showing a
  * choice from what the candidate does, which content does not override.
@@ -19,19 +17,6 @@ export const CHOICE_STATES: ReadonlySet<string> = new Set([
  */
 export const SELECTION_STATES: ReadonlySet<string> = new Set([
   ...CHOICE_STATES,
-  "aria-readonly",
-]);
-
-/**
- * The role a component gives a field it shows, a list, a text box, or a
- * range, whether it is read-only, and its descriptions and validity, to
- * which the messages of the constraints belong, which the component sets
- * from content's attributes, the interaction's, and its own state.
- */
-export const FIELD_STATES: ReadonlySet<string> = new Set([
-  "role",
-  "aria-describedby",
-  "aria-invalid",
   "aria-readonly",
 ]);
 
@@ -112,27 +97,4 @@ export function exposeAria(
       control.setAttribute(name, value);
     }
   }
-}
-
-/**
- * Gives `control`, the element of a component's shadow root that shows the
- * QTI element `source` of an interaction, such as a hotspot, the `id`,
- * language, and direction `source` declares, the attributes that concern
- * the supports, and its role and ARIA attributes as {@link exposeAria}
- * gives them, but those named in `managed`, by default
- * {@link CHOICE_STATES}.
- */
-export function exposeChoice(
-  source: Element,
-  control: Element,
-  host: Element,
-  managed: ReadonlySet<string> = CHOICE_STATES,
-): void {
-  const id = source.getAttribute("id");
-  if (id !== null) {
-    control.id = id;
-  }
-  copyLanguage(source, control);
-  exposeAria(source, control, host, managed);
-  copySupportAttributes(source, control);
 }

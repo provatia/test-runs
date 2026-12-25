@@ -13,6 +13,7 @@ import {
 
 import { drawnName } from "../answers/names.ts";
 import type { PlaceKind } from "../words.ts";
+import { localeOf } from "./direction.ts";
 import { LINE_SCHEMA, readMarkup, TEXT_SCHEMA, writeMarkup } from "./markup.ts";
 
 /** A place that was made. */
@@ -118,9 +119,10 @@ function chosen(
   );
   if (empty) {
     const at = from - start;
-    for (const { segment, index, isWordLike } of new Intl.Segmenter(language, {
+    const words = new Intl.Segmenter(localeOf(language), {
       granularity: "word",
-    }).segment(text)) {
+    });
+    for (const { segment, index, isWordLike } of words.segment(text)) {
       if (isWordLike === true && index <= at && at <= index + segment.length) {
         return { from: start + index, to: start + index + segment.length };
       }
@@ -138,9 +140,11 @@ function chosen(
 /** The markup of the words from `from` to `to`, without the places in them. */
 function wordsBetween(text: Node, from: number, to: number): string {
   const words: Node[] = [];
+  const { word, help } = MARKS;
   text.slice(from, to).content.descendants((node) => {
     if (node.isInline && node.type !== GAP) {
-      words.push(node.mark(MARKS.word.removeFromSet(node.marks)));
+      const { marks } = node;
+      words.push(node.mark(word.removeFromSet(help.removeFromSet(marks))));
     }
   });
   const { paragraph, doc } = TEXT_SCHEMA.nodes;

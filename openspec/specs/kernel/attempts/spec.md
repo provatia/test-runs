@@ -163,6 +163,17 @@ The kernel SHALL complete an attempt when the candidate ends it, when the test e
 - **WHEN** a delivery's `ends_at` passes while an attempt of it is in progress
 - **THEN** the attempt is completed with the responses recorded before `ends_at`, and a result is produced
 
+### Requirement: Attempt that cannot continue
+An attempt whose stored order of items, or whose stored position, is not one its test can give SHALL still be returned to a client that reads it, and SHALL be completed, with the responses recorded so far, when a client terminates it and at its delivery's `ends_at`. The kernel SHALL answer every other request that needs the attempt's test session with 500 and the code `internal_error`, and count it (`specs/kernel/operations` "Operational metrics").
+
+#### Scenario: Termination of an attempt that cannot continue
+- **WHEN** the stored order of an open attempt places the item of its second test part before those of its first, and a client reads the attempt, suspends it, and terminates it
+- **THEN** the reading returns the attempt, the suspension is answered with 500, and the attempt is completed with a result that scores the responses recorded
+
+#### Scenario: End of a delivery with an attempt that cannot continue
+- **WHEN** a delivery's `ends_at` passes, and the stored order of an open attempt of it places the item of its second test part before those of its first
+- **THEN** the attempt is completed with a result that scores the responses recorded before `ends_at`
+
 ### Requirement: Concurrent interventions
 Suspension, resumption, granting time, and termination SHALL take effect whatever the candidate is doing, and SHALL NOT lose a response already acknowledged to the candidate.
 

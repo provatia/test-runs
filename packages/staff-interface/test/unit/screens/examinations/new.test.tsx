@@ -1,0 +1,303 @@
+/** The creation of an examination, by the sentence that makes it. */
+import { expect, onTestFinished, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import type { DeviceCheck, Test } from "@provatia/platform-client";
+
+import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
+import { Toasts } from "../../../../src/toast.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  drawn,
+  press,
+  shownButton,
+  showScreen,
+} from "../../../support.tsx";
+import { DRAFT } from "./support.ts";
+
+const WORDS = EXAMINATIONS.examinations;
+
+/** The test `id` titled `title`, which the device check `fitting` fits. */
+function titled(
+  id: string,
+  title: string,
+  fitting: DeviceCheck = "none",
+): Test {
+  return {
+    id,
+    title,
+    version: 1,
+    parts: [],
+    outcomes: [],
+    timed_units: [],
+    candidate_needs: { parts: [], scores: [] },
+    device_check: fitting,
+  };
+}
+
+/** platform/staff-interface/examinations#Examination of this morning */
+test("the creation says until when candidates can start, and that nobody could once that has passed", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  vi.setSystemTime(new Date(2027, 0, 11, 14));
+  answerRequests(() => ({ data: [] }));
+  const { host } = showScreen(
+    <NewExamination scopes={["examinations:write"]} />,
+  );
+  const chooseDay = async (daysAhead: number) => {
+    const day = host.querySelectorAll<HTMLElement>(".provatia-blank")[2];
+    press(day ?? host);
+    await drawn();
+    const days = host.querySelectorAll<HTMLElement>(
+      ":popover-open .staff-options button",
+    );
+    press(days[daysAhead] ?? host);
+    await drawn();
+  };
+
+  await chooseDay(0);
+  expect(host.textContent).toContain(WORDS.hoursPassed);
+  expect(host.textContent).not.toContain("can start until");
+  await chooseDay(1);
+  expect(host.textContent).toContain(WORDS.consequence("tomorrow, 11:00"));
+  expect(host.textContent).not.toContain(WORDS.hoursPassed);
+});
+
+/** platform/staff-interface/examinations#Make-up examination created for the absent */
+test("an examination created for the absent of another leads back to them", async () => {
+  const closed = { ...DRAFT, state: "closed", entries_absent: 3 };
+  const created = { ...DRAFT, id: "exm_2" };
+  const sent: string[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      sent.push(path);
+      return created;
+    }
+    return path.startsWith("/v1/tests/")
+      ? titled(DRAFT.test, "Mars")
+      : path === `/v1/examinations/${DRAFT.id}`
+        ? closed
+        : { data: [] };
+  });
+  const before = window.location.href;
+  onTestFinished(() => {
+    history.replaceState(null, "", before);
+  });
+  history.replaceState(null, "", `/examinations/new?absent=${DRAFT.id}`);
+  const { host } = showScreen(
+    <NewExamination scopes={["examinations:read", "examinations:write"]} />,
+  );
+
+  await shownButton(host, WORDS.laterChosen);
+  press(buttonOf(host, WORDS.submitCreate));
+
+  await expect
+    .poll(() => window.location.pathname)
+    .toBe(`/examinations/${DRAFT.id}/absent`);
+  expect(sent).toEqual(["/v1/examinations"]);
+});
+
+/**
+ * The creation of an examination of the test `title`, open, whose groups are
+ * Class A, Class B, and Class C. It is created as `exm_2`, to which each group
+ * but those `lost` is added.
+ */
+async function forGroups(title: string, lost: readonly string[] = []) {
+  const sent: [path: string, body: unknown][] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      const given = JSON.parse(body) as { readonly group?: string };
+      sent.push([path, given]);
+      return given.group === undefined
+        ? { ...DRAFT, id: "exm_2" }
+        : lost.includes(given.group)
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : { data: [] };
+    }
+    return path.startsWith("/v1/tests/")
+      ? titled(DRAFT.test, title)
+      : {
+          data: path.startsWith("/v1/groups")
+            ? ["Class A", "Class B", "Class C"].map((name) => ({
+                id: name,
+                name,
+              }))
+            : [],
+        };
+  });
+  const before = window.location.href;
+  onTestFinished(() => {
+    history.replaceState(null, "", before);
+  });
+  history.replaceState(null, "", `/examinations/new?test=${DRAFT.test}`);
+  const { host } = showScreen(
+    <Toasts>
+      <NewExamination scopes={["examinations:write"]} />
+    </Toasts>,
+  );
+  press(await shownButton(host, WORDS.whom));
+  /** Ticks each of `groups`, or takes the tick from one that has it. */
+  const tick = async (...groups: readonly string[]) => {
+    for (const name of groups) {
+      await userEvent.click(page.getByRole("checkbox", { name }));
+    }
+  };
+  const create = async () => {
+    press(buttonOf(host, WORDS.submitCreate));
+    await expect
+      .poll(() => window.location.pathname)
+      .toBe("/examinations/exm_2");
+  };
+  return { host, sent, tick, create };
+}
+
+/** The entry of a group in the examination that was created. */
+const entryOf = (group: string) => [
+  "/v1/examinations/exm_2/entries",
+  { group },
+];
+
+/** platform/staff-interface/examinations#Try-out for two classes */
+test("an examination is created for two groups, which its title names, and each is entered", async () => {
+  const { host, sent, tick, create } = await forGroups("Mars");
+  // The third is taken back before it is created.
+  await tick("Class C", "Class B", "Class A", "Class C");
+  expect(host.textContent).toContain("Class A and Class B");
+  await create();
+  const [created, ...entered] = sent;
+  expect(created).toEqual([
+    "/v1/examinations",
+    expect.objectContaining({ title: "Mars, Class A, Class B" }),
+  ]);
+  expect(entered).toEqual([entryOf("Class A"), entryOf("Class B")]);
+});
+
+/** platform/staff-interface/examinations#Second of three groups not entered */
+test("a group that is not entered is named, and the others are entered", async () => {
+  const { host, sent, tick, create } = await forGroups("Mars", ["Class B"]);
+  await tick("Class A", "Class B", "Class C");
+  await create();
+  expect(sent.slice(1)).toEqual(["Class A", "Class B", "Class C"].map(entryOf));
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.notEntered("Class B"));
+});
+
+/** platform/staff-interface/examinations#Try-out for two classes */
+test.for([
+  [182, true],
+  [183, false],
+] as const)(
+  "the names of two groups stand in the title of a test of %d characters: %s",
+  async ([length, areNamed]) => {
+    const title = "M".repeat(length);
+    const { sent, tick, create } = await forGroups(title);
+    await tick("Class A", "Class B");
+    await create();
+    expect(sent[0]?.[1]).toMatchObject({
+      title: areNamed ? `${title}, Class A, Class B` : title,
+    });
+  },
+);
+
+test("an examination asks who takes it once every group is taken back", async () => {
+  const { host, sent, tick } = await forGroups("Mars");
+  await tick("Class A", "Class A");
+  press(buttonOf(host, WORDS.submitCreate));
+  await expect.poll(() => host.textContent).toContain(WORDS.whomRule);
+  expect(sent).toEqual([]);
+});
+
+/**
+ * The device check an examination is created with, once each of `steps` has
+ * chosen a test by its title or set a check: of the listening tests "Heard"
+ * and "Heard too", "Spoken", and "Read". The address holds `query`.
+ */
+async function checkAfter(
+  steps: readonly (string | { readonly check: DeviceCheck })[],
+  query = "",
+): Promise<unknown> {
+  const tests = [
+    titled("tst_heard", "Heard", "sound"),
+    titled("tst_heard_too", "Heard too", "sound"),
+    titled("tst_spoken", "Spoken", "sound_and_microphone"),
+    titled("tst_read", "Read"),
+  ];
+  const sent: { readonly device_check?: unknown }[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      sent.push(JSON.parse(body) as { readonly device_check?: unknown });
+      return { ...DRAFT, id: "exm_2" };
+    }
+    return path === `/v1/examinations/${DRAFT.id}`
+      ? { ...DRAFT, test: "tst_heard", device_check: "none" }
+      : (tests.find(({ id }) => path === `/v1/tests/${id}`) ?? {
+          data: path.startsWith("/v1/tests") ? tests : [],
+        });
+  });
+  const before = window.location.href;
+  onTestFinished(() => {
+    history.replaceState(null, "", before);
+  });
+  history.replaceState(null, "", `/examinations/new${query}`);
+  const { host } = showScreen(
+    <NewExamination scopes={["examinations:read", "examinations:write"]} />,
+  );
+  await shownButton(host, WORDS.whom);
+  /** Opens the blank `number`, and presses what its choice calls `name`. */
+  const choose = async (number: number, name: string) => {
+    press(
+      host.querySelectorAll<HTMLElement>(".provatia-blank")[number] ?? host,
+    );
+    const offered = () =>
+      [...host.querySelectorAll<HTMLElement>(":popover-open button")].find(
+        ({ textContent }) => textContent === name,
+      );
+    await expect.poll(offered).toBeDefined();
+    press(offered() ?? host);
+    await drawn();
+  };
+  for (const step of steps) {
+    if (typeof step === "string") {
+      await choose(0, step);
+    } else {
+      press(host.querySelector<HTMLElement>("summary") ?? host);
+      const checks = page.getByRole("radiogroup", { name: WORDS.deviceCheck });
+      const name = WORDS.deviceChecks[step.check];
+      await userEvent.click(checks.getByRole("radio", { name }));
+    }
+  }
+  await choose(1, WORDS.later);
+  press(buttonOf(host, WORDS.submitCreate));
+  await expect.poll(() => window.location.pathname).toBe("/examinations/exm_2");
+  expect(sent).toHaveLength(1);
+  return sent[0]?.device_check;
+}
+
+/** platform/staff-interface/examinations#Listening test chosen */
+test.for([
+  [["Heard"], "", "sound"],
+  [["Heard", "Spoken"], "", "sound_and_microphone"],
+  [["Spoken", "Read"], "", "none"],
+  [[], "?test=tst_heard", "sound"],
+] as const)(
+  "after %o, an examination of the address %o starts with the device check %o",
+  async ([steps, query, check]) => {
+    expect(await checkAfter(steps, query)).toBe(check);
+  },
+);
+
+/** platform/staff-interface/examinations#Check turned off */
+test("a device check that a person set stays with another test", async () => {
+  const steps = ["Heard", { check: "none" }, "Heard too"] as const;
+  expect(await checkAfter(steps)).toBe("none");
+});
+
+/** platform/staff-interface/examinations#Like an examination without a check */
+test("an examination made like another keeps the device check of that one", async () => {
+  expect(await checkAfter([], `?like=${DRAFT.id}`)).toBe("none");
+});

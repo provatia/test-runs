@@ -34,6 +34,7 @@ use provatia_kernel_client::{
     ResultStatus, ReviewPolicy, ScoredItem,
 };
 use provatia_service::log;
+use provatia_service::transactions::unless_server_gone;
 use serde_json::json;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
@@ -42,9 +43,9 @@ use tokio::task::{AbortHandle, Id, JoinSet};
 use crate::admission;
 use crate::candidates::erasures;
 use crate::cohort_scoring;
-use crate::database::{Database, in_background};
+use crate::database::Database;
 use crate::examinations::closing::{self, Closed};
-use crate::examinations::entries::{self, Entry, ReadOutcomes};
+use crate::examinations::entries::{self, Entry, ReadOutcomes, given_scores};
 use crate::examinations::kernel_requests::{self, Asked};
 use crate::examinations::{self, CandidatesRead, Delivered, ResultsReleased, SolutionsShown};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
@@ -58,7 +59,7 @@ use crate::notifications::Subject;
 use crate::organizations;
 use crate::records::event_type::EventType as RecordedType;
 use crate::records::{self, Actor, Event as Recorded};
-use crate::results::rescorings::{self, ReplacedItem};
+use crate::results::rescorings::{self, Rescored};
 use crate::results::{ranks, releases};
 use crate::score_reports;
 
@@ -99,36 +100,16 @@ pub struct Following {
     pub lags: Lags,
 }
 
-/// The task that follows the kernel for every organisation. It stops, with
-/// every organisation's follower, when dropped.
-#[derive(Debug)]
-pub struct Follower(AbortHandle);
-
-impl Follower {
-    /// Starts following the kernel for every organisation, and for each
-    /// organisation created later within 10 seconds.
-    #[must_use]
-    pub fn start(following: Following) -> Self {
-        Self(tokio::spawn(follow_every_organization(following)).abort_handle())
-    }
-}
-
-impl Drop for Follower {
-    fn drop(&mut self) {
-        self.0.abort();
-    }
-}
-
-/// Follows each organisation, reading them again every
-/// [`ORGANIZATIONS_READ_INTERVAL`], and stops following one removed; the
+/// Follows the kernel for each organisation until aborted, reading them again
+/// every [`ORGANIZATIONS_READ_INTERVAL`], and stops following one removed; the
 /// followers stop with this task.
-async fn follow_every_organization(following: Following) {
+pub async fn follow_every_organization(following: Following) {
     let mut followers = JoinSet::new();
     let mut followed: HashMap<OrganizationId, AbortHandle> = HashMap::new();
     // The organisation each follower's task follows, until it ends.
     let mut tasks: HashMap<Id, OrganizationId> = HashMap::new();
     loop {
-        match in_background(organizations::list(following.database.pool())).await {
+        match unless_server_gone(organizations::list(following.database.pool())).await {
             Ok(listed) => {
                 let listed: HashSet<OrganizationId> = listed
                     .into_iter()
@@ -195,7 +176,8 @@ async fn follow(following: Following, organization: OrganizationId) {
     loop {
         let is_kept = kept.is_some();
         // A page's effects are a large future, kept on the heap.
-        match Box::pin(read_and_apply(&following, organization, kept.take())).await {
+        let reading = Box::pin(read_and_apply(&following, organization, kept.take()));
+        match unless_server_gone(reading).await {
             Ok(reader) => {
                 kept = reader;
                 delay = MIN_RETRY_DELAY;
@@ -266,7 +248,7 @@ async fn read_and_apply(
 ) -> Result<Option<Reader>, TenantError> {
     let Reader { tenant, position } = match reader {
         Some(reader) => reader,
-        None => Box::pin(in_background(Reader::load(following, organization))).await?,
+        None => Reader::load(following, organization).await?,
     };
     let client = tenant.client().await?;
     let query = EventQuery {
@@ -305,7 +287,7 @@ async fn read_and_apply(
     };
     let moved = read.filter(|read| Some(read) != position.as_ref());
     if let Some(read) = &moved
-        && !in_background(apply(&tenant, (position.as_ref(), read), &effects)).await?
+        && !apply(&tenant, (position.as_ref(), read), &effects).await?
     {
         // What the candidates of a first release read may have changed, and
         // the policy given for it may be the last the kernel took.
@@ -367,6 +349,7 @@ async fn apply(
     let resulted: Vec<EntryId> = effects.iter().filter_map(Effect::entry).collect();
     score_reports::queue(&mut transaction, &resulted).await?;
     let mut changed = Vec::new();
+    let mut rescored = BTreeSet::new();
     // In the order of the kernel's events.
     let mut recorded = Vec::new();
     for effect in effects {
@@ -392,8 +375,13 @@ async fn apply(
                     recorded.extend(closed.events);
                 }
             }
-            Effect::Rescoring(delivery, replacements) => {
-                recorded.extend(end_rescoring(&mut transaction, delivery, replacements).await?);
+            Effect::Rescoring(delivery, by) => {
+                if let Some((examination, event)) =
+                    end_rescoring(&mut transaction, delivery, by).await?
+                {
+                    rescored.insert(examination);
+                    recorded.push(event);
+                }
             }
             Effect::Removal(erasure) => {
                 recorded.extend(erased.remove(erasure).map(|record| Recorded {
@@ -423,15 +411,31 @@ async fn apply(
     if !examined.is_empty() {
         closing::queue_after_completions(&mut transaction, &examined).await?;
     }
-    ranks::make_due(&mut transaction, &revised).await?;
+    rank_again(&mut transaction, revised, rescored).await?;
     transaction.commit().await?;
     tenant.database.notify_committed(changed);
     Ok(true)
 }
 
+/// Computes the ranks of the examinations `rescored`, of each of which a
+/// rescoring has ended, at once, since staff then read what it changed, and
+/// makes those of the others among `revised` due.
+async fn rank_again(
+    transaction: &mut PgConnection,
+    mut revised: Vec<ExaminationId>,
+    rescored: BTreeSet<ExaminationId>,
+) -> Result<(), sqlx::Error> {
+    revised.retain(|examination| !rescored.contains(examination));
+    ranks::make_due(transaction, &revised).await?;
+    for examination in rescored {
+        ranks::update(transaction, examination).await?;
+    }
+    Ok(())
+}
+
 /// Locks, before anything `effects` change, the examinations they release a
 /// first result of, close, or rescore, and then the entries they name, as
-/// every change of an entry does (the crate's README, "Locks"), and returns
+/// every change of an entry does (`docs/platform.md`, "Locks"), and returns
 /// whether the candidates of each first release still read what they did.
 async fn lock(transaction: &mut PgConnection, effects: &[Effect]) -> Result<bool, sqlx::Error> {
     let opened = opened(effects);
@@ -515,9 +519,8 @@ enum Effect {
     Revision(Revision),
     /// The kernel has closed the delivery, at its end or on request.
     Close(DeliveryId),
-    /// The rescoring of a delivery has ended, with these item versions in
-    /// the place of those its test presents.
-    Rescoring(DeliveryId, Vec<ReplacedItem>),
+    /// The rescoring of a delivery has ended, which left this in place.
+    Rescoring(DeliveryId, Rescored),
     /// The data of an erased candidate is removed.
     Removal(ErasureId),
     /// Nothing: the attempt is no entry's, or the delivery no
@@ -656,7 +659,7 @@ async fn named<'a>(
     client: &Client,
     events: &'a [Event],
 ) -> Result<(Named, &'a [Event], Option<TenantError>), sqlx::Error> {
-    let named = in_background(load_named(tenant, events)).await?;
+    let named = load_named(tenant, events).await?;
     let mut covered = events;
     let mut closed = BTreeSet::new();
     let mut unrecorded = Vec::new();
@@ -688,7 +691,7 @@ async fn named<'a>(
     while let Some((index, examination, attempt)) = started.next().await {
         match attempt {
             Ok(attempt) => {
-                in_background(record_start(tenant, examination, &attempt)).await?;
+                record_start(tenant, examination, &attempt).await?;
             }
             // Erased in the kernel since.
             Err(error) if error.is_refused_with(&ProblemCode::NotFound) => {}
@@ -699,7 +702,7 @@ async fn named<'a>(
             }
         }
     }
-    let named = in_background(load_named(tenant, covered)).await?;
+    let named = load_named(tenant, covered).await?;
     Ok((named, covered, failure))
 }
 
@@ -798,7 +801,8 @@ struct Asking<'a> {
 }
 
 /// The effect of `event`, which names what `named` holds. An attempt
-/// completed has its candidate session tokens revoked, and its result read.
+/// completed has its candidate session tokens revoked, and its result read
+/// once the kernel has the scores from elsewhere that its entry holds.
 async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Effect, TenantError> {
     if let Some(erasure) = &event.state.erasure {
         return Ok(Effect::Removal(erasure.clone()));
@@ -813,8 +817,11 @@ async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Eff
         if !named.examinations.contains_key(&delivery) {
             return Ok(Effect::None);
         }
-        let rescored = rescorings::load_rescored(asking.client, &delivery).await?;
-        return Ok(Effect::Rescoring(delivery, rescored.replacements));
+        let organization = asking.tenant.organization;
+        let rescored =
+            rescorings::load_rescored(asking.client, asking.descriptions, organization, &delivery)
+                .await?;
+        return Ok(Effect::Rescoring(delivery, rescored));
     }
     if let Some(attempt) = completed_attempt(event) {
         let Some(entry) = named.entries.get(&attempt).cloned() else {
@@ -855,6 +862,7 @@ async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Eff
                     .set_attempt_review_policy(&attempt, ReviewPolicy::ResponsesAndSolutions)
                     .await?;
             }
+            given_scores::supply(asking.client, &attempt, &entry.outcomes).await?;
             let (awaiting, read) = items_awaiting_scores(asking, named, &attempt).await?;
             // An ability before the release, where no response awaits a mark
             // (`specs/platform/cohort-scoring` "Abilities at completion").
@@ -993,22 +1001,33 @@ async fn revised_abilities(
     .await
 }
 
-/// The event that a rescoring of the examination of `delivery`, if it is
-/// one's, has ended, with the item versions `replacements` in the place of
-/// those its test presents.
+/// The examination of `delivery`, if it is one's, with the event that a
+/// rescoring of it has ended and what `rescored` says is in place. The version
+/// of the test that scores the examination now is stored.
 async fn end_rescoring(
     transaction: &mut PgConnection,
     delivery: &DeliveryId,
-    replacements: &[ReplacedItem],
-) -> Result<Vec<Recorded>, sqlx::Error> {
+    rescored: &Rescored,
+) -> Result<Option<(ExaminationId, Recorded)>, sqlx::Error> {
     let Some(examination) = examinations::lock_by_delivery(transaction, delivery).await? else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
-    examinations::update_rescored(transaction, examination.id).await?;
+    // While a further one runs, its own end says how many have.
+    let ended = rescored
+        .progress
+        .is_none()
+        .then(|| i32::try_from(rescored.accepted).unwrap_or(i32::MAX));
+    let scored_by = rescored
+        .scored_test_version
+        .map(|version| i32::try_from(version).unwrap_or(i32::MAX));
+    examinations::update_rescored(transaction, examination.id, ended, scored_by).await?;
     cohort_scoring::make_due(transaction, &[examination.id]).await?;
     let mut event = examination.event(RecordedType::ExaminationRescored);
-    event.state["replacements"] = json!(replacements);
-    Ok(vec![event])
+    event.state["replacements"] = json!(rescored.replacements);
+    if let Some(version) = scored_by {
+        event.state["scored_test_version"] = json!(version);
+    }
+    Ok(Some((examination.id, event)))
 }
 
 /// Closes the examination whose delivery `delivery` the kernel has closed,
@@ -1112,6 +1131,11 @@ async fn complete(
     // An attempt completed before, as one an entry admitted again to start
     // another last started, completes its entry no more.
     let open = entries::update_completed_at(transaction, &ended).await?;
+    let sent: Vec<_> = completions
+        .iter()
+        .map(|one| (one.entry.id, &one.entry.outcomes))
+        .collect();
+    given_scores::make_changed_due(transaction, &sent).await?;
     let is_current = |one: &Completion| {
         one.entry.attempt.as_ref() == Some(&one.attempt) && open.contains(&one.attempt)
     };

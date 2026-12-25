@@ -5,11 +5,13 @@ use std::time::Duration;
 
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
+use provatia_service_testing::content;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::wait_for_locks;
-use crate::release_at_completion::read_results;
+use crate::release_at_completion::{answer, read_results};
+use crate::rescoring::rescore_with;
 use crate::score_board::{board, with_board};
 use crate::support::{
     Published, end, essay_package, examination_package, open_window, section_scores, taken_attempt,
@@ -109,6 +111,9 @@ async fn a_result_final_while_the_rank_is_being_changed_is_ranked() {
         .map(|entry| &entry["rank"]["ranked"])
         .collect();
     assert_eq!(ranked, [&json!(2), &json!(2)]);
+    let path = format!("/v1/attempts/{}/result", sessions[0].1);
+    let result = published.instance.read(&path, &administrator).await;
+    assert_eq!(result["rank"], of_entry(&published, &listed, 0)["rank"]);
 }
 
 /// The results of the entry at `position` among `listed`, those of
@@ -168,6 +173,160 @@ async fn a_release_after_the_last_mark_gives_each_candidate_their_rank_among_all
     }
 }
 
+/// The next computation is due no sooner than 15 seconds after the one that
+/// the release makes, which the readings come before.
+///
+/// platform/ranks#Corrected mark read before the next computation
+#[tokio::test]
+async fn a_corrected_score_stands_beside_no_rank_until_one_is_computed_from_it() {
+    let mut members = open_window();
+    members["candidates_read"] = json!("score");
+    members["rank"] = json!({
+        "outcomes": ["SCORE"],
+        "shown_to_candidates": true,
+        "cut": { "places": 1, "multiple": 1, "label": "1 × kebutuhan" },
+    });
+    let published = Published::by_administrator((&essay_package(), 2), &members).await;
+    let mut tokens = Vec::new();
+    for (entry, _) in &published.codes {
+        let entry_token = published.started(*entry).await;
+        write_essay_and_end(&published, &entry_token).await;
+        tokens.push(entry_token);
+    }
+    within(Duration::from_secs(30), || async {
+        published.responses().await == 2
+    })
+    .await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let marker = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    let mut responses = Vec::new();
+    for mark in [3, 2] {
+        let taken: Value = published.take(&marker).await.json();
+        let response = taken["id"].as_str().expect("an identifier").to_owned();
+        let mark = json!({ "SCORE": mark });
+        let recorded = published.mark(&marker, &response, &mark).await;
+        assert_eq!(recorded.status(), StatusCode::CREATED);
+        responses.push(response);
+    }
+    published.final_results(2).await;
+    let released = published.release(&published.session, None).await;
+    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
+    // Of each result, by its score, the rank and whether it is within the cut,
+    // as its candidate reads them, and staff in the list and on its page.
+    let read = async || {
+        let mut read = Vec::new();
+        for token in &tokens {
+            let results = read_results(&published, token).await;
+            let score = &results["results"][0]["outcomes"][0]["value"]["base"]["float"];
+            read.push((score.clone(), placed(&results["rank"])));
+        }
+        let path = format!("/v1/examinations/{}/results", published.examination);
+        let listed = published.instance.read(&path, &published.session).await;
+        for entry in listed["data"].as_array().expect("the results") {
+            let attempt = &entry["attempts"][0];
+            let id = attempt["attempt"].as_str().expect("an identifier");
+            let path = format!("/v1/attempts/{id}/result");
+            let result = published.instance.read(&path, &published.session).await;
+            for (outcomes, rank) in [(attempt, entry), (&result, &result)] {
+                let score = &outcomes["outcomes"][0]["value"]["base"]["float"];
+                read.push((score.clone(), placed(&rank["rank"])));
+            }
+        }
+        read.sort_unstable_by_key(|(score, _)| score.to_string());
+        read
+    };
+    let everywhere = |ranks: [(f64, Value); 2]| {
+        ranks
+            .into_iter()
+            .flat_map(|(score, placed)| vec![(json!(score), placed); 3])
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        read().await,
+        everywhere([(2.0, json!([2, false])), (3.0, json!([1, true]))])
+    );
+
+    let corrected = published
+        .instance
+        .post(
+            &format!("/v1/responses/{}/corrections", responses[1]),
+            &published.session,
+            &json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal 2027-014 upheld" }),
+        )
+        .await;
+
+    assert_eq!(corrected.status(), StatusCode::CREATED);
+    assert_eq!(
+        read().await,
+        everywhere([(3.0, json!([1, true])), (4.0, json!([null, null]))])
+    );
+    within(Duration::from_secs(30), async || {
+        published.compute_ranks().await;
+        let ranked = everywhere([(3.0, json!([2, false])), (4.0, json!([1, true]))]);
+        read().await == ranked
+    })
+    .await;
+}
+
+/// The rank of `rank`, that of an entry, and whether it is within the cut.
+fn placed(rank: &Value) -> Value {
+    json!([rank["rank"], rank["cut"]["within"]])
+}
+
+/// The answer key of the first question is corrected to what the second
+/// candidate chose, 15 seconds and less after the ranks were computed.
+///
+/// platform/rescoring#Results read as a rescoring ends
+#[tokio::test]
+async fn the_ranks_are_those_of_the_new_scores_as_soon_as_a_rescoring_has_ended() {
+    let mut members = open_window();
+    members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": false });
+    let files = content::files();
+    let published = Published::by_administrator((&files, 3), &members).await;
+    for (position, choice) in [Some("ChoiceB"), Some("ChoiceA"), None].iter().enumerate() {
+        let entry_token = published.enter(published.codes[position].0).await;
+        let admitted = published.admit(published.codes[position].0).await;
+        assert_eq!(admitted.status(), StatusCode::OK);
+        let (session, attempt) = taken_attempt(&published, &entry_token).await;
+        if let Some(choice) = choice {
+            answer(&session, &attempt, "I1", choice).await;
+        }
+        end(&session, &attempt).await;
+    }
+    published.final_results(3).await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let path = format!("/v1/examinations/{}/results", published.examination);
+    let read = async || {
+        let listed = published.instance.read(&path, &published.session).await;
+        [0, 1, 2].map(|position| {
+            let entry = of_entry(&published, &listed, position);
+            let score = &entry["attempts"][0]["outcomes"][0]["value"]["base"]["float"];
+            json!([score, entry["rank"]["rank"]])
+        })
+    };
+    let ranked = [json!([1.0, 1]), json!([0.0, 2]), json!([0.0, 2])];
+    assert_eq!(read().await, ranked);
+    let corrected = files
+        .into_iter()
+        .map(|(path, bytes)| {
+            if path != "items/item-1.xml" {
+                return (path, bytes);
+            }
+            let item = String::from_utf8(bytes).expect("the item is UTF-8");
+            let key = "ChoiceB</qti-value>";
+            assert!(item.contains(key), "the item holds {key}");
+            (path, item.replace(key, "ChoiceA</qti-value>").into_bytes())
+        })
+        .collect::<Vec<_>>();
+
+    rescore_with(&published, &published.session, &corrected, "red-planet").await;
+
+    let ranked = [json!([0.0, 2]), json!([1.0, 1]), json!([0.0, 2])];
+    assert_eq!(read().await, ranked);
+}
+
 /// The first candidate is terminated, the second ends their attempt, and the
 /// close ends the attempt of the third.
 ///
@@ -180,7 +339,7 @@ async fn a_release_after_the_last_mark_gives_each_candidate_their_rank_among_all
 async fn a_terminated_attempt_has_no_rank_and_no_row_of_the_board_and_one_a_close_ended_has_both() {
     let mut members = with_board();
     members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": true });
-    let files = provatia_service_testing::content::files();
+    let files = content::files();
     let published = Published::by_administrator((&files, 3), &members).await;
     let administrator = &published.session;
     let mut entry_tokens = Vec::new();
@@ -283,7 +442,7 @@ async fn a_terminated_attempt_has_no_rank_and_no_row_of_the_board_and_one_a_clos
 #[tokio::test]
 async fn an_entry_whose_termination_the_kernel_refused_is_ranked() {
     let proxy = RecordingProxy::start().await;
-    let files = provatia_service_testing::content::files();
+    let files = content::files();
     let published = Published::through(proxy.url().as_str(), &files, 1).await;
     let rank = json!({ "rank": { "outcomes": ["SCORE"], "shown_to_candidates": false } });
     let changed = published.change(&rank).await;

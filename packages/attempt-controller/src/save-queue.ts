@@ -7,17 +7,35 @@ import type {
 
 import { UnreadableSavesError } from "./errors.js";
 import type { HeldSave, HeldSaves, SaveStore } from "./save-store.js";
-import type { SaveState } from "./snapshot.js";
+import type { SaveState, Snapshot } from "./snapshot.js";
 import { StoreWait } from "./store-wait.js";
 
-/** The save last given for a response, and how far it has come. */
-interface LatestSave {
-  readonly id: SaveId;
-  readonly state: SaveState;
+/** A version of an answer that is not settled, and what has become of it. */
+export interface Version {
+  save: HeldSave;
+  /** Whether an earlier page held it, which may have sent it. */
+  readonly isFromEarlierPage?: boolean;
+  /** Its writing to the device, which it is sent after. */
+  writing?: Promise<unknown>;
+  /** Whether the device's store did not take it. */
+  isUnstored?: boolean;
+  /** Whether it is no longer sent while the attempt is open. */
+  isUnsent?: boolean;
 }
 
-/** What the candidate answers: a save without its identity. */
-export type Answer = Pick<HeldSave, "item" | "response" | "value" | "state">;
+/** What the candidate answers by one interaction. */
+export interface Answer {
+  readonly item: ItemKey;
+  readonly response: ResponseId;
+  /** The order of the version given last. */
+  order: number;
+  /** How far that version has come. */
+  state: SaveState;
+  /** Whether the kernel refused the response last given. */
+  isRefused?: boolean;
+  /** The versions not settled, in the order they were given. */
+  versions: readonly Version[];
+}
 
 /** A new save identifier: 128 random bits in hexadecimal. */
 export function saveIdentifier(): SaveId {
@@ -26,233 +44,252 @@ export function saveIdentifier(): SaveId {
   ).join("") as SaveId;
 }
 
+/** `save` with its identifier, by which the kernel knows it, and no answer. */
+export function emptied(save: HeldSave): HeldSave {
+  return { ...save, value: { base: null }, state: undefined };
+}
+
 /**
- * The saves of an attempt from the moment each is given until the kernel
- * acknowledges or refuses it, held in memory and in the device's store. A
- * failure of the store, or its silence, is reported and stops no save: the
- * kernel, not the device, decides whether a response is saved.
+ * The version of `answer` to send: the newest, but for those no longer sent.
+ * The kernel keeps the last it takes, so that those before the newest would
+ * only keep it waiting. A state that another page gave alone takes the place of
+ * no response, and waits for one before it.
+ */
+export function newest({ versions }: Answer): Version | undefined {
+  const sent = versions.filter(({ isUnsent }) => !isUnsent);
+  return sent.findLast(({ save }) => save.value !== undefined) ?? sent.at(-1);
+}
+
+/**
+ * The answers of an attempt, each with its versions from the moment one is
+ * given until the kernel acknowledges or refuses it, or takes a later one,
+ * held in memory and in the device's store. A failure of the store, or its
+ * silence, is reported and stops no save: the kernel, not the device, decides
+ * whether a response is saved.
  */
 export class SaveQueue {
+  /** The answers given, in the order of their first versions. */
+  readonly answers: Answer[] = [];
   readonly #attempt: AttemptId;
   readonly #store: SaveStore;
-  readonly #onFailure: (failure: Error) => void;
-  /** The saves not settled, in the order they were given. */
-  readonly #unsettled = new Map<SaveId, HeldSave>();
-  /** Those of them the device's store did not take. */
-  readonly #unstored = new Set<SaveId>();
-  /** Those no longer sent while the attempt is open. */
-  readonly #unsent = new Set<SaveId>();
-  readonly #latest = new Map<ItemKey, Map<ResponseId, LatestSave>>();
-  #lastOrder = 0;
+  readonly #onChange: (change?: Partial<Snapshot>) => void;
+  /** What was removed from the store before it has listed its saves. */
+  #removed: ((save: HeldSave) => boolean)[] | undefined = [];
+  /** The items that still take an answer, once the kernel has told which. */
+  #open: readonly ItemKey[] | undefined;
   readonly #wait: StoreWait;
 
+  /**
+   * Holds the saves of `attempt` in `store`. `onChange` is told as they change
+   * by themselves, and of a failure of the store.
+   */
   constructor(
     attempt: AttemptId,
     store: SaveStore,
-    onFailure: (failure: Error) => void,
+    onChange: (change?: Partial<Snapshot>) => void,
   ) {
     this.#attempt = attempt;
     this.#store = store;
-    this.#onFailure = onFailure;
-    this.#wait = new StoreWait(onFailure);
+    this.#onChange = onChange;
+    this.#wait = new StoreWait((failure) => onChange({ failure }));
   }
 
   /**
    * Takes up the saves the store holds from before the attempt was opened.
-   * Where it lists them only after the wait for it, `onLate` is given those
-   * to send then.
+   * Where it lists them only after the wait for it, `onLate` is called then.
    */
-  async load(onLate: (saves: readonly HeldSave[]) => void): Promise<void> {
-    const listing = this.#store.list(this.#attempt);
-    const listed = await this.#wait.answer(listing);
-    if (listed === undefined) {
-      listing.then(
-        (late) => {
-          onLate(this.#takeUp(late));
-        },
-        () => undefined,
-      );
-    } else {
+  async load(onLate: () => void): Promise<void> {
+    const listing = this.#store.list(this.#attempt).then((listed) => {
       this.#takeUp(listed);
+    });
+    if (!(await this.#isDone(listing))) {
+      listing.then(onLate, () => undefined);
     }
   }
 
-  /** The saves not settled, in the order they were given. */
-  get unsettled(): readonly HeldSave[] {
-    return [...this.#unsettled.values()];
-  }
-
-  /** Whether the device's store did not take one of the saves not settled. */
-  get hasUnstored(): boolean {
-    return this.#unstored.size > 0;
-  }
-
-  /** How far the save last given for each response to `item` has come. */
-  states(item: ItemKey | undefined): Record<ResponseId, SaveState> {
-    const latest = item === undefined ? undefined : this.#latest.get(item);
-    return Object.fromEntries(
-      [...(latest ?? [])].map(([response, { state }]) => [response, state]),
+  /** What a snapshot with `item` on screen shows of the saves. */
+  shown(item: ItemKey | undefined) {
+    const { answers } = this;
+    const waiting = answers.flatMap(({ versions }) => versions);
+    const unsent = answers.filter(({ order, versions }) =>
+      versions.some(({ save, isUnsent }) => isUnsent && save.order === order),
     );
-  }
-
-  /** Whether no later save of its response has taken the place of `save`. */
-  isLatest(save: HeldSave): boolean {
-    return this.#latest.get(save.item)?.get(save.response)?.id === save.id;
+    return {
+      saves: Object.fromEntries(
+        answers
+          .filter((answer) => answer.item === item)
+          .map(({ response, state }) => [response, state]),
+      ),
+      isHolding: waiting.length > 0,
+      hasUnstored: waiting.some(({ isUnstored }) => isUnstored),
+      unsentItems: [...new Set(unsent.map((answer) => answer.item))],
+      hasRefused: answers.some(({ state }) => state === "refused"),
+    } satisfies Partial<Snapshot>;
   }
 
   /**
-   * Whether the save last given for a response to `item`, or to any item
-   * when none is named, is no longer sent.
+   * Takes `given` as a version of its answer, and writes it to the store,
+   * unless `isKept` is false; it is held once that succeeds.
    */
-  hasUnsent(item?: ItemKey): boolean {
-    return this.unsettled.some(
-      (save) =>
-        this.#unsent.has(save.id) &&
-        (item === undefined || save.item === item) &&
-        this.isLatest(save),
-    );
-  }
-
-  /** Whether the kernel lacks the response last given to some item. */
-  get hasRefused(): boolean {
-    return [...this.#latest.values()].some((responses) =>
-      [...responses.values()].some(({ state }) => state === "refused"),
-    );
-  }
-
-  /** Takes `answer` as a save of its own, which {@link hold} then holds. */
-  give(answer: Answer): HeldSave {
-    // The time orders the saves of two pages that share the store; two
-    // given within a millisecond, or after the clock is set back, follow
-    // the page's own order.
-    this.#lastOrder = Math.max(this.#lastOrder + 1, Date.now());
-    const save: HeldSave = {
-      ...answer,
+  give(
+    given: Omit<HeldSave, "id" | "attempt" | "order">,
+    isKept: boolean,
+  ): Answer {
+    const save = {
+      ...given,
+      // A state given alone takes the place of the version before it, whose
+      // response it carries until the kernel holds that.
+      value: given.value ?? this.#answerOf(given).versions.at(-1)?.save.value,
       id: saveIdentifier(),
       attempt: this.#attempt,
-      order: this.#lastOrder,
+      // The time orders the saves of two pages that share the store; two
+      // given within a millisecond, or after the clock is set back, follow
+      // the page's own order.
+      order: Math.max(
+        Date.now(),
+        ...this.answers.map(({ order }) => order + 1),
+      ),
     };
-    this.#add(save, "accepted");
-    return save;
-  }
-
-  /** Writes `save` to the store; it is held once that succeeds. */
-  async hold(save: HeldSave): Promise<void> {
-    if (await this.#write(this.#store.put(save))) {
-      this.#mark(save, "held");
-    } else if (this.#unsettled.has(save.id)) {
-      this.#unstored.add(save.id);
+    const version: Version = { save };
+    const answer = this.#add(version, "accepted");
+    if (isKept) {
+      const writing = this.#isDone(this.#store.put(save));
+      version.writing = writing;
+      void writing.then((isStored) => {
+        version.isUnstored = !isStored;
+        if (isStored) {
+          this.#mark(answer, save, "held");
+        }
+        this.#onChange();
+      });
     }
-  }
-
-  /** Leaves `save` held and unsent until the attempt is next opened. */
-  stopSending(save: HeldSave): void {
-    this.#unsent.add(save.id);
+    return answer;
   }
 
   /**
-   * Removes the saves no longer sent, as refused, but those of the items
-   * `open`; whether there was one.
+   * Leaves `version` held and unsent, for the candidate to give its answer
+   * again, until the attempt is next opened or its item takes no answer any
+   * more.
    */
-  async giveUpUnsent(open: readonly ItemKey[]): Promise<boolean> {
-    const given = this.unsettled.filter(
-      ({ id, item }) => this.#unsent.has(id) && !open.includes(item),
-    );
-    for (const save of given) {
-      await this.settle(save, "refused");
-    }
-    return given.length > 0;
+  stopSending(version: Version): void {
+    version.isUnsent = true;
+    this.#giveUpClosed();
+  }
+
+  /** Notes that the items `open` alone still take an answer. */
+  keepOpen(open: readonly ItemKey[]): void {
+    this.#open = open;
+    this.#giveUpClosed();
   }
 
   /**
-   * Removes `save`, which the kernel acknowledged or refused, and, once
-   * acknowledged, those no longer sent that it took the place of: sent as the
-   * attempt opens again, they would take its place in turn.
+   * Removes `version` of `answer`, which the kernel acknowledged or refused,
+   * and, `withOlder`, those given before it in any page of the device: they
+   * would take the place of one acknowledged, and an item that takes no answer
+   * takes none of them either. With a state given alone goes no response.
    */
-  async settle(save: HeldSave, state: "saved" | "refused"): Promise<void> {
-    const replaced =
-      state === "refused"
-        ? []
-        : this.unsettled.filter(
-            ({ id, item, response, order }) =>
-              this.#unsent.has(id) &&
-              item === save.item &&
-              response === save.response &&
-              order < save.order,
-          );
-    const settled = [...replaced, save];
+  async settle(
+    answer: Answer,
+    version: Version,
+    state: "saved" | "refused",
+    withOlder = state === "saved",
+  ): Promise<void> {
+    const { id, item, response, value, order } = version.save;
+    // Where the store never lists its saves, `isSettled` is kept for good, and
+    // so without the value.
+    const isState = value === undefined;
+    const isSettled = (held: HeldSave) =>
+      held.id === id ||
+      (withOlder &&
+        held.item === item &&
+        held.response === response &&
+        held.order < order &&
+        (!isState || held.value === undefined));
     // Before the store, so that clear() writes nothing of one settled there.
-    for (const { id } of settled) {
-      this.#unsettled.delete(id);
-      this.#unstored.delete(id);
-      this.#unsent.delete(id);
-    }
-    this.#mark(save, state);
-    for (const { id } of settled) {
-      await this.#write(this.#store.delete(id));
-    }
+    answer.versions = answer.versions.filter((other) => !isSettled(other.save));
+    this.#mark(answer, version.save, state);
+    this.#removed?.push(isSettled);
+    await this.#isDone(this.#store.delete(this.#attempt, isSettled));
   }
 
   /**
-   * Removes what the store holds for the attempt, once it is completed. Each
-   * save not settled leaves its identifier without its answer, by which the
-   * attempt opened again learns whether the kernel took it.
+   * Removes what the store holds for the attempt, once it is completed. The
+   * newest version of each answer, if any is not settled, leaves its
+   * identifier, by which the attempt opened again learns whether the kernel
+   * took it.
    */
   async clear(): Promise<void> {
-    await this.#write(this.#store.clear(this.#attempt));
-    await Promise.all(
-      this.unsettled.map((save) =>
-        this.#write(
-          this.#store.put({ ...save, value: { base: null }, state: undefined }),
-        ),
-      ),
-    );
+    await this.#isDone(this.#store.clear(this.#attempt));
+    for (const { versions } of this.answers) {
+      const newest = versions.at(-1);
+      if (newest !== undefined) {
+        await this.#isDone(this.#store.put(emptied(newest.save)));
+      }
+    }
+  }
+
+  /** Takes up the saves listed, but for those removed since they were read. */
+  #takeUp({ saves, unreadable }: HeldSaves): void {
+    for (const save of saves) {
+      if (!this.#removed?.some((isSettled) => isSettled(save))) {
+        this.#add({ save, isFromEarlierPage: true }, "held");
+      }
+    }
+    this.#removed = undefined;
+    if (unreadable > 0) {
+      this.#onChange({ failure: new UnreadableSavesError(unreadable) });
+    }
   }
 
   /**
-   * Takes up the saves of `listed`, and gives those to send: one whose
-   * response the candidate has given again meanwhile would take the place of
-   * the later answer, and is left to go once that one is saved.
+   * Removes, as refused, the versions no longer sent to an item that takes no
+   * answer any more: held, they would keep the attempt from ending.
    */
-  #takeUp({ saves, unreadable }: HeldSaves): readonly HeldSave[] {
-    const taken: HeldSave[] = [];
-    const later = saves.map(({ item, response }) =>
-      this.#latest.get(item)?.get(response),
-    );
-    for (const [at, save] of saves.entries()) {
-      if (later[at] === undefined) {
-        this.#add(save, "held");
-        taken.push(save);
-      } else if (later[at].state === "saved") {
-        void this.#write(this.#store.delete(save.id));
-      } else {
-        this.#unsettled.set(save.id, save);
-        this.#unsent.add(save.id);
+  #giveUpClosed(): void {
+    for (const answer of this.answers) {
+      for (const version of answer.versions) {
+        if (version.isUnsent && this.#open?.includes(answer.item) === false) {
+          void this.settle(answer, version, "refused");
+          this.#onChange();
+        }
       }
     }
-    if (unreadable > 0) {
-      this.#onFailure(new UnreadableSavesError(unreadable));
+  }
+
+  #answerOf({ item, response }: Pick<HeldSave, "item" | "response">): Answer {
+    let answer = this.answers.find(
+      (other) => other.item === item && other.response === response,
+    );
+    if (answer === undefined) {
+      answer = { item, response, order: 0, state: "accepted", versions: [] };
+      this.answers.push(answer);
     }
-    return taken;
+    return answer;
   }
 
-  #add(save: HeldSave, state: SaveState): void {
-    this.#lastOrder = Math.max(this.#lastOrder, save.order);
-    this.#unsettled.set(save.id, save);
-    const latest =
-      this.#latest.get(save.item) ?? new Map<ResponseId, LatestSave>();
-    latest.set(save.response, { id: save.id, state });
-    this.#latest.set(save.item, latest);
+  #add(version: Version, state: SaveState): Answer {
+    const answer = this.#answerOf(version.save);
+    answer.versions = [...answer.versions, version].toSorted(
+      (one, other) => one.save.order - other.save.order,
+    );
+    answer.order = Math.max(answer.order, version.save.order);
+    this.#mark(answer, version.save, state);
+    return answer;
   }
 
-  #mark(save: HeldSave, state: SaveState): void {
-    if (this.isLatest(save)) {
-      this.#latest.get(save.item)?.set(save.response, { id: save.id, state });
+  /**
+   * Notes how far a save has come, if no later version of `answer` is given. A
+   * state given alone leaves a response before it refused.
+   */
+  #mark(answer: Answer, { value, order }: HeldSave, state: SaveState): void {
+    if (order === answer.order && (value !== undefined || !answer.isRefused)) {
+      answer.state = state;
+      answer.isRefused = value !== undefined && state === "refused";
     }
   }
 
-  /** Whether `write` to the store succeeded in time. */
-  async #write(write: Promise<void>): Promise<boolean> {
-    return (await this.#wait.answer(write.then(() => true))) ?? false;
+  /** Whether the store has done `request` in time. */
+  async #isDone(request: Promise<void>): Promise<boolean> {
+    return (await this.#wait.answer(request.then(() => true))) ?? false;
   }
 }

@@ -16,10 +16,7 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
-import {
-  staffMemberName,
-  useRenewActorNames,
-} from "../../../api/actor-names.tsx";
+import { renewActorNames, staffMemberName } from "../../../api/actor-names.tsx";
 import { request } from "../../../api/api.ts";
 import { useEvery } from "../../../api/lists.ts";
 import { useChanging, useLoaded } from "../../../api/loading.ts";
@@ -36,7 +33,8 @@ import {
   TextField,
 } from "../../../components/index.ts";
 import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
-import { Form, onceSent, useEntered } from "../../../forms/form.tsx";
+import { Form, useEntered } from "../../../forms/form.tsx";
+import { onceSent } from "../../../forms/once-sent.ts";
 import { headingAfter } from "../../../heading.ts";
 import { examinationChoice } from "../../../lists/examination-choice.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
@@ -46,6 +44,12 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
 import { shownMoment, shownTime } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
+import {
+  type ChosenRoom,
+  NO_ROOM,
+  RoomField,
+  roomIn,
+} from "../../examinations/rooms/room-field.tsx";
 import { ShownOnce } from "../shown-once.tsx";
 import { signInState } from "./list.tsx";
 import { RolesField } from "./roles-field.tsx";
@@ -78,7 +82,6 @@ function DetailsForm({ member, read, onChanged }: SectionProps): ReactNode {
   const areaStrings = settingsStrings.useStrings();
   const say = useToast();
   const saving = useOperation();
-  const renewNames = useRenewActorNames();
   const [name, setName] = useEntered(member.display_name);
   const [address, setAddress] = useEntered(member.email_address);
   const [roles, setRoles] = useEntered<readonly Role[]>(member.roles);
@@ -106,7 +109,7 @@ function DetailsForm({ member, read, onChanged }: SectionProps): ReactNode {
     );
     if (saved !== undefined) {
       say(strings.saved);
-      renewNames();
+      renewActorNames();
       onChanged(saved.value, saved.tag);
     }
   };
@@ -251,31 +254,17 @@ function AssignmentRow({
   );
 }
 
-/** The choice of a room that none of the entries has yet. */
-const OTHER_ROOM = "other";
-
-/** The room of an assignment of which none is chosen. */
-const NO_ROOM = { room: "", isOther: false };
-
-/** What stands before a room among the choices, none of which is a room. */
-const ROOM = "room ";
-
 /**
- * The room of an assignment, of those the entries of `examination` have, or
- * another typed, while `isOther`; typed alone while they have none. It comes
- * once they are read, or refused, so that no field goes while it is typed in.
+ * The room of an assignment to `examination`. Its field comes once the rooms
+ * are read, or refused, so that none goes while it is typed in.
  */
-function RoomField({
+function AssignedRoom({
   examination,
-  room,
-  isOther,
-  onChange,
-  errorMessage,
+  ...field
 }: {
   readonly examination: string;
-  readonly room: string;
-  readonly isOther: boolean;
-  readonly onChange: (room: string, isOther: boolean) => void;
+  readonly chosen: ChosenRoom;
+  readonly onChange: (chosen: ChosenRoom) => void;
   readonly errorMessage?: string;
 }): ReactNode {
   const words = settingsStrings.useStrings().staffMembers;
@@ -283,52 +272,12 @@ function RoomField({
     examination === "" ? undefined : `/v1/examinations/${examination}`,
     { isAside: true },
   );
-  if (value === undefined && refusal === undefined) {
-    return null;
-  }
-  const rooms = value?.rooms ?? [];
-  const error = errorMessage === undefined ? {} : { errorMessage };
-  if (rooms.length === 0) {
-    return (
-      <TextField
-        label={words.room}
-        description={words.roomDescription}
-        autoComplete="off"
-        value={room}
-        onChange={(typed) => onChange(typed, false)}
-        {...error}
-      />
-    );
-  }
-  return (
-    <>
-      <Select
-        label={words.room}
-        options={[
-          { value: "", label: words.wholeExamination },
-          ...rooms.map((each) => ({ value: ROOM + each, label: each })),
-          { value: OTHER_ROOM, label: words.otherRoom },
-        ]}
-        value={isOther ? OTHER_ROOM : room === "" ? "" : ROOM + room}
-        onChange={(chosen) => {
-          onChange(
-            chosen.startsWith(ROOM) ? chosen.slice(ROOM.length) : "",
-            chosen === OTHER_ROOM,
-          );
-        }}
-        {...(isOther ? {} : error)}
-      />
-      {isOther ? (
-        <TextField
-          label={words.otherRoom}
-          autoComplete="off"
-          isRequired
-          value={room}
-          onChange={(typed) => onChange(typed, true)}
-          {...error}
-        />
-      ) : null}
-    </>
+  return value === undefined && refusal === undefined ? null : (
+    <RoomField
+      words={{ ...words, noRoom: words.wholeExamination }}
+      examination={value}
+      {...field}
+    />
   );
 }
 
@@ -355,12 +304,11 @@ function AssignmentsSection({
   const examinations = [...drafts.entries, ...published.entries];
   const [examination, setExamination] = useState("");
   const [assigned, setAssigned] = useState(NO_ROOM);
-  const { room, isOther } = assigned;
   // A refusal names the members of the assignment added, which stands last.
   const added = `/assignments/${String(member.assignments.length)}`;
   const rules = {
     [`${added}/examination`]: words.examinationRule,
-    [`${added}/room`]: isOther ? words.otherRoomRule : words.roomRule,
+    [`${added}/room`]: assigned.isOther ? words.otherRoomRule : words.roomRule,
   };
   const language = useLanguage();
   const known = new Map(examinations.map((each) => [each.id, each]));
@@ -392,15 +340,15 @@ function AssignmentsSection({
       saving.refuse(`${added}/examination`);
       return;
     }
-    const given = room.trim();
+    const room = roomIn(assigned);
     // Left empty, it would assign every room.
-    if (isOther && given === "") {
+    if (room === undefined) {
       saving.refuse(`${added}/room`);
       return;
     }
     const isAssigned = await save([
       ...member.assignments,
-      { examination, room: given === "" ? null : given },
+      { examination, room },
     ]);
     if (isAssigned) {
       setAssigned(onceSent(assigned, NO_ROOM));
@@ -443,14 +391,11 @@ function AssignmentsSection({
           }}
           {...errorAt(saving.refusal, rules, `${added}/examination`)}
         />
-        <RoomField
+        <AssignedRoom
           key={examination}
           examination={examination}
-          room={room}
-          isOther={isOther}
-          onChange={(entered, isAnother) => {
-            setAssigned({ room: entered, isOther: isAnother });
-          }}
+          chosen={assigned}
+          onChange={setAssigned}
           {...errorAt(saving.refusal, rules, `${added}/room`)}
         />
         <Button type="submit">{words.assign}</Button>
@@ -466,7 +411,6 @@ function AssignmentsSection({
 function AccessSection({ member, onChanged }: SectionProps): ReactNode {
   const strings = useStrings();
   const areaStrings = settingsStrings.useStrings();
-  const renewNames = useRenewActorNames();
   const say = useToast();
   const changing = useOperation();
 
@@ -493,7 +437,7 @@ function AccessSection({ member, onChanged }: SectionProps): ReactNode {
     );
     if (removed !== undefined) {
       say(areaStrings.staffMembers.nameRemoved);
-      renewNames();
+      renewActorNames();
       onChanged(removed.value);
       focusAfter();
     }

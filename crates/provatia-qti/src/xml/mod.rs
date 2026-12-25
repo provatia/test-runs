@@ -8,7 +8,10 @@ mod position;
 mod reader;
 
 pub use crate::element::write::{Writer, WrittenAttributes};
-pub(crate) use characters::{CHARACTERS, has_more_characters_than, is_whitespace};
+pub(crate) use characters::{
+    CHARACTERS, NAME_CONTINUATION, NAME_START, has_more_characters_than, is_name_continuation,
+    is_ncname, is_whitespace,
+};
 pub use characters::{is_char, replace_inadmissible};
 
 use std::sync::Arc;
@@ -162,6 +165,27 @@ impl Element {
             .ok_or_else(|| missing_attribute(self, local))
     }
 
+    /// The diagnostic of a document whose root is this element, and not
+    /// `local` in `namespace`: that it is QTI 2, or the root it needs.
+    #[must_use]
+    pub fn unexpected_root(&self, local: &str, namespace: &str) -> Diagnostic {
+        let own = self.name.namespace.as_deref().unwrap_or_default();
+        // Its accessible profile, APIP, has the same names below another path.
+        let earlier = ["2.0", "2.1", "2.2"]
+            .into_iter()
+            .find(|version| own.ends_with(&format!("/imsqti_v{}", version.replace('.', "p"))));
+        let message = match earlier {
+            Some(version) => format!(
+                "this is a QTI {version} document, and Provatia reads QTI 3: convert it to QTI 3 first"
+            ),
+            None => format!(
+                "the root element is {}; expected {local} in the namespace {namespace}",
+                self.qualified
+            ),
+        };
+        Diagnostic::new(self.position, message)
+    }
+
     /// The child elements, in order, without the text around them.
     pub fn elements(&self) -> impl Iterator<Item = &Element> {
         self.content.iter().filter_map(|node| match node {
@@ -185,10 +209,10 @@ pub enum Node {
     },
 }
 
-/// Reads a document into the tree of its root element. The content of what
-/// the tree drops is not checked: the version and encoding an XML declaration
-/// names, the target of a processing instruction, and the declarations of a
-/// document type.
+/// Reads a document into the tree of its root element. What the tree drops
+/// is checked for its place and its characters, and no further: not the
+/// version and encoding an XML declaration names, the target of a processing
+/// instruction, or the declarations of a document type.
 ///
 /// ```
 /// use provatia_qti::xml;

@@ -4,11 +4,10 @@
 use std::collections::BTreeSet;
 
 use provatia_qti::decimal;
-use provatia_qti::{BaseValue, MappingAttributes, ResponseDeclaration, Single, VariableValue};
+use provatia_qti::{MappingAttributes, ResponseDeclaration, Single, VariableValue, case_folded};
 
 use super::area::{Area, Space};
 use super::float;
-use super::text::folded;
 use crate::unsupported::ItemSupportError;
 
 /// The `qti-mapping` of a response variable, its keys read as values of the
@@ -31,7 +30,7 @@ impl Mapping {
             .entries
             .iter()
             .map(|entry| {
-                let key = BaseValue::parse(base_type, &entry.map_key).map_err(|_| {
+                let key = Single::parse(base_type, &entry.map_key).map_err(|_| {
                     ItemSupportError::MapKey {
                         variable: variable.clone(),
                         key: entry.map_key.clone(),
@@ -43,8 +42,8 @@ impl Mapping {
                     .case_sensitive
                     .as_ref()
                     .is_some_and(|value| *value.value());
-                let key = match Single::from(&key) {
-                    Single::String(text) if !case_sensitive => Key::Folded(folded(&text)),
+                let key = match key {
+                    Single::String(text) if !case_sensitive => Key::Folded(case_folded(&text)),
                     key => Key::Exact(key),
                 };
                 Ok((key, *entry.mapped_value.value()))
@@ -85,7 +84,7 @@ impl Mapping {
     /// The index of the first entry whose key matches `single`.
     fn entry(&self, single: &Single) -> Option<usize> {
         let folded = match single {
-            Single::String(text) => Some(folded(text)),
+            Single::String(text) => Some(case_folded(text)),
             _ => None,
         };
         self.entries.iter().position(|(key, _)| match key {
@@ -157,14 +156,13 @@ impl AreaMapping {
         });
         match value {
             VariableValue::Single(_) => float(mapped.next().unwrap_or(self.bounds.default)),
-            VariableValue::Record(_) => VariableValue::Null,
             _ => float(self.bounds.sum(mapped)),
         }
     }
 }
 
 /// A key of a mapping: a value matched as `qti-match` matches, or a string
-/// matched ignoring case, held [`folded`].
+/// matched ignoring case, held [`case_folded`].
 #[derive(Debug, Clone, PartialEq)]
 enum Key {
     Exact(Single),
@@ -325,6 +323,14 @@ mod tests {
             mapping.map(&string("")),
             float(0.0),
             "an empty string is NULL, which maps as an empty container"
+        );
+        let record = [(
+            Identifier::from_static("stringValue"),
+            Single::String("Deimos".to_owned()),
+        )];
+        assert_eq!(
+            mapping.map(&VariableValue::Record(record.into())),
+            VariableValue::Null
         );
     }
 

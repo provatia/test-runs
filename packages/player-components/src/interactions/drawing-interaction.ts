@@ -1,22 +1,21 @@
-import type { QtiValue } from "@provatia/kernel-client";
-import { BUTTON } from "@provatia/tokens/parts/button";
-import { css, html, nothing, type PropertyValues, svg } from "lit";
+import { asError, givenFile } from "@provatia/attempt-controller";
+import type { FileId, QtiValue } from "@provatia/kernel-client";
+import { NOTICE } from "@provatia/tokens/parts/notice";
+import { css, html, nothing, type PropertyValues } from "lit";
 
 import { loadedUrl } from "../content/html-subset.js";
+import { PICTURE } from "../content/picture-styles.js";
 import { valuesOf } from "../content/response-values.js";
 import { UnloadableImageError } from "../errors.js";
-import { RenderingFailedEvent } from "../events.js";
+import { RenderingFailedEvent, RetrieveFileEvent } from "../events.js";
+import { activates } from "./activation.js";
 import { DelayedReport } from "./delayed-report.js";
 import { followDrag, startsDrag } from "./dragging.js";
 import {
-  CURSOR_LONG_STEP,
   GRAPHIC_STYLES,
   imageOf,
   type ImageSize,
   imageSize,
-  keysTemplate,
-  movedCursor,
-  outline,
   type Point,
   pointAt,
 } from "./graphic.js";
@@ -24,6 +23,7 @@ import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
+import { CURSOR_STYLES, KeyboardCursor } from "./keyboard-cursor.js";
 import { textAlternativeOf } from "./text-alternative.js";
 
 /**
@@ -38,29 +38,37 @@ const ENCODED_TYPES: Readonly<Record<string, string>> = {
   webp: "image/webp",
 };
 
+/** A drawing in a response, with its bytes in base64 or its identifier. */
+interface HeldFile {
+  readonly id?: FileId;
+  readonly data?: string;
+}
+
 /**
- * The drawing interaction: the candidate draws lines on an image, its
- * canvas, and the response is the canvas with the lines, a file in the
- * format of the canvas's image, or in PNG where the browser does not write
- * that format (INT-035). A line is drawn by dragging with
- * a mouse, a pen, or a touch; without dragging, each tap, or each press of
- * the space bar at the pen the arrow keys move, by 10 with Shift, adds a
- * point to a line of straight segments, which the control that ends the
- * line, or Escape, ends. A control clears every line, and then brings them
- * back until the candidate draws anew. A drawing the
- * response recorded before, as when an attempt resumes, is shown on the
- * canvas, and further lines are drawn over it. The canvas is drawn from the
- * image's URL, an SVG `object` included, which a canvas draws without
- * running its scripts; an image that cannot be loaded, the canvas or a
- * recorded drawing, is reported with a `RenderingFailedEvent` carrying an
+ * The drawing interaction: the candidate draws lines on an image, its canvas,
+ * and the response is the canvas with the lines, a file in the format of the
+ * canvas's image, or in PNG where the browser does not write that format
+ * (INT-035). A line is drawn by dragging with a mouse, a pen, or a touch;
+ * without dragging, each tap, or each press of the space bar or Enter at the
+ * {@link KeyboardCursor}, adds a point to a line of straight segments, which
+ * the control that ends the line, or Escape, ends. A drawing the response
+ * recorded before, as when an attempt resumes, is shown on the
+ * canvas, and further lines are drawn over it; a `RetrieveFileEvent` asks the
+ * host for its bytes, and the interaction says meanwhile that the drawing is
+ * loading, or that it could not be loaded. The canvas is drawn from the
+ * image's URL, an SVG `object` included, which a canvas draws without running
+ * its scripts; an image that cannot be loaded, the canvas or a recorded
+ * drawing, is reported with a `RenderingFailedEvent` carrying an
  * `UnloadableImageError`, and only the latest image asked for is drawn. The
  * canvas takes no line until its image and the recorded drawing show.
  */
 class ProvatiaDrawingInteraction extends InteractionElement {
   static override styles = [
     INTERACTION_STYLES,
-    BUTTON,
+    NOTICE,
     GRAPHIC_STYLES,
+    CURSOR_STYLES,
+    PICTURE,
     css`
       :host {
         display: block;
@@ -75,17 +83,18 @@ class ProvatiaDrawingInteraction extends InteractionElement {
         touch-action: none;
       }
       .overlay {
-        /* The pen is drawn above the canvas, which takes the pointer. */
+        /* The cursor is drawn above the canvas, which takes the pointer. */
         pointer-events: none;
-      }
-      .pen .line {
-        stroke: var(--provatia-semantic-color-selected-border);
       }
       .controls {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: var(--provatia-semantic-space-gap-small);
         margin-block-start: var(--provatia-semantic-space-gap-small);
+      }
+      .provatia-notice {
+        margin-block-end: var(--provatia-semantic-space-gap-small);
       }
     `,
   ];
@@ -97,41 +106,20 @@ class ProvatiaDrawingInteraction extends InteractionElement {
   #lines: Point[][] = [];
   /** The line of points added one at a time, while it is not ended. */
   #pointLine: Point[] | undefined;
-  /** What the candidate cleared, until they draw anew. */
-  #cleared:
-    | {
-        readonly lines: Point[][];
-        readonly restored: HTMLImageElement | undefined;
-      }
-    | undefined;
-  /** Where the pen of the keyboard is, once the candidate moves it. */
-  #pen: Point | undefined;
-  /**
-   * Whether the pen shows: from a focus of the canvas that matches
-   * `:focus-visible`, as one the keyboard moves, or from a key the canvas
-   * answers, until a press of the pointer, which marks a point itself, or
-   * the loss of the focus.
-   */
-  #showsPen = false;
-  /**
-   * Whether what the keys do is shown: from when the pen shows first until a press
-   * of the pointer on it. It stays as the focus leaves, since the control
-   * pressed would otherwise move from under the pointer.
-   */
-  #showsKeys = false;
+  readonly #cursor: KeyboardCursor = new KeyboardCursor(this);
   /**
    * The drawing a response recorded before the component showed it, as
    * when an attempt resumes, which the canvas shows in place of its image.
    */
-  #restored: HTMLImageElement | undefined;
+  #restored: ImageBitmap | undefined;
   /** The image of the canvas last asked for, while it loads. */
   #loadingImage: HTMLImageElement | undefined;
-  /** The recorded drawing last asked for, while it loads. */
-  #loadingRestored: HTMLImageElement | undefined;
-  /** Whether the response holds a drawing that the canvas does not show yet. */
-  #isRestoring = false;
-  /** The response the component last recorded. */
-  #recorded: QtiValue | undefined;
+  /** Why the canvas does not show the drawing the response holds, if so. */
+  #missing: "loading" | "unloaded" | undefined;
+  /** The response whose drawing the canvas shows, or is to show. */
+  #shown: QtiValue | undefined;
+  /** Counts the drawings asked for, of which the latest alone is shown. */
+  #restorations = 0;
   /**
    * Whether the canvas lacks something drawn other than a line that goes
    * on, such as an image just loaded, so that the next update draws all.
@@ -145,68 +133,73 @@ class ProvatiaDrawingInteraction extends InteractionElement {
     return Promise.resolve();
   }
 
-  /** Asks again for the image of the canvas where it failed to load. */
+  /** Asks again for the image and the drawing that failed to load. */
   loadImageAgain(): void {
     const image = this.#loadingImage;
     if (image?.complete && image.naturalWidth === 0) {
       const { src } = image;
       image.src = src;
     }
-  }
-
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      const source = imageOf(this.interaction);
-      const shown =
-        source === undefined ? undefined : this.context.renderElement(source);
-      const holder = document.createElement("div");
-      if (shown !== undefined) {
-        holder.append(shown);
-      }
-      const url = holder.querySelector("img")?.src ?? this.#objectUrl(source);
-      this.#loadingImage =
-        url === undefined
-          ? undefined
-          : this.#load(url, (image) => {
-              if (this.#loadingImage === image) {
-                this.#naturalSize = {
-                  width: image.naturalWidth,
-                  height: image.naturalHeight,
-                };
-                this.#image = image;
-              }
-            });
-      this.replaceChildren(...this.promptContent());
-    }
-    if (
-      changed.has("interaction") ||
-      (changed.has("response") && !this.#isRecorded(this.response))
-    ) {
-      this.#restore();
-    }
-    // The supports choose the variant of the theme, which colours the lines.
-    if (
-      changed.has("interaction") ||
-      changed.has("context") ||
-      changed.has("supports")
-    ) {
-      this.#isStale = true;
+    if (this.#missing === "unloaded") {
+      void this.#restore();
     }
   }
 
   /**
-   * Whether `response` is the one the component last recorded, or the file
-   * of the same bytes that the kernel recorded for it, which the canvas
-   * shows already.
+   * Records `value`, no drawing or the one that the control beneath brings
+   * back, in the place of a line that waits for its report.
    */
-  #isRecorded(response: QtiValue | undefined): boolean {
-    const [file] = valuesOf(response, "file") as { data?: unknown }[];
-    const [recorded] = valuesOf(this.#recorded, "file") as {
-      data?: unknown;
-    }[];
+  override respond(value: QtiValue): void {
+    this.#delayed.cancel();
+    if (this.#missing === "unloaded") {
+      // The way to ask for the drawing again goes with it.
+      this.focusAfterUpdate("canvas");
+    }
+    super.respond(value);
+  }
+
+  protected override renderContent(): void {
+    const source = imageOf(this.interaction);
+    const shown =
+      source === undefined ? undefined : this.context.renderElement(source);
+    const holder = document.createElement("div");
+    if (shown !== undefined) {
+      holder.append(shown);
+    }
+    const url = holder.querySelector("img")?.src ?? this.#objectUrl(source);
+    this.#loadingImage = url === undefined ? undefined : this.#load(url);
+    this.replaceChildren(...this.promptContent());
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    // A line that waits for its report is newer than the response given.
+    if (
+      changed.has("interaction") ||
+      (changed.has("response") && !this.#delayed.isPending)
+    ) {
+      const isShown = !changed.has("interaction") && this.#isShown();
+      this.#shown = this.response;
+      if (!isShown) {
+        void this.#restore();
+      }
+    }
+    // The supports choose the variant of the theme, which colours the lines.
+    this.#isStale ||= changed.has("supports");
+  }
+
+  /**
+   * Whether the canvas shows the response already, or is to show it: the one
+   * the component last recorded, or one of the same file, by its bytes or by
+   * its identifier.
+   */
+  #isShown(): boolean {
+    const [file] = valuesOf(this.response, "file") as HeldFile[];
+    const [shown] = valuesOf(this.#shown, "file") as HeldFile[];
     return (
-      response === this.#recorded ||
-      (file?.data !== undefined && file.data === recorded?.data)
+      this.response === this.#shown ||
+      (file?.data !== undefined && file.data === shown?.data) ||
+      (file?.id !== undefined && file.id === shown?.id)
     );
   }
 
@@ -226,66 +219,103 @@ class ProvatiaDrawingInteraction extends InteractionElement {
   }
 
   /**
-   * Loads the image at `url`, requested without credentials in CORS mode
-   * so that the canvas stays readable, and gives it to `loaded` once
-   * loaded, then updates; an image that cannot be loaded while it is the
-   * latest asked for is reported with a `RenderingFailedEvent`. Returns the
-   * image.
+   * Loads the image of the canvas at `url`, requested without credentials in
+   * CORS mode so that the canvas stays readable, and draws it once loaded; one
+   * that cannot be loaded is reported with a `RenderingFailedEvent`. An image
+   * asked for before the latest is drawn by no one. Returns the image.
    */
-  #load(
-    url: string,
-    loaded: (image: HTMLImageElement) => void,
-  ): HTMLImageElement {
+  #load(url: string): HTMLImageElement {
     const image = new Image();
     image.crossOrigin = "anonymous";
     image.addEventListener("load", () => {
-      loaded(image);
-      this.#isStale = true;
-      this.requestUpdate();
-    });
-    image.addEventListener("error", () => {
-      if (image !== this.#loadingImage && image !== this.#loadingRestored) {
-        // An image asked for before the latest is drawn by no one.
-        return;
-      }
-      if (image === this.#loadingRestored) {
-        // The candidate draws on the canvas in place of the drawing.
-        this.#loadingRestored = undefined;
-        this.#isRestoring = false;
+      if (image === this.#loadingImage) {
+        this.#naturalSize = {
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+        };
+        this.#image = image;
+        this.#isStale = true;
         this.requestUpdate();
       }
-      this.dispatchEvent(
-        new RenderingFailedEvent(
-          new UnloadableImageError(
-            url.startsWith("data:")
-              ? "the drawing the response holds cannot be shown"
-              : `the canvas ${url} cannot be loaded`,
-          ),
-        ),
-      );
+    });
+    image.addEventListener("error", () => {
+      if (image === this.#loadingImage) {
+        this.#reportUnloadable(`the canvas ${url} cannot be loaded`);
+      }
     });
     image.src = url;
     return image;
   }
 
-  /** Shows on the canvas the drawing the response holds, if any. */
-  #restore(): void {
+  #reportUnloadable(message: string, options?: ErrorOptions): void {
+    this.dispatchEvent(
+      new RenderingFailedEvent(new UnloadableImageError(message, options)),
+    );
+  }
+
+  /**
+   * Shows on the canvas the drawing the response holds, if any, in the place of
+   * what was drawn there, once its bytes are there; a drawing asked for before
+   * the latest is drawn by no one. The bytes are decoded without a URL of their
+   * own, which the content security policy of the page might refuse.
+   */
+  async #restore(): Promise<void> {
+    this.#restorations += 1;
+    const restoration = this.#restorations;
+    const isDrawn = valuesOf(this.#shown, "file").length > 0;
     this.#isStale = true;
-    this.#cleared = undefined;
-    const [file] = valuesOf(this.response, "file");
-    const { mime, data } = (file ?? {}) as { mime?: unknown; data?: unknown };
+    this.#lines = [];
+    this.#pointLine = undefined;
     this.#restored = undefined;
-    this.#isRestoring = file !== undefined;
-    this.#loadingRestored =
-      typeof mime === "string" && typeof data === "string"
-        ? this.#load(`data:${mime};base64,${data}`, (image) => {
-            if (this.#loadingRestored === image) {
-              this.#restored = image;
-              this.#loadingRestored = undefined;
-              this.#isRestoring = false;
-            }
-          })
-        : undefined;
+    this.#missing = isDrawn ? "loading" : undefined;
+    this.requestUpdate();
+    if (!isDrawn) {
+      return;
+    }
+    const drawing = await this.#bytes()
+      .then((bytes) => createImageBitmap(bytes))
+      .catch(asError);
+    if (restoration !== this.#restorations) {
+      return;
+    }
+    if (drawing instanceof Error) {
+      this.#missing = "unloaded";
+      this.#reportUnloadable("the drawing the response holds cannot be shown", {
+        cause: drawing,
+      });
+    } else {
+      this.#missing = undefined;
+      this.#restored = drawing;
+      this.#isStale = true;
+    }
+    this.requestUpdate();
+  }
+
+  /**
+   * The bytes of the drawing the response holds: those given with it, or else
+   * those the host gives of the file it names.
+   */
+  async #bytes(): Promise<Blob> {
+    const response = this.#shown;
+    const given = response === undefined ? undefined : givenFile(response);
+    if (given !== undefined) {
+      return given.file;
+    }
+    const [file] = valuesOf(response, "file") as HeldFile[];
+    if (file?.id !== undefined) {
+      const asked = new RetrieveFileEvent(file.id);
+      this.dispatchEvent(asked);
+      if (asked.bytes !== undefined) {
+        return asked.bytes;
+      }
+    }
+    throw new TypeError("no host gives the bytes of the drawing");
+  }
+
+  /** Asks again for the drawing, as the candidate asks for it. */
+  #tryAgain(): void {
+    void this.#restore();
+    this.focusAfterUpdate("canvas");
   }
 
   /**
@@ -327,8 +357,8 @@ class ProvatiaDrawingInteraction extends InteractionElement {
   }
 
   /**
-   * The context of the canvas, with the stroke the theme gives a line, once
-   * the canvas is shown.
+   * The context of the canvas, with the stroke of a line, dark in every
+   * variant as the picture under it is light, once the canvas is shown.
    */
   #strokeContext(): CanvasRenderingContext2D | undefined {
     const context = this.#canvas?.getContext("2d");
@@ -338,7 +368,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
     const { width } = context.canvas.getBoundingClientRect();
     const style = getComputedStyle(this);
     context.strokeStyle = style
-      .getPropertyValue("--provatia-semantic-color-action-default")
+      .getPropertyValue("--provatia-semantic-color-text-on-picture")
       .trim();
     context.fillStyle = context.strokeStyle;
     // As wide on the screen however large the canvas is.
@@ -401,37 +431,24 @@ class ProvatiaDrawingInteraction extends InteractionElement {
   }
 
   /**
-   * Records the canvas with its lines, or no file where none is drawn. The
-   * canvas is encoded at once, so the response follows the line that
-   * changes it before any other event; a browser that does not encode the
-   * canvas's type encodes PNG, the type the file then states.
+   * Records the canvas with its lines. It is encoded at once, so the response
+   * follows the line that changes it before any other event.
    */
   #record(): void {
-    this.#delayed.cancel();
-    this.#paint();
-    const canvas = this.#canvas;
-    if (canvas === null) {
-      return;
-    }
-    if (!this.#isDrawn) {
-      this.#recorded = { base: null };
-      this.report(this.#recorded);
-      return;
-    }
-    const [, mime = "", data = ""] =
-      /^data:([^;,]*)(?:;[^,]*)?,(.*)$/.exec(canvas.toDataURL(this.#type)) ??
-      [];
-    this.#recorded = { base: { file: { mime, data } } };
-    this.report(this.#recorded);
+    this.#shown = this.#encoded();
+    this.report(this.#shown);
   }
 
-  /** Whether anything is drawn on the canvas, now or before it was shown. */
-  get #isDrawn(): boolean {
-    return (
-      this.#lines.length > 0 ||
-      this.#pointLine !== undefined ||
-      this.#restored !== undefined
-    );
+  /**
+   * The canvas with its lines, as a file in its image's type, or in PNG where
+   * the browser does not encode that.
+   */
+  #encoded(): QtiValue {
+    this.#paint();
+    const url = this.#canvas?.toDataURL(this.#type) ?? "";
+    const [, mime = "", data = ""] =
+      /^data:([^;,]*)(?:;[^,]*)?,(.*)$/.exec(url) ?? [];
+    return { base: { file: { mime, data } } };
   }
 
   /** The point of the canvas under the pointer of `event`. */
@@ -453,7 +470,6 @@ class ProvatiaDrawingInteraction extends InteractionElement {
    * drawing is recorded once no point follows for a while.
    */
   #addPoint(point: Point): void {
-    this.#cleared = undefined;
     this.#pointLine = [...(this.#pointLine ?? []), point];
     this.#strokeEnd(this.#pointLine);
     this.noteChange();
@@ -470,29 +486,6 @@ class ProvatiaDrawingInteraction extends InteractionElement {
     }
   }
 
-  /** Clears the canvas, or brings back what was cleared last. */
-  #clear(): void {
-    const cleared = this.#cleared;
-    if (!this.#mayDraw || (cleared === undefined && !this.#isDrawn)) {
-      return;
-    }
-    this.#cleared =
-      cleared === undefined
-        ? {
-            lines:
-              this.#pointLine === undefined
-                ? this.#lines
-                : [...this.#lines, this.#pointLine],
-            restored: this.#restored,
-          }
-        : undefined;
-    this.#lines = cleared?.lines ?? [];
-    this.#pointLine = undefined;
-    this.#restored = cleared?.restored;
-    this.#record();
-    this.requestUpdate();
-  }
-
   /**
    * Follows a press of the pointer on the canvas: a drag ends the line of
    * points and draws a line through the points it passes, and a press that
@@ -500,9 +493,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
    * draws nothing.
    */
   #press(event: PointerEvent): void {
-    this.#showsPen = false;
-    this.#showsKeys = false;
-    this.requestUpdate();
+    this.#cursor.press();
     const start = this.#pointOf(event);
     if (start === undefined || !this.#mayDraw || !startsDrag(event)) {
       return;
@@ -527,9 +518,10 @@ class ProvatiaDrawingInteraction extends InteractionElement {
           point !== undefined &&
           (point.x !== last?.x || point.y !== last.y)
         ) {
-          if (line.length === 1) {
+          // The first point, or the first after another drawing was given.
+          if (!this.#lines.includes(line)) {
             this.#endLine();
-            this.#cleared = undefined;
+            this.noteChange();
             this.#lines = [...this.#lines, line];
           }
           line.push(point);
@@ -548,51 +540,24 @@ class ProvatiaDrawingInteraction extends InteractionElement {
    * line drawn before would be recorded without.
    */
   get #mayDraw(): boolean {
-    return !this.readOnly && this.#image !== undefined && !this.#isRestoring;
-  }
-
-  /** The pen's place: where the candidate moved it, else the centre. */
-  get #penPoint(): Point | undefined {
-    const size = this.#size;
     return (
-      this.#pen ??
-      (size === undefined
-        ? undefined
-        : { x: Math.round(size.width / 2), y: Math.round(size.height / 2) })
+      !this.readOnly && this.#image !== undefined && this.#missing === undefined
     );
   }
 
-  /**
-   * Answers the keys of the canvas: the pen's moves, a point, unless the
-   * canvas is read-only, and an end.
-   */
-  #key(event: KeyboardEvent): void {
-    const pen = this.#penPoint;
-    const size = this.#size;
-    if (pen === undefined || size === undefined) {
-      return;
-    }
-    if (!this.#showsPen) {
-      this.#showsPen = true;
-      this.#showsKeys = true;
-      this.requestUpdate();
-    }
-    if (event.key === " ") {
-      event.preventDefault();
-      if (this.#mayDraw) {
-        this.#addPoint(pen);
-      }
-      return;
-    }
+  /** Whether the host was asked for the drawing, which is still to come. */
+  get #isAwaited(): boolean {
+    const [file] = valuesOf(this.#shown, "file") as HeldFile[];
+    return this.#missing === "loading" && file?.data === undefined;
+  }
+
+  /** Answers a key of the canvas, of `size`: a point of a line, and its end. */
+  #key(event: KeyboardEvent, size: ImageSize): void {
+    this.#cursor.key(event, size);
     if (event.key === "Escape") {
       this.#endLine();
-      return;
-    }
-    const moved = movedCursor(pen, event, size);
-    if (moved !== undefined) {
-      event.preventDefault();
-      this.#pen = moved;
-      this.requestUpdate();
+    } else if (activates(event) && this.#mayDraw) {
+      this.#addPoint(this.#cursor.at(size));
     }
   }
 
@@ -603,11 +568,25 @@ class ProvatiaDrawingInteraction extends InteractionElement {
   }
 
   protected override render() {
-    const strings = this.locale.strings.drawing;
+    const { drawing: strings, item } = this.locale.strings;
     const size = this.#size;
-    const pen = this.#penPoint;
     const source = imageOf(this.interaction);
     return html` ${this.promptTemplate()}
+      ${
+        this.#missing === "unloaded"
+          ? html`<div
+              class="provatia-notice"
+              data-tone="error"
+              role="alert"
+              lang=${this.locale.language}
+            >
+              <bdi>${item.unloaded}</bdi>
+              <button class="provatia-button" @click=${() => this.#tryAgain()}>
+                ${item.retry}
+              </button>
+            </div>`
+          : nothing
+      }
       ${
         size === undefined
           ? nothing
@@ -623,39 +602,20 @@ class ProvatiaDrawingInteraction extends InteractionElement {
                 aria-describedby=${this.hasPrompt ? "prompt keys" : "keys"}
                 aria-disabled=${this.#mayDraw ? nothing : "true"}
                 @pointerdown=${(event: PointerEvent) => this.#press(event)}
-                @keydown=${(event: KeyboardEvent) => this.#key(event)}
-                @focus=${(event: FocusEvent) => {
-                  this.#showsPen = (event.target as Element).matches(
-                    ":focus-visible",
-                  );
-                  this.#showsKeys ||= this.#showsPen;
-                  this.requestUpdate();
-                }}
-                @blur=${() => {
-                  this.#showsPen = false;
-                  this.#pen = undefined;
-                  this.requestUpdate();
-                }}
+                @keydown=${(event: KeyboardEvent) => this.#key(event, size)}
+                @focus=${this.#cursor.focus}
+                @blur=${this.#cursor.blur}
               ></canvas>
               <svg
                 class="overlay"
                 viewBox=${`0 0 ${String(size.width)} ${String(size.height)}`}
                 preserveAspectRatio="none"
               >
-                ${
-                  this.#showsPen && pen !== undefined
-                    ? svg`<g class="pen">${outline({
-                        kind: "circle",
-                        x: pen.x,
-                        y: pen.y,
-                        radius: CURSOR_LONG_STEP,
-                      })}</g>`
-                    : nothing
-                }
+                ${this.#cursor.template(size)}
               </svg>
             </div>`
       }
-      ${keysTemplate(strings.keys, this.locale.language, this.#showsKeys && !this.readOnly)}
+      ${this.#cursor.keysTemplate(strings.keys)}
       <div class="controls" lang=${this.locale.language}>
         <button
           class="provatia-button"
@@ -666,18 +626,18 @@ class ProvatiaDrawingInteraction extends InteractionElement {
         >
           ${strings.endLine}
         </button>
-        <button
-          class="provatia-button"
-          aria-disabled=${
-            this.#mayDraw && (this.#isDrawn || this.#cleared !== undefined)
-              ? nothing
-              : "true"
-          }
-          @click=${() => this.#clear()}
-        >
-          ${this.#cleared === undefined ? strings.clear : strings.restore}
-        </button>
+        <bdi role="status">
+          ${this.#isAwaited ? strings.loading : nothing}
+        </bdi>
       </div>
+      ${
+        // One still to come could not be brought back.
+        this.#isAwaited
+          ? nothing
+          : this.clearTemplate(() =>
+              this.#missing === undefined ? this.#encoded() : undefined,
+            )
+      }
       ${this.messagesTemplate()}`;
   }
 }

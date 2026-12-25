@@ -159,8 +159,9 @@ pub(crate) struct ShownComment {
 
 /// The comments that the candidate of `entry`, in an examination that shows
 /// them, reads: of each settled response, in the order its attempt presented
-/// them, that of the last mark, which settled it, where its marker was told
-/// that the candidate may read it.
+/// them, the last of the marks its score came from, where its marker was told
+/// that the candidate may read it. The score comes from every mark, or from
+/// the third alone, the adjudicator's.
 ///
 /// The identifiers of an attempt's responses rise in that order: they are
 /// given in one call as the attempt completes, one after another as the
@@ -170,16 +171,22 @@ pub(crate) async fn list_shown(
     entry: EntryId,
 ) -> Result<Vec<ShownComment>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT response.attempt_id, response.item_number, settling.comment,
+        "SELECT response.attempt_id, response.item_number, shown.comment,
                 EXISTS (SELECT FROM corrections AS correction
                         WHERE correction.response_id = response.response_id
                           AND NOT correction.pending) AS corrected
          FROM responses AS response
-         CROSS JOIN LATERAL (SELECT mark.comment, mark.comment_shown FROM marks AS mark
-                             WHERE mark.response_id = response.response_id AND NOT mark.pending
-                             ORDER BY mark.mark_id DESC LIMIT 1) AS settling
+         CROSS JOIN LATERAL (
+             SELECT mark.comment
+             FROM (SELECT mark_id, comment, comment_shown,
+                          row_number() OVER (ORDER BY mark_id) AS place,
+                          count(*) OVER () AS marks
+                   FROM marks
+                   WHERE marks.response_id = response.response_id AND NOT pending) AS mark
+             WHERE (mark.marks < 3 OR mark.place = 3)
+               AND mark.comment_shown AND mark.comment IS NOT NULL
+             ORDER BY mark.mark_id DESC LIMIT 1) AS shown
          WHERE response.entry_id = $1 AND response.state = 'settled'
-           AND settling.comment_shown AND settling.comment IS NOT NULL
          ORDER BY response.response_id",
     )
     .bind(entry)

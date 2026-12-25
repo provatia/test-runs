@@ -62,10 +62,9 @@ impl Description {
     }
 
     /// Fails unless the description describes the answer of `exchange`, with
-    /// each header field it promises for the status.
-    /// A path no endpoint has must be answered 404 with a `Problem`. A CORS
-    /// preflight is exempt: it is the protocol by which a browser asks
-    /// whether it may call an operation, not an operation.
+    /// each header field it promises for the status. A path no endpoint has
+    /// must be answered 404 with a `Problem`. A CORS preflight is exempt: by
+    /// it a browser asks whether it may call an operation.
     ///
     /// # Panics
     ///

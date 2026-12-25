@@ -111,6 +111,35 @@ test("the second of two presses that opened a dialog answers nothing, though its
   expect(answers).toEqual(["confirmed"]);
 });
 
+/** platform/staff-interface/actions#Dialog closed by a double click */
+test("a double click on the answer of a dialog presses nothing that lies beneath it", async () => {
+  let pressed = 0;
+  showScreen(
+    <>
+      <Release />
+      <button
+        type="button"
+        style={{ position: "fixed", inset: 0 }}
+        onClick={() => {
+          pressed += 1;
+        }}
+      >
+        Beneath
+      </button>
+    </>,
+  );
+  await userEvent.keyboard("{Tab}{Enter}");
+  settle();
+  const cancel = openDialog()?.querySelector("button:last-of-type");
+  if (!cancel) {
+    throw new Error("the dialog offers no answer");
+  }
+  await userEvent.dblClick(cancel);
+  expect(answers).toEqual(["cancelled"]);
+  expect(openDialog()).toBeNull();
+  expect(pressed).toBe(0);
+});
+
 /** platform/staff-interface/actions#Dialog opened by a key pressed twice */
 test("the second of two presses of a key that opened a dialog does not answer it, nor a key held down, nor does the second of two that answered it open it again", async () => {
   showScreen(<Release />);

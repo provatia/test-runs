@@ -98,14 +98,10 @@ test("one's own staff sessions are listed with their browsers, and ended one by 
   page,
   baseURL,
 }) => {
+  // The enrolment, a sign-in elsewhere, and that of this browser.
   const enrolled = await administrator();
-  let { step } = enrolled;
-  for (let others = 0; others < 2; others += 1) {
-    await staffSessionCookie(baseURL ?? "", { ...enrolled, step });
-    // No code of a step before this one is taken again.
-    step = stepAt(Date.now());
-  }
-  await signIn(page, enrolled, step);
+  await staffSessionCookie(baseURL ?? "", enrolled);
+  await signIn(page, enrolled, stepAt(Date.now()));
   const words = ENGLISH.ownSessions;
   await page.goto("/account");
   const rows = page

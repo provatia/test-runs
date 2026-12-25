@@ -57,7 +57,7 @@ interface Interface {
   readonly directory: URL;
   /** The path of its manifest within the directory, if not Vite's own. */
   readonly manifest?: string;
-  /** The parts of which the page loads one as it opens: its locales. */
+  /** The parts of which the page loads one as it opens: its locales, if any. */
   readonly firstParts: readonly string[];
   readonly budgetBytes: number;
 }
@@ -104,8 +104,8 @@ const INTERFACES: readonly Interface[] = [
       import.meta.url,
     ),
     manifest: ".vite/board-manifest.json",
-    firstParts: ["src/locales/english.ts", "src/locales/indonesian.ts"],
-    budgetBytes: 13_600,
+    firstParts: [],
+    budgetBytes: 11_100,
   },
   {
     name: "lookup page of score reports",
@@ -114,8 +114,8 @@ const INTERFACES: readonly Interface[] = [
       import.meta.url,
     ),
     manifest: ".vite/report-manifest.json",
-    firstParts: ["src/locales/english.ts", "src/locales/indonesian.ts"],
-    budgetBytes: 14_300,
+    firstParts: [],
+    budgetBytes: 11_700,
   },
 ];
 
@@ -217,17 +217,16 @@ function checkPlayer(): void {
 function checkInterface(checked: Interface): void {
   const manifest = bundleManifest(checked.directory, checked.manifest);
   const initial = initialChunks(manifest);
-  const sizes = checked.firstParts.map((part) =>
-    compressedSize(
-      checked.directory,
-      manifest,
-      staticImportClosure(manifest, part, new Set(initial)),
-      brotliCompressSync,
-    ),
-  );
+  const size = (keys: Iterable<string>) =>
+    compressedSize(checked.directory, manifest, keys, brotliCompressSync);
   compare(
     `the first load of the ${checked.name}`,
-    Math.max(...sizes),
+    Math.max(
+      size(initial),
+      ...checked.firstParts.map((part) =>
+        size(staticImportClosure(manifest, part, new Set(initial))),
+      ),
+    ),
     checked.budgetBytes,
   );
 }

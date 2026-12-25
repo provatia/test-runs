@@ -2,7 +2,6 @@
 //! while the kernel serves.
 
 use std::process::{Child, Stdio};
-use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -103,6 +102,22 @@ async fn left_once(database: &PgPool, count: i64) -> bool {
     )
     .await
         == count
+}
+
+/// Returns once the command has looked twice for the transactions that read
+/// the old credentials.
+async fn waits_for_readers(database: &PgPool) {
+    let last_look = async || -> Option<OffsetDateTime> {
+        sqlx::query_scalar(
+            "SELECT max(query_start) FROM pg_stat_activity
+             WHERE datname = current_database() AND query LIKE 'SELECT DISTINCT virtualtransaction%'",
+        )
+        .fetch_one(database)
+        .await
+        .expect("the activity of the server")
+    };
+    let first = poll(&last_look, Option::is_some).await;
+    assert!(poll(&last_look, |look| *look > first).await > first);
 }
 
 /// Queues an End Section of the first adaptive section `connection` reads,
@@ -224,8 +239,7 @@ async fn a_replacement_seals_the_call_of_a_transaction_that_read_the_old_credent
     let command = replace_key(&installation);
     assert!(left_once(&database, 0).await, "both are sealed again");
     queue_end_section(&mut request, &read).await;
-    // Longer than the command takes that waits for no transaction.
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    waits_for_readers(&database).await;
     request.commit().await.expect("the request ends");
 
     assert_eq!(printed(command), sealed_again(3));

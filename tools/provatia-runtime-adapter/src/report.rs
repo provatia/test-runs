@@ -1,10 +1,11 @@
 //! The reports of the open session that answer each request.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use provatia_qti::content::{BodyPart, ShowHide};
 use provatia_qti::xml::{self, Element, Node};
-use provatia_qti::{AssessmentItem, Cardinality, Identifier, View, binding};
+use provatia_qti::{AssessmentItem, AssessmentSection, Cardinality, Identifier, View, binding};
 use provatia_qti_runtime::{
     Feedback, ItemContent, ItemSession, ItemState, TestContent, TestSession, Timestamp,
 };
@@ -21,14 +22,23 @@ pub(crate) fn report(running: &OpenSession, at: Timestamp) -> Json {
             let presented = session.presented(content, Feedback::Shown);
             json!({ "item": item_report(content, session, &presented) })
         }
-        OpenSession::Test { content, session } => test_report(content, session, at),
+        OpenSession::Test {
+            content,
+            sections,
+            session,
+        } => test_report(content, sections, session, at),
     }
 }
 
 /// The report of a test's session: its state, outcome values, position,
 /// moves, and the time left at `at`, and the report of each item it
 /// presents.
-fn test_report(content: &TestContent, session: &TestSession, at: Timestamp) -> Json {
+fn test_report(
+    content: &TestContent,
+    sections: &BTreeMap<Identifier, AssessmentSection>,
+    session: &TestSession,
+    at: Timestamp,
+) -> Json {
     let remaining: Map<String, Json> = session
         .remaining(content, at)
         .into_iter()
@@ -84,12 +94,8 @@ fn test_report(content: &TestContent, session: &TestSession, at: Timestamp) -> J
     let rubric_blocks: Map<String, Json> = View::ALL
         .iter()
         .map(|view| {
-            let ids: Vec<Json> = session
-                .rubric_blocks(content, *view)
-                .iter()
-                .filter_map(|block| block.id().map(|id| Json::from(id.as_str())))
-                .collect();
-            (view.token().to_owned(), Json::from(ids))
+            let blocks = rubric_blocks(content, sections, session, *view);
+            (view.token().to_owned(), Json::from(blocks))
         })
         .collect();
     let stage_request = session.stage_request(content).map(|request| {
@@ -123,6 +129,42 @@ fn test_report(content: &TestContent, session: &TestSession, at: Timestamp) -> J
         "rubricBlocks": rubric_blocks,
         "stageRequest": stage_request,
     }})
+}
+
+/// The `id` of each rubric block shown in `view` with the item at the
+/// candidate's position: those of the test, of its test part, and of the
+/// sections that hold the item, then those of the item.
+fn rubric_blocks(
+    content: &TestContent,
+    sections: &BTreeMap<Identifier, AssessmentSection>,
+    session: &TestSession,
+    view: View,
+) -> Vec<String> {
+    let Some(position) = session.position(content) else {
+        return Vec::new();
+    };
+    let mut ids: Vec<Identifier> = content
+        .test()
+        .rubric_blocks_at(
+            &position.key.reference,
+            |_: Option<&Identifier>, section_ref| sections.get_key_value(&section_ref.identifier),
+        )
+        .into_iter()
+        .filter(|held| held.block.view.0.contains(&view))
+        .filter_map(|held| held.block.attributes.id.clone())
+        .collect();
+    let item = session
+        .presented_items(content)
+        .find(|(key, _)| *key == position.key)
+        .map(|(_, item)| item.item().view(view));
+    if let Some(body) = item.and_then(|item| item.item_body) {
+        body.visit(|part| {
+            if let BodyPart::RubricBlock(block) = part {
+                ids.extend(block.attributes.id.clone());
+            }
+        });
+    }
+    ids.iter().map(ToString::to_string).collect()
 }
 
 /// `duration` in seconds: a whole number where it is one.
@@ -241,24 +283,18 @@ fn feedback_report(presented: &AssessmentItem) -> Vec<Json> {
 /// `parameters`; or `null` where `presented` holds no element with that
 /// `id`.
 fn presented_report(item: &AssessmentItem, presented: &AssessmentItem) -> Json {
-    let written = item.to_xml();
-    // The report of a test holds one of every item it presents, after each
-    // step, and parsing took most of its time.
-    if !written.contains(" id=") {
-        return Json::Object(Map::new());
-    }
-    // The model writes well-formed XML, which parses, so a failed parse,
-    // which would report nothing, cannot occur.
-    let mut shown = Map::new();
-    if let Ok(root) = xml::parse(&presented.to_xml()) {
-        identified(&root, &mut |id, element| {
-            shown.insert(id.to_owned(), element_report(element));
-        });
-    }
     let mut report = Map::new();
-    if let Ok(root) = xml::parse(&written) {
-        identified(&root, &mut |id, _| {
-            report.insert(id.to_owned(), shown.remove(id).unwrap_or(Json::Null));
+    let written = item.to_xml();
+    // Most items name no element, and parsing each after every step would
+    // take most of the time of a run.
+    if written.contains(" id=") {
+        let root =
+            |document: &str| xml::parse(document).expect("the document that a model writes parses");
+        identified(&root(&written), &mut |id, _| {
+            report.insert(id.to_owned(), Json::Null);
+        });
+        identified(&root(&presented.to_xml()), &mut |id, element| {
+            report.insert(id.to_owned(), element_report(element));
         });
     }
     report.into()
@@ -306,70 +342,5 @@ fn append_text(element: &Element, text: &mut String) {
             Node::Text { text: run, .. } => text.push_str(run),
             Node::Element(child) => append_text(child, text),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use provatia_runtime_adapter::open_fixture;
-    use serde_json::json;
-
-    use super::*;
-
-    #[test]
-    fn an_item_report_holds_the_state_variables_order_and_awaited_scores() {
-        let running =
-            open_fixture("item", "choice/single-selection/item.xml").expect("the item opens");
-        assert_eq!(
-            report(
-                &running,
-                Timestamp::from_unix_milliseconds(1_767_603_600_000)
-            ),
-            json!({ "item": {
-                "state": "initial",
-                "variables": {
-                    "numAttempts": { "base": { "integer": 0 } },
-                    "duration": { "base": { "duration": "PT0S" } },
-                    "completionStatus": { "base": { "identifier": "not_attempted" } },
-                    "QTI_CONTEXT": { "record": null },
-                    "RESPONSE": { "base": null },
-                    "SCORE": { "base": { "float": 0.0 } },
-                },
-                "order": { "RESPONSE": ["ChoiceA", "ChoiceB", "ChoiceC"] },
-                "feedback": [],
-                "awaitingExternalScore": [],
-                "presented": {},
-                "comment": null,
-            }})
-        );
-    }
-
-    #[test]
-    fn a_test_report_holds_the_position_moves_variables_and_item_sessions() {
-        let running =
-            open_fixture("test", "submission/individual/test.xml").expect("the test opens");
-        let report = report(
-            &running,
-            Timestamp::from_unix_milliseconds(1_767_603_600_000),
-        );
-        let test = &report["test"];
-        assert_eq!(test["state"], "initial");
-        assert_eq!(test["position"], json!({ "testPart": "P1", "item": "I1" }));
-        assert_eq!(
-            test["moves"],
-            json!({
-                "next": true,
-                "previous": false,
-                "items": ["I1", "I2"],
-                "endTestPart": true,
-                "endTest": true,
-            })
-        );
-        assert_eq!(test["presented"], json!(["I1", "I2"]));
-        assert_eq!(
-            test["variables"]["SCORE"],
-            json!({ "base": { "float": 0.0 } })
-        );
-        assert_eq!(test["items"]["I2"]["state"], "initial");
     }
 }

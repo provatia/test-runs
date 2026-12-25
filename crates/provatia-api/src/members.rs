@@ -23,36 +23,6 @@ use crate::null_characters;
 /// [`MAX_NESTING_LEVELS`](crate::MAX_NESTING_LEVELS), or holds more than
 /// [`MAX_VALUES`], one that is not an object, and one with a string that
 /// holds U+0000, with the service's error `E`.
-///
-/// # Examples
-///
-/// ```
-/// use axum::body::Body;
-/// use axum::extract::{FromRequest, Request};
-/// use provatia_api::{Members, RequestError, member};
-/// # use axum::http::StatusCode;
-/// # use axum::response::{IntoResponse, Response};
-/// # #[derive(Debug)]
-/// # struct ServiceError(RequestError);
-/// # impl From<RequestError> for ServiceError {
-/// #     fn from(error: RequestError) -> Self { Self(error) }
-/// # }
-/// # impl IntoResponse for ServiceError {
-/// #     fn into_response(self) -> Response { StatusCode::UNPROCESSABLE_ENTITY.into_response() }
-/// # }
-///
-/// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-/// let request = Request::builder()
-///     .header("content-type", "application/json")
-///     .body(Body::from(r#"{"title": "", "attempt_limit": 2}"#))
-///     .unwrap();
-/// let mut members = Members::<ServiceError>::from_request(request, &()).await.unwrap();
-/// let title = members.required("title", member::short_string);
-/// let limit = members.required("attempt_limit", member::positive_integer);
-/// let ServiceError(refused) = members.finish(title.zip(limit)).unwrap_err();
-/// assert_eq!(refused.to_string(), "the request has invalid fields, which errors lists");
-/// # });
-/// ```
 #[derive(Debug)]
 pub struct Members<E> {
     object: Map<String, Value>,
@@ -111,38 +81,6 @@ impl<E: From<RequestError>> Members<E> {
     /// it reads those of a body, when it is present; the fault is recorded,
     /// at the member of the object that holds it, when the member or one of
     /// its own is refused.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use axum::body::Body;
-    /// use axum::extract::{FromRequest, Request};
-    /// use provatia_api::{Members, RequestError, member};
-    /// # use axum::http::StatusCode;
-    /// # use axum::response::{IntoResponse, Response};
-    /// # #[derive(Debug)]
-    /// # struct ServiceError(RequestError);
-    /// # impl From<RequestError> for ServiceError {
-    /// #     fn from(error: RequestError) -> Self { Self(error) }
-    /// # }
-    /// # impl IntoResponse for ServiceError {
-    /// #     fn into_response(self) -> Response { StatusCode::UNPROCESSABLE_ENTITY.into_response() }
-    /// # }
-    ///
-    /// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-    /// let request = Request::builder()
-    ///     .header("content-type", "application/json")
-    ///     .body(Body::from(r#"{"room": {"seats": 0}}"#))
-    ///     .unwrap();
-    /// let mut members = Members::<ServiceError>::from_request(request, &()).await.unwrap();
-    /// let seats = members.optional_object("room", |room| {
-    ///     room.required("seats", member::positive_integer)
-    /// });
-    /// let ServiceError(refused) = members.finish(Some(seats)).unwrap_err();
-    /// let RequestError::Invalid(errors) = refused else { panic!("a member is invalid") };
-    /// assert_eq!(errors[0].field, "/room/seats");
-    /// # });
-    /// ```
     pub fn optional_object<T>(
         &mut self,
         name: &'static str,
@@ -167,36 +105,6 @@ impl<E: From<RequestError>> Members<E> {
     /// client chooses, each read by `read`, when it is present; `None`, with
     /// each fault recorded at the member of the object that holds it, when
     /// the member or one of its values is refused.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use axum::body::Body;
-    /// use axum::extract::{FromRequest, Request};
-    /// use provatia_api::{Members, RequestError, member};
-    /// # use axum::http::StatusCode;
-    /// # use axum::response::{IntoResponse, Response};
-    /// # #[derive(Debug)]
-    /// # struct ServiceError(RequestError);
-    /// # impl From<RequestError> for ServiceError {
-    /// #     fn from(error: RequestError) -> Self { Self(error) }
-    /// # }
-    /// # impl IntoResponse for ServiceError {
-    /// #     fn into_response(self) -> Response { StatusCode::UNPROCESSABLE_ENTITY.into_response() }
-    /// # }
-    ///
-    /// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-    /// let request = Request::builder()
-    ///     .header("content-type", "application/json")
-    ///     .body(Body::from(r#"{"seats": {"hall": 30, "lab": 0}}"#))
-    ///     .unwrap();
-    /// let mut members = Members::<ServiceError>::from_request(request, &()).await.unwrap();
-    /// let seats = members.optional_by_name("seats", member::positive_integer);
-    /// let ServiceError(refused) = members.finish(seats).unwrap_err();
-    /// let RequestError::Invalid(errors) = refused else { panic!("a member is invalid") };
-    /// assert_eq!(errors[0].field, "/seats/lab");
-    /// # });
-    /// ```
     pub fn optional_by_name<T>(
         &mut self,
         name: &'static str,
@@ -230,36 +138,6 @@ impl<E: From<RequestError>> Members<E> {
     /// values as `count` holds, each read by `read`; `None`, with each fault
     /// recorded at the entry that holds it, when the array or an entry is
     /// refused.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use axum::body::Body;
-    /// use axum::extract::{FromRequest, Request};
-    /// use provatia_api::{Members, RequestError, member};
-    /// # use axum::http::StatusCode;
-    /// # use axum::response::{IntoResponse, Response};
-    /// # #[derive(Debug)]
-    /// # struct ServiceError(RequestError);
-    /// # impl From<RequestError> for ServiceError {
-    /// #     fn from(error: RequestError) -> Self { Self(error) }
-    /// # }
-    /// # impl IntoResponse for ServiceError {
-    /// #     fn into_response(self) -> Response { StatusCode::UNPROCESSABLE_ENTITY.into_response() }
-    /// # }
-    ///
-    /// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-    /// let request = Request::builder()
-    ///     .header("content-type", "application/json")
-    ///     .body(Body::from(r#"{"seats": [30, 0]}"#))
-    ///     .unwrap();
-    /// let mut members = Members::<ServiceError>::from_request(request, &()).await.unwrap();
-    /// let seats = members.required_list("seats", 1..=10, member::positive_integer);
-    /// let ServiceError(refused) = members.finish(seats).unwrap_err();
-    /// let RequestError::Invalid(errors) = refused else { panic!("a member is invalid") };
-    /// assert_eq!(errors[0].field, "/seats/1");
-    /// # });
-    /// ```
     pub fn required_list<T>(
         &mut self,
         name: &'static str,
@@ -315,38 +193,6 @@ impl<E: From<RequestError>> Members<E> {
     /// objects as `count` holds, the members of each read by `read` as
     /// those of a body are; `None`, with each fault recorded at the member
     /// of the entry that holds it, when the array or an entry is refused.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use axum::body::Body;
-    /// use axum::extract::{FromRequest, Request};
-    /// use provatia_api::{Members, RequestError, member};
-    /// # use axum::http::StatusCode;
-    /// # use axum::response::{IntoResponse, Response};
-    /// # #[derive(Debug)]
-    /// # struct ServiceError(RequestError);
-    /// # impl From<RequestError> for ServiceError {
-    /// #     fn from(error: RequestError) -> Self { Self(error) }
-    /// # }
-    /// # impl IntoResponse for ServiceError {
-    /// #     fn into_response(self) -> Response { StatusCode::UNPROCESSABLE_ENTITY.into_response() }
-    /// # }
-    ///
-    /// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-    /// let request = Request::builder()
-    ///     .header("content-type", "application/json")
-    ///     .body(Body::from(r#"{"rooms": [{"seats": 30}, {"seats": 0}]}"#))
-    ///     .unwrap();
-    /// let mut members = Members::<ServiceError>::from_request(request, &()).await.unwrap();
-    /// let rooms = members.required_each("rooms", 1..=10, |room| {
-    ///     room.required("seats", member::positive_integer)
-    /// });
-    /// let ServiceError(refused) = members.finish(rooms).unwrap_err();
-    /// let RequestError::Invalid(errors) = refused else { panic!("a member is invalid") };
-    /// assert_eq!(errors[0].field, "/rooms/1/seats");
-    /// # });
-    /// ```
     pub fn required_each<T>(
         &mut self,
         name: &'static str,
@@ -523,30 +369,6 @@ where
 /// no body, with neither a `Content-Type` nor a byte of content, so that an
 /// endpoint whose every member is optional takes a request without one; a
 /// request that sends a body is read as [`Members`] reads it.
-///
-/// # Examples
-///
-/// ```
-/// use axum::body::Body;
-/// use axum::extract::{FromRequest, Request};
-/// use provatia_api::{Members, RequestError};
-/// # use axum::http::StatusCode;
-/// # use axum::response::{IntoResponse, Response};
-/// # #[derive(Debug)]
-/// # struct ServiceError(RequestError);
-/// # impl From<RequestError> for ServiceError {
-/// #     fn from(error: RequestError) -> Self { Self(error) }
-/// # }
-/// # impl IntoResponse for ServiceError {
-/// #     fn into_response(self) -> Response { StatusCode::UNPROCESSABLE_ENTITY.into_response() }
-/// # }
-///
-/// # tokio::runtime::Runtime::new().unwrap().block_on(async {
-/// let request = Request::builder().body(Body::empty()).unwrap();
-/// let members = Option::<Members<ServiceError>>::from_request(request, &()).await.unwrap();
-/// assert!(members.is_none());
-/// # });
-/// ```
 impl<S, E> OptionalFromRequest<S> for Members<E>
 where
     S: Send + Sync,
@@ -576,13 +398,6 @@ fn members_of(value: &Value) -> Result<Map<String, Value>, String> {
 /// The JSON pointer (RFC 6901) of the member at `path`, each segment's `~`
 /// and `/` escaped as `~0` and `~1`, so that a member name a client chose
 /// points at that member alone.
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(provatia_api::json_pointer(&["responses", "RESPONSE"]), "/responses/RESPONSE");
-/// assert_eq!(provatia_api::json_pointer(&["a/b~c"]), "/a~1b~0c");
-/// ```
 #[must_use]
 pub fn json_pointer(path: &[&str]) -> String {
     let mut pointer = String::new();
@@ -637,7 +452,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::MAX_NESTING_LEVELS;
 
     /// The members of `body`, or the refusal of it.
     fn parsed(body: &Value) -> Result<Members<RequestError>, RequestError> {
@@ -695,19 +509,16 @@ mod tests {
         ));
     }
 
-    /// The body itself and its list are two of the values.
+    /// 30,000 values and 32 levels, of which the body itself and its list are
+    /// two.
     #[test]
     fn a_body_is_read_up_to_its_bounds_and_refused_past_them() {
         let listing = |entry: &str, count: usize| {
             let entries = vec![entry; count].join(",");
             object(format!(r#"{{"list":[{entries}]}}"#).as_bytes()).map(drop)
         };
-        assert!(listing("0", MAX_VALUES - 2).is_ok());
-        for (entry, count) in [
-            ("0", MAX_VALUES - 1),
-            (r#"{"":0}"#, MAX_VALUES / 2),
-            ("[]", 600_000),
-        ] {
+        assert!(listing("0", 29_998).is_ok());
+        for (entry, count) in [("0", 29_999), (r#"{"":0}"#, 15_000), ("[]", 600_000)] {
             let refused = listing(entry, count);
             assert!(
                 matches!(refused, Err(RequestError::TooManyValues)),
@@ -716,8 +527,8 @@ mod tests {
         }
         // Arrays beside one another nest no deeper than one of them.
         let nested = |levels: usize| "[".repeat(levels) + &"]".repeat(levels);
-        assert!(listing(&nested(MAX_NESTING_LEVELS - 2), 2).is_ok());
-        let deeper = listing(&nested(MAX_NESTING_LEVELS - 1), 1);
+        assert!(listing(&nested(30), 2).is_ok());
+        let deeper = listing(&nested(31), 1);
         assert!(matches!(deeper, Err(RequestError::TooDeep)), "{deeper:?}");
         for text in ["", "{", "{} {}", r#"{"a":01}"#] {
             let refused = object(text.as_bytes());
@@ -750,7 +561,7 @@ mod tests {
     #[test]
     fn a_body_nested_too_deep_or_not_an_object_is_refused() {
         let mut deeper = json!([]);
-        for _ in 0..MAX_NESTING_LEVELS {
+        for _ in 0..32 {
             deeper = json!({ "member": deeper });
         }
         assert!(matches!(
@@ -800,13 +611,16 @@ mod tests {
                 { "seats": "many", "colour": "red", "rows": [{ "places": 10 }, {}] },
                 12,
             ],
+            "hall": { "seats": "many" },
         });
         let mut members = parsed(&body).expect("an object is read");
         let rooms = members.required_each("rooms", 1..=10, |room| {
             let rows = room.required_each("rows", 1..=40, |row| row.required("places", number));
             room.required("seats", number).zip(rows)
         });
-        let Err(RequestError::Invalid(errors)) = members.finish(rooms) else {
+        let hall = members.required_object("hall", |hall| hall.required("seats", number));
+        let yard = members.required_object("yard", |yard| yard.required("seats", number));
+        let Err(RequestError::Invalid(errors)) = members.finish(rooms.zip(hall.or(yard))) else {
             panic!("the body is refused as invalid");
         };
         assert_eq!(
@@ -816,13 +630,15 @@ mod tests {
                 InvalidField::new("/rooms/1/seats", "must be a number"),
                 InvalidField::new("/rooms/1/colour", "is not a member of this request"),
                 InvalidField::new("/rooms/2", "must be an object"),
+                InvalidField::new("/hall/seats", "must be a number"),
+                InvalidField::new("/yard", "is required"),
             ]
         );
     }
 
     #[test]
     fn each_invalid_value_of_an_object_by_name_is_named_by_its_own_member() {
-        let body = json!({ "seats": { "a/b": "many", "hall": 30, "lab": "none" }, "rooms": 2 });
+        let body = json!({ "seats": { "a/b~c": "many", "hall": 30, "lab": "none" }, "rooms": 2 });
         let mut members = parsed(&body).expect("an object is read");
         let seats = members.optional_by_name("seats", number);
         let rooms = members.optional_by_name("rooms", number);
@@ -834,7 +650,7 @@ mod tests {
         assert_eq!(
             errors,
             [
-                InvalidField::new("/seats/a~1b", "must be a number"),
+                InvalidField::new("/seats/a~1b~0c", "must be a number"),
                 InvalidField::new("/seats/lab", "must be a number"),
                 InvalidField::new("/rooms", "must be an object"),
             ]

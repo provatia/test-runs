@@ -69,15 +69,16 @@ test("a candidate of JLPT N5 reads kanji with their readings, takes the three pa
   await closeExamination(administrator, id);
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    await expectResult(ani, codeOf(ANI), "0 of 180");
+    await expectResult(ani, codeOf(ANI), "3 of 180");
   });
-  // One right answer of Vocabulary's 21, and none of the other areas.
+  // One right answer of the 43 of Language Knowledge・Reading, Vocabulary's,
+  // which gives 3 of its 120 points.
   const area = (name: string) =>
     estimate(`${name}, correct responses (A from 67%, B from 34%)`);
   const scores: readonly ShownScore[] = [
-    [estimate("Total"), "0 of 180"],
+    [estimate("Total"), "3 of 180"],
     [estimate("Lulus N5, A1 CEFR (passed N5, CEFR A1)"), "No"],
-    [estimate("Language Knowledge (Vocabulary/Grammar)・Reading"), "0 of 120"],
+    [estimate("Language Knowledge (Vocabulary/Grammar)・Reading"), "3 of 120"],
     [estimate("Listening"), "0 of 60"],
     [area("Vocabulary"), "C"],
     [area("Grammar"), "C"],

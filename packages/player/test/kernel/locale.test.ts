@@ -64,10 +64,11 @@ function languageOf(element: Element): string | null {
 }
 
 /**
- * Opens an attempt whose candidate's PNP document asks for the language `asked`,
- * or who has none, in a player given `given`, or no locale, selects a choice, and checks that every interface string the player then
- * shows is that of `locale`, marked with its language, and that none is a
- * string of another locale the packages ship.
+ * Opens an attempt whose candidate's PNP document asks for the language
+ * `asked`, or who has none, in a player given `given`, or no locale, selects a
+ * choice, and checks that every interface string the player then shows is that
+ * of `locale`, marked with its language, and that none is a string of another
+ * locale the packages ship.
  */
 async function expectLocaleShown(
   asked: string | undefined,

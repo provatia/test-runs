@@ -1,8 +1,9 @@
 /**
  * The cohort scores of an examination: how its last computation ended, the
- * control that computes them again, and the scores it states, changed until its
- * first release (`specs/platform/staff-interface/examinations` "Settings of an
- * examination by when they act" and "Refused cohort scores stand first").
+ * control that computes them again, and the scores it states, which a file
+ * replaces until its first release
+ * (`specs/platform/staff-interface/examinations` "Cohort scores read, and
+ * taken from a file" and "Refused cohort scores stand first").
  */
 import type {
   CohortScore,
@@ -14,15 +15,10 @@ import { type ReactNode, useState } from "react";
 
 import { useLoaded } from "../../api/loading.ts";
 import { type Read, useOperation } from "../../api/operation.ts";
-import { errorAt, type FieldRules, RefusalNotice } from "../../api/refusal.tsx";
-import {
-  Button,
-  Notice,
-  RadioGroup,
-  TextField,
-} from "../../components/index.ts";
-import { useEntered, useRemoval } from "../../forms/form.tsx";
-import { enteredPoints } from "../../language/entered-number.ts";
+import { RefusalNotice } from "../../api/refusal.tsx";
+import { Button, FileField, Notice, Table } from "../../components/index.ts";
+import { Form } from "../../forms/form.tsx";
+import { headingAfter } from "../../heading.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
@@ -32,83 +28,63 @@ import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { shownMoment } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
 import { changesWhole, type Reach } from "./reach.ts";
-import { SavedForm } from "./saved-form.tsx";
 import { FOLLOWED_AFTER_MILLISECONDS } from "./stage.ts";
 
-/** A cohort score as it is entered, each number as its text. */
-interface EnteredScore {
-  readonly method: CohortScore["method"];
-  readonly target: string;
-  readonly source: string;
-  readonly discrimination: string;
-  readonly difficulty: string;
-  readonly itemsOf: string;
-  readonly mean: string;
-  readonly deviation: string;
+/** Whether `each`, read from a file, can be shown as a cohort score. */
+function isScore(each: unknown): each is CohortScore {
+  return (
+    typeof each === "object" &&
+    each !== null &&
+    "target" in each &&
+    Object.values(each).every((value) =>
+      ["number", "string"].includes(typeof value),
+    )
+  );
 }
 
-/** A score with nothing entered. */
-const EMPTY: EnteredScore = {
-  method: "standardised",
-  target: "",
-  source: "",
-  discrimination: "",
-  difficulty: "",
-  itemsOf: "",
-  mean: "500",
-  deviation: "100",
-};
-
-/** `score` as it is entered. */
-function entered(score: CohortScore): EnteredScore {
-  return {
-    method: score.method,
-    target: score.target,
-    source: score.source ?? "",
-    discrimination: score.discrimination ?? "",
-    difficulty: score.difficulty ?? "",
-    itemsOf: score.items_of ?? "",
-    mean: String(score.mean),
-    deviation: String(score.standard_deviation),
-  };
-}
-
-/** `score` as the API takes it; the API refuses what is wrong of it. */
-function sent(score: EnteredScore): Record<string, unknown> {
-  return {
-    method: score.method,
-    target: score.target.trim(),
-    mean: enteredPoints(score.mean),
-    standard_deviation: enteredPoints(score.deviation),
-    ...(score.method === "standardised"
-      ? { source: score.source.trim() }
-      : {
-          discrimination: score.discrimination.trim(),
-          difficulty: score.difficulty.trim(),
-        }),
-    ...(score.itemsOf.trim() === "" ? {} : { items_of: score.itemsOf.trim() }),
-  };
-}
-
-/** The rules of the fields of `count` scores, by their JSON pointers. */
-function rulesOf(count: number, strings: ExaminationsStrings): FieldRules {
-  const { rules } = strings.results.cohort;
-  const members = [
-    ["target", rules.target],
-    ["source", rules.source],
-    ["discrimination", rules.discrimination],
-    ["difficulty", rules.difficulty],
-    ["items_of", rules.itemsOf],
-    ["mean", rules.mean],
-    ["standard_deviation", rules.deviation],
-  ] as const;
-  const fields: [string, string][] = [["/cohort_scores", rules.scores]];
-  for (let index = 0; index < count; index += 1) {
-    for (const [member, rule] of members) {
-      fields.push([`/cohort_scores/${String(index)}/${member}`, rule]);
-    }
+/** The cohort scores that `text`, of a file, lists, if it lists any. */
+function scoresIn(text: string): readonly CohortScore[] | undefined {
+  try {
+    const read: unknown = JSON.parse(text);
+    return Array.isArray(read) && read.length > 0 && read.every(isScore)
+      ? read
+      : undefined;
+  } catch {
+    return undefined;
   }
-  return Object.fromEntries(fields);
+}
+
+/** What the scores `chosen` change of those `held`, in words. */
+function changesOf(
+  held: readonly CohortScore[],
+  chosen: readonly CohortScore[],
+  words: ExaminationsStrings["results"]["cohort"],
+): string {
+  const stated = (scores: readonly CohortScore[]) =>
+    new Map(
+      scores.map((score) => [
+        score.target,
+        JSON.stringify(Object.entries(score).toSorted()),
+      ]),
+    );
+  const [before, after] = [stated(held), stated(chosen)];
+  const targets = (of: typeof before, isOne: (target: string) => boolean) =>
+    [...of.keys()].filter(isOne).join(", ");
+  const changed = targets(
+    after,
+    (target) => before.has(target) && before.get(target) !== after.get(target),
+  );
+  const added = targets(after, (target) => !before.has(target));
+  const leftOut = targets(before, (target) => !after.has(target));
+  return (
+    [
+      changed && words.changes(changed),
+      added && words.adds(added),
+      leftOut && words.leavesOut(leftOut),
+    ]
+      .filter((said) => said !== "")
+      .join(" ") || words.unchanged
+  );
 }
 
 /** How the last computation of `scoring` ended, in words. */
@@ -131,8 +107,57 @@ function computationOf(
     : words.refusedAt(at, words.refusals[last.refusal.code]);
 }
 
-/** The form that changes the cohort scores of `examination`. */
-function ScoresForm({
+/** The cohort scores `scores`, each in a row of the table `label` names. */
+function Scores({
+  label,
+  scores,
+}: {
+  readonly label: string;
+  readonly scores: readonly CohortScore[];
+}): ReactNode {
+  const words = examinationsStrings.useStrings().results.cohort;
+  if (scores.length === 0) {
+    return <p>{words.none}</p>;
+  }
+  return (
+    <Table<CohortScore>
+      label={label}
+      columns={[
+        {
+          id: "target",
+          name: words.target,
+          isRowHeader: true,
+          cell: ({ target }) => <code>{target}</code>,
+        },
+        {
+          id: "computed",
+          name: words.computed,
+          cell: ({ source, discrimination = "", difficulty = "" }) =>
+            source === undefined
+              ? words.ability(discrimination, difficulty)
+              : words.standardises(source),
+        },
+        {
+          id: "items_of",
+          name: words.itemsOf,
+          cell: ({ items_of: part }) =>
+            part === undefined ? words.wholeTest : <code>{part}</code>,
+        },
+        { id: "mean", name: words.mean, cell: ({ mean }) => mean },
+        {
+          id: "deviation",
+          name: words.deviation,
+          cell: ({ standard_deviation: deviation }) => deviation,
+        },
+      ]}
+      rows={scores}
+      rowKey={({ target }) => target}
+    />
+  );
+}
+
+/** The file whose scores take the place of those of `examination`. */
+function ScoresFile({
   examination,
   read,
 }: {
@@ -141,146 +166,70 @@ function ScoresForm({
   readonly read: Read;
 }): ReactNode {
   const strings = useStrings();
-  const areaStrings = examinationsStrings.useStrings();
-  const words = areaStrings.results.cohort;
+  const words = examinationsStrings.useStrings().results.cohort;
   const saving = useOperation();
-  const [isSaving, setIsSaving] = useState(false);
   const say = useToast();
-  // The screen follows the examination: scores being entered stay as they
-  // are, on the examination they were entered over.
-  const [scores, setScores, enteredOver] = useEntered<readonly EnteredScore[]>(
-    (examination.cohort_scores ?? []).map(entered),
-    { tag: read.tag, isStale: saving.refusal?.status === 412 },
-  );
-  const rules = rulesOf(scores.length, areaStrings);
-  const [list, onRemoval] = useRemoval<HTMLDivElement>();
-  const change = (index: number, changed: Partial<EnteredScore>) => {
-    setScores(
-      scores.map((score, at) =>
-        at === index ? { ...score, ...changed } : score,
-      ),
-    );
+  const [file, setFile] = useState<{
+    readonly name: string;
+    readonly scores: readonly CohortScore[] | undefined;
+  }>();
+  const { name, scores } = file ?? {};
+  const held = examination.cohort_scores ?? [];
+  const choose = async (chosen: File) => {
+    // What was refused of the file before is not said of this one.
+    saving.refuse();
+    // A file the browser cannot read lists nothing either.
+    const text = await chosen.text().catch(() => "");
+    setFile({ name: chosen.name, scores: scoresIn(text) });
   };
   const save = async () => {
-    setIsSaving(true);
+    const focusAfter = headingAfter();
     const saved = await saving.send<Examination>(
       "PATCH",
       `/v1/examinations/${examination.id}`,
       {
-        body: { cohort_scores: scores.map(sent) },
+        body: { cohort_scores: scores },
         mediaType: "application/merge-patch+json",
-        changes: { ...read, tag: enteredOver },
+        changes: read,
       },
     );
     if (saved !== undefined) {
-      setScores((saved.value.cohort_scores ?? []).map(entered));
-      say(strings.saved);
-      // The next change is made on what this one made of them.
       await read.renew();
+      setFile(undefined);
+      say(strings.saved);
+      focusAfter();
     }
-    setIsSaving(false);
   };
-  const field = (index: number, member: string) =>
-    errorAt(saving.refusal, rules, `/cohort_scores/${String(index)}/${member}`);
   return (
-    <SavedForm
-      layout="column"
+    <Form
       operation={saving}
-      rules={rules}
-      isSaving={isSaving}
-      buttons={
-        <Button variant="primary" type="submit">
-          {words.save}
-        </Button>
-      }
+      rules={{ invalid_request: words.refusedFile }}
       onSubmit={save}
     >
-      <div ref={list} className="staff-section">
-        {scores.length === 0 ? <p>{words.none}</p> : null}
-        {scores.map((score, index) => {
-          const number = index + 1;
-          return (
-            <fieldset key={index} className="staff-group">
-              <legend>{words.scoreNumber(number)}</legend>
-              <RadioGroup<CohortScore["method"]>
-                label={words.methodLabel}
-                options={[
-                  { value: "standardised", label: words.standardised },
-                  { value: "irt_2pl", label: words.irt_2pl },
-                ]}
-                value={score.method}
-                onChange={(method) => change(index, { method })}
-              />
-              <TextField
-                label={words.target}
-                value={score.target}
-                onChange={(target) => change(index, { target })}
-                {...field(index, "target")}
-              />
-              {score.method === "standardised" ? (
-                <TextField
-                  label={words.source}
-                  value={score.source}
-                  onChange={(source) => change(index, { source })}
-                  {...field(index, "source")}
-                />
-              ) : (
-                <>
-                  <TextField
-                    label={words.discrimination}
-                    value={score.discrimination}
-                    onChange={(discrimination) => {
-                      change(index, { discrimination });
-                    }}
-                    {...field(index, "discrimination")}
-                  />
-                  <TextField
-                    label={words.difficulty}
-                    value={score.difficulty}
-                    onChange={(difficulty) => change(index, { difficulty })}
-                    {...field(index, "difficulty")}
-                  />
-                </>
-              )}
-              <TextField
-                label={words.itemsOf}
-                description={words.itemsOfDescription}
-                value={score.itemsOf}
-                onChange={(itemsOf) => change(index, { itemsOf })}
-                {...field(index, "items_of")}
-              />
-              <TextField
-                label={words.mean}
-                inputMode="decimal"
-                value={score.mean}
-                onChange={(mean) => change(index, { mean })}
-                {...field(index, "mean")}
-              />
-              <TextField
-                label={words.deviation}
-                inputMode="decimal"
-                value={score.deviation}
-                onChange={(deviation) => change(index, { deviation })}
-                {...field(index, "standard_deviation")}
-              />
-              <Button
-                variant="text"
-                onPress={() => {
-                  onRemoval(() => {
-                    setScores(scores.filter((_, at) => at !== index));
-                  });
-                }}
-              >
-                {words.remove(number)}
-              </Button>
-            </fieldset>
-          );
-        })}
-        <Button onPress={() => setScores([...scores, EMPTY])}>
-          {words.add}
-        </Button>
-      </div>
-    </SavedForm>
+      <FileField
+        label={strings.files.choose}
+        emptyText={strings.files.none}
+        description={words.file}
+        acceptedFileTypes={[".json", "application/json"]}
+        {...(name === undefined ? {} : { fileName: name })}
+        {...(name !== undefined && scores === undefined
+          ? { errorMessage: words.fileRule }
+          : {})}
+        onSelect={choose}
+      />
+      {name === undefined || scores === undefined ? null : (
+        <>
+          <Notice>
+            <p>{words.ofFile}</p>
+            {held.length === 0 ? null : <p>{changesOf(held, scores, words)}</p>}
+          </Notice>
+          <Scores label={name} scores={scores} />
+          <Button variant="primary" type="submit">
+            {words.use}
+          </Button>
+        </>
+      )}
+    </Form>
   );
 }
 
@@ -372,16 +321,15 @@ export function CohortScores({
           onAsked={reload}
         />
       )}
-      {changes ? (
-        <section className="staff-section">
-          <h2>{words.scores}</h2>
-          {value.first_released_at === undefined ? (
-            <ScoresForm examination={value} read={{ tag, renew }} />
-          ) : (
-            <p>{areaStrings.examinations.fixedByRelease}</p>
-          )}
-        </section>
-      ) : null}
+      <section className="staff-section">
+        <h2>{words.scores}</h2>
+        <Scores label={words.scores} scores={value.cohort_scores ?? []} />
+        {!changes ? null : value.first_released_at === undefined ? (
+          <ScoresFile examination={value} read={{ tag, renew }} />
+        ) : (
+          <p>{areaStrings.examinations.fixedByRelease}</p>
+        )}
+      </section>
     </Page>
   );
 }

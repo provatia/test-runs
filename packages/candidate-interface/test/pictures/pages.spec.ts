@@ -4,7 +4,7 @@
  * screenshot.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { scrollsHorizontally } from "@provatia/platform-testing/screen-check";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 import { VARIANTS } from "@provatia/tokens";
 import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
@@ -12,6 +12,7 @@ import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
 import { COMMENT_STRINGS } from "../../src/locales/comments.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import { REPORT_STRINGS } from "../../src/locales/report.ts";
+import { PRODUCT } from "../../src/page/title.ts";
 import {
   ADMITTED,
   answerWith,
@@ -96,6 +97,9 @@ const OFFERED: Answers = {
 const admitted = (more: Partial<typeof ADMITTED> = {}): Answers => ({
   "POST /v1/entry": entered({ ...ADMITTED, ...more }),
 });
+
+/** When the screenshots are taken: the day before the examination. */
+const DAY_BEFORE = "2027-01-10T02:00:00Z";
 
 /** Each page in each state, by the name of its screenshots. */
 const PAGES: Readonly<Record<string, Shown>> = {
@@ -215,6 +219,16 @@ const PAGES: Readonly<Record<string, Shown>> = {
       },
     }),
   },
+  "result, of the first of three attempts at a practice test": {
+    answers: released([RESULT], {
+      reviewable: true,
+      solutions_readable: true,
+      attempts_left: 2,
+      ranked_attempt: "first",
+      rank: { rank: 3, ranked: 812, attempt: RESULT.attempt },
+      rank_given_at: "2027-03-31T16:59:00Z",
+    }),
+  },
   "result, with the comments of its markers": {
     answers: released([COMMENTED]),
   },
@@ -298,33 +312,41 @@ test("a marker's comment stands as it was typed under its question, and says whe
   await expect(commentOn("4")).toContainText(correctedSince);
 });
 
-/** platform/candidate-interface#Phone too old for the page */
-test("a page whose script does not run says after 5 seconds which browsers it needs", async ({
+/**
+ * platform/candidate-interface#Phone too old for the page
+ * platform/candidate-interface#Words that do not load
+ */
+test("a page whose words do not load, or whose script does not run, says after 5 seconds to load it again and which browsers it needs", async ({
   page,
 }) => {
   await answerWith(page, {});
-  await page.route("**/*.js", (route) => route.abort());
-  for (const at of ["/candidate/board.html", "/reports/", "/candidate/"]) {
-    await page.goto(at);
-    const said = page.getByText("Safari 16.4");
-    await expect(said).toHaveCount(2);
-    for (const [seconds, isShown] of [
-      [4.9, false],
-      [5, true],
-    ] as const) {
-      await page.evaluate((passed) => {
-        for (const animation of document.getAnimations()) {
-          animation.pause();
-          animation.currentTime = passed * 1000;
-        }
-      }, seconds);
-      await expect(said.first()).toBeVisible({ visible: isShown });
-      await expect(said.last()).toBeVisible({ visible: isShown });
+  const said = page.getByText("Safari 16.4");
+  for (const [missing, ...pages] of [
+    ["**/english-*.js", "/candidate/"],
+    ["**/*.js", "/candidate/board.html", "/reports/", "/candidate/"],
+  ] as const) {
+    await page.route(missing, (route) => route.abort());
+    for (const at of pages) {
+      await page.goto(at);
+      await expect(said).toHaveCount(2);
+      for (const [seconds, isShown] of [
+        [4.9, false],
+        [5, true],
+      ] as const) {
+        await page.evaluate((passed) => {
+          for (const animation of document.getAnimations()) {
+            animation.pause();
+            animation.currentTime = passed * 1000;
+          }
+        }, seconds);
+        await expect(said.first()).toBeVisible({ visible: isShown });
+        await expect(said.last()).toBeVisible({ visible: isShown });
+      }
     }
   }
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 720 });
-    expect(await scrollsHorizontally(page)).toBe(false);
+    expect(await layoutFailures(page)).toEqual([]);
     await expect(page).toHaveScreenshot(`unopened--${String(width)}.png`);
   }
 });
@@ -340,7 +362,7 @@ test("the digits of a score stay on one line 320 pixels wide with text at 200%",
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(WITH_CODE);
   await expect(page.locator(".score")).toContainText("412");
-  expect(await scrollsHorizontally(page)).toBe(false);
+  expect(await layoutFailures(page)).toEqual([]);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
@@ -382,17 +404,23 @@ for (const [name, { at = WITH_CODE, answers = {}, then }] of Object.entries(
   PAGES,
 )) {
   test(name, async ({ page }) => {
+    await page.clock.setFixedTime(DAY_BEFORE);
     await answerWith(page, answers);
     await page.goto(at);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    if (at === WITH_CODE && !name.startsWith("entry")) {
+    const isAccepted = at === WITH_CODE && !name.startsWith("entry");
+    if (isAccepted) {
       await expect(page.getByLabel(ENGLISH.entry.accessCode)).toHaveCount(0);
     }
     await then?.(page);
+    // platform/candidate-interface#Name of the organisation
+    await expect(page).toHaveTitle(
+      new RegExp(` – ${isAccepted ? WAITING.organization_name : PRODUCT}$`),
+    );
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 720 });
       // platform/candidate-interface "Accessibility of the candidate pages"
-      expect(await scrollsHorizontally(page)).toBe(false);
+      expect(await layoutFailures(page)).toEqual([]);
       // platform/candidate-interface#One beginning
       if (name !== "review") {
         const [first] = await page.locator("main > :first-child").all();

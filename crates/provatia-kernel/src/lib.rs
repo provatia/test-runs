@@ -4,6 +4,8 @@
 //! The binary `provatia-kernel` runs it; this library holds its parts so that
 //! its tests can reach them.
 
+#![cfg_attr(not(test), warn(clippy::disallowed_methods))]
+
 mod api;
 pub mod asset_urls;
 mod attempts;

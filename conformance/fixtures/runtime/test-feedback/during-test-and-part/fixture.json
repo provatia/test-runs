@@ -1,0 +1,125 @@
+{
+  "title": "Test feedback with access during that its outcome does not hide is shown once outcome processing has run and not before, that of a test part while the candidate is in the part, that of the test in the next part too, and neither once the test has ended",
+  "features": ["T-8", "T-10"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.10 Test-level Feedback",
+      "quote": "Test feedback is shown to the candidate either directly following outcome processing (during the test) or at the end of the test-part or assessment-test as appropriate (referred to as atEnd)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.159.13 \"qti-test-feedback\" Attribute Description",
+      "quote": "Test-level feedback specific to this part of the test."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "feedback": []
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "feedback": []
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "feedback": [
+            {
+              "access": "during",
+              "outcome": "RESULT",
+              "identifier": "passed-part",
+              "showHide": "hide"
+            },
+            {
+              "access": "during",
+              "outcome": "RESULT",
+              "identifier": "passed-test",
+              "showHide": "hide"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P2",
+            "item": "I2"
+          },
+          "feedback": [
+            {
+              "access": "during",
+              "outcome": "RESULT",
+              "identifier": "passed-test",
+              "showHide": "hide"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "feedback": [
+            {
+              "access": "during",
+              "outcome": "RESULT",
+              "identifier": "passed-test",
+              "showHide": "hide"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "feedback": []
+        }
+      }
+    }
+  ]
+}

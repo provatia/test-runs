@@ -142,7 +142,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
       // A marker who does nothing else begins with what is to be marked.
       await page.goto("/");
       await expect(heading).toHaveText(words.title);
-      await expect(page.getByRole("navigation")).toHaveCount(0);
+      await expect(
+        page.getByRole("navigation", { name: strings.shell.navigation }),
+      ).toHaveCount(0);
       await expect(hands.row(title)).toContainText(
         strings.examinations.toMark(3),
       );
@@ -177,9 +179,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await press(words.recordMark("3,5"));
       await expectSaid(words.recorded("3,5"));
       // It is left to another marker, whose mark is the second.
-      await expectSaid(strings.problems.no_response_to_mark);
       await expect(heading).toHaveText(title);
-      await expect(rowOf("DRAWING")).toContainText(words.left(1));
+      await expect(rowOf("DRAWING")).toContainText(words.awaitingOthers(1));
       const recorded = await asStaff("GET", `/v1/responses/${drawing}/marks`);
       expect(recorded).toMatchObject({
         state: "awaiting_second",

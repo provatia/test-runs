@@ -51,6 +51,21 @@ test("pressed by the keyboard, the control that asks again leaves the focus on w
   item.remove();
 });
 
+/** player/rendering#Focus on a control that goes */
+test("as the question closes, the control that asks again leaves the focus on what the interaction says", async () => {
+  const { component, item } = await placeRecording();
+  await waitToSay(component, REFUSED);
+  component.shadowRoot?.querySelector("button")?.focus();
+  item.readOnly = true;
+  await item.updateComplete;
+  await component.updateComplete;
+  expect(component.shadowRoot?.querySelector("button")).toBeNull();
+  expect(component.shadowRoot?.activeElement?.getAttribute("role")).toBe(
+    "status",
+  );
+  item.remove();
+});
+
 /** player/rendering#Recorded answer met again */
 test("a response that holds a recording is shown as recorded, and the interaction neither counts down nor asks for the microphone", async () => {
   const { component, reported } = await placeRecording({

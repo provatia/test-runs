@@ -7,7 +7,8 @@
   overflow-wrap: break-word;
 }
 
-.provatia-table [data-short] {
+/* Weaker than the rule of a cell on a narrow screen, whose name wraps. */
+.provatia-table :where([data-short]) {
   white-space: nowrap;
 }
 

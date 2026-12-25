@@ -1,24 +1,23 @@
 /** What is asked of the fields of the settings. */
 
+import type { RoomHours } from "@provatia/platform-client";
+
 import type { FieldRules } from "../../../api/refusal.tsx";
-import {
-  contextFaults,
-  contextRules,
-} from "../../../forms/attempt-context.tsx";
-import type { Strings } from "../../../locales/locale.ts";
 import type { ExaminationsStrings } from "../../../locales/part-strings.ts";
 import type { Settings } from "./settings.ts";
 
-/** The rule of each field of `settings`, by the pointer the API names it. */
+/**
+ * The rule of each field of `settings`, by the pointer the API names it, and
+ * of the hours of each of `rooms`, which the window holds.
+ */
 export function settingsRules(
   settings: Settings,
-  strings: Strings,
   areaStrings: ExaminationsStrings,
+  rooms: readonly RoomHours[] = [],
 ): FieldRules {
-  const { rankRules, scheduleRules } = areaStrings.examinations;
+  const { rankRules, roomOutside, scheduleRules } = areaStrings.examinations;
   return {
     ...areaStrings.examinations.rules,
-    ...contextRules(settings.context, strings),
     ...Object.fromEntries(
       settings.rankedBy.map((_, index) => [
         `/rank/outcomes/${String(index)}`,
@@ -36,27 +35,13 @@ export function settingsRules(
         [`/part_schedule/${String(index)}/closes_at`, scheduleRules.closesAt],
       ]),
     ),
-  };
-}
-
-/**
- * The pointers of what `settings` hold that a request cannot carry: a time
- * half entered, which would be taken for none, and a context variable
- * without a name of its own.
- */
-export function faultsOf(settings: Settings): readonly string[] {
-  return [
-    ...(settings.endsAt === null ? ["/ends_at"] : []),
-    ...settings.schedule.flatMap(({ opensAt, closesAt }, index) =>
-      (
-        [
-          ["opens_at", opensAt],
-          ["closes_at", closesAt],
-        ] as const
-      )
-        .filter(([, time]) => time === null)
-        .map(([name]) => `/part_schedule/${String(index)}/${name}`),
+    ...Object.fromEntries(
+      rooms.flatMap(({ room }, index) =>
+        ["opens_at", "closes_at"].map((time) => [
+          `/room_hours/${String(index)}/${time}`,
+          roomOutside(room),
+        ]),
+      ),
     ),
-    ...contextFaults(settings.context),
-  ];
+  };
 }

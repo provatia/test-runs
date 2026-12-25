@@ -8,9 +8,6 @@
             "instance": {
               "state": {
                 "occurrence": 1,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 16184226688143867045
               },
               "version": 1
@@ -60,9 +57,6 @@
             "instance": {
               "state": {
                 "occurrence": 2,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 9648886400068060533
               },
               "version": 1
@@ -74,9 +68,6 @@
             "instance": {
               "state": {
                 "occurrence": 3,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 5266705631892356520
               },
               "version": 1
@@ -88,9 +79,6 @@
             "instance": {
               "state": {
                 "occurrence": 4,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 14646652180046636950
               },
               "version": 1
@@ -102,9 +90,6 @@
             "instance": {
               "state": {
                 "occurrence": 5,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 7455107161863376737
               },
               "version": 1
@@ -149,9 +134,6 @@
             "instance": {
               "state": {
                 "occurrence": 1,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 16184226688143867045
               },
               "version": 1
@@ -201,9 +183,6 @@
             "instance": {
               "state": {
                 "occurrence": 2,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 9648886400068060533
               },
               "version": 1
@@ -215,9 +194,6 @@
             "instance": {
               "state": {
                 "occurrence": 3,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 5266705631892356520
               },
               "version": 1
@@ -229,9 +205,6 @@
             "instance": {
               "state": {
                 "occurrence": 4,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 14646652180046636950
               },
               "version": 1
@@ -243,9 +216,6 @@
             "instance": {
               "state": {
                 "occurrence": 5,
-                "sections": [
-                  "S1"
-                ],
                 "seed": 7455107161863376737
               },
               "version": 1

@@ -318,6 +318,8 @@ async fn a_document_names_a_file_by_its_path_and_an_essay_as_waiting_until_it_is
         };
         let of_test = named(&root, "testResult")[0];
         let datestamp = attribute(of_test, "datestamp").expect("a time").to_owned();
+        // The total rests on the drawing, which nobody marks here.
+        assert_eq!(variable(of_test, "SCORE").1, [""; 0]);
         (datestamp, ["MOONS", "ESSAY", "DRAWING"].map(state))
     };
     let state = |status: &str, score: &str| (status.to_owned(), score.to_owned());
@@ -328,11 +330,7 @@ async fn a_document_names_a_file_by_its_path_and_an_essay_as_waiting_until_it_is
     let (first, of_items) = states(&before);
     assert_eq!(
         of_items,
-        [
-            state("final", "0"),
-            state(waiting, "0"),
-            state(waiting, "0")
-        ]
+        [state("final", "0"), state(waiting, ""), state(waiting, "")]
     );
     let root = xml::parse(&before).expect("a document");
     let drawing = named(&root, "itemResult")[2];
@@ -354,11 +352,7 @@ async fn a_document_names_a_file_by_its_path_and_an_essay_as_waiting_until_it_is
     let (second, of_items) = states(&document(&published, &session, &attempt).await);
     assert_eq!(
         of_items,
-        [
-            state("final", "0"),
-            state("final", "4"),
-            state(waiting, "0")
-        ]
+        [state("final", "0"), state("final", "4"), state(waiting, "")]
     );
     assert!(second > first, "{second} is later than {first}");
 }

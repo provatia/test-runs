@@ -15,7 +15,7 @@ use crate::database::{Database, tenant_transaction};
 use crate::deliveries::{self, rescorings};
 use crate::id::{AttemptId, DeliveryId};
 use crate::jobs::{self, Job};
-use crate::queue::{Lease, ProcessingFailure, Queue};
+use crate::queue::{Lease, ProcessingFailure, Queue, QueueTable};
 use crate::storage::Storage;
 
 /// The attempts one claim of a job works on before the job is queued again:
@@ -47,7 +47,7 @@ impl BulkJobs {
     ) -> Result<Worked, ProcessingFailure> {
         let (tenant, job) = (lease.tenant, lease.row);
         let mut transaction = tenant_transaction(database, tenant).await?;
-        let after = jobs::load_removed(&mut transaction, job).await?;
+        let after = jobs::load_last_removed(&mut transaction, job).await?;
         let slice = match removed {
             Removed::ByJob => removal::list_by_removal(&mut transaction, job, after, SLICE).await?,
             Removed::Delivery(delivery) => {
@@ -59,19 +59,19 @@ impl BulkJobs {
         // request to the object store, and are found again by their place
         // under the attempt when the removal is run again.
         for attempt in slice.iter().filter(|attempt| attempt.uploaded) {
-            if !lease.extend(database, jobs::EXTEND).await? {
+            if !lease.extend(database).await? {
                 return Ok(Worked::LeaseLost);
             }
             self.storage.delete_files(tenant, attempt.id).await?;
         }
         if let Some(last) = slice.last() {
-            if !lease.extend(database, jobs::EXTEND).await? {
+            if !lease.extend(database).await? {
                 return Ok(Worked::LeaseLost);
             }
             let attempts: Vec<AttemptId> = slice.iter().map(|attempt| attempt.id).collect();
             let mut transaction = tenant_transaction(database, tenant).await?;
             removal::delete(&mut transaction, &attempts).await?;
-            jobs::update_removed(&mut transaction, job, last.id).await?;
+            jobs::update_last_removed(&mut transaction, job, last.id).await?;
             transaction.commit().await?;
         }
         Ok(if slice.len() < SLICE {
@@ -90,7 +90,7 @@ impl BulkJobs {
     ) -> Result<Worked, ProcessingFailure> {
         let (tenant, job) = (lease.tenant, lease.row);
         for _ in 0..SLICE {
-            if !lease.extend(database, jobs::EXTEND).await? {
+            if !lease.extend(database).await? {
                 return Ok(Worked::LeaseLost);
             }
             let mut transaction = tenant_transaction(database, tenant).await?;
@@ -111,20 +111,7 @@ impl BulkJobs {
 }
 
 impl Queue for BulkJobs {
-    const NAME: &'static str = "bulk_jobs";
-
-    const CLAIM: &'static str =
-        "SELECT tenant_id, job_id, claimed_until FROM provatia_claim_job(now(), $1)";
-
-    const RELEASE: &'static str = "UPDATE bulk_jobs SET claimed_until = NULL
-                                   WHERE job_id = $1 AND claimed_until = $2";
-
-    const FAIL: &'static str = "UPDATE bulk_jobs
-                                SET processing_failures = processing_failures + 1,
-                                    claimed_until = now()
-                                        + least($3 * power(2, least(processing_failures, 30)), $4)
-                                WHERE job_id = $1 AND claimed_until = $2
-                                RETURNING processing_failures";
+    const TABLE: QueueTable = jobs::QUEUE;
 
     /// Works on up to [`SLICE`] attempts of the claimed job, extending its
     /// lease before each re-evaluation, before each attempt whose objects it
@@ -160,7 +147,7 @@ impl Queue for BulkJobs {
                 {
                     // A client asked for the delivery's deletion, which
                     // leaves nothing to rescore.
-                    jobs::delete(&mut transaction, lease).await?;
+                    lease.delete(&mut transaction).await?;
                     transaction.commit().await?;
                     return Ok(());
                 }
@@ -173,7 +160,7 @@ impl Queue for BulkJobs {
             None => self.rescore_slice(database, lease).await?,
         };
         match worked {
-            Worked::Slice => Ok(jobs::release(database, lease).await?),
+            Worked::Slice => Ok(jobs::requeue(database, lease).await?),
             Worked::Last => end(database, lease, stored).await,
             Worked::LeaseLost => Ok(()),
         }
@@ -222,10 +209,10 @@ async fn end(
                 .is_some()
         {
             transaction.commit().await?;
-            return Ok(jobs::release(database, lease).await?);
+            return Ok(jobs::requeue(database, lease).await?);
         }
     }
-    if !jobs::delete(&mut transaction, lease).await? {
+    if !lease.delete(&mut transaction).await? {
         return Ok(());
     }
     match stored {

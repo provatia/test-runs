@@ -107,9 +107,10 @@ pub struct RegistrationChange {
     pub api_credential: Option<ApiCredential>,
 }
 
-/// Applies `change` to the registration `id`. A deployment it leaves out
-/// is deleted, and with it the links bound in it and its deep linking
-/// sessions. An API credential is sealed under `keys`.
+/// Applies `change` to the registration `id`, and returns each deployment it
+/// leaves out, which is deleted, with the number of links bound in it, which
+/// are deleted with it as its deep linking sessions are. An API credential is
+/// sealed under `keys`.
 ///
 /// # Errors
 ///
@@ -120,7 +121,7 @@ pub async fn update(
     keys: &SealingKeys,
     id: RegistrationId,
     change: &RegistrationChange,
-) -> Result<(), RegistrationError> {
+) -> Result<Vec<(String, i64)>, RegistrationError> {
     let mut transaction = registration_transaction(pool, id).await?;
     let tenant: String = sqlx::query_scalar(
         "SELECT tenant_id FROM registrations WHERE registration_id = $1 FOR UPDATE",
@@ -156,18 +157,27 @@ pub async fn update(
     .bind(change.token_audience.as_deref())
     .execute(&mut *transaction)
     .await?;
+    let mut deleted = Vec::new();
     if !change.deployment_ids.is_empty() {
-        sqlx::query(
-            "DELETE FROM deployments WHERE registration_id = $1 AND deployment_id <> ALL($2)",
+        // The links are counted as they were before the statement.
+        deleted = sqlx::query_as(
+            "WITH deleted AS (
+                 DELETE FROM deployments
+                 WHERE registration_id = $1 AND deployment_id <> ALL($2)
+                 RETURNING registration_id, deployment_id
+             )
+             SELECT deployment_id, count(resource_link_id)
+             FROM deleted LEFT JOIN links USING (registration_id, deployment_id)
+             GROUP BY deployment_id ORDER BY deployment_id",
         )
         .bind(id.0)
         .bind(&change.deployment_ids)
-        .execute(&mut *transaction)
+        .fetch_all(&mut *transaction)
         .await?;
         insert_deployments(&mut transaction, id.0, &change.deployment_ids).await?;
     }
     transaction.commit().await?;
-    Ok(())
+    Ok(deleted)
 }
 
 /// Adds to the registration `id` those of `deployment_ids` it lacks, each
@@ -189,9 +199,8 @@ async fn insert_deployments(
 }
 
 /// Deletes the registration `id`, and with it everything the tool stores
-/// about its learning platform: its deployments, links, deep links, deep
-/// linking sessions, waiting logins, attempts, position in the event log,
-/// waiting scores with the hold on them, and score timestamps.
+/// about its learning platform. An attempt whose scores go through another
+/// registration of the tenant too stays, as that one's.
 ///
 /// # Errors
 ///
@@ -199,6 +208,15 @@ async fn insert_deployments(
 /// database.
 pub async fn delete(pool: &PgPool, id: RegistrationId) -> Result<(), RegistrationError> {
     let mut transaction = registration_transaction(pool, id).await?;
+    sqlx::query(
+        "UPDATE attempts SET registration_id = given.registration_id
+         FROM attempt_line_items AS given
+         WHERE attempts.registration_id = $1 AND given.attempt_id = attempts.attempt_id
+             AND given.registration_id <> $1",
+    )
+    .bind(id.0)
+    .execute(&mut *transaction)
+    .await?;
     let deleted = sqlx::query("DELETE FROM registrations WHERE registration_id = $1")
         .bind(id.0)
         .execute(&mut *transaction)
@@ -267,6 +285,40 @@ pub async fn load(
     .await?;
     transaction.commit().await?;
     row.map(|row| row.into_registration(keys, id)).transpose()
+}
+
+/// Each registration as an operator reads it: a JSON object with its issuer,
+/// client identifier, tenant, endpoints, and audience of client assertions,
+/// and its deployments, each with the number of links bound in it. It holds
+/// nothing of the API credential.
+///
+/// # Errors
+///
+/// Returns a failure of the database.
+pub async fn describe(pool: &PgPool) -> Result<Vec<String>, sqlx::Error> {
+    let mut descriptions = Vec::new();
+    for id in list(pool).await? {
+        let mut transaction = registration_transaction(pool, id).await?;
+        let description: Option<String> = sqlx::query_scalar(
+            "SELECT row_to_json(registration)::text FROM (
+                 SELECT issuer, client_id, tenant_id AS tenant, key_set_url, authorization_url,
+                     token_url, token_audience,
+                     ARRAY(SELECT row_to_json(deployment) FROM (
+                         SELECT deployment_id, count(resource_link_id) AS links
+                         FROM deployments LEFT JOIN links USING (registration_id, deployment_id)
+                         WHERE registration_id = $1
+                         GROUP BY deployment_id ORDER BY deployment_id
+                     ) AS deployment) AS deployments
+                 FROM registrations WHERE registration_id = $1
+             ) AS registration",
+        )
+        .bind(id.0)
+        .fetch_optional(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        descriptions.extend(description);
+    }
+    Ok(descriptions)
 }
 
 /// The identifiers of the registrations.

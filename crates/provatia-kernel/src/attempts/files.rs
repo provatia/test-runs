@@ -43,11 +43,6 @@ use crate::timestamps::timestamp;
 /// of `specs/player/performance` "Reference device" sends in 3.6 minutes
 /// (`specs/kernel/candidate-session` "Candidate files").
 pub(crate) const MAX_FILE_BYTES: usize = 20_000_000;
-/// How much of a refused upload's body is read and dropped before the
-/// answer is sent, in bytes: twice [`MAX_FILE_BYTES`], so that a candidate
-/// whose file is up to twice the limit reads the refusal, at the cost of
-/// reading once more what the limit allows.
-const MAX_DISCARDED_BYTES: usize = 2 * MAX_FILE_BYTES;
 
 /// A candidate file to record with the save that makes it a response.
 #[derive(Debug)]
@@ -171,22 +166,18 @@ pub(crate) async fn upload(
     headers: HeaderMap,
     mut body: Body,
 ) -> Result<Json<SavedResponses>, ApiError> {
-    let answer = async {
-        let target = ItemPath::verify(path, &candidate, &cache).await?;
-        let upload = query?.0.validate()?;
-        receive(
-            &candidate,
-            (&cache, &storage),
-            target,
-            upload,
-            &headers,
-            &mut body,
-        )
-        .await
-    }
-    .await;
-    provatia_api::discard_rest(&mut body, MAX_DISCARDED_BYTES).await;
-    answer.map(Json)
+    let target = ItemPath::verify(path, &candidate, &cache).await?;
+    let upload = query?.0.validate()?;
+    receive(
+        &candidate,
+        (&cache, &storage),
+        target,
+        upload,
+        &headers,
+        &mut body,
+    )
+    .await
+    .map(Json)
 }
 
 #[utoipa::path(

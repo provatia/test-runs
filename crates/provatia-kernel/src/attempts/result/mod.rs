@@ -21,6 +21,7 @@ macro_rules! select_results {
     };
 }
 
+pub(crate) mod answers;
 pub(crate) mod listing;
 pub(crate) mod scoring;
 mod stored;
@@ -62,7 +63,7 @@ use provatia_api::QtiValue;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
-enum ResultStatus {
+pub(super) enum ResultStatus {
     /// An item or the test awaits the score of an outcome declared
     /// `external-scored`, or its processing stopped before its end.
     PendingExternalScoring,
@@ -173,13 +174,22 @@ enum RevisionChange {
     ExternalScore {
         /// Who gave them, as the client named them.
         scorer: String,
+        /// Why, as the client explained it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[schema(required = false, nullable = false)]
+        explanation: Option<String>,
         /// The scores, in the order supplied.
         scores: Vec<OutcomeScore>,
     },
-    /// The item versions the item sessions were re-evaluated against.
+    /// The item versions the item sessions were re-evaluated against, and the
+    /// version of the test whose scoring the test was.
     Rescoring {
         /// Each item and the version it was re-evaluated against.
         replacements: Vec<ItemVersion>,
+        /// The version of the test; absent where its scoring stayed.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[schema(nullable = false, minimum = 1)]
+        test_version: Option<i32>,
     },
 }
 
@@ -225,6 +235,10 @@ pub(crate) struct AttemptResult {
     /// When the revision was made.
     #[serde(with = "time::serde::rfc3339")]
     revised_at: OffsetDateTime,
+    /// The number of the test version whose scoring gave `test_outcomes`: the
+    /// version delivered, or the one a rescoring put in its place.
+    #[schema(minimum = 1)]
+    scored_test_version: i32,
     /// The test's outcome variables, by identifier, each in the JSON binding
     /// of QTI values.
     #[schema(value_type = BTreeMap<String, QtiValue>)]
@@ -267,13 +281,18 @@ pub(super) enum Change {
     /// them in the place of a score supplied before when `corrected` holds.
     ExternalScore {
         scorer: String,
+        explanation: Option<String>,
         scores: Vec<StoredScore>,
         corrected: bool,
     },
     /// A rescoring re-evaluated the item sessions against `items`, each an
-    /// item and the version replacing its earlier ones; only a change of
-    /// outcomes, or of what the result says of them, makes a revision.
-    Rescoring { items: Vec<(ItemId, i32)> },
+    /// item and the version replacing its earlier ones, and the test with the
+    /// scoring of its version `test_version`; only a change of outcomes, or
+    /// of what the result says of them, makes a revision.
+    Rescoring {
+        items: Vec<(ItemId, i32)>,
+        test_version: Option<i32>,
+    },
 }
 
 impl Change {
@@ -295,10 +314,19 @@ impl Change {
         match self {
             Change::ExternalScore {
                 scorer,
+                explanation,
                 scores,
                 corrected: _,
-            } => StoredChange::ExternalScore { scorer, scores },
-            Change::Rescoring { items } => StoredChange::Rescoring {
+            } => StoredChange::ExternalScore {
+                scorer,
+                explanation,
+                scores,
+            },
+            Change::Rescoring {
+                items,
+                test_version,
+            } => StoredChange::Rescoring {
+                test_version,
                 replacements: items
                     .into_iter()
                     .map(|(item, version)| StoredVersion {
@@ -503,7 +531,8 @@ pub(super) async fn delete(
 /// indexes `presented` marks; and records `result.finalized` when the
 /// revision makes the result final, and `result.revised` otherwise. A
 /// rescoring that leaves the outcomes, and what the result says of them, as
-/// they were writes nothing.
+/// they were, as one with an item the candidate was never given, writes
+/// nothing.
 pub(super) async fn revise(
     transaction: &mut Transaction,
     attempt: &AttemptSession,

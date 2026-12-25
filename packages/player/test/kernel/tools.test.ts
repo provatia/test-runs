@@ -1,6 +1,6 @@
 import { nextEvent } from "@provatia/browser-testing/events";
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
-import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import {
   COMPANION_TOOLS,
   PLANETS,
@@ -18,13 +18,19 @@ import {
   ToolRenewedEvent,
   ToolWithdrawnEvent,
 } from "../../src/index.ts";
-import { interceptRequests, openPlayer } from "./placed-player.ts";
+import { interceptRequests, isForItem, openPlayer } from "./placed-player.ts";
 
 /** The tools the item `ORBIT` declares, by name with the calculator's type. */
 const ORBIT_TOOLS = [
   ["calculator", "scientific"],
   ["digital-material", undefined],
 ];
+
+/** Activates a scientific calculator at initialisation. */
+const SCIENTIFIC_CALCULATOR = activated(
+  "calculator-on-screen",
+  '<calculator-on-screen calculator-type="scientific"/>',
+);
 
 /** A tool by its name and the calculator's type. */
 type Named = readonly [string, string | undefined];
@@ -92,7 +98,7 @@ test("a calculator the item's companion materials declare is announced, and the 
 test("a calculator the PNP document activates is announced with its type when the attempt loads", async () => {
   const { player, announced } = await placeAnnouncing(
     PLANETS,
-    '<calculator-on-screen calculator-type="scientific"/><activate-at-initialization-set><calculator-on-screen/></activate-at-initialization-set>',
+    SCIENTIFIC_CALCULATOR,
   );
   await whenShown(player, "[data-choice-identifier]");
   expect(announced).toEqual([["calculator", "scientific"]]);
@@ -102,7 +108,7 @@ test("a calculator the PNP document activates is announced with its type when th
 test("note-taking the PNP document activates is announced to no host, and a note is written on a highlight at the first item", async () => {
   const { player, announced } = await placeAnnouncing(
     PLANETS,
-    "<note-taking-on-screen/><activate-at-initialization-set><note-taking-on-screen/></activate-at-initialization-set>",
+    activated("note-taking-on-screen"),
   );
   await whenShown(player, "[data-choice-identifier]");
   const item = player.shadowRoot?.querySelector("provatia-item");
@@ -134,7 +140,7 @@ test("note-taking the PNP document activates is announced to no host, and a note
 test("a tool is withdrawn once the player is no longer given its attempt", async () => {
   const { player, announced, withdrawn } = await placeAnnouncing(
     PLANETS,
-    '<calculator-on-screen calculator-type="scientific"/><activate-at-initialization-set><calculator-on-screen/></activate-at-initialization-set>',
+    SCIENTIFIC_CALCULATOR,
   );
   await whenShown(player, "[data-choice-identifier]");
   player.token = undefined;
@@ -165,24 +171,21 @@ test("a digital material whose grant is renewed stays announced, and the host is
   // The item's asset URLs are valid for 2 s, so the player retrieves it
   // again after 1 s, and each retrieval carries a grant of its own.
   let retrievals = 0;
-  interceptRequests(
-    ({ method, url }) => method === "GET" && url.endsWith("/item"),
-    async (send) => {
-      const view = (await (await send()).json()) as {
-        markup: string;
-        asset_urls_valid_seconds: number;
-      };
-      retrievals += 1;
-      return jsonResponse({
-        ...view,
-        markup: view.markup.replaceAll(
-          /\/v1\/assets\/([^/]+)\//g,
-          `/v1/assets/$1-${String(retrievals)}/`,
-        ),
-        asset_urls_valid_seconds: 2,
-      });
-    },
-  );
+  interceptRequests(isForItem, async (send) => {
+    const view = (await (await send()).json()) as {
+      markup: string;
+      asset_urls_valid_seconds: number;
+    };
+    retrievals += 1;
+    return jsonResponse({
+      ...view,
+      markup: view.markup.replaceAll(
+        /\/v1\/assets\/([^/]+)\//g,
+        `/v1/assets/$1-${String(retrievals)}/`,
+      ),
+      asset_urls_valid_seconds: 2,
+    });
+  });
   const { player, announced, withdrawn } =
     await placeAnnouncing(COMPANION_TOOLS);
   const renewed = nextEvent<ToolRenewedEvent>(player, ToolRenewedEvent.type);

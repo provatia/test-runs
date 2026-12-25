@@ -67,7 +67,7 @@ pub(crate) fn value_type(
         // The second operand is the container the values are deleted from.
         Expression::Binary(BinaryOperator::Delete, operands, _) => return of(&operands[1]),
         Expression::Null | Expression::CustomOperator(_) => return known(None),
-        Expression::BaseValue(value) => Some(value.base_type()),
+        Expression::BaseValue(value) => Some(value.value().base_type()),
         Expression::FieldValue(_) => None,
         Expression::Index(index) => of(&index.operand).base_type,
         Expression::Unary(UnaryOperator::Random, operand) => of(operand).base_type,

@@ -1,11 +1,11 @@
 //! The end of admission and the close of an examination, whose states and
-//! delivery the examination's own modules hold. At `closes_at` the waiting
-//! entries with no open attempt are refused, those admitted with none are
-//! admitted no longer, and once no attempt is open the
-//! examination is closed, both by the queue's worker, as work of the kind
-//! [`Kind::Closes`]. It is closed as well when a request asks for it, and, by
-//! the follower of the kernel's event log, when the kernel has closed its
-//! delivery at `ends_at`.
+//! delivery the examination's own modules hold. At `closes_at`, or that of
+//! their room, the waiting entries with no open attempt are refused, and those
+//! admitted with none are admitted no longer; after that of the examination,
+//! once no attempt is open, it is closed, both by the queue's worker, as work
+//! of the kind [`Kind::Closes`]. It is closed as well when a request asks for
+//! it, and, by the follower of the kernel's event log, when the kernel has
+//! closed its delivery at `ends_at`.
 //!
 //! A close the assessment platform carries out is stored with who asks for it
 //! before the kernel is asked, from when the examination takes no change a
@@ -140,7 +140,8 @@ pub async fn record(
     let mut events = vec![closed.event(EventType::ExaminationClosed)];
     let completed = admission::complete_waiting(transaction, examination).await?;
     events.extend(completed.iter().map(Entry::completed_event));
-    events.extend(end_admission_of(transaction, examination).await?.1);
+    let refused = end_admission_of(transaction, examination, |_| true).await?;
+    events.extend(refused.1);
     // The close ends the choice of a result, which a rank waits for.
     ranks::update(transaction, examination).await?;
     retention::queue_first(transaction).await?;
@@ -152,21 +153,25 @@ pub async fn record(
 }
 
 /// Refuses the entries of `examination` that wait or are admitted with no
-/// open attempt, and returns them with the event of each.
+/// open attempt, of those `has_ended` tells, and returns them with the event
+/// of each.
 async fn end_admission_of(
     transaction: &mut PgConnection,
     examination: ExaminationId,
+    has_ended: impl Fn(&Entry) -> bool,
 ) -> Result<(Vec<EntryId>, Vec<Event>), sqlx::Error> {
-    Ok(admission::end_admission(transaction, examination)
-        .await?
-        .into_iter()
-        .map(|(entry, state)| (entry, admission::refused_event(examination, entry, state)))
-        .unzip())
+    Ok(
+        admission::end_admission(transaction, examination, has_ended)
+            .await?
+            .into_iter()
+            .map(|(entry, state)| (entry, admission::refused_event(examination, entry, state)))
+            .unzip(),
+    )
 }
 
-/// Ends the admission of each examination of `tenant` whose `closes_at` has
-/// passed, and carries out each close that is due: of one with no attempt open
-/// after it, and one a request asked for and did not record.
+/// Ends the admission of each room and each examination of `tenant` whose
+/// `closes_at` has passed, and carries out each close that is due: of one with
+/// no attempt open after it, and one a request asked for and did not record.
 ///
 /// # Errors
 ///
@@ -174,7 +179,7 @@ async fn end_admission_of(
 pub async fn close_due(tenant: &Tenant) -> Result<(), TenantError> {
     let ended_by = OffsetDateTime::now_utc() - ADMISSION_AT_WORK;
     let ended = tenant
-        .read(async |transaction| super::list_closing_by(transaction, ended_by).await)
+        .read(async |transaction| super::storage::list_ending_by(transaction, ended_by).await)
         .await?;
     for examination in ended {
         end_admission(tenant, examination, ended_by).await?;
@@ -187,24 +192,26 @@ pub async fn close_due(tenant: &Tenant) -> Result<(), TenantError> {
 }
 
 /// When the first end of admission or close of the organisation
-/// `transaction` acts for is due, or `None` when none is. An examination
-/// whose admission has ended and an attempt of which is open is due once the
-/// last is completed, which the follower of the kernel's event log queues.
+/// `transaction` acts for is due, or `None` when none is, once [`close_due`]
+/// has been at work since `began_at`: what has ended meanwhile it has not
+/// seen. An examination whose admission has ended and an attempt of which is
+/// open is due once the last is completed, which the follower of the kernel's
+/// event log queues.
 pub(crate) async fn load_due(
     transaction: &mut PgConnection,
+    began_at: OffsetDateTime,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
-    let now = OffsetDateTime::now_utc();
-    let ended_by = now - ADMISSION_AT_WORK;
+    let ended_by = began_at - ADMISSION_AT_WORK;
     let ending = super::storage::load_closes_after(transaction, ended_by).await?;
     let asked = kernel_requests::load_due(transaction, Asked::Close).await?;
     let ended = super::list_closing_by(transaction, ended_by).await?;
     let open = entries::list_with_open_attempt(transaction, &ended).await?;
-    // One whose close is asked for is due then, and by now at the latest.
+    // One whose close is asked for is due then, and at once at the latest.
     let closable = ended.iter().any(|ended| !open.contains(ended));
     Ok([
         ending.map(|closes_at| closes_at + ADMISSION_AT_WORK),
         asked,
-        (closable && asked.is_none()).then_some(now),
+        (closable && asked.is_none()).then_some(began_at),
     ]
     .into_iter()
     .flatten()
@@ -227,8 +234,9 @@ pub(crate) async fn queue_after_completions(
 }
 
 /// Refuses the entries of `examination` that wait or are admitted with no
-/// open attempt, when it is published and its `closes_at` is at or before
-/// `ended_by`, and asks for its close once none of its attempts is open.
+/// open attempt and whose hours ended at or before `ended_by`, when it is
+/// published, and, once its own have, asks for its close when none of its
+/// attempts is open.
 async fn end_admission(
     tenant: &Tenant,
     examination: ExaminationId,
@@ -236,17 +244,19 @@ async fn end_admission(
 ) -> Result<(), sqlx::Error> {
     let organization = tenant.organization;
     let mut transaction = tenant.begin().await?;
-    let ended = super::lock(&mut transaction, examination)
+    let Some(settings) = super::lock(&mut transaction, examination)
         .await?
-        .is_some_and(|locked| {
-            locked.state == ExaminationState::Published
-                && locked.settings.window.closes_at() <= ended_by
-        });
-    if !ended {
+        .filter(|locked| locked.state == ExaminationState::Published)
+        .map(|locked| locked.settings)
+    else {
         return Ok(());
-    }
-    let (refused, events) = end_admission_of(&mut transaction, examination).await?;
-    if !entries::load_open_attempt(&mut transaction, examination).await?
+    };
+    let (refused, events) = end_admission_of(&mut transaction, examination, |entry| {
+        settings.window_in(entry.room.as_deref()).closes_at() <= ended_by
+    })
+    .await?;
+    if settings.window.closes_at() <= ended_by
+        && !entries::load_open_attempt(&mut transaction, examination).await?
         && !kernel_requests::load_any(&mut transaction, examination, Asked::Close).await?
     {
         kernel_requests::insert(

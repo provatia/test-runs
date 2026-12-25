@@ -1,17 +1,19 @@
 import { FIELD } from "@provatia/tokens/parts/field";
 import { SELECT } from "@provatia/tokens/parts/select";
-import { css, html, nothing, type PropertyValues } from "lit";
+import { css, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 
 import { copyAria, copySupportAttributes } from "../content/html-subset.js";
 import { responseOf, valuesOf } from "../content/response-values.js";
-import { exposeAria, exposeChoice, FIELD_STATES } from "./aria.js";
+import { exposeAria } from "./aria.js";
+import { exposeChoice, slottedCards } from "./exposed-choice.js";
+import { FIELD_STATES, FieldInteraction } from "./field-interaction.js";
 import {
   INLINE_INTERACTION_STYLES,
-  INTERACTION_STYLES,
-  InteractionElement,
-} from "./interaction-element.js";
-import { slottedCards, slottedContent } from "./slotted.js";
+  placeMessages,
+} from "./inline-interaction.js";
+import { INTERACTION_STYLES } from "./interaction-element.js";
+import { slottedContent } from "./slotted.js";
 import { textAlternativeOf } from "./text-alternative.js";
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
 
@@ -37,7 +39,7 @@ interface InlineChoice {
  * ARIA attributes its choice declares; the catalog cards of the choices
  * follow the list.
  */
-class ProvatiaInlineChoiceInteraction extends InteractionElement {
+class ProvatiaInlineChoiceInteraction extends FieldInteraction {
   static override styles = [
     INTERACTION_STYLES,
     INLINE_INTERACTION_STYLES,
@@ -63,44 +65,45 @@ class ProvatiaInlineChoiceInteraction extends InteractionElement {
   /** The visible label of the list, shown through the slot `label`. */
   #label: HTMLElement | undefined;
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      const children = [...this.interaction.children];
-      this.#choices = children
-        .filter((child) => child.localName === "qti-inline-choice")
-        .map((choice) => ({
-          identifier: choice.getAttribute("identifier") ?? "",
-          text: textAlternativeOf(choice),
-          element: choice,
-        }));
-      const label = children.find((child) => child.localName === "qti-label");
-      this.#label =
-        label === undefined
-          ? undefined
-          : slottedContent(
-              "span",
-              "label",
-              this.context.renderChildren(label),
-              label,
-            );
-      if (label !== undefined && this.#label !== undefined) {
-        // The label carries the role and ARIA attributes, and then the
-        // speech it suppresses, which hides it from a screen reader.
-        copyAria(label, this.#label);
-        copySupportAttributes(label, this.#label);
-      }
-      this.replaceChildren(
-        ...(this.#label === undefined ? [] : [this.#label]),
-        ...this.#choices.flatMap((choice) => {
-          const cards = slottedCards("span", choice.element, choice.text);
-          return cards === undefined ? [] : [cards];
-        }),
-      );
+  protected override renderContent(): void {
+    const children = [...this.interaction.children];
+    this.#choices = children
+      .filter((child) => child.localName === "qti-inline-choice")
+      .map((choice) => ({
+        identifier: choice.getAttribute("identifier") ?? "",
+        text: textAlternativeOf(choice),
+        element: choice,
+      }));
+    const label = children.find((child) => child.localName === "qti-label");
+    this.#label =
+      label === undefined
+        ? undefined
+        : slottedContent(
+            "span",
+            "label",
+            this.context.renderChildren(label),
+            label,
+          );
+    if (label !== undefined && this.#label !== undefined) {
+      // The label carries the role and ARIA attributes, and then the
+      // speech it suppresses, which hides it from a screen reader.
+      copyAria(label, this.#label);
+      copySupportAttributes(label, this.#label);
     }
+    this.replaceChildren(
+      ...(this.#label === undefined ? [] : [this.#label]),
+      ...this.#choices.flatMap(({ element, text }) =>
+        slottedCards("span", element, text),
+      ),
+    );
   }
 
   protected override describedField(): Element | null {
     return this.renderRoot.querySelector("select");
+  }
+
+  protected override updated(): void {
+    placeMessages(this);
   }
 
   protected override render() {

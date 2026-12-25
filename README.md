@@ -84,11 +84,11 @@ flowchart LR
 | `crates/` | The Rust crates: the QTI and LTI libraries, the kernel's client, the kernel, the LTI tool, the assessment platform with its writing of QTI documents, what the three services share, and what the APIs of the kernel and the assessment platform share |
 | `packages/` | The npm packages of the player: the kernel's client, the attempt controller, the design tokens, the player's components, and the complete player; and those of the assessment platform: its client, the staff interface with its components, and the candidate interface |
 | `tools/` | Crates and packages used only by tests and checks, never released |
-| `conformance/` | Conformance fixtures, the coverage matrix, and the interpretation record |
+| `conformance/` | Conformance fixtures, and the interpretation record |
 | `content/` | QTI content packages written for this repository |
 | `programmes/` | The testing programmes that Provatia simulates: what their owners publish, and the demands it makes |
 | `performance/` | The command that measures the budgets, the environments it measures them on, and the last results |
-| `installation/` | The Compose files that install the three services from their release images, and their test |
+| `installation/` | The script that installs and keeps the three services on one machine, its Compose files, and its test |
 | `local-services/` | The Compose file and configuration of the local services |
 | `scripts/` | Checks of the whole repository, the local start, and the release build |
 | `patches/` | What pnpm changes in an npm package it installs, until a release of the package has it |

@@ -199,3 +199,26 @@ async fn the_directory_role_cannot_read_tenant_data() {
         .expect("the directory is read");
     assert_eq!(directory, 0);
 }
+
+/// A function that runs as its owner reads every tenant's rows for whoever
+/// calls it, which only the directory role may. Were its search path the
+/// caller's, a table of the caller's could stand in for one it names; were its
+/// owner the tables', whom no policy names, it would find no row, except where
+/// that owner is a superuser, as in these tests.
+#[tokio::test]
+async fn every_function_across_tenants_is_the_directory_roles_alone() {
+    let installation = Installation::new().await;
+
+    let open: Vec<String> = sqlx::query_scalar(
+        "SELECT proname::text FROM pg_proc
+         WHERE pronamespace = 'public'::regnamespace AND prosecdef
+           AND (proconfig @> ARRAY['search_path=public, pg_temp']
+                AND proowner::regrole::text IN ('provatia_queue', 'provatia_metrics', 'provatia_expiry')
+                AND NOT has_function_privilege('provatia_tenant', oid, 'EXECUTE')) IS NOT TRUE",
+    )
+    .fetch_all(&installation.pool(&DatabaseName::main()))
+    .await
+    .expect("the functions are read");
+
+    assert!(open.is_empty(), "{open:?}");
+}

@@ -3,9 +3,9 @@
 //! associations, strings, and plays, the uses of each choice, the gaps
 //! required, and a pattern mask (QTI 3.0.1 information model, section
 //! 7.19.7: "the candidates are not allowed to submit the item until they
-//! have provided valid responses for all interactions"). A constraint
-//! counts only the choices the session shows, since the candidate can
-//! select no other.
+//! have provided valid responses for all interactions"). A minimum counts
+//! only the choices the session shows, since the candidate can select no
+//! other (interpretation INT-085).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -21,28 +21,18 @@ use crate::unsupported::ItemSupportError;
 pub(crate) enum Constraint {
     /// At least this many points.
     Points(u64),
-    /// At least the minimum of choices selected or ordered, or every one of
-    /// these choices that the session shows where it shows fewer, as the
-    /// highest minimum asks of an order or graphic order interaction
-    /// without `min-choices`.
-    Choices {
-        minimum: u64,
-        choices: Vec<Identifier>,
-    },
-    /// At least the minimum of pairs, while the session shows each of these
-    /// choices: those left may not allow the minimum (interpretation
-    /// INT-085).
-    Pairs {
-        minimum: u64,
-        choices: Vec<Identifier>,
-    },
-    /// Each choice of the map that the session shows in at least its
-    /// number of pairs, as the source of a directed pair when the flag
-    /// holds, as its target when it does not, and in either place of an
-    /// undirected pair, which the map holds with the flag set.
+    /// At least the minimum of choices selected or ordered, or every one
+    /// shown of those offered where that is fewer, as the highest minimum
+    /// asks of an order or graphic order interaction without `min-choices`.
+    Choices { minimum: u64, offered: usize },
+    /// At least this many pairs.
+    Pairs(u64),
+    /// Each choice of the map in at least its number of pairs, as the
+    /// source of a directed pair when the flag holds, as its target when it
+    /// does not, and in either place of an undirected pair, which the map
+    /// holds with the flag set.
     Uses(BTreeMap<(Identifier, bool), u64>),
-    /// Each of these gaps that the session shows filled: the target of a
-    /// pair.
+    /// Each of these gaps filled: the target of a pair.
     Gaps(Vec<Identifier>),
     /// At least this many strings that are not empty.
     Strings(u64),
@@ -55,15 +45,11 @@ pub(crate) enum Constraint {
 }
 
 impl Constraint {
-    /// Checks `value`, the response, against the constraint, `shown` saying
-    /// whether the session shows a choice of the interaction, and returns
-    /// every violation found: one for each choice used too little and each
-    /// gap left unfilled, and at most one for any other constraint.
-    pub(crate) fn check(
-        &self,
-        value: &VariableValue,
-        shown: impl Fn(&Identifier) -> bool,
-    ) -> Vec<Violation> {
+    /// Checks `value`, the response, against the constraint, while the
+    /// session hides `hidden` choices of the interaction, and returns every
+    /// violation found: one for each choice used too little and each gap left
+    /// unfilled, and at most one for any other constraint.
+    pub(crate) fn check(&self, value: &VariableValue, hidden: usize) -> Vec<Violation> {
         let count = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
         let pairs = || {
             value.singles().filter_map(|single| match single {
@@ -80,24 +66,20 @@ impl Constraint {
             }
         };
         match self {
+            // The choices shown may not allow the pairs.
+            Constraint::Pairs(_) | Constraint::Uses(_) | Constraint::Gaps(_) if hidden > 0 => {
+                Vec::new()
+            }
             Constraint::Points(required) => {
                 at_least(value.singles().count(), *required, Violation::TooFewChoices)
             }
-            Constraint::Choices { minimum, choices } => {
-                let shown = count(choices.iter().filter(|choice| shown(choice)).count());
-                at_least(
-                    value.singles().count(),
-                    (*minimum).min(shown),
-                    Violation::TooFewChoices,
-                )
-            }
-            Constraint::Pairs { minimum, choices } => {
-                let required = if choices.iter().all(&shown) {
-                    *minimum
-                } else {
-                    0
-                };
-                at_least(pairs().count(), required, Violation::TooFewPairs)
+            Constraint::Choices { minimum, offered } => at_least(
+                value.singles().count(),
+                (*minimum).min(count(offered.saturating_sub(hidden))),
+                Violation::TooFewChoices,
+            ),
+            Constraint::Pairs(required) => {
+                at_least(pairs().count(), *required, Violation::TooFewPairs)
             }
             Constraint::Uses(minimums) => {
                 let mut uses: BTreeMap<(&Identifier, bool), u64> = BTreeMap::new();
@@ -114,8 +96,7 @@ impl Constraint {
                 minimums
                     .iter()
                     .filter(|((choice, source), required)| {
-                        shown(choice)
-                            && uses.get(&(choice, *source)).copied().unwrap_or(0) < **required
+                        uses.get(&(choice, *source)).copied().unwrap_or(0) < **required
                     })
                     .map(|((choice, _), required)| Violation::ChoiceUnderused {
                         choice: choice.clone(),
@@ -126,29 +107,26 @@ impl Constraint {
             Constraint::Gaps(gaps) => {
                 let filled: BTreeSet<&Identifier> = pairs().map(|(pair, _)| &pair.second).collect();
                 gaps.iter()
-                    .filter(|gap| shown(gap) && !filled.contains(gap))
+                    .filter(|gap| !filled.contains(gap))
                     .map(|gap| Violation::UnfilledGap(gap.clone()))
                     .collect()
             }
             // An extended text interaction bound to an integer or a float
             // variable takes each string as a number (section 2.4.2.3), so
-            // each number counts as a string entered, and a record, the
-            // fields of one string, as one.
+            // each number counts as a string entered. A record holds the one
+            // string that its minimum may ask for, and what derives from it.
             Constraint::Strings(required) => {
-                let entered = match value {
-                    VariableValue::Record(_) => 1,
-                    _ => value
-                        .singles()
-                        .filter(|single| !matches!(single, Single::String(text) if text.is_empty()))
-                        .count(),
-                };
+                let entered = value
+                    .singles()
+                    .filter(|single| !matches!(single, Single::String(text) if text.is_empty()))
+                    .count();
                 at_least(entered, *required, Violation::TooFewStrings)
             }
             // NULL and the empty string are no response, which min-strings
             // and required alone constrain (interpretation INT-042).
             Constraint::Mask(pattern) => {
                 let mismatched = value.singles().any(|single| {
-                    matches!(single, Single::String(text) if !text.is_empty() && pattern.matches(text) != Some(true))
+                    matches!(single, Single::String(text) if !text.is_empty() && !pattern.masks(text))
                 });
                 if mismatched {
                     vec![Violation::PatternMask]
@@ -298,13 +276,10 @@ fn minimums(part: BodyPart<'_>) -> Vec<Constraint> {
     let choices = |minimum| {
         vec![Constraint::Choices {
             minimum,
-            choices: offered(part),
+            offered: offered(part),
         }]
     };
-    let pairs = |min_associations| Constraint::Pairs {
-        minimum: minimum(min_associations),
-        choices: offered(part),
-    };
+    let pairs = |min_associations| Constraint::Pairs(minimum(min_associations));
     // Without min-choices, every choice must be ordered (sections 5.97.2
     // and 5.61.1): every choice shown, which is fewer than the highest
     // minimum.
@@ -409,14 +384,10 @@ fn is_true(attribute: Option<&Lexical<bool>>) -> bool {
     attribute.is_some_and(|value| *value.value())
 }
 
-/// The choices the interaction `part` offers.
-fn offered(part: BodyPart<'_>) -> Vec<Identifier> {
-    let mut choices = Vec::new();
-    part.visit_content(&mut |inner| {
-        if let Some(choice) = inner.choice() {
-            choices.push(choice.identifier.clone());
-        }
-    });
+/// The number of choices the interaction `part` offers.
+fn offered(part: BodyPart<'_>) -> usize {
+    let mut choices = 0;
+    part.visit_content(&mut |inner| choices += usize::from(inner.choice().is_some()));
     choices
 }
 
@@ -484,9 +455,18 @@ mod tests {
 
     /// Every violation of `constraints` that `value` makes, in their order.
     fn checked(constraints: &[Constraint], value: &VariableValue) -> Vec<Violation> {
+        checked_hiding(0, constraints, value)
+    }
+
+    /// Those that `value` makes while the session hides `hidden` choices.
+    fn checked_hiding(
+        hidden: usize,
+        constraints: &[Constraint],
+        value: &VariableValue,
+    ) -> Vec<Violation> {
         constraints
             .iter()
-            .flat_map(|constraint| constraint.check(value, |_| true))
+            .flat_map(|constraint| constraint.check(value, hidden))
             .collect()
     }
 
@@ -670,6 +650,12 @@ mod tests {
         }
     }
 
+    /// While a choice is hidden, none is: the choices shown may not allow the
+    /// pairs.
+    ///
+    /// The test of interpretation INT-085 of the conformance suite.
+    /// qti/item-processing#Minimum associations with a gap hidden
+    /// qti/item-processing#Required gap whose text is hidden
     #[test]
     fn every_choice_used_too_little_and_every_gap_left_unfilled_is_a_violation() {
         let constraints = constraints_of_body(
@@ -696,81 +682,42 @@ mod tests {
                 Violation::UnfilledGap(Identifier::from_static("Second")),
             ]
         );
+        assert_eq!(checked_hiding(1, &constraints, &VariableValue::Null), []);
     }
 
     /// The test of interpretation INT-085 of the conformance suite.
     /// qti/item-processing#Minimum choices above the choices shown
-    /// qti/item-processing#Minimum associations with a gap hidden
     #[test]
-    fn a_constraint_counts_only_the_choices_the_session_shows() {
-        let hidden = ["Earth", "Venus", "Second"];
-        let check = |constraints: &[Constraint], value: &VariableValue| {
-            constraints
-                .iter()
-                .flat_map(|constraint| {
-                    constraint.check(value, |choice| !hidden.contains(&choice.as_str()))
-                })
-                .collect::<Vec<_>>()
-        };
-        let order = constraints_of_body(
-            r#"cardinality="ordered" base-type="identifier""#,
-            r#"<qti-order-interaction response-identifier="RESPONSE">
-                 <qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice>
-                 <qti-simple-choice identifier="Mars">Mars</qti-simple-choice>
-                 <qti-simple-choice identifier="Earth">Earth</qti-simple-choice>
-               </qti-order-interaction>"#,
-        );
-        let ordered = VariableValue::Ordered(
-            ["Mercury", "Mars"]
-                .map(|choice| Single::Identifier(Identifier::from_static(choice)))
-                .to_vec(),
-        );
-        assert_eq!(check(&order, &ordered), []);
-        assert_eq!(checked(&order, &ordered), [Violation::TooFewChoices(3)]);
-        let choice = constraints_of_body(
-            r#"cardinality="multiple" base-type="identifier""#,
-            r#"<qti-choice-interaction response-identifier="RESPONSE" min-choices="3" max-choices="3">
-                 <qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice>
-                 <qti-simple-choice identifier="Mars">Mars</qti-simple-choice>
-                 <qti-simple-choice identifier="Earth">Earth</qti-simple-choice>
-               </qti-choice-interaction>"#,
-        );
-        let chosen = VariableValue::Multiple(
-            ["Mercury", "Mars"]
-                .map(|choice| Single::Identifier(Identifier::from_static(choice)))
-                .to_vec(),
-        );
-        assert_eq!(check(&choice, &chosen), [], "Earth is hidden");
-        assert_eq!(checked(&choice, &chosen), [Violation::TooFewChoices(3)]);
-        let gaps = constraints_of_body(
-            r#"cardinality="multiple" base-type="directedPair""#,
-            r#"<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
-                 <qti-gap-text identifier="Mars" match-max="0" match-min="1">Mars</qti-gap-text>
-                 <qti-gap-text identifier="Venus" match-max="0" match-min="1">Venus</qti-gap-text>
-                 <p><qti-gap identifier="First" required="true"/> and <qti-gap identifier="Second" required="true"/></p>
-               </qti-gap-match-interaction>"#,
-        );
-        let filled = pairs(&[("Mars", "First")], true);
-        assert_eq!(check(&gaps, &filled), []);
-        let associated = constraints_of_body(
-            r#"cardinality="multiple" base-type="directedPair""#,
-            r#"<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0" min-associations="2">
-                 <qti-gap-text identifier="Mars" match-max="0">Mars</qti-gap-text>
-                 <p><qti-gap identifier="First"/> and <qti-gap identifier="Second"/></p>
-               </qti-gap-match-interaction>"#,
-        );
-        assert_eq!(check(&associated, &filled), [], "Second is hidden");
-        assert_eq!(checked(&associated, &filled), [Violation::TooFewPairs(2)]);
-        assert_eq!(
-            checked(&gaps, &filled),
-            [
-                Violation::ChoiceUnderused {
-                    choice: Identifier::from_static("Venus"),
-                    required: 1,
-                },
-                Violation::UnfilledGap(Identifier::from_static("Second")),
-            ]
-        );
+    fn a_minimum_of_choices_above_those_shown_asks_for_each_of_them() {
+        let choices = r#"<qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice>
+                         <qti-simple-choice identifier="Mars">Mars</qti-simple-choice>
+                         <qti-simple-choice identifier="Earth">Earth</qti-simple-choice>"#;
+        for (cardinality, body) in [
+            (
+                "ordered",
+                format!(
+                    r#"<qti-order-interaction response-identifier="RESPONSE">{choices}</qti-order-interaction>"#
+                ),
+            ),
+            (
+                "multiple",
+                format!(
+                    r#"<qti-choice-interaction response-identifier="RESPONSE" min-choices="3" max-choices="3">{choices}</qti-choice-interaction>"#
+                ),
+            ),
+        ] {
+            let constraints = constraints_of_body(
+                &format!(r#"cardinality="{cardinality}" base-type="identifier""#),
+                &body,
+            );
+            let both = identifiers(&["Mercury", "Mars"]);
+            assert_eq!(checked(&constraints, &both), [Violation::TooFewChoices(3)]);
+            assert_eq!(checked_hiding(1, &constraints, &both), []);
+            assert_eq!(
+                checked_hiding(1, &constraints, &identifiers(&["Mars"])),
+                [Violation::TooFewChoices(2)]
+            );
+        }
     }
 
     #[test]
@@ -794,7 +741,7 @@ mod tests {
     fn min_strings_counts_a_record_as_the_one_string_typed() {
         let constraints = constraints_of_body(
             r#"cardinality="record""#,
-            r#"<qti-extended-text-interaction response-identifier="RESPONSE" min-strings="2"/>"#,
+            r#"<qti-extended-text-interaction response-identifier="RESPONSE" min-strings="1"/>"#,
         );
         let typed = VariableValue::Record(vec![
             (
@@ -803,7 +750,7 @@ mod tests {
             ),
             (Identifier::from_static("integerValue"), Single::Integer(2)),
         ]);
-        assert_eq!(checked(&constraints, &typed), [Violation::TooFewStrings(2)]);
+        assert_eq!(checked(&constraints, &typed), []);
     }
 
     /// The test of interpretation INT-042 of the conformance suite.
@@ -843,6 +790,31 @@ mod tests {
             [],
             "a number holds no string to match"
         );
+    }
+
+    /// An answer of 300 words is longer than a rule may match with this
+    /// pattern, and one of 11,112 letters than a mask is matched with.
+    ///
+    /// The test of interpretation INT-053 of the conformance suite.
+    #[test]
+    fn a_pattern_mask_takes_every_answer_within_its_limit_of_words() {
+        let constraints = constraints_of_body(
+            r#"cardinality="single" base-type="string""#,
+            r#"<qti-extended-text-interaction response-identifier="RESPONSE" pattern-mask="(\S+\s*){0,300}"/>"#,
+        );
+        let string = |text: String| VariableValue::Single(Single::String(text));
+        for (answer, violations) in [
+            ("pemerintah ".repeat(300), vec![]),
+            ("pemerintah ".repeat(301), vec![Violation::PatternMask]),
+            ("a".repeat(11_112), vec![Violation::PatternMask]),
+        ] {
+            let words = answer.split_whitespace().count();
+            assert_eq!(
+                checked(&constraints, &string(answer)),
+                violations,
+                "{words} words"
+            );
+        }
     }
 
     #[test]

@@ -2,15 +2,17 @@
  * The pages of a candidate before the attempt: the waiting page, until they
  * are admitted, and the start page.
  */
-import type { CandidateEntry } from "@provatia/platform-client";
 import { css, html, nothing, type TemplateResult } from "lit";
 
+import { ATTEMPT_STRINGS } from "../../locales/attempt.ts";
 import { BOARD_STRINGS } from "../../locales/board.ts";
-import type { Locale, Strings } from "../../locales/locale.ts";
+import type { Locale } from "../../locales/locale.ts";
 import { refusalNotice } from "../../page/refusal-notice.ts";
+import { valueList } from "../../page/value-list.ts";
 import { boardOf, type ViewOf } from "../views.ts";
 import type { PlayerLocale } from "./player-pages.ts";
 import { boardAddress, type ResultActions, resultsOf } from "./results.ts";
+import { aboutTime, allowed } from "./told.ts";
 
 /** The styles of the link to the score board in what the page says. */
 export const BEFORE_START_STYLES = css`
@@ -19,42 +21,48 @@ export const BEFORE_START_STYLES = css`
   }
 `;
 
-/** What the candidate of `entry` reads of their result, and when. */
-function toldOfResult(
-  { candidates_read: read, results_released: released }: CandidateEntry,
-  { waiting }: Strings,
-): string {
-  return read === "nothing"
-    ? waiting.resultTold
-    : released === "at_completion"
-      ? waiting.resultAtEnd
-      : waiting.resultReleased;
-}
-
 /**
  * A page of the candidate of `entry`, who waits for an admission or, admitted,
- * to press Start: `heading`, `explanation`, the examination's title and the
- * candidate's `identity`, what they will read of their result, the results
- * of their `earlier` attempts, `action` if given, and `notice` while it holds.
+ * to press Start: `heading`, what they wait for, the examination and the
+ * candidate's `identity`, what a new attempt allows them, the results of
+ * their `earlier` attempts, `action` if given, and `notice` while it holds.
  */
 function pageBeforeStart(
   locale: Locale,
-  [heading, explanation, identity]: readonly [string, string, string],
+  [heading, awaited, identity]: readonly [string, string | undefined, string],
   { entry, earlier }: ViewOf<"waiting" | "start">,
   actions: ResultActions,
   notice: string | undefined,
   action: TemplateResult | typeof nothing = nothing,
 ): TemplateResult {
-  const { language, strings } = locale;
+  const { language } = locale;
   const board = boardOf(entry);
   return html`<h1 tabindex="-1" aria-describedby="explanation">${heading}</h1>
-    <p id="explanation">${explanation}</p>
+    ${awaited === undefined ? nothing : html`<p id="explanation">${awaited}</p>`}
     <p class="beside">
       <span lang="">${entry.examination_title}</span><br />
       <span lang="">${entry.organization_name}</span><br />
+      ${
+        entry.room === undefined
+          ? nothing
+          : html`${ATTEMPT_STRINGS[language].room}
+              <span lang="">${entry.room}</span><br />`
+      }
       ${identity}
     </p>
-    <p>${toldOfResult(entry, strings)}</p>
+    ${
+      entry.attempt_open
+        ? nothing
+        : html`${valueList(allowed(entry, language))}
+            <div
+              class="explanation"
+              id=${awaited === undefined ? "explanation" : nothing}
+            >
+              ${aboutTime(entry, language).map(
+                (sentence) => html`<p>${sentence}</p>`,
+              )}
+            </div>`
+    }
     ${
       board === undefined
         ? nothing
@@ -182,7 +190,7 @@ export function startPage(
     locale,
     [
       start.heading(entry.name),
-      start.explanation,
+      undefined,
       words.identity(entry.name, entry.reference),
     ],
     view,

@@ -2,10 +2,10 @@
  * The screen of a sign-in link, an invitation, `invitation#<secret>`, or a
  * reset, `reset#<secret>`: the staff member chooses a password, then enrols
  * in two-step verification by adding the key the assessment platform
- * discloses to an authenticator app and entering the code it shows. The
- * secret is read from the fragment, which reaches no server, kept in memory
- * alone, and removed from the address, so that the history keeps no usable
- * link.
+ * discloses to an authenticator app and entering the code it shows, which
+ * signs them in. The secret is read from the fragment, which reaches no
+ * server, kept in memory alone, and removed from the address, so that the
+ * history keeps no usable link.
  */
 import { type Enrollment, request } from "@provatia/platform-client";
 import wordmark from "@provatia/tokens/wordmark.svg";
@@ -19,12 +19,14 @@ import {
 } from "react";
 
 import { type Refusal, RefusalNotice } from "../api/refusal.tsx";
-import { Button, Notice, TextField } from "../components/index.ts";
+import { copyText } from "../clipboard.ts";
+import { Button, ButtonLink, Notice, TextField } from "../components/index.ts";
 import { CodeField } from "../forms/code-field.tsx";
-import { onceSent } from "../forms/form.tsx";
+import { onceSent } from "../forms/once-sent.ts";
 import { grouped } from "../language/grouped.ts";
 import { usePageTitle, useStrings } from "../locales/localization.tsx";
-import { Link } from "../navigation/routing.tsx";
+import { navigate } from "../navigation/routing.tsx";
+import { useToast } from "../toast.tsx";
 
 /** Where the staff member is in setting up their sign-in. */
 type Step =
@@ -34,8 +36,10 @@ type Step =
       readonly enrollment: Enrollment;
       /** The image of the key's QR code, if it has loaded. */
       readonly qrCode: string | undefined;
-    }
-  | { readonly name: "ready" };
+    };
+
+/** A phone or a tablet, which cannot scan a code that it shows itself. */
+const HAND_HELD = "(hover: none) and (pointer: coarse)";
 
 /**
  * The image of the QR code of `keyUri`; none where its code does not load,
@@ -47,6 +51,66 @@ async function loadQrCode(keyUri: string): Promise<string | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The key of `enrollment`, to add to an authenticator app: `qrCode` to scan
+ * with a phone, or on one a link that opens the app with the key, which is
+ * where most staff members open the link they are sent.
+ */
+function Key({
+  enrollment,
+  qrCode,
+}: {
+  readonly enrollment: Enrollment;
+  readonly qrCode: string | undefined;
+}): ReactNode {
+  const words = useStrings().signInLink;
+  const say = useToast();
+  const [isHandHeld] = useState(() => window.matchMedia(HAND_HELD).matches);
+  const shown = (
+    <>
+      {qrCode === undefined ? null : (
+        <img className="staff-qr-code" src={qrCode} alt={words.qrCode} />
+      )}
+      <dl className="staff-key">
+        <dt>{words.key}</dt>
+        <dd>
+          <code>{grouped(enrollment.secret)}</code>
+        </dd>
+      </dl>
+      <p>{words.keyShownOnce}</p>
+    </>
+  );
+  if (!isHandHeld) {
+    return (
+      <>
+        <p>{words.verificationInstructions}</p>
+        {shown}
+      </>
+    );
+  }
+  return (
+    <>
+      <p>{words.eachSignIn}</p>
+      <div className="staff-actions">
+        <ButtonLink href={enrollment.key_uri}>{words.openApp}</ButtonLink>
+        <Button
+          variant="text"
+          onPress={async () => {
+            const isCopied = await copyText(enrollment.secret);
+            say(isCopied ? words.keyCopied : words.keyNotCopied);
+          }}
+        >
+          {words.copyKey}
+        </Button>
+      </div>
+      <details className="staff-details">
+        <summary>{words.scanWithAnother}</summary>
+        {shown}
+      </details>
+    </>
+  );
 }
 
 /** The screen of a sign-in link. */
@@ -67,7 +131,6 @@ export function SignInLink(): ReactNode {
   const refused = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const main = useRef<HTMLElement>(null);
-  const shownStep = useRef(step.name);
 
   // The secret leaves the address before the screen is shown.
   useLayoutEffect(() => {
@@ -76,13 +139,10 @@ export function SignInLink(): ReactNode {
     }
   }, []);
 
-  // A new step takes the focus to its heading, which a screen reader then
-  // reads.
+  // The second step takes the focus to its heading, which a screen reader
+  // then reads.
   useEffect(() => {
-    if (shownStep.current !== step.name) {
-      shownStep.current = step.name;
-      heading.current?.focus();
-    }
+    heading.current?.focus();
   }, [step.name]);
 
   // A refused field takes the focus, so that its reason is read at once.
@@ -147,7 +207,7 @@ export function SignInLink(): ReactNode {
     // The link ends with the enrolment: refused after a code whose answer was
     // lost, it was that code that ended it.
     if (confirmed.ok || (confirmed.status === 401 && unanswered.current)) {
-      setStep({ name: "ready" });
+      navigate("/");
     } else if (confirmed.status === 422) {
       refused.current = true;
       setCode(onceSent(entered, ""));
@@ -225,31 +285,24 @@ export function SignInLink(): ReactNode {
             {strings.signInLink.continue}
           </Button>
         </form>
-      ) : step.name === "verification" ? (
+      ) : (
         <form
           className="staff-form"
           noValidate
           onSubmit={submit(() => confirm())}
         >
+          <p>
+            {strings.signInLink.signsInTo(
+              step.enrollment.organization_name,
+              window.location.host,
+              step.enrollment.roles.map((role) => strings.roleNames[role]),
+            )}
+          </p>
           <h2 ref={heading} tabIndex={-1}>
             {strings.signInLink.verificationHeading}
           </h2>
           {notice}
-          <p>{strings.signInLink.verificationInstructions}</p>
-          {step.qrCode === undefined ? null : (
-            <img
-              className="staff-qr-code"
-              src={step.qrCode}
-              alt={strings.signInLink.qrCode}
-            />
-          )}
-          <dl className="staff-key">
-            <dt>{strings.signInLink.key}</dt>
-            <dd>
-              <code>{grouped(step.enrollment.secret)}</code>
-            </dd>
-          </dl>
-          <p>{strings.signInLink.keyShownOnce}</p>
+          <Key enrollment={step.enrollment} qrCode={step.qrCode} />
           <CodeField
             value={code}
             onChange={setCode}
@@ -257,17 +310,9 @@ export function SignInLink(): ReactNode {
             errorMessage={fieldError?.text}
           />
           <Button variant="primary" type="submit">
-            {strings.signInLink.confirm}
+            {strings.signIn.submit}
           </Button>
         </form>
-      ) : (
-        <section className="staff-form">
-          <h2 ref={heading} tabIndex={-1}>
-            {strings.signInLink.readyHeading}
-          </h2>
-          <p>{strings.signInLink.ready}</p>
-          <Link to="/">{strings.signInLink.toSignIn}</Link>
-        </section>
       )}
     </main>
   );

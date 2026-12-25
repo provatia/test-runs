@@ -31,6 +31,18 @@ const RED_PLANET = itemMarkup(
   RESPONSE_DECLARATION,
 );
 
+/** The item `item`, the question `number`, where a review shows no solution. */
+function reviewed(item: string, number: number): ReviewedItem {
+  return {
+    item: item as ItemKey,
+    number,
+    markup: RED_PLANET,
+    stimuli: [],
+    portable_custom_interactions: [],
+    responses: {},
+  };
+}
+
 /** A review component showing `shown`, placed in the page until the test ends. */
 async function placeReview(
   shown: AttemptReview,
@@ -104,6 +116,40 @@ test("the review shows each item read-only with the candidate's response and its
   ).toBe("Score: 0 of 1");
 });
 
+/** player/shell#Question asked in a feedback block */
+test("a feedback block that holds an interaction stays in the question, as the candidate answered it and with the correct response, and out of the explanation", async () => {
+  const element = await placeReview(
+    reviewOf([
+      {
+        item: "I1" as ItemKey,
+        number: 1,
+        markup: RED_PLANET.replace(
+          /<qti-choice-interaction.*<\/qti-choice-interaction>/u,
+          '<qti-feedback-block outcome-identifier="STEP" identifier="two" show-hide="show"><qti-content-body><p>Which planet is red?</p>$&</qti-content-body></qti-feedback-block>',
+        ),
+        stimuli: [],
+        portable_custom_interactions: [],
+        responses: { [RESPONSE]: { base: { identifier: "ChoiceA" } } },
+        correct_responses: { [RESPONSE]: { base: { identifier: "ChoiceB" } } },
+      },
+    ]),
+  );
+  const items = [
+    ...(element.shadowRoot?.querySelectorAll("provatia-item") ?? []),
+  ];
+  expect(items.map(checkedChoice)).toEqual(["ChoiceA", "ChoiceB", undefined]);
+  expect(
+    items.map((item) => [
+      bodyRoot(item).textContent.includes("Which planet is red?"),
+      bodyRoot(item).textContent.includes(EXPLANATION),
+    ]),
+  ).toEqual([
+    [true, false],
+    [true, false],
+    [false, true],
+  ]);
+});
+
 /** player/shell#Question without a correct response in review */
 test("the review shows no correct answer of a question that has none, and shows its score and its explanation", async () => {
   const element = await placeReview(
@@ -131,16 +177,75 @@ test("the review shows no correct answer of a question that has none, and shows 
   ).toContain("Score: 4");
 });
 
+/**
+ * What the review `shown` says of awaited scores, in reading order: its
+ * notice, and beside each question what stands in the place of its score.
+ */
+async function saidOfScores(shown: AttemptReview) {
+  const { shadowRoot } = await placeReview(shown);
+  return [
+    ...(shadowRoot?.querySelectorAll(".provatia-notice, header") ?? []),
+  ].map((said) =>
+    (said.localName === "header" ? said.querySelector("p") : said)?.textContent
+      .replace(/\s+/gu, " ")
+      .trim(),
+  );
+}
+
+/** player/shell#Essay reviewed before it is marked */
+test("while a score is awaited, the review says so above the questions and in the place of that score alone", async () => {
+  const solutions = { correct_responses: { [RESPONSE]: { base: null } } };
+  const review = reviewOf([
+    {
+      ...reviewed("ESSAY", 1),
+      ...solutions,
+      outcomes: {},
+      unsettled_outcomes: ["SCORE"],
+    },
+    {
+      ...reviewed("CHOICE", 2),
+      ...solutions,
+      outcomes: { SCORE: { base: { float: 1 } } },
+      unsettled_outcomes: [],
+    },
+    {
+      ...reviewed("QUESTIONNAIRE", 3),
+      ...solutions,
+      outcomes: {},
+      unsettled_outcomes: [],
+    },
+  ]);
+  expect(
+    await saidOfScores({
+      ...review,
+      result_status: "pending_external_scoring",
+    }),
+  ).toEqual([
+    "Some answers are still to be marked, so this page may change.",
+    "Awaiting a mark",
+    "Score: 1",
+    undefined,
+  ]);
+});
+
+/** player/shell#Review without scores before an essay is marked */
+test("a review that shows no scores says nothing of one that is awaited, nor does that of a final result", async () => {
+  const scored = {
+    ...reviewed("CHOICE", 1),
+    outcomes: { SCORE: { base: { float: 1 } } },
+  };
+  expect(await saidOfScores(reviewOf([scored]))).toEqual(["Score: 1"]);
+  expect(
+    await saidOfScores({
+      ...reviewOf([reviewed("ESSAY", 1)]),
+      result_status: "pending_external_scoring",
+      review_policy: "responses",
+    }),
+  ).toEqual([undefined]);
+});
+
 /** player/shell#Review after a question passed over */
 test("the review numbers the questions as the test does, and says which it leaves out, and why", async () => {
-  const reviewed = (item: string, number: number): ReviewedItem => ({
-    item: item as ItemKey,
-    number,
-    markup: RED_PLANET,
-    stimuli: [],
-    portable_custom_interactions: [],
-    responses: {},
-  });
   const element = await placeReview(
     reviewOf(
       [reviewed("I1", 1), { ...reviewed("I3", 3), last_number: 12 }],

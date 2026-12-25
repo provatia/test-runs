@@ -33,38 +33,32 @@
   <qti-test-part identifier="pengetahuan-pemahaman-umum" title="Pengetahuan dan Pemahaman Umum" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="900"/>
-    <qti-assessment-section identifier="PPU" title="Pengetahuan dan Pemahaman Umum" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="PPU" title="Pengetahuan dan Pemahaman Umum" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="pemahaman-bacaan-menulis" title="Pemahaman Bacaan dan Menulis" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1500"/>
-    <qti-assessment-section identifier="PBM" title="Pemahaman Bacaan dan Menulis" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="PBM" title="Pemahaman Bacaan dan Menulis" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="pengetahuan-kuantitatif" title="Pengetahuan Kuantitatif" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1200"/>
-    <qti-assessment-section identifier="PK" title="Pengetahuan Kuantitatif" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="PK" title="Pengetahuan Kuantitatif" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="literasi-ilmu-pengetahuan" title="Literasi Ilmu Pengetahuan" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2550"/>
-    <qti-assessment-section identifier="LIP" title="Literasi Ilmu Pengetahuan" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="LIP" title="Literasi Ilmu Pengetahuan" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="literasi-bahasa-inggris" title="Literasi Bahasa Inggris" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1200"/>
-    <qti-assessment-section identifier="LBING" title="Literasi Bahasa Inggris" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="LBING" title="Literasi Bahasa Inggris" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="penalaran-matematika" title="Penalaran Matematika" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2550"/>
-    <qti-assessment-section identifier="PM" title="Penalaran Matematika" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="PM" title="Penalaran Matematika" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="PPU">

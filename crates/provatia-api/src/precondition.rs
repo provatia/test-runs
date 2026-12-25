@@ -33,6 +33,11 @@ pub struct EntityTag(String);
 
 impl EntityTag {
     /// The tag of `view`, of the members of the merge patch `Change`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `view` or `Change` is no JSON object, which every view and
+    /// every merge patch is.
     #[must_use]
     pub fn of<Change: PartialSchema>(view: &impl Serialize) -> Self {
         let Ok(Value::Object(mut members)) = serde_json::to_value(view) else {
@@ -48,7 +53,8 @@ impl EntityTag {
             .keys()
             .filter_map(|name| members.remove_entry(name))
             .collect();
-        let digest = Sha256::digest(serde_json::to_vec(&changed).unwrap_or_default());
+        let changed = serde_json::to_vec(&changed).expect("members are written as JSON");
+        let digest = Sha256::digest(changed);
         Self(format!("\"{}\"", URL_SAFE_NO_PAD.encode(&digest[..16])))
     }
 }

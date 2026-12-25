@@ -15,7 +15,8 @@ import { Button, Checkbox, Select, TextField } from "../components/index.ts";
 import { CodeField } from "../forms/code-field.tsx";
 import { ConfirmedButton } from "../forms/confirmed-button.tsx";
 import { useDrafts } from "../forms/draft-store.tsx";
-import { Form, onceSent } from "../forms/form.tsx";
+import { Form } from "../forms/form.tsx";
+import { onceSent } from "../forms/once-sent.ts";
 import { useKeysSetting } from "../keys.ts";
 import type { Language } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
@@ -174,8 +175,9 @@ export function Account({
   const drafts = useDrafts();
   const words = strings.account;
   const signOut = async () => {
-    const ended = await leaving.send<undefined>("POST", "/v1/sign-out");
-    if (ended !== undefined) {
+    const answer = await leaving.answerTo<undefined>("POST", "/v1/sign-out");
+    // A staff session that had ended before is signed out as well.
+    if (answer?.ok === true || answer?.status === 401) {
       drafts.clear();
       onSignedOut();
     }
@@ -194,14 +196,15 @@ export function Account({
       actions={
         <ConfirmedButton
           label={words.signOut}
-          {...(drafts.isEmpty()
-            ? {}
-            : {
-                confirmation: {
+          // Another tab may have kept something a moment ago.
+          confirmation={() =>
+            drafts.isEmpty()
+              ? undefined
+              : {
                   title: words.signOutTitle,
                   consequences: words.signOutConsequences,
-                },
-              })}
+                }
+          }
           onConfirm={signOut}
         />
       }

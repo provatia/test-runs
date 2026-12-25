@@ -34,6 +34,7 @@ A candidate learns a correct response, a scoring rule, or another delivery's con
 | A credential that may not change deliveries gives an attempt the solutions | `specs/kernel/access` "Write scopes" |
 | A candidate still answering learns the solutions from one who has finished | `specs/platform/results-release` "Solutions after the close" |
 | A candidate still answering reads the solutions given to one who has finished | `specs/platform/results-release` "Solutions at completion" |
+| A candidate who has read the solutions raises their rank or their row of the score board by another attempt | `specs/platform/ranks` "Rank by the first attempt" and `specs/platform/score-board` "Row by the first attempt" |
 | An asset URL of one delivery loads the assets of another | `specs/kernel/candidate-session` "Asset access for candidates" |
 
 ## Client manipulation
@@ -94,13 +95,13 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 | The use of a tenant tells whoever holds the operator credential more than two numbers, the attempts that started in a month and the bytes stored, such as who its candidates are | `specs/kernel/access` "Use of a tenant" |
 | A suspended tenant keeps acting through its API credentials | `specs/kernel/access` "Tenant suspension" |
 | A suspended tenant's candidates keep acting through their candidate session tokens | `specs/kernel/access` "Tenant suspension" |
-| An instance that missed the notification of a suspension keeps serving the tenant | `specs/kernel/access` "Tenant suspension" |
-| An instance that cannot read the tenant directory keeps serving a tenant suspended meanwhile | `specs/kernel/access` "Suspensions unread" |
+| A suspension that failed half-way is shown as done while the tenant's requests are accepted | `specs/kernel/access` "Suspension that fails half-way" |
 | A tenant erasing a candidate erases another tenant's candidate of the same identifier | `specs/kernel/access` "Tenant isolation" |
 | A transaction of the LTI tool that does not name a registration reads a learning platform's data, the subject claims of its learners included | `specs/lti/registrations` "Registration isolation" |
 | A table of the LTI tool lacks the row-level security that shows each registration its rows alone | `specs/lti/registrations` "Registration isolation" |
 | The role of the LTI tool that finds a registration by its issuer, before a launch is validated, reads the registration's API credential | `specs/lti/registrations` "Transactions before a registration is known" |
 | A copy of the LTI tool's database, as from a backup, gives a tenant's API credential or a private signing key | `specs/services/secrets` "Secrets a service reads back" |
+| Another account of the machine that holds an installation reads its passwords and keys, or a backup | `specs/services/operations` "Installation by one command" and "Backup by one command" |
 | Who can write the LTI tool's database, without its key, makes a registration act with the API credential of another tenant | `specs/services/secrets` "Key of the secrets" |
 | The key of a copy of the LTI tool's database, once known, opens the secrets for ever | `specs/services/secrets` "Replacement of the key" |
 | A client counts, from the gaps between the event positions it reads, the events of the other tenants on its database, which share the sequence a position is a number of | `specs/kernel/events` "Positions reveal no other tenant's activity" |
@@ -202,6 +203,7 @@ Someone other than a staff member signs in as them or acts with their staff sess
 | A one-time password is replayed to change the password | `specs/platform/sign-in` "Changing a password" |
 | A script of a page, or another site, reads or receives the staff session cookie | `specs/platform/sign-in` "Staff session cookie" |
 | A stolen staff session cookie is used after the staff member has stopped working | `specs/platform/sign-in` "Staff sessions" |
+| A sign-in link that was used, or the code that completed its enrolment, gives whoever comes upon it a staff session | `specs/platform/sign-in` "Staff session from an enrolment" |
 | A staff session left open on a shared computer stays usable once the next staff member has signed in there | `specs/platform/sign-in` "Staff sessions" |
 | A stolen staff session cookie stays usable once the staff member changes their password | `specs/platform/sign-in` "Changing a password" |
 | Whoever sits down at an administrator's unlocked screen makes a colleague an administrator, or takes over their address | `specs/platform/sign-in` "Confirming who one is" |
@@ -224,6 +226,8 @@ Someone other than a staff member signs in as them or acts with their staff sess
 | A link, a password, a code, a secret, or a device cookie of a staff member is kept in a log record, a record, an event, or another answer than the one that discloses it | `specs/platform/sign-in` "Secrets of staff members" |
 
 Not ruled out: a staff member who types a password and a code into another's page gives both away. The code is accepted once and for at most 60 seconds, so the page's owner signs in at once or not at all; a passkey, which a browser gives to its own site alone, would rule it out, and the [proposal](../openspec/changes/archive/2026-12-25-provatia/proposal.md) leaves passkeys out.
+
+Nor is it ruled out that whoever comes upon an invitation or a reset link before the staff member it is for uses it, and is signed in as them. The staff member, whose link is then refused, asks for a reset, which ends what the other set up.
 
 ## Admission
 
@@ -298,6 +302,7 @@ One organisation reads, changes, or learns of another's data in the assessment p
 | The staff of one room change, publish, close, or delete an examination that other rooms take | `specs/platform/assignments` "Operations on the whole of an examination" |
 | A staff member removes the last room of an examination, and so is bound by no assignment | `specs/platform/assignments` "Last room of an examination" |
 | A platform credential issues itself another, or creates a staff member to act as | `specs/platform/access` "Administration of staff and platform credentials" |
+| Whoever may read a candidate's record alone reads their answers, marks, and incidents in the copy of what is held about them | `specs/platform/candidates` "Copy of what is held about a candidate" |
 | A revoked platform credential keeps authenticating | `specs/platform/access` "Revoked and expired platform credentials" |
 | A platform credential keeps authenticating after its expiry | `specs/platform/access` "Revoked and expired platform credentials" |
 | The staff or a platform credential of one organisation reads its results without end, which takes an instance's memory and the time of the kernel from every other organisation | `specs/platform/results` "Turns of reading results" |
@@ -326,9 +331,11 @@ A result is read before its release or by someone it is not for, or a file of re
 | Threat | Requirement |
 |---|---|
 | A candidate reads their result before its release | `specs/platform/results-release` "Results are held back" |
+| The copy of what is held about a candidate tells them a result before its release | `specs/platform/candidates` "Results left out of a copy" |
 | A candidate reviews their attempt, once another entry is released, with a candidate session token of the examination | `specs/platform/results-release` "Review after release" |
 | A candidate whose results are released reviews another candidate's attempt | `specs/platform/results-release` "Review after release" |
 | Whoever releases results changes a score | `specs/platform/access` "Write scopes of results and records" |
+| Whoever enters candidates gives one a better score of an earlier stage, which the final score weighs | `specs/platform/entries` "Score from elsewhere" |
 | A staff member without `results:release` has the results of an examination held in a room shown at once, or, without `content:read` either, the solutions of a test | `specs/platform/examinations` "Practice examination" |
 | An invigilator without `content:read` reads the solutions of a test by putting it in an author's draft of a practice examination that shows them | `specs/platform/examinations` "Practice examination" |
 | A released candidate reads more than the examination lets its candidates read | `specs/platform/results-release` "What a candidate reads" |
@@ -382,6 +389,8 @@ Someone without `content:read` reads an item, as before candidates have taken it
 |---|---|
 | A staff member who chooses a test for an examination reads its items | `specs/platform/access` "Tests named without their content" |
 | The result of an attempt shows the responses, or a file, to a client that may read results alone | `specs/platform/results` "Outcomes without content" |
+| A staff member who releases results reads the questions and their key in a result while candidates still answer them, or reads the item bank | `specs/platform/results` "Answers of a result" |
+| Nobody knows which of them read the key of a test in a result | `specs/platform/audit` "Reading of questions recorded" |
 | The observation of an examination shows its invigilators the titles or the bodies of its items | `specs/platform/invigilation` "Observing an examination" |
 | A text of a question carries a script, an event handler, or a scripting URL to candidates | `specs/platform/questions` "Texts of a question" |
 | A drawing that can run a script is uploaded as a picture | `specs/platform/questions` "Files of a question" |
@@ -408,7 +417,7 @@ Who did what is hidden or lost, or a record discloses what it is of.
 | A change takes effect without its audit record | `specs/platform/audit` "Change and record together" |
 | An intervention the kernel carried out leaves no record when its answer is lost | `specs/platform/audit` "Change and record together" |
 | Content enters the item bank, and no record says who brought it, when the answer to its import is lost | `specs/platform/audit` "Imports, assemblies, and outcomes recorded first" |
-| Access codes are read and no record says by whom | `specs/platform/audit` "Disclosures recorded" |
+| Access codes are read, or everything held about a candidate is taken out, and no record says by whom | `specs/platform/audit` "Disclosures recorded" |
 | Requests beyond a client's scopes go unnoticed | `specs/platform/audit` "Sign-ins and refusals recorded" |
 | The audit trail names a candidate, or holds an access code, a mark, or content | `specs/platform/audit` "Audit records hold no secret and no name" |
 | An event names a candidate, or holds an access code, a token, a mark, or a text someone wrote | `specs/platform/events` "Events hold no secret and no name" |
@@ -434,9 +443,11 @@ Another site shows a page of the assessment platform as its own, runs a script i
 
 ## Limits
 
-Responses stay on the candidate's device while the kernel has not acknowledged them ([attempt controller](../packages/attempt-controller/README.md)): each is deleted once the kernel acknowledges or refuses it, and every response held for an attempt once the attempt controller learns the attempt is completed (`specs/player/attempt-controller` "Responses leave the device when the attempt ends"). Of one not answered by then, its identifiers stay without the response until the attempt is opened there again (`specs/player/attempt-controller` "Change overtaken by the end is told of"). A response is held longer only when its device never reaches the kernel again for that attempt, as when a candidate goes offline and never reopens the attempt there, when a proxy refuses its save without a problem document of the kernel's, or when a later version of the attempt controller wrote it and no player of that version opens the attempt there again; it then stays in the browser profile's IndexedDB until the attempt is opened there again or the profile's storage is cleared, so a shared device is cleared between candidates. A response held after a refusal with status 401, as when the candidate session token expires, is kept so that the candidate can send it again under a new token, until the candidate interface learns that the attempt continues in another browser, from which it can no longer be sent: it then removes every response the device holds (`specs/player/attempt-controller` "Responses leave a browser the attempt has left").
+Responses stay on the candidate's device while the kernel has not acknowledged them ([attempt controller](../packages/attempt-controller/README.md)): each is deleted once the kernel acknowledges it, or a later one in its place, or refuses it, and every response held for an attempt once the attempt controller learns the attempt is completed (`specs/player/attempt-controller` "Responses leave the device when the attempt ends"). Of one not answered by then, its identifiers stay without the response until the attempt is opened there again (`specs/player/attempt-controller` "Change overtaken by the end is told of"). A response is held longer only when its device never reaches the kernel again for that attempt, as when a candidate goes offline and never reopens the attempt there, when a proxy refuses its save without a problem document of the kernel's, or when a later version of the attempt controller wrote it and no player of that version opens the attempt there again; it then stays in the browser profile's IndexedDB until the attempt is opened there again or the profile's storage is cleared, so a shared device is cleared between candidates. A response held after a refusal with status 401, as when the candidate session token expires, is kept so that the candidate can send it again under a new token, until the candidate interface learns that the attempt continues in another browser, from which it can no longer be sent: it then removes every response the device holds (`specs/player/attempt-controller` "Responses leave a browser the attempt has left").
 
 A candidate's highlights and notes stay in the browser profile's IndexedDB, in the database `provatia-highlights`, for the attempt alone ([Highlights and notes](player.md#highlights-and-notes)): the attempt controller removes them once it learns that the attempt is completed, removes those of any other attempt as it opens one, and the candidate interface removes them once the attempt continues in another browser (`specs/player/attempt-controller` "Highlights and notes leave the device"). A note is the candidate's own text, which may name them. It stays on a shared computer when the page is closed before the attempt ends and no attempt is opened there again, until the profile's storage is cleared, so a shared device is cleared between candidates as for responses. No request carries a note (`specs/player/attempt-controller` "Highlights and notes held with the attempt").
+
+The questions a candidate flagged, the supports they turned on and off, and the size and colours they chose stay in the profile's local storage, for the attempt alone, and leave it at the same moments as the highlights (`specs/player/shell` "Flagged questions"). A support turned on may tell of a disability, which is one more reason to clear a shared device where a page was closed before its attempt ended.
 
 For 10 minutes after an administrator signs in or confirms who they are, whoever takes their place at the screen adds colleagues, one or a file of them, and credentials without being asked; `staff.create`, `staff.reset`, and `platform_credential.issue` in the audit trail show it (`specs/platform/sign-in` "Confirming who one is"). Deactivating a colleague, activating them again, removing the name of one who left, and revoking a credential ask for no confirmation, since each gives nobody a way in that they did not have before. A name removed so is lost, and `staff.remove_name` in the audit trail shows who removed it. Whoever reads a report that a former staff member signed learns from it whose identifier the audit trail names, until the examination is deleted ([What is kept](data-protection.md#what-is-kept)).
 

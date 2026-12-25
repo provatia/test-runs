@@ -4,24 +4,22 @@
  * those it names by a word, such as the operator.
  */
 import type {
-  Me,
   PlatformCredential,
   StaffMember,
 } from "@provatia/platform-client";
 import {
-  createContext,
   type ReactNode,
   use,
   useCallback,
-  useEffect,
   useMemo,
-  useRef,
-  useState,
+  useSyncExternalStore,
 } from "react";
 
+import { isNamed } from "../language/named.ts";
 import type { Strings } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
-import { readEvery } from "./api.ts";
+import { readEvery } from "./lists.ts";
+import { MeContext } from "./staff-session.ts";
 
 /**
  * The name `member` is shown by: their own, or, once it is removed, one that
@@ -34,111 +32,85 @@ export function staffMemberName(
   return name ?? strings.formerStaffMember(id.slice(-4));
 }
 
-/** The names of a staff session. */
-interface Store {
-  /** The names by identifier, as far as they are read. */
-  readonly names: ReadonlyMap<string, string>;
-  /** Has them read, unless they are. */
-  readonly read: () => void;
-  /** Has them read again when they are next needed. */
-  readonly renew: () => void;
+/** Those who act in the organisation, as the API listed them to `reader`. */
+interface Actors {
+  readonly reader: string | undefined;
+  readonly members: readonly StaffMember[];
+  readonly credentials: readonly PlatformCredential[];
 }
 
-/** The names of the screens beneath it. */
-const StoreContext = createContext<Store>({
-  names: new Map(),
-  read: () => undefined,
-  renew: () => undefined,
-});
+const NOBODY: Actors = { reader: undefined, members: [], credentials: [] };
+
+/** Who was listed last: the screens of a staff session share it. */
+let listed = NOBODY;
+
+/** The listing for `reader`, under way or done, until a name is given. */
+let listing:
+  { readonly reader: string; readonly done: Promise<void> } | undefined;
+
+async function list(reader: string): Promise<void> {
+  const [members, credentials] = await Promise.all([
+    readEvery<StaffMember>("/v1/staff-members"),
+    readEvery<PlatformCredential>("/v1/platform-credentials"),
+  ]);
+  if (members.ok && credentials.ok) {
+    listed = { reader, members: members.value, credentials: credentials.value };
+  } else {
+    // The next screen asks again; an actor is shown by its identifier until
+    // then.
+    listing = undefined;
+  }
+}
+
+/** Has them listed to `reader`, unless they are. */
+function listOnce(reader: string): Promise<void> {
+  if (listing?.reader !== reader) {
+    listing = { reader, done: list(reader) };
+  }
+  return listing.done;
+}
 
 /**
- * Holds the names for the staff session of `me`, read once a screen first
- * shows one: every one for an administrator, to whom alone the API lists
- * them, and for another staff member their own. One whose reading is
- * refused is read again for the next screen.
+ * The names by identifier, as far as they are listed: everyone's for an
+ * administrator, to whom alone the API lists them, once a screen first shows
+ * one, and for another staff member their own.
  */
-export function ActorNames({
-  me,
-  children,
-}: {
-  readonly me: Me;
-  readonly children: ReactNode;
-}): ReactNode {
+export function useActorNames(): ReadonlyMap<string, string> {
   const strings = useStrings();
-  const [members, setMembers] = useState<readonly StaffMember[]>([]);
-  const [credentials, setCredentials] = useState<readonly PlatformCredential[]>(
-    [],
+  const me = use(MeContext);
+  const reader =
+    me?.roles.includes("administrator") === true ? me.id : undefined;
+  const { members, credentials } = useSyncExternalStore(
+    useCallback(
+      (onListed) => {
+        if (reader !== undefined) {
+          void listOnce(reader).then(onListed);
+        }
+        return () => undefined;
+      },
+      [reader],
+    ),
+    () => (listed.reader === reader ? listed : NOBODY),
   );
-  const [isNeeded, setIsNeeded] = useState(false);
-  const isRead = useRef(false);
-  const isAdministrator = me.roles.includes("administrator");
-  useEffect(() => {
-    if (!isNeeded || !isAdministrator || isRead.current) {
-      return;
-    }
-    const reading = new AbortController();
-    const { signal } = reading;
-    const readNames = async () => {
-      const [staff, issued] = await Promise.all([
-        readEvery<StaffMember>("/v1/staff-members", { signal }),
-        readEvery<PlatformCredential>("/v1/platform-credentials", { signal }),
-      ]);
-      if (signal.aborted) {
-        return;
-      }
-      setIsNeeded(false);
-      if (staff.ok && issued.ok) {
-        isRead.current = true;
-        setMembers(staff.value);
-        setCredentials(issued.value);
-      }
-    };
-    // readEvery never rejects, so neither does this; an actor whose name is
-    // not read is shown by its identifier.
-    void readNames();
-    return () => reading.abort();
-  }, [isNeeded, isAdministrator]);
-  const read = useCallback(() => {
-    if (!isRead.current) {
-      setIsNeeded(true);
-    }
-  }, []);
-  const renew = useCallback(() => {
-    isRead.current = false;
-  }, []);
-  const store = useMemo(
-    () => ({
-      names: new Map([
+  return useMemo(
+    () =>
+      new Map([
         ...members.map(
           (member) => [member.id, staffMemberName(member, strings)] as const,
         ),
         ...credentials.map(({ id, name }) => [id, name] as const),
-        [me.id, me.display_name],
+        ...(me === undefined ? [] : [[me.id, me.display_name] as const]),
       ]),
-      read,
-      renew,
-    }),
-    [me, members, credentials, strings, read, renew],
+    [me, members, credentials, strings],
   );
-  return <StoreContext value={store}>{children}</StoreContext>;
 }
 
 /**
- * The names by identifier, as far as they are read, which this has read for
- * the screen that calls it.
- */
-export function useActorNames(): ReadonlyMap<string, string> {
-  const { names, read } = use(StoreContext);
-  useEffect(read, [read]);
-  return names;
-}
-
-/**
- * Has the names read again for the next screen that shows one, after this
+ * Has the names listed again for the next screen that shows one, after this
  * staff member gave one, such as to a staff member they added.
  */
-export function useRenewActorNames(): () => void {
-  return use(StoreContext).renew;
+export function renewActorNames(): void {
+  listing = undefined;
 }
 
 /** How the identifier of a staff member begins. */
@@ -159,8 +131,8 @@ export function ActorName({
   const { actors } = useStrings();
   return (
     names.get(actor) ??
-    (Object.hasOwn(actors, actor) ? (
-      actors[actor as keyof typeof actors]
+    (isNamed(actors, actor) ? (
+      actors[actor]
     ) : actor.startsWith(STAFF_MEMBER) ? (
       actors.colleague
     ) : (

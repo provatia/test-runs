@@ -130,9 +130,13 @@ class Candidate {
   #controller: AttemptController | undefined;
   #count = 0;
 
-  constructor(fates: readonly Fate[], isPortable = false) {
+  constructor(
+    fates: readonly Fate[],
+    isPortable = false,
+    refused: readonly string[] = [],
+  ) {
     this.isPortable = isPortable;
-    this.kernel = new RecordingKernel(isPortable);
+    this.kernel = new RecordingKernel(isPortable, refused);
     this.network = new UnreliableNetwork(
       (request) => this.kernel.answer(request),
       fates,
@@ -294,7 +298,7 @@ class Candidate {
   }
 }
 
-/** Checks what became of every value given, once all have arrived. */
+/** Checks what became of the values given, once all have been answered. */
 function check({
   kernel,
   isPortable,
@@ -316,12 +320,23 @@ function check({
       .filter((response) => response.item === item)
       .map(({ value }) => value)
       .filter((value) => values.includes(value));
-    const taken = values.filter((value) => !refused.has(value));
-    expect(recorded).toEqual(taken.filter((value) => recorded.includes(value)));
-    // The candidate was told of each of the others, if not what it was.
-    expect(
-      [...unnamed].filter((refusal) => refusal.item === item).length,
-    ).toBeGreaterThanOrEqual(taken.length - recorded.length);
+    expect(recorded).toEqual(
+      values.filter((value) => recorded.includes(value)),
+    );
+    if (kernel.state !== "completed") {
+      expect(recorded.at(-1)).toBe(
+        values.findLast((value) => kernel.takes(value)),
+      );
+    }
+    // The candidate was told where the kernel lacks the last, if not what it
+    // was.
+    const last = values.at(-1);
+    if (last !== undefined && last !== recorded.at(-1)) {
+      expect(
+        refused.has(last) ||
+          [...unnamed].some((refusal) => refusal.item === item),
+      ).toBe(true);
+    }
   }
   expect(applied).toEqual(expect.arrayContaining([...saved]));
   expect(kernel.submissions.size).toBeLessThanOrEqual(submissions.asked);
@@ -411,6 +426,7 @@ testInNode(
       candidate.open();
       await candidate.take(10);
       await candidate.take("answer");
+      await candidate.take("answer");
       await candidate.take("terminate");
       await candidate.take(10);
       expect(candidate.snapshot).toMatchObject({
@@ -468,16 +484,21 @@ testInNode(
 
 /** player/attempt-controller#Save sent again */
 testInNode(
-  "over a network that loses, delays, and doubles, each answer is recorded once or shown as refused",
+  "over a network that loses, delays, and doubles, the last answer that the kernel takes is recorded, once, and one it does not take is shown as refused",
   async () => {
     await fc.assert(
       fc.property(
         steps,
         fates,
         fc.boolean(),
-        async (taken, network, isPortable) => {
+        fc.array(fc.integer({ min: 1, max: 8 })),
+        async (taken, network, isPortable, tooLong) => {
           vi.useFakeTimers();
-          const candidate = new Candidate(network, isPortable);
+          const candidate = new Candidate(
+            network,
+            isPortable,
+            tooLong.map((count) => `answer-${count}`),
+          );
           try {
             candidate.open();
             await vi.advanceTimersByTimeAsync(0);

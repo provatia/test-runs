@@ -1,6 +1,7 @@
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
 import { pressEnterAt } from "@provatia/browser-testing/keys";
+import { focusedElement } from "@provatia/browser-testing/shadow-roots";
 import {
   activate,
   drag,
@@ -253,6 +254,28 @@ test("moving a choice up or down with the keyboard keeps the focus on the contro
   expect(component.shadowRoot?.activeElement).toBe(
     control(component, "C", "up"),
   );
+});
+
+/** player/rendering#Order that the kernel holds */
+test("as the question closes with another order than the one shown, the control pressed last keeps the focus", async () => {
+  const { item, component } = await placeInteraction(
+    planets(),
+    "provatia-order-interaction",
+  );
+  const down = control(component, "A", "down");
+  down.focus();
+  await userEvent.keyboard("{Enter}{Enter}");
+  await component.updateComplete;
+  expect(rows(component, "answer")).toEqual(["B", "C", "A"]);
+  const held: Record<string, QtiValue> = {
+    RESPONSE: { list: { identifier: ["A", "B", "C"] } },
+  };
+  item.responses = held;
+  item.readOnly = true;
+  await item.updateComplete;
+  await component.updateComplete;
+  expect(rows(component, "answer")).toEqual(["A", "B", "C"]);
+  expect(focusedElement()).toBe(down);
 });
 
 test("the controls of a row are marked with the locale's language", async () => {

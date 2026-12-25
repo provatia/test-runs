@@ -448,7 +448,7 @@ test.describe("the connection is slow or lost meanwhile", () => {
     const records = await registerMarked(mark, 3);
     const { id } = await markedDraft(mark);
     await page.goto(`/examinations/${id}/candidates`);
-    await page.getByRole("searchbox", { name: words.findOrAdd }).fill(mark);
+    await page.getByRole("searchbox", { name: ENGLISH.findPerson }).fill(mark);
     const answer = Promise.withResolvers<undefined>();
     await page.route(`**/v1/examinations/${id}/entries`, async (route) => {
       if (route.request().method() === "POST") {
@@ -629,41 +629,17 @@ test("a candidate withdrawn by mistake is entered again by the press that takes 
   );
   const name = codes[0]?.name ?? "";
   await page.goto(`/examinations/${id}/candidates`);
-  const row = page
-    .getByRole("list", { name: words.entries })
-    .getByRole("listitem");
-  await page
-    .getByRole("button", { name: words.withdrawCandidate(name) })
-    .click();
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: words.leave }).click();
   await expect(toastOf(page)).toContainText(words.withdrawn(name));
-  await toastOf(page).getByRole("button", { name: ENGLISH.undo }).click();
+  await page.getByRole("button", { name: words.reinstate }).click();
   await expect(toastOf(page)).toContainText(words.reinstated(name));
-  await expect(row).toContainText(words.entryStates.absent);
+  await expect(page.getByRole("main")).toContainText(words.entryStates.absent);
   const { data: disclosed } = await asStaff<{
     readonly data: readonly DisclosedAccessCode[];
   }>("GET", `/v1/examinations/${id}/access-codes`);
   expect(disclosed).toHaveLength(1);
   expect(disclosed[0]?.access_code).toBe(codes[0]?.access_code);
-});
-
-test("a long list stays where it is as a candidate far down is withdrawn", async ({
-  page,
-}) => {
-  const words = EXAMINATIONS.examinations;
-  const { id, candidates } = await publishedExamination(
-    await importMarkedPackage(),
-    20,
-  );
-  const { name = "", reference = "" } = candidates.at(-1) ?? {};
-  await page.goto(`/examinations/${id}/candidates`);
-  const row = page.getByRole("listitem").filter({ hasText: reference });
-  await page
-    .getByRole("button", { name: words.withdrawCandidate(name), exact: true })
-    .press("Enter");
-  await expect(row).toContainText(words.entryStates.withdrawn);
-  // The way back, after the button that opens what its items read.
-  await expect(row.getByRole("button").last()).toBeFocused();
-  await expect(row).toBeInViewport();
 });
 
 test.describe("the screen is left half-way", () => {
@@ -762,7 +738,9 @@ test.describe("the screen is left half-way", () => {
       .getByRole("banner")
       .getByRole("link", { name: DISPLAY_NAME })
       .click();
-    await page.getByRole("button", { name: account.signOut }).click();
+    await page
+      .getByRole("button", { name: account.signOut, exact: true })
+      .click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toHaveAccessibleName(account.signOutTitle);
     await reach(page, dialog.getByRole("button", { name: ENGLISH.cancel }));
@@ -794,7 +772,9 @@ test.describe("the screen is left half-way", () => {
       .getByRole("banner")
       .getByRole("link", { name: DISPLAY_NAME })
       .click();
-    await page.getByRole("button", { name: account.signOut }).click();
+    await page
+      .getByRole("button", { name: account.signOut, exact: true })
+      .click();
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: account.signOut })

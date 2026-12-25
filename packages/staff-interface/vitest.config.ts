@@ -12,9 +12,9 @@ export default defineConfig({
     // over the default second under a heavier one. The code of a large part
     // came after more than 3 s at load averages of 28 to 36: a test whose
     // screen needs one imports it in `beforeAll`. The slowest test took
-    // 3.7 s at a load average of 23.
+    // 3.7 s at a load average of 23, half of what one may take.
     expect: { poll: { timeout: 3_000 } },
-    testTimeout: 15_000,
+    testTimeout: 7_500,
     projects: [
       {
         test: {

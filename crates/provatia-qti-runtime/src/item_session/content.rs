@@ -5,8 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::{
     AssessmentItem, BaseType, Cardinality, ContextDeclaration, DefaultValue, ExternalScored,
-    Identifier, OutcomeDeclaration, ResponseDeclaration, ResponseProcessing, TemplateDeclaration,
-    VariableValue,
+    Identifier, OutcomeDeclaration, ResponseDeclaration, TemplateDeclaration, VariableValue,
 };
 
 use provatia_qti::content::BodyPart;
@@ -18,7 +17,7 @@ use super::processing;
 use super::shuffle::{self, Shufflable};
 use super::template;
 use super::variables::{BuiltIn, QTI_CONTEXT};
-use super::visibility::Visibilities;
+use super::visibility;
 use crate::expression::{ItemScope, Patterns};
 use crate::image::ItemImages;
 use crate::processing::Rule;
@@ -50,8 +49,8 @@ pub struct ItemContent {
     pattern_variables: BTreeSet<Identifier>,
     /// Its interactions that may shuffle their choices, in document order.
     shufflables: Vec<Shufflable>,
-    /// What decides whether the candidate can operate each interaction.
-    visibilities: Visibilities,
+    /// Whether its body holds a part that a variable shows or hides.
+    varies: bool,
     /// The item's only interaction, where it is a choice interaction whose
     /// choices have labels.
     labelled_choice: Option<LabelledChoice>,
@@ -65,13 +64,16 @@ pub struct ItemContent {
 }
 
 impl ItemContent {
-    /// The content of `item`.
+    /// The content of `item`. Where its response processing names a template
+    /// that is not standard, the document of the template, read as a
+    /// [`ResponseProcessing`](provatia_qti::ResponseProcessing), takes the
+    /// place of the item's `response_processing` first.
     ///
     /// # Errors
     ///
     /// Returns what the item uses that this runtime does not run.
     pub fn new(item: AssessmentItem) -> Result<Self, ItemSupportError> {
-        Self::checked(item, None, &ItemImages::new())
+        Self::with_images(item, &ItemImages::new())
     }
 
     /// The content of `item`, with `images`, the files of the URLs
@@ -84,47 +86,6 @@ impl ItemContent {
     /// area in percentages of an image of undeclared size, and a canvas
     /// whose format no element states, unresolved.
     ///
-    /// ```
-    /// use provatia_qti::{AssessmentItem, Identifier, Point, Single, VariableValue};
-    /// use provatia_qti_runtime::{
-    ///     ImageFile, ImageSize, ItemContent, ItemImages, ItemSession, Timestamp,
-    /// };
-    ///
-    /// let item = AssessmentItem::read(r#"
-    ///     <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-    ///         identifier="olympus" title="Olympus Mons" time-dependent="false">
-    ///       <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
-    ///         <qti-area-mapping default-value="0">
-    ///           <qti-area-map-entry shape="circle" coords="25%,50%,10%" mapped-value="1"/>
-    ///         </qti-area-mapping>
-    ///       </qti-response-declaration>
-    ///       <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-    ///       <qti-item-body>
-    ///         <qti-select-point-interaction response-identifier="RESPONSE" max-choices="1">
-    ///           <img src="mars.png" alt="Mars"/>
-    ///         </qti-select-point-interaction>
-    ///       </qti-item-body>
-    ///       <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point.xml"/>
-    ///     </qti-assessment-item>"#)?;
-    /// assert!(ItemContent::new(item.clone()).is_err(), "the size of mars.png is not known");
-    /// let size = Some(ImageSize { width: 400, height: 200 });
-    /// let images = ItemImages::from([(
-    ///     "mars.png".to_owned(),
-    ///     ImageFile { media_type: "image/png", size },
-    /// )]);
-    /// // A circle about (100, 100) of radius 20.
-    /// let content = ItemContent::with_images(item, &images)?;
-    /// let mut session = ItemSession::new(&content, 1);
-    /// session.begin(&content, Timestamp::from_unix_milliseconds(0))?;
-    /// let point = VariableValue::Single(Single::Point(Point { x: 115, y: 110 }));
-    /// let response = Identifier::from_static("RESPONSE");
-    /// session.respond(&content, [(response, point)].into())?;
-    /// session.submit(&content, Timestamp::from_unix_milliseconds(1_000))?;
-    /// let score = session.variable(&Identifier::from_static("SCORE"));
-    /// assert_eq!(score, Some(VariableValue::Single(Single::Float(1.0))));
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    ///
     /// # Errors
     ///
     /// Returns what the item uses that this runtime does not run.
@@ -132,53 +93,63 @@ impl ItemContent {
         item: AssessmentItem,
         images: &ItemImages,
     ) -> Result<Self, ItemSupportError> {
-        Self::checked(item, None, images)
-    }
-
-    /// The content of `item`, whose response processing names a template
-    /// this runtime does not provide, with `template`, that template's
-    /// document, such as a content package supplies at the item's
-    /// `template-location`. The template's rules score the item as its own
-    /// rules would; an item naming a standard template is scored by it, and
-    /// `template` is not read.
-    ///
-    /// ```
-    /// use provatia_qti::{
-    ///     AssessmentItem, Identifier, ResponseProcessing, Single, VariableValue,
-    /// };
-    /// use provatia_qti_runtime::{ItemContent, ItemSession, Timestamp};
-    ///
-    /// let item = AssessmentItem::read(r#"
-    ///     <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-    ///         identifier="attempted" title="Red planet" time-dependent="false">
-    ///       <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-    ///       <qti-response-processing template="https://example.org/rptemplates/attempted.xml"/>
-    ///     </qti-assessment-item>"#)?;
-    /// let attempted = ResponseProcessing::read(r#"
-    ///     <qti-response-processing xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
-    ///       <qti-set-outcome-value identifier="SCORE">
-    ///         <qti-base-value base-type="float">0.5</qti-base-value>
-    ///       </qti-set-outcome-value>
-    ///     </qti-response-processing>"#)?;
-    /// let content = ItemContent::with_template(item.clone(), &attempted)?;
-    /// let mut session = ItemSession::new(&content, 1);
-    /// session.begin(&content, Timestamp::from_unix_milliseconds(0))?;
-    /// session.submit(&content, Timestamp::from_unix_milliseconds(1_000))?;
-    /// let score = session.variable(&Identifier::from_static("SCORE"));
-    /// assert_eq!(score, Some(VariableValue::Single(Single::Float(0.5))));
-    /// assert!(ItemContent::new(item).is_err());
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// Returns what the item, or the template, uses that this runtime does
-    /// not run.
-    pub fn with_template(
-        item: AssessmentItem,
-        template: &ResponseProcessing,
-    ) -> Result<Self, ItemSupportError> {
-        Self::checked(item, Some(template), &ItemImages::new())
+        // Every field is named, so that one a later model adds is weighed
+        // here.
+        let AssessmentItem {
+            // Metadata and presentation, which no input reads.
+            identifier: _,
+            title: _,
+            label: _,
+            xml_lang: _,
+            tool_name: _,
+            tool_version: _,
+            extensions: _,
+            stimulus_refs: _,
+            companion_materials_info: _,
+            stylesheets: _,
+            catalog_info: _,
+            // Read below, by the builders of the interactions, the rules,
+            // and the declarations, and by the expressions.
+            time_dependent: _,
+            response_declarations: _,
+            outcome_declarations: _,
+            template_declarations: _,
+            context_declarations: _,
+            item_body: _,
+            template_processing: _,
+            response_processing: _,
+            adaptive: _,
+            // Presented by the session, from the candidate view and the item.
+            modal_feedbacks: _,
+        } = &item;
+        let interactions = interaction::interactions(&item, images)?;
+        let patterns = Patterns::new();
+        let constraints = interaction::constraints(&item, &patterns)?;
+        let spaces = graphic::spaces(&item, images);
+        let declarations = Declarations::of(&item);
+        let scope = ItemScope {
+            item: &item,
+            declarations: &declarations,
+            spaces: &spaces,
+        };
+        let template_rules = template::rules(&scope, &patterns)?;
+        let rules = processing::rules(&scope, &patterns)?;
+        Ok(Self {
+            view: item.candidate_view_with_feedback(),
+            labelled_choice: LabelledChoice::of(&item, &interactions),
+            single_choice: single_choice(&item, &interactions),
+            interactions,
+            constraints,
+            drawn: template::drawn(&template_rules),
+            template_rules,
+            rules,
+            pattern_variables: patterns.into_variables(),
+            shufflables: shuffle::shufflables(&item),
+            varies: visibility::varies(&item),
+            typed_strings: interaction::typed_strings(&item),
+            declarations,
+            item,
+        })
     }
 
     /// The item the content was built from, as read.
@@ -307,10 +278,9 @@ impl ItemContent {
         &self.view
     }
 
-    /// What decides whether the candidate can operate each interaction of
-    /// the item.
-    pub(crate) fn visibilities(&self) -> &Visibilities {
-        &self.visibilities
+    /// Whether the item's body holds a part that a variable shows or hides.
+    pub(super) fn varies(&self) -> bool {
+        self.varies
     }
 
     /// Each text interaction of the item bound to a number that captures the
@@ -339,6 +309,13 @@ impl ItemContent {
         identifier: &Identifier,
     ) -> Option<&OutcomeDeclaration> {
         self.declarations.outcome(&self.item, identifier)
+    }
+
+    /// Whether the item declares the outcome `identifier` as one that is
+    /// scored externally.
+    pub(super) fn is_externally_scored(&self, identifier: &Identifier) -> bool {
+        self.outcome_declaration(identifier)
+            .is_some_and(|declaration| declaration.external_scored.is_some())
     }
 
     /// Whether a CAT engine may set the item's variable `identifier`: an
@@ -388,51 +365,20 @@ impl ItemContent {
     /// The declaration of the response, outcome, template, or context
     /// variable `identifier`.
     pub(crate) fn declared(&self, identifier: &Identifier) -> Option<Declared<'_>> {
-        let declared = |kind, cardinality, base_type, default| Declared {
-            kind,
-            cardinality,
-            base_type,
-            default,
-        };
-        self.response_declaration(identifier)
-            .map(|declaration| {
-                declared(
-                    Kind::Response,
-                    declaration.cardinality,
-                    declaration.base_type,
-                    declaration.default_value.as_ref(),
-                )
-            })
-            .or_else(|| {
-                self.outcome_declaration(identifier).map(|declaration| {
-                    declared(
-                        Kind::Outcome,
-                        declaration.cardinality,
-                        declaration.base_type,
-                        declaration.default_value.as_ref(),
-                    )
+        macro_rules! declared {
+            ($kind:ident, $declaration:expr) => {
+                $declaration.map(|declaration| Declared {
+                    kind: Kind::$kind,
+                    cardinality: declaration.cardinality,
+                    base_type: declaration.base_type,
+                    default: declaration.default_value.as_ref(),
                 })
-            })
-            .or_else(|| {
-                self.template_declaration(identifier).map(|declaration| {
-                    declared(
-                        Kind::Template,
-                        declaration.cardinality,
-                        declaration.base_type,
-                        declaration.default_value.as_ref(),
-                    )
-                })
-            })
-            .or_else(|| {
-                self.context_declaration(identifier).map(|declaration| {
-                    declared(
-                        Kind::Context,
-                        declaration.cardinality,
-                        declaration.base_type,
-                        declaration.default_value.as_ref(),
-                    )
-                })
-            })
+            };
+        }
+        declared!(Response, self.response_declaration(identifier))
+            .or_else(|| declared!(Outcome, self.outcome_declaration(identifier)))
+            .or_else(|| declared!(Template, self.template_declaration(identifier)))
+            .or_else(|| declared!(Context, self.context_declaration(identifier)))
     }
 
     /// Each variable of the item that `kind` declares, with its cardinality
@@ -468,6 +414,22 @@ impl ItemContent {
             .unwrap_or(VariableValue::Null)
     }
 
+    /// The values of `supplied` for context variables the item declares with
+    /// their cardinality and base type.
+    pub(crate) fn context_values(
+        &self,
+        supplied: &BTreeMap<Identifier, VariableValue>,
+    ) -> BTreeMap<Identifier, VariableValue> {
+        supplied
+            .iter()
+            .filter(|(identifier, value)| {
+                self.context_declaration(identifier)
+                    .is_some_and(|declared| value.fits(declared.cardinality, declared.base_type))
+            })
+            .map(|(identifier, value)| (identifier.clone(), value.clone()))
+            .collect()
+    }
+
     /// The default value of each context variable the item declares, by
     /// identifier.
     pub(crate) fn context_defaults(&self) -> BTreeMap<Identifier, VariableValue> {
@@ -495,77 +457,6 @@ impl ItemContent {
     /// The identifiers of the item's outcome variables, in order.
     pub(crate) fn outcome_identifiers(&self) -> impl Iterator<Item = &Identifier> {
         self.declarations.outcomes.keys()
-    }
-
-    /// The content of `item`, `template` the document supplied for a
-    /// response processing template the runtime does not provide: the item
-    /// holds no construct
-    /// [`ItemSupportError::Construct`](crate::ItemSupportError::Construct)
-    /// lists, and the runtime runs its template and response processing,
-    /// with the image files `images` gives. Its `candidate` view is
-    /// computed once, here.
-    fn checked(
-        item: AssessmentItem,
-        template: Option<&ResponseProcessing>,
-        images: &ItemImages,
-    ) -> Result<Self, ItemSupportError> {
-        // Every field is named, so that one a later model adds is weighed
-        // here.
-        let AssessmentItem {
-            // Metadata and presentation, which no input reads.
-            identifier: _,
-            title: _,
-            label: _,
-            xml_lang: _,
-            tool_name: _,
-            tool_version: _,
-            extensions: _,
-            stimulus_refs: _,
-            companion_materials_info: _,
-            stylesheets: _,
-            catalog_info: _,
-            // Read below, by the builders of the interactions, the rules,
-            // and the declarations, and by the expressions.
-            time_dependent: _,
-            response_declarations: _,
-            outcome_declarations: _,
-            template_declarations: _,
-            context_declarations: _,
-            item_body: _,
-            template_processing: _,
-            response_processing: _,
-            adaptive: _,
-            // Presented by the session, from the candidate view and the item.
-            modal_feedbacks: _,
-        } = &item;
-        let interactions = interaction::interactions(&item, images)?;
-        let patterns = Patterns::new();
-        let constraints = interaction::constraints(&item, &patterns)?;
-        let spaces = graphic::spaces(&item, images);
-        let declarations = Declarations::of(&item);
-        let scope = ItemScope {
-            item: &item,
-            declarations: &declarations,
-            spaces: &spaces,
-        };
-        let template_rules = template::rules(&scope, &patterns)?;
-        let rules = processing::rules(&scope, template, &patterns)?;
-        Ok(Self {
-            view: item.candidate_view_with_feedback(),
-            labelled_choice: LabelledChoice::of(&item, &interactions),
-            single_choice: single_choice(&item, &interactions),
-            interactions,
-            constraints,
-            drawn: template::drawn(&template_rules),
-            template_rules,
-            rules,
-            pattern_variables: patterns.into_variables(),
-            shufflables: shuffle::shufflables(&item),
-            visibilities: Visibilities::of(&item),
-            typed_strings: interaction::typed_strings(&item),
-            declarations,
-            item,
-        })
     }
 }
 
@@ -603,36 +494,22 @@ pub(crate) struct Declarations {
 impl Declarations {
     /// Where each variable of `item` is declared.
     pub(crate) fn of(item: &AssessmentItem) -> Self {
-        fn indexes<'i>(
-            identifiers: impl Iterator<Item = &'i Identifier>,
-        ) -> BTreeMap<Identifier, usize> {
-            identifiers
-                .enumerate()
-                .map(|(index, identifier)| (identifier.clone(), index))
-                .collect()
+        macro_rules! indexes {
+            ($declarations:expr) => {
+                $declarations
+                    .iter()
+                    .enumerate()
+                    .map(|(index, declaration)| (declaration.identifier.clone(), index))
+                    .collect()
+            };
         }
+        let mut contexts: BTreeMap<_, _> = indexes!(item.context_declarations);
+        contexts.remove(&*QTI_CONTEXT);
         Self {
-            responses: indexes(
-                item.response_declarations
-                    .iter()
-                    .map(|declaration| &declaration.identifier),
-            ),
-            outcomes: indexes(
-                item.outcome_declarations
-                    .iter()
-                    .map(|declaration| &declaration.identifier),
-            ),
-            templates: indexes(
-                item.template_declarations
-                    .iter()
-                    .map(|declaration| &declaration.identifier),
-            ),
-            contexts: indexes(
-                item.context_declarations
-                    .iter()
-                    .map(|declaration| &declaration.identifier)
-                    .filter(|identifier| **identifier != *QTI_CONTEXT),
-            ),
+            responses: indexes!(item.response_declarations),
+            outcomes: indexes!(item.outcome_declarations),
+            templates: indexes!(item.template_declarations),
+            contexts,
         }
     }
 
@@ -705,6 +582,8 @@ fn single_choice(
 
 #[cfg(test)]
 mod tests {
+    use provatia_qti::ResponseProcessing;
+
     use super::*;
     use crate::unsupported::ItemSupportError;
 
@@ -782,13 +661,13 @@ mod tests {
 
     #[test]
     fn a_template_that_names_what_the_item_lacks_or_the_runtime_does_not_run_is_not_run() {
-        let own =
-            r#"<qti-response-processing template="https://example.org/rptemplates/own.xml"/>"#;
-        let template = |rules: &str| {
-            ResponseProcessing::read(&format!(
+        let scored_by = |rules: &str| {
+            let template = ResponseProcessing::read(&format!(
                 r#"<qti-response-processing xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">{rules}</qti-response-processing>"#
-            ))
-            .expect("the template reads")
+            ));
+            let mut item = scored_item("", "");
+            item.response_processing = Some(template.expect("the template reads"));
+            item
         };
         let cases = [
             (
@@ -814,7 +693,7 @@ mod tests {
         ];
         for (rules, failure) in cases {
             assert_eq!(
-                ItemContent::with_template(scored_item("", own), &template(rules)).map(drop),
+                ItemContent::new(scored_by(rules)).map(drop),
                 Err(failure),
                 "{rules}"
             );

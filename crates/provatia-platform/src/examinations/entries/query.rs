@@ -1,7 +1,7 @@
 //! Which entries a list holds, and how many: by examination, candidate
 //! record, state, room, name, and standing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::slice;
 
 use provatia_api::PageRequest;
@@ -12,6 +12,7 @@ use time::OffsetDateTime;
 use super::storage::entry_columns;
 use super::{Entry, EntryStanding, EntryState};
 use crate::candidates;
+use crate::examinations::context::ContextValues;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId};
 
 /// Which entries a list holds: those of an examination, or those of a
@@ -33,6 +34,9 @@ pub(crate) struct EntryQuery<'a> {
     pub(crate) not_rescored: Option<bool>,
     /// Only entries in one of these rooms, if given.
     pub(crate) rooms: Option<&'a [String]>,
+    /// Only entries, not withdrawn, that hold no score from elsewhere for the
+    /// test outcome of this identifier, if given.
+    pub(crate) without_outcome: Option<&'a str>,
     /// Only entries whose candidate's name or reference starts with this
     /// text, compared without regard to case, if given.
     pub(crate) starting: Option<&'a str>,
@@ -114,6 +118,11 @@ pub(crate) async fn list(
             .push_bind(rooms)
             .push(")");
     }
+    if let Some(outcome) = query.without_outcome {
+        statement
+            .push(" AND entry.state <> 'withdrawn' AND NOT entry.outcomes ? ")
+            .push_bind(outcome);
+    }
     if let Some(starting) = query.starting {
         statement.push(
             " AND entry.candidate_record_id IN (
@@ -170,6 +179,7 @@ fn push_standing(
     let state = match standing {
         EntryStanding::Waiting => EntryState::Waiting,
         EntryStanding::Absent => EntryState::Absent,
+        EntryStanding::Refused => EntryState::Refused,
         EntryStanding::Completed => EntryState::Completed,
         EntryStanding::Withdrawn => EntryState::Withdrawn,
         EntryStanding::Suspended
@@ -209,6 +219,7 @@ fn push_standing(
         }
         EntryStanding::Waiting
         | EntryStanding::Absent
+        | EntryStanding::Refused
         | EntryStanding::Completed
         | EntryStanding::Withdrawn => {}
     }
@@ -264,16 +275,91 @@ pub(crate) async fn count_awaiting(
         .collect())
 }
 
+/// Those of `examinations`, of the organisation `transaction` acts for, an
+/// access code of which was accepted for an entry that is not withdrawn.
+pub(crate) async fn list_used(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+) -> Result<HashSet<ExaminationId>, sqlx::Error> {
+    let used: Vec<ExaminationId> = sqlx::query_scalar(
+        "SELECT examination_id FROM unnest($1::uuid[]) AS listed (examination_id)
+         WHERE EXISTS (SELECT FROM entries
+                       WHERE entries.examination_id = listed.examination_id
+                         AND entries.state IN ('waiting', 'admitted', 'completed'))",
+    )
+    .bind(examinations)
+    .fetch_all(transaction)
+    .await?;
+    Ok(used.into_iter().collect())
+}
+
 /// How many entries the examination `examination`, of the organisation
-/// `transaction` acts for, has that are not withdrawn.
+/// `transaction` acts for, has that are not withdrawn, and how many of them,
+/// in `rooms` alone when given, are of candidates who are absent.
 pub(crate) async fn count(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT count(*) FROM entries WHERE examination_id = $1 AND state <> 'withdrawn'",
+    rooms: Option<&[String]>,
+) -> Result<(i64, i64), sqlx::Error> {
+    sqlx::query_as(
+        "SELECT count(*),
+                count(*) FILTER (WHERE state = 'absent'
+                                   AND ($2::text[] IS NULL OR room = ANY($2)))
+         FROM entries WHERE examination_id = $1 AND state <> 'withdrawn'",
     )
     .bind(examination)
+    .bind(rooms)
     .fetch_one(transaction)
+    .await
+}
+
+/// How many entries of `examination`, of the organisation `transaction` acts
+/// for, that are not withdrawn hold no score from elsewhere for each of
+/// `outcomes`, in their order.
+pub(crate) async fn count_without(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    outcomes: &[&str],
+) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM entries
+                 WHERE examination_id = $1 AND state <> 'withdrawn' AND NOT outcomes ? outcome)
+         FROM unnest($2::text[]) WITH ORDINALITY AS needed (outcome, place)
+         ORDER BY place",
+    )
+    .bind(examination)
+    .bind(outcomes)
+    .fetch_all(transaction)
+    .await
+}
+
+/// How many entries of `examination`, of the organisation `transaction` acts
+/// for, that are not withdrawn take how many of `parts`, each the context
+/// variable that names those chosen and the part's identifier: each number of
+/// parts with its entries, the greatest first. An entry without a value of
+/// its own takes that of `values`, the examination's.
+pub(crate) async fn count_by_parts(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    values: &ContextValues,
+    parts: &[(&str, &str)],
+) -> Result<Vec<(i64, i64)>, sqlx::Error> {
+    let (variables, identifiers): (Vec<&str>, Vec<&str>) = parts.iter().copied().unzip();
+    sqlx::query_as(
+        "SELECT taken, count(*)
+         FROM (SELECT (SELECT count(*)
+                       FROM unnest($3::text[], $4::text[]) AS part (variable, identifier)
+                       WHERE ($2::jsonb || entry.context_values::jsonb)
+                                 #> ARRAY[part.variable, 'list', 'identifier']
+                             ? part.identifier) AS taken
+               FROM entries AS entry
+               WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn') AS entered
+         GROUP BY taken ORDER BY taken DESC",
+    )
+    .bind(examination)
+    .bind(values.to_json())
+    .bind(&variables)
+    .bind(&identifiers)
+    .fetch_all(transaction)
     .await
 }

@@ -5,6 +5,7 @@ import {
   type DraftPicture,
   type DraftPlace,
   type Fault,
+  isTooLong,
   type Place,
   pointsForOf,
   type Stated,
@@ -14,12 +15,6 @@ import { bankFaults, bankMember, bankOf, isInBank } from "./bank.ts";
 import { chooseFaults, chooseMembers, chooseOf } from "./choose.ts";
 import { drawnName } from "./names.ts";
 import { boxOf, rescaled, type Shape, type Size } from "./shapes.ts";
-
-/** The most places on a picture that the platform takes. */
-export const MAX_PLACES = 50;
-
-/** The characters of the name of a place at most. */
-const MAX_NAME_CHARACTERS = 200;
 
 /** No picture yet, of which one place will be chosen. */
 export const NO_PICTURE: DraftPicture = {
@@ -112,9 +107,9 @@ function placesFaults(
   return isMeasured && places.length === 0
     ? [{ kind: "places", at: place("places") }]
     : places.flatMap((one) => {
-        const name = one.name.trim();
+        const { name } = one;
         return [
-          ...(name === "" || name.length > MAX_NAME_CHARACTERS
+          ...(name.trim() === "" || isTooLong(name)
             ? [
                 {
                   kind: "placeName",

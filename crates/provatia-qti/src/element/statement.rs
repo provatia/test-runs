@@ -13,14 +13,17 @@
 /// ```
 ///
 /// - `"qti-moon"` is the element's name. A struct without one is named by
-///   what holds it, such as the enum that holds `ul` and `ol`.
+///   what holds it, such as the enum that holds `ul` and `ol`. Such a one
+///   may have a type parameter, `Basin<U>`, of the values it holds.
 /// - The brackets hold its attributes, in the order they are read and
 ///   written, each by the field that holds it ([`AttributeField`]). The
 ///   field `match_max` holds `match-max`; another name follows an `=`.
 ///   `href as Url` reads the text as a `Url`, which wraps the field's type,
 ///   and `title with document_title` reads it by that method of
 ///   [`Attributes`]. `..attributes` is an [`AttributeGroup`]; the
-///   extensions, which take every attribute left, come last.
+///   extensions, which take every attribute left, come last, as
+///   `..extensions != QTI` where the XSD admits those of other namespaces
+///   alone.
 /// - The braces hold its children, in order, each by the field that holds
 ///   them ([`ChildField`]). `#[non_empty]` asks for one at least. A name
 ///   after an `=` is that of children whose type has none
@@ -60,10 +63,10 @@ macro_rules! element {
         $crate::content::walk_fields!(part $type { $($mixed)? $($($children)*)? });
     };
     (
-        $type:ident $(at $location:ident)? $(= $name:literal)?
+        $type:ident $(<$parameter:ident>)? $(at $location:ident)? $(= $name:literal)?
         // Each entry is a group, a field, or nothing between empty brackets.
         [$(
-            $(..$group:ident)?
+            $(..$group:ident $(!= $own:ident)?)?
             $($field:ident $(as $text:ident)? $(with $read:ident)? $(= $attribute:literal)?)?
         ),+]
         // The content is mixed or children.
@@ -74,7 +77,9 @@ macro_rules! element {
         ),* })?
         $(checked by $($check:ident),+)?
     ) => {
-        impl $crate::element::ElementType for $type {
+        impl $(<$parameter: $crate::simple_types::FromText + std::fmt::Display>)?
+            $crate::element::ElementType for $type $(<$parameter>)?
+        {
             fn read(
                 reporter: &mut $crate::element::read::Reporter,
                 element: &$crate::xml::Element,
@@ -84,7 +89,9 @@ macro_rules! element {
                 // violation is reported.
                 let attributes = &mut $crate::element::read::Attributes::new(element);
                 $(
-                    $(let $group = $crate::element::AttributeGroup::read(reporter, attributes);)?
+                    $(let $group = $crate::element::element!(
+                        @read_group reporter, attributes, $($own)?
+                    );)?
                     $(let $field = $crate::element::element!(
                         @read reporter, attributes,
                         $field $(as $text)? $(with $read)? $(= $attribute)?
@@ -168,6 +175,16 @@ macro_rules! element {
             $attributes,
             $crate::element::element!(@name $field $($attribute)?),
             |value| { $(let $text(value) = value;)? value },
+        )
+    };
+
+    // Reads the attributes that a group holds.
+    (@read_group $reporter:ident, $attributes:ident,) => {
+        $crate::element::AttributeGroup::read($reporter, $attributes)
+    };
+    (@read_group $reporter:ident, $attributes:ident, $own:ident) => {
+        $crate::element::read::Read::Ok(
+            $attributes.finish_with_namespaced_extensions($reporter, $crate::xml::$own),
         )
     };
 
@@ -336,7 +353,7 @@ mod tests {
         href: String,
         extensions: Vec<ExtensionAttribute>,
         craters: Vec<Crater>,
-        basin: Option<Crater>,
+        basin: Option<Basin<Lexical<i64>>>,
         content: Vec<BlockStatic>,
         location: Location,
     }
@@ -357,13 +374,22 @@ mod tests {
         }
     }
 
-    /// A `qti-crater`, or a `qti-basin`, a crater that a sea fills.
+    /// A `qti-crater`, which vendors describe further.
     #[derive(Debug, PartialEq)]
     struct Crater {
         width: Lexical<i64>,
+        extensions: Vec<ExtensionAttribute>,
     }
 
-    element!(Crater = "qti-crater" [width] {});
+    element!(Crater = "qti-crater" [width, ..extensions != QTI] {});
+
+    /// A `qti-basin`, as wide as a `W` says.
+    #[derive(Debug, PartialEq)]
+    struct Basin<W> {
+        width: W,
+    }
+
+    element!(Basin<W> [width] {});
 
     fn read(text: &str) -> Result<Moon, String> {
         let root = xml::parse(text).expect("the document is well-formed");
@@ -375,7 +401,7 @@ mod tests {
     fn a_statement_reads_what_it_writes() {
         let written = r#"<qti-moon xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="phobos" orbit-days="0.32" type="image/png" href="phobos.png" data-of="mars">
   <qti-crater width="9"/>
-  <qti-crater width="2"/>
+  <qti-crater width="2" xmlns:data-ext0="urn:example:craters" data-ext0:name="Hall"/>
   <qti-basin width="1"/>
   <p>It rises in the west.</p>
 </qti-moon>"#;
@@ -392,7 +418,7 @@ mod tests {
             r#"<qti-moon xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="deimos"
     orbit-days="long" href="javascript:orbit()">
   <qti-basin/>
-  <qti-crater width="9"/>
+  <qti-crater width="9" name="Swift"/>
 </qti-moon>"#,
         );
         let expected = [

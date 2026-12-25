@@ -1,0 +1,48 @@
+/** The strings in English about any list that is entered from a file. */
+import { counted, shown } from "../english.ts";
+
+export const ENGLISH = {
+  title: "Enter a list",
+  steps: "How a list is entered",
+  empty: "1. Fill in this empty list",
+  emptyNote: (columns: string) => `An Excel file with the columns ${columns}.`,
+  downloadEmpty: "Download the empty list",
+  filled: "2. Enter the one you filled in",
+  filledNote: "Excel or CSV.",
+  enter: "Enter the list",
+  reading: "The list is being read.",
+  unreadable:
+    "No list can be read from this file. Save it as an Excel workbook, .xlsx, and choose that.",
+  noRows: "The file has no line below the names of its columns.",
+  toCorrect: (count: number) => `${counted(count, "line")} to correct`,
+  ofLines: (count: number, file: string) =>
+    `Of ${counted(count, "line")} in ${file}. Nothing has been entered yet.`,
+  nothingEntered: (file: string) =>
+    `${file} was read. Nothing has been entered yet.`,
+  row: "Line",
+  column: "Column",
+  content: "What stands there",
+  accepted: "What may stand there",
+  others: (count: number) => `And ${shown(count)} more.`,
+  chooseCorrected: "Choose the corrected file",
+  missing: "The file needs this column",
+  alsoAt: (row: number) => `This number stands in line ${shown(row)} too`,
+  quote: 'A text with " is saved between two of them, as in an Excel file',
+  headings: {
+    reference: "Number",
+    name: "Name",
+    groups: "Groups",
+    room: "Room",
+    context_values: "Parts they chose",
+    email_address: "Email address",
+    roles: "Roles",
+    examination: "Examination",
+  },
+  rules: {
+    reference: "1 to 100 characters, the first none of = + - @",
+    name: "1 to 200 characters, the first none of = + - @",
+    groups:
+      "Names of groups, with ; between two, none starting with = + - @, or nothing. A file names at most 1,000 groups",
+    room: "1 to 100 characters, the first none of = + - @, or nothing",
+  },
+};

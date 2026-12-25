@@ -1,0 +1,136 @@
+{
+  "title": "A scheduled test part whose own time limits allow late submission accepts a response past its maximum time and ends with the submission that follows, and accepts none once its schedule closes it",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.3 \"allow-late-submission\" Characteristic Description",
+      "quote": "The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted."
+    }
+  ],
+  "interpretations": ["INT-137"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "partSchedule": [
+      {
+        "testPart": "P1",
+        "opensAt": "2026-01-05T09:00:00Z",
+        "closesAt": "2026-01-05T09:10:00Z"
+      },
+      {
+        "testPart": "P2",
+        "opensAt": "2026-01-05T09:10:00Z",
+        "closesAt": "2026-01-05T09:20:00Z"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "items": {
+            "I1": {
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingOpening",
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "I2": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P2",
+            "item": "I3"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:20:05Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed",
+          "items": {
+            "I3": {
+              "variables": {
+                "RESPONSE": {
+                  "base": null
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

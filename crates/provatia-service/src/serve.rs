@@ -82,37 +82,59 @@ pub const SHUTDOWN: Shutdown = Shutdown {
     grace: Duration::from_secs(20),
 };
 
-/// An address listened on, before it is served. `SIGINT` and `SIGTERM` are
-/// awaited from the moment it is bound, so a signal sent once the address is
-/// announced stops serving instead of ending the process.
+/// `SIGINT` and `SIGTERM`, awaited from when this is made on. Linux sends
+/// neither to the first process of a container before it awaits them
+/// (`pid_namespaces(7)`), so that one that comes earlier stops nothing.
+#[derive(Debug)]
+pub(crate) struct Signals {
+    interrupt: Signal,
+    terminate: Signal,
+}
+
+impl Signals {
+    /// Awaits both, on the Tokio runtime the caller runs on.
+    ///
+    /// # Errors
+    ///
+    /// Returns why one of them cannot be awaited.
+    pub(crate) fn new() -> io::Result<Self> {
+        Ok(Self {
+            interrupt: signal(SignalKind::interrupt())?,
+            terminate: signal(SignalKind::terminate())?,
+        })
+    }
+
+    /// Returns once either arrives, or has arrived since this was made.
+    pub(crate) async fn arrived(&mut self) {
+        tokio::select! {
+            _ = self.interrupt.recv() => {}
+            _ = self.terminate.recv() => {}
+        }
+    }
+}
+
+/// An address listened on, before it is served.
 #[derive(Debug)]
 pub(crate) struct Listener {
     socket: TcpListener,
     address: SocketAddr,
-    interrupt: Signal,
-    terminate: Signal,
     /// Set to `true` once a signal stops serving.
     stopping: watch::Sender<bool>,
 }
 
 impl Listener {
-    /// Listens on `address`, on the Tokio runtime the caller runs on, which
-    /// awaits the signals.
+    /// Listens on `address`, on the Tokio runtime the caller runs on.
     ///
     /// # Errors
     ///
-    /// Returns why the address cannot be listened on, the address listened
-    /// on cannot be read, or the signals cannot be awaited.
+    /// Returns why the address cannot be listened on, or the address listened
+    /// on cannot be read.
     pub(crate) fn bind(address: SocketAddr) -> Result<Self, ListenError> {
         let socket = listen(address).map_err(|error| ListenError::Listen { address, error })?;
         let address = socket.local_addr().map_err(ListenError::ListenedAddress)?;
-        let interrupt = signal(SignalKind::interrupt()).map_err(ListenError::Signal)?;
-        let terminate = signal(SignalKind::terminate()).map_err(ListenError::Signal)?;
         Ok(Self {
             socket,
             address,
-            interrupt,
-            terminate,
             stopping: watch::Sender::new(false),
         })
     }
@@ -129,14 +151,15 @@ impl Listener {
         self.stopping.subscribe()
     }
 
-    /// Serves `router` until the process receives `SIGINT` or `SIGTERM`,
-    /// then calls `signaled`, stops as `shutdown` says, calling `closed` once
-    /// no connection is accepted, logs `stopped`, and returns when the signal
-    /// arrived. A connection that sends no request head within 30 s of the
-    /// server starting to read one is closed. A request still in progress
-    /// once the grace ends is dropped, which is logged.
+    /// Serves `router` until one of `signals` arrives, then calls `signaled`,
+    /// stops as `shutdown` says, calling `closed` once no connection is
+    /// accepted, logs `stopped`, and returns when the signal arrived. A
+    /// connection that sends no request head within 30 s of the server
+    /// starting to read one is closed. A request still in progress once the
+    /// grace ends is dropped, which is logged.
     pub(crate) async fn serve(
         self,
+        mut signals: Signals,
         router: Router,
         shutdown: Shutdown,
         signaled: impl FnOnce(),
@@ -144,8 +167,6 @@ impl Listener {
     ) -> Instant {
         let Self {
             socket,
-            mut interrupt,
-            mut terminate,
             stopping: stops,
             ..
         } = self;
@@ -160,10 +181,7 @@ impl Listener {
             },
         ));
         let accepting_ends = async {
-            tokio::select! {
-                _ = interrupt.recv() => {}
-                _ = terminate.recv() => {}
-            }
+            signals.arrived().await;
             let arrived = Instant::now();
             stops.send_replace(true);
             signaled();
@@ -237,9 +255,6 @@ pub enum ListenError {
     /// The address listened on cannot be read.
     #[error("cannot read the address listened on")]
     ListenedAddress(#[source] io::Error),
-    /// The process cannot await `SIGINT` or `SIGTERM`.
-    #[error("cannot wait for SIGINT or SIGTERM")]
-    Signal(#[source] io::Error),
 }
 
 /// A socket listening on `address` with [`LISTEN_BACKLOG`], which another
@@ -348,11 +363,13 @@ pub(crate) mod tests {
     impl Serving {
         /// Serves `router` on `listener`, which stops as `shutdown` says.
         fn start(listener: Listener, router: Router, shutdown: Shutdown) -> Self {
+            let signals = Signals::new().expect("the signals");
             let (signal, signaled) = oneshot::channel();
             let (close, closed) = oneshot::channel();
             // Sending fails once a test has dropped the receiver, waiting
             // for neither.
             let ended = tokio::spawn(listener.serve(
+                signals,
                 router,
                 shutdown,
                 move || {
@@ -402,28 +419,25 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn an_address_in_use_is_refused_with_the_address() {
         let first = Listener::bind(ANY_LOCAL_PORT).expect("a local port");
-        let refused = Listener::bind(first.address()).expect_err("the address is in use");
-        match refused {
-            ListenError::Listen { address, error } => {
-                assert_eq!(address, first.address());
-                assert_eq!(error.kind(), ErrorKind::AddrInUse);
-            }
-            failure => panic!("refused as {failure:?}"),
-        }
+        let Err(ListenError::Listen { address, error }) = Listener::bind(first.address()) else {
+            panic!("the address is in use");
+        };
+        assert_eq!(address, first.address());
+        assert_eq!(error.kind(), ErrorKind::AddrInUse);
     }
 
     #[tokio::test]
-    async fn a_termination_once_bound_stops_serving_and_not_the_process() {
+    async fn a_termination_stops_serving_and_not_the_process() {
         let _alone = TERMINATION.lock().await;
         let listener = Listener::bind(ANY_LOCAL_PORT).expect("a local port");
         let (stopping, before) = (listener.stopping(), Instant::now());
         assert!(!*stopping.borrow());
-        terminate().await;
         let shutdown = Shutdown {
             delay: Duration::ZERO,
             grace: Duration::ZERO,
         };
         let serving = Serving::start(listener, Router::new(), shutdown);
+        terminate().await;
         soon(serving.signaled).await;
         assert!(*stopping.borrow(), "the signal is told");
         soon(serving.closed).await;
@@ -433,9 +447,17 @@ pub(crate) mod tests {
         );
     }
 
+    /// The seconds that the requirement of a stop states, the last of which
+    /// Kubernetes grants.
+    #[test]
+    fn a_stop_has_5_seconds_and_20_of_the_30_that_a_pod_is_granted() {
+        let times = [SHUTDOWN.delay, SHUTDOWN.grace, TERMINATION_PERIOD];
+        assert_eq!(times.map(|time| time.as_secs()), [5, 20, 30]);
+    }
+
     /// services/operations#Request head sent slowly
     #[tokio::test(start_paused = true)]
-    async fn a_connection_that_sends_no_whole_head_within_the_timeout_is_closed() {
+    async fn a_connection_that_sends_no_whole_head_within_30_seconds_is_closed() {
         // A termination another test sends would close the connection early.
         let _alone = TERMINATION.lock().await;
         let listener = Listener::bind(ANY_LOCAL_PORT).expect("a local port");
@@ -450,15 +472,11 @@ pub(crate) mod tests {
             .expect("part of the head is written");
         let sent = Instant::now();
         let mut answer = Vec::new();
-        timeout(2 * HEADER_READ_TIMEOUT, connection.read_to_end(&mut answer))
+        timeout(Duration::from_secs(60), connection.read_to_end(&mut answer))
             .await
-            .expect("the server closes the connection before twice the timeout")
+            .expect("the server closes the connection")
             .expect("the connection is read to its end");
-        assert!(
-            sent.elapsed() >= HEADER_READ_TIMEOUT,
-            "closed after {:?}",
-            sent.elapsed()
-        );
+        assert_eq!(sent.elapsed().as_secs(), 30);
         assert!(
             !answer.starts_with(b"HTTP/1.1 200"),
             "{}",

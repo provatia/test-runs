@@ -58,13 +58,12 @@ pub fn is_https_or_loopback(url: &Url) -> bool {
 /// The URL `text`, a claim of a learning platform's message, or why the tool
 /// sends nothing to it.
 pub(crate) fn url_of_message(text: &str) -> Result<Url, String> {
-    Url::parse(text)
-        .map_err(|error| error.to_string())
-        .and_then(|url| {
-            if is_https_or_loopback(&url) {
-                Ok(url)
-            } else {
-                Err("the URL is no https:// URL".to_owned())
-            }
-        })
+    let url = Url::parse(text).map_err(|error| error.to_string())?;
+    if !is_https_or_loopback(&url) {
+        return Err("the URL is no https:// URL".to_owned());
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("the URL holds a user name or a password".to_owned());
+    }
+    Ok(url)
 }

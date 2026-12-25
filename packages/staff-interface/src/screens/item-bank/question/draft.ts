@@ -146,13 +146,15 @@ function writtenOf(
   topic: string,
   empty: Draft,
 ): Draft | undefined {
+  // An imported item may lack one, which its author adds.
+  const { language = empty.language } = question;
   const answers =
     question.kind === "parts"
       ? partsOf(
           question,
           question.sounds ?? [],
           emptyAsked(
-            question.language,
+            language,
             empty.columns.map(({ text }) => text),
           ),
         )
@@ -167,7 +169,7 @@ function writtenOf(
   const isQuestionEach = questions > 1 && questions === rightAnswers(asked);
   return {
     ...asked,
-    language: question.language,
+    language,
     sounds: soundsOf(text, question.sounds ?? []),
     points: question.points?.toString() ?? empty.points,
     look: lookRead(answers.kind, question.look),
@@ -267,11 +269,21 @@ export function asChangeOf(
   };
 }
 
+/** What the text `name` of `draft` lacks. */
+function writtenFaults(
+  draft: Draft,
+  name: "explanation" | "instructions",
+): readonly Fault[] {
+  return hasUndescribed(draft[name])
+    ? [{ kind: "description", at: placeOf(name) }]
+    : [];
+}
+
 /** What `draft` lacks, in the order of the screen. */
 export function faultsOf(draft: Draft): readonly Fault[] {
   const { kind, text, sounds, aids, topic, title } = draft;
   const faults = [
-    ...textFaults(text, sounds, placeOf, kind === "parts"),
+    ...textFaults(text, sounds, placeOf, { isOptional: kind === "parts" }),
     ...aidFaults(text, aids, placeOf),
     ...answerFaults(draft, placeOf, aids),
     ...pointsFaults(draft, placeOf),
@@ -279,12 +291,12 @@ export function faultsOf(draft: Draft): readonly Fault[] {
   if (isTooLong(topic)) {
     faults.push({ kind: "topic", at: placeOf("topic") });
   }
-  for (const name of ["explanation", "instructions"] as const) {
-    if (hasUndescribed(draft[name])) {
-      faults.push({ kind: "description", at: placeOf(name) });
-    }
-  }
-  faults.push(...costFaults(draft, placeOf), ...lookFaults(draft, placeOf));
+  faults.push(
+    ...writtenFaults(draft, "explanation"),
+    ...costFaults(draft, placeOf),
+    ...lookFaults(draft, placeOf),
+    ...writtenFaults(draft, "instructions"),
+  );
   return faults.length === 0 && title === undefined && isNameless(draft)
     ? [{ kind: "text", at: placeOf("text") }]
     : faults;
@@ -298,13 +310,8 @@ export function questionOf(draft: Draft): Question | undefined {
   const { language, instructions, explanation, aids } = draft;
   const questions = questionsIn(draft);
   const title = draft.title ?? madeTitle(draft);
-  const played = textsOf(draft).flatMap(({ text, sounds }) =>
-    soundsOf(text, sounds),
-  );
-  // A file that two parts play is one sound.
-  const sounds = played.filter(
-    ({ file }, index) =>
-      played.findIndex((other) => other.file === file) === index,
+  const sounds = textsOf(draft).flatMap((each) =>
+    soundsOf(each.text, each.sounds),
   );
   const question = {
     ...(title === undefined ? {} : { title }),

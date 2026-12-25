@@ -5,12 +5,12 @@ import {
   costOf,
   type Fault,
   isPoints,
+  lineFaults,
   lineOf,
   type Place,
   pointsForOf,
   pointsOf,
   type Stated,
-  undescribed,
   written,
 } from "./asked.ts";
 import { chooseFaults, chooseMembers, chooseOf } from "./choose.ts";
@@ -49,7 +49,7 @@ export function optionFaults(asked: Asked, place: Place): readonly Fault[] {
   }
   return [
     ...faults,
-    ...undescribed(options, "option", place),
+    ...lineFaults(options, "option", place),
     ...(isOne
       ? []
       : chooseFaults(asked, written(options).length, marked.length, place)),

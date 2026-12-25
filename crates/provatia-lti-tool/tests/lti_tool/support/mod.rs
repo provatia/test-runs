@@ -1,14 +1,17 @@
 //! The kernel the tests configure the tool with, a stand-in for it, the API
 //! credential they register learning platforms with, an attempt recorded
-//! without a launch, and a signing key rotated, with its time moved back in
-//! place of waiting.
+//! without a launch, a signing key rotated, with its time moved back in place
+//! of waiting, the clock of a follower moved on, and the wait for what it does.
 
 mod stand_in_kernel;
 
 pub(crate) use stand_in_kernel::{
-    REFUSED_CREDENTIAL, ResultStatus, kernel, kernel_answering, kernel_with_status, problem,
-    served_delivery, served_description, served_result,
+    REFUSED_CREDENTIAL, ResultStatus, StandInKernel, kernel, kernel_answering, kernel_with_status,
+    problem, served_description, served_result,
 };
+
+use std::panic::Location;
+use std::time::Duration;
 
 use provatia_lti_tool::signing_keys::{self, NewKey};
 use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation};
@@ -93,6 +96,29 @@ pub(crate) async fn rotated_ago(tool: &Installation, minutes: i32) {
     .execute(&tool.database.pool)
     .await
     .expect("the key's time moved");
+}
+
+/// Waits until `holds` does, for at most 10 seconds. What the tool stores,
+/// logs, or exports announces itself to no one, so it is asked every 10 ms.
+#[track_caller]
+pub(crate) fn until(mut holds: impl AsyncFnMut() -> bool) -> impl Future<Output = ()> {
+    let caller = Location::caller();
+    async move {
+        let held = async {
+            while !holds().await {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let held = tokio::time::timeout(Duration::from_secs(10), held).await;
+        assert!(held.is_ok(), "{caller} waited 10 seconds in vain");
+    }
+}
+
+/// Moves the clock of the test, and of the follower it runs, on by `duration`.
+pub(crate) async fn advance(duration: Duration) {
+    tokio::time::pause();
+    tokio::time::advance(duration).await;
+    tokio::time::resume();
 }
 
 /// Stops `follower`, and waits until it has let go of its read of the event

@@ -20,11 +20,13 @@ function numbered(
   return `${word}${place.first === place.last ? "" : "s"} ${numbers(place)}`;
 }
 
-/** The question of the numbers `place`, or one the page does not know. */
-function question(place: QuestionNumbers | undefined): string {
-  return place === undefined
-    ? "an earlier question"
-    : numbered("question", place);
+/** The question of the numbers or the title `place`, or one the page does not know. */
+function question(place: QuestionNumbers | string | undefined): string {
+  return typeof place === "object"
+    ? numbered("question", place)
+    : place === undefined
+      ? "an earlier question"
+      : `“${place}”`;
 }
 
 /**
@@ -83,13 +85,13 @@ export const ENGLISH_STRINGS = {
     ended: (units: string) =>
       `The time for ${units} is up. What you had saved there is kept.`,
     unsaved: {
-      closed: (place?: QuestionNumbers) =>
+      closed: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} was not saved, because the question had already closed. What was saved before is kept.`,
-      ended: (place?: QuestionNumbers) =>
+      ended: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} arrived after the end, and was not saved. What was saved before is kept.`,
-      other: (place?: QuestionNumbers) =>
+      other: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} was not saved. Give it again.`,
-      comment: (place?: QuestionNumbers) =>
+      comment: (place?: QuestionNumbers | string) =>
         `What you last wrote in your comment on ${question(place)} was not saved.`,
     },
     invalid:
@@ -101,8 +103,8 @@ export const ENGLISH_STRINGS = {
       `You can go to the next part in ${counted(count, unit)}, not before. Until then, you can go on with your answers.`,
     moveAfterMinimumTime: (count: number, unit: TimeUnit) =>
       `You can go on in ${counted(count, unit)}, not before.`,
-    unsent:
-      "Your last answer could not be sent. Give it again before you go on.",
+    unsent: (place?: QuestionNumbers | string) =>
+      `Your last answer to ${question(place)} could not be sent. Give it again before you go on.`,
     suspended:
       "Paused. Your answers are kept, and you can go on here as soon as the pause is over.",
   },
@@ -127,9 +129,18 @@ export const ENGLISH_STRINGS = {
     choose: "Choose an answer",
     /** Announces a field of a value that shows no answer recorded. */
     none: "No answer",
+    /**
+     * Take back an answer that another only replaces, and give it again, each
+     * with what is then told.
+     */
+    clear: "Clear my answer",
+    cleared: "Your answer is cleared.",
+    restore: "Bring my answer back",
+    restored: "Your answer is back.",
     notNumber:
       "This is not a number, so it is not saved. Write a decimal with a point, as in 3.7.",
-    notWhole: "This is not a whole number, so it is not saved.",
+    notWhole:
+      "This is not a whole number, so it is not saved. Write its digits alone, as in 1500.",
   },
   /**
    * Shown beside an interaction, by the kernel's code for the constraint that
@@ -173,17 +184,24 @@ export const ENGLISH_STRINGS = {
      */
     joint: "with",
     remove: "Remove",
-    /**
-     * Refuses a pair, or a choice placed in a gap, that the match groups
-     * forbid, that is made already, or for which a choice's `match-max` leaves
-     * no room.
-     */
+    /** Refuses a pair that the match groups of the two choices forbid. */
     unpairable: "These cannot be paired.",
-    usedUp: "This choice is already used.",
+    /**
+     * Refuses a further pair of a choice whose `match-max` leaves no room, or
+     * a pair that is made already; `others` lists what it is matched with. It
+     * begins with a word of its own, since the first word of a sentence sets
+     * its direction, and the choice may be Arabic.
+     */
+    matched: (choice: string, others: string) =>
+      `The choice “${choice}” is already matched with ${others}.`,
   },
   gapMatch: {
     choices: "Choices",
     empty: "Empty gap",
+    /** Refuses a choice that fills as many gaps as it may. */
+    usedUp: "This choice is already used.",
+    /** Said to a screen reader as a press on a gap takes `choice` out of it. */
+    takenOut: (choice: string) => `“${choice}” taken out.`,
   },
   /** Shown with the points the candidate places on an image. */
   point: {
@@ -202,10 +220,9 @@ export const ENGLISH_STRINGS = {
     unreadable: "This file cannot be read.",
   },
   drawing: {
-    keys: "The arrow keys move the pen, by ten with Shift; the space bar adds a point to the line, and Escape ends it.",
+    keys: "The arrow keys move the pen, by ten with Shift; Enter or the space bar adds a point to the line, and Escape ends it.",
     endLine: "End the line",
-    clear: "Clear",
-    restore: "Bring the drawing back",
+    loading: "The drawing is loading.",
   },
   endAttempt: {
     /** Names the button of an interaction that gives no `title`. */
@@ -269,7 +286,7 @@ export const ENGLISH_STRINGS = {
     list: "Questions",
     loading: "The list of questions is loading.",
     unloaded:
-      "The list of questions did not load. Check the connection, and press again.",
+      "The list of questions did not load. Check your network, and press again.",
     unanswered:
       "The list of questions did not load. Check your network, then reload this page: your answers are kept on this device.",
     answered: (answered: number, count: number) =>
@@ -312,7 +329,7 @@ export const ENGLISH_STRINGS = {
   cards: {
     download: (file: string) => `Download ${file}`,
     downloadFailed: (file: string) =>
-      `${file} could not be downloaded. Try again.`,
+      `The file “${file}” could not be downloaded. Try again.`,
     /** The label of a term, which the content marks with its own language. */
     glossary: (term: Node): (string | Node)[] => ["Definition of ", term],
   },

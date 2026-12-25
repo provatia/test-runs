@@ -334,8 +334,8 @@ body,
     var(--provatia-semantic-motion-easing-standard);
 }
 
-.staff-section > .provatia-button,
-.staff-form > .provatia-button {
+:is(.staff-main, .staff-narrow, .staff-form, .staff-section)
+  > .provatia-button {
   align-self: flex-start;
 }
 

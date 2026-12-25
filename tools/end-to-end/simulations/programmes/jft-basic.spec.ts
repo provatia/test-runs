@@ -63,7 +63,7 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
   await runs.run("three options", async () => {
     await expectOptions(ani, "ABC");
   });
-  // The first question, answered rightly: 1 point, which gives 10.
+  // The first question, answered rightly: 1 of the 48, which gives 15.
   await answer(ani, "A");
   await runs.run("list marks answered", async () => {
     await place(ani).click();
@@ -134,7 +134,7 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   await runs.run("score at end", async () => {
-    await expect(ani.locator(".score")).toHaveText(/^\s*10\s+of 250\s*$/);
+    await expect(ani.locator(".score")).toHaveText(/^\s*15\s+of 250\s*$/);
   });
   // The first question of Script and Vocabulary alone was answered.
   await scoresReadRun(
@@ -142,7 +142,7 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
     "all scores read",
     { page: ani, code: codeOf(ANI) },
     [
-      [estimate("Total"), "10 of 250"],
+      [estimate("Total"), "15 of 250"],
       [estimate("Assessment result"), "＊"],
       [estimate("Script and Vocabulary, correct answers"), "1 of 12"],
       [estimate("Conversation and Expression, correct answers"), "0 of 12"],

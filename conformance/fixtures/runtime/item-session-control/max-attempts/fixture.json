@@ -1,5 +1,5 @@
 {
-  "title": "The max-attempts of a test part holds for the items of a section that sets none, a section's takes precedence over it and an item reference's over both, and a submission beyond the effective maximum is rejected",
+  "title": "The max-attempts of a test part, 0 for no limit, holds for the items of a section that sets none, a section's takes precedence over it and an item reference's over both, and a submission beyond the effective maximum is rejected",
   "features": ["T-5", "S-1"],
   "sources": [
     {
@@ -7,13 +7,9 @@
       "section": "A.2 QTI Sections, S-1 Item Session Control"
     },
     {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "3.1.5 Section Level Features, S-2 Item Session Control in Sections"
-    },
-    {
       "document": "QTI 3.0.1 information model",
       "section": "7.19.1 \"max-attempts\" Characteristic Description",
-      "quote": "For non-adaptive items, max-attempts controls the maximum number of attempts allowed in the given test context."
+      "quote": "For non-adaptive items, max-attempts controls the maximum number of attempts allowed in the given test context. Normally this is 1 as the scoring rules for non-adaptive items are the same for each attempt. A value of 0 indicates no limit."
     },
     {
       "document": "QTI 3 Conformance Certification Guide",
@@ -262,7 +258,7 @@
         "test": {
           "items": {
             "I3": {
-              "state": "closed",
+              "state": "interacting",
               "variables": {
                 "numAttempts": {
                   "base": {
@@ -281,15 +277,14 @@
         "type": "begin"
       },
       "expect": {
-        "rejected": true,
         "test": {
           "items": {
             "I3": {
-              "state": "closed",
+              "state": "interacting",
               "variables": {
                 "numAttempts": {
                   "base": {
-                    "integer": 3
+                    "integer": 4
                   }
                 }
               }

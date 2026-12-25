@@ -17,26 +17,54 @@ pub enum TextError {
     ControlCharacter(char),
 }
 
-/// `text`, of one line, such as a name or a title, when it has 1 to
-/// `max_characters` characters, none of them a control character: one of
-/// Unicode's general category Cc, of which PostgreSQL stores no U+0000.
+/// `text`, of one line, such as a name or a title, [`trimmed`], when it then
+/// has 1 to `max_characters` characters, none of them a control character: one
+/// of Unicode's general category Cc, of which PostgreSQL stores no U+0000.
 ///
 /// # Errors
 ///
 /// Refuses text of another length, or that holds a control character.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::text::{TextError, bounded};
-///
-/// assert_eq!(bounded("Physics", 200), Ok("Physics".to_owned()));
-/// assert_eq!(bounded("Physics\n", 200), Err(TextError::ControlCharacter('\n')));
-/// ```
 pub fn bounded(text: &str, max_characters: usize) -> Result<String, TextError> {
+    let text = trimmed(text);
     check_length(text, max_characters)?;
     check_one_line(text)?;
     Ok(text.to_owned())
+}
+
+/// The characters without a width that shape the letters beside them.
+const JOINERS: [char; 2] = ['\u{200C}', '\u{200D}'];
+
+/// `text` without what shows nothing at its ends, so that two names that look
+/// alike are one: white space, and the characters without a width that a copy
+/// from a page or a spreadsheet brings. A control character stays, to be
+/// refused, and so does a joiner, which shapes the letter before it, unless
+/// nothing else stands there.
+#[must_use]
+pub fn trimmed(text: &str) -> &str {
+    let shown = text.trim_matches(shows_nothing);
+    if shown.trim_matches(JOINERS).is_empty() {
+        ""
+    } else {
+        shown
+    }
+}
+
+/// Whether `character` is white space, but for a control character, or has no
+/// width and shapes no letter, of what Unicode names
+/// `Default_Ignorable_Code_Point`.
+fn shows_nothing(character: char) -> bool {
+    (character.is_whitespace() && !character.is_control())
+        || matches!(
+            character,
+            '\u{AD}'
+                | '\u{61C}'
+                | '\u{200B}'
+                | '\u{200E}'
+                | '\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}'
+                | '\u{FEFF}'
+        )
 }
 
 /// `text`, which may have several lines, such as a comment, when it has 1
@@ -47,14 +75,6 @@ pub fn bounded(text: &str, max_characters: usize) -> Result<String, TextError> {
 ///
 /// Refuses text of another length, or that holds another control
 /// character.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::text::bounded_lines;
-///
-/// assert!(bounded_lines("Left at 09:14.\nBack at 09:20.", 1000).is_ok());
-/// ```
 pub fn bounded_lines(text: &str, max_characters: usize) -> Result<String, TextError> {
     check_length(text, max_characters)?;
     check_controls(text, &['\t', '\n', '\r'])?;
@@ -67,12 +87,6 @@ pub fn bounded_lines(text: &str, max_characters: usize) -> Result<String, TextEr
 /// # Errors
 ///
 /// Refuses text that holds a control character.
-///
-/// # Examples
-///
-/// ```
-/// assert!(provatia_api::text::check_one_line("Budi\tSantoso").is_err());
-/// ```
 pub fn check_one_line(text: &str) -> Result<(), TextError> {
     check_controls(text, &[])
 }
@@ -110,6 +124,29 @@ mod tests {
         assert_eq!(bounded("", 3), Err(refused));
         assert_eq!(bounded_lines("", 3), Err(refused));
         assert_eq!(refused.to_string(), "must have 1 to 3 characters");
+    }
+
+    #[test]
+    fn a_text_of_one_line_loses_what_shows_nothing_at_its_ends_and_is_refused_without_more() {
+        for written in [
+            "C-1 ",
+            " C-1",
+            "\u{A0}C-1",
+            "C-1\u{200B}",
+            "\u{202A}C-1\u{202C}",
+        ] {
+            assert_eq!(bounded(written, 3), Ok("C-1".to_owned()), "{written:?}");
+        }
+        for blank in ["   ", "\u{200B}", "\u{FEFF} \u{200D}"] {
+            let refused = Err(TextError::Length { max_characters: 3 });
+            assert_eq!(bounded(blank, 3), refused, "{blank:?}");
+        }
+        // A joiner makes the last letter another in Malayalam.
+        let name = "\u{D05}\u{D28}\u{D3F}\u{D32}\u{D4D}\u{200D}";
+        assert_eq!(bounded(name, 200), Ok(name.to_owned()));
+        assert_eq!(bounded("Year 12", 200), Ok("Year 12".to_owned()));
+        let refused = Err(TextError::ControlCharacter('\n'));
+        assert_eq!(bounded(" C-1\n", 200), refused);
     }
 
     #[test]

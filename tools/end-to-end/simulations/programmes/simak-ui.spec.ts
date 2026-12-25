@@ -20,7 +20,9 @@ import {
   TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { closeExamination, releaseOthers } from "../../steps/staff.ts";
-import { deviceCheckRun, expectOptions } from "../steps/question-screen.ts";
+import { admissionRuns } from "../steps/delivery.ts";
+import { expectOptions } from "../steps/question-screen.ts";
+import { resultLaterRun } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 
 test.use({ timezoneId: TIME_ZONE });
@@ -236,12 +238,10 @@ test("a candidate of SIMAK UI takes the five subtests in turn while a proctoring
     test: "SIMAK UI",
     candidates: [ANI],
     mark: MARK,
-    checksMicrophone: true,
   });
 
   const ani = await newPage(browser);
   await enterCode(ani, codeOf(ANI));
-  await deviceCheckRun(runs, ani);
   await ani.getByRole("button", { name: "Start" }).click();
   await runs.run("five options", async () => {
     await expectOptions(ani, "ABCDE");
@@ -298,14 +298,17 @@ test("a candidate of SIMAK UI takes the five subtests in turn while a proctoring
   }
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  const scoresAtEnd = await ani.getByText(/\b4\s+of 490\b/).count();
+  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    expect(scoresAtEnd, "scores shown on the end page").toBe(0);
     await expectResult(ani, codeOf(ANI), "4 of 490");
   });
   await safeExamBrowserRuns(runs, browser, administrator, id);
+  await admissionRuns(runs, browser, {
+    programme: "simak-ui",
+    test: "SIMAK UI",
+  });
   runs.write();
 });

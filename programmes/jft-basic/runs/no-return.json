@@ -1,123 +1,62 @@
 {
   "title": "Once Script and Vocabulary ends, none of its questions opens again; in Listening Comprehension a question left does not open again",
-  "session": {
-    "at": "2026-12-14T09:00:00+07:00",
-    "seed": 1
-  },
+  "session": { "at": "2026-12-14T09:00:00+07:00", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-12-14T09:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-12-14T09:00:05+07:00", "input": { "type": "begin" } },
     {
       "at": "2026-12-14T09:00:10+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
       }
     },
     {
       "at": "2026-12-14T09:00:15+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "conversation",
-            "item": "CONVERSATION-01"
-          }
+          "position": { "testPart": "conversation", "item": "CONVERSATION-01" }
         }
       }
     },
     {
       "at": "2026-12-14T09:00:20+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "SCRIPT-02"
-        }
-      },
+      "input": { "type": "navigate", "target": { "item": "SCRIPT-02" } },
       "expect": {
         "rejected": true,
         "test": {
-          "position": {
-            "testPart": "conversation",
-            "item": "CONVERSATION-01"
-          }
+          "position": { "testPart": "conversation", "item": "CONVERSATION-01" }
         }
       }
     },
     {
       "at": "2026-12-14T09:00:25+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "listening",
-            "item": "LISTENING-01"
-          }
+          "position": { "testPart": "listening", "item": "LISTENING-01" }
         }
       }
     },
-    {
-      "at": "2026-12-14T09:00:30+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-12-14T09:00:30+07:00", "input": { "type": "begin" } },
     {
       "at": "2026-12-14T09:00:35+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
       }
     },
     {
       "at": "2026-12-14T09:00:40+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      },
-      "expect": {
-        "test": {
-          "position": {
-            "item": "LISTENING-02"
-          }
-        }
-      }
+      "input": { "type": "navigate", "target": "next" },
+      "expect": { "test": { "position": { "item": "LISTENING-02" } } }
     },
     {
       "at": "2026-12-14T09:00:45+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "LISTENING-01"
-        }
-      },
+      "input": { "type": "navigate", "target": { "item": "LISTENING-01" } },
       "expect": {
         "rejected": true,
-        "test": {
-          "position": {
-            "item": "LISTENING-02"
-          }
-        }
+        "test": { "position": { "item": "LISTENING-02" } }
       }
     }
   ]

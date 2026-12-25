@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use bytes::Bytes;
 use peak_alloc::PeakAlloc;
-use provatia_qti_package::{Limits, Package, PackageError};
+use provatia_qti_package::{Limits, Package, PackageBuilder, PackageError};
 
 #[global_allocator]
 static ALLOCATOR: PeakAlloc = PeakAlloc;
@@ -118,23 +118,37 @@ fn writing_a_package_holds_no_file_whole() {
     assert!((1..image / 10).contains(&peak), "writing took {peak} bytes");
 }
 
+/// qti/content-packages#Manifest and documents that do not fit together
+#[test]
+fn building_a_package_takes_no_more_memory_than_the_limit() {
+    let _counting = COUNTING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let sections = vec![section_of_tables(); 4];
+    // The documents are counted at 18.5 MB, and the manifest at 12. A text
+    // takes the most for what is counted of it once it is read.
+    let metadata = lom(&format!("<a>{}</a>", "a".repeat(1_000_000)));
+    let limit = 19_500_000;
+    build(&package(&sections, ""), limit)
+        .0
+        .expect("the documents fit");
+    let described = with_files(&vec![item("<p/>"); 4], "", &metadata, Vec::new());
+    build(&described, limit).0.expect("the manifest fits");
+
+    let (built, peak) = build(&with_files(&sections, "", &metadata, Vec::new()), limit);
+    built.expect_err("the two do not fit together");
+    assert!((1..limit).contains(&peak), "building took {peak} bytes");
+}
+
 /// Packages in each of which one estimate decides, with its name, and the
 /// most that its memory may be counted at, in percent of what reading takes.
 fn constructs() -> [(&'static str, u64, Bytes); 12] {
-    let tables = "a<table><tr><td/></tr></table>".repeat(2_000);
-    // The package keeps the model of a section, and none of an item.
-    let section = format!(
-        r#"<qti-assessment-section {QTI} identifier="s" title="t" visible="true"><qti-rubric-block use="instructions" view="candidate"><qti-content-body>{tables}</qti-content-body></qti-rubric-block></qti-assessment-section>"#
-    );
+    let tables = tables();
     let identifiers = "a ".repeat(20_000);
     let name = "n".repeat(1_000);
     let references = repeated(2_000, |place| {
         format!(r#"<qti-assessment-item-ref identifier="r{place}" href="items/0.xml"/>"#)
     });
-    let metadata = format!(
-        r#"<metadata><lom xmlns="http://ltsc.ieee.org/xsd/LOM">{}</lom></metadata>"#,
-        r#"<a b=""/>"#.repeat(5_000)
-    );
     let images = |href: &str| format!(r#"<p><img src="{href}" alt=""/></p>"#).repeat(100);
     let stimulus = format!(
         r#"<qti-assessment-stimulus {QTI} identifier="s" title="t"><qti-stimulus-body>{}</qti-stimulus-body></qti-assessment-stimulus>"#,
@@ -153,7 +167,12 @@ fn constructs() -> [(&'static str, u64, Bytes); 12] {
     let one = |body: &str| package(&[item(body)], "");
     [
         ("tables", 135, one(&format!("<div>{tables}</div>"))),
-        ("tables of sections", 130, package(&vec![section; 4], "")),
+        // The package keeps the model of a section, and none of an item.
+        (
+            "tables of sections",
+            130,
+            package(&vec![section_of_tables(); 4], ""),
+        ),
         (
             "identifiers",
             185,
@@ -168,7 +187,12 @@ fn constructs() -> [(&'static str, u64, Bytes); 12] {
         (
             "metadata",
             145,
-            with_files(&[item("<p/>")], "", &metadata, Vec::new()),
+            with_files(
+                &[item("<p/>")],
+                "",
+                &lom(&r#"<a b=""/>"#.repeat(5_000)),
+                Vec::new(),
+            ),
         ),
         (
             "small items",
@@ -235,6 +259,48 @@ fn read(archive: &Bytes, limits: Limits) -> (Result<Package, PackageError>, u64)
         package,
         u64::try_from(peak).expect("a peak fits in 64 bits"),
     )
+}
+
+/// The archive built within `document_memory_bytes` of what the package of
+/// `archive` holds, and the most bytes that building it held.
+fn build(archive: &Bytes, document_memory_bytes: u64) -> (Result<Bytes, PackageError>, u64) {
+    let package = Package::read(archive, Limits::default()).expect("the package reads");
+    let mut builder = PackageBuilder::new("package".parse().expect("it is an identifier"));
+    for resource in &package.manifest().resources {
+        let files = resource.files.iter().map(|file| {
+            let packaged = package.file(file.path.as_str());
+            let bytes = packaged.expect("the package holds the file").bytes();
+            (file.path.clone(), bytes)
+        });
+        builder.resource(resource.clone(), files.collect::<Vec<_>>());
+    }
+    drop(package);
+    let before = ALLOCATOR.current_usage();
+    ALLOCATOR.reset_peak_usage();
+    let built = builder.build(Limits {
+        document_memory_bytes,
+        ..Limits::default()
+    });
+    let peak = ALLOCATOR.peak_usage().saturating_sub(before);
+    (built, u64::try_from(peak).expect("a peak fits in 64 bits"))
+}
+
+/// The content that takes the most memory for its length.
+fn tables() -> String {
+    "a<table><tr><td/></tr></table>".repeat(2_000)
+}
+
+/// A section whose rubric block holds [`tables`].
+fn section_of_tables() -> String {
+    let tables = tables();
+    format!(
+        r#"<qti-assessment-section {QTI} identifier="s" title="t" visible="true"><qti-rubric-block use="instructions" view="candidate"><qti-content-body>{tables}</qti-content-body></qti-rubric-block></qti-assessment-section>"#
+    )
+}
+
+/// The metadata of a resource, a LOM record of `content`.
+fn lom(content: &str) -> String {
+    format!(r#"<metadata><lom xmlns="http://ltsc.ieee.org/xsd/LOM">{content}</lom></metadata>"#)
 }
 
 /// An item with `body`.

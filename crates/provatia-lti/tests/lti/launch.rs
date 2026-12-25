@@ -337,9 +337,10 @@ async fn an_id_token_that_breaks_a_rule_is_rejected_for_it() {
 /// lti/messages#Line item over plain HTTP
 /// lti/messages#Return URL over plain HTTP
 /// lti/messages#Identifiers beyond their length
+/// lti/registrations#Password in a URL of a message
 #[tokio::test]
 async fn a_launch_naming_a_url_or_an_identifier_the_tool_cannot_take_is_rejected() {
-    let cases: [(&str, Change); 7] = [
+    let cases: [(&str, Change); 9] = [
         ("a line item that is no URL", |claims| {
             claims[GRADE_SERVICES]["lineitem"] = json!("lineitems/7");
         }),
@@ -353,6 +354,15 @@ async fn a_launch_naming_a_url_or_an_identifier_the_tool_cannot_take_is_rejected
             into_deep_linking_request(claims);
             claims[DEEP_LINKING_SETTINGS]["deep_link_return_url"] =
                 json!("http://platform.example/return");
+        }),
+        ("a line item with a password", |claims| {
+            claims[GRADE_SERVICES]["lineitem"] =
+                json!("https://:secret@platform.example/lineitems/7");
+        }),
+        ("a return URL with a user name", |claims| {
+            into_deep_linking_request(claims);
+            claims[DEEP_LINKING_SETTINGS]["deep_link_return_url"] =
+                json!("https://tool@platform.example/return");
         }),
         ("a line item of 2,049 bytes", |claims| {
             claims[GRADE_SERVICES]["lineitem"] = json!(line_item_of(2_049));

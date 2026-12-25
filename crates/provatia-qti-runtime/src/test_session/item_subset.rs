@@ -55,27 +55,6 @@ pub(super) fn value(
     }
 }
 
-/// The outcomes of the item of `place`, whose session is `item`, that await a
-/// score: an external one, or, where the item's processing stopped, that of a
-/// run which ends. None of an item never attempted does.
-pub(super) fn awaited<'p>(
-    item: &ItemSession,
-    place: &'p Place,
-) -> impl Iterator<Item = &'p Identifier> {
-    let is_attempted = item.num_attempts() > 0;
-    let has_stopped = item.stopped_processing().is_some();
-    let external = item.awaiting_external_scores(&place.item).into_iter();
-    let processed = place.item.item().outcome_declarations.iter();
-    external
-        .map(|(outcome, _)| outcome)
-        .chain(
-            processed
-                .filter(move |outcome| has_stopped && outcome.external_scored.is_none())
-                .map(|outcome| &outcome.identifier),
-        )
-        .filter(move |_| is_attempted)
-}
-
 /// The weight `weight` the item reference of `place` declares, 1 where it
 /// declares none (section 7.47.2).
 pub(super) fn weight_of(place: &Place, weight: &Identifier) -> f64 {
@@ -111,16 +90,16 @@ fn selected<'s>(
 ) -> impl Iterator<Item = (Cow<'s, ItemSession>, &'s Place)> {
     let include = categories(items.include_category.as_ref());
     let exclude = categories(items.exclude_category.as_ref());
+    let section = items.section_identifier.as_ref();
+    let section = section.map(|section| content.section(section).unwrap_or(section));
     session
         .items
         .iter()
         .filter_map(move |(&position, instance)| {
-            let in_section = items
-                .section_identifier
-                .as_ref()
-                .is_none_or(|section| instance.sections.contains(section));
+            let place = session.place_at(content, position)?;
+            let in_section = section.is_none_or(|section| place.sections.contains(section));
             let in_any = |categories: &BTreeSet<&Identifier>| {
-                instance
+                place
                     .categories
                     .iter()
                     .any(|category| categories.contains(category))
@@ -131,7 +110,6 @@ fn selected<'s>(
             if !chosen {
                 return None;
             }
-            let place = session.place_at(content, position)?;
             let item = match &instance.session {
                 Some(item) => Cow::Borrowed(item),
                 None => Cow::Owned(session.derived_session(content, place, instance)),
@@ -233,7 +211,7 @@ fn values(
     let mut values: Vec<Single> = selected(session, content, items)
         .filter_map(|(item, place)| {
             let variable = mapped(place, variable);
-            if awaited(&item, place).any(|outcome| outcome == variable) {
+            if item.unsettled_outcomes(&place.item).contains(variable) {
                 reads_unsettled.set(true);
             }
             let VariableValue::Single(single) = item.submitted(variable) else {

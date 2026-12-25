@@ -1,6 +1,7 @@
 import type { AvailableMoves, ItemKey } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
+import { movesWith } from "../samples/attempts.ts";
 import "../src/shell/later-components.ts";
 import { focusOnceUpdated } from "./support.ts";
 
@@ -14,6 +15,8 @@ interface Arguments {
   readonly unanswered: boolean;
   /** The items flagged. */
   readonly flagged: readonly string[];
+  /** The questions of the items that stand for several, by item. */
+  readonly questions: AvailableMoves["questions"];
   /** The moves the kernel reports as available, but for the common ones. */
   readonly moves: Partial<AvailableMoves>;
   /** Whether the end waits for every answer. */
@@ -31,25 +34,12 @@ type Story = StoryObj<Arguments>;
 /** The page before the end that `story` describes, at the fourth question. */
 function render(story: Arguments): HTMLElement {
   const check = document.createElement("provatia-answer-check");
-  check.moves = {
-    next: false,
-    previous: true,
-    items: ["I1", "I2", "I3", "I4"] as ItemKey[],
-    answered: [],
-    chosen_labels: {},
-    without_interaction: [],
-    closed_unanswered: [],
-    end_test_part: false,
-    end_test: true,
-    next_submits: false,
-    next_needs_response: false,
-    next_ends_test: false,
-    ...story.moves,
-  };
+  check.moves = movesWith({ next: false, previous: true, ...story.moves });
   check.asked = story.asked;
   check.answered = story.answered as ItemKey[];
   check.unanswered = story.unanswered;
   check.flagged = story.flagged as ItemKey[];
+  check.questions = story.questions;
   check.position = "I4" as ItemKey;
   check.endWaits = story.endWaits;
   check.busy = story.busy;
@@ -66,8 +56,8 @@ function render(story: Arguments): HTMLElement {
  * `<provatia-answer-check>` is the page that comes before the end: the
  * questions still open, each with a control that opens it, the control that
  * ends, and the way back. It comes also before the next question of a linear
- * part where the one on screen is not answered. Its controls dispatch a `NavigateEvent` or an
- * `EndTestEvent`, and the host does what they ask.
+ * part where the one on screen is not answered. Its controls dispatch a
+ * `NavigateEvent` or an `EndTestEvent`, and the host does what they ask.
  */
 const META: Meta<Arguments> = {
   title: "Shell/Answer check",
@@ -84,6 +74,7 @@ const META: Meta<Arguments> = {
     answered: ["I1", "I3"],
     unanswered: false,
     flagged: ["I1"],
+    questions: {},
     moves: {},
     endWaits: false,
     busy: false,
@@ -102,6 +93,20 @@ export const Default: Story = {};
  * no end, and says when it comes.
  */
 export const Waits: Story = { args: { endWaits: true } };
+
+/**
+ * On a phone, two flagged items: one stands for ten questions, of which one is
+ * answered, and the other is a page with a long title.
+ */
+export const SeveralNarrow: Story = {
+  parameters: { layout: "none" },
+  args: {
+    answered: [],
+    flagged: ["I1", "I3"],
+    questions: { I1: { count: 10, answered: 1 } },
+    moves: { titles: { I3: "Pertanggungjawaban" } },
+  },
+};
 
 /** Every question is answered. */
 export const Complete: Story = {

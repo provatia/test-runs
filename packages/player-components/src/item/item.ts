@@ -20,10 +20,6 @@ import { DocumentCards } from "../accessibility/card-documents.js";
 import type { LineReader } from "../accessibility/line-reader.js";
 import type { ReadAloudControl } from "../accessibility/read-aloud-control.js";
 import {
-  supportedVariant,
-  VariantOverride,
-} from "../accessibility/theme-variant.js";
-import {
   contentChange,
   isContentChanged,
   loadImagesAgain,
@@ -117,7 +113,9 @@ const CONTENT = ["markup", "stimuli", "rubricBlocks", "catalogCards"] as const;
  * item.rubricBlocks = view.rubric_blocks;
  * item.responses = view.responses;
  * item.addEventListener("provatia-response-changed", (event) => {
- *   item.responses = { ...item.responses, [event.identifier]: event.value };
+ *   if (event.value !== undefined) {
+ *     item.responses = { ...item.responses, [event.identifier]: event.value };
+ *   }
  * });
  * ```
  */
@@ -379,9 +377,7 @@ export class ProvatiaItem extends LocalizedElement {
    * or failed to load, which a `RenderingFailedEvent` reports.
    */
   #presenting: Promise<void> = Promise.resolve();
-  /** The variant of the theme the supports name on the item renderer. */
-  readonly #variant = new VariantOverride(this);
-  /** The presentation the supports ask of the item renderer's content. */
+  /** The presentation the supports ask of the item renderer and its content. */
   readonly #presentation = new AppliedPresentation(this);
   /**
    * Reads aloud the rubric blocks, the stimuli, the body, and the modal
@@ -551,9 +547,6 @@ export class ProvatiaItem extends LocalizedElement {
     }
     // For the presentation that the supports ask for, where it failed to.
     this.requestUpdate();
-    if (this.shadowRoot?.querySelector('[part="unloaded"] :focus') != null) {
-      void this.#keepFocus();
-    }
   }
 
   /**
@@ -564,6 +557,18 @@ export class ProvatiaItem extends LocalizedElement {
    */
   async highlight(): Promise<void> {
     (await this.#showHighlights())?.highlight();
+  }
+
+  /**
+   * Gives the focus to the question. The element itself takes none, since Tab
+   * passes over the whole shadow root of one with a negative `tabindex`.
+   */
+  override focus(options?: FocusOptions): void {
+    const layout = this.renderRoot.querySelector<HTMLElement>(".layout");
+    if (layout !== null) {
+      layout.tabIndex = -1;
+      layout.focus(options);
+    }
   }
 
   override connectedCallback(): void {
@@ -671,6 +676,21 @@ export class ProvatiaItem extends LocalizedElement {
       component.status =
         this.readOnly && this.status === "interacting" ? "closed" : this.status;
       component.state = heldFor(this.states, component.responseIdentifier);
+    }
+  }
+
+  protected override update(changed: PropertyValues<this>): void {
+    const focused = this.shadowRoot?.activeElement;
+    super.update(changed);
+    if (
+      // A host that shows another question, whose content has a root of its
+      // own, moves the focus itself.
+      focused?.shadowRoot === null &&
+      !focused.isConnected &&
+      !changed.has("markup")
+    ) {
+      // It never rejects.
+      void this.#keepFocus();
     }
   }
 
@@ -787,9 +807,9 @@ export class ProvatiaItem extends LocalizedElement {
 
   /**
    * Applies to `rendering` the presentation the supports ask for, where it
-   * shows another rendering or part, or the supports changed: the host names the
-   * variant of the theme they ask for, and, once the code of each support
-   * turned on has loaded, the item renderer's own root and the root of
+   * shows another rendering or part, or the supports changed: once the code of
+   * each support turned on has loaded, the host names the variant of the theme
+   * they ask for, the item renderer's own root and the root of
    * the body, the modal feedback, each stimulus, and each rubric block
    * take the presentation, with the captions of their videos, each portable
    * custom interaction is given the supports, whose frame takes the
@@ -810,7 +830,6 @@ export class ProvatiaItem extends LocalizedElement {
     }
     const presented = { supports, rendering, feedback };
     this.#presented = presented;
-    this.#variant.apply(supportedVariant(supports));
     this.#presenting = this.#applyPresentation(presented).catch(
       (error: unknown) => {
         if (this.#presented === presented) {
@@ -976,18 +995,17 @@ export class ProvatiaItem extends LocalizedElement {
   }
 
   /**
-   * Gives the focus of the control that asks for what did not load, which goes
-   * as that is asked for, to the item, or to the control where it did not load
-   * this time either.
+   * Gives the focus of a control that is gone to what stands in its place: the
+   * control that asks for what did not load, where it did not this time
+   * either, or the words on a final answer, or else the question.
    */
   async #keepFocus(): Promise<void> {
     // What does not load is told as it fails.
     await this.updateComplete.catch(() => undefined);
     if (document.activeElement === document.body) {
-      this.tabIndex = -1;
       (
         this.renderRoot.querySelector<HTMLElement>(
-          '[part="unloaded"] button',
+          '[part="unloaded"] button, [part="final-answer"] [role="status"]',
         ) ?? this
       ).focus();
     }
@@ -1050,7 +1068,7 @@ export class ProvatiaItem extends LocalizedElement {
               role="alert"
               lang=${language}
             >
-              <span>${strings.item.unloaded}</span>
+              <bdi>${strings.item.unloaded}</bdi>
               <button
                 class="provatia-button"
                 @click=${({ currentTarget }: Event) => {
@@ -1073,7 +1091,7 @@ export class ProvatiaItem extends LocalizedElement {
               class="provatia-notice"
               lang=${language}
             >
-              ${strings.item.timeCounts}
+              <bdi>${strings.item.timeCounts}</bdi>
             </div>`
           : nothing
       }

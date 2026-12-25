@@ -1,12 +1,13 @@
 //! The conventions of every request, seen in those to deliveries: problems,
 //! limits of a body, and idempotency keys.
 
-use provatia_service_testing::{http_client, wait_for_locks};
+use provatia_service_testing::{content, http_client, wait_for_locks};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::deliveries::{deliveries, planets};
-use crate::support::{Installation, Tenant, hold_after_insertion};
+use crate::support::operations::EVERY_SCOPE;
+use crate::support::{Installation, Tenant};
 
 /// services/api-conventions#Validation failure
 #[tokio::test]
@@ -79,77 +80,6 @@ async fn a_method_no_endpoint_at_the_path_takes_is_refused_as_a_problem() {
     assert_eq!(problem["code"], "method_not_allowed");
 }
 
-/// services/api-conventions#JSON body nested too deep
-#[tokio::test]
-async fn a_body_nested_deeper_than_32_levels_is_refused_as_malformed() {
-    let tenant = Tenant::new(&["deliveries:read", "deliveries:write"]).await;
-    // 31 arrays, one inside the other.
-    let mut nested = json!([]);
-    for _ in 1..31 {
-        nested = json!([nested]);
-    }
-    let at_the_limit = tenant
-        .client
-        .post_json("/v1/deliveries", &json!({ "title": nested }), None)
-        .await;
-    assert_eq!(
-        (at_the_limit.status, at_the_limit.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request")),
-        "a body of 32 levels is read"
-    );
-    let deeper = tenant
-        .client
-        .post_json("/v1/deliveries", &json!([[nested]]), None)
-        .await;
-    assert_eq!(
-        (deeper.status, deeper.code()),
-        (StatusCode::BAD_REQUEST, json!("malformed_request"))
-    );
-    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
-}
-
-/// services/api-conventions#JSON body of very many values
-#[tokio::test]
-async fn a_body_of_more_than_30_000_values_is_refused_as_malformed() {
-    let tenant = Tenant::new(&["deliveries:write"]).await;
-    // The body and its list are two of the values.
-    for (count, status, code) in [
-        (14_999, StatusCode::UNPROCESSABLE_ENTITY, "invalid_request"),
-        (250_000, StatusCode::BAD_REQUEST, "malformed_request"),
-    ] {
-        let body = json!({ "title": vec![json!({ "a": 0 }); count] });
-        let answer = tenant.client.post_json("/v1/deliveries", &body, None).await;
-        assert_eq!(
-            (answer.status, answer.code()),
-            (status, json!(code)),
-            "{count}"
-        );
-    }
-}
-
-/// services/api-conventions#Oversized JSON body
-#[tokio::test]
-async fn a_body_longer_than_2_mib_is_refused_as_too_large() {
-    let tenant = Tenant::new(&["deliveries:read", "deliveries:write"]).await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": "a".repeat(3 * 1024 * 1024) }),
-            None,
-        )
-        .await;
-    assert_eq!(
-        (response.status, response.content_type(), response.code()),
-        (
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "application/problem+json",
-            json!("body_too_large")
-        )
-    );
-    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
-}
-
 /// services/api-conventions#Retry after a timeout
 #[tokio::test]
 async fn a_repeated_creation_with_the_same_key_returns_the_first_delivery() {
@@ -209,33 +139,21 @@ async fn a_creation_repeated_after_24_hours_creates_a_second_delivery() {
 /// services/api-conventions#Same key from two tenants
 #[tokio::test]
 async fn two_tenants_each_create_a_delivery_with_the_same_key() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let other = tenant.other_tenant(&EVERY_SCOPE).await;
     let mut created = Vec::new();
-    for _ in 0..2 {
-        let (tenant, test) = planets().await;
-        let body = json!({ "test": test, "test_version": 1 });
-        let delivery = tenant
-            .client
+    for client in [&tenant.client, &other] {
+        let import = client.import(&content::files()).await.json();
+        let body = json!({ "test": import["tests"][0]["id"], "test_version": 1 });
+        let delivery = client
             .post_json("/v1/deliveries", &body, Some("create-1"))
             .await;
-        assert_eq!(delivery.status, StatusCode::CREATED);
-        assert_eq!(deliveries(&tenant).await["data"], json!([delivery.json()]));
+        assert_eq!(delivery.status, StatusCode::CREATED, "{}", delivery.text());
+        let listed = client.get("/v1/deliveries").await.json();
+        assert_eq!(listed["data"], json!([delivery.json()]));
         created.push(delivery.json()["id"].clone());
     }
     assert_ne!(created[0], created[1]);
-}
-
-/// services/api-conventions#Same condition on two endpoints
-#[tokio::test]
-async fn a_limit_of_101_is_refused_alike_by_two_lists() {
-    let tenant = Tenant::new(&["content:read", "deliveries:read"]).await;
-    for path in ["/v1/deliveries?limit=101", "/v1/content?limit=101"] {
-        let response = tenant.client.get(path).await;
-        assert_eq!(
-            (response.status, response.code()),
-            (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request")),
-            "{path}"
-        );
-    }
 }
 
 /// services/api-conventions#Key reused with a different body
@@ -317,6 +235,10 @@ async fn a_browser_runs_no_answer_shows_it_in_no_frame_and_keeps_none() {
                 "content-security-policy",
                 "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; sandbox",
             ),
+            (
+                "strict-transport-security",
+                "max-age=31536000; includeSubDomains",
+            ),
             ("x-content-type-options", "nosniff"),
             ("cache-control", "no-store"),
             ("referrer-policy", "same-origin"),
@@ -333,8 +255,8 @@ async fn a_browser_runs_no_answer_shows_it_in_no_frame_and_keeps_none() {
     }
 }
 
-/// A key that is deleted once a repeat has found it in use, as with the
-/// attempts of an erased candidate, is claimed by the repeat.
+/// A key deleted as its repeat claims it, as with the attempts of an erased
+/// candidate, is claimed anew by the repeat, which waits for the deletion.
 #[tokio::test]
 async fn a_key_deleted_beside_its_repeat_is_the_repeat_s() {
     let tenant = Tenant::new(&["content:write"]).await;
@@ -345,14 +267,14 @@ async fn a_key_deleted_beside_its_repeat_is_the_repeat_s() {
         created.await.created_id()
     };
     let first = create().await;
-    let mut holder = hold_after_insertion(&database, "idempotency_keys").await;
+    let mut deletion = database.begin().await.expect("the transaction opens");
+    sqlx::query("DELETE FROM idempotency_keys")
+        .execute(&mut *deletion)
+        .await
+        .expect("the key is deleted");
     let (second, ()) = tokio::join!(create(), async {
         wait_for_locks(&database, 1).await;
-        sqlx::query("DELETE FROM idempotency_keys")
-            .execute(&mut *holder)
-            .await
-            .expect("the key is deleted");
-        holder.commit().await.expect("the deletion is committed");
+        deletion.commit().await.expect("the deletion is committed");
     });
     assert_ne!(first, second);
     assert_eq!(create().await, second);

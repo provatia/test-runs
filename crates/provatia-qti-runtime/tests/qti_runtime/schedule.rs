@@ -2,19 +2,19 @@
 //! leaves it at its close, later by the time added, granted, and suspended,
 //! and never enters a part that closed before it started.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use provatia_qti::Identifier;
 use provatia_qti::pnp::{AdditionalTime, TimeMultiplier};
 use provatia_qti_runtime::{
-    Context, ItemState, ItemsNeeded, Move, PartWindow, Restored, StageOutcomes, TestContent,
-    TestInputError, TestSession, TestSetup, TestState, Timestamp,
+    ItemState, ItemsNeeded, Move, PartWindow, Restored, StageOutcomes, TestContent, TestInputError,
+    TestSession, TestSetup, TestState, Timestamp,
 };
 
 use crate::support::{
-    adaptive_section, adaptive_subtests, at, choice, held, item_ref, key, plan, points, section,
-    standing, subtests, test_part,
+    adaptive_section, adaptive_subtests, at, choice, constant, held, item_ref, key, plan, points,
+    rule, section, standing, subtests, test_part,
 };
 
 /// The time of day `hours`:`minutes`:`seconds`, counted from midnight.
@@ -65,12 +65,9 @@ fn scheduled_from(
         content,
         start,
         TestSetup {
-            seed: 5,
-            context: Context::default(),
             additional_time: additional,
-            unit_additional_time: BTreeMap::new(),
-            exposure: None,
             part_schedule: schedule(opens, time(2, 25, 0)),
+            ..TestSetup::new(5)
         },
     )
     .expect("the setup gives no context")
@@ -90,6 +87,37 @@ fn left(
         .flatten()
         .expect("the unit runs a maximum time")
         .as_secs_f64()
+}
+
+#[test]
+fn a_part_that_ended_shows_its_feedback_at_the_end_alone_while_the_next_awaits_its_opening() {
+    let feedback = |access: &str| {
+        format!(
+            r#"<qti-test-feedback access="{access}" outcome-identifier="LEVEL" show-hide="hide" identifier="high"><qti-content-body><p>{access}</p></qti-content-body></qti-test-feedback>"#
+        )
+    };
+    let modes = ["nonlinear", "individual"];
+    let math = section("S1", &item_ref("I1", "")) + &feedback("during") + &feedback("atEnd");
+    let level = r#"<qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="identifier"/>"#;
+    let content = points(&[
+        level.to_owned() + &test_part("math", modes, &math),
+        test_part("english", modes, &section("S2", &item_ref("I2", ""))),
+    ]);
+    let shown = |session: &TestSession| -> Vec<String> {
+        let feedback = session.feedback(&content).into_iter();
+        feedback.map(|shown| shown.access.to_string()).collect()
+    };
+    let mut session = scheduled(&content, time(1, 30, 0), None);
+    session.begin(&content, time(1, 31, 0)).expect("I1 begins");
+    session
+        .submit(&content, time(1, 32, 0), &key("I1"))
+        .expect("I1 is submitted");
+    assert_eq!(shown(&session), ["during"]);
+    session
+        .end_test_part(&content, time(2, 10, 0))
+        .expect("the candidate ends math");
+    assert_eq!(session.state(), TestState::AwaitingOpening);
+    assert_eq!(shown(&session), ["atEnd"]);
 }
 
 /// kernel/candidate-session#Part ended before the next opens
@@ -189,21 +217,46 @@ fn a_suspension_moves_the_close_of_the_part_and_of_the_next_later() {
     assert_eq!(session.next_expiry(&content), Some(time(3, 5, 0)));
 }
 
+/// The 55 minutes `math` may declare are those it is scheduled for.
+///
 /// kernel/candidate-session#Time granted in a scheduled part
 #[test]
-fn time_granted_to_a_scheduled_part_moves_its_close() {
-    let content = subtests();
-    let mut session = scheduled(&content, time(1, 30, 0), None);
-    session
-        .grant_time(
-            &content,
-            time(2, 20, 0),
-            &Identifier::from_static("math"),
-            Duration::from_secs(600),
-        )
-        .expect("math closes at a time");
-    assert_eq!(left(&session, &content, time(2, 20, 0), "math"), 900.0);
-    assert_eq!(session.next_expiry(&content), Some(time(2, 35, 0)));
+fn time_granted_to_a_scheduled_part_or_to_the_test_in_it_moves_the_close_of_the_part() {
+    let limits = |seconds: u32| format!(r#"<qti-time-limits max-time="{seconds}"/>"#);
+    for (declared, unit, left_in_math) in [
+        ("", "math", 900.0),
+        ("", "test-structure-template-default-nonlinear", 900.0),
+        (&*limits(3_300), "math", 900.0),
+        (
+            &*limits(3_300),
+            "test-structure-template-default-nonlinear",
+            300.0,
+        ),
+    ] {
+        let modes = ["linear", "individual"];
+        let math = declared.to_owned() + &section("S1", &item_ref("I1", ""));
+        let content = points(&[
+            limits(18_000) + &test_part("math", modes, &math),
+            test_part("english", modes, &section("S2", &item_ref("I2", ""))),
+        ]);
+        let mut session = scheduled(&content, time(1, 30, 0), None);
+        let (now, unit) = (time(2, 20, 0), Identifier::from_static(unit));
+        session
+            .grant_time(&content, now, &unit, Duration::from_secs(600))
+            .expect("the unit has a maximum time");
+        assert_eq!(
+            left(&session, &content, now, "math"),
+            left_in_math,
+            "{unit} {declared}"
+        );
+        session
+            .end_test_part(&content, time(2, 24, 0))
+            .expect("the candidate ends math");
+        session
+            .end_elapsed(&content, time(2, 25, 0))
+            .expect("english opens");
+        assert_eq!(left(&session, &content, time(2, 25, 0), "english"), 1_800.0);
+    }
 }
 
 /// kernel/candidate-session#Additional testing time
@@ -246,6 +299,149 @@ fn a_session_started_as_a_part_closes_enters_the_next() {
     assert_eq!(standing(&session, &content).as_deref(), Some("I3"));
 }
 
+/// Three parts of one item each, or, `adaptive`, of an adaptive section,
+/// which open at 0, 100, and 200 seconds, the second under `condition`; and a
+/// session of them created at 0 with the seed `seed`.
+fn three_parts(condition: &str, adaptive: bool, seed: u64) -> (TestContent, TestSession) {
+    let linear = ["linear", "individual"];
+    let held = |name: &str, item: &str| {
+        if adaptive {
+            adaptive_section(name, "", &item_ref(item, ""))
+        } else {
+            section(name, &item_ref(item, ""))
+        }
+    };
+    let content = points(&[
+        test_part("P1", linear, &section("S1", &item_ref("I1", ""))),
+        test_part("P2", linear, &(condition.to_owned() + &held("S2", "I2"))),
+        test_part("P3", linear, &held("S3", "I3")),
+    ]);
+    let windows = ["P1", "P2", "P3"].into_iter().zip([0, 100, 200]);
+    let window = |opens: i64| PartWindow {
+        opens: at(opens * 1_000),
+        closes: at((opens + 100) * 1_000),
+    };
+    let setup = TestSetup {
+        part_schedule: windows
+            .map(|(part, opens)| (Identifier::from_static(part), window(opens)))
+            .collect(),
+        ..TestSetup::new(seed)
+    };
+    let session = TestSession::with_setup(&content, at(0), setup).expect("it gives no context");
+    (content, session)
+}
+
+/// qti/test-processing#Pre-condition on a scheduled test part
+#[test]
+fn a_session_awaits_the_first_part_that_the_pre_conditions_allow() {
+    let never = rule("qti-pre-condition", "", &constant("boolean", "false"));
+    for (adaptive, first) in [(false, "I3"), (true, "S3")] {
+        let (content, mut session) = three_parts(&never, adaptive, 5);
+        session
+            .end_test_part(&content, at(50_000))
+            .expect("the candidate ends P1");
+        for moment in [50_000, 100_000, 199_999] {
+            session
+                .end_elapsed(&content, at(moment))
+                .expect("every item is held");
+            assert_eq!(
+                session.awaited_opening(),
+                Some((&Identifier::from_static("P3"), at(200_000))),
+                "at {moment} ms"
+            );
+        }
+        session
+            .end_elapsed(&content, at(200_000))
+            .expect("every item is held");
+        assert_eq!(standing(&session, &content).as_deref(), Some(first));
+    }
+}
+
+/// A part that opens and presents nothing gives way to the next, which has
+/// yet to open.
+#[test]
+fn a_session_awaits_the_part_after_one_whose_only_item_is_skipped() {
+    let linear = ["linear", "individual"];
+    let never = rule("qti-pre-condition", "", &constant("boolean", "false"));
+    let content = points(&[
+        test_part("math", linear, &section("S1", &item_ref("I1", &never))),
+        test_part("english", linear, &section("S2", &item_ref("I2", ""))),
+    ]);
+    let session = scheduled(&content, time(1, 30, 0), None);
+    let (part, _) = session.awaited_opening().expect("math presents nothing");
+    assert_eq!(part.as_str(), "english");
+}
+
+/// Whether `P2` is given is drawn once, as `P1` ends.
+#[test]
+fn the_pre_condition_of_a_part_awaited_is_not_evaluated_again_as_it_opens() {
+    let drawn = format!(
+        r#"<qti-equal tolerance-mode="exact"><qti-random-integer min="0" max="1"/>{}</qti-equal>"#,
+        constant("integer", "0")
+    );
+    let drawn = rule("qti-pre-condition", "", &drawn);
+    let mut awaited_both = BTreeSet::new();
+    for seed in 0..24 {
+        let (content, mut session) = three_parts(&drawn, false, seed);
+        session
+            .end_test_part(&content, at(50_000))
+            .expect("the candidate ends P1");
+        let (part, opens) = session.awaited_opening().expect("neither part has opened");
+        let first = if part.as_str() == "P2" { "I2" } else { "I3" };
+        awaited_both.insert(first);
+        session
+            .end_elapsed(&content, opens)
+            .expect("every item is held");
+        assert_eq!(
+            standing(&session, &content).as_deref(),
+            Some(first),
+            "with the seed {seed}"
+        );
+    }
+    assert_eq!(awaited_both.len(), 2, "either part is drawn");
+}
+
+#[test]
+fn a_minimum_time_holds_a_part_whose_next_has_yet_to_open() {
+    let minimum = r#"<qti-time-limits min-time="60"/>"#;
+    let linear = ["linear", "individual"];
+    for (of_part, of_section) in [(minimum, ""), ("", minimum)] {
+        let held = section("S1", &(of_section.to_owned() + &item_ref("I1", "")));
+        let content = points(&[
+            test_part("math", linear, &(of_part.to_owned() + &held)),
+            test_part("english", linear, &section("S2", &item_ref("I2", ""))),
+        ]);
+        let mut session = scheduled(&content, time(1, 30, 0), None);
+        session.begin(&content, time(1, 30, 0)).expect("I1 begins");
+        assert_eq!(
+            session.navigate(&content, time(1, 30, 10), Move::Next),
+            Err(TestInputError::MinimumTime(Duration::from_secs(50)))
+        );
+        session
+            .navigate(&content, time(1, 31, 0), Move::Next)
+            .expect("the minimum time has passed");
+        assert_eq!(session.state(), TestState::AwaitingOpening);
+    }
+}
+
+/// qti/test-processing#Time for a section that has ended
+#[test]
+fn no_time_is_granted_to_a_part_passed_by_while_the_next_has_yet_to_open() {
+    let never = rule("qti-pre-condition", "", &constant("boolean", "false"));
+    let (content, mut session) = three_parts(&never, false, 5);
+    session
+        .end_test_part(&content, at(50_000))
+        .expect("the candidate ends P1");
+    let minute = Duration::from_secs(60);
+    let mut grant = |part: &'static str| {
+        session.grant_time(&content, at(60_000), &Identifier::from_static(part), minute)
+    };
+    let ended = |part| Err(TestInputError::UnitEnded(Identifier::from_static(part)));
+    assert_eq!(grant("P1"), ended("P1"));
+    assert_eq!(grant("P2"), ended("P2"));
+    assert_eq!(grant("P3"), Ok(()));
+}
+
 #[test]
 fn a_session_does_not_wait_for_the_opening_of_a_part_after_its_own() {
     let linear = ["linear", "individual"];
@@ -261,38 +457,72 @@ fn a_session_does_not_wait_for_the_opening_of_a_part_after_its_own() {
     assert_eq!(standing(&session, &content).as_deref(), Some("I1"));
 }
 
+/// The candidate waits five minutes for the first stage and has its item for
+/// ten; 40 minutes are the time the part itself declares.
+///
+/// qti/test-processing#Waiting for an adaptive stage in a scheduled test part
 #[test]
-fn the_wait_for_a_stage_counts_against_the_scheduled_part_alone() {
-    let limits = r#"<qti-time-limits max-time="600"/>"#;
+fn the_wait_for_a_stage_brings_the_close_of_the_part_nearer_and_takes_no_other_time() {
+    let limits = |seconds: u32| format!(r#"<qti-time-limits max-time="{seconds}"/>"#);
     let linear = ["linear", "individual"];
+    let a1 = Identifier::from_static("A1");
+    for (declared, waiting, answering, ends) in [
+        (String::new(), 3_000.0, 2_400.0, time(2, 25, 0)),
+        (limits(2_400), 2_400.0, 1_800.0, time(2, 15, 0)),
+    ] {
+        let math = declared.clone() + &adaptive_section("A1", &limits(3_600), &item_ref("I1", ""));
+        let content = points(&[
+            limits(3_600),
+            test_part("math", linear, &math),
+            test_part("english", linear, &section("S2", &item_ref("I3", ""))),
+        ]);
+        let test_itself = "test-structure-template-default-nonlinear";
+        let mut session = scheduled(&content, time(1, 30, 0), None);
+        assert_eq!(session.next_expiry(&content), Some(time(2, 25, 0)));
+        let units = [test_itself, "math", "A1"];
+        let at_five = units.map(|unit| left(&session, &content, time(1, 35, 0), unit));
+        assert_eq!(at_five, [3_600.0, waiting, 3_600.0], "waiting {declared}");
+        session
+            .stage(
+                &content,
+                time(1, 35, 0),
+                &a1,
+                &[Identifier::from_static("I1")],
+                StageOutcomes::default(),
+            )
+            .expect("I1 is in the pool");
+        let at_ten = units.map(|unit| left(&session, &content, time(1, 45, 0), unit));
+        assert_eq!(
+            at_ten,
+            [3_000.0, answering, 3_000.0],
+            "answering {declared}"
+        );
+        assert_eq!(session.next_expiry(&content), Some(ends), "{declared}");
+    }
+}
+
+/// qti/test-processing#Late submission allowed
+#[test]
+fn a_scheduled_part_that_allows_late_submission_expires_as_it_closes() {
+    let late = r#"<qti-time-limits max-time="2400" allow-late-submission="true"/>"#;
+    let individual = ["linear", "individual"];
+    let math = late.to_owned() + &section("S1", &item_ref("I1", ""));
     let content = points(&[
-        limits.to_owned(),
-        test_part(
-            "math",
-            linear,
-            &adaptive_section("A1", limits, &item_ref("I1", "")),
-        ),
-        test_part("english", linear, &section("S2", &item_ref("I3", ""))),
+        test_part("math", individual, &math),
+        test_part("english", individual, &section("S2", &item_ref("I3", ""))),
     ]);
-    let session = scheduled(&content, time(1, 30, 0), None);
-    assert_eq!(session.state(), TestState::AwaitingStage);
-    let test_itself = content.test().identifier.clone();
-    let left: Vec<(Identifier, Option<Duration>)> = session
-        .timed_units(&content, time(1, 35, 0))
-        .into_iter()
-        .map(|unit| (unit.identifier, unit.remaining))
-        .collect();
+    let mut session = scheduled(&content, time(1, 30, 0), None);
+    session
+        .begin(&content, time(1, 30, 0))
+        .expect("the candidate begins I1");
     assert_eq!(
-        left,
-        [
-            (test_itself, Some(Duration::from_mins(10))),
-            (
-                Identifier::from_static("math"),
-                Some(Duration::from_mins(50))
-            ),
-            (Identifier::from_static("A1"), Some(Duration::from_mins(10))),
-        ]
+        session.maximum_time(&content, &Identifier::from_static("math")),
+        Some(Duration::from_mins(40)),
+        "the lesser of its 40 minutes and the 55 that it is open"
     );
+    let ended = session.end_elapsed(&content, time(2, 11, 0));
+    assert_eq!(ended, Ok(Vec::new()), "its 40 minutes ended at 02:10");
+    assert_eq!(session.next_expiry(&content), Some(time(2, 25, 0)));
 }
 
 /// kernel/candidate-session#Candidate who missed a part
@@ -423,4 +653,13 @@ fn a_scheduled_part_closes_while_its_session_awaits_a_stage() {
         .expect("every item is held");
     assert_eq!(standing(&session, &content).as_deref(), Some("I3"));
     assert_eq!(left(&session, &content, time(2, 25, 0), "english"), 1_800.0);
+}
+
+/// kernel/candidate-session#Last item of a linear test
+#[test]
+fn the_last_item_ends_the_test_where_an_adaptive_part_closed_before_the_session_started() {
+    let content = adaptive_subtests();
+    let session = scheduled(&content, time(2, 30, 0), None);
+    assert_eq!(standing(&session, &content).as_deref(), Some("I3"));
+    assert!(session.moves(&content, time(2, 30, 0)).next_ends_test);
 }

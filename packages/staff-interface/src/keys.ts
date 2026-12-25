@@ -27,12 +27,7 @@ const PRESSED = "a, button, summary";
 
 /** Whether the keys are on. */
 function areOn(): boolean {
-  try {
-    return localStorage.getItem(KEPT) === null;
-  } catch {
-    // A browser that keeps nothing for the page leaves them on.
-    return true;
-  }
+  return localStorage.getItem(KEPT) === null;
 }
 
 /** Calls `listener` when they are turned on or off; returns its removal. */

@@ -36,7 +36,7 @@
     "expect": {
       "test": {
         "remaining": {
-          "suspended-test": 3600
+          "suspension-test-time": 3600
         }
       }
     }
@@ -57,7 +57,7 @@
         "test": {
           "state": "suspended",
           "remaining": {
-            "suspended-test": 2400
+            "suspension-test-time": 2400
           },
           "items": {
             "I1": {
@@ -105,7 +105,7 @@
         "test": {
           "state": "interacting",
           "remaining": {
-            "suspended-test": 2400
+            "suspension-test-time": 2400
           },
           "items": {
             "I1": {
@@ -130,7 +130,7 @@
       "expect": {
         "test": {
           "remaining": {
-            "suspended-test": 2340
+            "suspension-test-time": 2340
           }
         }
       }

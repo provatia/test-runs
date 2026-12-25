@@ -1,5 +1,5 @@
 {
-  "admission-closes-before-start": {
+  "admission-closes": {
     "verdict": "met",
     "runs": ["browser: no start after admission closes"]
   },
@@ -14,6 +14,10 @@
   "kinds-of-question": {
     "verdict": "met",
     "runs": ["scores.json", "browser: four options"]
+  },
+  "no-report-when-terminated": {
+    "verdict": "met",
+    "runs": ["browser: no report when terminated"]
   },
   "no-return-to-ended-part": {
     "verdict": "met",

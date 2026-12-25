@@ -1,8 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
-  fileData,
-  fileReference,
+  fileMember,
   fileValue,
   givenFile,
   withFileData,
@@ -77,12 +76,12 @@ test("a file larger than one conversion keeps its bytes from base64 and back", a
   expect(new Uint8Array((await file?.file.arrayBuffer()) ?? [])).toEqual(bytes);
 });
 
-test("a file the kernel recorded refers to its candidate file until its bytes are given", () => {
+test("a file the kernel recorded names its candidate file, and takes its bytes", () => {
   const recorded = {
     base: { file: { name: "report.pdf", mime: "application/pdf", id: FILE } },
   };
-  expect(fileReference(recorded)).toBe(FILE);
-  expect(fileData(recorded)).toBeUndefined();
+  expect(fileMember(recorded, "id")).toBe(FILE);
+  expect(fileMember(recorded, "data")).toBeUndefined();
   const shown = withFileData(recorded, btoa(PDF));
   expect(shown).toEqual({
     base: {
@@ -94,7 +93,6 @@ test("a file the kernel recorded refers to its candidate file until its bytes ar
       },
     },
   });
-  expect(fileReference(shown)).toBeUndefined();
-  expect(fileData(shown)).toBe(btoa(PDF));
-  expect(fileReference({ base: { identifier: "ChoiceB" } })).toBeUndefined();
+  expect(fileMember(shown, "data")).toBe(btoa(PDF));
+  expect(fileMember({ base: { identifier: "ChoiceB" } }, "id")).toBeUndefined();
 });

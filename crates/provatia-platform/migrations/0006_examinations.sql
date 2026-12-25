@@ -29,14 +29,12 @@
 -- many minutes before the end of a time limit a candidate is warned, and
 -- answers_final_when_chosen whether the first option a candidate chooses
 -- in a question of one choice is their final answer, and
--- exposure_limit_percent the share of its attempts that may draw an item, NULL for none, and
 -- break_minutes how long the breaks of one attempt may take together, NULL
 -- for no limit, which its delivery is created with; part_schedule holds
 -- when each test part of its test opens and closes, as the API writes it,
 -- an empty array for none, which its delivery is created with and changed
--- to until an attempt starts. linking_items holds the QTI identifiers of
--- the items it shares with other examinations on purpose, which no warning
--- of shared items names (`examination_items`). Its candidates start only
+-- to until an attempt starts; room_hours holds the hours of its rooms, as
+-- the API writes them. Its candidates start only
 -- with its start code (`start_codes`) where it states start_code_minutes,
 -- the minutes after which the code changes. offered_supports is the PNP document of
 -- the supports it offers every candidate as options, which each attempt
@@ -53,8 +51,10 @@
 -- taken in Safe Exam Browser lists, by its publication, the Browser Exam
 -- Keys of the versions of the browser its candidates run, in lower-case
 -- hexadecimal; its publication writes its configuration and the
--- configuration's Config Key, which its delivery holds. closed_at is
--- when it was closed.
+-- configuration's Config Key, which its delivery holds.
+-- scored_test_version is the later version of its test whose scoring gives
+-- its results, once a rescoring with it has ended. closed_at is when it was
+-- closed.
 CREATE TABLE examinations (
     organization_id uuid        NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     examination_id  uuid        NOT NULL,
@@ -77,11 +77,10 @@ CREATE TABLE examinations (
                                 CHECK (device_check IN ('none', 'sound', 'sound_and_microphone')),
     end_waits_for_answers boolean NOT NULL DEFAULT false,
     answers_final_when_chosen boolean NOT NULL DEFAULT false,
-    exposure_limit_percent integer CHECK (exposure_limit_percent BETWEEN 1 AND 99),
     break_minutes   integer     CHECK (break_minutes BETWEEN 0 AND 1440),
     start_code_minutes integer CHECK (start_code_minutes BETWEEN 5 AND 120),
     part_schedule   jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(part_schedule) = 'array'),
-    linking_items   text[]      NOT NULL DEFAULT '{}' CHECK (cardinality(linking_items) <= 1000),
+    room_hours      jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(room_hours) = 'array'),
     time_warning_minutes integer NOT NULL DEFAULT 5
                          CHECK (time_warning_minutes BETWEEN 1 AND 60),
     offered_supports text  CHECK (octet_length(offered_supports) <= 8192),
@@ -93,7 +92,8 @@ CREATE TABLE examinations (
                                 CHECK (state IN ('draft', 'published', 'closed')),
     delivery_id     text,
     end_changes     integer     NOT NULL DEFAULT 0,
-    rescored        boolean     NOT NULL DEFAULT false,
+    rescorings_ended integer    CHECK (rescorings_ended >= 0),
+    scored_test_version integer CHECK (scored_test_version > 0),
     suspended       boolean     NOT NULL DEFAULT false,
     context_values  text        NOT NULL,
     cohort_scores   jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(cohort_scores) = 'array'),
@@ -150,12 +150,13 @@ GRANT SELECT, INSERT, DELETE,
       UPDATE (title, test_id, test_version, opens_at, closes_at, ends_at, attempt_limit,
               markers, tolerance, resolution, candidates_read, admission, end_waits_for_answers,
               time_warning_minutes, offered_supports, results_released, solutions_shown,
-              candidates_may_cancel, state, delivery_id, end_changes, rescored, suspended,
-              context_values, cohort_scores, rank,
+              candidates_may_cancel, state, delivery_id, end_changes,
+              rescorings_ended,
+              scored_test_version, suspended, context_values, cohort_scores, rank,
               score_board, score_reports, marker_comments_shown, answers_final_when_chosen,
-              exposure_limit_percent, break_minutes, part_schedule, linking_items, device_check,
-              safe_exam_browser, browser_exam_keys, safe_exam_browser_configuration,
-              safe_exam_browser_config_key, start_code_minutes, closed_at)
+              break_minutes, part_schedule, room_hours, device_check, safe_exam_browser,
+              browser_exam_keys, safe_exam_browser_configuration, safe_exam_browser_config_key,
+              start_code_minutes, closed_at)
     ON examinations TO provatia_platform_organization;
 
 -- The QTI identifier of each item the test version of a published or a
@@ -198,7 +199,10 @@ GRANT SELECT, INSERT ON examination_items TO provatia_platform_organization;
 -- the unit's identifier. A start that has read them and waits for the kernel
 -- holds them until starting_until, so that no change of them is lost; one
 -- that fails lets them go at once, and one given up when that time passes.
--- Its candidate sits in room, as staff name it, or in none; an examination
+-- It holds in outcomes the scores that come from elsewhere, as that of an
+-- earlier stage, by the test outcome's identifier, each with who gave it and
+-- why; from outcomes_due_at on, the queue sends them to the kernel for its
+-- completed attempts. Its candidate sits in room, as staff name it, or in none; an examination
 -- one of whose entries has a room binds an invigilator or a coordinator who
 -- is not an administrator to the entries their assignments cover.
 CREATE TABLE entries (
@@ -207,8 +211,8 @@ CREATE TABLE entries (
     examination_id      uuid        NOT NULL,
     candidate_record_id uuid        NOT NULL,
     state               text        NOT NULL DEFAULT 'absent' CHECK (state IN (
-                                        'absent', 'waiting', 'admitted', 'completed',
-                                        'withdrawn')),
+                                        'absent', 'waiting', 'admitted', 'refused',
+                                        'completed', 'withdrawn')),
     access_code         bytea,
     access_code_digest  bytea       UNIQUE,
     attempt_id          text,
@@ -220,6 +224,8 @@ CREATE TABLE entries (
     context_values      text        NOT NULL DEFAULT '{}',
     additional_seconds  jsonb       NOT NULL DEFAULT '{}'
                                     CHECK (jsonb_typeof(additional_seconds) = 'object'),
+    outcomes            jsonb       NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(outcomes) = 'object'),
+    outcomes_due_at     timestamptz,
     starting_until      timestamptz,
     number              integer     CHECK (number BETWEEN 1 AND 999999),
     room                text        CHECK (char_length(room) BETWEEN 1 AND 100),
@@ -247,11 +253,17 @@ CREATE INDEX entries_room ON entries (organization_id, examination_id, room, can
 CREATE INDEX entries_awaiting ON entries (organization_id, examination_id)
     WHERE state = 'waiting' OR state = 'completed' AND released_at IS NULL;
 
+-- The queue looks for the entries whose scores from elsewhere the kernel is
+-- to be sent.
+CREATE INDEX entries_outcomes_due ON entries (organization_id, outcomes_due_at)
+    WHERE outcomes_due_at IS NOT NULL;
+
 CALL provatia_isolate('entries');
 
 GRANT SELECT, INSERT, DELETE,
       UPDATE (state, access_code, access_code_digest, attempt_id, released_at, released_by,
-              released_by_id, context_values, additional_seconds, starting_until, number, room)
+              released_by_id, context_values, additional_seconds, outcomes, outcomes_due_at,
+              starting_until, number, room)
     ON entries TO provatia_platform_organization;
 
 -- An assignment of a staff member to an examination, or to one room of it,
@@ -575,6 +587,8 @@ CREATE TABLE entry_ranks (
     attempt_id      text    NOT NULL,
     rank            integer NOT NULL CHECK (rank >= 1),
     within_cut      boolean,
+    -- What of the result the rank was computed from.
+    basis           text    NOT NULL,
     PRIMARY KEY (organization_id, entry_id),
     FOREIGN KEY (organization_id, examination_id) REFERENCES rankings ON DELETE CASCADE
 );
@@ -583,7 +597,7 @@ CREATE INDEX entry_ranks_examination ON entry_ranks (organization_id, examinatio
 
 CALL provatia_isolate('entry_ranks');
 
-GRANT SELECT, INSERT, DELETE, UPDATE (attempt_id, rank, within_cut) ON entry_ranks
+GRANT SELECT, INSERT, DELETE, UPDATE (attempt_id, rank, within_cut, basis) ON entry_ranks
     TO provatia_platform_organization;
 
 -- The event that an access code made an entry wait, that it was admitted, or

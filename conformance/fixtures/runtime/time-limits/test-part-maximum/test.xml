@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="test-part-maximum" title="Timed part">
+    identifier="time-limits-test-part-maximum" title="Timed part">
   <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
     <qti-time-limits max-time="120"/>
     <qti-assessment-section identifier="S1" title="Timed" visible="true">
-      <qti-assessment-item-ref identifier="I1" href="item-1.xml"/>
-      <qti-assessment-item-ref identifier="I2" href="item-2.xml"/>
+      <qti-assessment-item-ref identifier="I1" href="item.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="item.xml"/>
     </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="P2" navigation-mode="nonlinear" submission-mode="individual">
     <qti-assessment-section identifier="S2" title="Untimed" visible="true">
-      <qti-assessment-item-ref identifier="I3" href="item-3.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="item.xml"/>
     </qti-assessment-section>
   </qti-test-part>
 </qti-assessment-test>

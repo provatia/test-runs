@@ -124,7 +124,7 @@ impl fmt::Debug for Entered {
     responses(
         (status = 201, description = "The entry, waiting or as it was, and its entry token", body = Entered),
         (status = 403, description = "the examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code was entered in another browser: `safe_exam_browser_required`"),
-        (status = 409, description = "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows: `attempt_limit_reached`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`"),
+        (status = 409, description = "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows: `attempt_limit_reached`; or staff terminated its last attempt: `attempt_terminated`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`"),
         (status = 422, description = "The access code is missing or not a string: `invalid_request`; or no entry of a published or closed examination has it: `unknown_access_code`"),
     ),
 )]
@@ -139,7 +139,7 @@ pub(crate) async fn enter(
         super::entry_of_code(state.pool(), &state.secret_keys, &request.access_code)
             .await?
             .ok_or_else(unknown)?;
-    change(
+    let (status, Json(mut entered)): (_, Json<Entered>) = change(
         &state.database,
         organization,
         Actor::Candidate,
@@ -201,7 +201,12 @@ pub(crate) async fn enter(
             .notifying([Subject::Entry(entry)]))
         },
     )
-    .await
+    .await?;
+    entered.candidate_entry = entered
+        .candidate_entry
+        .with_test(&state, organization)
+        .await;
+    Ok((status, Json(entered)))
 }
 
 impl From<EntryError> for ApiError {
@@ -210,8 +215,11 @@ impl From<EntryError> for ApiError {
         match error {
             EntryError::Unknown => Self::new(Code::UnknownAccessCode, detail),
             EntryError::Withdrawn => Self::new(Code::EntryWithdrawn, detail),
-            EntryError::NotOpen(opens_at) => Self::examination_not_open(detail, opens_at),
+            EntryError::NotOpen(opens_at, room) => {
+                Self::examination_not_open(detail, opens_at, room)
+            }
             EntryError::AttemptLimitReached => Self::new(Code::AttemptLimitReached, detail),
+            EntryError::Terminated => Self::new(Code::AttemptTerminated, detail),
             EntryError::Moved(title, opens_at) => Self::entry_moved(&title, opens_at),
             EntryError::Database(error) => error.into(),
         }
@@ -261,7 +269,8 @@ impl FollowQuery {
     tag = "candidate",
     summary = "Follow the entry",
     description = "The state of the entry of the entry token, with the candidate's name and reference, the \
-                   organisation's name, and the examination's title. An entry token that has ended, as by a refusal \
+                   organisation's name, the examination's title, and what an attempt allows: until when it may \
+                   start, its time, and its questions. An entry token that has ended, as by a refusal \
                    of its entry, the completion of its attempt, or a later access code, reads how until it \
                    expires, whether a request waited at that moment or comes later, and nothing that names the \
                    candidate. With `seen` and `wait`, the request returns at once if the state differs from the \
@@ -315,6 +324,10 @@ pub(crate) async fn follow(
                     && (entry.attempt_open || entry.examination_state != ExaminationState::Closed)
         );
         if !unchanged || remaining.is_zero() || waiter.stopped() {
+            if let FollowedEntry::Entry(entry) = read {
+                let entry = entry.with_test(&state, presented.organization).await;
+                read = FollowedEntry::Entry(Box::new(entry));
+            }
             return Ok(Json(read));
         }
         // A wait that elapses leads to the last read, which returns the
@@ -377,7 +390,7 @@ fn grants_breaks(document: &str) -> bool {
     request_body(content = Option<StartWithCode>, content_type = "application/json"),
     responses(
         (status = 200, description = "The kernel, the attempt, and a candidate session token", body = AttemptAccess),
-        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the examination's `closes_at` has passed, or it is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`"),
+        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the entry may start later, at the `opens_at` of the problem: `examination_not_open`; its `closes_at` has passed, or the examination is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`"),
         (status = 422, description = "The body is invalid: `invalid_request`; or the start code is neither the current one nor the one before: `start_code_wrong`"),
         KernelProblems,
     ),
@@ -560,8 +573,14 @@ async fn hold(
         .await?
         .ok_or_else(|| admission_closed(entry))?;
     let now = OffsetDateTime::now_utc();
-    if candidacy.offer.closes_at <= now {
+    let window = candidacy.offer.window;
+    if window.closes_at() <= now {
         return Err(admission_closed(entry));
+    }
+    // Admitted before the hours were moved, or before the entry was given
+    // another room.
+    if now < window.opens_at() {
+        return Err(EntryError::NotOpen(window.opens_at(), candidacy.room).into());
     }
     if candidacy.offer.suspended {
         return Err(suspended());

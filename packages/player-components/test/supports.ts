@@ -1,7 +1,8 @@
 /** The supports a test turns on. */
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 
-import { type ActiveSupports, readPnpDocument } from "../src/index.ts";
+import { readPnpDocument } from "../src/accessibility/pnp-document.ts";
+import type { ActiveSupports } from "../src/index.ts";
 
 /**
  * The supports `names` turned on, with the parameters of the PNP document

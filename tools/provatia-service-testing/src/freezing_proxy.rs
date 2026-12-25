@@ -1,7 +1,6 @@
 //! A server that is gone without closing a connection, as one whose host or
 //! network failed, or that answers late, as one under load.
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::Duration;
@@ -10,7 +9,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::proxy::{Proxy, server_of};
+use crate::proxy::Proxy;
 
 /// A TCP proxy that forwards both ways, the end of a connection too, until it
 /// is frozen, and then forwards nothing and closes no connection before it is
@@ -21,7 +20,8 @@ use crate::proxy::{Proxy, server_of};
 /// is.
 #[derive(Debug)]
 pub struct FreezingProxy {
-    proxy: Proxy,
+    // Held for as long as it forwards.
+    _proxy: Proxy,
     /// How often the proxy was frozen and thawed: it is frozen while the
     /// number is odd, and forwards on the connections made at it alone.
     turns: Arc<AtomicU32>,
@@ -30,38 +30,24 @@ pub struct FreezingProxy {
 }
 
 impl FreezingProxy {
-    /// A proxy to the host and port `target`.
-    ///
-    /// # Panics
-    ///
-    /// Panics when no local port is free.
-    pub async fn start(target: (String, u16)) -> Self {
-        let turns = Arc::new(AtomicU32::new(0));
-        let latency = Arc::new(AtomicU64::new(0));
-        let (turned, late) = (Arc::clone(&turns), Arc::clone(&latency));
-        Self {
-            proxy: Proxy::start(|listener| accept(listener, target, turned, late)).await,
-            turns,
-            latency,
-        }
-    }
-
-    /// A proxy to the server of the database at `url`, which a test freezes as
-    /// the server's host fails, and the URL of the database through it.
+    /// A proxy to the server at `url`, such as that of a database, which a test
+    /// freezes as the server's host fails, and the URL through it.
     ///
     /// # Panics
     ///
     /// Panics when `url` names no host, or no local port is free.
     pub async fn before(url: &str) -> (Self, String) {
-        let freezing = Self::start(server_of(url)).await;
-        let through = freezing.proxy.through(url);
+        let turns = Arc::new(AtomicU32::new(0));
+        let latency = Arc::new(AtomicU64::new(0));
+        let (turned, late) = (Arc::clone(&turns), Arc::clone(&latency));
+        let accept = |listener, target| accept(listener, target, turned, late);
+        let (proxy, through) = Proxy::before(url, accept).await;
+        let freezing = Self {
+            _proxy: proxy,
+            turns,
+            latency,
+        };
         (freezing, through)
-    }
-
-    /// The address the proxy listens on.
-    #[must_use]
-    pub fn address(&self) -> SocketAddr {
-        self.proxy.address()
     }
 
     /// Forwards nothing from now on.

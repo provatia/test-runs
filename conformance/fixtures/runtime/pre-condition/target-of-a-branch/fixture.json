@@ -1,0 +1,49 @@
+{
+  "title": "An item or a section that a branch rule leads to is skipped where its pre-condition is false, and the session goes on with what follows it",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.6.8 \"qti-pre-condition\" Attribute Description",
+      "quote": "An optional set of conditions evaluated during the test, that determine if the item or section is to be skipped (in nonlinear mode, pre-conditions are ignored)."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I4"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I7"
+          }
+        }
+      }
+    }
+  ]
+}

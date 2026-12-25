@@ -35,6 +35,8 @@ const PREVIEW: Preview = {
   initialGlobals: { variant: "light" },
   decorators: [
     (story, { globals, parameters }) => {
+      // With the layout "none", a story stands as wide as in the player.
+      document.body.style.margin = "0";
       const frame = document.createElement("div");
       frame.dataset["provatiaVariant"] = String(globals["variant"]);
       frame.style.background = "var(--provatia-semantic-color-surface-default)";

@@ -34,6 +34,24 @@ test("activating an end-attempt interaction asks the host to submit the item thr
   expect(events).toEqual(["submit through HINT"]);
 });
 
+/** player/rendering#End attempt pressed twice */
+test("two presses at once, of a key or of the pointer, ask for one submission", async () => {
+  const { item, component } = await placeInteraction(
+    hint("Hint"),
+    "provatia-end-attempt-interaction",
+  );
+  let submissions = 0;
+  item.addEventListener(SubmitItemEvent.type, () => {
+    submissions += 1;
+  });
+  const button = partOf(component, "button", "button");
+  button.focus();
+  await userEvent.keyboard("{Enter}{Enter}");
+  expect(submissions).toBe(1);
+  await userEvent.dblClick(button);
+  expect(submissions).toBe(2);
+});
+
 test("read-only, the button refuses the pointer, touch, and the keyboard, recording nothing and asking for no submission", async () => {
   const { item, component, reported } = await placeInteraction(
     hint("Hint"),

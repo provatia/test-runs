@@ -1,6 +1,7 @@
 //! The staff session a request carries in its cookie, the only means by
 //! which a staff session is accepted, and the refusal of a changing
-//! request with one from another origin than the assessment platform's.
+//! request with one from another origin than the assessment platform's, and
+//! of a request that comes from another staff member's screen.
 
 use std::sync::Arc;
 
@@ -26,6 +27,11 @@ pub(crate) const COOKIE_NAME: &str = "__Host-provatia-staff-session";
 /// The name of the device cookie, set with the staff session cookie's
 /// attributes.
 const DEVICE_COOKIE_NAME: &str = "__Host-provatia-device";
+
+/// The header in which a page names the staff member whose screen it shows.
+/// The tabs of a browser share the staff session cookie, so that a request of
+/// one may carry the session of whoever has signed in in another since.
+const STAFF_MEMBER: &str = "provatia-staff-member";
 
 /// The staff session of a request.
 pub(crate) struct StaffSession {
@@ -55,6 +61,15 @@ impl FromRequestParts<ApiState> for StaffSession {
         let (id, signed_in) = sessions::authenticate(state.pool(), &secret)
             .await?
             .ok_or_else(unauthenticated)?;
+        let shown_to = parts.headers.get(STAFF_MEMBER);
+        if shown_to.is_some_and(|named| *named != signed_in.staff_member.to_string()) {
+            return Err(ApiError::new(
+                Code::Unauthenticated,
+                "the staff member whom the Provatia-Staff-Member header names is not the one \
+                 signed in",
+            )
+            .with_session_challenge());
+        }
         if let Some(context) = parts.extensions.get::<Arc<RequestContext>>() {
             context.set_actor(signed_in.staff_member);
         }

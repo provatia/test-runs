@@ -321,7 +321,7 @@ async fn overdue(database: &Database, left: Option<time::Duration>) -> Option<Se
         return std::future::pending().await;
     };
     tokio::time::sleep((left + OVERDUE).try_into().unwrap_or_default()).await;
-    database.overdue().acquire().await.ok()
+    database.overdue_turns().acquire().await.ok()
 }
 
 /// [`load_status`], in the transaction `opening` begins, and how long until

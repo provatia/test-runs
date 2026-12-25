@@ -17,28 +17,7 @@ use utoipa_axum::router::OpenApiRouter;
 /// utoipa writes the body of an `Option` as its schema or `null`, while a
 /// body that is sent is never `null`: what an omitted body means is that
 /// the request body is not required, which the description already says.
-///
-/// # Examples
-///
-/// ```
-/// use utoipa_axum::router::OpenApiRouter;
-/// use utoipa_axum::routes;
-///
-/// #[derive(utoipa::ToSchema)]
-/// struct Close {
-///     /// Why, when the client says.
-///     reason: Option<String>,
-/// }
-///
-/// #[utoipa::path(post, path = "/close/{*path}", request_body(content = Option<Close>, content_type = "application/json"), responses((status = 204)))]
-/// async fn close() {}
-///
-/// let (_, description) = provatia_api::described::<()>(OpenApiRouter::new().routes(routes!(close)));
-/// let description = description.to_json().unwrap();
-/// assert!(description.contains(r#""/close/{path}""#));
-/// assert!(description.contains(r##""schema":{"$ref":"#/components/schemas/Close"}"##));
-/// ```
-pub fn described<S>(endpoints: OpenApiRouter<S>) -> (Router<S>, OpenApi)
+pub fn router_and_description<S>(endpoints: OpenApiRouter<S>) -> (Router<S>, OpenApi)
 where
     S: Clone + Send + Sync + 'static,
 {

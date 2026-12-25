@@ -25,7 +25,10 @@
       },
       {
         "text": "Olympus Mons",
-        "direction": "ltr"
+        "direction": "ltr",
+        "attributes": {
+          "title": "A volcano of Mars"
+        }
       }
     ]
   }

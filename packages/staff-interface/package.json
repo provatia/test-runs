@@ -20,6 +20,9 @@
     "./strings/settings": "./src/locales/settings/english.ts",
     "./strings/text-editor": "./src/locales/text-editor/english.ts"
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "vite build && node ../../scripts/bundles/compress.ts dist",
     "build-gallery": "storybook build --output-dir storybook-static --quiet",
@@ -36,7 +39,7 @@
     "@provatia/player": "workspace:*",
     "@provatia/player-components": "workspace:*",
     "@provatia/tokens": "workspace:*",
-    "lean-qr": "2.7.4",
+    "lean-qr": "catalog:",
     "mathlive": "0.111.4",
     "prosemirror-commands": "1.7.2",
     "prosemirror-history": "1.5.3",
@@ -46,8 +49,8 @@
     "prosemirror-state": "1.4.4",
     "prosemirror-tables": "1.8.5",
     "prosemirror-view": "1.44.4",
-    "react": "catalog:",
-    "react-dom": "catalog:",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "temml": "0.14.1"
   },
   "devDependencies": {
@@ -59,8 +62,8 @@
     "@provatia/platform-testing": "workspace:*",
     "@storybook/addon-docs": "catalog:",
     "@storybook/react-vite": "11.0.2",
-    "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "axe-core": "catalog:",
     "storybook": "catalog:",
     "vite": "catalog:"

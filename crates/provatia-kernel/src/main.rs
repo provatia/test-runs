@@ -114,12 +114,6 @@ enum TenantEntryCommand {
     },
     /// Print each tenant as a JSON object on a line of its own.
     List,
-    /// Print a tenant as a JSON object.
-    Get {
-        /// The tenant's identifier.
-        #[arg(long)]
-        tenant: TenantId,
-    },
     /// Suspend a tenant, whose API credentials and candidate session tokens
     /// every kernel instance then refuses, and print it as a JSON object.
     Suspend {
@@ -161,15 +155,6 @@ enum CredentialCommand {
         /// The tenant's identifier.
         #[arg(long)]
         tenant: TenantId,
-    },
-    /// Print an API credential, without its secret, as a JSON object.
-    Get {
-        /// The tenant's identifier.
-        #[arg(long)]
-        tenant: TenantId,
-        /// The credential's identifier.
-        #[arg(long)]
-        credential: CredentialId,
     },
     /// Revoke an API credential, and print it as a JSON object.
     Revoke {
@@ -213,23 +198,23 @@ fn main() -> ExitCode {
 
 /// Serves the HTTP API as `configuration` says.
 async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
-    let databases = open(&configuration.databases, configuration.database_pool_size).await?;
-    let names: Vec<&str> = databases.names().map(DatabaseName::as_str).collect();
-    let fields = [("databases", json!(names))];
-    let storage = Storage::open(&configuration.object_store)?;
     let process = Process::start(PROGRAM, configuration.otlp_endpoint.as_deref())?;
-    let instance = Instance::new(databases, storage, &configuration).await?;
-    Ok(process
-        .serve(instance, configuration.listen_address, fields)
-        .await?)
+    let starting = async {
+        let databases = open(&configuration.databases, configuration.database_pool_size).await?;
+        let names: Vec<&str> = databases.names().map(DatabaseName::as_str).collect();
+        let fields = [("databases", json!(names))];
+        let storage = Storage::open(&configuration.object_store).await?;
+        let instance = Instance::new(databases, storage, &configuration).await?;
+        Ok((instance, fields))
+    };
+    process.serve(starting, configuration.listen_address).await
 }
 
 /// Applies the schema's migrations to every database `configuration` names.
 async fn migrate(configuration: DatabaseConfiguration) -> Result<(), Box<dyn Error>> {
     let databases = Databases::connect(&configuration, COMMAND_POOL_SIZE).await?;
-    for (database, count) in databases.migrate().await? {
-        println!("database {database}: {count} migrations applied");
-    }
+    databases.migrate().await?;
+    println!("migrated");
     Ok(())
 }
 
@@ -278,10 +263,10 @@ async fn delete_tenant(
     configuration: StoresConfiguration,
 ) -> Result<(), Box<dyn Error>> {
     let directory = directory(&configuration.databases).await?;
-    let storage = Storage::open(&configuration.object_store)?;
-    let deleted = tenant_deletion::delete(&directory, &storage, tenant, even_if_open).await;
-    directory.databases().notifications_sent().await;
-    deleted.map_err(|error| refused_if(TenantDeletionError::is_refusal, error))
+    let storage = Storage::open(&configuration.object_store).await?;
+    tenant_deletion::delete(&directory, &storage, tenant, even_if_open)
+        .await
+        .map_err(|error| refused_if(TenantDeletionError::is_refusal, error))
 }
 
 /// Runs `command` on the databases `configuration` names.
@@ -304,25 +289,16 @@ async fn manage_tenant(
             )
             .await?;
         }
-        TenantEntryCommand::Get { tenant } => {
-            print_one(
-                &tenants::get(&directory, tenant)
-                    .await
-                    .map_err(tenant_failure)?,
-            )?;
-        }
         TenantEntryCommand::Suspend { tenant } => {
             let suspended = tenants::set_state(&directory, tenant, TenantState::Suspended)
                 .await
                 .map_err(tenant_failure)?;
-            directory.databases().notifications_sent().await;
             print_one(&suspended)?;
         }
         TenantEntryCommand::Reinstate { tenant } => {
             let reinstated = tenants::set_state(&directory, tenant, TenantState::Active)
                 .await
                 .map_err(tenant_failure)?;
-            directory.databases().notifications_sent().await;
             print_one(&reinstated)?;
         }
     }
@@ -366,16 +342,6 @@ async fn manage_credential(
                 |credential| credential.id.uuid(),
             )
             .await?;
-        }
-        CredentialCommand::Get { tenant, credential } => {
-            let database = credentials::tenant_database(&directory, tenant)
-                .await
-                .map_err(credential_failure)?;
-            print_one(
-                &credentials::load(&database, tenant, credential)
-                    .await
-                    .map_err(credential_failure)?,
-            )?;
         }
         CredentialCommand::Revoke { tenant, credential } => {
             let database = credentials::tenant_database(&directory, tenant)

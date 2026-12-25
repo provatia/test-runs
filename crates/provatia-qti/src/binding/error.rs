@@ -7,7 +7,7 @@ use crate::{BaseType, Cardinality, Identifier};
 
 /// Why a JSON value is not a binding of a value of the declared cardinality
 /// and base type: the first departure found. The JSON found is kept as its
-/// text, cut to its first 80 characters.
+/// text, cut as [`crate::excerpt`] cuts it.
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum BindingError {
     /// The value is not an object.

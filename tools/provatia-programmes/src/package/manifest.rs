@@ -1,125 +1,78 @@
 //! The manifest of the package.
 
 use std::collections::BTreeSet;
+use std::iter;
 
-use super::media::{
-    FIGURE, OPTION_FIGURES, RECORDING_MODULE, recording_identifier, recording_path,
-};
-use super::{Resource, Stimulus, TEST, document, stimulus_path};
-use crate::format_sheet::QuestionKind;
+use super::element::{Element, document, element, empty, line};
+use super::media::Media;
+use super::{PackageItem, Stimulus, TEST, stimulus_path};
 
 /// The manifest of the test, of the `items` and the `stimuli`, and of the
-/// media they show, of which `recordings` are those that begin with as many
-/// seconds of silence.
+/// `media` they show, play, and load.
 pub(super) fn manifest(
     name: &str,
-    items: &[Resource<'_>],
+    items: &[PackageItem<'_>],
     stimuli: &[Stimulus],
-    recordings: &BTreeSet<u32>,
+    media: &BTreeSet<Media>,
 ) -> String {
-    let mut lines = vec![
-        r#"<?xml version="1.0" encoding="UTF-8"?>"#.to_owned(),
-        r#"<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1""#.to_owned(),
-        r#"    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance""#.to_owned(),
-        r#"    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd""#.to_owned(),
-        format!(r#"    identifier="{name}-package">"#),
-        "  <metadata>".to_owned(),
-        "    <schema>QTI Package</schema>".to_owned(),
-        "    <schemaversion>3.0.0</schemaversion>".to_owned(),
-        "  </metadata>".to_owned(),
-        "  <organizations/>".to_owned(),
-        "  <resources>".to_owned(),
-        format!(r#"    <resource identifier="test" type="imsqti_test_xmlv3p0" href="{TEST}">"#),
-        format!(r#"      <file href="{TEST}"/>"#),
+    let mut resources = vec![resource(
+        "test",
+        "imsqti_test_xmlv3p0",
+        TEST,
+        items.iter().map(|item| item.identifier.clone()),
+    )];
+    resources.extend(items.iter().map(|item| {
+        let media = Media::of(item.kind).map(Media::identifier);
+        let needed = media.chain(item.stimuli.iter().cloned());
+        resource(&item.identifier, "imsqti_item_xmlv3p0", &item.path, needed)
+    }));
+    resources.extend(stimuli.iter().map(|stimulus| {
+        let recording = stimulus.recording.then(|| Media::Recording(0).identifier());
+        let path = stimulus_path(&stimulus.identifier);
+        resource(
+            &stimulus.identifier,
+            "imsqti_stimulus_xmlv3p0",
+            &path,
+            recording,
+        )
+    }));
+    resources.extend(
+        media
+            .iter()
+            .map(|media| resource(&media.identifier(), "webcontent", &media.path(), None)),
+    );
+    let metadata = [
+        line("schema", "QTI Package"),
+        line("schemaversion", "3.0.0"),
     ];
-    lines.extend(
-        items
-            .iter()
-            .map(|item| format!(r#"      <dependency identifierref="{}"/>"#, item.identifier)),
+    let root = element(
+        format!(
+            r#"manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="{name}-package""#
+        ),
+        [
+            element("metadata", metadata),
+            empty("organizations"),
+            element("resources", resources),
+        ],
     );
-    lines.push("    </resource>".to_owned());
-    for item in items {
-        lines.extend([
-            format!(
-                r#"    <resource identifier="{}" type="imsqti_item_xmlv3p0" href="{}">"#,
-                item.identifier, item.path
-            ),
-            format!(r#"      <file href="{}"/>"#, item.path),
-        ]);
-        if item.kind.figure {
-            lines.push(r#"      <dependency identifierref="figure"/>"#.to_owned());
-        }
-        if item.kind.recording {
-            lines.push(format!(
-                r#"      <dependency identifierref="{}"/>"#,
-                recording_identifier(item.kind.silent_seconds)
-            ));
-        }
-        if item.kind.has_option_figures() {
-            lines.extend(option_figures().map(|(identifier, _)| {
-                format!(r#"      <dependency identifierref="{identifier}"/>"#)
-            }));
-        }
-        lines.extend(
-            item.stimuli
-                .iter()
-                .map(|stimulus| format!(r#"      <dependency identifierref="{stimulus}"/>"#)),
-        );
-        if item.kind.is_spoken() {
-            lines.push(r#"      <dependency identifierref="recording-module"/>"#.to_owned());
-        }
-        lines.push("    </resource>".to_owned());
-    }
-    for Stimulus {
-        identifier,
-        recording,
-    } in stimuli
-    {
-        let path = stimulus_path(identifier);
-        lines.extend([
-            format!(
-                r#"    <resource identifier="{identifier}" type="imsqti_stimulus_xmlv3p0" href="{path}">"#
-            ),
-            format!(r#"      <file href="{path}"/>"#),
-        ]);
-        if *recording {
-            lines.push(r#"      <dependency identifierref="recording"/>"#.to_owned());
-        }
-        lines.push("    </resource>".to_owned());
-    }
-    let is_used = |by: fn(&QuestionKind) -> bool| items.iter().any(|item| by(item.kind));
-    let mut media = Vec::new();
-    if is_used(|kind| kind.figure) {
-        media.push(("figure".to_owned(), FIGURE.to_owned()));
-    }
-    media.extend(
-        recordings
-            .iter()
-            .map(|&silent| (recording_identifier(silent), recording_path(silent))),
-    );
-    if is_used(QuestionKind::is_spoken) {
-        media.push(("recording-module".to_owned(), RECORDING_MODULE.to_owned()));
-    }
-    if is_used(QuestionKind::has_option_figures) {
-        media.extend(
-            option_figures().map(|(identifier, path)| (identifier.to_owned(), path.to_owned())),
-        );
-    }
-    for (identifier, path) in media {
-        lines.extend([
-            format!(r#"    <resource identifier="{identifier}" type="webcontent" href="{path}">"#),
-            format!(r#"      <file href="{path}"/>"#),
-            "    </resource>".to_owned(),
-        ]);
-    }
-    lines.extend(["  </resources>".to_owned(), "</manifest>".to_owned()]);
-    document(&lines)
+    document(&root)
 }
 
-/// The identifier and the path of each figure of an option.
-fn option_figures() -> impl Iterator<Item = (&'static str, &'static str)> {
-    OPTION_FIGURES.iter().map(|(path, _, _)| {
-        let name = path.rsplit('/').next().unwrap_or(path);
-        (name.trim_end_matches(".svg"), *path)
-    })
+/// The resource `identifier` of the type `kind`, the file `path`, which
+/// needs the resources `needed`.
+fn resource(
+    identifier: &str,
+    kind: &str,
+    path: &str,
+    needed: impl IntoIterator<Item = String>,
+) -> Element {
+    let file = empty(format!(r#"file href="{path}""#));
+    let needed = needed
+        .into_iter()
+        .map(|identifier| empty(format!(r#"dependency identifierref="{identifier}""#)));
+    let tag = format!(r#"resource identifier="{identifier}" type="{kind}" href="{path}""#);
+    element(tag, iter::once(file).chain(needed))
 }

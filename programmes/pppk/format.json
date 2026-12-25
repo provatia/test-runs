@@ -66,7 +66,6 @@
         "quote": "untuk materi soal seleksi kompetensi teknis, bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 5 (lima), serta tidak menjawab bernilai 0 (nol)"
       }
     ],
-    "demands": [],
     "note": "No later decree sets a national PPPK selection; P18 of 2026 keeps its parts (Pasal 34 and 35). The decree for teachers, Nomor 348, scores Teknis by weights from 1 to 5 instead."
   },
   "total": {
@@ -82,7 +81,7 @@
     "demands": ["overall-from-part-scores"]
   },
   "rank": {
-    "order": ["total", "TEKNIS", "MSK", "WAWANCARA"],
+    "order": ["SCORE", "TEKNIS", "MSK", "WAWANCARA"],
     "cites": [
       {
         "document": "K347",
@@ -135,8 +134,7 @@
           "at": "p. 5",
           "quote": "Peserta dapat keluar dari ruangan seleksi, apabila sudah menyelesaikan soal seleksi dan sudah mencatat hasil skornya"
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "unreported": [
@@ -148,7 +146,6 @@
   "scores": [
     {
       "identifier": "MSK",
-      "title": "Kompetensi Manajerial dan Sosial Kultural",
       "sections": ["MANAJERIAL", "SOSIAL_KULTURAL"],
       "maximum": 180,
       "cites": [
@@ -172,22 +169,15 @@
             "document": "K347",
             "at": "Diktum KETUJUH BELAS, p. 6",
             "quote": "Seleksi kompetensi teknis, manajerial dan sosial kultural sebagaimana dimaksud pada Diktum KETIGA BELAS dilaksanakan dalam durasi waktu 120 (seratus dua puluh) menit."
-          }
-        ],
-        "demands": ["time-limit-of-a-part"],
-        "note": "One limit covers the three sections; no document of the owners gives a time to a section."
-      },
-      "accommodatedTimeLimit": {
-        "seconds": 9000,
-        "for": "applicants with a visual sensory disability",
-        "cites": [
+          },
           {
             "document": "K347",
             "at": "Diktum KEDUA PULUH, p. 6",
             "quote": "Seleksi kompetensi teknis, manajerial dan sosial kultural bagi pelamar penyandang disabilitas sensorik netra dilaksanakan dalam durasi waktu 150 (seratus lima puluh) menit."
           }
         ],
-        "demands": ["extra-time-per-part"]
+        "demands": ["time-limit-of-a-part", "extra-time-per-part"],
+        "note": "One limit covers the three sections; no document of the owners gives a time to a section. Applicants with a visual sensory disability have 150 minutes."
       },
       "sections": [
         {
@@ -202,7 +192,6 @@
                 "quote": "seleksi kompetensi teknis sejumlah 90 (sembilan puluh) butir soal"
               }
             ],
-            "demands": [],
             "note": "An applicant for the job Pengelola Umum Operasional has 45, for 225 points at most and 445 in all (Diktum KEDUA PULUH ENAM to KEDUA PULUH DELAPAN, pp. 7 and 8)."
           },
           "questionKinds": [
@@ -257,8 +246,7 @@
                 "at": "Diktum KEDUA PULUH DUA, p. 6",
                 "quote": "seleksi kompetensi manajerial sejumlah 25 (dua puluh lima) butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -316,8 +304,7 @@
                 "at": "Diktum KEDUA PULUH DUA, p. 6",
                 "quote": "seleksi kompetensi sosial kultural sejumlah 20 (dua puluh) butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": { "$ref": "#/parts/0/sections/1/questionKinds" },
           "scoring": { "$ref": "#/parts/0/sections/1/scoring" },
@@ -346,22 +333,15 @@
             "document": "K347",
             "at": "Diktum KEDELAPAN BELAS, p. 6",
             "quote": "Wawancara sebagaimana dimaksud pada Diktum KEEMPAT BELAS dilaksanakan dalam durasi waktu 10 (sepuluh) menit."
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
-      "accommodatedTimeLimit": {
-        "seconds": 900,
-        "for": "applicants with a visual sensory disability",
-        "cites": [
+          },
           {
             "document": "K347",
             "at": "Diktum KEDUA PULUH SATU, p. 6",
             "quote": "Wawancara bagi pelamar penyandang disabilitas sensorik netra dilaksanakan dalam durasi waktu 15 (lima belas) menit."
           }
         ],
-        "demands": ["extra-time-per-part"],
-        "note": "150 minutes are 1.25 times the 120 of the first part, and 15 minutes 1.5 times these 10."
+        "demands": ["time-limit-of-a-part", "extra-time-per-part"],
+        "note": "Applicants with a visual sensory disability have 15 minutes."
       },
       "sections": [
         {
@@ -375,8 +355,7 @@
                 "at": "Diktum KEDUA PULUH DUA, p. 6",
                 "quote": "wawancara sejumlah 10 (sepuluh) butir soal"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {

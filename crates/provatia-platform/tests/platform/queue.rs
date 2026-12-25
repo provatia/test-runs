@@ -27,7 +27,8 @@ use provatia_platform::records::{Actor, AuditRecord, StaffActor, unconfirmed};
 use provatia_platform::results::ranks;
 use provatia_platform::results::rescorings::{self, Replacement};
 use provatia_platform::staff::{self, NewStaffMember, device_cookies, links};
-use provatia_platform::worker::Worker;
+use provatia_platform::worker::process_due;
+use provatia_service::Background;
 use provatia_service::transactions::Transaction;
 use provatia_service_testing::{FreezingProxy, StandIn, database_now};
 use reqwest::StatusCode;
@@ -348,9 +349,9 @@ async fn queue_now(pool: &PgPool, organization: OrganizationId, kind: Kind) {
 
 /// The worker of an instance on `database`, which looks for due work as
 /// soon as it starts, and then every 15 seconds.
-async fn worker(database: &PlatformDatabase) -> Worker {
+async fn worker(database: &PlatformDatabase) -> Background {
     let outbox = Database::open(database.pool.clone()).await;
-    Worker::start(outbox.expect("an outbox"), kernel_at(KERNEL))
+    Background::start(process_due(outbox.expect("an outbox"), kernel_at(KERNEL)))
 }
 
 /// Returns the work queued for `organization` once `ready` holds for it,
@@ -434,7 +435,7 @@ async fn ask_the_kernel(
         transaction,
         organization,
         examination,
-        Replacement {
+        Replacement::Item {
             item: ItemId::from(Uuid::from_u128(3)),
             version: 2,
         },
@@ -527,6 +528,31 @@ async fn hold_a_photo(
     .expect("a photo");
 }
 
+/// Gives `entry`, whose attempt is completed, a score from elsewhere.
+async fn give_a_score(
+    transaction: &mut PgConnection,
+    organization: OrganizationId,
+    entry: EntryId,
+) {
+    sqlx::query(
+        "INSERT INTO entry_attempts
+           (organization_id, attempt_id, entry_id, started_at, completed_at)
+         VALUES ($1, 'att_1', $2, now(), now())",
+    )
+    .bind(organization.uuid())
+    .bind(entry.uuid())
+    .execute(&mut *transaction)
+    .await
+    .expect("a completed attempt");
+    let score = json!({
+        "SKD": { "value": { "base": { "float": 398.0 } }, "given_by": "stf_01m9tjr2q8e4yv5s0w7n3xkc6b" },
+    });
+    let score = serde_json::from_value(score).expect("a score from elsewhere");
+    entries::update_given_scores(transaction, &[(entry, score)], OffsetDateTime::now_utc())
+        .await
+        .expect("the entry holds the score");
+}
+
 /// Every record of work, stored in the transaction that creates it, queues
 /// its kind, due when it is.
 #[tokio::test]
@@ -596,6 +622,7 @@ async fn work_is_queued_by_the_transaction_that_creates_it() {
     entries::update_released(&mut transaction, &[entry], None)
         .await
         .expect("the entry is released");
+    give_a_score(&mut transaction, organization, entry).await;
     transaction.commit().await.expect("the work is stored");
 
     let due: Vec<(String, f64)> = queued(pool, organization)
@@ -613,6 +640,7 @@ async fn work_is_queued_by_the_transaction_that_creates_it() {
         ("ends", 2.0 * MINUTE),
         ("erasures", MINUTE),
         ("expired_records", 12.0 * HOUR),
+        ("given_scores", 0.0),
         ("interventions", 2.0 * MINUTE),
         ("marks", 2.0 * MINUTE),
         ("photos", 365.0 * DAY),
@@ -751,6 +779,46 @@ async fn work_created_while_its_row_is_processed_stays_queued() {
     .await;
     let seconds = seconds_from_stored(pool, queued[0].1).await;
     assert!((86_340.0..=86_400.0).contains(&seconds), "in {seconds} s");
+}
+
+/// The work looks for what has ended as it begins, and as it is done for what
+/// ends next.
+///
+/// platform/admission#End of a room's hours beside another close
+#[tokio::test]
+async fn an_end_of_admission_while_its_row_is_processed_stays_queued() {
+    let (instance, organization, ..) = published_entries(KERNEL, 1).await;
+    let pool = &instance.database.pool;
+    queue_now(pool, organization, Kind::Closes).await;
+    let mut closing = organization_transaction(pool, organization)
+        .await
+        .expect("a transaction of the organisation");
+    queue::insert(&mut closing, Kind::Closes, OffsetDateTime::now_utc())
+        .await
+        .expect("the row is held");
+
+    let _worker = worker(&instance.database).await;
+    wait_for_locks(pool, 1).await;
+    // An end is due 10 seconds after it, and this one since a moment ago.
+    let ended_at = OffsetDateTime::now_utc() - time::Duration::seconds(10);
+    as_owner(
+        pool,
+        organization,
+        "UPDATE examinations
+         SET room_hours = jsonb_build_array(jsonb_build_object(
+             'room', 'Lab 2', 'opens_at', opens_at, 'closes_at', $1))",
+        &ended_at.format(&Rfc3339).expect("a time"),
+    )
+    .await;
+    closing.commit().await.expect("the row is let go");
+
+    let left = queued_once(pool, organization, |queued| {
+        (queued.iter()).any(|(kind, due_at)| kind == "closes" && seconds_until(*due_at) > 0.0)
+    })
+    .await;
+    let closes = left.iter().find(|(kind, _)| kind == "closes");
+    let seconds = seconds_until(closes.expect("the end is queued").1);
+    assert!(seconds <= 15.0, "in {seconds} s");
 }
 
 /// Stores a publication of a test that does not exist, which the API

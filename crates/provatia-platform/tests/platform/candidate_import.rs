@@ -18,8 +18,19 @@ const COLUMNS: &str = "reference,name,groups\r\n";
 
 /// The answer to an import of the file `file`.
 async fn import(instance: &Instance, session: &str, file: impl Into<Vec<u8>>) -> Answer {
+    import_with(instance, session, "", file).await
+}
+
+/// The answer to an import of the file `file` with the query `query`.
+async fn import_with(
+    instance: &Instance,
+    session: &str,
+    query: &str,
+    file: impl Into<Vec<u8>>,
+) -> Answer {
+    let path = format!("/v1/candidate-records/import{query}");
     instance
-        .with_session(Method::POST, "/v1/candidate-records/import", session)
+        .with_session(Method::POST, &path, session)
         .header(CONTENT_TYPE, "text/csv; charset=utf-8")
         .body(file.into())
         .send_checked()
@@ -83,7 +94,7 @@ async fn an_import_changes_the_records_it_finds_and_creates_the_others_with_thei
     import(
         &instance,
         &session,
-        format!("{COLUMNS}2027-0042,Budi S.,Year 11\r\n"),
+        format!("{COLUMNS}2027-0042,Budi Santoso,Year 11\r\n"),
     )
     .await;
 
@@ -99,7 +110,7 @@ async fn an_import_changes_the_records_it_finds_and_creates_the_others_with_thei
     assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
     assert_eq!(
         answer.json::<Value>(),
-        json!({ "created": 1, "changed": 1, "unchanged": 0 })
+        json!({ "created": 1, "changed": 1, "unchanged": 0, "renamed": [], "score_reports": 0 })
     );
     let mut records: Vec<(Value, Value)> = listed(&instance, &session, "/v1/candidate-records")
         .await
@@ -129,7 +140,6 @@ async fn an_import_changes_the_records_it_finds_and_creates_the_others_with_thei
         [
             "candidate.create",
             "candidate.create",
-            "candidate.update",
             "group.add_members",
             "group.add_members",
             "group.add_members",
@@ -139,6 +149,79 @@ async fn an_import_changes_the_records_it_finds_and_creates_the_others_with_thei
             "group.remove_members",
         ]
     );
+    assert_eq!(events, ["candidate.created", "candidate.created"]);
+}
+
+/// platform/api-conventions#Blank beside a reference in a list
+#[tokio::test]
+async fn a_blank_beside_a_reference_a_name_or_a_group_makes_no_other_of_it() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let held = format!("{COLUMNS}C-1,Ani Wulandari,Twin\r\nC-2,Budi Santoso,\r\n");
+    import(&instance, &session, held).await;
+
+    let answer = import(
+        &instance,
+        &session,
+        format!(
+            "{COLUMNS}C-1 ,Ani Wulandari ,Twin\u{200B}\r\n\u{A0}C-2,\u{FEFF}Budi Santoso, Twin\r\n"
+        ),
+    )
+    .await;
+
+    assert_eq!(
+        answer.json::<Value>(),
+        json!({ "created": 0, "changed": 1, "unchanged": 1, "renamed": [], "score_reports": 0 })
+    );
+    assert_eq!(members(&instance, &session, "Twin").await, ["C-1", "C-2"]);
+    assert_eq!(listed(&instance, &session, "/v1/groups").await.len(), 1);
+}
+
+/// platform/candidates#Number of somebody else
+/// platform/candidates#Names replaced on purpose
+#[tokio::test]
+async fn a_row_that_names_somebody_else_is_refused_unless_names_are_replaced() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let rows = "2027-0041,Ani Wulandari,\r\n2027-0042,Budi Santoso,\r\n";
+    import(&instance, &session, format!("{COLUMNS}{rows}")).await;
+    let first = recorded(&instance).await;
+    let next_year = "2027-0041,Ani Wulandari,\r\n2027-0042,Siti Aminah,\r\n";
+    let next_year = format!("{COLUMNS}{next_year}");
+
+    let refused = import(&instance, &session, next_year.clone()).await;
+
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let problem: Value = refused.json();
+    assert_eq!(problem["code"], "invalid_request");
+    let place = &problem["errors"][0];
+    assert_eq!(
+        (&place["row"], &place["column_name"]),
+        (&json!(2), &json!("name"))
+    );
+    assert_eq!(recorded(&instance).await, first);
+
+    let replaced = import_with(&instance, &session, "?replace_names=true", next_year).await;
+
+    assert_eq!(
+        replaced.json::<Value>(),
+        json!({
+            "created": 0,
+            "changed": 1,
+            "unchanged": 1,
+            "renamed": [{ "reference": "2027-0042", "name": "Budi Santoso" }],
+            "score_reports": 0,
+        })
+    );
+    let names: Vec<Value> = listed(&instance, &session, "/v1/candidate-records")
+        .await
+        .iter()
+        .map(|record| record["name"].clone())
+        .collect();
+    assert_eq!(names, ["Ani Wulandari", "Siti Aminah"]);
+    let (actions, events) = recorded(&instance).await;
+    assert_eq!(
+        actions,
+        ["candidate.create", "candidate.create", "candidate.update"]
+    );
     assert_eq!(
         events,
         [
@@ -147,6 +230,29 @@ async fn an_import_changes_the_records_it_finds_and_creates_the_others_with_thei
             "candidate.created"
         ]
     );
+}
+
+/// platform/candidates#Preview of an import
+#[tokio::test]
+async fn a_preview_answers_as_the_import_does_and_changes_nothing() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    import(
+        &instance,
+        &session,
+        format!("{COLUMNS}2027-0042,Budi Santoso,Year 12\r\n"),
+    )
+    .await;
+    let before = recorded(&instance).await;
+    let file = format!("{COLUMNS}2027-0042,Budi Santosa,Resit\r\n2027-0043,Citra Dewi,\r\n");
+
+    let preview = "?preview=true&replace_names=true";
+    let previewed = import_with(&instance, &session, preview, file.clone()).await;
+
+    assert_eq!(previewed.status(), StatusCode::OK, "{}", previewed.text());
+    assert_eq!(recorded(&instance).await, before);
+    assert_eq!(members(&instance, &session, "Year 12").await, ["2027-0042"]);
+    let imported = import_with(&instance, &session, "?replace_names=true", file).await;
+    assert_eq!(imported.json::<Value>(), previewed.json::<Value>());
 }
 
 /// Inserts in the organisation of `instance` a candidate record of
@@ -279,7 +385,7 @@ async fn a_record_an_import_changes_is_made_a_member_meanwhile() {
     assert_eq!(added.json::<Value>()["added"], json!([budi]));
     assert_eq!(
         imported.json::<Value>(),
-        json!({ "created": 1, "changed": 0, "unchanged": 1 })
+        json!({ "created": 1, "changed": 0, "unchanged": 1, "renamed": [], "score_reports": 0 })
     );
 }
 
@@ -305,7 +411,7 @@ async fn a_membership_an_import_changes_is_recorded_with_its_groups_alone() {
 
     assert_eq!(
         moved.json::<Value>(),
-        json!({ "created": 0, "changed": 2, "unchanged": 0 })
+        json!({ "created": 0, "changed": 2, "unchanged": 0, "renamed": [], "score_reports": 0 })
     );
     let groups: HashMap<String, String> = listed(&instance, &session, "/v1/groups")
         .await
@@ -348,7 +454,7 @@ async fn an_import_repeated_changes_and_records_nothing() {
 
     assert_eq!(
         repeated.json::<Value>(),
-        json!({ "created": 0, "changed": 0, "unchanged": 2 })
+        json!({ "created": 0, "changed": 0, "unchanged": 2, "renamed": [], "score_reports": 0 })
     );
     assert_eq!(recorded(&instance).await, first);
 }

@@ -1,7 +1,7 @@
 /**
  * Tells a press of a pointer that is meant for what it falls on from one that
- * was meant for what stood there a moment before. `moveFocus` of
- * `@provatia/tokens/presses` does so for a key.
+ * was meant for what stood there a moment before, wherever the page has not
+ * moved the focus: `moveFocus` of `@provatia/tokens/presses` does so there.
  */
 import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
 

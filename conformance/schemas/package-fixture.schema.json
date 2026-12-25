@@ -28,7 +28,6 @@
       "additionalProperties": false,
       "properties": {
         "schema": {
-          "description": "The schema the metadata of the manifest names: what the package holds.",
           "enum": [
             "QTI Package",
             "QTI Test Bank",
@@ -39,8 +38,13 @@
             "QTI Item"
           ]
         },
+        "lom": {
+          "$ref": "#/$defs/metadataText"
+        },
+        "curriculumStandards": {
+          "$ref": "#/$defs/metadataText"
+        },
         "documents": {
-          "description": "Every test, section, item, and stimulus of the package, in the order its manifest declares their resources.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -48,7 +52,6 @@
           }
         },
         "externalMetadata": {
-          "description": "Each resource of type resourcemetadata/xml or resourceextmetadata/xml, in the order the manifest declares them.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -56,7 +59,6 @@
           }
         },
         "ltiLinks": {
-          "description": "Each resource of type imsbasiclti_xmlv1p3, an LTI resource link, in the order the manifest declares them.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -64,7 +66,6 @@
           }
         },
         "variants": {
-          "description": "Each variant of a resource, in the order the manifest declares them.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -76,7 +77,6 @@
   },
   "$defs": {
     "packagePath": {
-      "description": "The path of a file in the package: relative to its root, with / between segments, none of them empty, ., or .., and without : or \\.",
       "type": "string",
       "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$"
     },
@@ -86,7 +86,6 @@
       "additionalProperties": false,
       "properties": {
         "resource": {
-          "description": "The identifier of the manifest resource that declares the document.",
           "$ref": "fixture-definitions.schema.json#/$defs/identifier"
         },
         "kind": {
@@ -96,18 +95,15 @@
           "$ref": "#/$defs/packagePath"
         },
         "identifier": {
-          "description": "The identifier its root element declares.",
           "$ref": "fixture-definitions.schema.json#/$defs/identifier"
         },
         "references": {
-          "description": "Each reference the document makes to another file of the package, as written, with the package path it resolves to: item, section, and stimulus references, the LTI resource links item references name, the files its content loads, and the files of an adaptive section.",
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/packagePath"
           }
         },
         "modules": {
-          "description": "Each module the portable custom interactions of an item name, with its primary and fallback locations.",
           "type": "object",
           "propertyNames": {
             "$ref": "fixture-definitions.schema.json#/$defs/identifier"
@@ -128,11 +124,20 @@
         },
         "qtiMetadata": {
           "$ref": "#/$defs/qtiMetadata"
+        },
+        "lom": {
+          "$ref": "#/$defs/metadataText"
+        },
+        "curriculumStandards": {
+          "$ref": "#/$defs/metadataText"
         }
       }
     },
+    "metadataText": {
+      "type": "string",
+      "minLength": 1
+    },
     "moduleLocation": {
-      "description": "The file of the package that holds the module, with the seconds a delivery engine waits for it, or null where no location names one.",
       "oneOf": [
         {
           "type": "null"
@@ -146,7 +151,6 @@
               "$ref": "#/$defs/packagePath"
             },
             "waitSeconds": {
-              "description": "The seconds to wait for the file, 0 for no limit.",
               "type": "integer",
               "minimum": 0
             }
@@ -155,7 +159,6 @@
       ]
     },
     "qtiMetadata": {
-      "description": "The QTI metadata the manifest declares for the document's resource, each member named as its element of the QTI metadata schema, imsqti_metadatav3p0_v1p0.xsd.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -238,14 +241,12 @@
       "additionalProperties": false,
       "properties": {
         "resource": {
-          "description": "The identifier of the metadata resource.",
           "$ref": "fixture-definitions.schema.json#/$defs/identifier"
         },
         "path": {
           "$ref": "#/$defs/packagePath"
         },
         "describes": {
-          "description": "The identifiers of the resources that depend on it, in the order the manifest declares them.",
           "type": "array",
           "items": {
             "$ref": "fixture-definitions.schema.json#/$defs/identifier"
@@ -262,7 +263,6 @@
       "additionalProperties": false,
       "properties": {
         "resource": {
-          "description": "The identifier of the LTI resource link.",
           "$ref": "fixture-definitions.schema.json#/$defs/identifier"
         },
         "path": {
@@ -276,15 +276,12 @@
       "additionalProperties": false,
       "properties": {
         "resource": {
-          "description": "The identifier of the resource whose variant it is.",
           "$ref": "fixture-definitions.schema.json#/$defs/identifier"
         },
         "identifier": {
-          "description": "The identifier of the variant.",
           "$ref": "fixture-definitions.schema.json#/$defs/identifier"
         },
         "variant": {
-          "description": "The identifier of the resource that is the alternative, its identifierref.",
           "$ref": "fixture-definitions.schema.json#/$defs/identifier"
         }
       }

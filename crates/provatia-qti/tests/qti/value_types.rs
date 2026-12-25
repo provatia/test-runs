@@ -262,6 +262,7 @@ fn the_rules_of_a_test_are_checked_against_the_items_it_is_read_with() {
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="COUNT"><qti-variable identifier="I.SCORE"/></qti-set-outcome-value>
     <qti-set-outcome-value identifier="TOTAL"><qti-variable identifier="I.ERRORS" weight-identifier="W"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="TOTAL"><qti-sum><qti-test-variables variable-identifier="ERRORS" base-type="integer" weight-identifier="W"/></qti-sum></qti-set-outcome-value>
   </qti-outcome-processing>
 </qti-assessment-test>"#,
     )

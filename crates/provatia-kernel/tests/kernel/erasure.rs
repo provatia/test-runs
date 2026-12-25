@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::files::upload_package;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, SCOPES, Tenant, TenantClient, attempt_uuid, poll,
+    BACKENDS, CANDIDATE, CandidateAttempt, SCOPES, Tenant, TenantClient, attempt_uuid, poll,
 };
 
 /// The candidate whose data stays when [`CANDIDATE`] is erased.
@@ -414,25 +414,27 @@ async fn an_erasure_of_preview_attempts_only_is_marked_as_preview() {
 /// kernel/attempts#Upload under way at an erasure
 #[tokio::test]
 async fn a_file_that_arrives_after_its_candidates_erasure_is_not_kept() {
-    let tenant = Tenant::new(&observing()).await;
-    let client = &tenant.client;
-    let (_, delivery) = client.deliver(&upload_package(None)).await;
-    let attempt = CandidateAttempt::start_through(client, &delivery, CANDIDATE).await;
-    attempt.view().await;
-    let (save, named) = (("upload-1", 0), ("mars.txt", "text/plain"));
-    let upload = attempt
-        .begin_upload(&tenant.database(), "I1", save, named, b"Mars is ")
-        .await;
-    erase(client, CANDIDATE, None).await;
-    client.removals(1).await;
+    for backend in BACKENDS {
+        let tenant = Tenant::on_backend(backend, &observing()).await;
+        let client = &tenant.client;
+        let (_, delivery) = client.deliver(&upload_package(None)).await;
+        let attempt = CandidateAttempt::start_through(client, &delivery, CANDIDATE).await;
+        attempt.view().await;
+        let (save, named) = (("upload-1", 0), ("mars.txt", "text/plain"));
+        let upload = attempt
+            .begin_upload(&tenant.database(), "I1", save, named, b"Mars is ")
+            .await;
+        erase(client, CANDIDATE, None).await;
+        client.removals(1).await;
 
-    let answer = upload.finish(b"red.").await;
-    assert!(answer.starts_with("HTTP/1.1 404 "), "{answer}");
-    let objects = tenant.stored_objects().await;
-    assert!(
-        !objects.iter().any(|object| object.contains("/files/")),
-        "{objects:?}"
-    );
+        let answer = upload.finish(b"red.").await;
+        assert!(answer.starts_with("HTTP/1.1 404 "), "{answer}");
+        let objects = tenant.stored_objects().await;
+        assert!(
+            !objects.iter().any(|object| object.contains("/files/")),
+            "{backend:?}: {objects:?}"
+        );
+    }
 }
 
 /// kernel/attempts#Nothing of the candidate left

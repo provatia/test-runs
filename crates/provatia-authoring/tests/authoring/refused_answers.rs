@@ -5,6 +5,7 @@
 use serde_json::{Value, json};
 
 use crate::refused::{assert_refused, of_kind, options, request};
+use crate::support::stated_question;
 
 /// The member that the request of a question of the kind `kind` is refused
 /// for, when `changes` replace members of `members`.
@@ -42,9 +43,102 @@ async fn a_number_to_choose_that_no_right_answer_meets_is_refused() {
                 json!({ "choose": { "text": "Two at most." } }),
                 &["/choose/text"],
             ),
+            (
+                json!({ "choose": { "greatest": 2, "text": "a".repeat(201) } }),
+                &["/choose/text"],
+            ),
         ],
     );
     assert_refused(&cases).await;
+}
+
+/// A question of each kind that holds a list of lines, with `texts` for them,
+/// the member that holds the list, and what the refusal of one says.
+fn listing(texts: &[&str]) -> [(Value, &'static str, &'static str); 6] {
+    let lines = texts.iter().enumerate();
+    let list: Value = lines
+        .clone()
+        .map(|(at, text)| json!({ "id": format!("O{at}"), "text": text }))
+        .collect();
+    let statements: Value = lines
+        .map(|(at, text)| json!({ "id": format!("S{at}"), "text": text, "right": ["O0"] }))
+        .collect();
+    let statement = json!([{ "id": "S0", "text": "They", "right": ["O0"] }]);
+    let gap = json!([{ "id": "g1", "right": "O0" }]);
+    let gap_with_list = json!([{ "id": "g1", "right": "O0", "choices": list }]);
+    let text = "<p>They <span id=\"g1\"/> here.</p>";
+    [
+        (
+            "one_answer",
+            json!({ "options": list, "right": "O0" }),
+            "/options",
+            "an option",
+        ),
+        (
+            "several_answers",
+            json!({ "options": list, "right": ["O0"] }),
+            "/options",
+            "an option",
+        ),
+        (
+            "statements",
+            json!({ "columns": options(2), "statements": statements }),
+            "/statements",
+            "a statement",
+        ),
+        (
+            "statements",
+            json!({ "as_pairs": true, "columns": list, "statements": statement }),
+            "/columns",
+            "takes",
+        ),
+        (
+            "gaps",
+            json!({ "filled": "from_list", "text": text, "gaps": gap_with_list }),
+            "/gaps/0/choices",
+            "a choice",
+        ),
+        (
+            "gaps",
+            json!({ "filled": "from_bank", "text": text, "gaps": gap, "bank": list }),
+            "/bank",
+            "uses",
+        ),
+    ]
+    .map(|(kind, members, list, says)| (of_kind(kind, &members), list, says))
+}
+
+/// platform/questions#Word needed in two gaps
+#[tokio::test]
+async fn a_line_that_reads_the_same_as_one_before_it_is_refused() {
+    let picture = "<img src=\"a.png\"  alt=\"A map\"/>";
+    for texts in [
+        ["is", "caf\u{e9}  noir", " cafe\u{301}\u{a0}noir "],
+        ["is", picture, picture],
+    ] {
+        for (body, list, says) in listing(&texts) {
+            let refused = stated_question(&body).await.expect_err("a refusal");
+            let fields: Vec<_> = refused.iter().map(|error| &error.field).collect();
+            assert_eq!(fields, [&format!("{list}/2/text")]);
+            assert!(refused[0].detail.contains(says), "{refused:?}");
+        }
+    }
+}
+
+/// platform/questions#Same word with another picture
+#[tokio::test]
+async fn lines_of_which_a_candidate_sees_or_hears_that_they_differ_are_taken() {
+    let texts = [
+        "x",
+        "<b>x</b>",
+        "<span xml:lang=\"es\">x</span>",
+        "<img src=\"a.png\" alt=\"x\"/>",
+        "<img src=\"b.png\" alt=\"x\"/>",
+        "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>x</mi></math>",
+    ];
+    for (body, ..) in listing(&texts) {
+        stated_question(&body).await.expect("a question");
+    }
 }
 
 #[tokio::test]
@@ -257,6 +351,10 @@ async fn a_place_without_a_name_or_outside_the_picture_is_refused() {
                 &["/places/1/corners"],
             ),
             (
+                json!({ "places": [place(json!({})), outline(json!(vec![[0, 0]; 101]))] }),
+                &["/places/1/corners"],
+            ),
+            (
                 json!({ "places": [place(json!({})), outline(json!([[0, 0], [1], [1, 41]]))] }),
                 &["/places/1/corners/1", "/places/1/corners/2"],
             ),
@@ -322,7 +420,12 @@ async fn a_part_that_no_question_holds_is_refused() {
 
 #[tokio::test]
 async fn a_look_that_the_answers_do_not_have_and_instructions_with_a_sound_are_refused() {
-    let cases: [(Value, &[&str]); 5] = [
+    let kept: Vec<_> = (0..21).map(|at| format!("data-a{at}=1")).collect();
+    let cases: [(Value, &[&str]); 6] = [
+        (
+            request(&json!({ "look": { "kept": kept } })),
+            &["/look/kept"],
+        ),
         (
             request(&json!({ "look": { "width": 5, "lines": 5 } })),
             &["/look/width", "/look/lines"],
@@ -360,6 +463,10 @@ async fn a_video_and_help_that_do_not_match_the_texts_are_refused() {
         "help": [explained],
     });
     let spoken = |video: Value| json!({ "videos": [video] });
+    let languages = ('a'..='u').map(|letter| format!("a{letter}"));
+    let translations: Vec<_> = languages
+        .map(|language| json!({ "language": language, "text": "<p>Orbit</p>" }))
+        .collect();
     let cases = cases(
         "one_answer",
         &shown,
@@ -370,18 +477,34 @@ async fn a_video_and_help_that_do_not_match_the_texts_are_refused() {
                 &["/videos/0/captions"],
             ),
             (
+                spoken(json!({ "file": "mars.mp4", "captions": "mars.vtt" })),
+                &["/videos/0/captions"],
+            ),
+            (
                 spoken(json!({ "file": "mars.mp4", "captions": captions, "says_nothing": true })),
                 &["/videos/0/says_nothing"],
             ),
             (
                 json!({ "text": r#"<video src="mars.mp4"><track src="mars.vtt"/></video>"#, "help": [], "title": "Mars" }),
-                &["/text", "/videos/0/file"],
+                &["/text"],
+            ),
+            (
+                json!({ "text": r#"<img src="mars.png" alt=""/>"#, "help": [], "videos": [], "title": 4 }),
+                &["/title"],
             ),
             (
                 json!({ "explanation": r#"<video src="venus.mp4"/>"# }),
                 &["/videos"],
             ),
+            (
+                json!({ "text": r#"<p>An <span data-catalog-idref="orbit">orbit</span>?</p>"#, "explanation": r#"<video src="mars.mp4" onplay="go()"/>"# }),
+                &["/explanation"],
+            ),
             (json!({ "help": [] }), &["/help"]),
+            (
+                json!({ "explanation": "<p data-catalog-idref=\"orbit\">A path</p>" }),
+                &["/explanation"],
+            ),
             (
                 json!({ "help": [explained, { "id": "star", "explanation": "<p>A sun</p>" }] }),
                 &["/help"],
@@ -389,6 +512,11 @@ async fn a_video_and_help_that_do_not_match_the_texts_are_refused() {
             (
                 json!({ "help": [{ "id": "orbit" }] }),
                 &["/help/0/explanation"],
+            ),
+            (json!({ "help": vec![explained; 51] }), &["/help"]),
+            (
+                json!({ "help": [{ "id": "orbit", "translations": translations }] }),
+                &["/help/0/translations"],
             ),
             (
                 json!({ "help": [{ "id": "video-1", "explanation": "<p>A path</p>" }] }),

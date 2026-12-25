@@ -28,7 +28,7 @@ use crate::support::adaptive::{
 use crate::support::documents::timed_planets;
 use crate::support::{
     CandidateAttempt, Installation, ORIGIN, ObservedKernel, POLL_DEADLINE, SCOPES, TenantClient,
-    choice, lock_table, poll, poll_within, server_process, waiting_for,
+    attempt_uuid, choice, lock_table, poll, poll_within, server_process, waiting_for,
 };
 
 /// The scopes with which a tenant runs attempts and follows the event log.
@@ -44,7 +44,7 @@ const LEASE: Duration = Duration::from_secs(15);
 
 /// The longest the lease on the gauges takes to be extended past the end of
 /// a term: the term, one read of the gauges every 5 s, and a margin.
-const LEASE_RENEWED_DEADLINE: Duration = Duration::from_secs(30);
+const LEASE_EXTENDED_DEADLINE: Duration = Duration::from_secs(30);
 
 /// The longest the third failure of a call to a CAT engine takes to be
 /// exported: the tries 1 and 2 s apart after the first failure, a read of
@@ -341,6 +341,13 @@ async fn the_attempts_in_progress_are_counted() {
     starts.join_all().await;
     let ended = presented(&kernel, &delivery, "candidate-ended").await;
     assert_eq!(ended.end().await.status, StatusCode::OK);
+    // The job that removes an attempt takes its row with it, unless many wait.
+    let removed = presented(&kernel, &delivery, "candidate-removed").await;
+    sqlx::query("UPDATE attempts SET removal = gen_random_uuid() WHERE attempt_id = $1")
+        .bind(attempt_uuid(&removed.id))
+        .execute(&kernel.database())
+        .await
+        .expect("the attempt is to be removed");
     let counted = gauge_once(
         &kernel,
         "provatia.attempts.in_progress",
@@ -380,28 +387,50 @@ async fn the_attempts_whose_maximum_time_elapsed_unprocessed_are_counted() {
     assert_eq!(counted, Some(2.0));
 }
 
-/// The lag is that of the client furthest behind.
-///
-/// kernel/operations#Event log lag
-#[tokio::test(flavor = "multi_thread")]
-async fn the_events_recorded_after_a_clients_last_read_are_its_lag() {
-    let mut kernel = ObservedKernel::exporting_every_second(&FOLLOWING, &[]).await;
+/// Has the client of `kernel` read its tenant's event log, and records 5
+/// events after those it read.
+async fn record_unread(kernel: &ObservedKernel) {
     let client = &kernel.client;
     let (import, _) = client.deliver_planets().await;
-    let read = client
+    client
         .events("delivery.created", |events| !events.is_empty())
         .await;
-    assert_eq!(read.len(), 1, "the delivery's event is read");
     let test = import["tests"][0]["id"].as_str().expect("a test");
     for _ in 0..5 {
         client.deliver_test(test).await;
     }
-    // Another client of the tenant has read every event.
+}
+
+/// The lag of the tenant of the client of `kernel`, in seconds, once
+/// `expected` holds for the one last exported.
+async fn lag_once(kernel: &ObservedKernel, expected: impl Fn(f64) -> bool) -> Option<f64> {
+    poll(
+        async || {
+            gauge_values(kernel, "provatia.events.lag")
+                .into_iter()
+                .filter(|(_, attributes)| {
+                    has_text(attributes, "provatia.tenant", kernel.client.tenant())
+                })
+                .map(|(value, _)| value)
+                .next_back()
+        },
+        |lag| lag.is_some_and(&expected),
+    )
+    .await
+}
+
+/// The lag is that of the client furthest behind.
+///
+/// kernel/operations#Event log lag
+#[tokio::test(flavor = "multi_thread")]
+async fn the_age_of_the_first_event_a_client_has_not_read_is_its_lag() {
+    let mut kernel = ObservedKernel::exporting_every_second(&FOLLOWING, &[]).await;
+    record_unread(&kernel).await;
     let other = kernel.run(&[
         "credential",
         "issue",
         "--tenant",
-        client.tenant(),
+        kernel.client.tenant(),
         "--scope",
         "events:read",
     ]);
@@ -409,75 +438,57 @@ async fn the_events_recorded_after_a_clients_last_read_are_its_lag() {
         .await
         .events("delivery.created", |events| events.len() == 6)
         .await;
-    let lag = gauge_once(
-        &kernel,
-        "provatia.events.lag",
-        |attributes| has_text(attributes, "provatia.tenant", client.tenant()),
-        5.0,
+    let aged = sqlx::query(
+        "UPDATE events SET occurred_at = now() - interval '1 hour'
+         WHERE sequence = (SELECT min(sequence) FROM events
+                           WHERE sequence > (SELECT min(sequence) FROM event_reads))",
     )
-    .await;
+    .execute(&kernel.database())
+    .await
+    .expect("the first event that one client has not read is an hour old");
+    assert_eq!(aged.rows_affected(), 1);
+
+    let lag = lag_once(&kernel, |seconds| seconds >= 3600.0).await;
     kernel.stop().await;
-    assert_eq!(lag, Some(5.0));
+    assert!(
+        lag.is_some_and(|seconds| (3600.0..3700.0).contains(&seconds)),
+        "a lag of {lag:?} seconds"
+    );
 }
 
 /// kernel/operations#Lag of a filtered read
 #[tokio::test(flavor = "multi_thread")]
 async fn the_events_a_filtered_read_examined_are_no_lag() {
     let mut kernel = ObservedKernel::exporting_every_second(&FOLLOWING, &[]).await;
-    let client = &kernel.client;
-    let (import, _) = client.deliver_planets().await;
-    client
-        .events("delivery.created", |events| !events.is_empty())
-        .await;
-    let test = import["tests"][0]["id"].as_str().expect("a test");
-    for _ in 0..5 {
-        client.deliver_test(test).await;
-    }
-    // The read is repeated until the lag it records is exported.
-    let tenant = |attributes: &[KeyValue]| has_text(attributes, "provatia.tenant", client.tenant());
-    let lag = poll(
-        async || {
-            let read = client.get("/v1/events?types=attempt.started").await;
-            assert_eq!(
-                read.json()["data"],
-                json!([]),
-                "no event of the type is recorded"
-            );
-            gauge_values(&kernel, "provatia.events.lag")
-                .into_iter()
-                .filter(|(_, attributes)| tenant(attributes))
-                .map(|(value, _)| value)
-                .next_back()
-        },
-        |lag| *lag == Some(0.0),
-    )
-    .await;
+    record_unread(&kernel).await;
+    let behind = lag_once(&kernel, |seconds| seconds > 0.0).await;
+    assert!(behind.is_some_and(|seconds| seconds > 0.0), "{behind:?}");
+
+    let read = kernel.client.get("/v1/events?types=attempt.started").await;
+    assert_eq!(
+        read.json()["data"],
+        json!([]),
+        "no event of the type is recorded"
+    );
+    let lag = lag_once(&kernel, |seconds| seconds == 0.0).await;
     kernel.stop().await;
     assert_eq!(lag, Some(0.0));
 }
 
-/// Asserts that the lag of a tenant whose only following credential `end`
-/// ends, given the kernel, is reported no longer, though events follow the
-/// last position it read, and though the clock of the kernel's computer is
-/// an hour behind that of its database, which says when a credential ends.
+/// Asserts that the lag of a tenant is reported no longer once `end`, given
+/// the kernel, ends the reading of its only following credential, though
+/// events follow the last position it read, and though the clock of the
+/// kernel's computer is an hour behind that of its database, which says when
+/// a credential ends.
 async fn assert_unreported_once_ended(end: impl AsyncFnOnce(&ObservedKernel)) {
     let installation = Installation::with_clock_off("1 hour").await;
     let mut kernel = ObservedKernel::exporting_every_second_of(installation, &FOLLOWING, &[]).await;
-    let client = &kernel.client;
-    let (import, _) = client.deliver_planets().await;
-    client
-        .events("delivery.created", |events| !events.is_empty())
-        .await;
-    let test = import["tests"][0]["id"].as_str().expect("a test");
-    for _ in 0..5 {
-        client.deliver_test(test).await;
-    }
-    let tenant = |attributes: &[KeyValue]| has_text(attributes, "provatia.tenant", client.tenant());
-    assert_eq!(
-        gauge_once(&kernel, "provatia.events.lag", tenant, 5.0).await,
-        Some(5.0)
-    );
+    record_unread(&kernel).await;
+    let behind = lag_once(&kernel, |seconds| seconds > 0.0).await;
+    assert!(behind.is_some_and(|seconds| seconds > 0.0), "{behind:?}");
     end(&kernel).await;
+    let tenant =
+        |attributes: &[KeyValue]| has_text(attributes, "provatia.tenant", kernel.client.tenant());
     let reported = poll(
         async || {
             last_points(
@@ -533,6 +544,15 @@ async fn the_lag_of_an_expired_credential_is_no_longer_reported() {
     .await;
 }
 
+/// kernel/operations#Lag of a suspended tenant
+#[tokio::test(flavor = "multi_thread")]
+async fn the_lag_of_a_suspended_tenant_is_not_reported() {
+    assert_unreported_once_ended(async |kernel: &ObservedKernel| {
+        kernel.run(&["tenant", "suspend", "--tenant", kernel.client.tenant()]);
+    })
+    .await;
+}
+
 /// Two instances of one installation: only the one holding the lease on the
 /// gauges exports the counts, and each exports the share of its own pool in
 /// use.
@@ -556,7 +576,7 @@ async fn one_instance_of_an_installation_exports_the_counts() {
             .expect("an instance holds the lease on the gauges")
     };
     let (holder, term) = lease().await;
-    let renewed = poll_within(LEASE_RENEWED_DEADLINE, lease, |(current, until)| {
+    let extended = poll_within(LEASE_EXTENDED_DEADLINE, lease, |(current, until)| {
         *current != holder || *until >= term + LEASE
     })
     .await;
@@ -564,10 +584,10 @@ async fn one_instance_of_an_installation_exports_the_counts() {
     other.stop().await;
     kernel.stop().await;
     assert_eq!(both.len(), 2, "both instances export");
-    assert_eq!(renewed.0, holder, "the lease stays with its holder");
+    assert_eq!(extended.0, holder, "the lease stays with its holder");
     assert!(
-        renewed.1 >= term + LEASE,
-        "the lease is extended: {renewed:?}"
+        extended.1 >= term + LEASE,
+        "the lease is extended: {extended:?}"
     );
     assert_eq!(counting.len(), 1, "{counting:?}");
 }
@@ -651,4 +671,38 @@ async fn the_pending_calls_to_cat_engines_and_their_failures_are_counted() {
     let pending = gauge_once(&kernel, "provatia.cat_engine.calls.pending", |_| true, 1.0).await;
     kernel.stop().await;
     assert_eq!((pending, failed), (Some(1.0), Some(3.0)));
+}
+
+/// kernel/operations#Stored data that cannot be used
+#[tokio::test(flavor = "multi_thread")]
+async fn stored_data_that_cannot_be_used_is_counted_by_its_kind() {
+    let mut kernel = ObservedKernel::exporting_every_second(&SCOPES, &[]).await;
+    let (_, delivery) = kernel.client.deliver_planets().await;
+    let attempt = presented(&kernel, &delivery, "candidate-7f3a").await;
+    sqlx::query("UPDATE attempts SET test_session = '{}'")
+        .execute(&kernel.database())
+        .await
+        .expect("the stored session is replaced");
+    assert_eq!(
+        attempt.item().await.status,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    kernel.stop().await;
+    let counted: Vec<_> = kernel
+        .metric_data("provatia.stored_data.unusable")
+        .into_iter()
+        .filter_map(|data| match data {
+            Data::Sum(sum) => Some(sum.data_points),
+            _ => None,
+        })
+        .flatten()
+        .map(|point| {
+            assert!(
+                has_text(&point.attributes, "provatia.stored_data", "attempt"),
+                "{point:?}"
+            );
+            point.value
+        })
+        .collect();
+    assert_eq!(counted.last(), Some(&Some(Number::AsInt(1))));
 }

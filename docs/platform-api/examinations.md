@@ -27,13 +27,13 @@ stateDiagram-v2
 | `attempt_limit` | The attempts of each entry, 1 to 10 | Refused | |
 | `admitted_by` | `invigilator`, who [admits](admission.md#admitting-an-entry) each waiting entry, or `automatic`, as its access code is [accepted](admission.md#automatic-admission) | `invigilator` | |
 | `start_code_minutes` | 5 to 120, after which the [start code](admission.md#start-codes) that candidates start with changes | No start code | |
-| `device_check` | What candidates check before Start: `none`; `sound`, that they hear a sample sound; or `sound_and_microphone`, that they also hear up to 5 seconds of their voice played back, a recording that never leaves their browser | `none` | |
+| `device_check` | What candidates check before Start: `none`; `sound`, that they hear a sample sound; or `sound_and_microphone`, that they also hear up to 5 seconds of their voice played back, a recording that never leaves their browser. The one that fits a test stands [beside its title](item-bank.md#the-tests) | `none` | |
 | `end_waits_for_answers` | Whether a candidate's [end of the test](../kernel-api/candidate.md#ending-the-attempt) waits until every question they can still answer is answered | `false` | |
 | `answers_final_when_chosen` | Whether the first option chosen in a question of one choice, once confirmed, is the [final answer](../kernel-api/candidate.md#saving-responses) | `false` | |
 | `time_warning_minutes` | 1 to 60, the minutes before the end of a time limit at which the player warns the candidate | 5 | |
-| `exposure_limit_percent` | 1 to 99, the share of the attempts that may draw an item while enough others remain, where the test [selects its items](../kernel-api/deliveries.md#creating-a-delivery) | No limit | |
 | `break_minutes` | 0 to 1,440, how long the [breaks](../kernel-api/deliveries.md#creating-a-delivery) of one attempt may take together, for the candidates whose PNP document grants them. At the limit the time of the test runs again by itself | No limit | |
 | `part_schedule` | The `test_part`, `opens_at`, and `closes_at` of each test part, as the subtests of SIMAK UI are taken; returned in UTC | No schedule | A part missing, repeated, unknown to the test, or out of its order; one that closes no later than it opens, or opens before the one before it closes |
+| `room_hours` | The `room`, `opens_at`, and `closes_at` of each [room](#rooms) with hours of its own, at most 1,000; returned in UTC, and absent from a list of examinations | Every room has the window's | A room named twice, a `closes_at` no later than its `opens_at`, or a time outside the window |
 | `offered_supports` | A PNP document of at most 8,192 bytes that offers supports, such as contrast and larger text, as options to every candidate | None | One that activates or prohibits a support, declares additional testing time, or gives a support its `activate-as-option-set` does not name |
 | `offered_needs` | The same supports as [access needs](candidates.md#access-needs), written into `offered_supports`, whose other supports stay, and are named in `other_offered` | None | A support stated twice, or without the setting it takes |
 | `marking` | [How the responses are marked](marking.md#the-marking-settings) | By 1 marker | |
@@ -43,7 +43,7 @@ stateDiagram-v2
 | `candidates_may_cancel` | Whether a candidate may [cancel](results.md#cancelling-a-result) a result they read at its end | `false` | Where candidates read `nothing` |
 | `marker_comments_shown` | Whether they read the [comments of their markers](marking.md#who-reads-a-comment) with a released result | `false` | Where candidates read `nothing` |
 
-Its other members have sections of their own: [`context_values`](#context-of-the-attempts), [`safe_exam_browser` and `browser_exam_keys`](#safe-exam-browser), [`linking_items`](#publication), [`rank`](results.md#rank), [`cohort_scores`](results.md#cohort-scores), [`score_board`](results.md#score-board), and [`score_reports`](results.md#score-reports).
+Its other members have sections of their own: [`context_values`](#context-of-the-attempts), [`safe_exam_browser` and `browser_exam_keys`](#safe-exam-browser), [`rank`](results.md#rank), [`cohort_scores`](results.md#cohort-scores), [`score_board`](results.md#score-board), and [`score_reports`](results.md#score-reports).
 
 A fault within a member is named by its place, such as `/part_schedule/1/opens_at`. Each attempt [starts](admission.md#starting-the-attempt) with the candidate record's PNP document and the offered supports, a support the record's document names kept as it states it; a change of them, of a draft or a published examination, reaches the attempts started after it.
 
@@ -86,7 +86,7 @@ resit=$(jq --raw-output '.id' <<<"$resit")
 }
 ```
 
-`GET /v1/examinations/{examination}` reads an examination, with the number of its `entries` that are not withdrawn, the title of its test's version as `test_title`, and, once its first result is released, when, as `first_released_at`, after which what its candidates read, its cohort scores, and its rank do not change; `test_title` is absent when the kernel does not give it within 1 second, and `GET /v1/examinations` lists them a page at a time, `oldest` first or in the `order` `newest`, limited to those in a `state`, and to those that offer a `test` in any version, when they are given, both with `examinations:read`. A list gives of each its `id`, `title`, `state`, `opens_at`, `closes_at`, `admitted_by`, and `candidates_read`; reading one gives the rest:
+`GET /v1/examinations/{examination}` reads an examination, with the number of its `entries` that are not withdrawn, that of the `entries_absent` among them, whose candidates never entered their access code, in the rooms of the reader's [assignments](staff.md#assignments), the title of its test's version as `test_title`, and, once its first result is released, when, as `first_released_at`, after which what its candidates read, its cohort scores, and its rank do not change; `test_title` is absent when the kernel does not give it within 1 second, and `GET /v1/examinations` lists them a page at a time, `oldest` first or in the `order` `newest`, limited to those in a `state`, and to those that offer a `test` in any version, when they are given, both with `examinations:read`. A list gives of each its `id`, `title`, `test`, `test_title`, `state`, `opens_at`, `closes_at`, `admitted_by`, and `candidates_read`, the title of the test once `GET /v1/tests` has shown that version; reading one gives the rest:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" | jq '{title, test_title, state, entries}'
@@ -98,7 +98,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations?state=draft&order=newest" | jq '[.
 [{ "title": "Mars, resit", "state": "draft" }]
 ```
 
-Both say what an examination awaits of the staff, so that a list shows where someone is needed:
+Both say as `codes_used` whether an access code was accepted, for an entry that is not withdrawn, and what an examination awaits of the staff, so that a list shows where someone is needed:
 
 | Member | Counts | Given to a request that also has |
 |---|---|---|
@@ -147,7 +147,9 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" --json "{\"group\"
 1
 ```
 
-`GET /v1/examinations/{examination}/entries`, with `examinations:read`, lists the entries a page at a time, limited to those in a `state` when it is given, each with its candidate record, its state, its `entry_number` once the examination is published, the number of attempts it has made, `attempt_count`, whether one is open, and with the candidate's name and reference when the request also has `candidates:read`:
+With `take_along_from`, another examination, each entry added states what the entry there of the same candidate record does, as one [moved](#moving-an-entry) does, so that whoever was absent begins the make-up examination with the time and the subjects that are theirs. `left_out` names what the test here does not take, such as `{"field": "/additional_seconds/P1", "entries": 2}`; with `"preview": true` the answer says so with nobody entered. A test that has to be read for this while the kernel does not answer is refused with 503.
+
+`GET /v1/examinations/{examination}/entries`, with `examinations:read`, lists the entries a page at a time, limited to those in a `state`, and to those not withdrawn that hold no score for the outcome `without_outcome`, when they are given, each with its candidate record, its state, its `entry_number` once the examination is published, the number of attempts it has made, `attempt_count`, whether one is open, and with the candidate's name and reference when the request also has `candidates:read`:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries?state=absent" | jq '[.data[] | {name, reference, state}]'
@@ -179,6 +181,32 @@ mistaken=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" | jq --
 staff --request DELETE "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/$mistaken"
 ```
 
+### From a list
+
+`POST /v1/examinations/{examination}/entries/import`, with `examinations:write` and `candidates:write`, takes a list of 1 to 1,000 candidates by their `reference`. It enters who is not entered, creates the candidate record of a reference without one, which then needs a `name`, and gives each entry the [`room`](#rooms), the [`context_values`](#context-of-the-attempts), and the [scores from elsewhere](results.md#scores-from-elsewhere), `outcomes`, that the list states. A list with a score needs `results:write` too. What a candidate's object leaves out stays as it is, so the same list again changes nothing, and a list may hold one corrected score alone. With `"preview": true` nothing is taken, and `changes` holds each entry the list would change, as it is now:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/import" --json '{
+  "preview": true,
+  "candidates": [
+    { "reference": "2027-0041", "room": "Lab 2" },
+    { "reference": "2027-0090", "name": "Eka Putri", "room": "Lab 2" }
+  ]
+}'
+```
+
+```json
+{
+  "entered": 1,
+  "registered": 1,
+  "unchanged": 0,
+  "released": 0,
+  "changes": [{ "reference": "2027-0041", "room": null, "context_values": {}, "outcomes": {} }]
+}
+```
+
+A list with a fault is refused whole with 422, each fault named by its place, such as `/candidates/0/name`: a reference that stands twice, a name other than the candidate record holds, and whatever a change of the entry would be refused for. A closed examination takes scores alone. Where the list replaces scores of released results, which `released` counts, it states one `reason` for all of them, which the audit trail holds with each.
+
 ## Rooms
 
 An entry may hold the `room` its candidate sits in, of 1 to 100 characters: a creation of entries gives it to each entry it adds, and `PATCH /v1/examinations/{examination}/entries/{entry}`, with `examinations:write` and a merge patch, gives it or, with `null`, removes it, until the close. Its attempt's items read it as the field `environmentIdentifier` of `QTI_CONTEXT`. The slips print it, `GET /v1/examinations/{examination}/entries` and the [observation](invigilation.md#observing-an-examination) take a `room` to list that room's entries alone, and the examination is read with the `rooms` of its entries:
@@ -191,12 +219,25 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" | jq '.rooms'
 
 ```json
 { "room": "Lab 2" }
+[{ "name": "Lab 2", "entries": 1 }]
+```
+
+A room may have hours of its own within the window, as where one examination is held in several places and sessions: `room_hours` states from when the access codes of its entries are accepted, and after when none of them starts. Every other entry has the window's. A code entered before is refused with 409 and `examination_not_open`, with the `opens_at` and the `room` of its entry, and within 60 seconds after a room's `closes_at` its entries that have not started leave the admission, as those of the examination do at its own. The attempts go on until their time is over. A change gives every room anew, until the close:
+
+```sh
+hours=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" | jq '{room_hours: [{room: "Lab 2", opens_at, closes_at}]}')
+change "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" --data "$hours" | jq '.room_hours | map(.room)'
+```
+
+```json
 ["Lab 2"]
 ```
 
+`POST /v1/examinations/{examination}/room-change`, with `examinations:write` and `{"from": "Lab 2", "to": "Lab 3"}`, gives everyone of one room another, as where a session is cancelled. An entry with an attempt stays, since the report of its room tells of it: the answer counts how many `changed` and how many are `left`. The access codes stay good.
+
 An examination one of whose entries has a room binds an invigilator or a coordinator who is not an administrator to their [assignments](staff.md#assignments): they act on an entry, its attempt, and its candidate record, and read it and its access code, photo, and PNP document, only where an assignment of theirs to the examination, or to the entry's room, covers it, and are refused otherwise with 403 and `not_assigned`. Their lists of its entries, of its access codes, and of candidate records leave out what no assignment covers, and an operation on every entry at once acts on those covered. They give a new entry no room or one they are assigned to, and move an entry they cover to any room. In no examination, with rooms or without, do they enter a candidate record that their list of candidate records leaves out: a group that holds one is refused whole, and `errors` names `/group` and no candidate.
 
-What reaches every room asks for an assignment to the whole examination, one whose `room` is `null`: changing the examination, publishing it, closing it, deleting it, and taking its last room away, by a change or a deletion of the only entry that has one. Such a request of anyone assigned to rooms alone is refused with 403 and `not_assigned`. The start code and the report, which the staff of each room use, ask for an assignment that covers one entry.
+What reaches every room asks for an assignment to the whole examination, one whose `room` is `null`: changing the examination, publishing it, closing it, deleting it, giving everyone of a room another, reading or signing the report of the whole, and taking its last room away, by a change or a deletion of the only entry that has one. Such a request of anyone assigned to rooms alone is refused with 403 and `not_assigned`. The start code, which the staff of each room use, asks for an assignment that covers one entry, and the report of a room for one that covers the room.
 
 An administrator, a platform credential, and anyone in an examination without rooms are bound by none.
 
@@ -214,26 +255,32 @@ staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/publication"
 
 An examination whose `closes_at` has passed is refused with 409 and `admission_closed`.
 
-Before a draft is published, its staff learn which examinations, published or closed, can present items of its test version, whatever their test, since their candidates can meet the same questions. Reading an examination alone gives them as `shared_items`, in order of identifier: each with its `examination`, its `title`, and how many `items` of this examination's it can present, and, to a request that also has `content:read`, their `qti_identifiers`; the member is absent when the kernel does not describe the test version within 1 second. Items shared on purpose, as those that link the scores of two examinations, are listed while the examination is a draft as `linking_items`, up to 1,000 QTI identifiers, by a request that also has `content:read`, which alone reads them; they are not counted. How many candidates of one examination see each item is bounded by `exposure_limit_percent`. The draft offers the resit's test version, and shares nothing once each item it shares is listed:
+Before a draft is published, its staff learn which examinations, published or closed, can present items of its test version, whatever their test, since their candidates can meet the same questions. Reading an examination alone gives them as `shared_items`, in order of identifier: each with its `examination`, its `title`, whether it offers the `same_test`, in the same version, how many `items` of this examination's it can present, and, to a request that also has `content:read`, the `titles` of the first 3 of them, in the order of their QTI identifiers; the member is absent when the kernel does not describe the test version within 1 second. The draft offers the resit's test version:
 
 ```sh
 draft=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations" --json "{
   \"title\": \"Mars, draft\", \"test\": \"$test\", \"test_version\": $test_version,
   \"opens_at\": \"$(at 86400)\", \"closes_at\": \"$(at 93600)\", \"attempt_limit\": 1}" | jq --raw-output '.id')
-linking=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$draft" \
-  | jq --compact-output '[.shared_items[].qti_identifiers[]] | unique')
-change "$PROVATIA_PLATFORM_URL/v1/examinations/$draft" --data "{\"linking_items\": $linking}" > /dev/null
-staff "$PROVATIA_PLATFORM_URL/v1/examinations/$draft" | jq '.shared_items'
+staff "$PROVATIA_PLATFORM_URL/v1/examinations/$draft" | jq '.shared_items[-1] | del(.examination)'
 ```
 
 ```json
-[]
+{
+  "title": "Mars, resit", "same_test": true, "items": 4,
+  "titles": ["Orbits, uploaded", "Red planet, essay", "Larger moon"]
+}
 ```
 
 Reading a draft alone also gives `unfit_breaks`, since the [breaks](../kernel-api/candidate.md#taking-a-break) of a candidate move no end: how many `entries` have a candidate who is granted breaks and may not finish before `ends_at`, and when the last of them would, as `finishes_at`. An attempt is taken to start at `closes_at` and to last the maximum time of the test, or of its test parts together, with the entry's `additional_seconds` or the candidate's additional testing time, and `break_minutes`. Without `break_minutes` every candidate who is granted breaks counts, and there is no `finishes_at`. The member is absent when the kernel does not describe the test version within 1 second. It keeps no draft from being published:
 
 ```json
 { "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" }
+```
+
+Where the sections of an [assembled](item-bank.md#assembling-a-test) test give candidates some of their items, and these are worth different points, one candidate can reach more points than another. A draft of such a test, read alone, says so as `paper_points`: the points of the paper worth `least` and of the one worth `most`, and the `sections` that make the difference, each with its `title` and how many of its `items` a candidate is given, `select`. The member is absent where every paper is worth the same, as each is in a test whose [`score_scale`](item-bank.md#a-score-out-of-100) is `out_of_100`, and where an item declares no maximum of its score:
+
+```json
+{ "least": 18.0, "most": 23.0, "sections": [{ "title": "Essays", "select": 2, "items": 4 }] }
 ```
 
 A delivery the kernel refuses leaves the examination a draft, and the refusal holds the kernel's reasons: with `content_not_deliverable`, `errors` names each element whose behaviour a vendor defines, with its file and place ([`vendor_extensions`](item-bank.md#reading-a-content-version)). A test whose sections a CAT engine selects is published with a body that holds the credentials of each engine, `cat_engine_credentials`, as the kernel takes them ([Adaptive sections](../kernel-api/deliveries.md#adaptive-sections)); they are passed to the kernel and kept nowhere else, and a publication without those of an engine is refused with `invalid_request`, naming the engine:
@@ -262,18 +309,6 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq '.data[]
 ```json
 { "entry_number": 482915, "room": "Lab 2", "name": "Ani Wulandari", "reference": "2027-0041", "access_code": "Q4W7N2KD9XHM", "entry_url": "http://127.0.0.1:8082/candidate/#..." }
 { "entry_number": 73104, "room": null, "name": "Budi Santoso", "reference": "2027-0042", "access_code": "B8T3RZ6PV0CJ", "entry_url": "http://127.0.0.1:8082/candidate/#..." }
-```
-
-With `format=csv` every code is answered in one file of comma-separated values, an export that takes no `limit` or `cursor`, in the format of [RFC 4180](https://www.rfc-editor.org/rfc/rfc4180), whose first line names the columns: in order of reference, or of entry number with `entry_number,access_code,entry_url` without `candidates:read`:
-
-```sh
-staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes?format=csv"
-```
-
-```csv
-entry_number,reference,name,access_code,entry_url
-482915,2027-0041,Ani Wulandari,Q4W7N2KD9XHM,http://127.0.0.1:8082/candidate/#...
-73104,2027-0042,Budi Santoso,B8T3RZ6PV0CJ,http://127.0.0.1:8082/candidate/#...
 ```
 
 `POST /v1/examinations/{examination}/entries/{entry}/access-code`, with `examinations:write`, gives an entry of a published examination a new access code, as when another candidate has seen the one it had, which is refused from then on as `unknown_access_code`. The answer discloses the new code, once for an idempotency key, and the audit trail holds `entry.replace_access_code`, with no event:
@@ -336,7 +371,7 @@ From the close on, as when an investigation finds a fraud in a result released a
 
 | What | After the withdrawal | After the reinstatement |
 |---|---|---|
-| The result | Staff read it, with `withdrawn` and the reason; the candidate reads that they were withdrawn, and neither the result nor why | A released result is read again |
+| The result | Staff read it, with `withdrawn` and the reason; the candidate reads that they are no longer registered, and neither the result nor why | A released result is read again |
 | The score report | Reads as withdrawn, within 60 seconds | One is issued under a new number |
 | The rank and the score board | Leave the entry out, and those behind it move up | Hold it again |
 | The [cohort scores](results.md#cohort-scores) of the others | Stay, until they are asked for again | Stay likewise, unless a result of the entry awaits its own |
@@ -345,7 +380,7 @@ A review the candidate has open goes on until its candidate session token ends.
 
 ## Moving an entry
 
-`POST /v1/examinations/{examination}/entries/{entry}/move`, with `examinations:write`, moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with `{"examination": "exm_…", "reason": "Taken ill, 09:20"}`, a reason of 1 to 500 characters. In one step it withdraws the entry, as a [withdrawal](#withdrawal) does, and adds to the other examination an entry of the same candidate record that has made no attempt, with its own number and, once that examination is published, its own access code, which the answer discloses as for an [entry added](#access-codes); it answers with both, `withdrawn` and `added`. An attempt open at the move is completed with the responses saved so far, as soon as the kernel answers, which is no termination: the [record](invigilation.md#record-of-an-entry) of each entry and the [report](invigilation.md#report-of-an-examination) of the examination hold the move, with its reason and actor. The moved entry is neither released, ranked, nor reported, its access code is refused with 409, `entry_moved`, and the other examination's `examination_title` and `opens_at`, and its reinstatement with `entry_moved`. The move stays in the record and the report, with the title the other examination had, when that examination, a draft, or the entry added to it is deleted: its `to_entry` is then `null`, and the entry may be reinstated, or moved again. A move is refused, changing nothing, for an entry that is waiting with `entry_waiting`, for one moved already with `entry_moved`, from or into a closed examination with `examination_closed`, and into one where the candidate record has an entry with `entry_exists`.
+`POST /v1/examinations/{examination}/entries/{entry}/move`, with `examinations:write`, moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with `{"examination": "exm_…", "reason": "Taken ill, 09:20", "room": "Lab 2"}`, a reason of 1 to 500 characters and, if any, the room the candidate sits in there. In one step it withdraws the entry, as a [withdrawal](#withdrawal) does, and adds to the other examination an entry of the same candidate record that has made no attempt, with its own number and, once that examination is published, its own access code, which the answer discloses as for an [entry added](#access-codes); it answers with both, `withdrawn` and `added`. The entry added states the `additional_seconds`, the `context_values`, and the `outcomes` of the one withdrawn, but for those that the test there does not take: a unit whose time it does not limit, a variable it does not declare, a score it does not need. What the [candidate record](candidates.md) holds, such as its accommodations, applies there by itself. An attempt open at the move is completed with the responses saved so far, as soon as the kernel answers, which is no termination: the [record](invigilation.md#record-of-an-entry) of each entry and the [report](invigilation.md#report-of-an-examination) of the examination hold the move, with its reason and actor. The moved entry is neither released, ranked, nor reported, its access code is refused with 409, `entry_moved`, and the other examination's `examination_title` and `opens_at`, and its reinstatement with `entry_moved`. The move stays in the record and the report, with the title the other examination had, when that examination, a draft, or the entry added to it is deleted: its `to_entry` is then `null`, and the entry may be reinstated, or moved again. A move is refused, changing nothing, for an entry that is waiting with `entry_waiting`, for one moved already with `entry_moved`, from or into a closed examination with `examination_closed`, and into one where the candidate record has an entry with `entry_exists`.
 
 ## Changing an examination
 
@@ -354,7 +389,7 @@ A review the candidate has open goes on until its candidate session token ends.
 | State | What changes |
 |---|---|
 | `draft` | Every member a request that creates an examination gives |
-| `published` | `title`, `opens_at`, `closes_at`, `ends_at`, the [context](#context-of-the-attempts) of its attempts, `offered_supports` or `offered_needs`, `part_schedule` until an attempt starts, `browser_exam_keys`, `score_board` to `false`, [`score_reports`](results.md#score-reports), `marker_comments_shown`, and, until the first release, `candidates_read`, [`rank`](results.md#rank), and `cohort_scores` |
+| `published` | `title`, `opens_at`, `closes_at`, `ends_at`, `room_hours`, the [context](#context-of-the-attempts) of its attempts, `offered_supports` or `offered_needs`, `part_schedule` until an attempt starts, `browser_exam_keys`, `score_board` to `false`, [`score_reports`](results.md#score-reports), `marker_comments_shown`, and, until the first release, `candidates_read`, [`rank`](results.md#rank), and `cohort_scores` |
 | `closed` | `title`, `score_board` to `false`, `score_reports`, `marker_comments_shown`, and `candidates_read`, `rank`, and `cohort_scores` until the first release |
 
 The resit's admission and its end are moved an hour later. `ends_at` is changed in the kernel's delivery first, so that each candidate's remaining time follows it, and `null` removes it; the kernel refuses an end that is not in the future, with 422 and `invalid_request` naming `/ends_at`. `part_schedule` is changed in the delivery first too, and with the window, as an examination moved to the next day, until an attempt of the examination starts: after, it is refused with 409 and `attempt_started`, and its removal with `examination_published`:
@@ -368,7 +403,7 @@ change "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" \
 { "closes_at": "2027-01-11T11:00:00Z", "ends_at": "2027-01-11T11:30:00Z", "state": "published" }
 ```
 
-Of a published examination, a change of the test, its version, the attempt limit, the marking settings, `admitted_by`, `start_code_minutes`, `device_check`, `end_waits_for_answers`, `answers_final_when_chosen`, `exposure_limit_percent`, `break_minutes`, `linking_items`, `time_warning_minutes`, `results_released`, `solutions_shown`, `candidates_may_cancel`, or `safe_exam_browser`, or a [score board](results.md#score-board) turned on, is refused with 409 and `examination_published`; candidates who come to read the solutions through a change of `candidates_read` read them `at_close`. A change a closed one does not take is refused with `examination_closed`, as is a change of an end that has passed, after which the kernel has closed the delivery; and a change of `candidates_read`, `rank`, or `cohort_scores` after the first release with `results_released`:
+Of a published examination, a change of the test, its version, the attempt limit, the marking settings, `admitted_by`, `start_code_minutes`, `device_check`, `end_waits_for_answers`, `answers_final_when_chosen`, `break_minutes`, `time_warning_minutes`, `results_released`, `solutions_shown`, `candidates_may_cancel`, or `safe_exam_browser`, or a [score board](results.md#score-board) turned on, is refused with 409 and `examination_published`; candidates who come to read the solutions through a change of `candidates_read` read them `at_close`. A change a closed one does not take is refused with `examination_closed`, as is a change of an end that has passed, after which the kernel has closed the delivery; and a change of `candidates_read`, `rank`, or `cohort_scores` after the first release with `results_released`:
 
 ```sh
 refused 409 examination_published "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" \
@@ -376,6 +411,8 @@ refused 409 examination_published "$PROVATIA_PLATFORM_URL/v1/examinations/$resit
   --header "If-Match: $(tag_of "$PROVATIA_PLATFORM_URL/v1/examinations/$resit")" \
   --header "Content-Type: application/merge-patch+json" --data '{"attempt_limit": 2}'
 ```
+
+A question, or the scoring of the test, that turns out wrong once the examination is published is corrected by a [rescoring](results.md#rescoring-an-examination), whether anyone has started or not.
 
 A draft changed while its publication waits for the kernel is not published: the publication is refused with 409 and `examination_changed`, and repeated publishes the draft as changed.
 
@@ -417,7 +454,7 @@ curl "${curl_options[@]}" "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" \
 }
 ```
 
-An entry may state values of its own, in the place of the examination's for each variable it names, such as the subjects its candidate chose, of a test whose test parts have pre-conditions on them: `PATCH /v1/examinations/{examination}/entries/{entry}`, with `examinations:write`, merges `context_values` into the entry's as a change of the examination does, at most 4,096 bytes of JSON and 100 values in all, until the examination is closed, each checked as the examination's are. The audit trail holds `entry.update`, with no event. The Mars test declares no `SUBJECTS`:
+An entry may state values of its own, in the place of the examination's for each variable it names, such as the subjects its candidate chose, of a test whose test parts have pre-conditions on them: `PATCH /v1/examinations/{examination}/entries/{entry}`, with `examinations:write`, merges `context_values` into the entry's as a change of the examination does, at most 4,096 bytes of JSON and 100 values in all, until its attempt starts, each checked as the examination's are. The audit trail holds `entry.update`, with no event. The Mars test declares no `SUBJECTS`:
 
 ```sh
 entry=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" | jq --raw-output '.data[0].id')
@@ -428,17 +465,19 @@ refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entri
   --data '{"context_values": {"SUBJECTS": {"list": {"identifier": ["physics", "biology"]}}}}'
 ```
 
-The same request gives an entry time of its own, as `additional_seconds`: the whole seconds its attempt adds to the maximum time of each timed unit it names, the test or a test part, section, or item reference by its identifier, those of its section documents included, in place of what the candidate's PNP document adds there, up to 100 units, or `null` for none ([Accommodations](../kernel-api/accommodations.md#additional-testing-time)). A unit the test does not hold is refused with 422, naming it, such as `/additional_seconds/P3`. The time changes only until an attempt of the entry starts, and is refused after with 409 and `attempt_started`; so is a change while the entry's start waits for the kernel, which has read the time, so that no change is lost. A start that fails lets the time change at once, and one given up, as when the candidate's browser leaves, after 60 seconds:
+The same request gives an entry time of its own, as `additional_seconds`: the whole seconds its attempt adds to the maximum time of each timed unit it names, the test or a test part, section, or item reference by its identifier, those of its section documents included, in place of what the candidate's PNP document adds there, up to 100 units, or `null` for none ([Accommodations](../kernel-api/accommodations.md#additional-testing-time)). A unit the test does not hold, and the test, a part, or a section without a time limit, which `timed_units` of [the test](item-bank.md#the-tests) leaves out, are refused with 422, each named, such as `/additional_seconds/P3`. The time and the values change only until an attempt of the entry starts, and are refused after with 409 and `attempt_started`; so is a change while the entry's start waits for the kernel, which has read them, so that no change is lost. A start that fails lets them change at once, and one given up, as when the candidate's browser leaves, after 60 seconds:
 
 ```json
 { "additional_seconds": { "P1": 1800, "P2": 300 } }
 ```
 
-A publication checks the context values of every entry, and their units, again, as a change of the draft's test may leave some that the new version does not hold, and refuses with 422, naming each as `/entries/{entry}/additional_seconds/P1`. Should the kernel still refuse a [start](admission.md#starting-the-attempt) for them, it is refused with 409 and `examination_settings_refused`, and the entry stays admitted with no attempt until they are corrected. An author tries the values in a [preview](item-bank.md#previewing-content) before. The values enter the kernel, which holds no personal data, so they state nothing that names a candidate.
+A test may need more of each candidate than their answers: `candidate_needs` of the examination, as of [the test](item-bank.md#the-tests), names as `parts` the test parts that a candidate chooses among, each with the `variable` whose value holds the identifiers of those they chose, and as `scores` the [scores from elsewhere](results.md#scores-from-elsewhere). Of the entries that are not withdrawn, the examination counts those that hold no score, as `missing` of each, and those that take each number of chosen parts, as `parts_taken`, such as `[{ "parts": 2, "entries": 485 }, { "parts": 0, "entries": 15 }]`. It is absent while the kernel does not describe the test. A candidate for whom the variable holds nothing takes none of the parts whose condition also asks whether it does, and each of the others, since a condition without an answer keeps nobody from a part.
+
+A publication checks the context values of every entry, its units, and its scores again, as a change of the draft's test may leave some that the new version does not hold, and refuses with 422, naming each, such as `/entries/{entry}/additional_seconds/P1`. Should the kernel still refuse a [start](admission.md#starting-the-attempt) for them, it is refused with 409 and `examination_settings_refused`, and the entry stays admitted with no attempt until they are corrected. An author tries the values in a [preview](item-bank.md#previewing-content) before. The values enter the kernel, which holds no personal data, so they state nothing that names a candidate.
 
 ## Closing an examination
 
-From `closes_at` no attempt starts, and within 60 seconds every entry that waits with no open attempt is refused, and every one admitted with none is admitted no longer, `absent`, or `completed` after an earlier attempt; an attempt open then goes on, and its candidate may be [admitted](admission.md#admitting-an-entry) to it again. A published examination is closed within 60 seconds of the first of these:
+From `closes_at` no attempt starts, and within 60 seconds every entry that waits with no open attempt is `refused`, and every one admitted with none is `absent`, or either is `completed` after an earlier attempt; an attempt open then goes on, and its candidate may be [admitted](admission.md#admitting-an-entry) to it again. A published examination is closed within 60 seconds of the first of these:
 
 | When | The attempts still open |
 |---|---|
@@ -446,7 +485,7 @@ From `closes_at` no attempt starts, and within 60 seconds every entry that waits
 | The kernel has closed the delivery, as it does at `ends_at` | The kernel completes them by its own clock |
 | A request closes it | Terminated |
 
-`POST /v1/examinations/{examination}/close`, with `examinations:write`, closes a published examination. The kernel closes its delivery and terminates every attempt of it in progress or suspended, an attempt completed meanwhile counting as terminated; then every waiting entry returns to the state it had, `completed` when it has made an attempt and `absent` otherwise, and the examination becomes `closed`. A closed examination is answered as it is, so that a close repeated after a failure closes it once, and a draft is refused with 409 and `examination_not_published`:
+`POST /v1/examinations/{examination}/close`, with `examinations:write`, closes a published examination. The kernel closes its delivery and terminates every attempt of it in progress or suspended, an attempt completed meanwhile counting as terminated; then every waiting entry is `completed` when it has made an attempt and `refused` otherwise, and the examination becomes `closed`. A closed examination is answered as it is, so that a close repeated after a failure closes it once, and a draft is refused with 409 and `examination_not_published`:
 
 ```sh
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/close" | jq '{state}'
@@ -473,13 +512,12 @@ refused 409 examination_closed "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/en
 ```sh
 spare=$(held "Mars, spare" "$record")
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$spare/close" >/dev/null
-staff --request DELETE "$PROVATIA_PLATFORM_URL/v1/examinations/$draft"
 staff --request DELETE "$PROVATIA_PLATFORM_URL/v1/examinations/$spare"
 refused 404 not_found "$PROVATIA_PLATFORM_URL/v1/examinations/$spare" --cookie "__Host-provatia-staff-session=$session"
 staff "$PROVATIA_PLATFORM_URL/v1/audit-records?resource=$spare" | jq --exit-status '[.data[].action] | index("examination.publish") != null' >/dev/null
 ```
 
-A published one is refused with 409 and `examination_published`: it is closed first.
+A published one is refused with 409 and `examination_published`: it is closed first. A closed one whose results are issued as score reports, read alone with `records:delete`, says how many its deletion would erase, as `score_reports_issued`.
 
 ## Retention of closed examinations
 

@@ -11,7 +11,11 @@ import { readFileSync } from "node:fs";
 
 import { enterCode, expectPage } from "../../steps/candidate.ts";
 import { newPage, publishExamination } from "../../steps/simulation.ts";
-import { closeExamination, releaseOnceScored } from "../../steps/staff.ts";
+import {
+  closeExamination,
+  giveNeeded,
+  releaseOnceScored,
+} from "../../steps/staff.ts";
 import type { Runs } from "./runs.ts";
 
 /** The score board as anyone opened it, and the rows it showed then. */
@@ -193,9 +197,7 @@ export async function shownScores(page: Page): Promise<string[]> {
  */
 export async function resultLaterRun(runs: Runs, page: Page): Promise<void> {
   await runs.run("result comes later", () =>
-    expect(
-      page.getByText("To see your result once it is released"),
-    ).toBeVisible(),
+    expect(page.getByText("here once released")).toBeVisible(),
   );
 }
 
@@ -333,13 +335,14 @@ export async function reportRuns(
 }
 
 /**
- * The runs "no report when terminated" and "no rank when terminated": an
- * examination of the reference simulation `programme`, whose test is
- * `test`, issues score reports and ranks its entries by `SCORE`; its
- * candidate starts, and an invigilator ends their examination for
- * misconduct; once the examination is closed and the result released, the
- * candidate reads that no report is issued for it, and is offered none, and
- * staff read the final result as terminated, without a rank.
+ * The run "no report when terminated", and where its entries are ranked by
+ * `rank` the run "no rank when terminated": an examination of the reference
+ * simulation `programme`, whose test is `test`, issues score reports; its
+ * candidate, who chose the parts titled `parts` where the test has parts to
+ * choose, starts, and an invigilator ends their examination for misconduct;
+ * once the examination is closed and the result released, the candidate
+ * reads that no report is issued for it, and is offered none, and staff read
+ * the final result as terminated, without a rank.
  */
 export async function terminatedRuns(
   runs: Runs,
@@ -347,9 +350,13 @@ export async function terminatedRuns(
   {
     programme,
     test,
+    parts,
+    rank,
   }: {
     readonly programme: string;
     readonly test: string;
+    readonly parts?: readonly string[];
+    readonly rank?: readonly string[];
   },
 ): Promise<void> {
   const mark = crypto.randomUUID().slice(0, 8);
@@ -359,9 +366,12 @@ export async function terminatedRuns(
     test,
     candidates: [dewi],
     mark,
-    rank: { outcomes: ["SCORE"], isRead: false },
+    ...(rank === undefined ? {} : { rank: { outcomes: rank, isRead: false } }),
     scoreReports: true,
   });
+  if (parts !== undefined) {
+    await giveNeeded(administrator, id, dewi, { parts });
+  }
   const candidate = await newPage(browser);
   await enterCode(candidate, codeOf(dewi));
   await candidate.getByRole("button", { name: "Start" }).click();
@@ -406,6 +416,9 @@ export async function terminatedRuns(
       candidate.getByRole("button", { name: "Open the score report" }),
     ).toHaveCount(0);
   });
+  if (rank === undefined) {
+    return;
+  }
   await runs.run("no rank when terminated", async () => {
     const listed = await administrator.request.get(
       `/v1/examinations/${id}/results`,

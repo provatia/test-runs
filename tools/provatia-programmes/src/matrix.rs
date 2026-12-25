@@ -1,31 +1,29 @@
-//! The coverage matrix: written from the sheets, the list of demands, and the
-//! verdicts, and the check that the committed one is the one written.
-
-use serde_json::Value;
+//! The coverage matrix, written from the sheets, the list of demands, and the
+//! verdicts.
 
 use crate::authoring::{self, Authoring};
-use crate::sheets::{PRACTICE, Programme};
-use crate::verdicts::PRACTICE_PROGRAMME;
+use crate::format_sheet::Reported;
+use crate::sheets::{Demand, Demands, Programme};
+use crate::verdicts::{PRACTICE_PROGRAMME, Recorded};
 
-/// The coverage matrix, in the directory of the testing programmes.
-pub(crate) const MATRIX: &str = "coverage-matrix.md";
+/// The file of the coverage matrix, from the repository root.
+pub(crate) const MATRIX: &str = "programmes/coverage-matrix.md";
 
-/// The cell of a demand that a programme makes and no verdict judges.
-const NO_RUN: &str = "no run";
+/// The cell of a demand that Provatia meets.
+const MET: &str = "met";
 
 /// The coverage matrix of `programmes` and `demands`, with what staff write
 /// themselves of the reference simulations, `authoring`, and the section
 /// `templates` on what the test templates leave out.
 pub(crate) fn matrix(
     programmes: &[Programme],
-    demands: &Value,
+    demands: &Demands,
     authoring: &[Authoring],
     templates: Vec<String>,
 ) -> String {
-    let empty = serde_json::Map::new();
     let coverage = Coverage {
         programmes,
-        demands: demands.as_object().unwrap_or(&empty),
+        demands,
         practice: programmes
             .iter()
             .find(|programme| programme.name == PRACTICE_PROGRAMME),
@@ -52,26 +50,26 @@ pub(crate) fn matrix(
 /// What the matrix is written from.
 struct Coverage<'a> {
     programmes: &'a [Programme],
-    demands: &'a serde_json::Map<String, Value>,
+    demands: &'a Demands,
     /// The programme whose verdicts judge the practice demands.
     practice: Option<&'a Programme>,
 }
 
 impl Coverage<'_> {
     /// The verdict of `programme` on `demand`, or that it has none.
-    fn verdict(programme: Option<&Programme>, demand: &str) -> String {
-        programme
-            .and_then(|programme| programme.verdicts[demand]["verdict"].as_str())
-            .unwrap_or(NO_RUN)
-            .to_owned()
+    fn verdict(programme: Option<&Programme>, demand: &str) -> &'static str {
+        match programme.and_then(|programme| programme.verdicts.get(demand)) {
+            Some(Recorded::Met { .. }) => MET,
+            Some(Recorded::Unmet { .. }) => "unmet",
+            None => "no run",
+        }
     }
 
     /// Whether `demand` is outside a simulation; a demand that the list
     /// lacks, which the check names, is not.
     fn is_outside(&self, demand: &str) -> bool {
-        self.demands
-            .get(demand)
-            .is_some_and(|entry| entry["outside"].is_string())
+        let demand = self.demands.get(demand);
+        demand.is_some_and(|demand| demand.outside.is_some())
     }
 
     /// Which programmes are simulated, the demands of each not met, and
@@ -89,7 +87,7 @@ impl Coverage<'_> {
                 .demands()
                 .into_iter()
                 .filter(|demand| !self.is_outside(demand))
-                .filter(|demand| Self::verdict(Some(programme), demand) != "met")
+                .filter(|demand| Self::verdict(Some(programme), demand) != MET)
                 .map(|demand| format!("`{demand}`"))
                 .collect();
             lines.push(row(&[
@@ -105,12 +103,11 @@ impl Coverage<'_> {
         let mut practice_demands = self
             .demands
             .iter()
-            .filter(|(_, entry)| entry["source"] == PRACTICE)
+            .filter(|(_, entry)| entry.is_practice())
             .peekable();
         let summary = if practice_demands.peek().is_none() {
             "The list of demands holds no practice demand.".to_owned()
-        } else if practice_demands.all(|(demand, _)| Self::verdict(self.practice, demand) == "met")
-        {
+        } else if practice_demands.all(|(demand, _)| Self::verdict(self.practice, demand) == MET) {
             "Every practice demand is met.".to_owned()
         } else {
             "Not every practice demand is met.".to_owned()
@@ -139,11 +136,12 @@ impl Coverage<'_> {
             // The exception stands beside each verdict, which a reader of
             // one column alone sees (`programmes/coverage` "Demands met with
             // an exception").
-            let judged = |programme: Option<&Programme>| match entry["exception"].as_str() {
-                Some(exception) => {
-                    format!("{}, except: {exception}", Self::verdict(programme, demand))
+            let judged = |programme: Option<&Programme>| {
+                let verdict = Self::verdict(programme, demand);
+                match &entry.exception {
+                    Some(exception) => format!("{verdict}, except: {exception}"),
+                    None => verdict.to_owned(),
                 }
-                None => Self::verdict(programme, demand),
             };
             cells.extend(self.programmes.iter().map(|programme| {
                 if programme.demands().contains(demand.as_str()) {
@@ -152,7 +150,7 @@ impl Coverage<'_> {
                     String::new()
                 }
             }));
-            cells.push(if entry["source"] == PRACTICE {
+            cells.push(if entry.is_practice() {
                 judged(self.practice)
             } else {
                 String::new()
@@ -168,18 +166,14 @@ impl Coverage<'_> {
             .demands
             .iter()
             .filter_map(|(demand, entry)| {
-                let reason = entry["outside"].as_str()?;
+                let reason = entry.outside.clone()?;
                 let makers: Vec<&str> = self
                     .programmes
                     .iter()
                     .filter(|programme| programme.demands().contains(demand.as_str()))
                     .map(Programme::title)
                     .collect();
-                Some(row(&[
-                    format!("`{demand}`"),
-                    makers.join(", "),
-                    reason.to_owned(),
-                ]))
+                Some(row(&[format!("`{demand}`"), makers.join(", "), reason]))
             })
             .collect();
         table(
@@ -195,11 +189,14 @@ impl Coverage<'_> {
         let rows: Vec<String> = self
             .demands
             .iter()
-            .filter_map(|(demand, entry)| {
+            .filter_map(|(id, demand)| {
+                let Demand {
+                    exception, reason, ..
+                } = demand;
                 Some(row(&[
-                    format!("`{demand}`"),
-                    entry["exception"].as_str()?.to_owned(),
-                    entry["reason"].as_str().unwrap_or_default().to_owned(),
+                    format!("`{id}`"),
+                    exception.clone()?,
+                    reason.clone()?,
                 ]))
             })
             .collect();
@@ -213,23 +210,21 @@ impl Coverage<'_> {
 
     /// The scores that owners report and no candidate reads.
     fn left_out(&self) -> Vec<String> {
-        let rows = self
-            .programmes
-            .iter()
-            .flat_map(|programme| {
-                programme.format["reported"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|reported| {
-                        Some(row(&[
-                            programme.title().to_owned(),
-                            reported["score"].as_str()?.to_owned(),
-                            reported["leftOut"].as_str()?.to_owned(),
-                        ]))
-                    })
-            })
-            .collect();
+        let of_programme = |programme: &Programme| -> Vec<String> {
+            let reported = programme.sheet.reported.iter();
+            let rows = reported.filter_map(|reported| match &**reported {
+                Reported::Read { .. } => None,
+                Reported::LeftOut {
+                    score, left_out, ..
+                } => Some(row(&[
+                    programme.title().to_owned(),
+                    score.clone(),
+                    left_out.clone(),
+                ])),
+            });
+            rows.collect()
+        };
+        let rows = self.programmes.iter().flat_map(of_programme).collect();
         table(
             "Scores left out",
             "| Testing programme | Score its owner reports | Why no candidate reads it |",
@@ -291,62 +286,6 @@ pub(crate) fn table(title: &str, header: &str, rows: Vec<String>, none: &str) ->
     lines
 }
 
-/// Where `committed`, the matrix at `path`, differs from `written`, the one
-/// `write` gives: each cell of the verdicts by its demand and
-/// column, and any other line by its number.
-pub(crate) fn differences(path: &str, committed: &str, written: &str) -> Vec<String> {
-    let committed: Vec<&str> = committed.lines().collect();
-    let written: Vec<&str> = written.lines().collect();
-    let mut header: Vec<String> = Vec::new();
-    let mut differences = Vec::new();
-    for index in 0..committed.len().max(written.len()) {
-        let (old, new) = (committed.get(index).copied(), written.get(index).copied());
-        if written
-            .get(index + 1)
-            .is_some_and(|next| next.starts_with("|---"))
-        {
-            header = cells(new.unwrap_or_default());
-        }
-        if old == new {
-            continue;
-        }
-        let (old_cells, new_cells) = (
-            cells(old.unwrap_or_default()),
-            cells(new.unwrap_or_default()),
-        );
-        if old_cells.len() == header.len()
-            && new_cells.len() == header.len()
-            && old_cells
-                .first()
-                .is_some_and(|demand| *demand == new_cells[0])
-        {
-            differences.extend((1..header.len()).filter(|column| old_cells[*column] != new_cells[*column]).map(
-                |column| {
-                    format!(
-                        "{path}: the cell of {} under {} shows \"{}\", and `write` gives \"{}\"",
-                        new_cells[0], header[column], old_cells[column], new_cells[column]
-                    )
-                },
-            ));
-        } else {
-            differences.push(format!(
-                "{path}:{}: differs from what `write` gives",
-                index + 1
-            ));
-        }
-    }
-    differences
-}
-
-/// The cells of the table row `line`, trimmed, or none where it is no row.
-fn cells(line: &str) -> Vec<String> {
-    line.strip_prefix('|')
-        .and_then(|line| line.strip_suffix('|'))
-        .map_or_else(Vec::new, |line| {
-            line.split('|').map(|cell| cell.trim().to_owned()).collect()
-        })
-}
-
 /// The table row of `cells`, with any `|` in them escaped.
 pub(crate) fn row(cells: &[String]) -> String {
     let cells: Vec<String> = cells.iter().map(|cell| cell.replace('|', "\\|")).collect();
@@ -358,31 +297,36 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::test_material::{demands, programme};
+    use crate::test_material::{Sheets, cited, demand, demands, programme};
 
-    const PATH: &str = "programmes/coverage-matrix.md";
+    /// The matrix of `programmes` and `demands`, without what staff write and
+    /// what the templates leave out.
+    fn written(programmes: &[&Sheets], demands: &Demands) -> String {
+        let programmes: Vec<Programme> = programmes.iter().map(|sheets| sheets.read()).collect();
+        matrix(&programmes, demands, &[], Vec::new())
+    }
 
     #[test]
     fn a_programme_with_one_unmet_demand_is_not_simulated_and_its_demand_is_listed() {
         // programmes/coverage#Programme with one unmet demand
-        let written = matrix(&[programme()], &demands(), &[], Vec::new());
+        let matrix = written(&[&programme()], &demands());
         assert!(
-            written.contains(
+            matrix.contains(
                 "| TOEFL ITP | no | `recording-plays-once-by-itself` |\n\nThe list of demands holds no practice demand.\n"
             ),
-            "{written}"
+            "{matrix}"
         );
         assert!(
-            written.contains(
+            matrix.contains(
                 "| Demand | TOEFL ITP | Practice |\n|---|---|---|\n| `recording-plays-once-by-itself` | unmet | |\n| `time-limit-of-a-part` | met | |\n"
             ),
-            "{written}"
+            "{matrix}"
         );
         let mut programme = programme();
         programme.verdicts["recording-plays-once-by-itself"] =
             json!({ "verdict": "met", "runs": ["recording.json"] });
         assert!(
-            matrix(&[programme], &demands(), &[], Vec::new()).contains("| TOEFL ITP | yes | — |"),
+            written(&[&programme], &demands()).contains("| TOEFL ITP | yes | — |"),
             "a programme whose every demand is met is simulated"
         );
     }
@@ -391,26 +335,27 @@ mod tests {
     fn the_exception_of_a_demand_stands_beside_each_verdict() {
         // programmes/coverage#Board without the values of attempts in progress
         let mut demands = demands();
-        demands["recording-plays-once-by-itself"]["exception"] =
-            json!("no value of an attempt in progress");
-        demands["recording-plays-once-by-itself"]["reason"] =
-            json!("A candidate could learn whether an answer is right.");
+        let heard = demands
+            .get_mut("recording-plays-once-by-itself")
+            .expect("the demand");
+        heard.exception = Some("no value of an attempt in progress".to_owned());
+        heard.reason = Some("A candidate could learn whether an answer is right.".to_owned());
         let mut programme = programme();
         programme.verdicts["recording-plays-once-by-itself"] =
             json!({ "verdict": "met", "runs": ["recording.json"] });
-        let written = matrix(&[programme], &demands, &[], Vec::new());
+        let matrix = written(&[&programme], &demands);
         assert!(
-            written.contains(
+            matrix.contains(
                 "| `recording-plays-once-by-itself` | met, except: no value of an attempt in progress | |\n"
             ),
-            "{written}"
+            "{matrix}"
         );
-        assert!(written.contains("| TOEFL ITP | yes | — |"), "{written}");
+        assert!(matrix.contains("| TOEFL ITP | yes | — |"), "{matrix}");
         assert!(
-            written.contains(
+            matrix.contains(
                 "## Exceptions\n\n| Demand | Exception | Why |\n|---|---|---|\n| `recording-plays-once-by-itself` | no value of an attempt in progress | A candidate could learn whether an answer is right. |\n"
             ),
-            "{written}"
+            "{matrix}"
         );
     }
 
@@ -419,40 +364,36 @@ mod tests {
         // programmes/coverage#Practice demand
         // programmes/coverage#Delivery without a server
         let mut demands = demands();
-        demands["start-without-invigilator"] = json!({
-            "statement": "A candidate starts without an invigilator.",
-            "source": PRACTICE,
-        });
-        demands["offline-delivery"] = json!({
-            "statement": "Answers are given without a connection.",
-            "outside": "A simulation is taken online.",
-        });
+        demands.insert(
+            "start-without-invigilator".to_owned(),
+            demand(json!({ "statement": "A candidate starts alone.", "source": "practice" })),
+        );
+        demands.insert(
+            "offline-delivery".to_owned(),
+            demand(json!({ "statement": "Offline.", "outside": "A simulation is taken online." })),
+        );
         let mut programme = programme();
         programme.journey["screens"][0]["statements"][0]["demands"] =
             json!(["recording-plays-once-by-itself", "offline-delivery"]);
         programme.verdicts["recording-plays-once-by-itself"] =
             json!({ "verdict": "met", "runs": ["recording.json"] });
-        let written = matrix(&[programme], &demands, &[], Vec::new());
+        let matrix = written(&[&programme], &demands);
         assert!(
-            written.contains("| `start-without-invigilator` | | no run |\n"),
-            "{written}"
+            matrix.contains("| `start-without-invigilator` | | no run |\n"),
+            "{matrix}"
         );
         assert!(
-            written.contains("Not every practice demand is met.\n"),
-            "{written}"
+            matrix.contains("Not every practice demand is met.\n"),
+            "{matrix}"
         );
-        assert!(written.contains("| TOEFL ITP | yes | — |"), "{written}");
+        assert!(matrix.contains("| TOEFL ITP | yes | — |"), "{matrix}");
         assert!(
-            written.contains(
+            matrix.contains(
                 "## Outside a simulation\n\n| Demand | Testing programmes | Why |\n|---|---|---|\n| `offline-delivery` | TOEFL ITP | A simulation is taken online. |\n"
             ),
-            "{written}"
+            "{matrix}"
         );
-        assert_eq!(
-            written.matches("`offline-delivery`").count(),
-            1,
-            "{written}"
-        );
+        assert_eq!(matrix.matches("`offline-delivery`").count(), 1, "{matrix}");
     }
 
     #[test]
@@ -463,7 +404,6 @@ mod tests {
             "rule": "sum",
             "maximum": 677,
             "placeholder": "ETS does not publish its table of scaled scores",
-            "demands": [],
         });
         let reason = json!("ETS does not publish its table of scaled scores");
         for part in 0..2 {
@@ -477,12 +417,12 @@ mod tests {
         let mut another = self::programme();
         another.format["programme"] = json!("TOEIC");
         another.format["total"] = programme.format["total"].clone();
-        let written = matrix(&[programme, another], &demands(), &[], Vec::new());
+        let matrix = written(&[&programme, &another], &demands());
         assert!(
-            written.contains(
+            matrix.contains(
                 "| Testing programme | Values | Why |\n|---|---|---|\n| TOEFL ITP | `/parts/0/sections/0/maximum`, `/parts/1/sections/0/maximum`, `/total` | ETS does not publish its table of scaled scores |\n| TOEIC | `/total` | As TOEFL ITP at `/parts/0/sections/0/maximum` |\n"
             ),
-            "{written}"
+            "{matrix}"
         );
     }
 
@@ -491,68 +431,32 @@ mod tests {
         // programmes/coverage#Percentile rank left out
         let mut programme = programme();
         assert!(
-            matrix(&[self::programme()], &demands(), &[], Vec::new())
+            written(&[&self::programme()], &demands())
                 .contains("Candidates read every score that the owners report.\n")
         );
         programme.format["reported"]
             .as_array_mut()
             .expect("the scores reported")
-            .push(json!({
+            .push(cited(json!({
                 "score": "The percentile rank",
-                "leftOut": "It places a candidate among those of six earlier tests.",
-                "cites": [],
-                "demands": [],
-            }));
-        let written = matrix(&[programme], &demands(), &[], Vec::new());
+                "leftOut": "It places a candidate among those of six earlier tests." })));
+        let matrix = written(&[&programme], &demands());
         assert!(
-            written.contains(
+            matrix.contains(
                 "## Scores left out\n\n| Testing programme | Score its owner reports | Why no candidate reads it |\n|---|---|---|\n| TOEFL ITP | The percentile rank | It places a candidate among those of six earlier tests. |\n"
             ),
-            "{written}"
-        );
-    }
-
-    #[test]
-    fn a_matrix_not_written_again_is_named_by_its_cell() {
-        // programmes/coverage#Matrix not generated again
-        let committed = matrix(&[programme()], &demands(), &[], Vec::new());
-        let mut programme = programme();
-        programme.verdicts["recording-plays-once-by-itself"] =
-            json!({ "verdict": "met", "runs": ["recording.json"] });
-        let written = matrix(&[programme], &demands(), &[], Vec::new());
-        assert_eq!(
-            differences(PATH, &committed, &written),
-            [
-                format!(
-                    "{PATH}: the cell of TOEFL ITP under Simulated shows \"no\", and `write` gives \"yes\""
-                ),
-                format!(
-                    "{PATH}: the cell of TOEFL ITP under Demands not met shows \"`recording-plays-once-by-itself`\", and `write` gives \"—\""
-                ),
-                format!(
-                    "{PATH}: the cell of `recording-plays-once-by-itself` under TOEFL ITP shows \"unmet\", and `write` gives \"met\""
-                ),
-            ]
-        );
-        assert_eq!(differences(PATH, &written, &written), Vec::<String>::new());
-        assert_eq!(
-            differences(PATH, "# Matrix\n", "# Coverage matrix\n"),
-            [format!("{PATH}:1: differs from what `write` gives")],
-            "a line before the first table"
+            "{matrix}"
         );
     }
 
     #[test]
     fn a_demand_the_list_lacks_is_judged_by_its_verdict_and_left_to_the_check() {
         let mut demands = demands();
-        demands
-            .as_object_mut()
-            .expect("the demands are an object")
-            .remove("time-limit-of-a-part");
-        let written = matrix(&[programme()], &demands, &[], Vec::new());
+        demands.remove("time-limit-of-a-part");
+        let matrix = written(&[&programme()], &demands);
         assert!(
-            written.contains("| TOEFL ITP | no | `recording-plays-once-by-itself` |"),
-            "{written}"
+            matrix.contains("| TOEFL ITP | no | `recording-plays-once-by-itself` |"),
+            "{matrix}"
         );
     }
 }

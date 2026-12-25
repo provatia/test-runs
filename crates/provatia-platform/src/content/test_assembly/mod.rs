@@ -4,6 +4,7 @@
 //! `assemblies`.
 
 pub(crate) mod endpoints;
+pub(crate) mod paper_points;
 pub mod qti_document;
 pub(crate) mod storing;
 
@@ -17,6 +18,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 use utoipa::ToSchema;
 
+use self::paper_points::PaperPoints;
 use crate::id::{ItemId, OrganizationId, SectionId, TestId};
 
 provatia_api::named_values! {
@@ -435,22 +437,26 @@ pub(crate) struct AssembledVersion {
 }
 
 /// Stores `assembled` for `test`, of the organisation `organization`, which
-/// `transaction` acts for.
+/// `transaction` acts for, with what its papers are worth where that is to be
+/// said of it.
 pub(crate) async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     test: TestId,
     assembled: &AssembledVersion,
+    paper_points: Option<&PaperPoints>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly)
-         VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO assemblies
+             (organization_id, test_id, version, qti_identifier, assembly, paper_points)
+         VALUES ($1, $2, $3, $4, $5, $6)",
     )
     .bind(organization)
     .bind(test.to_string())
     .bind(assembled.version)
     .bind(&assembled.qti_identifier)
     .bind(Json(&assembled.assembly))
+    .bind(paper_points.map(Json))
     .execute(transaction)
     .await?;
     Ok(())

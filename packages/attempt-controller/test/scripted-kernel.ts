@@ -10,6 +10,7 @@
  */
 import type {
   AttemptState,
+  FileId,
   ItemKey,
   MoveCandidate,
   PositionChange,
@@ -130,8 +131,17 @@ const NOT_COMPLETED = {
   detail: `attempt ${ATTEMPT} is in progress`,
 } as const;
 
+/** The refusal of a file the attempt does not hold. */
+const NO_FILE = {
+  type: "about:blank",
+  title: "Not Found",
+  status: 404,
+  code: "not_found",
+  detail: `attempt ${ATTEMPT} holds no such file`,
+} as const;
+
 /** The candidate file the stand-in keeps for an upload. */
-export const FILE = "fil_01m92qm4c5f3nsz7q8vbe7x2kd";
+export const FILE = "fil_01m92qm4c5f3nsz7q8vbe7x2kd" as FileId;
 
 /** The answer to a request the kernel fails. */
 const INTERNAL_ERROR = {
@@ -260,7 +270,7 @@ export class ScriptedKernel {
    */
   proxy:
     | {
-        readonly route: "files" | "responses" | "state";
+        readonly route: "files" | `files/${string}` | "responses" | "state";
         readonly status: number;
         readonly retryAfter?: string;
       }
@@ -290,6 +300,12 @@ export class ScriptedKernel {
    * state, if it does.
    */
   waitRefusal: Problem | undefined;
+  /**
+   * Whether the stand-in answers a waiting request once the seconds it asks
+   * for have passed, as the kernel does. The times it then reports are those
+   * the test last set.
+   */
+  endsWaits = false;
   /** How many waiting requests for the state reached the stand-in. */
   waitingRequests = 0;
   /**
@@ -402,6 +418,8 @@ export class ScriptedKernel {
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> => {
+    // A request whose signal has aborted is not sent.
+    init?.signal?.throwIfAborted();
     if (!this.online) {
       throw new TypeError("Failed to fetch");
     }
@@ -459,7 +477,11 @@ export class ScriptedKernel {
         });
       case `GET /v1/attempts/${ATTEMPT}/state`:
         return url.searchParams.has("wait")
-          ? this.#wait(Number(url.searchParams.get("seen")), signalOf(init))
+          ? this.#wait(
+              Number(url.searchParams.get("seen")),
+              Number(url.searchParams.get("wait")),
+              signalOf(init),
+            )
           : jsonResponse(this.#status());
       case `POST /v1/attempts/${ATTEMPT}/moves`:
         return this.#bring(this.#move(jsonBody(init) as MoveCandidate));
@@ -900,7 +922,7 @@ export class ScriptedKernel {
       return problemResponse(SUSPENDED);
     }
     return file === undefined
-      ? jsonResponse({ status: 404, code: "not_found" }, 404)
+      ? problemResponse(NO_FILE)
       : new Response(file, { headers: { "Content-Type": file.type } });
   }
 
@@ -919,6 +941,7 @@ export class ScriptedKernel {
     }
     return jsonResponse({
       ...this.#status(),
+      result_status: "final",
       review_policy: "responses",
       test_feedback: [],
       items: [
@@ -940,10 +963,15 @@ export class ScriptedKernel {
   /**
    * A waiting request for the state, stating the version `seen`: it is
    * refused with {@link ScriptedKernel.waitRefusal}, reports the state at
-   * once if its version is not `seen`, and otherwise stays open until the
-   * version advances or until it is aborted.
+   * once if its version is not `seen`, and otherwise once the version
+   * advances, or `seconds` have passed where {@link ScriptedKernel.endsWaits},
+   * unless it is aborted.
    */
-  #wait(seen: number, signal: AbortSignal | undefined): Promise<Response> {
+  #wait(
+    seen: number,
+    seconds: number,
+    signal: AbortSignal | undefined,
+  ): Promise<Response> {
     this.waitingRequests += 1;
     if (this.waitRefusal !== undefined) {
       return Promise.resolve(problemResponse(this.waitRefusal));
@@ -957,6 +985,9 @@ export class ScriptedKernel {
         resolve(response);
       };
       this.#waiting.add(answer);
+      if (this.endsWaits) {
+        setTimeout(() => answer(jsonResponse(this.#status())), seconds * 1000);
+      }
       signal?.addEventListener("abort", () => {
         this.#waiting.delete(answer);
         reject(new DOMException("the request was aborted", "AbortError"));
@@ -1100,13 +1131,16 @@ export class ScriptedKernel {
       });
     });
     const responses = this.#responses.get(item);
-    const refusal = this.#isCompleted
-      ? NOT_IN_PROGRESS
-      : this.#isSuspended
-        ? SUSPENDED
-        : item === this.#position || this.takesItemsLeft
-          ? this.refusal
-          : ITEM_NOT_OPEN;
+    // The kernel looks at the session before the attempt.
+    const hasSession = this.refusal?.status !== 401;
+    const refusal =
+      hasSession && this.#isCompleted
+        ? NOT_IN_PROGRESS
+        : this.#isSuspended
+          ? SUSPENDED
+          : item === this.#position || this.takesItemsLeft
+            ? this.refusal
+            : ITEM_NOT_OPEN;
     if (refusal !== undefined || responses === undefined) {
       return problemResponse(refusal ?? ITEM_NOT_OPEN);
     }

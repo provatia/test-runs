@@ -83,7 +83,7 @@ async fn published(entries: usize, scores: &Value) -> Published {
 
 /// Takes the attempt of `entry`, the candidate answering its first
 /// `correct` items correctly, and ends it.
-async fn take(published: &Published, entry: usize, correct: usize) {
+pub(crate) async fn take(published: &Published, entry: usize, correct: usize) {
     let (entry, _) = published.codes[entry];
     let entry_token = published.enter(entry).await;
     assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
@@ -97,7 +97,7 @@ async fn take(published: &Published, entry: usize, correct: usize) {
 /// The examination as `session` reads it, once its last computation of
 /// cohort scores has ended, with the queue's work due at once rather than
 /// at its next look.
-async fn computed(published: &Published, session: &str) -> Value {
+pub(crate) async fn computed(published: &Published, session: &str) -> Value {
     let path = format!("/v1/examinations/{}", published.examination);
     within(COMPUTATION_DEADLINE, || async {
         work_due(&published.instance, "cohort_scores").await;
@@ -177,7 +177,7 @@ async fn cohort_scores_are_written_after_the_close_and_computed_again_on_request
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
-    let awaiting = (json!("awaiting_cohort_scores"), json!(0.0), json!(0.0));
+    let awaiting = (json!("awaiting_cohort_scores"), Value::Null, Value::Null);
     assert_eq!(results(&published, &administrator).await, vec![awaiting; 4]);
     let counted = published
         .instance
@@ -301,7 +301,7 @@ async fn a_cancelled_attempt_is_left_out_of_the_cohort_scores_and_written_none()
     computed(&published, &administrator).await;
 
     let mut expected = written(&[365.84, 455.28, 544.72, 634.16]);
-    expected.push((json!("cancelled"), json!(0.0), json!(0.0)));
+    expected.push((json!("cancelled"), Value::Null, Value::Null));
     assert_eq!(results(&published, &administrator).await, expected);
 }
 
@@ -477,22 +477,33 @@ async fn cohort_scores_are_checked_against_the_test_and_need_content_read() {
 }
 
 // platform/cohort-scoring#Test outcome no cohort score targets
+// platform/cohort-scoring#Test outcome of several numbers
 #[tokio::test]
-async fn an_examination_is_not_published_while_a_test_outcome_scored_outside_it_has_no_score() {
-    let outcomes = format!(
-        r#"{PU_STD}
-  <qti-outcome-declaration identifier="PK_STD" cardinality="single" base-type="float" external-scored="externalMachine"/>"#
-    );
+async fn an_examination_is_published_with_a_score_from_elsewhere_and_not_with_a_list_of_them() {
     let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
     let mut members = open_window();
     members["cohort_scores"] = json!([standardised(500.0)]);
-    let examination = crate::support::examination_with_entries(
-        &instance,
-        &session,
-        (&cohort_package(&outcomes), 1),
-        &members,
-    )
-    .await;
+    let draft_declaring = async |outcome: &str, cardinality: &str| {
+        let outcomes = format!(
+            r#"{PU_STD}
+  <qti-outcome-declaration identifier="{outcome}" cardinality="{cardinality}" base-type="float" external-scored="externalMachine"/>"#
+        );
+        let content = (&cohort_package(&outcomes)[..], 1);
+        crate::support::examination_with_entries(&instance, &session, content, &members).await
+    };
+    let needing = draft_declaring("PK_STD", "single").await;
+    let published = crate::support::publish(&instance, &session, &needing).await;
+    assert_eq!(published.status(), StatusCode::OK, "{}", published.text());
+    let needing = instance
+        .read(&format!("/v1/examinations/{needing}"), &session)
+        .await;
+    let needed = &needing["candidate_needs"]["scores"];
+    assert_eq!(
+        needed,
+        &json!([{ "identifier": "PK_STD", "number_type": "float", "missing": 1 }])
+    );
+
+    let examination = draft_declaring("BANDS", "ordered").await;
     let refused = crate::support::publish(&instance, &session, &examination).await;
     let problem: Value = refused.json();
     assert_eq!(
@@ -502,7 +513,7 @@ async fn an_examination_is_not_published_while_a_test_outcome_scored_outside_it_
     assert!(
         problem["errors"][0]["detail"]
             .as_str()
-            .is_some_and(|detail| detail.contains("PK_STD")),
+            .is_some_and(|detail| detail.contains("BANDS")),
         "{problem}"
     );
     let still = instance
@@ -652,7 +663,7 @@ async fn no_cohort_score_is_written_before_the_last_essay_is_marked() {
         examination["cohort_scoring"] == json!({ "computing": false })
     })
     .await;
-    let unwritten = vec![(json!("awaiting_marking"), json!(0.0), Value::Null); 2];
+    let unwritten = vec![(json!("awaiting_marking"), Value::Null, Value::Null); 2];
     assert_eq!(results(&published, &administrator).await, unwritten);
 
     published.mark_essays(2).await;
@@ -730,7 +741,7 @@ async fn cohort_scores_wait_for_no_mark_of_a_cancelled_result() {
     assert_eq!(
         written,
         [
-            (json!("cancelled"), json!(0.0)),
+            (json!("cancelled"), Value::Null),
             (json!("final"), json!(500.0))
         ]
     );

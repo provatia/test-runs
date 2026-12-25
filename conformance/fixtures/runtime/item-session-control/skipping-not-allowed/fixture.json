@@ -36,7 +36,7 @@
         "rejected": true,
         "test": {
           "items": {
-            "i1": {
+            "I1": {
               "state": "interacting"
             }
           }
@@ -54,7 +54,7 @@
         "test": {
           "position": {
             "testPart": "P1",
-            "item": "i1"
+            "item": "I1"
           }
         }
       }
@@ -80,7 +80,7 @@
       "expect": {
         "test": {
           "items": {
-            "i1": {
+            "I1": {
               "state": "closed"
             }
           }
@@ -97,7 +97,7 @@
         "test": {
           "position": {
             "testPart": "P1",
-            "item": "i2"
+            "item": "I2"
           }
         }
       }

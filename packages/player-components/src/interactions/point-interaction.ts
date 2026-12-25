@@ -1,4 +1,3 @@
-import { BUTTON } from "@provatia/tokens/parts/button";
 import {
   css,
   html,
@@ -10,25 +9,24 @@ import {
 
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { activates } from "./activation.js";
+import { mostOf } from "./choice-selection.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
-import {
-  CURSOR_LONG_STEP,
-  keysTemplate,
-  movedCursor,
-  outline,
-  type Point,
-} from "./graphic.js";
+import type { ImageSize, Point } from "./graphic.js";
+import { CURSOR_STYLES, KeyboardCursor } from "./keyboard-cursor.js";
 import { textAlternativeOf } from "./text-alternative.js";
+
+/** Whether `one` and `other` are one point. */
+function isSame(one: Point, other: Point): boolean {
+  return one.x === other.x && one.y === other.y;
+}
 
 /**
  * What the select point and the position object interaction share: the
  * candidate places points on the image, up to `max-choices`, or one that a
- * later one replaces when the response holds a single point, by clicking
- * or tapping the image; with the keyboard, the image takes the focus,
- * shows a cursor at its centre that the arrow keys move, by 10 with Shift,
- * and the space bar or Enter places a point at the cursor, or removes the
- * point there. Each point placed is listed with a control that removes it.
- * The points are in the image's coordinate space (INT-061), rounded to
+ * later one replaces where the interaction takes one, by a click or a tap, or
+ * by the space bar or Enter at the {@link KeyboardCursor}, which remove a
+ * point that is there. Each point placed is listed with a control that removes
+ * it. The points are in the image's coordinate space (INT-061), rounded to
  * whole units.
  */
 export abstract class PointInteraction extends GraphicInteraction {
@@ -41,17 +39,11 @@ export abstract class PointInteraction extends GraphicInteraction {
 
   static override styles = [
     ...GraphicInteraction.styles,
-    BUTTON,
+    CURSOR_STYLES,
     css`
       .surface {
         fill: transparent;
         cursor: crosshair;
-      }
-      .cursor {
-        pointer-events: none;
-      }
-      .cursor .line {
-        stroke: var(--provatia-semantic-color-selected-border);
       }
       .points {
         display: flex;
@@ -69,21 +61,7 @@ export abstract class PointInteraction extends GraphicInteraction {
     `,
   ];
 
-  /** Where the keyboard's cursor is, once the candidate moves it. */
-  #cursor: Point | undefined;
-  /**
-   * Whether the cursor shows: from a focus of the image that matches
-   * `:focus-visible`, as one the keyboard moves, or from a key the image
-   * answers, until a press of the pointer, which marks a point itself, or
-   * the loss of the focus.
-   */
-  #showsCursor = false;
-  /**
-   * Whether what the keys do is shown: from when the cursor shows first until a press
-   * of the pointer on it. It stays as the focus leaves, since the control
-   * pressed would otherwise move from under the pointer.
-   */
-  #showsKeys = false;
+  readonly #cursor: KeyboardCursor = new KeyboardCursor(this);
 
   /** The points placed, in the order they were placed. */
   protected get points(): Point[] {
@@ -93,25 +71,8 @@ export abstract class PointInteraction extends GraphicInteraction {
     });
   }
 
-  /** The cursor's place: where the candidate moved it, else the centre. */
-  get #cursorPoint(): Point | undefined {
-    const size = this.size;
-    return (
-      this.#cursor ??
-      (size === undefined
-        ? undefined
-        : { x: Math.round(size.width / 2), y: Math.round(size.height / 2) })
-    );
-  }
-
-  /**
-   * Records `points` as the candidate's and reports them, unless the
-   * interaction is read-only.
-   */
+  /** Responds with `points`. */
   #record(points: readonly Point[]): void {
-    if (this.readOnly) {
-      return;
-    }
     this.respond(
       responseOf(
         points.map((point) => [point.x, point.y]),
@@ -122,53 +83,55 @@ export abstract class PointInteraction extends GraphicInteraction {
   }
 
   /**
-   * Places `point`: in place of the one placed when the response holds a
-   * single point, and otherwise after the others; once `max-choices` are
-   * placed, it is refused with the message of the maximum.
+   * Places `point`: in place of the one placed where the interaction takes
+   * one, and otherwise after the others, unless it is one of them, as at the
+   * second click of a double click; once `max-choices` are placed, it is
+   * refused with the message of the maximum.
    */
   protected place(point: Point): void {
-    if (this.declaration?.cardinality !== "multiple") {
+    const most = mostOf(this, this.defaultMaxChoices);
+    const { points } = this;
+    if (most === 1) {
       this.#record([point]);
+    } else if (points.some((placed) => isSame(placed, point))) {
       return;
-    }
-    const most = Number(
-      this.interaction.getAttribute("max-choices") ?? this.defaultMaxChoices,
-    );
-    if (most === 0 || this.points.length < most) {
-      this.#record([...this.points, point]);
+    } else if (most === 0 || points.length < most) {
+      this.#record([...points, point]);
     } else if (!this.readOnly) {
       this.refuse("max_choices");
     }
   }
 
-  /** Answers the keys of the image: the cursor's moves and a placement. */
-  #key(event: KeyboardEvent): void {
-    const cursor = this.#cursorPoint;
-    const size = this.size;
-    if (cursor === undefined || size === undefined) {
+  /**
+   * Removes the point at `index`, unless the interaction is read-only, and
+   * focuses the control that takes the place of its own: the next point's,
+   * else the previous point's, else the image.
+   */
+  #remove(index: number): void {
+    if (this.readOnly) {
       return;
     }
-    if (!this.#showsCursor) {
-      this.#showsCursor = true;
-      this.#showsKeys = true;
-      this.requestUpdate();
-    }
-    if (activates(event)) {
-      const at = this.points.findIndex(
-        (point) => point.x === cursor.x && point.y === cursor.y,
-      );
-      if (at === -1) {
-        this.place(cursor);
-      } else {
-        this.#record(this.points.filter((_, index) => index !== at));
-      }
+    this.#record(this.points.filter((_, other) => other !== index));
+    this.focusAfterUpdate(
+      `#remove-${String(index)}`,
+      `#remove-${String(index - 1)}`,
+      "#surface",
+    );
+  }
+
+  /** Answers a key of the image, of `size`. */
+  #key(event: KeyboardEvent, size: ImageSize): void {
+    this.#cursor.key(event, size);
+    if (!activates(event)) {
       return;
     }
-    const moved = movedCursor(cursor, event, size);
-    if (moved !== undefined) {
-      event.preventDefault();
-      this.#cursor = moved;
-      this.requestUpdate();
+    const { points } = this;
+    const cursor = this.#cursor.at(size);
+    const others = points.filter((point) => !isSame(point, cursor));
+    if (others.length < points.length) {
+      this.#record(others);
+    } else {
+      this.place(cursor);
     }
   }
 
@@ -182,7 +145,6 @@ export abstract class PointInteraction extends GraphicInteraction {
 
   protected override render() {
     const size = this.size;
-    const cursor = this.#cursorPoint;
     const strings = this.locale.strings.point;
     const points = this.points;
     return html` ${this.promptTemplate()}
@@ -200,43 +162,19 @@ export abstract class PointInteraction extends GraphicInteraction {
               role="application"
               aria-label=${this.image === undefined ? "" : textAlternativeOf(this.image)}
               aria-describedby=${this.hasPrompt ? "prompt keys" : "keys"}
-              @pointerdown=${() => {
-                this.#showsCursor = false;
-                this.#showsKeys = false;
-                this.requestUpdate();
-              }}
+              @pointerdown=${this.#cursor.press}
               @click=${(event: MouseEvent) => {
                 const point = this.pointOf(event);
                 if (point !== undefined) {
                   this.place(point);
                 }
               }}
-              @keydown=${(event: KeyboardEvent) => this.#key(event)}
-              @focus=${(event: FocusEvent) => {
-                this.#showsCursor = (event.target as Element).matches(
-                  ":focus-visible",
-                );
-                this.#showsKeys ||= this.#showsCursor;
-                this.requestUpdate();
-              }}
-              @blur=${() => {
-                this.#showsCursor = false;
-                this.#cursor = undefined;
-                this.requestUpdate();
-              }}
-            ></rect>${
-              this.#showsCursor && cursor !== undefined
-                ? svg`<g class="cursor">${outline({
-                    kind: "circle",
-                    x: cursor.x,
-                    y: cursor.y,
-                    radius: CURSOR_LONG_STEP,
-                  })}</g>`
-                : nothing
-            }`,
+              @keydown=${(event: KeyboardEvent) => this.#key(event, size)}
+              @focus=${this.#cursor.focus}
+              @blur=${this.#cursor.blur}
+            ></rect>${this.#cursor.template(size)}`,
     )}
-    ${keysTemplate(strings.keys, this.locale.language, this.#showsKeys && !this.readOnly)}
-    ${this.tray()}
+    ${this.#cursor.keysTemplate(strings.keys)} ${this.tray()}
     ${
       points.length === 0
         ? nothing
@@ -252,16 +190,7 @@ export abstract class PointInteraction extends GraphicInteraction {
                     id=${`remove-${String(index)}`}
                     aria-labelledby=${`remove-${String(index)} point-${String(index)}`}
                     aria-disabled=${this.readOnly ? "true" : nothing}
-                    @click=${() => {
-                      this.#record(
-                        points.filter((_, other) => other !== index),
-                      );
-                      this.focusAfterUpdate(
-                        `#remove-${String(index)}`,
-                        `#remove-${String(index - 1)}`,
-                        "#surface",
-                      );
-                    }}
+                    @click=${() => this.#remove(index)}
                   >
                     ${strings.remove}
                   </button>

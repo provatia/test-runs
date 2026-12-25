@@ -96,6 +96,22 @@
         }
       }
     },
+    "color": {
+      "surface": {
+        "picture": {
+          "$type": "color",
+          "$description": "What a picture of the content stands on in every variant, since pictures are drawn for a light page.",
+          "$value": "{primitive.color.neutral.0}"
+        }
+      },
+      "text": {
+        "on-picture": {
+          "$type": "color",
+          "$description": "What a candidate draws on a picture of the content, and the text in the place of one that did not load.",
+          "$value": "{primitive.color.neutral.950}"
+        }
+      }
+    },
     "space": {
       "$type": "dimension",
       "gap": {

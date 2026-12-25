@@ -1,17 +1,12 @@
-/**
- * The control that turns a support on and off. It loads with the first
- * attempt whose candidate has one to turn, as
- * `@provatia/player-components/support-toggle`.
- */
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { FOCUS } from "@provatia/tokens/parts/focus";
 import { css, html, LitElement, nothing } from "lit";
 
-import type { AppliedSupport } from "../accessibility/active-supports.js";
+import type { ToggledSupport } from "../accessibility/toggled-supports.js";
 import { ToggleSupportEvent } from "../events.js";
 import { LoadedWords } from "../locales/loaded-words.js";
 import { SUPPORT_WORDS } from "../locales/supports-words.js";
-import { LocalizedElement } from "../localized-element.js";
+import { WordedElement } from "./worded-element.js";
 
 /**
  * A toggle button that turns a support on and off, named by the support as
@@ -24,7 +19,7 @@ import { LocalizedElement } from "../localized-element.js";
  * @example
  * ```ts
  * import { loadLocale } from "@provatia/player-components";
- * import "@provatia/player-components/support-toggle";
+ * import "@provatia/player-components/supports";
  *
  * const toggle = document.createElement("provatia-support-toggle");
  * toggle.locale = await loadLocale(["en"]);
@@ -35,7 +30,7 @@ import { LocalizedElement } from "../localized-element.js";
  * document.body.append(toggle);
  * ```
  */
-export class ProvatiaSupportToggle extends LocalizedElement {
+export class ProvatiaSupportToggle extends WordedElement<"supports"> {
   static override shadowRootOptions: ShadowRootInit = {
     ...LitElement.shadowRootOptions,
     delegatesFocus: true,
@@ -60,12 +55,12 @@ export class ProvatiaSupportToggle extends LocalizedElement {
   ];
 
   /** The support the toggle turns on and off; none shows nothing. */
-  declare support: AppliedSupport | undefined;
+  declare support: ToggledSupport | undefined;
 
   /** Whether the support is on. */
   declare isOn: boolean;
 
-  readonly #words = new LoadedWords(this, "supports", SUPPORT_WORDS);
+  protected readonly words = new LoadedWords(this, "supports", SUPPORT_WORDS);
 
   constructor() {
     super();
@@ -73,16 +68,8 @@ export class ProvatiaSupportToggle extends LocalizedElement {
     this.isOn = false;
   }
 
-  /** Settles once the toggle shows its name, where that loads. */
-  protected override async getUpdateComplete(): Promise<boolean> {
-    await super.getUpdateComplete();
-    await this.#words.loading;
-    return super.getUpdateComplete();
-  }
-
   protected override render() {
-    const { support } = this;
-    const locale = this.#words.locale();
+    const { support, localeShown: locale } = this;
     if (support === undefined || locale === undefined) {
       return nothing;
     }

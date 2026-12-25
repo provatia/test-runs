@@ -17,10 +17,12 @@
 //! instance's clock, never PostgreSQL's, as the kernel's queues measure
 //! theirs. The module owns the table `queued_work`.
 
+use std::time::Duration;
+
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 
-use crate::database::{BACKGROUND_TIMEOUT, organization_transaction};
+use crate::database::organization_transaction;
 use crate::id::OrganizationId;
 
 /// The kinds that wait for no long work: those that end an examination or act
@@ -28,10 +30,14 @@ use crate::id::OrganizationId;
 /// 100,000 entries and asks the kernel nothing.
 const PROMPT: [Kind; 4] = [Kind::Closes, Kind::Ends, Kind::Interventions, Kind::Ranks];
 
+/// How long the processing of a row may take from its claim, past which it
+/// fails, to be repeated: less than [`LEASE`], so that two workers never
+/// process one row, and the row is still the worker's to hold back.
+pub(crate) const PROCESSING_TIMEOUT: Duration = Duration::from_secs(50);
+
 /// How long a claim holds a row, past which a worker of any instance claims
 /// it again, as the kernel's queues hold theirs (`docs/kernel.md`,
-/// "Queues"): longer than [`BACKGROUND_TIMEOUT`], so that two workers never
-/// process one row.
+/// "Queues").
 const LEASE: time::Duration = time::Duration::seconds(60);
 
 /// The wait before a row whose processing failed once is claimed again: as
@@ -76,6 +82,9 @@ provatia_api::named_values! {
         /// Moving into the audit trail the organisation's records of requests
         /// whose answer was lost.
         UnconfirmedRecords = "unconfirmed_records",
+        /// Sending the kernel the scores from elsewhere that changed after an
+        /// attempt of their entry was completed.
+        GivenScores = "given_scores",
         /// Computing the cohort scores of the organisation's examinations.
         CohortScores = "cohort_scores",
         /// Releasing the results kept at the close of the organisation's
@@ -106,10 +115,15 @@ pub struct Claim {
 }
 
 impl Claim {
-    /// Until when the row may be processed: [`BACKGROUND_TIMEOUT`] after it
+    /// When the row was claimed, before anything of it was processed.
+    pub(crate) fn began_at(&self) -> OffsetDateTime {
+        self.held - LEASE
+    }
+
+    /// Until when the row may be processed: [`PROCESSING_TIMEOUT`] after it
     /// was claimed, however long the claim took to commit.
     pub(crate) fn ends_at(&self) -> OffsetDateTime {
-        self.held - LEASE + BACKGROUND_TIMEOUT
+        self.began_at() + PROCESSING_TIMEOUT
     }
 }
 
@@ -264,6 +278,6 @@ mod tests {
             kind: Kind::Photos,
             held: claimed_at + LEASE,
         };
-        assert_eq!(claim.ends_at(), claimed_at + BACKGROUND_TIMEOUT);
+        assert_eq!(claim.ends_at(), claimed_at + PROCESSING_TIMEOUT);
     }
 }

@@ -16,6 +16,7 @@ import type {
   Examination,
   Rank,
   ResultsReleased,
+  SolutionsShown,
 } from "@provatia/platform-client";
 import {
   type ApiRequest,
@@ -32,8 +33,12 @@ import {
   waysOutOf,
 } from "@provatia/player-testing/ways-out";
 
+import { ATTEMPT_STRINGS } from "../../src/locales/attempt.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
-import type { Strings } from "../../src/locales/locale.ts";
+import { INDONESIAN } from "../../src/locales/indonesian.ts";
+import { CHOICE_LABELS, LANGUAGE_NAMES } from "../../src/locales/languages.ts";
+import type { Language, Strings } from "../../src/locales/locale.ts";
+import { PRODUCT } from "../../src/page/title.ts";
 
 /** The organisation of the suite, as `@provatia/platform-testing` makes it. */
 export const ORGANIZATION = "Northfield Examinations Board";
@@ -124,6 +129,20 @@ const EXAMINATION_PACKAGE = new URL(
 /** The name of the candidate of every examination of the tests. */
 export const CANDIDATE_NAME = "Ani Wulandari";
 
+/** The strings of a candidate's pages that stand apart, in `language`. */
+const ofLanguage = (language: Language) => ({
+  attempt: ATTEMPT_STRINGS[language],
+  choice: CHOICE_LABELS[language],
+  languages: LANGUAGE_NAMES,
+  product: PRODUCT,
+});
+
+/** The strings of a candidate's pages, by language. */
+export const PAGE_STRINGS = {
+  en: { ...ofLanguage("en"), pages: ENGLISH },
+  id: { ...ofLanguage("id"), pages: INDONESIAN },
+};
+
 /** An examination published with one entry. */
 export interface PublishedExamination {
   readonly id: string;
@@ -132,6 +151,26 @@ export interface PublishedExamination {
   readonly reference: string;
   /** The entry's access code. */
   readonly accessCode: string;
+}
+
+/**
+ * What the pages show of `examination` and of its candidate besides their
+ * strings, in either language: names, how long an attempt is, numbers, such
+ * as that of its questions or a score, and times.
+ */
+export function dataOf({
+  reference,
+  title,
+}: PublishedExamination): (string | RegExp)[] {
+  return [
+    CANDIDATE_NAME,
+    reference,
+    title,
+    ORGANIZATION,
+    /^\d+( minutes| menit)?$/,
+    /^(\w+ \d{1,2}, 2\d{3}, )?\d{2}:\d{2}$/,
+    /^(\d{1,2} \w+ 2\d{3}, )?\d{2}\.\d{2}$/,
+  ];
 }
 
 /** How an examination of the tests differs from the others. */
@@ -154,6 +193,8 @@ interface Differences {
   readonly deviceCheck?: DeviceCheck;
   /** When its results are released; by staff unless given. */
   readonly resultsReleased?: ResultsReleased;
+  /** When its candidates see the solutions; from the close unless given. */
+  readonly solutionsShown?: SolutionsShown;
   /** How it ranks its entries; it ranks none unless given. */
   readonly rank?: Rank;
   /** Whether its score board is on; off unless given. */
@@ -188,6 +229,7 @@ export async function publishedExamination(
     attemptLimit = 1,
     deviceCheck,
     resultsReleased,
+    solutionsShown,
     rank,
     scoreBoard,
     candidatesMayCancel,
@@ -233,6 +275,9 @@ export async function publishedExamination(
     ...(resultsReleased === undefined
       ? {}
       : { results_released: resultsReleased }),
+    ...(solutionsShown === undefined
+      ? {}
+      : { solutions_shown: solutionsShown }),
     ...(rank === undefined ? {} : { rank }),
     ...(scoreBoard === undefined ? {} : { score_board: scoreBoard }),
     ...(candidatesMayCancel === undefined

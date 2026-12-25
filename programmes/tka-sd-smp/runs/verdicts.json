@@ -1,7 +1,23 @@
 {
+  "admission-closes": {
+    "verdict": "met",
+    "runs": ["browser: no start after admission closes"]
+  },
+  "candidate-photo-at-check-in": {
+    "verdict": "met",
+    "runs": ["browser: photo beside the waiting entry"]
+  },
+  "examination-report": {
+    "verdict": "met",
+    "runs": ["browser: report of the examination"]
+  },
   "form-to-blueprint-recorded": {
     "verdict": "met",
     "runs": ["form.json"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: refused at the check"]
   },
   "identity-confirmed-before-start": {
     "verdict": "met",
@@ -13,7 +29,11 @@
   },
   "level-from-score": {
     "verdict": "met",
-    "runs": ["predikat.json"]
+    "runs": ["scores.json"]
+  },
+  "make-up-examination": {
+    "verdict": "met",
+    "runs": ["browser: moved to another examination"]
   },
   "part-score": {
     "verdict": "met",
@@ -27,13 +47,33 @@
     "verdict": "met",
     "runs": ["scores.json"]
   },
+  "report-verified-by-code": {
+    "verdict": "met",
+    "runs": ["browser: report verified by code"]
+  },
+  "result-lookup-by-number": {
+    "verdict": "met",
+    "runs": ["browser: report looked up by number"]
+  },
   "results-released-later": {
     "verdict": "met",
-    "runs": ["browser: result after release"]
+    "runs": ["browser: result comes later", "browser: result after release"]
   },
   "scaled-score-from-a-table": {
     "verdict": "met",
     "runs": ["scores.json"]
+  },
+  "screen-reader-operation": {
+    "verdict": "met",
+    "runs": ["browser: named for a screen reader"]
+  },
+  "slip-with-photo": {
+    "verdict": "met",
+    "runs": ["browser: slip with photo and room"]
+  },
+  "staff-roles-of-an-examination": {
+    "verdict": "met",
+    "runs": ["browser: coordinator apart from invigilator"]
   },
   "start-code": {
     "verdict": "met",

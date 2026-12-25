@@ -9,7 +9,7 @@ import type {
   ProvatiaPartSchedule,
 } from "../../../src/shell/part-schedule.ts";
 import "../../../src/shell/part-schedule.ts";
-import { placeInPage } from "../../placed-item.ts";
+import { directionOf, placeInPage } from "../../placed-item.ts";
 
 /** The part the candidate awaits, which opens at 09:25 in Jakarta. */
 const ENGLISH_PART: AwaitedTestPart = {
@@ -109,6 +109,40 @@ test("a part awaited without a title is named the next part", async () => {
   );
 });
 
+test("a part without a title is said to be open as the next part", async () => {
+  const { identifier, opens_at } = ENGLISH_PART;
+  const element = await placed(
+    snapshot({ awaiting_test_part: { identifier, opens_at } }),
+  );
+  element.snapshot = snapshot({}, "test_part_opened");
+  await element.updateComplete;
+  expect(said(element)).toBe("The next part is open.");
+});
+
+/** player/design-system#Arabic name on a right-to-left page */
+test("on a right-to-left page, a sentence with the Arabic name of a part reads from left to right", async () => {
+  const closed = [{ identifier: "math", title: "الرياضيات" }];
+  const element = await placed(
+    snapshot(
+      {
+        awaiting_test_part: { ...ENGLISH_PART, title: "القراءة" },
+        test_parts_closed_before_start: closed,
+      },
+      "started",
+    ),
+  );
+  element.dir = "rtl";
+  expect(
+    directionOf(
+      element,
+      "Closed before you started: الرياضيات. No time is added for it.",
+    ),
+  ).toBe("ltr");
+  element.snapshot = snapshot({}, "test_part_opened");
+  await element.updateComplete;
+  expect(directionOf(element, "The part “القراءة” is open.")).toBe("ltr");
+});
+
 test("the time until the opening is not announced as it changes, and the opening is, until the candidate moves", async () => {
   const element = await placed(snapshot());
   const left = element.shadowRoot?.querySelector(".left");
@@ -119,7 +153,7 @@ test("the time until the opening is not announced as it changes, and the opening
   expect(said(element)).toBe("");
   element.snapshot = snapshot({}, "test_part_opened");
   await element.updateComplete;
-  expect(said(element)).toBe("Bahasa Inggris is open.");
+  expect(said(element)).toBe("The part “Bahasa Inggris” is open.");
   expect(element.shadowRoot?.querySelector("h2")).toBeNull();
   element.snapshot = snapshot({});
   await element.updateComplete;
@@ -139,7 +173,7 @@ test("the parts that closed before the start are named, with that no time is add
     snapshot({ test_parts_closed_before_start: [MATH] }, "started"),
   );
   expect(shown(element)).toBe(
-    "Matematika Dasar closed before you started. No time is added for it.",
+    "Closed before you started: Matematika Dasar. No time is added for it.",
   );
   element.snapshot = snapshot({ test_parts_closed_before_start: [MATH] });
   await element.updateComplete;
@@ -155,6 +189,6 @@ test("the parts that closed before the start are named, with that no time is add
       ),
     ).split("\n")[4],
   ).toBe(
-    "Matematika Dasar dan logic sudah ditutup sebelum Anda mulai. Tidak ada tambahan waktu untuk bagian tersebut.",
+    "Sudah ditutup sebelum Anda mulai: Matematika Dasar dan logic. Tidak ada tambahan waktu untuk bagian tersebut.",
   );
 });

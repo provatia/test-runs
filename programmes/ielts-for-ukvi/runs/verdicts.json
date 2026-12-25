@@ -37,7 +37,12 @@
   },
   "overall-from-part-scores": {
     "verdict": "met",
-    "runs": ["scores.json"]
+    "runs": [
+      "scores.json",
+      "no-form.json",
+      "misspelt-paper.json",
+      "both-forms.json"
+    ]
   },
   "part-score": {
     "verdict": "met",

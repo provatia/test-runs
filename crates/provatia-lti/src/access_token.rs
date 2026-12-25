@@ -23,14 +23,9 @@ use crate::trace::trace_headers;
 /// which RFC 7523, section 2.2, defines.
 pub const JWT_BEARER_ASSERTION: &str = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 
-/// The maximum size of a token response read, in bytes: a learning
-/// platform may issue a JSON Web Token of a few kilobytes as its access
-/// token.
-const MAX_TOKEN_RESPONSE_BYTES: usize = 16 * 1024;
-
-/// The maximum size of an error response read, in bytes: room for the
-/// error object of RFC 6749, section 5.2, whose `error` is all that is kept.
-const MAX_ERROR_RESPONSE_BYTES: usize = 1024;
+/// The maximum size of a response read, in bytes: a learning platform may
+/// issue a JSON Web Token of a few kilobytes as its access token.
+const MAX_RESPONSE_BYTES: usize = 16 * 1024;
 
 /// How long before its stated expiry a kept access token is no longer
 /// used, for the clock skew between the tool and the learning platform that
@@ -225,10 +220,10 @@ async fn request(
         .await
         .map_err(AccessTokenError::Transport)?;
     let status = response.status();
+    let body = body::read(response, MAX_RESPONSE_BYTES)
+        .await
+        .map_err(AccessTokenError::Transport)?;
     if !status.is_success() {
-        let body = body::read(response, MAX_ERROR_RESPONSE_BYTES)
-            .await
-            .map_err(AccessTokenError::Transport)?;
         // A body that is not an error response naming a code of section 5.2
         // states no reason the error may keep; its parse error, which can
         // quote the body, is not kept either.
@@ -237,9 +232,6 @@ async fn request(
             .map(|response| response.error);
         return Err(AccessTokenError::Refused { status, error });
     }
-    let body = body::read(response, MAX_TOKEN_RESPONSE_BYTES)
-        .await
-        .map_err(AccessTokenError::Transport)?;
     // A body that is not a bearer token response is reported by its status
     // alone, since it may hold an access token; its parse error, which can
     // quote the body, is not kept.

@@ -2,6 +2,7 @@
 //! part checked against the content it is restored with.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU64;
 use std::time::Duration;
 
 use provatia_qti::pnp::AdditionalTime;
@@ -10,7 +11,9 @@ use serde_json::Value as Json;
 
 use super::adaptive::AdaptiveSection;
 use super::instance::ItemInstance;
-use super::record::{ContextRecord, InstanceRecord, SavedAdditionalTime, TestRecord};
+use super::record::{
+    ContextRecord, InstanceRecord, RecordedState, SavedAdditionalTime, TestRecord,
+};
 use super::setup::SessionContext;
 use super::{
     HeldKeys, ItemKey, Phase, Place, Plan, Restored, SavedItem, SavedTestSession, TestContent,
@@ -18,6 +21,7 @@ use super::{
 };
 use crate::item_session::{ItemContent, ItemSession};
 use crate::saved::{self, RestoreError};
+use crate::time::Timestamp;
 
 impl TestSession {
     /// Restores a session of `content` from its serialised form, with the
@@ -26,7 +30,9 @@ impl TestSession {
     /// every item, the session's plan is the keys of its items; restored
     /// with some, it is the plan [`Restored::Held`] gives, of which `saved`
     /// holds the items at some positions. An input that needs an item not
-    /// restored is rejected.
+    /// restored is rejected. Of a session that has ended, the order of the
+    /// test parts and the position, which no input to it reads, are not
+    /// checked.
     ///
     /// ```
     /// # use provatia_qti_runtime::{ItemKey, Restored, TestInputError, TestSession, Timestamp};
@@ -68,7 +74,7 @@ impl TestSession {
             }
             Restored::Held(plan) => plan.to_vec(),
         };
-        let positions = check_plan(content, keys.iter().enumerate())?;
+        let positions = check_plan(content, parts.test.state, keys.iter().enumerate())?;
         if let Some(missing) = content
             .places()
             .get(keys.len())
@@ -87,6 +93,42 @@ impl TestSession {
             }
         }
         Self::restore_parts(content, parts, WholePlan::new(keys, positions))
+    }
+
+    /// Restores an open session of `content` as [`TestSession::terminate`]
+    /// would have left it at its last input, for a session that
+    /// [`TestSession::restore`] rejects because the candidate's walk through
+    /// the test is out of order: its item sessions close with the responses
+    /// they hold, and outcome processing runs. Of the walk, nothing is read
+    /// but the time spent and the numbers of the questions given.
+    ///
+    /// # Errors
+    ///
+    /// Returns why `saved` is not a session in a form this build reads, why
+    /// it lacks an item of its plan, or why it is not a session of
+    /// `content`.
+    pub fn restore_ended(
+        content: &TestContent,
+        saved: &SavedTestSession,
+    ) -> Result<Self, RestoreError> {
+        let test: TestRecord = saved::from_versioned(&saved.test)?;
+        // While the test's clock stands still, so does each item's, and any
+        // moment ends them alike.
+        let last_input = test.clock.unwrap_or(Timestamp::from_unix_milliseconds(0));
+        let ended = TestRecord {
+            state: RecordedState::Closed,
+            suspended: false,
+            awaiting: None,
+            given: test.given.before(test.plan_length),
+            ..test
+        };
+        let saved = SavedTestSession {
+            test: saved::to_versioned(&ended),
+            items: saved.items.clone(),
+        };
+        let mut session = Self::restore(content, &saved, Restored::All)?;
+        session.finish(content, last_input);
+        Ok(session)
     }
 }
 
@@ -139,7 +181,7 @@ impl TestSession<HeldKeys> {
         saved: &SavedTestSession,
     ) -> Result<Self, RestoreError> {
         let parts = SavedParts::read(content, saved)?;
-        let positions = check_plan(content, parts.keys())?;
+        let positions = check_plan(content, parts.test.state, parts.keys())?;
         let keys = parts
             .keys()
             .map(|(position, key)| (position, key.clone()))
@@ -205,29 +247,32 @@ impl<P: Plan> TestSession<P> {
             plan_length: self.plan.length(),
             outcomes: saved::to_saved(&self.outcomes),
             random: self.random,
+            outcome_random: self.outcome_random,
             clock: self.clock,
-            test_duration_milliseconds: milliseconds(self.test_duration),
+            test_duration_milliseconds: saved::milliseconds(self.test_duration),
             duration_milliseconds: self
                 .durations
                 .iter()
-                .map(|(group, spent)| (group.clone(), milliseconds(*spent)))
+                .map(|(group, spent)| (group.clone(), saved::milliseconds(*spent)))
                 .collect(),
+            item_begun_milliseconds: NonZeroU64::new(saved::milliseconds(self.item_begun)),
             ended: self.ended.clone(),
             suspended,
             additional_time: self.additional_time.map(SavedAdditionalTime::from),
             unit_additional_milliseconds: self
                 .unit_additional_time
                 .iter()
-                .map(|(unit, added)| (unit.clone(), milliseconds(*added)))
+                .map(|(unit, added)| (unit.clone(), saved::milliseconds(*added)))
                 .collect(),
-            test_granted_milliseconds: milliseconds(self.test_granted),
+            test_granted_milliseconds: saved::milliseconds(self.test_granted),
             granted_milliseconds: self
                 .granted
                 .iter()
-                .map(|(holder, granted)| (holder.clone(), milliseconds(*granted)))
+                .map(|(holder, granted)| (holder.clone(), saved::milliseconds(*granted)))
                 .collect(),
             processed: self.processed,
             outcome_processing_stopped: self.outcome_processing_stopped,
+            unsettled: self.unsettled.clone(),
             parts_ended: self.parts_ended.clone(),
             adaptive: self.adaptive.iter().map(AdaptiveSection::record).collect(),
             awaiting,
@@ -238,10 +283,7 @@ impl<P: Plan> TestSession<P> {
                 values: saved::to_saved(&context.values),
             }),
             part_schedule: self.schedule.clone(),
-            started_late: self
-                .started_late
-                .as_ref()
-                .map(|(part, left)| (part.clone(), milliseconds(*left))),
+            closes_in_milliseconds: self.closes_in.map(saved::milliseconds),
             opening: self.opening.clone(),
             given: self.given.clone(),
         })
@@ -308,10 +350,11 @@ impl<P: Plan> TestSession<P> {
                 return Err(RestoreError::ItemVersion(key.reference));
             }
             let template_defaults = saved::from_saved(record.template_defaults);
-            check_template_defaults(&place.item, &template_defaults)?;
+            // They were evaluated for the item delivered, whatever version of
+            // it has been put in its place since.
+            let delivered = content.delivered_item(&key.reference);
+            check_template_defaults(delivered.unwrap_or(&place.item), &template_defaults)?;
             let instance = ItemInstance {
-                categories: record.categories,
-                sections: record.sections,
                 seed: record.seed,
                 template_defaults,
                 session,
@@ -325,7 +368,9 @@ impl<P: Plan> TestSession<P> {
         if let Some(context) = &session.context {
             context.check(content)?;
         }
-        session.check_position(content)?;
+        if session.phase != Phase::Closed {
+            session.check_position(content)?;
+        }
         session.check_given()?;
         let declared: BTreeMap<&Identifier, (Cardinality, Option<BaseType>)> = content
             .test()
@@ -377,6 +422,7 @@ impl<P: Plan> TestSession<P> {
             items,
             outcomes: saved::from_saved(test.outcomes),
             random: test.random,
+            outcome_random: test.outcome_random,
             clock: test.clock,
             test_duration: Duration::from_millis(test.test_duration_milliseconds),
             durations: test
@@ -384,6 +430,9 @@ impl<P: Plan> TestSession<P> {
                 .into_iter()
                 .map(|(group, spent)| (group, Duration::from_millis(spent)))
                 .collect(),
+            item_begun: Duration::from_millis(
+                test.item_begun_milliseconds.map_or(0, NonZeroU64::get),
+            ),
             ended: test.ended,
             additional_time: test.additional_time.map(AdditionalTime::from),
             unit_additional_time: test
@@ -399,6 +448,7 @@ impl<P: Plan> TestSession<P> {
                 .collect(),
             processed: test.processed,
             outcome_processing_stopped: test.outcome_processing_stopped,
+            unsettled: test.unsettled,
             parts_ended: test.parts_ended,
             adaptive: test
                 .adaptive
@@ -412,26 +462,22 @@ impl<P: Plan> TestSession<P> {
                 values: saved::from_saved(context.values),
             }),
             schedule: test.part_schedule,
-            started_late: test
-                .started_late
-                .map(|(part, left)| (part, Duration::from_millis(left))),
+            closes_in: test.closes_in_milliseconds.map(Duration::from_millis),
             opening: test.opening,
             given: test.given,
         })
     }
 
-    /// Rejects a restored session whose position is in another test part
+    /// Rejects a restored open session whose position is in another test part
     /// than its own, or outside its plan, whose positions are by phase:
     /// while the candidate interacts, that of an item; while the session
-    /// awaits a stage, that of the adaptive section it awaits; once the test
-    /// has ended, or while the session awaits the opening of a test part,
-    /// that of an item or of any adaptive section, where the test or the
-    /// part ended when the section's stages ended or when the delivery
-    /// system terminated the session awaiting one of its stages, and where
-    /// the section opens the part awaited. An adaptive section stands at the
-    /// position of the item that follows it, which may be of the next part.
-    /// Rejects also a session restored with only some items that lacks the
-    /// item at its position while the candidate interacts.
+    /// awaits a stage, that of the adaptive section it awaits; while it
+    /// awaits the opening of a test part, that of an item or of any adaptive
+    /// section, where the part before ended when the section's stages ended,
+    /// and where the section opens the part awaited. An adaptive section
+    /// stands at the position of the item that follows it, which may be of
+    /// the next part. Rejects also a session restored with only some items
+    /// that lacks the item at its position while the candidate interacts.
     fn check_position(&self, content: &TestContent) -> Result<(), RestoreError> {
         let at_section = |adaptive: &&AdaptiveSection| adaptive.position == self.position;
         let at_item = || {
@@ -443,7 +489,7 @@ impl<P: Plan> TestSession<P> {
                 .adaptive_section(section)
                 .filter(at_section)
                 .map(|adaptive| &adaptive.test_part),
-            None if self.phase == Phase::Closed || self.opening.is_some() => {
+            None if self.has_left_part() => {
                 let item = at_item();
                 let mut sections = self
                     .adaptive
@@ -488,7 +534,7 @@ impl<P: Plan> TestSession<P> {
         let stands_at_item = self.phase != Phase::Closed
             && self.phase.awaiting().is_none()
             && self.opening.is_none();
-        if self.given.end() > self.plan.length()
+        if !self.given.fits(self.plan.length())
             || (stands_at_item && !self.given.holds(self.position))
         {
             return Err(RestoreError::PositionOutsideTest);
@@ -502,8 +548,7 @@ impl<P: Plan> TestSession<P> {
     /// each unit, and the schedule of the test parts, of which the session
     /// may await one.
     fn check_timed_units(&self, content: &TestContent) -> Result<(), RestoreError> {
-        let group =
-            |group: &&Identifier| content.has_section(group) || content.has_test_part(group);
+        let group = |group: &&Identifier| content.group(group) == Some(*group);
         let unknown = self
             .parts_ended
             .iter()
@@ -522,7 +567,6 @@ impl<P: Plan> TestSession<P> {
             .or_else(|| {
                 self.schedule
                     .keys()
-                    .chain(self.started_late.iter().map(|(part, _)| part))
                     .chain(self.opening.iter().map(|(_, part)| part))
                     .find(|part| !content.has_test_part(part))
             });
@@ -534,9 +578,9 @@ impl<P: Plan> TestSession<P> {
 
     /// Rejects a restored session that does not hold one record of each
     /// adaptive section of the content, in document order, with its test
-    /// part; that places one outside a whole plan, or before an adaptive
-    /// section that comes earlier; or that awaits a stage it has not asked
-    /// for.
+    /// part; and an open one that places one outside a whole plan, or before
+    /// an adaptive section that comes earlier, or that awaits a stage it has
+    /// not asked for.
     fn check_adaptive(&self, content: &TestContent) -> Result<(), RestoreError> {
         let expected = content.adaptive_sections();
         if let Some(extra) = self.adaptive.get(expected.len()) {
@@ -552,8 +596,10 @@ impl<P: Plan> TestSession<P> {
                 return Err(misplaced(known, &adaptive.section));
             }
             let beyond = |position| self.plan.items().is_some_and(|items| position > items);
-            if adaptive.position < earlier || beyond(adaptive.position) || beyond(adaptive.reported)
-            {
+            let is_misplaced = adaptive.position < earlier
+                || beyond(adaptive.position)
+                || beyond(adaptive.reported);
+            if is_misplaced && self.phase != Phase::Closed {
                 return Err(RestoreError::PositionOutsideTest);
             }
             earlier = adaptive.position;
@@ -609,9 +655,9 @@ impl<P: Plan> TestSession<P> {
     }
 }
 
-/// The parts of a saved test session, each item's instance checked against
-/// the content it is restored with: the test-level part, and each item's
-/// instance with its key, by position.
+/// The parts of a saved test session: the test-level part, and each item's
+/// instance with its key and its place in the content the session is
+/// restored with, by position.
 struct SavedParts<'s> {
     test: TestRecord,
     items: BTreeMap<usize, SavedInstance<'s>>,
@@ -632,7 +678,9 @@ impl<'s> SavedParts<'s> {
                 });
             }
             let record: InstanceRecord = saved::from_versioned(&item.instance)?;
-            let place = record.check(&item.reference, content)?;
+            let Some((_, place)) = content.place(&item.reference) else {
+                return Err(RestoreError::UnknownReference(item.reference.clone()));
+            };
             let key = ItemKey {
                 reference: item.reference.clone(),
                 occurrence: record.occurrence,
@@ -694,11 +742,13 @@ fn every_key<'k>(
 /// by its position, in order, belong to a plan of its test: each key names
 /// an item reference of the content, and numbers its instance exactly when
 /// a section that holds the reference selects with replacement; no key
-/// appears twice; the test parts follow one another in document order;
-/// and, where the content fixes the plan, each key is the item reference of
-/// its position in document order. Returns the position of each key.
+/// appears twice; the test parts follow one another in document order,
+/// unless `state` is that of a session that has ended; and, where the
+/// content fixes the plan, each key is the item reference of its position in
+/// document order. Returns the position of each key.
 fn check_plan<'k>(
     content: &TestContent,
+    state: RecordedState,
     keys: impl Iterator<Item = (usize, &'k ItemKey)>,
 ) -> Result<BTreeMap<ItemKey, usize>, RestoreError> {
     let mut positions = BTreeMap::new();
@@ -714,7 +764,7 @@ fn check_plan<'k>(
         let numbered = key.occurrence.is_some() == content.numbered(&key.reference);
         let fixed = !content.fixes_plan() || fixed == position;
         let this_part = content.part_index(&place.test_part);
-        let in_order = this_part >= part;
+        let in_order = this_part >= part || state == RecordedState::Closed;
         part = this_part;
         if !numbered || !fixed || !in_order || positions.insert(key.clone(), position).is_some() {
             return Err(RestoreError::ReferenceMismatch(key.reference.clone()));
@@ -739,13 +789,6 @@ fn check_template_defaults(
         }
     }
     Ok(())
-}
-
-/// `duration` in whole milliseconds, as the saved form writes it; a
-/// duration measured between millisecond timestamps is one, and far below
-/// `u64::MAX` of them.
-fn milliseconds(duration: Duration) -> u64 {
-    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// The rejection of a restored session that places `identifier`, a test

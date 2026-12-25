@@ -20,9 +20,9 @@
       <qti-gap-img identifier="IMG1" match-max="1" object-label="Saturn">
         <img src="saturn.svg" alt="A planet with rings" width="60" height="40"/>
       </qti-gap-img>
-      <qti-associable-hotspot identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/>
+      <qti-associable-hotspot identifier="H3" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/>
     </qti-graphic-gap-match-interaction>
-    <qti-extended-text-interaction response-identifier="EXPLANATION" expected-lines="6" format="preformatted" placeholder-text="One line for each step">
+    <qti-extended-text-interaction response-identifier="EXPLANATION" expected-lines="15" format="preformatted" placeholder-text="One line for each step">
       <qti-prompt>List the steps of a landing on Mars.</qti-prompt>
     </qti-extended-text-interaction>
     <p>The highest volcano on Mars is <qti-text-entry-interaction response-identifier="VOLCANO" aria-label="Volcano" placeholder-text="Its name"/>.</p>

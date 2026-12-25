@@ -7,7 +7,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use provatia_qti::content::TestRubricBlock;
-use provatia_qti::{AssessmentSection, AssessmentStimulusRef, Identifier, View};
+use provatia_qti::{AssessmentSection, Identifier, View};
 use provatia_qti_package::resolve_href;
 use provatia_qti_runtime::{ItemContent, TestContent};
 
@@ -103,29 +103,6 @@ impl CachedTest {
             .ok_or_else(|| {
                 ApiError::unusable_stored("content", "an item version is not one its test holds")
             })
-    }
-
-    /// The first stimulus reference of `item`, an item version the test
-    /// holds, whose stimulus the test version does not pin, as one a
-    /// rescoring's replacement may name, and which no candidate could then
-    /// be shown.
-    pub(crate) fn unpinned_stimulus<'i>(
-        &self,
-        item: &'i CachedItem,
-    ) -> Option<&'i AssessmentStimulusRef> {
-        item.content
-            .item()
-            .stimulus_refs
-            .iter()
-            .zip(item.stimulus_paths())
-            .find(|(_, path)| {
-                path.as_ref().is_none_or(|path| {
-                    !self
-                        .stimuli
-                        .contains_key(&(item.location.root, path.clone()))
-                })
-            })
-            .map(|(stimulus_ref, _)| stimulus_ref)
     }
 
     /// The rubric blocks shown to candidates that apply at the item

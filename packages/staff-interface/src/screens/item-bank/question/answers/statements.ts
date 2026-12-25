@@ -4,11 +4,11 @@ import {
   type Asked,
   columnOf,
   type Fault,
+  lineFaults,
   lineOf,
   type Place,
   pointsForOf,
   type Stated,
-  undescribed,
   written,
 } from "./asked.ts";
 import { chooseFaults, chooseMembers, chooseOf } from "./choose.ts";
@@ -37,8 +37,8 @@ export function statementFaults(asked: Asked, place: Place): readonly Fault[] {
   }
   return [
     ...faults,
-    ...undescribed(columns, "column", place),
-    ...undescribed(statements, "statement", place),
+    ...lineFaults(columns, "column", place),
+    ...lineFaults(statements, "statement", place),
     ...chooseFaults(asked, length, length, place),
   ];
 }

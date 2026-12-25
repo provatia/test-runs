@@ -14,11 +14,15 @@ Every screen of the staff interface SHALL conform to WCAG 2.2 level AA.
 - **THEN** it reports no violation of a WCAG 2.2 level A or AA rule
 
 ### Requirement: Keyboard and screen reader operation
-Every operation of the staff interface SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. What stays in place as the page scrolls SHALL cover no control that has the focus.
+Every operation of the staff interface SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. The focus of a control that goes with the entry of a form it removes SHALL go to the control that adds one. What stays in place as the page scrolls SHALL cover no control that has the focus.
 
 #### Scenario: Minutes typed as the choices open
 - **WHEN** an invigilator opens the choice of more time and is at the field of other minutes, by the keyboard, before the browser has told the interface that the choice is open
 - **THEN** the focus stays at the field, and the key that gives these minutes gives no others
+
+#### Scenario: Entry of a form taken out
+- **WHEN** an administrator who publishes an adaptive test, with the keyboard alone, takes out the second of two CAT engines
+- **THEN** the focus is on the button that adds a CAT engine
 
 #### Scenario: Focus on a phone
 - **WHEN** a staff member moves with the Tab key through a list longer than the screen, on one so narrow that the areas are a bar at its end
@@ -73,15 +77,15 @@ The staff interface SHALL show every time, and take every time a staff member en
 - **THEN** the request carries `2027-01-11T08:00:00Z`, and the page names the time zone `Asia/Jakarta`
 
 ### Requirement: Numbers that may be thousands
-The interface SHALL read a point and a comma in a number as the mark before its decimals. It SHALL say what a right answer counts as where that may have been meant as thousands, and SHALL NOT take points, a mark, or a score with more than 2 decimals, but for a value of a CAT engine whose range holds no thousand.
+The interface SHALL read a point and a comma in a number as the mark before its decimals, and the first of the two in a right answer that holds both as parting its thousands. It SHALL say what a right answer counts as where that may have been meant as thousands, and SHALL NOT take points, a mark, or a score with more than 2 decimals, but for a value of a CAT engine whose range holds no thousand.
 
 #### Scenario: Right answer that may be thousands
 - **WHEN** an author enters `1.500` as the right number of a question
 - **THEN** the interface says that it counts as 1.5, and how 1500 is written
 
-#### Scenario: Mean of a thousand
-- **WHEN** a staff member enters `1.000` as the mean of a cohort score and saves it
-- **THEN** the cohort scores stay as they were, and the field says how a thousand is written
+#### Scenario: Right number with its thousands parted
+- **WHEN** an author enters `1.384,5` as the right number of a question
+- **THEN** the question is saved with 1384.5 as its right answer
 
 #### Scenario: Mark of a thousand
 - **WHEN** a marker enters `1.000` as the mark of an essay of 1000 points and records it

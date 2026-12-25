@@ -8,7 +8,7 @@
 use std::collections::HashSet;
 use std::str::FromStr;
 
-use provatia_api::{InvalidField, RequestError, json_pointer};
+use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
@@ -45,6 +45,31 @@ impl FromStr for Room {
 
     fn from_str(room: &str) -> Result<Self, Self::Err> {
         cell(room, MAX_ROOM_CHARACTERS).map(Self)
+    }
+}
+
+/// What a request that acts on every room, or on the one it names, holds; one
+/// without a body acts on every room.
+#[derive(Debug, Default, ToSchema)]
+pub(crate) struct InRoom {
+    /// The room alone to act on, of 1 to 100 characters; every room when
+    /// omitted.
+    #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 100)]
+    pub(crate) room: Option<Room>,
+}
+
+impl InRoom {
+    /// What `members` hold, if the request has a body.
+    ///
+    /// # Errors
+    ///
+    /// Returns 422 naming each member that does not read.
+    pub(crate) fn read(members: Option<Members<ApiError>>) -> Result<Self, ApiError> {
+        let Some(mut members) = members else {
+            return Ok(Self::default());
+        };
+        let room = members.optional("room", member::parsed);
+        members.finish(Some(Self { room }))
     }
 }
 

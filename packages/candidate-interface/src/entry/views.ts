@@ -8,16 +8,21 @@ import type {
   CandidateEntry,
   CandidateReport,
   CandidateResult,
+  CandidateResults,
   CandidatesRead,
   Choice,
-  RankOfEntry,
+  EndedEntryToken,
 } from "@provatia/platform-client";
 
 /** Why the entry page asks for an access code again. */
 export type EntryRefusal =
   | {
       readonly reason:
-        "unknownCode" | "withdrawn" | "noAttemptLeft" | "unavailable";
+        | "unknownCode"
+        | "withdrawn"
+        | "noAttemptLeft"
+        | "terminated"
+        | "unavailable";
     }
   /** The entry token, not a code: 12 hours have passed since its issue. */
   | { readonly reason: "expired" }
@@ -28,8 +33,10 @@ export type EntryRefusal =
     }
   | {
       readonly reason: "notOpen";
-      /** When the examination opens, an RFC 3339 time. */
+      /** When the candidate may enter, an RFC 3339 time. */
       readonly opensAt: string;
+      /** The room they sit in, where they have one. */
+      readonly room: string | undefined;
     }
   | {
       /** The entry was moved to another examination, which has its own code. */
@@ -66,16 +73,6 @@ export type StartRefusal =
 /** How an attempt ended, or the examination with it. */
 export type End = "ended" | "timeElapsed" | "terminated" | "over";
 
-/** Where the candidate stands among those ranked, as they read it. */
-export interface Standing {
-  /** Their rank, once the examination is closed and they are ranked. */
-  readonly rank?: RankOfEntry;
-  /** When the rank is shown, before the close. */
-  readonly rankGivenAt?: string;
-  /** The label of the rank's cut, the rule it applies, where it has one. */
-  readonly cutLabel?: string;
-}
-
 /** The row of an entry on its examination's score board. */
 export interface BoardPlace {
   /** The entry's number. */
@@ -95,10 +92,10 @@ export function boardOf({
 }
 
 /** A result released as its attempt was completed. */
-export interface ReleasedResult extends Standing {
+export interface ReleasedResult {
   readonly result: CandidateResult;
-  /** Whether the candidate may review the attempt. */
-  readonly isReviewable: boolean;
+  /** The released results it is one of. */
+  readonly read: CandidateResults;
   /** The entry's row on the score board, if it has one. */
   readonly board?: BoardPlace | undefined;
 }
@@ -119,8 +116,10 @@ export interface EndView {
    * kernel has answered for the last of them.
    */
   readonly allSaved: boolean;
-  /** What the candidate reads once the result is released, if it is known. */
-  readonly candidatesRead: CandidatesRead | undefined;
+  /** The entry, or how its token ended, as last read, if it was. */
+  readonly entry: CandidateEntry | EndedEntryToken | undefined;
+  /** When the attempt ended, where the page showed it. */
+  readonly endedAt?: string;
   /**
    * Where the result is released as the attempt is completed: the result,
    * once it is read, or `"awaited"` until then.
@@ -130,19 +129,15 @@ export interface EndView {
   readonly choice?: CandidateResult;
   /** What the candidate chose. */
   readonly chosen?: Choice;
-  /** Whether the examination is taken in Safe Exam Browser. */
-  readonly inSafeExamBrowser?: boolean;
 }
 
 /** The result page. */
-export interface ResultView extends Standing {
+export interface ResultView {
   readonly page: "result";
   /** The candidate's name. */
   readonly name: string;
-  /** The results, each of a completed attempt. */
-  readonly results: readonly CandidateResult[];
-  /** Whether the candidate may review each attempt. */
-  readonly isReviewable: boolean;
+  /** The released results. */
+  readonly read: CandidateResults;
   /**
    * What was last asked for and could not be opened, if anything: the
    * attempt of a review, or the number of a score report.

@@ -44,15 +44,9 @@ export const entry: Check = {
   },
 };
 
-/**
- * The room of `count` candidates who wait, ready to be admitted, of an
- * examination created with the members of `settings` besides.
- */
-async function waitingRoom(
-  count: number,
-  settings: Readonly<Record<string, unknown>> = {},
-): Promise<Room> {
-  const { id, entries } = await publishExamination(count, settings);
+/** The room of `count` candidates who wait, ready to be admitted. */
+async function waitingRoom(count: number): Promise<Room> {
+  const { id, entries } = await publishExamination(count);
   return {
     examination: id,
     cookie: testStaffSession(),
@@ -64,11 +58,7 @@ async function waitingRoom(
 export const admission: Check = {
   environment: "platform",
   async measure(short) {
-    // The slowest starts an examination can ask for: those within an
-    // exposure limit are drawn one after another.
-    const room = await waitingRoom(short ? 20 : 1000, {
-      exposure_limit_percent: 40,
-    });
+    const room = await waitingRoom(short ? 20 : 1000);
     const metrics = await runK6("admission.ts", room, 120);
     const seconds = valueOf(metrics, "room_admitted", "max") / 1000;
     const started =

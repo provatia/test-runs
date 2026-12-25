@@ -1,14 +1,16 @@
 //! Rescoring a delivery: a client replaces a version of one of its items
-//! with another that item processing accepts for re-evaluation and that
-//! declares the externally scored outcomes alike, the delivery records the
-//! replacement, and a bulk job re-evaluates the recorded responses of every
-//! completed attempt against it, one attempt at a time in the order of their
-//! identifiers, writing a result revision for each attempt whose outcomes
-//! or the items left out of it change, and skipping one whose stored state
-//! cannot be re-evaluated.
+//! with another that item processing accepts for re-evaluation, that the
+//! test takes in its place, and that declares the externally scored outcomes
+//! alike, or the scoring of its test with that of another version that nothing
+//! else of the test differs in, with the later versions of its items that this
+//! one pins; the delivery records the replacements, and a bulk job re-evaluates
+//! every completed attempt against them, one attempt at a time in the order of
+//! their identifiers, writing a result revision for each attempt whose
+//! outcomes, the versions that gave them, or the items left out of it change,
+//! and skipping one whose stored state cannot be re-evaluated.
 //! Neither the items an attempt presented nor its plan change.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::Json;
@@ -16,7 +18,6 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use provatia_api::fingerprint;
-use provatia_qti::{AssessmentItem, Identifier};
 use provatia_qti_runtime::{ItemContent, ItemInputError, ItemKey, ItemSession, TestContent};
 use provatia_service::log;
 use serde::{Deserialize, Serialize};
@@ -24,7 +25,7 @@ use serde_json::json;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::portable;
+use super::corrected_content::{self, Difference};
 use super::result::scoring::outside_range;
 use super::result::{self, Change};
 use super::session::{AttemptSession, Restore};
@@ -34,10 +35,11 @@ use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
 use crate::content::cache::ContentCache;
+use crate::content::cached_test::CachedTest;
 use crate::content::test_content::{self, Replacements};
 use crate::database::{Database, Transaction, tenant_transaction};
-use crate::deliveries::rescorings::{self, Replacement, RunningRescoring};
-use crate::deliveries::{self, Delivery};
+use crate::deliveries::rescorings::{self, Replaced, Replacement, RunningRescoring};
+use crate::deliveries::{self, Delivery, Rescoring};
 use crate::events::EventActor;
 use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
 use crate::jobs::{self, Job};
@@ -76,30 +78,18 @@ pub(super) enum LeftOutReason {
 /// number, each with the reason.
 pub(super) type Refused = BTreeMap<i32, LeftOutReason>;
 
-/// A request to rescore a delivery.
-#[derive(Debug, ToSchema)]
-struct RescoreDelivery {
-    /// An item the delivery's test version pins.
-    item: ItemId,
-    /// The version of the item that replaces the one the delivery delivers:
-    /// another one, whose response variables, and whose outcomes declared
-    /// externally scored, are declared as in that version, and which binds
-    /// a portable custom interaction to each response that version binds one
-    /// to.
-    #[schema(minimum = 1)]
-    version: i32,
-}
-
-impl RescoreDelivery {
-    fn read(body: Result<Members, ApiError>) -> Result<Self, ApiError> {
-        let mut members = body?;
-        let item = members.required("item", member::identifier::<ItemId>);
-        let version = members.required("version", member::positive_integer);
-        members.finish(
-            item.zip(version)
-                .map(|(item, version)| Self { item, version }),
-        )
+/// What a request to rescore a delivery puts in place: the version of what is
+/// replaced, an item the delivery's test version pins or the scoring of the
+/// test.
+fn read_request(body: Result<Members, ApiError>) -> Result<(Replaced, i32), ApiError> {
+    let mut members = body?;
+    let test_version = members.optional("test_version", member::positive_integer);
+    if test_version.is_some() || members.has_faults() {
+        return members.finish(test_version.map(|version| (Replaced::Scoring, version)));
     }
+    let item = members.required("item", member::identifier::<ItemId>);
+    let version = members.required("version", member::positive_integer);
+    members.finish(item.map(Replaced::Item).zip(version))
 }
 
 #[utoipa::path(
@@ -109,28 +99,36 @@ impl RescoreDelivery {
     tag = "deliveries",
     summary = "Rescore a delivery",
     description = "Replaces the version of one of the delivery's items with another version of it, which the kernel \
-                   accepts when its response variables have the identifiers, cardinalities, and base types of the \
-                   version the delivery delivers, and its externally scored outcomes the identifiers, \
-                   cardinalities, base types, and `external-scored` values of that version's, which binds a \
-                   portable custom interaction to each response that version binds one to, and which refers only to \
-                   stimuli the delivery's test version pins. In the background, \
-                   the recorded responses to the item in every completed attempt are re-evaluated against the \
-                   replacement and outcome processing runs again; each attempt whose outcomes change gains a result \
-                   revision, `rescored`, and one whose stored state cannot be re-evaluated is skipped. The delivery \
-                   lists the replacement, and reports the rescoring's progress until it ends, which the event \
+                   accepts when it declares the response variables and the externally scored outcomes of the version \
+                   the delivery delivers, and no others, at least that version's other outcome variables, each with \
+                   the same cardinality and base type, and every other variable that the test reads of it, when it \
+                   binds a portable custom interaction to each response that version binds one to, and when it \
+                   refers only to stimuli the delivery's test version pins. A version of an item that declares \
+                   another highest score is accepted alone only where the test declares none for an outcome of its \
+                   own. Or replaces the scoring of the delivery's test with that of another version of it, \
+                   `test_version`: its outcome declarations, its outcome processing, and the weights, variable \
+                   mappings, and categories of its item references, together with the later versions of its items \
+                   that it pins, each of which the kernel accepts as it does one alone. The kernel accepts a version \
+                   that differs in nothing else from the version delivered but titles and tool names, and that \
+                   declares every outcome of that one, with its cardinality, base type, and `external-scored` value, \
+                   and no further externally scored one. In the background, the recorded responses to the item, if \
+                   one was replaced, are re-evaluated in every completed attempt, and outcome processing runs again; \
+                   each attempt that other versions then score gains a result revision, `rescored`, which names \
+                   them, and one whose stored state cannot be re-evaluated is skipped. The delivery lists what was \
+                   put in place, and reports the rescoring's progress until it ends, which the event \
                    `delivery.rescored` records.",
     params(
         ("delivery" = DeliveryId, Path, description = "The delivery"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
     ),
-    request_body(content = RescoreDelivery, content_type = "application/json"),
+    request_body(content = Rescoring, content_type = "application/json"),
     responses(
         (status = 202, description = "The rescoring is accepted: the delivery, with its progress", body = Delivery),
         (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A member of the body or the idempotency key is invalid: the item is not one the delivery's test pins, it has no such version, that version is the one the delivery delivers, or it declares its response variables or externally scored outcomes otherwise, binds no portable custom interaction to a response the delivered version binds one to, or refers to a stimulus the test version does not pin: `invalid_request`, `idempotency_key_reused`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A member of the body or the idempotency key is invalid: the item is not one the delivery's test pins, it has no such version, that version is the one the delivery delivers, or it declares its response variables or externally scored outcomes otherwise, lacks another outcome variable of the delivered version or declares it otherwise, lacks a variable that the test reads of it, binds no portable custom interaction to a response the delivered version binds one to, refers to a stimulus the test version does not pin, or has another highest score than the one the test counts; or the test has no such version, that version is the one whose scoring is in force, or it differs in more than its scoring, each difference by its own error at `/test_version`: `invalid_request`, `idempotency_key_reused`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:write"])),
@@ -144,7 +142,7 @@ pub(crate) async fn rescore(
 ) -> Result<(StatusCode, Json<Delivery>), ApiError> {
     credential.require(Scope::DeliveriesWrite)?;
     let id: DeliveryId = provatia_api::from_path(&delivery?.0)?;
-    let request = RescoreDelivery::read(body)?;
+    let (replaced, version) = read_request(body)?;
     let (mut transaction, _) =
         deliveries::ends::begin_request(&credential.database, credential.tenant, id).await?;
     let claim = idempotency_key
@@ -155,15 +153,20 @@ pub(crate) async fn rescore(
                 "rescore delivery",
                 &[
                     id.to_string().as_bytes(),
-                    request.item.to_string().as_bytes(),
-                    &request.version.to_be_bytes(),
+                    match replaced {
+                        Replaced::Item(item) => item.to_string(),
+                        Replaced::Scoring => "scoring".to_owned(),
+                    }
+                    .as_bytes(),
+                    &version.to_be_bytes(),
                 ],
             ),
             id.uuid(),
         )
         .await?;
     if let Claim::New = claim {
-        record(&mut transaction, &cache, (credential.tenant, id), &request).await?;
+        let requested = (replaced, version);
+        record(&mut transaction, &cache, (credential.tenant, id), requested).await?;
     }
     let delivery = deliveries::load(&mut transaction, id)
         .await?
@@ -193,16 +196,16 @@ pub(super) async fn replacements(
 
 /// Re-evaluates `attempt`, restored with every item and ended, against the
 /// replacements its delivery's rescorings recorded since the one its
-/// outcomes reflect, and returns them, each the latest version of its item;
-/// `None` when they reflect the latest rescoring. An item with a session that
-/// the version of a rescoring cannot score, as [`refusal`] finds, is left out
-/// of that rescoring, and keeps its outcomes or takes those of an earlier one.
-/// The delivery's row is locked FOR SHARE until the transaction ends, so a
-/// rescoring recorded later waits for it.
+/// outcomes reflect, and returns the change, the latest version of each item
+/// and of the test's scoring; `None` when they reflect the latest rescoring.
+/// An item with a session that the version of a rescoring cannot score, as
+/// [`refusal`] finds, is left out of that rescoring, and keeps its outcomes
+/// or takes those of an earlier one. The delivery's row is locked FOR SHARE
+/// until the transaction ends, so a rescoring recorded later waits for it.
 pub(super) async fn reevaluate(
     transaction: &mut Transaction,
     attempt: &mut AttemptSession,
-) -> Result<Option<Vec<(ItemId, i32)>>, ApiError> {
+) -> Result<Option<Change>, ApiError> {
     let latest = rescorings::load_latest_rescoring(transaction, attempt.record.delivery).await?;
     let scored = attempt.record.scored_rescoring;
     if latest <= scored {
@@ -228,11 +231,9 @@ pub(super) async fn reevaluate(
         )
         .await?;
         let before = refused.len();
-        for replacement in &applied {
-            let version = &target
-                .item_version(replacement.item, replacement.version)?
-                .content;
-            if let Some(reason) = refusal(attempt, replacement.item, version)? {
+        for (item, replacement) in &applied {
+            let version = &target.item_version(*item, replacement.version)?.content;
+            if let Some(reason) = refusal(attempt, *item, version)? {
                 refused.insert(replacement.rescoring, reason);
             }
         }
@@ -246,11 +247,11 @@ pub(super) async fn reevaluate(
     let at = timestamp(attempt.record.now);
     let mut content = TestContent::clone(&attempt.record.content);
     for pinned in target.pins().values() {
-        let Some(replacement) = applied.iter().find(|made| made.item == pinned.item) else {
+        let Some(replacement) = applied.get(&pinned.item) else {
             continue;
         };
         let version = &target
-            .item_version(replacement.item, replacement.version)?
+            .item_version(pinned.item, replacement.version)?
             .content;
         let keys: Vec<ItemKey> = attempt
             .plan
@@ -280,12 +281,26 @@ pub(super) async fn reevaluate(
                 .map_err(|error| unusable(&error))?;
         }
     }
+    let is_scored_otherwise = replacements.scoring() != attempt.record.replacements.scoring();
+    if is_scored_otherwise {
+        attempt
+            .session
+            .reevaluate_outcomes(&target, at)
+            .map_err(|error| unusable(&error))?;
+    }
     attempt.record.content = target;
     attempt.record.scored_rescoring = latest;
     attempt.record.refused_rescorings = refused;
     attempt.record.replacements = replacements;
     attempt.record.left_out = left_out;
-    Ok(Some(versions(&applied)))
+    Ok(Some(Change::Rescoring {
+        items: versions(&applied),
+        test_version: attempt
+            .record
+            .replacements
+            .scoring()
+            .filter(|_| is_scored_otherwise),
+    }))
 }
 
 /// Why `version` cannot score the sessions of `item` in `attempt`, for the
@@ -369,7 +384,7 @@ pub(crate) async fn load_next(
 /// Re-evaluates the completed attempt `attempt` of `tenant`, which a step of
 /// the job of `rescoring` found, against the replacements of its delivery's
 /// rescorings, with the content of `cache`, in a transaction of its own,
-/// writing a result revision when its outcomes change. An attempt whose
+/// writing a result revision when other versions score it. An attempt whose
 /// stored state or content cannot be used is counted as skipped, in a
 /// transaction of its own, unless the database failed, which leaves it to
 /// be found again. An attempt removed since, or that reflects the latest
@@ -409,30 +424,20 @@ pub(crate) async fn rescore_attempt(
     Ok(())
 }
 
-/// Records the rescoring `request` asks for on the delivery of `tenant`,
-/// with the content of `cache`, and queues its job unless one runs.
+/// Records on the delivery of `tenant` the rescoring that puts version
+/// `version` of what is `replaced` in place, with the content of `cache`,
+/// and queues its job unless one runs.
 ///
 /// # Errors
 ///
-/// Answers 404 for no such delivery, and refuses an item its test version
-/// does not pin, a version the item lacks, the version the delivery
-/// delivers, one whose response variables or externally scored outcomes
-/// are declared otherwise than in the version delivered, one that binds no
-/// portable custom interaction to a response the version delivered binds
-/// one to, and one that refers to a stimulus the test version does not pin
-/// (`invalid_request`).
+/// Answers 404 for no such delivery, and refuses what [`require_item`] and
+/// [`require_scoring`] refuse.
 async fn record(
     transaction: &mut Transaction,
     cache: &ContentCache,
     (tenant, id): (TenantId, DeliveryId),
-    request: &RescoreDelivery,
+    (replaced, version): (Replaced, i32),
 ) -> Result<(), ApiError> {
-    let invalid = |member: &str, detail: String| {
-        ApiError::invalid_request(vec![Invalid::field(
-            provatia_api::json_pointer(&[member]),
-            detail,
-        )])
-    };
     // Counted before the delivery's row is locked, which would keep every
     // start and completion of it waiting for the count. An attempt completed
     // in between is re-evaluated without having been counted.
@@ -440,82 +445,40 @@ async fn record(
     let (delivery, job) = rescorings::lock_for_rescoring(transaction, id)
         .await?
         .ok_or_else(|| deliveries::not_found(id))?;
-    let recorded =
-        rescorings::list_replacements(transaction, id, delivery.latest_rescoring).await?;
-    let delivered = versions(&latest_replacements(&recorded));
+    let latest = delivery.latest_rescoring;
+    let mut made = rescorings::list_replacements(transaction, id, latest).await?;
+    let (in_force, _) = split(&made, latest, &Refused::new());
     let test = (delivery.test, delivery.test_version);
-    let replacements = Replacements::new(delivered, []);
-    let current = test_content::replaced(transaction, cache, tenant, test, &replacements).await?;
-    let pinned: Vec<_> = current
-        .pins()
-        .values()
-        .filter(|pinned| pinned.item == request.item)
+    let current = test_content::replaced(transaction, cache, tenant, test, &in_force).await?;
+    let items = match replaced {
+        Replaced::Item(item) => {
+            require_item(transaction, (test, &current), (item, version)).await?;
+            BTreeMap::new()
+        }
+        Replaced::Scoring => {
+            require_scoring(transaction, (id, &delivery), &current, version).await?
+        }
+    };
+    let mut next = latest;
+    let mut replacement = |replaced, version| {
+        next += 1;
+        Replacement {
+            rescoring: next,
+            replaced,
+            version,
+        }
+    };
+    let items: Vec<Replacement> = items
+        .into_iter()
+        .map(|(item, version)| replacement(Replaced::Item(item), version))
         .collect();
-    if pinned.is_empty() {
-        return Err(invalid(
-            "item",
-            format!("the test version the delivery {id} delivers pins no version of this item"),
-        ));
+    let asked = replacement(replaced, version);
+    if replaced == Replaced::Scoring {
+        // The kernel runs the scoring with the items it brings.
+        made.extend(items.iter().chain([&asked]));
+        let (scored, _) = split(&made, asked.rescoring, &Refused::new());
+        test_content::replaced(transaction, cache, tenant, test, &scored).await?;
     }
-    if pinned
-        .iter()
-        .all(|pinned| pinned.version == request.version)
-    {
-        return Err(invalid(
-            "version",
-            format!("is the version of the item the delivery {id} delivers"),
-        ));
-    }
-    let Some(version) =
-        test_content::item_version(transaction, request.item, request.version).await?
-    else {
-        return Err(invalid(
-            "version",
-            format!(
-                "the item {} has no version {}",
-                request.item, request.version
-            ),
-        ));
-    };
-    let version = Arc::new(version);
-    for reference in pinned.iter().map(|pinned| &pinned.reference) {
-        let delivered = current.item(reference).ok_or_else(|| {
-            ApiError::unusable_stored("content", "a pinned item reference is missing")
-        })?;
-        if let Some(response) = delivered.differing_response(&version) {
-            return Err(invalid(
-                "version",
-                format!(
-                    "declares the response variable {response} otherwise than the version the delivery delivers"
-                ),
-            ));
-        }
-        if let Some(outcome) = differing_external_outcome(delivered.item(), version.item()) {
-            return Err(invalid(
-                "version",
-                format!(
-                    "declares the externally scored outcome {outcome} otherwise than the version the delivery delivers"
-                ),
-            ));
-        }
-        if let Some(response) = unbound_response(delivered.item(), version.item()) {
-            return Err(invalid(
-                "version",
-                format!(
-                    "binds no portable custom interaction to the response {response}, which the version the delivery delivers binds one to"
-                ),
-            ));
-        }
-        if let Err(error) = current.with_item_version(reference, Arc::clone(&version)) {
-            return Err(invalid("version", log::chain(&error)));
-        }
-    }
-    let replacement = Replacement {
-        rescoring: delivery.latest_rescoring + 1,
-        item: request.item,
-        version: request.version,
-    };
-    require_pinned_stimuli(transaction, cache, tenant, test, &recorded, replacement).await?;
     let job = if let Some(running) = job {
         running
     } else {
@@ -523,49 +486,105 @@ async fn record(
         jobs::insert(transaction, tenant, job, Job::Rescoring).await?;
         job
     };
-    rescorings::record_rescoring(transaction, (tenant, id), replacement, job, attempts).await?;
+    rescorings::record_rescoring(transaction, id, (&items, asked), job, attempts).await?;
     Ok(())
 }
 
-/// Refuses `replacement`, of the delivery whose test version is `test` and
-/// whose rescorings recorded `recorded`, where it refers to a stimulus the
-/// test version does not pin: the stimuli a test version pins are those it
-/// was stored with, and no candidate could be shown another.
+/// Requires that version `version` of `item` can replace the one in
+/// `current`, what scores a delivery of the test version `test`, alone.
 ///
 /// # Errors
 ///
-/// Refuses such a replacement (`invalid_request`).
-async fn require_pinned_stimuli(
+/// Refuses an item the delivery's test version does not pin, a version the
+/// item lacks, the one the delivery delivers, and each difference that
+/// [`corrected_content::ComparedItem::refused_alone`] names
+/// (`invalid_request`); and a version the kernel does not deliver
+/// (`content_not_deliverable`).
+async fn require_item(
     transaction: &mut Transaction,
-    cache: &ContentCache,
-    tenant: TenantId,
-    test: (TestId, i32),
-    recorded: &[Replacement],
-    replacement: Replacement,
+    (test, current): ((TestId, i32), &CachedTest),
+    (item, version): (ItemId, i32),
 ) -> Result<(), ApiError> {
-    let tried = Replacements::new(
-        versions(&latest_replacements(recorded.iter().chain([&replacement]))),
-        [],
-    );
-    let replaced = test_content::replaced(transaction, cache, tenant, test, &tried).await?;
-    let presented = replaced.item_version(replacement.item, replacement.version)?;
-    match replaced.unpinned_stimulus(presented) {
-        Some(stimulus) => Err(ApiError::invalid_request(vec![Invalid::field(
-            provatia_api::json_pointer(&["version"]),
-            format!(
-                "presents the stimulus {}, which the test version the delivery delivers does not pin",
-                stimulus.href
-            ),
-        )])),
+    let pins = current.pins().values().filter(|pinned| pinned.item == item);
+    let pinned: BTreeSet<i32> = pins.map(|pinned| pinned.version).collect();
+    if pinned.is_empty() {
+        let detail = "the test version the delivery delivers pins no version of this item";
+        return Err(invalid("item", [detail.to_owned()]));
+    }
+    if pinned == BTreeSet::from([version]) {
+        let detail = "is the version of the item the delivery delivers";
+        return Err(invalid("version", [detail.to_owned()]));
+    }
+    let requested = BTreeSet::from([(item, version)]);
+    let compared =
+        corrected_content::compare_items(transaction, (test, current), &requested).await?;
+    let compared = compared.into_values().next().ok_or_else(|| {
+        invalid(
+            "version",
+            [format!("the item {item} has no version {version}")],
+        )
+    })??;
+    refuse("version", compared.refused_alone(current))
+}
+
+/// The versions of items that version `version` of the test of the delivery
+/// `id`, which `current` scores, puts in place with its scoring.
+///
+/// # Errors
+///
+/// Refuses a version the test lacks, the one whose scoring is in force, and
+/// one that cannot score the delivery's attempts, each difference that
+/// [`corrected_content::compare_test`] finds named (`invalid_request`).
+async fn require_scoring(
+    transaction: &mut Transaction,
+    (id, delivery): (DeliveryId, &Delivery),
+    current: &CachedTest,
+    version: i32,
+) -> Result<BTreeMap<ItemId, i32>, ApiError> {
+    let (test, scored) = (delivery.test, delivery.scored_test_version);
+    if scored.unwrap_or(delivery.test_version) == version {
+        let detail = "is the version of the test whose scoring the delivery has";
+        return Err(invalid("test_version", [detail.to_owned()]));
+    }
+    let compared = corrected_content::compare_test(transaction, (id, delivery), current, version)
+        .await?
+        .ok_or_else(|| {
+            invalid(
+                "test_version",
+                [format!("the test {test} has no version {version}")],
+            )
+        })?;
+    refuse("test_version", compared.differences)?;
+    Ok(compared.items)
+}
+
+/// Refuses a request whose member `member` names a version with
+/// `differences`, unless there are none.
+fn refuse(member: &str, differences: impl IntoIterator<Item = Difference>) -> Result<(), ApiError> {
+    let mut details = differences
+        .into_iter()
+        .map(|difference| difference.detail)
+        .peekable();
+    match details.peek() {
+        Some(_) => Err(invalid(member, details)),
         None => Ok(()),
     }
+}
+
+/// The refusal of a request for its member `member`, for each of `details`.
+fn invalid(member: &str, details: impl IntoIterator<Item = String>) -> ApiError {
+    let pointer = provatia_api::json_pointer(&[member]);
+    let faults = details
+        .into_iter()
+        .map(|detail| Invalid::field(pointer.clone(), detail));
+    ApiError::invalid_request(faults.collect())
 }
 
 /// Locks and restores `attempt` of `tenant`, completed, with every item and
 /// the content of `cache`, re-evaluates it, and writes what that changes:
 /// the record, each item session that changed, a result revision when its
-/// outcomes or the items left out change, and the progress of `rescoring`, which the job that
-/// found the attempt runs.
+/// outcomes or the items left out change, and the progress of `rescoring`,
+/// which the job that found the attempt runs.
 async fn rescore_completed(
     transaction: &mut Transaction,
     cache: &Arc<ContentCache>,
@@ -577,12 +596,11 @@ async fn rescore_completed(
         AttemptSession::lock(transaction, cache, tenant, attempt, Restore::All).await?;
     let presented = attempt.presented();
     let before = attempt.item_sessions();
-    let Some(applied) = reevaluate(transaction, &mut attempt).await? else {
+    let Some(change) = reevaluate(transaction, &mut attempt).await? else {
         return Ok(());
     };
     attempt.update_record(transaction).await?;
     attempt.update_changed_items(transaction, &before).await?;
-    let change = Change::Rescoring { items: applied };
     result::revise(
         transaction,
         &attempt,
@@ -597,47 +615,6 @@ async fn rescore_completed(
         (attempt.record.scored_rescoring == rescoring.latest).then_some(attempt.record.id);
     rescorings::count_rescored(transaction, attempt.record.delivery, visited).await?;
     Ok(())
-}
-
-/// The first response, in order of identifier, that a portable custom
-/// interaction of `delivered` is bound to and none of `version` is, whose
-/// stored interaction states `version` could then not take.
-fn unbound_response<'i>(
-    delivered: &'i AssessmentItem,
-    version: &AssessmentItem,
-) -> Option<&'i Identifier> {
-    let bound = portable::bound_responses(version);
-    portable::bound_responses(delivered)
-        .into_iter()
-        .find(|response| !bound.contains(response))
-}
-
-/// The first outcome, in order of identifier, that one of `delivered` and
-/// `version` declares externally scored and the other declares otherwise:
-/// not externally scored, or with another cardinality, base type, or
-/// `external-scored` value.
-fn differing_external_outcome<'i>(
-    delivered: &'i AssessmentItem,
-    version: &'i AssessmentItem,
-) -> Option<&'i Identifier> {
-    let declared = |item: &'i AssessmentItem| {
-        item.outcome_declarations
-            .iter()
-            .filter_map(|declaration| {
-                let scored = declaration.external_scored?;
-                Some((
-                    &declaration.identifier,
-                    (declaration.cardinality, declaration.base_type, scored),
-                ))
-            })
-            .collect::<BTreeMap<_, _>>()
-    };
-    let (ours, theirs) = (declared(delivered), declared(version));
-    ours.keys()
-        .chain(theirs.keys())
-        .filter(|identifier| ours.get(*identifier) != theirs.get(*identifier))
-        .min()
-        .copied()
 }
 
 /// How many completed attempts `delivery` has, each of which the next
@@ -663,8 +640,8 @@ async fn count_completed(
 
 /// The replacements of `recorded`, rescorings in order, for an attempt whose
 /// plan pins those of the rescorings up to the one numbered `pinned`, without
-/// those in `refused`; and the items whose last rescoring is among those,
-/// each with the version and the reason.
+/// those in `refused`, with the scoring of the latest; and the items whose
+/// last rescoring is among those, each with the version and the reason.
 fn split(
     recorded: &[Replacement],
     pinned: i32,
@@ -676,38 +653,42 @@ fn split(
         .partition(|made| made.rescoring <= pinned);
     let left_out = latest_replacements(recorded)
         .into_iter()
-        .filter_map(|made| {
+        .filter_map(|(item, made)| {
             let reason = *refused.get(&made.rescoring)?;
             let version = made.version;
-            Some((made.item, LeftOut { version, reason }))
+            Some((item, LeftOut { version, reason }))
         })
         .collect();
+    let scoring = recorded
+        .iter()
+        .rfind(|made| made.replaced == Replaced::Scoring);
     (
         Replacements::new(
             versions(&latest_replacements(before)),
             versions(&latest_replacements(after)),
-        ),
+        )
+        .scored_by(scoring.map(|made| made.version)),
         left_out,
     )
 }
 
-/// The latest rescoring of each item of `recorded`, rescorings in order, in
-/// order of item.
+/// The latest rescoring of each item of `recorded`, rescorings in order.
 fn latest_replacements<'r>(
     recorded: impl IntoIterator<Item = &'r Replacement>,
-) -> Vec<Replacement> {
+) -> BTreeMap<ItemId, Replacement> {
     recorded
         .into_iter()
-        .map(|made| (made.item, *made))
-        .collect::<BTreeMap<_, _>>()
-        .into_values()
+        .filter_map(|made| match made.replaced {
+            Replaced::Item(item) => Some((item, *made)),
+            Replaced::Scoring => None,
+        })
         .collect()
 }
 
-/// The item and the version of each of `replacements`.
-fn versions(replacements: &[Replacement]) -> Vec<(ItemId, i32)> {
+/// The version of each item of `replacements`.
+fn versions(replacements: &BTreeMap<ItemId, Replacement>) -> Vec<(ItemId, i32)> {
     replacements
         .iter()
-        .map(|made| (made.item, made.version))
+        .map(|(item, made)| (*item, made.version))
         .collect()
 }

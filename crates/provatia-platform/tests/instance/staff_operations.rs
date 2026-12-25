@@ -136,6 +136,9 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "/v1/examinations/{examination}/time"
             | "/v1/examinations/{examination}/entries/{entry}/time",
         ) => Some(json!({ "seconds": 600 })),
+        ("POST", "/v1/examinations/{examination}/room-change") => {
+            Some(json!({ "from": "Lab 2", "to": "Lab 3" }))
+        }
         ("POST", "/v1/examinations/{examination}/entries/{entry}/move") => {
             Some(json!({ "examination": "exm_01m9tjss3kekb9a7qh5bhk1t0n", "reason": "Taken ill" }))
         }
@@ -162,19 +165,25 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "/v1/examinations/{examination}/publication"
             | "/v1/examinations/{examination}/admission"
             | "/v1/examinations/{examination}/release"
+            | "/v1/examinations/{examination}/report/signatures"
             | "/v1/examinations/{examination}/resumption"
             | "/v1/examinations/{examination}/suspension",
         ) => Some(json!({})),
         ("PATCH", "/v1/examinations/{examination}") => Some(json!({ "title": "Mars, resit" })),
+        ("POST", "/v1/examinations/{examination}/entries/import") => {
+            Some(json!({ "candidates": [{ "reference": "P001", "name": "Ani Wijaya" }] }))
+        }
         ("PATCH", "/v1/examinations/{examination}/entries/{entry}") => {
             Some(json!({ "context_values": null }))
         }
         ("POST", "/v1/groups") | ("PATCH", "/v1/groups/{group}") => {
             Some(json!({ "name": "Year 12" }))
         }
-        ("PUT", "/v1/attempts/{attempt}/result/outcomes/{outcome}") => {
-            Some(json!({ "value": 1.5 }))
-        }
+        (
+            "PUT",
+            "/v1/attempts/{attempt}/result/outcomes/{outcome}"
+            | "/v1/examinations/{examination}/entries/{entry}/outcomes/{outcome}",
+        ) => Some(json!({ "value": 1.5 })),
         ("POST", "/v1/me/confirmation") => {
             Some(json!({ "password": "not the password set", "code": "000000" }))
         }

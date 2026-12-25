@@ -14,6 +14,7 @@
 //! which a release reads before the following release writes it.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use provatia_qti::binding::float;
 use provatia_qti::{
@@ -394,6 +395,12 @@ pub(crate) fn check_declared(
         }
     }
     Ok(())
+}
+
+/// `duration` in milliseconds, of which one measured between timestamps is
+/// a whole number, far below `u64::MAX`.
+pub(crate) fn milliseconds(duration: Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// Serialises `record` with the version of the form this build writes.

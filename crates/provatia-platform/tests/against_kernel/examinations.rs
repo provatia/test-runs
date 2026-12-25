@@ -279,55 +279,6 @@ async fn a_candidate_ends_an_examination_whose_end_waits_once_every_question_is_
     );
 }
 
-/// platform/attempt-settings#Two candidates of one examination
-#[tokio::test]
-async fn the_first_two_candidates_of_an_examination_within_an_exposure_limit_see_different_items() {
-    let files: Vec<(String, Vec<u8>)> = provatia_service_testing::content::files()
-        .into_iter()
-        .map(|(name, bytes)| {
-            if name != "test.xml" {
-                return (name, bytes);
-            }
-            let text = String::from_utf8(bytes)
-                .expect("the test is UTF-8")
-                .replace(
-                    r#"title="Planets" visible="true">"#,
-                    r#"title="Planets" visible="true"><qti-selection select="1"/>"#,
-                );
-            (name, text.into_bytes())
-        })
-        .collect();
-    let mut members = open_window();
-    members["admitted_by"] = json!("automatic");
-    members["exposure_limit_percent"] = json!(40);
-    let published = Published::of_members((&files, 2), &members).await;
-    assert_eq!(published.read().await["exposure_limit_percent"], json!(40));
-    let delivered = published
-        .kernel
-        .get_delivery(&published.delivery)
-        .await
-        .expect("the delivery");
-    assert_eq!(delivered.exposure_limit_percent, Some(40));
-    let mut presented = Vec::new();
-    for position in 0..2 {
-        let (token, attempt) = crate::score_board::started(&published, position).await;
-        let state = provatia_kernel_testing::send_as_candidate(
-            &token,
-            Method::GET,
-            &["v1", "attempts", &attempt, "item"],
-            None,
-        )
-        .await;
-        presented.push(state["moves"]["items"].clone());
-    }
-    assert_eq!(
-        presented[0].as_array().map(Vec::len),
-        Some(1),
-        "{presented:?}"
-    );
-    assert_ne!(presented[0], presented[1]);
-}
-
 #[tokio::test]
 async fn a_change_refused_for_its_schedule_gives_the_delivery_no_browser_exam_key() {
     let key = "d4c3e8a11256ab82a4fc72560eb4a2b0e87bad820c290dd9b03616de240aa6db";

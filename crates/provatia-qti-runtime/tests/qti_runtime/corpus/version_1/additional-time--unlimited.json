@@ -7,9 +7,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 13757245211066428519
               },
               "version": 1
@@ -85,9 +82,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 13757245211066428519
               },
               "version": 1

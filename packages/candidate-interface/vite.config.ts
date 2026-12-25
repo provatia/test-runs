@@ -31,8 +31,9 @@ const NO_LATE_STYLESHEETS: Plugin = {
 };
 
 /**
- * Puts what `unopened.html` says into the element of each page, whose shadow
- * root covers it: a browser too old for the script would show an empty page.
+ * Puts what `unopened.html` says into the element of each page, which covers it
+ * once it has something to show: a browser too old for the script, or without
+ * the words of the page, would show an empty one.
  */
 const UNOPENED: Plugin = {
   name: "provatia-unopened",

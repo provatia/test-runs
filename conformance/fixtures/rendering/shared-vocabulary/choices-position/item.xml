@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-choices-position" title="Places of choices" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="TOP" cardinality="single" base-type="directedPair"/>
+  <qti-response-declaration identifier="BOTTOM" cardinality="single" base-type="directedPair"/>
+  <qti-response-declaration identifier="LEFT" cardinality="single" base-type="directedPair"/>
+  <qti-response-declaration identifier="IMAGE" cardinality="multiple" base-type="directedPair"/>
+  <qti-item-body>
+    <qti-gap-match-interaction response-identifier="TOP" class="qti-choices-top" max-associations="1">
+      <qti-gap-text identifier="A" match-max="1">Phobos</qti-gap-text>
+      <p>Mars has two moons.</p>
+      <p>The larger is <qti-gap identifier="GAP"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-gap-match-interaction response-identifier="BOTTOM" class="qti-choices-bottom" max-associations="1">
+      <qti-gap-text identifier="B" match-max="1">Ganymede</qti-gap-text>
+      <p>Jupiter has many moons.</p>
+      <p>The largest is <qti-gap identifier="BOTTOM_GAP"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-gap-match-interaction response-identifier="LEFT" class="qti-choices-left" max-associations="1">
+      <qti-gap-text identifier="C" match-max="1">Titan</qti-gap-text>
+      <p>Saturn has rings and moons.</p>
+      <p>The largest moon is <qti-gap identifier="LEFT_GAP"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="IMAGE" class="qti-choices-bottom" max-associations="1">
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-gap-text identifier="D" match-max="1">Mercury</qti-gap-text>
+      <qti-associable-hotspot identifier="H" shape="circle" coords="140,100,30" hotspot-label="The first planet" match-max="1"/>
+    </qti-graphic-gap-match-interaction>
+  </qti-item-body>
+</qti-assessment-item>

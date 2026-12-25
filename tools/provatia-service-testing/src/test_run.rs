@@ -138,7 +138,7 @@ async fn remove_left(server: &str) -> Result<(), Box<dyn Error + Send + Sync>> {
 mod tests {
     use super::*;
     use crate::TestDatabase;
-    use crate::test_database::SERVER;
+    use crate::test_database::server_url;
 
     /// The databases and the roles of the names `names` that the server has.
     async fn present(connection: &mut PgConnection, names: &[&str]) -> Vec<String> {
@@ -155,7 +155,7 @@ mod tests {
     #[tokio::test]
     async fn the_databases_of_an_ended_run_are_removed_and_those_of_a_run_that_goes_on_stay() {
         let own = TestDatabase::create().await;
-        let server = std::env::var(SERVER).expect("the own database was created on it");
+        let server = server_url();
         let runs = [(); 2].map(|()| format!("provatia_test_{}", Uuid::now_v7().simple()));
         let [ended, going_on] = runs.clone().map(|run| format!("{run}_0"));
         let mut holder = lock(&server, &runs[1]).await.expect("the lock is taken");

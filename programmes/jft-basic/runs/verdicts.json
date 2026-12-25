@@ -11,10 +11,7 @@
     "verdict": "met",
     "runs": ["browser: directions in the candidate language"]
   },
-  "flag-for-review": {
-    "verdict": "met",
-    "runs": ["browser: flag a question"]
-  },
+  "flag-for-review": { "verdict": "met", "runs": ["browser: flag a question"] },
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["level-a1.json"]
@@ -31,10 +28,7 @@
     "verdict": "met",
     "runs": ["browser: move on confirmed when unanswered"]
   },
-  "no-return-to-ended-part": {
-    "verdict": "met",
-    "runs": ["no-return.json"]
-  },
+  "no-return-to-ended-part": { "verdict": "met", "runs": ["no-return.json"] },
   "no-return-to-previous-question": {
     "verdict": "met",
     "runs": ["no-return.json"]
@@ -43,14 +37,8 @@
     "verdict": "met",
     "runs": ["browser: japanese in its font"]
   },
-  "overall-from-part-scores": {
-    "verdict": "met",
-    "runs": ["level-a1.json"]
-  },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
+  "overall-from-part-scores": { "verdict": "met", "runs": ["level-a1.json"] },
+  "part-score": { "verdict": "met", "runs": ["time-limit.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: all scores read"]
@@ -59,20 +47,11 @@
     "verdict": "met",
     "runs": ["browser: list marks answered"]
   },
-  "remaining-time-shown": {
-    "verdict": "met",
-    "runs": ["browser: time left"]
-  },
+  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
   "scaled-score-from-a-table": {
     "verdict": "met",
     "runs": ["level-a1.json", "level-below.json"]
   },
-  "score-shown-at-end": {
-    "verdict": "met",
-    "runs": ["browser: score at end"]
-  },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  }
+  "score-shown-at-end": { "verdict": "met", "runs": ["browser: score at end"] },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
 }

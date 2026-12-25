@@ -12,6 +12,7 @@ import { errorAt } from "../../../api/refusal.tsx";
 import {
   Checkbox,
   CopyField,
+  Notice,
   RadioGroup,
   Select,
 } from "../../../components/index.ts";
@@ -106,7 +107,14 @@ export function ReleasedField({
         label: words.releasedWhen[released],
       }))}
       value={settings.released}
-      onChange={(released) => onChange({ ...settings, released })}
+      onChange={(released) =>
+        onChange({
+          ...settings,
+          released,
+          // Staff release the solutions with the results.
+          solutions: released === "by_staff" ? "at_close" : settings.solutions,
+        })
+      }
       {...errorAt(refusal, rules, "/results_released")}
     />
   );
@@ -143,10 +151,11 @@ export function CancelField({
 }
 
 /**
- * When candidates who see the solutions see them, with the explanation of
- * each question: from the close, or as soon as their result is released,
- * which who may have the results released then chooses, and only in a draft;
- * `fixedBy` gives why it is fixed otherwise.
+ * When candidates who see the solutions, and their result as they end, see
+ * the solutions with the explanation of each question: from the close, or
+ * with their result, from where they may tell the others. Who may have the
+ * results released then chooses, and only in a draft; `fixedBy` gives why it
+ * is fixed otherwise.
  */
 export function SolutionsField({
   settings,
@@ -156,6 +165,9 @@ export function SolutionsField({
   fixedBy,
 }: FieldsProps & { readonly fixedBy: string | undefined }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
+  if (settings.released === "by_staff") {
+    return null;
+  }
   if (fixedBy !== undefined) {
     return (
       <Fixed label={words.solutionsShown} reason={fixedBy}>
@@ -164,17 +176,21 @@ export function SolutionsField({
     );
   }
   return (
-    <RadioGroup<SolutionsShown>
-      label={words.solutionsShown}
-      description={words.solutionsDescription}
-      options={(["at_close", "at_completion"] as const).map((solutions) => ({
-        value: solutions,
-        label: words.solutionsWhen[solutions],
-      }))}
-      value={settings.solutions}
-      onChange={(solutions) => onChange({ ...settings, solutions })}
-      {...errorAt(refusal, rules, "/solutions_shown")}
-    />
+    <>
+      <RadioGroup<SolutionsShown>
+        label={words.solutionsShown}
+        options={(["at_close", "at_completion"] as const).map((solutions) => ({
+          value: solutions,
+          label: words.solutionsWhen[solutions],
+        }))}
+        value={settings.solutions}
+        onChange={(solutions) => onChange({ ...settings, solutions })}
+        {...errorAt(refusal, rules, "/solutions_shown")}
+      />
+      {settings.solutions === "at_completion" ? (
+        <Notice>{words.solutionsTold}</Notice>
+      ) : null}
+    </>
   );
 }
 

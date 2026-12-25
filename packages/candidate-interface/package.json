@@ -5,6 +5,9 @@
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "vite build && vite build --mode board && vite build --mode report && node ../../scripts/bundles/compress.ts dist",
     "check-types": "tsc",
@@ -19,14 +22,13 @@
     "@provatia/player": "workspace:*",
     "@provatia/player-components": "workspace:*",
     "@provatia/tokens": "workspace:*",
-    "lean-qr": "2.7.4",
+    "lean-qr": "catalog:",
     "lit": "catalog:"
   },
   "devDependencies": {
     "@guidepup/guidepup": "catalog:",
     "@guidepup/playwright": "catalog:",
     "@playwright/test": "catalog:",
-    "@provatia/attempt-controller": "workspace:*",
     "@provatia/browser-testing": "workspace:*",
     "@provatia/kernel-testing": "workspace:*",
     "@provatia/platform-testing": "workspace:*",

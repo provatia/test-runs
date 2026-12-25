@@ -1,21 +1,24 @@
 /**
- * The report of a closed examination, as its staff read, print, and sign
- * it: the attendance list, what happened in the order of time, and the
- * signatures, each saying whether the report still holds what was signed.
+ * The report of a closed examination, or of a room of it that is over, as
+ * its staff read, print, and sign it: who did not take it, the attendance
+ * list, what happened in the order of time, and the signatures, each saying
+ * whether the report still holds what was signed.
  */
 import type { Examination, Report } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { ActorName, useActorNames } from "../../api/actor-names.tsx";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
-import { Button, Table } from "../../components/index.ts";
+import { Button, Row, Rows, Table } from "../../components/index.ts";
 import { useLanguage } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
+import { useQuery } from "../../navigation/routing.tsx";
 import {
   shownClock,
+  shownDate,
   shownDay,
   shownMinutes,
   shownTime,
@@ -23,6 +26,7 @@ import {
 import { MINUTE_SECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
 import { movedText } from "./invigilation/entry-record.tsx";
+import { reportOf } from "./rooms/rooms.ts";
 
 /** When the break `happening` ended, and what ended it. */
 function BreakEnd({
@@ -49,7 +53,10 @@ function BreakEnd({
   );
 }
 
-/** The report of the examination `id`, signed by who `maySign`. */
+/**
+ * The report of the examination `id`, or of the room of it that the address
+ * names, signed by who `maySign`.
+ */
 export function ReportScreen({
   id,
   maySign,
@@ -59,18 +66,35 @@ export function ReportScreen({
 }): ReactNode {
   const words = examinationsStrings.useStrings().report;
   const language = useLanguage();
-  const path = `/v1/examinations/${id}/report`;
-  // The report is read once the examination is closed, which it is of.
-  const examination = useLoaded<Examination>(`/v1/examinations/${id}`);
+  const room = useQuery().get("room") ?? undefined;
+  const path = `/v1/examinations/${id}`;
+  const list = useRef<HTMLDetailsElement>(null);
+  // A list on paper is not pressed open.
+  useEffect(() => {
+    const open = () => {
+      if (list.current !== null) {
+        list.current.open = true;
+      }
+    };
+    addEventListener("beforeprint", open);
+    return () => removeEventListener("beforeprint", open);
+  }, []);
+  const examination = useLoaded<Examination>(path);
   const state = examination.value?.state;
-  const report = useLoaded<Report>(state === "closed" ? path : undefined);
+  // The report of the whole is there once it is closed; that of a room is
+  // refused until the room is over.
+  const report = useLoaded<Report>(
+    room !== undefined || state === "closed"
+      ? `${path}${reportOf(room)}`
+      : undefined,
+  );
   const signing = useOperation();
   const say = useToast();
   const parent = {
     to: `/examinations/${id}`,
     title: examination.value?.title ?? words.examination,
   };
-  if (state !== undefined && state !== "closed") {
+  if (room === undefined && state !== undefined && state !== "closed") {
     return (
       <Page title={words.title} parent={parent}>
         <p>{words.notClosed}</p>
@@ -80,7 +104,7 @@ export function ReportScreen({
   if (report.value === undefined) {
     return (
       <UnreadPage
-        title={words.title}
+        title={room === undefined ? words.title : words.heading(room)}
         parent={parent}
         refusal={examination.refusal ?? report.refusal}
       />
@@ -102,17 +126,38 @@ export function ReportScreen({
       ? shownClock(until, language)
       : time(until);
   };
+  const [last] = attendance
+    .flatMap((attended) => attended.attempts)
+    .flatMap(({ completed_at: end }) => (end === null ? [] : [end]))
+    .toSorted()
+    .toReversed();
   const names = new Map(
     attendance.map((attended) => [
       attended.entry,
       attended.name ?? words.number(attended.number ?? 0),
     ]),
   );
+  // The numbers of entries, in whose order the report comes, are random.
+  const { compare } = new Intl.Collator(language, { numeric: true });
+  const everyone = attendance.toSorted((one, other) =>
+    compare(names.get(one.entry) ?? "", names.get(other.entry) ?? ""),
+  );
+  const missing = everyone.filter(
+    (attended) => attended.state === "absent" || attended.state === "refused",
+  );
   return (
     <Page
       title={words.title}
-      heading={words.heading(title)}
+      heading={words.heading(room ?? title)}
       parent={{ to: `/examinations/${id}`, title }}
+      lead={
+        last === undefined ? undefined : (
+          <p>
+            {shownDate(last, language)}.{" "}
+            {words.finishedAt(shownClock(last, language))}
+          </p>
+        )
+      }
       actions={
         <Button variant="text" onPress={() => print()}>
           {words.print}
@@ -120,48 +165,68 @@ export function ReportScreen({
       }
     >
       <section className="staff-section">
-        <h2>{words.attendance}</h2>
-        <Table
-          label={words.attendance}
-          columns={[
-            {
-              id: "number",
-              name: words.numberColumn,
-              isRowHeader: true,
-              cell: (attended) => String(attended.number ?? ""),
-            },
-            {
-              id: "name",
-              name: words.name,
-              cell: (attended) => attended.name ?? "",
-            },
-            {
-              id: "room",
-              name: words.room,
-              cell: (attended) => attended.room ?? "",
-            },
-            {
-              id: "state",
-              name: words.state,
-              cell: (attended) =>
-                attended.moved_to === undefined
-                  ? words.states[attended.state]
-                  : words.movedTo(attended.moved_to.title),
-            },
-            {
-              id: "started",
-              name: words.started,
-              cell: (attended) => time(attended.attempts[0]?.started_at),
-            },
-            {
-              id: "completed",
-              name: words.completed,
-              cell: (attended) => ended(attended.attempts),
-            },
-          ]}
-          rows={attendance}
-          rowKey={(attended) => attended.entry}
-        />
+        <h2>{words.missing(missing.length, attendance.length)}</h2>
+        {missing.length === 0 ? null : (
+          <Rows
+            label={words.missing(missing.length, attendance.length)}
+            rows={missing}
+            rowKey={(attended) => attended.entry}
+          >
+            {(attended) => (
+              <Row
+                title={names.get(attended.entry)}
+                value={words.states[attended.state]}
+              >
+                {attended.reference}
+              </Row>
+            )}
+          </Rows>
+        )}
+        <details className="staff-details" ref={list} open={room === undefined}>
+          <summary>{words.attendance(attendance.length)}</summary>
+          <Table
+            label={words.attendance(attendance.length)}
+            columns={[
+              {
+                id: "number",
+                name: words.numberColumn,
+                isRowHeader: true,
+                cell: (attended) =>
+                  attended.reference ?? String(attended.number ?? ""),
+              },
+              {
+                id: "name",
+                name: words.name,
+                cell: (attended) => attended.name ?? "",
+              },
+              {
+                id: "room",
+                name: words.room,
+                cell: (attended) => attended.room ?? "",
+              },
+              {
+                id: "state",
+                name: words.state,
+                cell: (attended) =>
+                  attended.moved_to === undefined
+                    ? words.states[attended.state]
+                    : words.movedTo(attended.moved_to.title),
+              },
+              {
+                id: "started",
+                name: words.started,
+                cell: (attended) => time(attended.attempts[0]?.started_at),
+              },
+              {
+                id: "completed",
+                name: words.completed,
+                cell: (attended) => ended(attended.attempts),
+              },
+            ]}
+            rows={everyone}
+            rowKey={(attended) => attended.entry}
+          />
+        </details>
       </section>
       <section className="staff-section">
         <h2>{words.happenings}</h2>
@@ -175,7 +240,11 @@ export function ReportScreen({
                   {time(happening.occurred_at)}
                 </time>{" "}
                 {words.happened(
-                  happening.type,
+                  // The end of admission refuses who waits or has not started.
+                  happening.type === "entry.refused" &&
+                    happening.actor === "assessment_platform"
+                    ? "entry.unstarted"
+                    : happening.type,
                   happening.entry === undefined
                     ? ""
                     : (names.get(happening.entry) ?? ""),
@@ -201,13 +270,18 @@ export function ReportScreen({
       </section>
       <section className="staff-section">
         <h2>{words.signatures}</h2>
+        {room === undefined ? null : <p>{words.ofRoomAlone}</p>}
         {signatures.length === 0 ? (
           <p>{words.unsigned}</p>
         ) : (
           <ul>
             {signatures.map((signature) => (
               <li key={`${signature.staff_member} ${signature.signed_at}`}>
-                {words.signed(signature.name, time(signature.signed_at))}{" "}
+                {words.signed(
+                  signature.name,
+                  time(signature.signed_at),
+                  room === undefined ? signature.room : undefined,
+                )}{" "}
                 {signature.current ? words.holds : words.changedSince}
               </li>
             ))}
@@ -218,12 +292,18 @@ export function ReportScreen({
           <Button
             variant="primary"
             onPress={() =>
-              signing.send("POST", `${path}/signatures`).then((signed) => {
-                if (signed !== undefined) {
-                  say(words.isSigned);
-                }
-                report.reload();
-              })
+              signing
+                .send(
+                  "POST",
+                  `${path}/report/signatures`,
+                  room === undefined ? {} : { body: { room } },
+                )
+                .then((signed) => {
+                  if (signed !== undefined) {
+                    say(words.isSigned);
+                  }
+                  report.reload();
+                })
             }
           >
             {words.sign}

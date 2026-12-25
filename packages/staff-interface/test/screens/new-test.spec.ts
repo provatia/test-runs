@@ -120,8 +120,9 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await expect(main).toContainText(examinations.stages.draft);
       await page.goto(`${page.url()}/cohort-scores`);
       const { cohort } = strings.results;
-      await expect(page.getByLabel(cohort.mean)).toHaveValue("500");
-      await expect(page.getByLabel(cohort.deviation)).toHaveValue("100");
+      await expect(
+        page.getByRole("table", { name: cohort.scores }).getByRole("row"),
+      ).toContainText([cohort.mean, /500.*100$/]);
     });
   });
 }

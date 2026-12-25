@@ -1,13 +1,8 @@
-import {
-  css,
-  html,
-  nothing,
-  type PropertyValues,
-  type SVGTemplateResult,
-} from "lit";
+import { css, html, nothing, type SVGTemplateResult } from "lit";
 
 import { UnloadableImageError } from "../errors.js";
 import { RenderingFailedEvent } from "../events.js";
+import { slottedCards } from "./exposed-choice.js";
 import {
   GRAPHIC_STYLES,
   imageOf,
@@ -20,7 +15,7 @@ import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
-import { slotted, slottedCards } from "./slotted.js";
+import { slotted } from "./slotted.js";
 
 /**
  * What the components of the graphic interactions share: the prompt and
@@ -91,63 +86,58 @@ export abstract class GraphicInteraction extends InteractionElement {
       : imageSize(this.image, this.#naturalSize);
   }
 
-  /**
-   * Renders the prompt, the image, and what `content` adds as children of
-   * the component, which its slots show.
-   */
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      this.image = this.stageImage();
-      const image =
-        this.image === undefined
-          ? undefined
-          : this.context.renderElement(this.image);
-      const slot = slotted(
-        "div",
-        "image",
-        image ?? document.createDocumentFragment(),
-      );
-      const shown = slot.querySelector("img");
-      this.#isShown = shown !== null;
-      if (shown !== null) {
-        this.measure(shown, (size) => {
-          this.#naturalSize = size;
-          this.#isShown = true;
-        });
-        shown.addEventListener("error", () => {
-          this.#isShown = false;
-          this.requestUpdate();
-        });
-      } else if (this.image !== undefined) {
-        // An object the item renderer shows by its fallback content, as an
-        // SVG image is, leaves no image to answer on.
-        this.dispatchEvent(
-          new RenderingFailedEvent(
-            new UnloadableImageError(
-              `the image of the ${this.interaction.localName} is shown by its fallback content`,
-            ),
+  /** Renders the prompt, the image, and what `content` adds. */
+  protected override renderContent(): void {
+    this.image = this.stageImage();
+    const image =
+      this.image === undefined
+        ? undefined
+        : this.context.renderElement(this.image);
+    const slot = slotted(
+      "div",
+      "image",
+      image ?? document.createDocumentFragment(),
+    );
+    const shown = slot.querySelector("img");
+    this.#isShown = shown !== null;
+    if (shown !== null) {
+      this.measure(shown, (size) => {
+        this.#naturalSize = size;
+        this.#isShown = true;
+      });
+      shown.addEventListener("error", () => {
+        this.#isShown = false;
+        this.requestUpdate();
+      });
+    } else if (this.image !== undefined) {
+      // An object the item renderer shows by its fallback content, as an
+      // SVG image is, leaves no image to answer on.
+      this.dispatchEvent(
+        new RenderingFailedEvent(
+          new UnloadableImageError(
+            `the image of the ${this.interaction.localName} is shown by its fallback content`,
           ),
-        );
-      }
-      this.replaceChildren(
-        ...this.promptContent(),
-        slot,
-        ...this.content(),
-        ...this.#hotspotCards(),
+        ),
       );
-      const role = this.groupRole();
-      if (role !== undefined) {
-        this.groupHost(role);
-      }
+    }
+    this.replaceChildren(
+      ...this.promptContent(),
+      slot,
+      ...this.content(),
+      ...this.#hotspotCards(),
+    );
+    const role = this.groupRole();
+    if (role !== undefined) {
+      this.groupHost(role);
     }
   }
 
   /**
-   * Gives `measured` the size of the file `image` shows each time one
-   * loads, and updates the component. An image that fails to load, or whose load is
+   * Gives `measured` the size of the file `image` shows each time one loads,
+   * and updates the component. An image that fails to load, or whose load is
    * aborted, is reported with a `RenderingFailedEvent` of an
-   * `UnloadableImageError`, since the component cannot draw the overlay of
-   * an image whose size it does not know.
+   * `UnloadableImageError`, since the component cannot draw the overlay of an
+   * image whose size it does not know.
    */
   protected measure(
     image: HTMLImageElement,
@@ -214,10 +204,9 @@ export abstract class GraphicInteraction extends InteractionElement {
     return [
       ...this.hotspotsOf("qti-hotspot-choice"),
       ...this.hotspotsOf("qti-associable-hotspot"),
-    ].flatMap((hotspot) => {
-      const cards = slottedCards("div", hotspot, this.hotspotName(hotspot));
-      return cards === undefined ? [] : [cards];
-    });
+    ].flatMap((hotspot) =>
+      slottedCards("div", hotspot, this.hotspotName(hotspot)),
+    );
   }
 
   /**

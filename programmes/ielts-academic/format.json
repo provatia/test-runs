@@ -82,7 +82,6 @@
         "quote": "IELTS Academic is delivered on computer."
       }
     ],
-    "demands": [],
     "note": "The Speaking test, a conversation with an examiner that may be taken on another day (BC), is outside a simulation; the sheet states Listening, Reading, and Writing, which a candidate takes in one session. In selected markets a candidate may choose to write the Writing answers on paper (UPD); the sheet states the test wholly on computer. The partners publish no number of questions for a kind; how the 40 of Listening and the 40 of Reading divide is the reference simulation's own."
   },
   "total": {
@@ -126,7 +125,6 @@
           "quote": "The overall band score is the average of the four section band scores rounded to the nearest half band."
         }
       ],
-      "demands": [],
       "note": "The simulation holds no Speaking, so the label names the mean for what it is."
     },
     {
@@ -156,8 +154,7 @@
           "at": "IELTS on computer",
           "quote": "Results for IELTS on computer are available 1–5 days after test completion."
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The band score of Speaking",
@@ -168,14 +165,12 @@
           "at": "Understanding IELTS test scores",
           "quote": "When you receive a Test Report Form you will see your overall test score as well as your scores for the Listening, Reading, Writing, and Speaking sections of the test."
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "scores": [
     {
       "identifier": "LISTENING",
-      "title": "Listening",
       "sections": ["LISTENING1", "LISTENING2", "LISTENING3", "LISTENING4"],
       "maximum": 40,
       "cites": [
@@ -277,8 +272,7 @@
                 "document": "FL",
                 "at": "What's in the IELTS Listening section?"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -321,8 +315,7 @@
                 "document": "FL",
                 "at": "What's in the IELTS Listening section?"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -381,8 +374,7 @@
                 "document": "FL",
                 "at": "What's in the IELTS Listening section?"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -430,8 +422,7 @@
                 "document": "FL",
                 "at": "What's in the IELTS Listening section?"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
@@ -464,13 +455,12 @@
                 "at": "Summary"
               }
             ],
-            "demands": [],
             "note": "The practice experience splits the 40 questions 13, 13, and 14 over three passages; the partners do not publish the split as fixed."
           },
           "parallelForms": {
             "count": 2,
-            "placeholder": "The partners say that large item banks keep two test takers from seeing the same questions, and not how large a bank is; the reference simulation holds two versions of each question of Reading, so that two candidates can be given a paper with no question in common.",
-            "demands": ["item-exposure-limit"]
+            "placeholder": "The partners say that large item banks keep two test takers from seeing the same questions, and not how large a bank is; the reference simulation holds two versions of each question of Reading, and gives each candidate one of them.",
+            "demands": ["form-to-blueprint-recorded"]
           },
           "questionKinds": [
             {
@@ -609,7 +599,6 @@
                   "at": "IELTS practice experience, Academic Reading, linked from the page"
                 }
               ],
-              "demands": [],
               "note": "The split of the questions is that of the practice experience."
             }
           ],
@@ -679,8 +668,7 @@
                 "at": "What's in the IELTS Academic Writing section?",
                 "quote": "There are two Writing tasks and BOTH must be completed."
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -755,7 +743,6 @@
                 "quote": "Task 2 contributes twice as much as Task 1 to the Writing score"
               }
             ],
-            "demands": [],
             "note": "9 for Task 1 and twice 9 for Task 2."
           },
           "scale": {

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { Checkbox, TextField } from "../../../../components/index.ts";
 import { textEditorStrings } from "../../../../locales/part-strings.ts";
+import { directionOf } from "./direction.ts";
 
 /** A picture of a text. */
 export interface Picture {
@@ -61,6 +62,7 @@ export function Descriptions({
           label={words.describe(index + 1, pictures.length)}
           autoComplete="off"
           lang={language}
+          dir={directionOf(language)}
           value={alt ?? ""}
           isDisabled={alt === ""}
           onChange={(described) => {

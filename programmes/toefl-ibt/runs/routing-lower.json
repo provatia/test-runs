@@ -70,31 +70,9 @@
       }
     },
     {
-      "at": "2027-04-10T09:00:03+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING1-11"
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T09:00:04+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-04-10T09:00:05+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "C"
-            }
-          }
-        }
+      "answers": {
+        "READING1": "..........C........."
       }
     },
     {

@@ -91,7 +91,7 @@ async fn answered_for(
 }
 
 /// The test the delivery of `attempt` delivers, as `reader` finds it.
-async fn delivered_test(attempt: &CandidateAttempt, reader: &TenantClient) -> Value {
+pub(crate) async fn delivered_test(attempt: &CandidateAttempt, reader: &TenantClient) -> Value {
     let delivered = delivery(reader, attempt).await;
     attempt
         .tenant
@@ -281,7 +281,7 @@ async fn jobs_ended(database: &PgPool) -> i64 {
 /// kernel/results#Progress during rescoring
 /// kernel/results#Replacements listed
 #[tokio::test]
-async fn a_corrected_answer_key_revises_the_results_whose_score_changes_and_no_other() {
+async fn a_corrected_answer_key_revises_every_result_that_holds_the_item() {
     let right = answered(Some("ChoiceB")).await;
     let reader = reader(&right).await;
     let wrong = answered_for(&right, CANDIDATES[0], Some("ChoiceA")).await;
@@ -365,10 +365,15 @@ async fn a_corrected_answer_key_revises_the_results_whose_score_changes_and_no_o
             attempt.id
         );
     }
+    let kept = result(&reader, &unanswered).await;
     assert_eq!(
-        result(&reader, &unanswered).await["revision"],
-        1,
-        "an attempt whose score stays gains no revision"
+        (
+            &kept["revision"],
+            &kept["items"][0]["scored_version"],
+            &kept["test_outcomes"]["SCORE"]
+        ),
+        (&json!(2), &json!(2), &float(0.0)),
+        "a score that stays is said to be the replacement's"
     );
 }
 
@@ -442,6 +447,7 @@ async fn a_rescored_result_awaiting_an_external_score_keeps_awaiting_it() {
 
 /// kernel/results#Incompatible replacement
 /// kernel/results#Replacement that changes external scoring
+/// kernel/results#Replacement that lacks the score
 #[tokio::test]
 async fn a_replacement_declaring_its_variables_otherwise_or_already_delivered_is_refused() {
     let attempt = answered(Some("ChoiceB")).await;
@@ -458,6 +464,15 @@ async fn a_replacement_declaring_its_variables_otherwise_or_already_delivered_is
     );
     let (_, externally_scored) =
         revise_item(&attempt, &reader, "items/item-1.xml", &externally_scored).await;
+    let renamed = item_of(
+        "red-planet",
+        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="POINTS" cardinality="single" base-type="float"/>"#,
+        r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-simple-choice identifier="ChoiceA">Mars</qti-simple-choice>
+    </qti-choice-interaction>"#,
+    );
+    let (_, renamed) = revise_item(&attempt, &reader, "items/item-1.xml", &renamed).await;
     let root = delivered_test(&attempt, &reader).await["root"].clone();
     let other = attempt
         .tenant
@@ -475,12 +490,18 @@ async fn a_replacement_declaring_its_variables_otherwise_or_already_delivered_is
         .expect("the item has an identifier")
         .to_owned();
 
-    for (refused_item, version, member) in [
-        (item.as_str(), multiple, "/version"),
-        (item.as_str(), externally_scored, "/version"),
-        (item.as_str(), 1, "/version"),
-        (item.as_str(), 9, "/version"),
-        (other_item.as_str(), 1, "/item"),
+    for (refused_item, version, member, named) in [
+        (item.as_str(), multiple, "/version", "RESPONSE"),
+        (item.as_str(), externally_scored, "/version", "SCORE"),
+        (
+            item.as_str(),
+            renamed,
+            "/version",
+            "SCORE of the item reference I1",
+        ),
+        (item.as_str(), 1, "/version", "delivers"),
+        (item.as_str(), 9, "/version", "9"),
+        (other_item.as_str(), 1, "/item", ""),
     ] {
         let (status, refused) = rescore(&attempt, refused_item, version).await;
         assert_eq!(
@@ -491,6 +512,11 @@ async fn a_replacement_declaring_its_variables_otherwise_or_already_delivered_is
                 &json!(member)
             ),
             "version {version} of {refused_item}"
+        );
+        let detail = refused["errors"][0]["detail"].as_str();
+        assert!(
+            detail.is_some_and(|detail| detail.contains(named)),
+            "{refused}"
         );
     }
     assert_eq!(result(&reader, &attempt).await, before);
@@ -1258,9 +1284,9 @@ async fn a_rescoring_while_one_runs_restarts_its_progress_and_shares_its_job() {
     let events = rescored(&reader, 1).await;
     assert_eq!(events.len(), 1, "one job ends");
     // The first attempt is re-evaluated against each version, the second
-    // against the restored one only, which leaves its outcomes as they were.
+    // against the restored one only, which leaves its score as it was.
     for (attempt, revision, scored_version, score) in
-        [(&first, 3, restored, 1.0), (&second, 1, 1, 0.0)]
+        [(&first, 3, restored, 1.0), (&second, 2, restored, 0.0)]
     {
         let revised = result(&reader, attempt).await;
         assert_eq!(

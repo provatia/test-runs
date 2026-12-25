@@ -1,5 +1,5 @@
 {
-  "title": "A variable mapping on an item reference lets an outcome declared as POINTS in the item be summed as SCORE by outcome processing",
+  "title": "A variable mapping on an item reference lets outcome processing sum an outcome declared as POINTS in the item as SCORE, and read it by that name",
   "features": ["T-9"],
   "sources": [
     {
@@ -91,6 +91,11 @@
             "SCORE": {
               "base": {
                 "float": 2
+              }
+            },
+            "OF_I2": {
+              "base": {
+                "float": 1
               }
             }
           },

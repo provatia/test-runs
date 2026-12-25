@@ -5,13 +5,14 @@ use provatia_platform::access::Role;
 use provatia_platform::csv::{Record, Records};
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
+use serde_json::json;
 
 use crate::instance::SendChecked;
 use crate::support::{Published, end, examination_package, taken_attempt};
 
 /// The declaration of the outcome `PASSED`, which is true.
 const PASSED: &str = r#" normal-maximum="12"/>
-  <qti-outcome-declaration identifier="PASSED" cardinality="single" base-type="boolean">
+  <qti-outcome-declaration identifier="PASSED" cardinality="single" base-type="boolean" interpretation="Lulus">
     <qti-default-value><qti-value>true</qti-value></qti-default-value>
   </qti-outcome-declaration>"#;
 
@@ -30,6 +31,8 @@ async fn exports_recorded(published: &Published) -> Vec<(String, String)> {
 
 /// platform/results#Export of thirty attempts
 /// platform/results#Name that holds a comma
+/// platform/results#Room and groups of a candidate
+/// platform/results#Export for people to read
 /// platform/audit#Results exported
 /// platform/access#Invigilator and the results
 #[tokio::test]
@@ -40,33 +43,39 @@ async fn an_export_has_a_row_for_each_attempt_and_a_column_for_each_outcome() {
         .instance
         .with_session(
             Method::POST,
-            "/v1/candidate-records/import",
+            "/v1/candidate-records/import?replace_names=true",
             &published.session,
         )
         .header(CONTENT_TYPE, "text/csv")
-        .body("reference,name,groups\n2027-0002,\"Santoso, Budi\",\n")
+        .body("reference,name,groups\n2027-0002,\"Santoso, Budi\",Year 12;Resit\n")
         .send_checked()
         .await;
     assert_eq!(renamed.status(), StatusCode::OK, "{}", renamed.text());
     for (entry, _) in &published.codes[..3] {
         published.started(*entry).await;
     }
+    let examination = format!("/v1/examinations/{}", published.examination);
+    let entry = format!("{examination}/entries/{}", published.codes[1].0);
+    let placed = published
+        .instance
+        .patch(&entry, &published.session, &json!({ "room": "Lab 1" }))
+        .await;
+    assert_eq!(placed.status(), StatusCode::OK, "{}", placed.text());
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
-    let path = format!("/v1/examinations/{}/results/export", published.examination);
+    let path = format!("{examination}/results/export");
     let export = async |session: &str| published.instance.get(&path, session).await;
     let refused = export(&published.session).await;
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-    assert!(
-        refused.text().contains("results:read"),
-        "{}",
-        refused.text()
-    );
+    let said = refused.text();
+    assert!(said.contains("results:read"), "{said}");
     let in_progress = export(&administrator).await;
     let rows = in_progress.columns(["status", "completed_at", "released_at", "SCORE", "PASSED"]);
     assert_eq!(rows, [["in_progress", "", "", "", ""]; 3]);
-    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let close = format!("{examination}/close");
+    let closed = published.instance.post(&close, &administrator, None).await;
+    assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
 
     let exported = export(&administrator).await;
 
@@ -83,6 +92,8 @@ async fn an_export_has_a_row_for_each_attempt_and_a_column_for_each_outcome() {
         [
             "reference",
             "name",
+            "room",
+            "groups",
             "attempt",
             "attempt_id",
             "status",
@@ -116,14 +127,15 @@ async fn an_export_has_a_row_for_each_attempt_and_a_column_for_each_outcome() {
         ],
         "the entry without an attempt has no row"
     );
-    assert!(exported.text().contains("2027-0002,\"Santoso, Budi\",1,"));
-    assert_eq!(
-        exports_recorded(&published).await,
-        [
-            ("ani@example.org".to_owned(), published.examination.clone()),
-            ("ani@example.org".to_owned(), published.examination.clone()),
-        ]
-    );
+    let row = "2027-0002,\"Santoso, Budi\",Lab 1,Resit;Year 12,1,";
+    assert!(exported.text().contains(row), "{}", exported.text());
+    let to_read = published
+        .instance
+        .get(&format!("{path}?labels=true"), &administrator)
+        .await;
+    assert_eq!(to_read.columns(["SCORE", "Lulus"]), [["0.0", "true"]; 3]);
+    let recorded = ("ani@example.org".to_owned(), published.examination.clone());
+    assert_eq!(exports_recorded(&published).await, vec![recorded; 3]);
 }
 
 /// What an administrator's GET of `path` below an examination of two

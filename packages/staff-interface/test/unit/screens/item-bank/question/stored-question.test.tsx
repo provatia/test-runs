@@ -1,4 +1,5 @@
 /** The page of a question the item bank holds, and its change. */
+import type { Scope } from "@provatia/platform-client";
 import { ENGLISH as PLAYER } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -6,8 +7,16 @@ import { page, userEvent } from "vitest/browser";
 import { ENGLISH as COMMON } from "../../../../../src/locales/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../../src/locales/item-bank/english.ts";
 import { ENGLISH } from "../../../../../src/locales/question/english.ts";
-import { buttonOf, drawn, notEditable, press } from "../../../../support.tsx";
-import { contentPage, open, RED, stored } from "./support.tsx";
+import { ENGLISH as TEXT_EDITOR } from "../../../../../src/locales/text-editor/english.ts";
+import { shownMoment } from "../../../../../src/time/shown.ts";
+import {
+  buttonOf,
+  drawn,
+  keptDrafts,
+  notEditable,
+  press,
+} from "../../../../support.tsx";
+import { chooseFile, contentPage, open, RED, stored } from "./support.tsx";
 
 test("a change sends the question whole with the version it was read in, and what the screen shows no field for", async () => {
   let sent: unknown;
@@ -23,7 +32,7 @@ test("a change sends the question whole with the version it was read in, and wha
   await userEvent.click(labelled(ENGLISH.isRight(2)));
   /** platform/staff-interface/actions#Change of a question */
   await drawn();
-  expect(Object.keys(localStorage)).toEqual([]);
+  expect(keptDrafts()).toEqual([]);
   press(buttonOf(host, ENGLISH.saveChange));
   await expect.poll(() => sent).toBeDefined();
   expect(sent).toEqual({ ...stored(1).question, right: "B", version: 1 });
@@ -80,6 +89,103 @@ test("another like a question starts as that one stands, outlives the browser, a
     ["/v1/questions", { ...asked, right: "B", passage: "stm_1" }],
     ["/v1/content/itm_3", { topic: "Planets" }],
   ]);
+});
+
+/** A picture that shows `shown`, and the formula of twelve and a half. */
+const pictureOf = (shown: string) => `<img src="p.png" alt="${shown}"/>`;
+const TWELVE_AND_A_HALF =
+  '<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">12\\frac{1}{2}</annotation></semantics></math>';
+
+/** platform/staff-interface/questions#Picture put before another */
+test("what a picture shows is asked of the one just inserted, in the direction of its text, wherever it comes to stand", async () => {
+  const { question } = stored(1);
+  contentPage(1, (path) =>
+    path.startsWith("/v1/questions/itm_2")
+      ? {
+          ...stored(1),
+          question: {
+            ...question,
+            language: "ar",
+            text: '<p>Which one is <img src="a.png" alt="Venus"/> there?</p>',
+          },
+        }
+      : path.startsWith("/v1/question-files?")
+        ? { root: "root_2", path: "file-1.png" }
+        : undefined,
+  );
+  const { host, labelled, textOf } = await open("/item-bank/itm_2/revision");
+  await expect.poll(() => host.querySelector("[role=textbox]")).not.toBeNull();
+  const text = textOf(ENGLISH.text);
+  text.focus();
+  getSelection()?.collapse(text.querySelector("p")?.firstChild ?? null, 5);
+  await drawn();
+  chooseFile(host.querySelector("#question-text"), "mars.png");
+  await expect.poll(() => text.querySelectorAll("img[src]")).toHaveLength(2);
+  const asked = labelled(TEXT_EDITOR.describe(2, 2));
+  expect(document.activeElement).toBe(asked);
+  expect(asked.value).toBe("");
+  expect(asked.dir).toBe("rtl");
+});
+
+/** Opens the change of `question`, with all that it folds away. */
+async function openChangeOf(question: object): Promise<HTMLElement> {
+  contentPage(1, (path) =>
+    path.startsWith("/v1/questions/itm_2")
+      ? { ...stored(1), question }
+      : undefined,
+  );
+  const { host } = await open("/item-bank/itm_2/revision");
+  // The fields of these kinds load once a question is of one.
+  await expect
+    .poll(() =>
+      host.querySelector("[id^=question-judged-], [id^=question-gap-]"),
+    )
+    .not.toBeNull();
+  for (const details of host.querySelectorAll("details")) {
+    details.open = true;
+  }
+  await drawn();
+  return host;
+}
+
+/** platform/staff-interface/questions#Columns that are a picture and a formula */
+test("the answers of a statement are named by what their columns show", async () => {
+  await openChangeOf({
+    kind: "statements",
+    language: "en",
+    text: "<p>Which?</p>",
+    columns: [
+      { id: "A", text: pictureOf("The sun") },
+      { id: "B", text: TWELVE_AND_A_HALF },
+    ],
+    statements: [{ id: "S1", text: "Hot", right: ["A"] }],
+    points: 1,
+  });
+  for (const name of ["The sun", "12 1/2"]) {
+    await expect
+      .element(page.getByRole("radio", { name, exact: true }))
+      .toBeInTheDocument();
+  }
+});
+
+test("the words of a bank are chosen and put in order by what they show", async () => {
+  const host = await openChangeOf({
+    kind: "gaps",
+    language: "en",
+    text: '<p>The <span id="g1"></span> shines.</p>',
+    filled: "from_bank",
+    bank: [
+      { id: "A", text: pictureOf("The sun") },
+      { id: "B", text: pictureOf("The moon") },
+    ],
+    gaps: [{ id: "g1", right: "A" }],
+    points: 1,
+  });
+  expect(host.textContent).toContain("1 \u00b7 The sun");
+  await expect
+    .element(page.getByRole("option", { name: "The moon", exact: true }))
+    .toBeInTheDocument();
+  expect(buttonOf(host, COMMON.order.moveDown("The sun"))).toBeDefined();
 });
 
 /** platform/staff-interface/questions#Order chosen by the author */
@@ -365,42 +471,150 @@ test("a change saved after a colleague's says which version it is, and leads to 
   expect(links).toContain("/item-bank/itm_2/versions/2");
 });
 
-/** platform/staff-interface/questions#Wrong key found after an examination */
-test("the page of a question names the tests that keep an earlier version of it, and leads to changing each and to rescoring its examinations", async () => {
-  const planets = {
-    id: "tst_1",
-    kind: "test",
-    title: "Planets",
-    version: 1,
-    referenced_versions: [2],
-    examinations: 1,
+/** A closed examination of `title` that holds the question at `version`. */
+function examinationOf(
+  id: string,
+  title: string,
+  [version, started, released]: readonly [number, number, number],
+) {
+  return {
+    id,
+    title,
+    state: "closed",
+    opens_at: "2026-06-01T01:00:00Z",
+    versions: [version],
+    started,
+    released,
   };
+}
+
+/** The page of the question at version 3, held as `held` and `given` say. */
+async function openHeld(
+  held: readonly unknown[],
+  given: readonly unknown[],
+  scopes?: readonly Scope[],
+  next?: string,
+) {
   contentPage(3, (path) =>
     path === "/v1/questions/itm_2?version=3"
       ? stored(3)
       : path === "/v1/content/itm_2/references"
-        ? { data: [planets] }
-        : path === "/v1/examinations?test=tst_1"
-          ? { data: [{ id: "exm_1", title: "Planets, June" }] }
+        ? { data: held }
+        : path === "/v1/content/itm_2/examinations"
+          ? { data: given, next_cursor: next }
           : undefined,
   );
-  const { host } = await open("/item-bank/itm_2");
-  await expect.poll(() => host.textContent).toContain("Planets");
+  const { host } = await open("/item-bank/itm_2", scopes);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(held.length + given.length === 0 ? "Red planet" : "Planets");
+  return host;
+}
+
+/** The text of the link in `host` to `path`, if it holds one. */
+const linkTo = (host: Element, path: string) =>
+  host.querySelector(`a[href="${path}"]`)?.textContent;
+
+/** platform/staff-interface/questions#Wrong key found after an examination */
+test("the page of a question names each examination that holds it, and leads to giving the latest version to those with an earlier one", async () => {
   const { used } = ITEM_BANK;
-  expect(host.textContent).toContain(used.reached);
-  expect(host.textContent).toContain(
-    `${used.keeps("2")} \u00b7 ${used.examinations(1)}`,
+  const host = await openHeld(
+    [
+      {
+        id: "tst_1",
+        kind: "test",
+        title: "Planets",
+        version: 2,
+        referenced_versions: [3],
+        examinations: 3,
+      },
+    ],
+    [
+      {
+        ...examinationOf("exm_3", "Planets, August", [3, 5, 0]),
+        state: "published",
+      },
+      {
+        ...examinationOf("exm_2", "Planets, July", [2, 0, 0]),
+        state: "published",
+        opens_at: "2126-07-01T01:00:00Z",
+      },
+      examinationOf("exm_1", "Planets, June", [2, 640, 640]),
+    ],
   );
-  expect(
-    host.querySelector('a[href="/item-bank/tst_1/revision"]')?.textContent,
-  ).toBe(used.changeTest);
   await expect.poll(() => host.textContent).toContain("Planets, June");
-  expect(
-    host.querySelector(
-      'a[href="/examinations/exm_1/results/rescoring?item=itm_2"]',
-    )?.textContent,
-  ).toBe("Planets, June");
+  expect(host.textContent).toContain(used.useCorrected);
+  expect(host.textContent).toContain(used.reachesExaminations(3));
+  expect(host.textContent).toContain(
+    `${used.holds("2")}. ${used.released}. ${used.started(640)}.`,
+  );
+  expect(host.textContent).toContain(
+    `${used.holds("3")}. ${used.unclosed}. ${used.started(5)}.`,
+  );
+  const opens = shownMoment("2126-07-01T01:00:00Z", "en", false);
+  expect(host.textContent).toContain(
+    `${used.holds("2")}. ${used.opens(opens)}.`,
+  );
+  const rescoring = (id: string) => `/examinations/${id}/results/rescoring`;
+  expect(linkTo(host, rescoring("exm_1"))).toBe(used.rescore);
+  expect(linkTo(host, rescoring("exm_2"))).toBe(used.useVersion(3));
+  expect(linkTo(host, rescoring("exm_3"))).toBeUndefined();
+  expect(linkTo(host, "/examinations/exm_1")).toBe("Planets, June");
+  expect(linkTo(host, "/item-bank/tst_1/revision")).toBeUndefined();
 });
+
+/** platform/staff-interface/questions#Correction read by its author */
+test("an author reads which examinations hold an earlier version, and that an administrator gives them the latest", async () => {
+  const host = await openHeld(
+    [],
+    [examinationOf("exm_1", "Planets, June", [2, 640, 640])],
+    ["content:read", "content:write"],
+  );
+  expect(host.textContent).toContain("Planets, June");
+  expect(host.textContent).toContain(ITEM_BANK.used.byAdministrator);
+  expect(host.querySelector('a[href^="/examinations"]')).toBeNull();
+});
+
+test("a page of examinations that holds none says so, and leads to the next", async () => {
+  const host = await openHeld([], [], undefined, "after-previews");
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ITEM_BANK.used.noneOnPage);
+  expect(buttonOf(host, COMMON.pages.next)).toMatchObject({ disabled: false });
+});
+
+/** platform/staff-interface/questions#Question of a set corrected */
+test.for([
+  [2, "/item-bank/sec_1/revision", "/item-bank/tst_1/revision"],
+  [3, "/item-bank/tst_1/revision", "/item-bank/sec_1/revision"],
+] as const)(
+  "a test that holds a question through a set at version %s is changed after the set",
+  async ([held, offered, withheld]) => {
+    const { used } = ITEM_BANK;
+    const set = { id: "sec_1", title: "Ratios", referenced_versions: [held] };
+    const host = await openHeld(
+      [
+        { ...set, kind: "section", version: held },
+        {
+          id: "tst_1",
+          kind: "test",
+          title: "Planets",
+          version: 1,
+          referenced_versions: [2],
+          through: [set],
+          examinations: 0,
+        },
+      ],
+      [],
+    );
+    expect(host.textContent).toContain(used.reached);
+    expect(linkTo(host, offered)).toBe(
+      held === 2 ? used.changeSet : used.changeTest,
+    );
+    expect(linkTo(host, withheld)).toBeUndefined();
+    expect(host.textContent.includes(used.setFirst("Ratios"))).toBe(held === 2);
+  },
+);
 
 test("the page of an essay shows what it asks, and says of no answer that there is none", async () => {
   contentPage(1, (path) =>

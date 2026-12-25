@@ -2,9 +2,9 @@
 //!
 //! `provatia-lti-tool serve` serves the tool; `provatia-lti-tool migrate`
 //! applies the schema's migrations; `provatia-lti-tool platform register`,
-//! `update`, and `remove` register a learning platform, change its
-//! registration, and remove it; `provatia-lti-tool link bind` binds one
-//! of its resource links to a delivery; `provatia-lti-tool key rotate`
+//! `list`, `update`, and `remove` register a learning platform, print the
+//! registrations, and change and remove one; `provatia-lti-tool link bind`
+//! binds a resource link to a delivery; `provatia-lti-tool key rotate`
 //! rotates the signing key, and `provatia-lti-tool replace-key` and
 //! `replace-lost-key` replace the key the tool's secrets are sealed under.
 //! Each command reads the environment variables it uses, which
@@ -18,22 +18,22 @@ use clap::builder::NonEmptyStringValueParser;
 use clap::{ArgGroup, Parser, Subcommand};
 use provatia_kernel_client::{ApiCredential, Client, DeliveryId, KernelUrl, RequestError, Scope};
 use provatia_lti::{Platform, is_https_or_loopback};
-use provatia_lti_tool::binding::Binding;
+use provatia_lti_tool::binding::{Binding, parse_attempt_limit};
 use provatia_lti_tool::configuration::{
     Configuration, DatabaseConfiguration, KernelConfiguration, KeyConfiguration,
 };
 use provatia_lti_tool::database::DATABASE;
 use provatia_lti_tool::id::RegistrationId;
-use provatia_lti_tool::links::{self, Link};
+use provatia_lti_tool::links::{self, BindingError, Link};
 use provatia_lti_tool::registrations::{
     self, IssuerRegistration, Registration, RegistrationChange, RegistrationError,
 };
 use provatia_lti_tool::signing_keys::{self, NewKey};
-use provatia_lti_tool::state::ToolState;
+use provatia_lti_tool::state::{StateError, ToolState};
 use provatia_lti_tool::{key_replacement, metrics, score_publication};
 use provatia_service::{
-    Process, RefusalError, is_web_url_without_user_information, log, read_secret_line, refused_if,
-    run_command,
+    Background, Process, RefusalError, is_web_url_without_user_information, log, read_secret_line,
+    refused_if, run_command,
 };
 use reqwest::Url;
 use serde_json::json;
@@ -116,6 +116,9 @@ enum PlatformCommand {
         #[arg(long, value_parser = NonEmptyStringValueParser::new())]
         token_audience: Option<String>,
     },
+    /// Print each registration, a JSON object on a line, with its deployments
+    /// and the number of links bound in each, and without its API credential.
+    List,
     /// Change a learning platform's registration: each value given replaces
     /// the stored one, and the others are kept.
     #[command(group(ArgGroup::new("change").required(true).multiple(true)))]
@@ -186,7 +189,7 @@ enum LinkCommand {
         delivery_id: String,
         /// The attempts a learner may complete; without it, a link bound
         /// again keeps its limit, and a new one has none.
-        #[arg(long)]
+        #[arg(long, value_parser = parse_attempt_limit)]
         attempt_limit: Option<NonZeroU32>,
     },
 }
@@ -217,19 +220,25 @@ fn main() -> ExitCode {
 /// Serves the tool as `configuration` says, and publishes scores, with a
 /// signing key generated first when the tool has none.
 async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
-    let pool = DATABASE
-        .open_sealed(&configuration.database_url, &configuration.secret_keys)
-        .await?;
     let process = Process::start(PROGRAM, configuration.otlp_endpoint.as_deref())?;
-    metrics::report_waiting(pool.clone());
     let address = configuration.listen_address;
-    let login_url = json!(configuration.public_urls.login.as_str());
-    let state = ToolState::load(pool, configuration).await?;
-    // It publishes until the process ends.
-    let _publication = score_publication::spawn(state.clone());
-    Ok(process
-        .serve(state, address, [("login_url", login_url)])
-        .await?)
+    let mut background = Vec::new();
+    let starting = async {
+        let pool = DATABASE
+            .open_sealed(&configuration.database_url, &configuration.secret_keys)
+            .await?;
+        if configuration.otlp_endpoint.is_some() {
+            background.push(metrics::start_gauges(pool.clone()));
+        }
+        let login_url = json!(configuration.public_urls.login.as_str());
+        let state = ToolState::load(pool, configuration)
+            .await
+            .map_err(|error| refused_if(|error| matches!(error, StateError::Bundle(_)), error))?;
+        let publication = score_publication::follow_each(state.clone());
+        background.push(Background::start(publication));
+        Ok((state, [("login_url", login_url)]))
+    };
+    process.serve(starting, address).await
 }
 
 /// Applies the schema's migrations to the database `configuration` names.
@@ -275,6 +284,11 @@ async fn manage_platform(
                 .map_err(registration_failure)?;
             println!("registered");
         }
+        PlatformCommand::List => {
+            for registration in registrations::describe(&pool).await? {
+                println!("{registration}");
+            }
+        }
         PlatformCommand::Update {
             issuer,
             client_id,
@@ -299,10 +313,14 @@ async fn manage_platform(
                 token_audience,
                 api_credential,
             };
-            registrations::update(&pool, &configuration.secret_keys, registration_id, &change)
-                .await
-                .map_err(registration_failure)?;
+            let deleted =
+                registrations::update(&pool, &configuration.secret_keys, registration_id, &change)
+                    .await
+                    .map_err(registration_failure)?;
             println!("updated");
+            for (deployment, links) in deleted {
+                println!("deleted deployment {deployment}, and the links bound in it: {links}");
+            }
         }
         PlatformCommand::Remove { issuer, client_id } => {
             let registration_id = find_registration(&pool, &issuer, client_id.as_deref()).await?;
@@ -330,7 +348,9 @@ async fn replace_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Erro
 /// Goes on under the first key of `configuration` without the one lost.
 async fn replace_lost_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
     let pool = DATABASE.open(&configuration.database_url).await?;
-    Ok(key_replacement::replace_lost(&pool, &configuration.secret_keys).await?)
+    let deleted = key_replacement::replace_lost(&pool, &configuration.secret_keys).await?;
+    println!("recorded\nsigning keys deleted: {deleted}");
+    Ok(())
 }
 
 /// The registration of the learning platform `issuer` with the client
@@ -397,7 +417,14 @@ async fn manage_link(
                 delivery,
                 attempt_limit,
             };
-            links::insert(&pool, &link, &binding, None).await?;
+            links::insert(&pool, &link, &binding, None)
+                .await
+                .map_err(|error| {
+                    refused_if(
+                        |error| matches!(error, BindingError::UnknownDeployment),
+                        error,
+                    )
+                })?;
             println!("bound");
         }
     }

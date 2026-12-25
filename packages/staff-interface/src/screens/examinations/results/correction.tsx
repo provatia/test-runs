@@ -149,7 +149,7 @@ function ItemCorrection({
   const marked = markedOutcomes(given);
   return (
     <>
-      <ItemShown answered={answered} />
+      <ItemShown answered={answered} files={`/v1/attempts/${attempt}/files`} />
       <section className="staff-section">
         {marked.length === 1 ? (
           <p className="staff-said">
@@ -159,9 +159,11 @@ function ItemCorrection({
           <ValueList
             attempt={attempt}
             values={Object.fromEntries(
-              answered.outcomes
-                .filter(({ identifier }) => marked.includes(identifier))
-                .map(({ identifier, value }) => [identifier, value]),
+              answered.outcomes.flatMap(({ identifier, value }) =>
+                value === undefined || !marked.includes(identifier)
+                  ? []
+                  : [[identifier, value]],
+              ),
             )}
           />
         )}

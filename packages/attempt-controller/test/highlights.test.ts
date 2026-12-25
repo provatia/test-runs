@@ -3,11 +3,9 @@ import { storedSaves } from "@provatia/player-testing/indexed-db";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
 import {
-  AttemptController,
   forgetHighlights,
   type HeldHighlight,
   type HighlightId,
-  HIGHLIGHTS_DATABASE_NAME,
   MAX_HIGHLIGHTS,
   memoryStore,
   StoreUnansweredError,
@@ -24,7 +22,6 @@ const TWO_MOONS = [PASSAGE, 9, 18, "two moons"] as const;
 /** The highlights of the device, as they are stored. */
 function heldOnDevice(): Promise<unknown[]> {
   return storedSaves({
-    database: HIGHLIGHTS_DATABASE_NAME,
     store: "highlights",
   });
 }
@@ -87,28 +84,17 @@ test("a highlight beyond the 500 an attempt holds is refused, and the 500 are ke
 /** player/attempt-controller#Notes never sent */
 test("no request carries a highlight or a note, through to the end of the attempt", async () => {
   const kernel = new ScriptedKernel();
-  const sent: string[] = [];
-  const controller = await AttemptController.open(
-    {
-      baseUrl: "https://kernel.example",
-      candidateSessionToken: `ten_06hzp1s2bq4m9c7xk3d5r8tvwa_${"a".repeat(64)}`,
-      fetch: (input, init) => {
-        sent.push(String(input instanceof Request ? input.url : input));
-        sent.push(typeof init?.body === "string" ? init.body : "");
-        return kernel.fetch(input, init);
-      },
-    },
-    { store: memoryStore() },
-  );
+  const sending = vi.spyOn(kernel, "fetch");
+  const controller = await kernel.open(memoryStore());
   try {
     const highlight = (await controller.highlights()).highlight(...TWO_MOONS);
     (await controller.highlights()).writeNote(highlight.id, "Check the year");
     await controller.end();
     expect(controller.snapshot.state).toBe("completed");
-    expect(
-      sent.filter((part) => /Check the year|two moons/.test(part)),
-    ).toEqual([]);
-    expect(sent.length).toBeGreaterThan(0);
+    expect(sending).toHaveBeenCalled();
+    for (const request of sending.mock.calls) {
+      expect(JSON.stringify(request)).not.toMatch(/Check the year|two moons/);
+    }
   } finally {
     controller.close();
   }
@@ -224,7 +210,6 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     first.close();
     const other = "att_06hzp1s9q4d4m8qz7v3d5r8tvx" as AttemptId;
     await storedSaves({
-      database: HIGHLIGHTS_DATABASE_NAME,
       store: "highlights",
       put: [record(other)],
     });
@@ -272,8 +257,7 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     const silent = vi
       .spyOn(IDBDatabase.prototype, "transaction")
       .mockReturnValue({
-        objectStore: () => ({ put: () => undefined }),
-        commit: () => undefined,
+        objectStore: () => ({ put: () => ({}) }),
       } as unknown as IDBTransaction);
     try {
       const { id } = highlighting.highlight(...TWO_MOONS);
@@ -299,7 +283,6 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     first.close();
     const shown = record(attempt);
     await storedSaves({
-      database: HIGHLIGHTS_DATABASE_NAME,
       store: "highlights",
       put: [
         shown,

@@ -17,16 +17,16 @@ use std::sync::Arc;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use opentelemetry::context::FutureExt;
 use provatia_kernel_client::{
-    AttemptId, CandidateId, Client, EarlierTokens, ProblemCode, RequestError, ResultStatus,
+    AttemptId, CandidateId, Client, Delivery, EarlierTokens, ProblemCode, RequestError,
+    ResultStatus,
 };
 use provatia_lti::{
     AuthenticationResponse, GradeServices, Launch, LaunchError, LoginInitiation, Message,
     PendingLogin, ResourceLink, SCORE_SCOPE, VerificationError, random_hex,
 };
-use provatia_service::frame_scripts::{self, FrameScriptHashes};
 use provatia_service::log;
+use provatia_service::transactions::uninterrupted;
 use reqwest::Url;
 use serde::Deserialize;
 use serde_json::json;
@@ -45,6 +45,7 @@ use crate::links::{self, BindingError, Link};
 use crate::metrics;
 use crate::pages::strings::Text;
 use crate::pages::{Pages, PlatformStorage, Step};
+use crate::published_score;
 use crate::registrations::{self, IssuerRegistration, Registration};
 use crate::score_publication::queue::ResultRevision;
 use crate::state::ToolState;
@@ -250,54 +251,54 @@ async fn take_login(
     by_cookie: bool,
 ) -> Result<(RegistrationId, PendingLogin), Response> {
     let login_state = &post.response.state;
+    let refuse = |issuer: Option<String>, reason: &str, text: Text| {
+        let fields = [("issuer", json!(issuer)), ("error", json!(reason))];
+        log::info("a launch was rejected", fields);
+        pages.refusal(Step::Launch, StatusCode::UNAUTHORIZED, text)
+    };
     let read_from_storage =
         post.stored_state.as_ref() == Some(login_state) && is_from_tool(pages.urls, headers);
     if !by_cookie && !read_from_storage {
+        let waiting = waiting_login(state, pages, login_state).await?;
         if post.stored_state.is_none()
-            && let Some(page) = reading_state(state, pages, &post.response).await?
+            && let Some((registration, Some(target))) = &waiting
         {
-            return Err(page);
+            let storage = PlatformStorage {
+                target,
+                origin: &platform_origin(registration),
+                state: login_state,
+            };
+            return Err(pages.reading_state(&storage, &post.response));
         }
-        return Err(pages.refusal(Step::Launch, StatusCode::UNAUTHORIZED, Text::NotKeptHere));
+        let issuer = waiting.map(|(registration, _)| registration.platform.issuer);
+        let reason = "the browser does not hold the state of the login";
+        return Err(refuse(issuer, reason, Text::NotKeptHere));
     }
     pending_logins::delete(&state.pool, login_state)
         .await
         .map_err(|error| pages.failure(Step::Launch, "a login cannot be taken out", &error))?
-        .ok_or_else(|| pages.refusal(Step::Launch, StatusCode::UNAUTHORIZED, Text::NoLoginWaiting))
+        .ok_or_else(|| refuse(None, "no login waits for the state", Text::NoLoginWaiting))
 }
 
-/// The page that reads the state of the waiting login `response` answers
-/// from the learning platform's postMessage storage and posts `response`
-/// again with it, when the login named one; `None` for any other login, or
-/// none.
-async fn reading_state(
+/// The registration of the login that waits for `login_state`, if one does,
+/// and the frame in whose postMessage storage its state is kept, if any.
+async fn waiting_login(
     state: &ToolState,
     pages: Pages<'_>,
-    response: &AuthenticationResponse,
-) -> Result<Option<Response>, Response> {
+    login_state: &str,
+) -> Result<Option<(Registration, Option<String>)>, Response> {
     let fail = |error: &sqlx::Error| pages.failure(Step::Launch, "a login cannot be read", error);
-    let Some(login) = pending_logins::load(&state.pool, &response.state)
+    let Some(login) = pending_logins::load(&state.pool, login_state)
         .await
         .map_err(|error| fail(&error))?
     else {
         return Ok(None);
     };
-    let Some(target) = login.storage_target else {
-        return Ok(None);
-    };
-    let Some(registration) = state
+    let registration = state
         .registration(login.registration_id)
         .await
-        .map_err(|error| fail(&error))?
-    else {
-        return Ok(None);
-    };
-    let storage = PlatformStorage {
-        target: &target,
-        origin: &platform_origin(&registration),
-        state: &response.state,
-    };
-    Ok(Some(pages.reading_state(&storage, response)))
+        .map_err(|error| fail(&error))?;
+    Ok(registration.map(|registration| (registration, login.storage_target)))
 }
 
 /// The launch `response` carries, completing `login`, with the
@@ -499,13 +500,12 @@ async fn show_choice(
         }
         return show_learner(state, pages, kernel, (choice.launch, candidate), Some(id)).await;
     };
-    let frame_scripts = read_frame_scripts(state, pages).await?;
     let token = kernel
         .issue_candidate_session_token(attempt, EarlierTokens::Kept)
         .await
         .map_err(refuse)?;
     let kernel_url = state.configuration.kernel_url.as_url();
-    Ok(pages.player(kernel_url, &token.token, &frame_scripts))
+    Ok(pages.player(kernel_url, &token.token, &state.frame_scripts))
 }
 
 /// A learner's launch, as the start of an attempt needs it, and the choice of
@@ -532,12 +532,8 @@ async fn show_learner(
     let fail = |context: &str, error: &(dyn std::error::Error + 'static)| {
         pages.failure(Step::Launch, context, error)
     };
-    // Read before the attempt starts, so that a bundle without them leaves
-    // no attempt started for a page that cannot be shown.
-    let frame_scripts = read_frame_scripts(state, pages).await?;
     let kernel = Arc::new(kernel);
-    // In a task of its own, since the server drops the handler of a
-    // connection the browser closes, as when the learner reloads the page.
+    // The browser closes its connection as the learner reloads the page.
     let starting = start(
         state.pool.clone(),
         Arc::clone(&kernel),
@@ -545,18 +541,14 @@ async fn show_learner(
         candidate,
         choice,
     );
-    let admitted = tokio::spawn(starting.with_current_context())
-        .await
-        // No one aborts the task, so its error is a panic.
-        .unwrap_or_else(|error| std::panic::resume_unwind(error.into_panic()))
-        .map_err(|error| match error {
-            StartError::Database(error) => fail("an attempt cannot be recorded", &error),
-            StartError::Kernel(error) => kernel_failure(pages, &error, Text::AssessmentNotStarted),
-        })?;
+    let admitted = uninterrupted(starting).await.map_err(|error| match error {
+        StartError::Database(error) => fail("an attempt cannot be recorded", &error),
+        StartError::Kernel(error) => kernel_failure(pages, &error, Text::AssessmentNotStarted),
+    })?;
     let standing = match admitted.shown {
         Shown::Player(token) => {
             let kernel_url = state.configuration.kernel_url.as_url();
-            return Ok(pages.player(kernel_url, &token.token, &frame_scripts));
+            return Ok(pages.player(kernel_url, &token.token, &state.frame_scripts));
         }
         Shown::Standing(standing) if !standing.may_take_again() => {
             return Ok(pages.standing(&standing, None));
@@ -564,35 +556,41 @@ async fn show_learner(
         Shown::Standing(standing) => standing,
     };
     let score = match launch.launched.line_item {
-        Some(_) => {
-            let result = kernel.get_result_scores(&admitted.attempt).await;
-            let result = result
-                .map_err(|error| kernel_failure(pages, &error, Text::AssessmentNotStarted))?;
-            Some(if result.status == ResultStatus::Final {
-                Text::ScoreReplaced
-            } else {
-                Text::ScoreAwaited
-            })
-        }
+        Some(_) => what_another_does(&kernel, &admitted.attempt.id, &standing.delivery)
+            .await
+            .map_err(|error| kernel_failure(pages, &error, Text::AssessmentNotStarted))?,
         None => None,
     };
     let id = random_hex();
-    choices::insert(&state.pool, &id, &launch, &admitted.attempt, pages.locale)
-        .await
-        .map_err(|error| fail("a learner's choice cannot be kept", &error))?;
+    choices::insert(
+        &state.pool,
+        &id,
+        &launch,
+        &admitted.attempt.id,
+        pages.locale,
+    )
+    .await
+    .map_err(|error| fail("a learner's choice cannot be kept", &error))?;
     Ok(pages.standing(&standing, Some((&id, score))))
 }
 
-/// The hashes of the scripts that the player's page runs in frames, or the
-/// page of a failure to read them.
-async fn read_frame_scripts(
-    state: &ToolState,
-    pages: Pages<'_>,
-) -> Result<FrameScriptHashes, Response> {
-    let context = "the player bundle's frame script hashes cannot be read";
-    frame_scripts::read(&state.configuration.player_directory)
-        .await
-        .map_err(|error| pages.failure(Step::Launch, context, &error))
+/// What another attempt after `attempt` does to the score in the gradebook;
+/// `None` where the test of `delivery` gives a gradebook no score.
+async fn what_another_does(
+    kernel: &Client,
+    attempt: &AttemptId,
+    delivery: &Delivery,
+) -> Result<Option<Text>, RequestError> {
+    let (result, description) = tokio::try_join!(
+        kernel.get_result_scores(attempt),
+        kernel.describe_content_version(&delivery.test, delivery.test_version),
+    )?;
+    let text = if result.status == ResultStatus::Final {
+        Text::ScoreReplaced
+    } else {
+        Text::ScoreAwaited
+    };
+    Ok(published_score::maximum(&description).map(|_| text))
 }
 
 /// Why a learner's launch has no attempt to show.
@@ -609,7 +607,9 @@ enum StartError {
 /// What `admission` admits `candidate`, the learner of `launch`, to, its
 /// attempt recorded, and kept with the choice `choice`, if they chose a
 /// further attempt by one. The launch is kept in `starts` from before the
-/// first request to the kernel until the attempt is recorded, or refused.
+/// first request to the kernel until the attempt is recorded, and the score
+/// of its result added where the followers may have passed it over; or until
+/// the kernel refuses an attempt.
 async fn start(
     pool: PgPool,
     kernel: Arc<Client>,
@@ -623,44 +623,48 @@ async fn start(
         launched,
     } = launch;
     let learner = (&binding.delivery, &candidate);
+    let admit = || admission::admit(&kernel, &binding, &candidate, choice.is_some());
     let mut launching = starts::insert(&pool, registration_id, learner, &launched).await?;
-    let has_chosen = choice.is_some();
-    let given = async {
-        let mut admitted = admission::admit(&kernel, &binding, &candidate, has_chosen).await?;
-        loop {
-            let attempt = &admitted.attempt;
-            let started = (attempt, admitted.created_at);
-            match attempts::insert(&pool, registration_id, started, &launched, launching).await? {
-                Insertion::Recorded => return Ok(admitted),
-                Insertion::LineItemAdded => {
-                    let result = ResultRevision::load(&kernel, attempt).await?;
-                    attempts::end_with_result(&pool, registration_id, launching, result).await?;
-                    return Ok(admitted);
-                }
-                Insertion::ErasureRead(erasures) => launching.erasures = erasures,
-                Insertion::Settled => {
-                    launching = starts::insert(&pool, registration_id, learner, &launched).await?;
-                }
+    let mut admitted = match admit().await {
+        // After any other failure the kernel may have started an attempt.
+        Err(error) if error.is_refusal() => {
+            let mut transaction = registration_transaction(&pool, registration_id).await?;
+            starts::end(&mut transaction, launching.start).await?;
+            transaction.commit().await?;
+            return Err(error.into());
+        }
+        admitted => admitted?,
+    };
+    loop {
+        let attempt = &admitted.attempt;
+        let choice = choice
+            .as_deref()
+            .filter(|_| matches!(admitted.shown, Shown::Player(_)));
+        let insertion = attempts::insert(
+            &pool,
+            registration_id,
+            attempt,
+            &launched,
+            launching,
+            choice,
+        )
+        .await?;
+        match insertion {
+            Insertion::Recorded => return Ok(admitted),
+            Insertion::LineItemAdded => {
+                let result = ResultRevision::load(&kernel, &attempt.id).await?;
+                attempts::end_with_result(&pool, registration_id, launching, result).await?;
+                return Ok(admitted);
             }
-            if !is_held(&kernel, attempt).await? {
-                admitted = admission::admit(&kernel, &binding, &candidate, has_chosen).await?;
+            Insertion::ErasureRead(erasures) => launching.erasures = erasures,
+            Insertion::Settled => {
+                launching = starts::insert(&pool, registration_id, learner, &launched).await?;
             }
         }
+        if !is_held(&kernel, &attempt.id).await? {
+            admitted = admit().await?;
+        }
     }
-    .await;
-    // After any other failure the kernel may have started an attempt.
-    if let Err(StartError::Kernel(error)) = &given
-        && error.is_refusal()
-    {
-        let mut transaction = registration_transaction(&pool, registration_id).await?;
-        starts::end(&mut transaction, launching.start).await?;
-        transaction.commit().await?;
-    }
-    let admitted = given?;
-    if let (Some(choice), Shown::Player(_)) = (&choice, &admitted.shown) {
-        choices::update_started(&pool, choice, registration_id, &admitted.attempt).await?;
-    }
-    Ok(admitted)
 }
 
 /// Whether `kernel` holds `attempt`, which an erasure may have removed.
@@ -714,7 +718,7 @@ fn score_line_item(grade_services: Option<&GradeServices>) -> Option<Url> {
 /// `issuer`: the SHA-256 digest, in hexadecimal, of issuer, NUL, subject.
 /// NUL occurs in neither value, so the pair is unambiguous. The digest is
 /// the same at every launch of the user, 64 characters long where the
-/// kernel allows 255, and reveals neither value to the kernel.
+/// kernel allows 255, and holds neither value.
 fn candidate_identifier(issuer: &str, subject: &str) -> CandidateId {
     let digest = Sha256::new()
         .chain_update(issuer)

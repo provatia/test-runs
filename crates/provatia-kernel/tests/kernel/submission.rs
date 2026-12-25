@@ -5,7 +5,7 @@
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::documents::{ITEM_TYPE, TEST_TYPE, item_of, item_ref, package, test};
+use crate::support::documents::{ITEM_TYPE, QTI, TEST_TYPE, item_of, item_ref, package, test};
 use crate::support::{CandidateAttempt, Checked, attempt_uuid, float, intervene, poll};
 
 /// The declarations of [`planets`]: a choice of planets, whose correct
@@ -310,10 +310,19 @@ async fn moving_on_in_a_linear_part_submits_the_item_left_for_its_branch_rule() 
 }
 
 /// kernel/attempts#Item submitted by a move
+///
+/// A hint asked for in between that counts no attempt submits nothing
+/// (interpretation INT-028), so the move still does.
 #[tokio::test]
 async fn a_move_on_in_a_linear_part_records_the_submission_at_the_next_revision() {
-    let attempt = presented(linear(r#"max-attempts="1""#), planets(1)).await;
+    let uncounted = planets(1).replace(
+        r#"title="Show a hint""#,
+        r#"title="Show a hint" count-attempt="false""#,
+    );
+    let attempt = presented(linear(r#"max-attempts="1""#), uncounted).await;
     choose(&attempt, 0, &["Mars"]).await;
+    let hinted = attempt.submit_through("I1", 1, "HINT").await;
+    assert_eq!(hinted.status, StatusCode::OK, "{}", hinted.text());
     let moved = attempt.move_from("I1", "next").await;
     assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
 
@@ -333,10 +342,11 @@ async fn a_move_on_in_a_linear_part_records_the_submission_at_the_next_revision(
         })
         .collect();
     assert_eq!(
-        actions[1..4],
+        actions[1..5],
         [
             ("response_saved".to_owned(), Some("I1".to_owned()), Some(1)),
             ("item_submitted".to_owned(), Some("I1".to_owned()), Some(2)),
+            ("item_submitted".to_owned(), Some("I1".to_owned()), Some(3)),
             ("navigated".to_owned(), Some("I3".to_owned()), None),
         ]
     );
@@ -415,17 +425,19 @@ async fn the_last_attempt_returns_feedback_where_show_feedback_is_true() {
 /// kernel/candidate-session#Last attempt with feedback not declared
 #[tokio::test]
 async fn the_last_attempt_returns_no_feedback_where_show_feedback_is_not_declared() {
-    let attempt = presented(controlled(r#"max-attempts="1""#), planets(1)).await;
-    choose(&attempt, 0, &["Jupiter"]).await;
-    let submitted = attempt.submit("I1", 1).await;
-    assert_eq!(submitted.json()["item_state"], "closed");
-    assert!(
-        !markup(&submitted).contains(WRONG),
-        "{}",
-        markup(&submitted)
-    );
-    let view = attempt.item().await.json();
-    assert!(!view["markup"].as_str().expect("markup").contains(WRONG));
+    for control in [r#"max-attempts="1""#, r#"allow-review="false""#] {
+        let attempt = presented(controlled(control), planets(1)).await;
+        choose(&attempt, 0, &["Jupiter"]).await;
+        let submitted = attempt.submit("I1", 1).await;
+        assert_eq!(submitted.json()["item_state"], "closed");
+        assert!(
+            !markup(&submitted).contains(WRONG),
+            "{control}: {}",
+            markup(&submitted)
+        );
+        let view = attempt.item().await.json();
+        assert!(!view["markup"].as_str().expect("markup").contains(WRONG));
+    }
 }
 
 /// kernel/candidate-session#Adaptive item
@@ -473,25 +485,13 @@ async fn the_last_attempt_at_an_adaptive_item_returns_its_feedback_without_show_
 #[tokio::test]
 async fn an_end_attempt_interaction_submits_the_item() {
     let attempt = presented(controlled(r#"max-attempts="1""#), planets(1)).await;
-    let api = &attempt.tenant.client.api;
-    let path = format!("/v1/attempts/{}/items/I1/submission", attempt.id);
-    let submit = async |body: Value| {
-        api.send(
-            api.request(reqwest::Method::POST, &path)
-                .bearer_auth(&attempt.token)
-                .json(&body),
-        )
-        .await
-    };
-    let refused =
-        submit(json!({ "save": "submission-1", "revision": 0, "interaction": "RESPONSE" })).await;
+    let refused = attempt.submit_through("I1", 0, "RESPONSE").await;
     assert_eq!(
         (refused.status, refused.code()),
         (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
     );
     assert_eq!(refused.json()["errors"][0]["field"], "interaction");
-    let ended =
-        submit(json!({ "save": "submission-1", "revision": 0, "interaction": "HINT" })).await;
+    let ended = attempt.submit_through("I1", 0, "HINT").await;
     assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
     assert_eq!(
         (
@@ -616,6 +616,59 @@ async fn a_submission_returns_the_test_feedback_with_access_during_it_makes_visi
             .contains("You have passed the threshold."),
         "{submitted}"
     );
+}
+
+/// kernel/candidate-session#Test feedback at the end of a test part
+#[tokio::test]
+async fn the_feedback_for_the_end_of_a_test_part_is_shown_until_the_candidate_goes_on() {
+    let part = |number: u8, items: &[&str]| {
+        let items: String = items
+            .iter()
+            .map(|reference| item_ref(reference, "items/item.xml"))
+            .collect();
+        format!(
+            r#"<qti-test-part identifier="P{number}" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S{number}" title="Part {number}" visible="true">{items}</qti-assessment-section>
+    <qti-test-feedback access="atEnd" outcome-identifier="MISSED" show-hide="hide" identifier="P{number}">
+      <qti-content-body><p>Part {number} complete</p></qti-content-body>
+    </qti-test-feedback>
+  </qti-test-part>"#
+        )
+    };
+    let test = format!(
+        r#"<qti-assessment-test xmlns="{QTI}" identifier="planets" title="Planets">
+  <qti-outcome-declaration identifier="MISSED" cardinality="multiple" base-type="identifier"/>
+  {}{}{}
+</qti-assessment-test>"#,
+        part(1, &["I1"]),
+        part(2, &["I2", "I3"]),
+        part(3, &["I4"]),
+    );
+    // The parts whose feedback `answer` carries.
+    let told = |answer: &Value| -> String {
+        let feedback = answer["test_feedback"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no test feedback is listed: {answer}"));
+        let markup = json!(feedback).to_string();
+        ["1", "2", "3"]
+            .into_iter()
+            .filter(|part| markup.contains(&format!("Part {part} complete")))
+            .collect()
+    };
+    let attempt = presented(test, planets(1)).await;
+    assert_eq!(told(&attempt.item().await.json()), "");
+    let second = attempt.move_from("I1", "end_test_part").await.json();
+    assert_eq!((&second["item"], told(&second)), (&json!("I2"), "1".into()));
+    assert_eq!(told(&attempt.item().await.json()), "1", "read again");
+    assert_eq!(told(&attempt.submit("I2", 0).await.json()), "1");
+    for (item, to) in [("I2", "next"), ("I3", "previous")] {
+        let moved = attempt.move_from(item, to).await.json();
+        assert_eq!(told(&moved), "", "{to} of {item}");
+    }
+    let third = attempt.move_from("I2", "end_test_part").await.json();
+    assert_eq!((&third["item"], told(&third)), (&json!("I4"), "2".into()));
+    assert_eq!(attempt.end().await.status, StatusCode::OK);
+    assert_eq!(told(&attempt.review().await), "123");
 }
 
 /// kernel/candidate-session#Item closed before it was answered

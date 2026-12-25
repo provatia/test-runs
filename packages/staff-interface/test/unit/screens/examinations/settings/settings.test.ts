@@ -2,10 +2,6 @@ import type { Examination } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import {
-  contextOf,
-  NO_CONTEXT,
-} from "../../../../../src/forms/attempt-context.tsx";
-import {
   changeOf,
   creationOf,
   likenessOf,
@@ -37,15 +33,13 @@ test("a change carries what differs alone, and removes what was emptied with nul
   const settings = {
     ...settingsOf(EXAMINATION),
     title: "Mars again",
-    endsAt: undefined,
+    endsAt: "",
     attemptLimit: "2",
-    context: contextOf(null, { cohort: { base: { string: "south" } } }),
   };
   expect(changeOf(settings, EXAMINATION)).toEqual({
     title: "Mars again",
     ends_at: null,
     attempt_limit: 2,
-    context_values: { room: null, cohort: { base: { string: "south" } } },
   });
 });
 
@@ -205,14 +199,6 @@ test("candidates read the marker's comment where they read something of their re
   expect(likenessOf(shown, ["examinations:write"]).commentsShown).toBe(true);
 });
 
-test("a value no field can show is named, and left as it is where the others go", () => {
-  const held = settingsOf(EXAMINATION);
-  expect(held.context.others).toEqual(["seats"]);
-  expect(changeOf({ ...held, context: NO_CONTEXT }, EXAMINATION)).toEqual({
-    context_values: { cohort: null, room: null },
-  });
-});
-
 test("a creation states each setting, and leaves out what is missing for the API to ask for", () => {
   expect(
     creationOf({ ...NEW_SETTINGS, title: "Mars", attemptLimit: "x" }),
@@ -325,25 +311,6 @@ test("answers final when chosen are read, created, and changed as the examinatio
   ).toEqual({ answers_final_when_chosen: true });
 });
 
-/** platform/attempt-settings#Exposure limit */
-test("an exposure limit is read, created, changed, and removed as the examination states it", () => {
-  const limited = { ...EXAMINATION, exposure_limit_percent: 40 };
-  expect(settingsOf(limited).exposureLimit).toBe("40");
-  expect(settingsOf(EXAMINATION).exposureLimit).toBe("");
-  expect(
-    creationOf({ ...NEW_SETTINGS, title: "UTBK", exposureLimit: " 40 " }),
-  ).toMatchObject({ exposure_limit_percent: 40 });
-  expect(creationOf({ ...NEW_SETTINGS, title: "UTBK" })).not.toHaveProperty(
-    "exposure_limit_percent",
-  );
-  expect(
-    changeOf({ ...settingsOf(EXAMINATION), exposureLimit: "40" }, EXAMINATION),
-  ).toEqual({ exposure_limit_percent: 40 });
-  expect(
-    changeOf({ ...settingsOf(limited), exposureLimit: "" }, limited),
-  ).toEqual({ exposure_limit_percent: null });
-});
-
 /** platform/staff-interface/examinations#Limit stated */
 test("a limit of breaks is read, created, changed, and removed as the examination states it", () => {
   const limited = { ...EXAMINATION, break_minutes: 10 };
@@ -393,8 +360,8 @@ test("a schedule of test parts is read, created, moved, and removed as the exami
   expect(changeOf(held, scheduled)).toEqual({});
   const moved = held.schedule.map((part) => ({
     ...part,
-    opensAt: part.opensAt?.replace("03-14", "03-15"),
-    closesAt: part.closesAt?.replace("03-14", "03-15"),
+    opensAt: part.opensAt.replace("03-14", "03-15"),
+    closesAt: part.closesAt.replace("03-14", "03-15"),
   }));
   expect(changeOf({ ...held, schedule: moved }, scheduled)).toEqual({
     part_schedule: [
@@ -415,15 +382,35 @@ test("a schedule of test parts is read, created, moved, and removed as the exami
   });
 });
 
-test("linking items are sent as identifiers once they change, and a creation sends none unless entered", () => {
-  const held = { ...EXAMINATION, linking_items: ["q3", "q4"] };
+/** platform/staff-interface/examinations#Examination put off by a week */
+test("the hours of a room move with an examination that is moved as a whole, and with no other change of its times", () => {
+  const held: Examination = {
+    ...EXAMINATION,
+    opens_at: "2027-01-16T01:00:00Z",
+    closes_at: "2027-01-16T10:00:00Z",
+    room_hours: [
+      {
+        room: "Bandung 2",
+        opens_at: "2027-01-16T06:00:00Z",
+        closes_at: "2027-01-16T06:30:00Z",
+      },
+    ],
+  };
   const settings = settingsOf(held);
-  expect(changeOf(settings, held)).toEqual({});
-  expect(changeOf({ ...settings, linkingItems: " q3,  q4 q5 " }, held)).toEqual(
-    { linking_items: ["q3", "q4", "q5"] },
-  );
-  expect(changeOf({ ...settings, linkingItems: "" }, held)).toEqual({
-    linking_items: [],
+  const opensAt = "2027-01-23T01:00:00.000Z";
+  const closesAt = "2027-01-23T10:00:00.000Z";
+  expect(changeOf({ ...settings, opensAt, closesAt }, held)).toEqual({
+    opens_at: opensAt,
+    closes_at: closesAt,
+    room_hours: [
+      {
+        room: "Bandung 2",
+        opens_at: "2027-01-23T06:00:00.000Z",
+        closes_at: "2027-01-23T06:30:00.000Z",
+      },
+    ],
   });
-  expect(creationOf(NEW_SETTINGS)).not.toHaveProperty("linking_items");
+  expect(changeOf({ ...settings, closesAt }, held)).toEqual({
+    closes_at: closesAt,
+  });
 });

@@ -89,16 +89,8 @@ pub fn fill(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{TEMPLATES, TestTemplate};
+    use super::super::{TEMPLATES, TestTemplate, named};
     use super::*;
-
-    /// The template `id`.
-    fn template(id: &str) -> &'static TestTemplate {
-        let mut templates = TEMPLATES.iter();
-        templates
-            .find(|template| template.summary.id.as_str() == id)
-            .expect("a template of this release")
-    }
 
     /// The test of `template` with `questions` in its sections.
     fn filled(template: &TestTemplate, questions: Vec<Vec<PlacedQuestion>>) -> AssessmentTest {
@@ -169,8 +161,9 @@ mod tests {
     fn a_question_set_stands_whole_among_the_items_of_a_section() {
         let set = || PlacedQuestion::QuestionSet("sections/passage.xml".to_owned());
         let item = || PlacedQuestion::Item("items/q1.xml".to_owned());
+        let template = named("civil-service-job-competence-with-psychological-test");
         let mut test = filled(
-            template("civil-service-job-competence-with-psychological-test"),
+            template.expect("a template of this release"),
             vec![vec![item(), set(), item()], vec![set()]],
         );
         let held: Vec<Vec<(&str, &str)>> = members(&mut test)

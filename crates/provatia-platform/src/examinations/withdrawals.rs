@@ -67,23 +67,18 @@ pub(crate) struct Withdrawal {
     pub(crate) reason: Option<String>,
 }
 
-/// The withdrawals and the reinstatements of the entries of `examination`,
-/// or of its entry `entry` alone, of the organisation `transaction` acts
-/// for, in the order they were made.
+/// The withdrawals and the reinstatements of `entries`, of the organisation
+/// `transaction` acts for, in the order they were made.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
-    examination: ExaminationId,
-    entry: Option<EntryId>,
+    entries: &[EntryId],
 ) -> Result<Vec<Withdrawal>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT made.entry_id, made.event_type, made.reason, made.actor, made.actor_id,
-                made.occurred_at
-         FROM entry_withdrawals AS made JOIN entries USING (organization_id, entry_id)
-         WHERE entries.examination_id = $1 AND ($2::uuid IS NULL OR made.entry_id = $2)
-         ORDER BY made.occurred_at, made.entry_id",
+        "SELECT entry_id, event_type, reason, actor, actor_id, occurred_at
+         FROM entry_withdrawals WHERE entry_id = ANY($1)
+         ORDER BY occurred_at, entry_id",
     )
-    .bind(examination)
-    .bind(entry)
+    .bind(entries)
     .fetch_all(transaction)
     .await
 }
@@ -169,6 +164,7 @@ pub(crate) async fn withdraw(
             let to = EntryState::Withdrawn;
             let from = [
                 EntryState::Absent,
+                EntryState::Refused,
                 EntryState::Completed,
                 EntryState::Admitted,
             ];

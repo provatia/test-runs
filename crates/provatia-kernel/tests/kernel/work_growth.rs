@@ -1,7 +1,7 @@
 //! The statements and the requests to the object store that background work
 //! on attempts sends, for one attempt and for nine, which one slice of a job
-//! holds, and the rows that a claim of a call to a CAT engine and the
-//! deletions of what has expired read.
+//! holds, and the rows that the claims of the queues and the deletions of
+//! what has expired read.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -12,7 +12,7 @@ use provatia_kernel::id::TenantId;
 use provatia_service_testing::LoggedStatement;
 use reqwest::StatusCode;
 use serde_json::json;
-use sqlx::{AssertSqlSafe, PgPool};
+use sqlx::{AssertSqlSafe, PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -211,6 +211,17 @@ async fn a_rescoring_counts_its_attempts_before_it_locks_its_delivery() {
     );
 }
 
+/// The rows of `table` that `transaction` has read.
+async fn rows_read(transaction: &mut Transaction<'_, Postgres>, table: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables WHERE relname = $1",
+    )
+    .bind(table)
+    .fetch_one(&mut **transaction)
+    .await
+    .expect("the rows read are counted")
+}
+
 /// Queues `count` calls to `engine`, the first due `first` seconds ago and
 /// each a millisecond after the one before, as only time and thousands of
 /// attempts would queue them.
@@ -230,53 +241,106 @@ async fn queue_calls(pool: &PgPool, engine: &str, count: i32, first: f64) {
     .expect("the calls are queued");
 }
 
-/// A claim takes the call due earliest among those of the engines that are
-/// not busy, and reads none of the calls that wait for a busy one.
+/// A claim takes the calls due earliest, at most 8 of an engine and as many
+/// as the 64 sent at once leave room for, and reads none of the calls that
+/// wait for a busy engine.
 #[tokio::test]
-async fn a_claim_of_a_call_passes_over_no_call_of_a_busy_engine() {
+async fn a_claim_of_calls_passes_over_none_of_a_busy_engine() {
     const BUSY: &str = "https://busy.example/cat";
     let installation = Installation::new().await;
     let pool = installation.pool(&DatabaseName::main());
     queue_calls(&pool, BUSY, 5000, 3600.0).await;
     queue_calls(&pool, "https://a.example/cat", 3, 60.0).await;
-    queue_calls(&pool, "https://z.example/cat", 3, 90.0).await;
+    queue_calls(&pool, "https://z.example/cat", 10, 90.0).await;
     sqlx::query("ANALYZE cat_engine_calls")
         .execute(&pool)
         .await
         .expect("the statistics are gathered");
 
     let mut transaction = pool.begin().await.expect("the transaction opens");
-    let mut claimed = Vec::new();
-    for _ in 0..4 {
-        let engine: Option<String> = sqlx::query_scalar(
-            "SELECT engine FROM provatia_claim_cat_engine_call(now(), interval '60 seconds', $1)",
-        )
-        .bind([BUSY])
-        .fetch_optional(&mut *transaction)
-        .await
-        .expect("a call is claimed");
-        claimed.extend(engine);
-    }
-    let read: i64 = sqlx::query_scalar(
-        "SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables WHERE relname = 'cat_engine_calls'",
+    let mut claimed: Vec<String> = sqlx::query_scalar(
+        "SELECT key FROM provatia_claim_cat_engine_calls(now(), interval '60 seconds',
+             array_fill($1::text, ARRAY[8]) || array_fill('https://other.example/cat'::text, ARRAY[47]))",
     )
-    .fetch_one(&mut *transaction)
+    .bind(BUSY)
+    .fetch_all(&mut *transaction)
     .await
-    .expect("the rows read are counted");
+    .expect("calls are claimed");
+    let read = rows_read(&mut transaction, "cat_engine_calls").await;
+    claimed.sort();
 
-    assert_eq!(
-        claimed,
-        [
-            "https://z.example/cat",
-            "https://z.example/cat",
-            "https://z.example/cat",
-            "https://a.example/cat"
-        ]
-    );
+    let mut due = vec!["https://z.example/cat"; 9];
+    due[0] = "https://a.example/cat";
+    assert_eq!(claimed, due);
     assert!(
-        (4..=100).contains(&read),
-        "{read} rows are read for four claims"
+        (9..=40).contains(&read),
+        "{read} rows are read for a claim, where 25 were measured"
     );
+}
+
+/// The keys of the rows of `table` that a claim made in `transaction` takes,
+/// in order. It fails once it has waited 5 s for a lock.
+async fn claim(transaction: &mut Transaction<'_, Postgres>, table: &str) -> Vec<String> {
+    sqlx::query("SET LOCAL lock_timeout = '5s'")
+        .execute(&mut **transaction)
+        .await
+        .expect("the wait for a lock is bounded");
+    let mut claimed: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT key FROM provatia_claim_{table}(now(), interval '60 seconds', '{{}}')"
+    )))
+    .fetch_all(&mut **transaction)
+    .await
+    .expect("rows are claimed");
+    claimed.sort();
+    claimed
+}
+
+/// A claim takes the row due longest of those that failed and of those that
+/// did not, and reads none of the rows held back, however many they are. The
+/// claim of another instance, made meanwhile, passes over both.
+#[tokio::test]
+async fn a_claim_takes_a_row_that_failed_and_one_that_did_not_and_reads_none_held_back() {
+    let installation = Installation::new().await;
+    let pool = installation.pool(&DatabaseName::main());
+    for (table, columns, values) in [
+        ("attempt_deadlines", "attempt_id, due_at", ""),
+        ("delivery_ends", "delivery_id, due_at", ""),
+        (
+            "bulk_jobs",
+            "job_id, queued_at, kind, preview",
+            ", 'rescoring', false",
+        ),
+    ] {
+        // Only thousands of rows whose processing fails would queue them; the
+        // tenants and deliveries they would name are left out.
+        sqlx::raw_sql(AssertSqlSafe(format!(
+            "BEGIN;
+             SET LOCAL session_replication_role = replica;
+             INSERT INTO {table} (claimed_until, processing_failures, tenant_id, {columns})
+             SELECT held, failures, gen_random_uuid(), gen_random_uuid(), now() - interval '1 hour'{values}
+             FROM (VALUES (5000, 5, now() + interval '1 hour'), (1, 5, NULL), (1, 0, NULL))
+                      AS queued (count, failures, held),
+                  generate_series(1, count);
+             COMMIT;
+             ANALYZE {table}"
+        )))
+        .execute(&pool)
+        .await
+        .expect("the rows are queued");
+
+        let mut transaction = pool.begin().await.expect("the transaction opens");
+        let claimed = claim(&mut transaction, table).await;
+        let read = rows_read(&mut transaction, table).await;
+        let mut meanwhile = pool.begin().await.expect("the transaction opens");
+        let left = claim(&mut meanwhile, table).await;
+
+        assert_eq!(claimed, ["false", "true"], "{table}");
+        assert!(left.is_empty(), "{left:?} of {table} are claimed twice");
+        assert!(
+            (2..=10).contains(&read),
+            "{read} rows of {table} are read for a claim, where 6 were measured"
+        );
+    }
 }
 
 /// Expects `deletion`, a call of a function of the schema that deletes the
@@ -292,13 +356,7 @@ async fn assert_deletion_reads(
         .fetch_one(&mut *transaction)
         .await
         .expect("what has expired is deleted");
-    let read: i64 = sqlx::query_scalar(
-        "SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables WHERE relname = $1",
-    )
-    .bind(table)
-    .fetch_one(&mut *transaction)
-    .await
-    .expect("the rows read are counted");
+    let read = rows_read(&mut transaction, table).await;
     transaction.commit().await.expect("the rows are deleted");
     assert_eq!(count, deleted, "rows of {table} deleted");
     assert!(
@@ -319,8 +377,8 @@ async fn a_deletion_of_expired_events_reads_no_more_than_a_batch() {
     // Only time ages an event, and 50,000 take the API longer than a test may.
     sqlx::query(
         "INSERT INTO events (tenant_id, type, occurred_at, actor, resource_type, resource_id, state, preview)
-         SELECT $1, 'content.deleted', now() - make_interval(days => CASE WHEN n <= 10 THEN 100 ELSE 1 END),
-                'kernel', 'item', gen_random_uuid(), '{}', false
+         SELECT $1, 'delivery.removed', now() - make_interval(days => CASE WHEN n <= 10 THEN 100 ELSE 1 END),
+                'kernel', 'delivery', gen_random_uuid(), '{}', false
          FROM generate_series(1, 50000) AS n",
     )
     .bind(tenant.uuid())

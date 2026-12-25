@@ -12,7 +12,11 @@ import { isSame } from "../content/response-values.js";
 import { LocalizedElement } from "../localized-element.js";
 import type { QuestionNumbers } from "../locales/locale.js";
 import { type ItemQuestions, questionsOf } from "./questions.js";
-import { QUICK_MILLISECONDS, UNLOADED_MILLISECONDS } from "./waits.js";
+import {
+  AGAIN_MILLISECONDS,
+  QUICK_MILLISECONDS,
+  UNLOADED_MILLISECONDS,
+} from "./waits.js";
 
 /**
  * What the host gives anew with each snapshot, as each second of a time
@@ -32,9 +36,6 @@ type QuestionList = typeof import("./question-list.js");
  */
 type Told = "loading" | "unloaded" | "unanswered" | undefined;
 
-/** How long after the list did not load it is asked for again. */
-const AGAIN_MILLISECONDS = 5_000;
-
 /**
  * The number of the question on screen and of the last of its test part, as
  * "2 of 3", or "11 to 20 of 40" for an item of several questions, and as
@@ -51,10 +52,11 @@ const AGAIN_MILLISECONDS = 5_000;
  * host does what they ask, and gives `answered` and `flagged` again.
  *
  * The list opens above the progress, or below it where the screen has no room
- * above, and takes the focus, at the question on screen; the arrow
- * keys move it, the Tab key goes on to the control under them, and Escape, a
- * press elsewhere, or leaving the list closes it. Escape at the place takes
- * back that the list was asked for, where it has not opened yet.
+ * above, and takes the focus, at the question on screen; the arrow keys move
+ * it, the Tab key goes on to the control under them, and Escape, a press
+ * elsewhere, or leaving the list closes it. Escape at the place takes back that
+ * the list was asked for, where it has not opened yet.
+ *
  * Where the item on screen is not among the items, as in a test part navigated
  * in linear mode, the numbers are text, and nothing else is shown.
  *
@@ -109,6 +111,7 @@ export class ProvatiaProgress extends LocalizedElement {
         font-size: var(--provatia-semantic-font-size-body);
         font-variant-numeric: tabular-nums;
         line-height: var(--provatia-semantic-font-line-height-body);
+        text-align: center;
       }
       :is([part="place"], [part="flag"])[data-variant] {
         margin-inline: 0;
@@ -120,18 +123,14 @@ export class ProvatiaProgress extends LocalizedElement {
         flex-direction: column;
         gap: 0;
       }
-      /* A title may be longer than the room between the moves. */
+      /* Numbers, and a title, which may be of any length, go on in the next
+         line where there is little room between the moves. */
       :is(:host, [part="place"]) {
         min-width: 0;
-      }
-      .place {
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
       }
       [part="tally"] {
-        text-wrap: balance;
         font-weight: var(--provatia-semantic-font-weight-body);
         font-size: var(--provatia-semantic-font-size-small);
       }
@@ -142,7 +141,6 @@ export class ProvatiaProgress extends LocalizedElement {
         inset-block-end: calc(100% + var(--provatia-semantic-space-gap-small));
         inset-inline: 0;
         margin: 0;
-        text-align: center;
         pointer-events: none;
       }
       [part="told"] > span {
@@ -295,6 +293,13 @@ export class ProvatiaProgress extends LocalizedElement {
       this.#asking = undefined;
       this.#told = undefined;
     }
+    // The navigation around it gives a title a line of its own on a phone.
+    this.toggleAttribute("data-titled", this.#title !== undefined);
+  }
+
+  /** The title of the item on screen, where it stands for no question. */
+  get #title(): string | undefined {
+    return this.titles?.[this.position ?? ""];
   }
 
   /**
@@ -409,7 +414,7 @@ export class ProvatiaProgress extends LocalizedElement {
     const { language } = this.locale;
     const { progress } = this.locale.strings;
     const place =
-      this.titles?.[position] ??
+      this.#title ??
       (numbers === undefined
         ? undefined
         : last === undefined
@@ -423,7 +428,7 @@ export class ProvatiaProgress extends LocalizedElement {
         ? place
         : progress.shortPlace(numbers, last);
     if (!this.items.includes(position)) {
-      return html`<span part="numbers" class="place" dir="auto" lang=${language}
+      return html`<span part="numbers" dir="auto" lang=${language}
         >${shortPlace}</span
       >`;
     }
@@ -460,7 +465,7 @@ export class ProvatiaProgress extends LocalizedElement {
           }
         }}
       >
-        <span class="place" dir="auto">${shortPlace}</span>
+        <span dir="auto">${shortPlace}</span>
         <span part="tally" dir="auto">${tally}</span>
       </button>
       ${

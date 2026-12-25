@@ -600,13 +600,7 @@ pub(crate) fn tree<T>(
 ) -> Result<T, DocumentError> {
     let mut reporter = Reporter::new(element);
     if !element.name.is(Some(namespace), root) {
-        reporter.report(
-            element.position,
-            format!(
-                "the root element is {}; expected {root} in the namespace {namespace}",
-                element.qualified
-            ),
-        );
+        reporter.add(element.unexpected_root(root, namespace));
         return Err(reporter.into_error());
     }
     let model = read(&mut reporter, element);

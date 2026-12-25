@@ -1,5 +1,5 @@
 //! What refers to a content object: the tests, sections, and items whose
-//! latest versions hold a version of it.
+//! latest versions hold a version of it, and the deliveries whose tests do.
 
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -139,6 +139,8 @@ async fn a_stimulus_is_referred_to_by_the_items_that_present_it() {
 
 /// A test refers to an item through a section document too, and a section
 /// document to the version of an item that its root holds placed.
+///
+/// kernel/content-repository#Item held through a section
 #[tokio::test]
 async fn an_item_is_referred_to_by_a_section_and_by_the_test_that_holds_it() {
     let tenant = Tenant::new(&SCOPES).await;
@@ -169,6 +171,18 @@ async fn an_item_is_referred_to_by_a_section_and_by_the_test_that_holds_it() {
         [json!([planets, "section", 1, [1]]), expected.clone()]
     );
     assert_eq!(referring(client, &planets).await, [expected]);
+    let through = async |content: &str| {
+        let path = format!("/v1/content/{content}/references");
+        let listed = client.get(&path).await.json();
+        let referring = listed["data"].as_array().expect("a page has data").clone();
+        referring
+            .iter()
+            .map(|each| each.get("through").cloned())
+            .collect::<Vec<_>>()
+    };
+    let planets = json!([{ "id": planets, "title": "Planets", "referenced_versions": [1] }]);
+    assert_eq!(through(&question).await, [None, Some(planets)]);
+    assert_eq!(through(text(&json!(of_section))).await, [None; 0]);
 }
 
 /// kernel/content-repository#Object of another tenant
@@ -230,4 +244,99 @@ async fn a_page_of_what_refers_to_an_item_sends_as_many_statements_for_forty_tes
         sent.push(statements);
     }
     assert_constant("a page of what refers to an item", &sent[0], &sent[1]);
+}
+
+/// The scopes of a client that delivers what it stores.
+const DELIVERING: [&str; 4] = [
+    "content:read",
+    "content:write",
+    "deliveries:read",
+    "deliveries:write",
+];
+
+/// The deliveries of `item`, each with the versions of it that score it, read
+/// `limit` at a time.
+async fn deliveries_of(client: &TenantClient, item: &str, limit: usize) -> Vec<(String, Value)> {
+    let path = format!("/v1/content/{item}/deliveries");
+    let listed = client.follow_cursors(&path, limit, async || ()).await;
+    listed
+        .iter()
+        .map(|each| (text(&each["delivery"]).to_owned(), each["versions"].clone()))
+        .collect()
+}
+
+/// The version 2 of the test holds the question no more, and a delivery of it
+/// is not one of the question's; one that is deleted is none any more.
+///
+/// kernel/content-repository#Item of two deliveries, one of them rescored
+#[tokio::test]
+async fn an_item_names_its_deliveries_with_the_version_that_scores_each() {
+    let tenant = Tenant::new(&DELIVERING).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let q1 = item("q1", "Red planet", None);
+    let question = create(client, &root, "q1.xml", &q1).await;
+    create(client, &root, "q2.xml", &item("q2", "Moons", None)).await;
+    let holding = test("t1", &item_ref("I1", "q1.xml"));
+    let of_question = create(client, &root, "t1.xml", &holding).await;
+    let first = client.deliver_test(&of_question).await;
+    let second = client.deliver_test(&of_question).await;
+    let deleted = client.deliver_test(&of_question).await;
+    revise(client, &question, &root, "q1.xml", &q1).await;
+    let without = test("t1", &item_ref("I1", "q2.xml"));
+    revise(client, &of_question, &root, "t1.xml", &without).await;
+    let exchanged = json!({ "test_version": 2 });
+    client.deliver_test_with(&of_question, &exchanged).await;
+    let rescored = client
+        .post_json(
+            &format!("/v1/deliveries/{first}/rescoring"),
+            &json!({ "item": question, "version": 2 }),
+            None,
+        )
+        .await;
+    assert_eq!(rescored.status, StatusCode::ACCEPTED, "{}", rescored.text());
+    let removed = client.delete(&format!("/v1/deliveries/{deleted}")).await;
+    assert_eq!(removed.status, StatusCode::ACCEPTED, "{}", removed.text());
+
+    let expected = [(second, json!([1])), (first, json!([2]))];
+    assert_eq!(deliveries_of(client, &question, 100).await, expected);
+    assert_eq!(deliveries_of(client, &question, 1).await, expected);
+
+    let other = tenant.other_tenant(&DELIVERING).await;
+    for (reader, id) in [(&other, &question), (client, &of_question)] {
+        let path = format!("/v1/content/{id}/deliveries");
+        let refused = reader.get(&path).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::NOT_FOUND, json!("not_found")),
+            "{id}"
+        );
+    }
+}
+
+/// The growth test of the list, on an item of 2 deliveries and on one of 40.
+#[tokio::test]
+async fn a_page_of_an_items_deliveries_sends_as_many_statements_for_forty_as_for_two() {
+    let tenant = Tenant::logging_statements(&DELIVERING).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let mut sent = Vec::new();
+    for deliveries in [2, 40] {
+        let name = format!("q{deliveries}");
+        let path = format!("{name}.xml");
+        let question = create(client, &root, &path, &item(&name, &name, None)).await;
+        let of_question = test(&format!("t{deliveries}"), &item_ref("I1", &path));
+        let of_question = create(client, &root, &format!("t{path}"), &of_question).await;
+        for _ in 0..deliveries {
+            client.deliver_test(&of_question).await;
+        }
+        let path = format!("/v1/content/{question}/deliveries");
+        let (page, statements) = tenant.statements_of(client.get(&path)).await;
+        assert_eq!(
+            page.json()["data"].as_array().map(Vec::len),
+            Some(deliveries)
+        );
+        sent.push(statements);
+    }
+    assert_constant("a page of an item's deliveries", &sent[0], &sent[1]);
 }

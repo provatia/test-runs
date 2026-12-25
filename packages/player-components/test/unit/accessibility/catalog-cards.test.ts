@@ -7,14 +7,19 @@ import { expect, onTestFinished, test, vi } from "vitest";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import {
+  InvalidItemMarkupError,
   NO_SUPPORTS,
   type ProvatiaItem,
   RenderingFailedEvent,
 } from "../../../src/index.ts";
 import "../../../src/shell/later-components.ts";
-import { ENGLISH } from "../../../src/locales/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
-import { bodyRoot, placeInPage, placeItem } from "../../placed-item.ts";
+import {
+  bodyRoot,
+  directionOf,
+  placeInPage,
+  placeItem,
+} from "../../placed-item.ts";
 import { turnedOn } from "../../supports.ts";
 
 /** A card of `support` holding `content`, as the kernel writes one. */
@@ -260,6 +265,102 @@ test("the entry of a card of a support not in a language is the one in the langu
   expect(shownCards(item)).toEqual(["Rouge, la couleur de Mars."]);
 });
 
+/**
+ * player/accessibility#Translation written in the other direction
+ *
+ * A card that declares no language runs as the element that refers to it does.
+ */
+test("a card runs in the direction of its own language in a question written in the other", async () => {
+  for (const [language, dir, own, content, runs] of [
+    ["en", "ltr", 'xml:lang="ar"', "أي كوكب أحمر؟", "rtl"],
+    ["ar", "rtl", 'xml:lang="en"', "Which planet is red?", "ltr"],
+    ["ar", "rtl", 'xml:lang="en_US"', "Which planet is red?", "ltr"],
+    ["ar", "rtl", "", "DNA هو جزيء.", "rtl"],
+  ] as const) {
+    const item = placeItem(
+      itemMarkup(
+        `<p xml:lang="${language}" dir="${dir}" data-catalog-idref="red">Mars</p>`,
+      ),
+    );
+    item.catalogCards = ["linguistic-guidance", "glossary-on-screen"].map(
+      (support) => ({
+        document: { kind: "item" },
+        catalog: "red",
+        card: card(
+          support,
+          `<qti-card-entry ${own} default="true"><qti-html-content>${content}</qti-html-content></qti-card-entry>`,
+        ),
+      }),
+    );
+    item.supports = turnedOn(["linguistic-guidance", "glossary-on-screen"]);
+    await item.updateComplete;
+    controlOf(item, '[data-support="glossary-on-screen"]')?.click();
+    expect(
+      [
+        ...bodyRoot(item).querySelectorAll(
+          '[role="note"] > *, [data-provatia-card="glossary-on-screen"]',
+        ),
+      ].map((shown) => [
+        shown.textContent.trim(),
+        getComputedStyle(shown).direction,
+      ]),
+      `${own} in ${language}`,
+    ).toEqual([
+      [content, runs],
+      [content, runs],
+    ]);
+  }
+});
+
+/** player/accessibility#Card entry without a language */
+test("an entry that declares no language is presented as in that of the element, and as no translation", async () => {
+  const item = placeItem(
+    itemMarkup('<p data-catalog-idref="red">Mars is red.</p>'),
+  );
+  item.catalogCards = ["linguistic-guidance", "keyword-translation"].map(
+    (support) => ({
+      document: { kind: "item" },
+      catalog: "red",
+      card: card(
+        support,
+        `<qti-card-entry><qti-html-content>${support}</qti-html-content></qti-card-entry>`,
+      ),
+    }),
+  );
+  item.supports = turnedOn(
+    ["linguistic-guidance", "keyword-translation"],
+    '<keyword-translation xml:lang="es"/>',
+  );
+  await item.updateComplete;
+  expect(shownCards(item)).toEqual(["linguistic-guidance"]);
+});
+
+/** player/accessibility#Card entries for each reading type */
+test("of a spoken card's entries, the one for the reading type of the PNP document is presented", async () => {
+  for (const [setting, shown] of [
+    ["<reading-type>computer-read-aloud</reading-type>", "Press play."],
+    ["<reading-type>screen-reader</reading-type>", "Use its commands."],
+    ["<reading-type/>", "Use its commands."],
+  ] as const) {
+    const item = placeItem(
+      itemMarkup('<p data-catalog-idref="answer">Type your answer.</p>'),
+    );
+    item.catalogCards = [
+      {
+        document: { kind: "item" },
+        catalog: "answer",
+        card: card(
+          "spoken",
+          '<qti-card-entry data-reading-type="computer-read-aloud"><qti-html-content>Press play.</qti-html-content></qti-card-entry><qti-card-entry data-reading-type="screen-reader"><qti-html-content>Use its commands.</qti-html-content></qti-card-entry>',
+        ),
+      },
+    ];
+    item.supports = turnedOn(["spoken"], `<spoken>${setting}</spoken>`);
+    await item.updateComplete;
+    expect(shownCards(item), setting).toEqual([shown]);
+  }
+});
+
 test("a card's file of a type the player cannot show is offered for download, named by the file", async () => {
   const item = placeItem(itemMarkup('<p data-catalog-idref="mars">Mars</p>'));
   item.catalogCards = [
@@ -399,7 +500,7 @@ test("a glossary entry's control is named by its term, in the content's language
     "Definisi accurate",
     "id",
   ]);
-  expect(control?.querySelector("span")?.lang).toBe("en");
+  expect(control?.querySelector("bdi")?.lang).toBe("en");
   const note = bodyRoot(item).querySelector('[role="note"]');
   expect([note?.ariaLabel, note?.getAttribute("lang")]).toEqual([
     "Panduan bahasa",
@@ -408,6 +509,29 @@ test("a glossary entry's control is named by its term, in the content's language
   expect(note?.firstElementChild?.getAttribute("lang")).toBe("en");
 });
 
+test("a glossary entry's control is named by its term alone where another card stands in the element", async () => {
+  const item = placeItem(
+    itemMarkup(
+      '<table><tbody><tr><td data-catalog-idref="mars">Mars</td></tr></tbody></table>',
+    ),
+  );
+  item.catalogCards = ["linguistic-guidance", "glossary-on-screen"].map(
+    (support) => ({
+      document: { kind: "item" },
+      catalog: "mars",
+      card: card(
+        support,
+        "<qti-html-content>The fourth planet.</qti-html-content>",
+      ),
+    }),
+  );
+  item.supports = turnedOn(["linguistic-guidance", "glossary-on-screen"]);
+  await item.updateComplete;
+  const control = controlOf(item, '[data-support="glossary-on-screen"]');
+  expect(control?.querySelector("bdi")?.textContent).toBe("Mars");
+});
+
+/** player/design-system#Arabic name on a right-to-left page */
 test("a card's file the kernel refuses to return is not saved, and the failure is told and reported", async () => {
   const fetching = vi
     .spyOn(window, "fetch")
@@ -424,7 +548,7 @@ test("a card's file the kernel refuses to return is not saved, and the failure i
       catalog: "mars",
       card: card(
         "braille",
-        '<qti-file-href mime-type="application/x-brf">/v1/assets/grant/root/mars.brf</qti-file-href>',
+        '<qti-file-href mime-type="application/x-brf">/v1/assets/grant/root/المريخ.brf</qti-file-href>',
       ),
     },
   ];
@@ -438,10 +562,40 @@ test("a card's file the kernel refuses to return is not saved, and the failure i
   button?.click();
   expect((await reported).error).toBeInstanceOf(Error);
   expect(clicking).not.toHaveBeenCalled();
-  const status = button?.parentNode?.querySelector('[role="status"]');
-  expect(status?.textContent).toBe(
-    ENGLISH.strings.cards.downloadFailed("mars.brf"),
+  item.dir = "rtl";
+  expect(
+    directionOf(
+      item,
+      "The file “المريخ.brf” could not be downloaded. Try again.",
+    ),
+  ).toBe("ltr");
+});
+
+test("a card that cannot be read is reported, and shows none of those before it", async () => {
+  const item = placeItem(
+    itemMarkup(
+      '<p data-catalog-idref="mars">Mars</p><p data-catalog-idref="venus">Venus</p>',
+    ),
   );
+  item.catalogCards = [
+    {
+      document: { kind: "item" },
+      catalog: "mars",
+      card: card(
+        "linguistic-guidance",
+        "<qti-html-content>The fourth planet.</qti-html-content>",
+      ),
+    },
+    { document: { kind: "item" }, catalog: "venus", card: "<qti-card" },
+  ];
+  const reported = nextEvent<RenderingFailedEvent>(
+    item,
+    RenderingFailedEvent.type,
+  );
+  item.supports = turnedOn(["linguistic-guidance"]);
+  expect((await reported).error).toBeInstanceOf(InvalidItemMarkupError);
+  await item.updateComplete;
+  expect(shownCards(item)).toEqual([]);
 });
 
 test("the card of a table's cell stands in the cell, and moves no other", async () => {

@@ -32,6 +32,7 @@ pub(crate) mod candidate_session_tokens;
 mod changes;
 pub(crate) mod comments;
 pub(crate) mod completion;
+pub(crate) mod corrected_content;
 pub(crate) mod deadlines;
 pub(crate) mod engine_calls;
 pub(crate) mod erasure;

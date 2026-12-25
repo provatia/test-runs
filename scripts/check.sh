@@ -14,31 +14,40 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+failed=0
+# Runs a check, and goes on where it fails, so that one run tells of every fault.
+try() {
+  "$@" || failed=1
+}
+
 crates() {
-  cargo fmt --all --check
-  cargo clippy --workspace --all-targets --locked -- -D warnings
+  # Cargo's own warnings count too, such as that of a dependency nothing uses.
+  export CARGO_BUILD_WARNINGS=deny
+  try cargo fmt --all --check
+  try cargo clippy --workspace --all-targets --locked
   # --all-targets leaves out the tests that need a running kernel.
-  cargo clippy --locked --package provatia-kernel-client --package provatia-lti-tool \
-    --package provatia-platform --test against_kernel -- -D warnings
-  RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+  try cargo clippy --locked --package provatia-kernel-client --package provatia-lti-tool \
+    --package provatia-platform --test against_kernel
+  try cargo doc --workspace --no-deps --locked
 }
 
 code() {
-  pnpm build
-  pnpm run --no-bail '/^(check-(?!programmes$).*|lint|test)$/'
+  try pnpm build
+  try pnpm run --no-bail '/^(check-(?!programmes$).*|lint|test)$/'
 }
 
 documents() {
-  pnpm build
-  pnpm run --no-bail '/^check-(?!(bundle-size|component-styles|gallery|programmes|types|unused)$)/'
+  try pnpm build
+  try pnpm run --no-bail '/^check-(?!(bundle-size|component-styles|gallery|manifests|programmes|types|unused)$)/'
 }
 
 if (($# > 0)); then
   "$1"
 else
   # Without the advisories, which change while nothing here does.
-  cargo deny --locked check bans licenses sources
+  try cargo deny --locked check bans licenses sources
   crates
-  pnpm check-programmes
+  try pnpm check-programmes
   code
 fi
+((failed == 0))

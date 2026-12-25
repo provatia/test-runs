@@ -1,6 +1,7 @@
 //! The test outcomes a CAT engine sets, which staff give where it left one
-//! out (`specs/platform/results` "Giving an outcome a CAT engine left out").
-//! The kernel holds each value given, with who gave it as its scorer.
+//! out, or change (`specs/platform/results` "Giving an outcome a CAT engine
+//! left out"). The kernel holds each value given, with who gave it as its
+//! scorer, and why as its explanation.
 
 use std::collections::BTreeSet;
 
@@ -14,7 +15,7 @@ use provatia_kernel_client::{
     OutcomeScore, QtiValue, SupplyScores,
 };
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use sqlx::PgConnection;
 use utoipa::ToSchema;
 
@@ -27,9 +28,10 @@ use crate::api::problem::{ApiError, KernelProblems};
 use crate::cohort_scoring;
 use crate::examinations;
 use crate::examinations::entries;
-use crate::examinations::offered_test::described;
+use crate::examinations::needs;
+use crate::examinations::offered_test::described_scoring;
 use crate::id::{AttemptId, ExaminationId};
-use crate::marking::marks::endpoints::outcome_value;
+use crate::marking::corrections;
 use crate::records::{AuditRecord, unconfirmed};
 use crate::state::ApiState;
 
@@ -40,7 +42,7 @@ const UNCONFIRMED: &str = "outcome.supply_unconfirmed";
 provatia_api::named_values! {
     /// The type of the numbers an outcome takes.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    enum NumberType(
+    pub(crate) enum NumberType(
         "a type of number",
         "The type of the numbers an outcome takes: any number, or whole ones."
     ) {
@@ -54,7 +56,7 @@ provatia_api::named_values! {
 impl NumberType {
     /// The type of the numbers `outcome` takes, `None` when it is no single
     /// number.
-    fn of(outcome: &OutcomeDescription) -> Option<Self> {
+    pub(crate) fn of(outcome: &OutcomeDescription) -> Option<Self> {
         match (outcome.cardinality, outcome.base_type) {
             (Cardinality::Single, Some(BaseType::Float)) => Some(Self::Float),
             (Cardinality::Single, Some(BaseType::Integer)) => Some(Self::Integer),
@@ -101,7 +103,7 @@ impl EngineOutcome {
         description
             .outcomes
             .iter()
-            .filter(|outcome| is_given_by_staff(outcome, scores))
+            .filter(|outcome| is_given_by_staff(description, outcome, scores))
             .map(|outcome| {
                 Self::new(
                     outcome,
@@ -123,40 +125,80 @@ impl EngineOutcome {
     }
 }
 
-/// Whether staff may give `outcome`: a CAT engine sets it, and none of
-/// `scores`, the cohort scores of the examination, targets it.
-fn is_given_by_staff(outcome: &OutcomeDescription, scores: &[CohortScore]) -> bool {
+/// Whether staff may give `outcome`, of the test `description` describes, for
+/// one attempt: a CAT engine sets it, and none of `scores`, the cohort scores
+/// of the examination, targets it. A score from elsewhere is given to the
+/// entry.
+fn is_given_by_staff(
+    description: &ContentDescription,
+    outcome: &OutcomeDescription,
+    scores: &[CohortScore],
+) -> bool {
     outcome.external_scored == Some(ExternalScored::ExternalMachine)
         && !super::is_target(outcome.identifier.as_str(), scores)
+        && !needs::is_needed(description, outcome, scores)
 }
 
-/// A value for an outcome a CAT engine left out.
+/// A value for an outcome that a CAT engine sets.
 #[derive(Debug, ToSchema)]
 struct GiveOutcome {
     /// A number of the outcome's type within its range; or `null`, by which
     /// the candidate has no such score, and the result goes without it.
-    #[expect(dead_code, reason = "the schema of the member, which `give` reads")]
     #[schema(value_type = Option<f64>)]
     value: Value,
+    /// Why, of 1 to 2,000 characters, none a control character but tabs and
+    /// line breaks; required for a change once the entry's results are
+    /// released.
+    #[schema(required = false, nullable = false, min_length = 1, max_length = 2000)]
+    reason: Option<String>,
+}
+
+impl GiveOutcome {
+    /// The request `members` hold.
+    fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
+        let value = members.required("value", |value| Ok(value.clone()));
+        let reason = members.optional("reason", corrections::reason);
+        members.finish(value.map(|value| Self { value, reason }))
+    }
 }
 
 /// `given` as a value of `outcome`: a number it takes, or NULL.
 fn value_of(outcome: &OutcomeDescription, given: &Value) -> Result<QtiValue, ApiError> {
-    if given.is_null() {
-        return Ok(QtiValue(json!({ "base": null })));
-    }
-    let read = if NumberType::of(outcome).is_some() {
-        outcome_value(outcome, given)
+    let read = if given.is_null() || NumberType::of(outcome).is_some() {
+        needs::value_of(outcome, given)
     } else {
         Err("must be null, since the outcome is no single number".to_owned())
     };
-    read.map_err(|detail| {
-        provatia_api::RequestError::Invalid(vec![InvalidField::new(
-            json_pointer(&["value"]),
-            detail,
-        )])
-        .into()
-    })
+    read.map_err(|detail| refused("value", detail))
+}
+
+/// The idempotency key of giving `attempt`, whose result is as of `revision`,
+/// `value` for `outcome` with `reason`, so that a request sent twice adds one
+/// revision.
+fn kernel_key(
+    attempt: &provatia_kernel_client::AttemptId,
+    revision: u32,
+    outcome: &str,
+    value: &QtiValue,
+    reason: Option<&str>,
+) -> String {
+    let key = provatia_api::fingerprint(
+        "give an outcome",
+        &[
+            attempt.as_str().as_bytes(),
+            &revision.to_be_bytes(),
+            outcome.as_bytes(),
+            value.0.to_string().as_bytes(),
+            reason.unwrap_or_default().as_bytes(),
+        ],
+    );
+    format!("give-outcome-{}", base16ct::lower::encode_string(&key))
+}
+
+/// The refusal of the member `member` of a request, for `detail`.
+fn refused(member: &str, detail: String) -> ApiError {
+    let field = InvalidField::new(json_pointer(&[member]), detail);
+    provatia_api::RequestError::Invalid(vec![field]).into()
 }
 
 #[utoipa::path(
@@ -165,12 +207,13 @@ fn value_of(outcome: &OutcomeDescription, given: &Value) -> Result<QtiValue, Api
     operation_id = "give_result_outcome",
     tag = "results",
     summary = "Give an outcome a CAT engine left out",
-    description = "Gives an outcome of the test, declared `externalMachine` and the target of no cohort score, a \
-                   number, or `null`, by which the candidate has no such score and the result goes without it. A \
-                   result lists these outcomes as `engine_outcomes`. One with the status `awaiting_outcome` is \
-                   final once none of them is `awaited` and no response of it awaits a mark. A value given again, before a \
-                   release or after it, replaces the earlier one, or the one the engine set, and the same value \
-                   again changes nothing.",
+    description = "Gives an outcome of the test that its CAT engine sets a number, or `null`, by which the candidate \
+                   has no such score and the result goes without it. A result lists these outcomes as \
+                   `engine_outcomes`. One with the status `awaiting_outcome` is final once it awaits no score, one \
+                   from elsewhere that its entry holds included, and no mark. A value given again replaces the \
+                   earlier one, or the one the CAT engine set, which takes a `reason` once the entry's results are \
+                   released, and the same value again changes nothing. The result's `revisions` hold each, with who \
+                   gave it and why.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt, completed"),
         ("outcome" = String, Path, description = "The outcome's identifier, as `engine_outcomes` lists it, such as `THETA`"),
@@ -179,7 +222,7 @@ fn value_of(outcome: &OutcomeDescription, given: &Value) -> Result<QtiValue, Api
     responses(
         (status = 200, description = "The outcome with its value", body = TestOutcome),
         (status = 404, description = "No completed attempt of an examination of the organisation has the identifier, it names another type, or the test declares no such outcome for staff to give: `not_found`"),
-        (status = 422, description = "The value is neither a number of the outcome's type within its range nor `null`: `invalid_request`"),
+        (status = 422, description = "The value is neither a number of the outcome's type within its range nor `null`, the reason is of a length outside its bounds, or a value that changes a released result has none: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
@@ -188,12 +231,11 @@ pub(crate) async fn give(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     path: Result<Path<(String, String)>, PathRejection>,
-    mut members: Members<ApiError>,
+    members: Members<ApiError>,
 ) -> Result<Json<TestOutcome>, ApiError> {
     let Path((attempt, identifier)) = path?;
     let id: AttemptId = from_path(&attempt)?;
-    let given = members.required("value", |value| Ok(value.clone()));
-    let given = members.finish(given)?;
+    let given = GiveOutcome::read(members)?;
     let attempt = provatia_kernel_client::AttemptId::from(id.to_string());
     let organization = authenticated.organization();
     let actor = authenticated.actor();
@@ -213,56 +255,57 @@ pub(crate) async fn give(
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let failed = |error| kernel::failure(&error);
-    let description = described(&state, &client, organization, &examination)
+    let description = described_scoring(&state, &client, organization, &examination)
         .await
         .map_err(failed)?;
     let outcome = description
         .outcome(&identifier)
-        .filter(|outcome| is_given_by_staff(outcome, &examination.settings.cohort_scores))
+        .filter(|outcome| {
+            is_given_by_staff(&description, outcome, &examination.settings.cohort_scores)
+        })
         .ok_or_else(unknown)?;
-    let value = value_of(outcome, &given)?;
+    let value = value_of(outcome, &given.value)?;
     let result = completed(client.get_result_scores(&attempt).await)?.ok_or_else(unknown)?;
     let awaited = result.awaiting_scores.contains(&outcome.identifier);
     let held = result.test_outcomes.get(&outcome.identifier);
     let is_given = |held: &QtiValue| {
         *held == value || (held.number().is_some() && held.number() == value.number())
     };
-    let changes = awaited || !held.map_or(given.is_null(), is_given);
-    let mut kernel_key = String::new();
+    let changes = awaited || !held.map_or(given.value.is_null(), is_given);
+    if changes && entry.released_at.is_some() && given.reason.is_none() {
+        return Err(refused(
+            "reason",
+            "is required, since the candidate has the result".to_owned(),
+        ));
+    }
+    // An outcome is named by the attempt whose result holds it.
+    let resource = format!("{id}/outcomes/{identifier}");
+    let reason = given.reason.as_deref();
+    let key = kernel_key(&attempt, result.revision, &identifier, &value, reason);
     if changes {
-        // Of the revision read, so that a request sent twice adds one.
-        let key = provatia_api::fingerprint(
-            "give an outcome",
-            &[
-                attempt.as_str().as_bytes(),
-                &result.revision.to_be_bytes(),
-                identifier.as_bytes(),
-                value.0.to_string().as_bytes(),
-            ],
-        );
         let supplied = SupplyScores {
             scorer: &authenticated.staff_actor().to_string(),
+            explanation: reason,
             scores: &[OutcomeScore {
                 key: None,
                 outcome: &identifier,
                 value: &value,
             }],
         };
-        kernel_key = format!("give-outcome-{}", base16ct::lower::encode_string(&key));
         unconfirmed::ask(
             state.pool(),
             organization,
             authenticated.staff_actor(),
-            &kernel_key,
-            &AuditRecord::new(UNCONFIRMED, &id),
-            client.supply_external_scores(&attempt, &supplied, &kernel_key),
+            &key,
+            &AuditRecord::new(UNCONFIRMED, &resource),
+            client.supply_external_scores(&attempt, &supplied, &key),
         )
         .await?
         .map_err(failed)?;
     }
     let answer = TestOutcome {
         identifier: identifier.clone(),
-        value: value.0,
+        value: Some(value.0),
         maximum: outcome.maximum,
     };
     change(
@@ -272,14 +315,14 @@ pub(crate) async fn give(
         Access::Scope(Scope::ResultsWrite),
         async |transaction| {
             if changes {
-                unconfirmed::delete(transaction, &kernel_key).await?;
+                unconfirmed::delete(transaction, &key).await?;
                 entries::remove_awaiting_outcome(transaction, &attempt, &identifier).await?;
                 cohort_scoring::make_due(transaction, &[examination.id]).await?;
             }
             Ok(Changed::recorded_if(
                 changes,
                 Json(answer),
-                AuditRecord::new("outcome.supply", &id),
+                AuditRecord::new("outcome.supply", &resource),
             ))
         },
     )
@@ -298,7 +341,8 @@ pub(crate) async fn settle_unconfirmed(
     let attempts: Vec<provatia_kernel_client::AttemptId> = lost
         .iter()
         .filter(|(action, _)| action == UNCONFIRMED)
-        .map(|(_, attempt)| attempt.clone().into())
+        .filter_map(|(_, outcome)| outcome.split_once('/'))
+        .map(|(attempt, _)| attempt.to_owned().into())
         .collect();
     let entries = entries::list_by_attempt(transaction, &attempts).await?;
     let examinations: Vec<ExaminationId> = entries

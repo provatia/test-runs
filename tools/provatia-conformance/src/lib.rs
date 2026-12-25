@@ -1,17 +1,16 @@
-//! The conformance suite's checks and runner: it checks the fixtures in
-//! `conformance/`, runs them against an implementation, keeps the coverage
-//! matrix, and checks that `provatia-qti` models every element and attribute
-//! of the QTI XSD and of the PNP profile's XSD. Run from the repository root;
-//! `conformance/README.md` describes each command. Beside the command line,
-//! the library runs scripts in the form of a runtime fixture, as
-//! `provatia-programmes` does.
+//! The conformance suite's checks and runner: it checks what `conformance/`
+//! holds, and that `provatia-qti` models what the QTI XSD and the PNP
+//! profile's XSD declare, and it runs the fixtures against an implementation.
+//! Run from the repository root; `conformance/README.md` describes each
+//! command. Beside the command line, the library runs scripts in the form of
+//! a runtime fixture, as `provatia-programmes` does.
 
 mod certification;
+mod coverage;
 mod files;
 mod fixtures;
 mod information_model;
 mod interpretations;
-mod matrix;
 mod model;
 mod runner;
 #[cfg(test)]
@@ -20,17 +19,16 @@ mod xsd;
 
 use std::error::Error;
 use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use provatia_qti::xml;
 
-use crate::fixtures::{FixtureId, features, provenance, schema};
+use crate::fixtures::{Fixture, features, provenance, schema};
 use crate::information_model::InformationModel;
-use crate::matrix::{coverage, derive};
 use crate::runner::adapter;
+use crate::xsd::Schema;
 
 pub use crate::runner::report::Verdict;
 pub use crate::runner::run_scripts;
@@ -48,7 +46,7 @@ const QTI_XSD: &str =
     "conformance/sources/purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd";
 const PNP_XSD: &str =
     "conformance/sources/purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_afa3p0pnp_v1p0.xsd";
-const COVERAGE_MATRIX: &str = "conformance/coverage-matrix.tsv";
+const COVERAGE_EXCLUSIONS: &str = "conformance/coverage-exclusions.tsv";
 const FIXTURES: &str = "conformance/fixtures";
 const SCHEMAS: &str = "conformance/schemas";
 const README: &str = "conformance/README.md";
@@ -64,21 +62,17 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Check every fixture: against the JSON Schema of its format; that it
-    /// cites a public document and a section, and the QTI 3.0.1 information
-    /// model, as fetched by `conformance/fetch-sources.sh`, with a section
-    /// that says what it quotes; that each feature it lists is an identifier
-    /// of Appendix A of the Conformance Certification Guide, one a document
-    /// can use being used by its documents; and that it lists the feature of
-    /// each construct that holds an element the coverage matrix names it for.
-    /// Check that every fixture the coverage matrix names exists, and that the
-    /// interpretation record agrees with the fixtures, tests, and documents
-    /// that rely on its entries or cite them. Exits with status 1 when one of
-    /// these fails.
+    /// Check the suite, with the sources `conformance/fetch-sources.sh`
+    /// fetches: the format, the citations, and the features of every fixture;
+    /// the interpretation record; that a fixture or a recorded reason stands
+    /// for every element and attribute of the QTI 3.0.1 XSD; and that the
+    /// model of `provatia-qti` reads every element and attribute of that XSD
+    /// and of the PNP profile's. Exits with status 1 when one of these fails.
     Check,
     /// Run every runtime fixture against an implementation through its
-    /// adapter, a program given after `--` that speaks the adapter protocol.
-    /// Exits with status 1 when a fixture fails.
+    /// adapter, a program given after `--` that speaks the adapter protocol,
+    /// and write the conformance report. Exits with status 1 unless every
+    /// fixture passed.
     Run {
         /// The adapter program and its arguments.
         #[arg(last = true, required = true)]
@@ -86,35 +80,11 @@ enum Command {
     },
     /// Write the conformance report of a player from the verdicts its driver
     /// gave the rendering fixtures: a file with a line for each, in the form
-    /// the report gives a fixture's verdict. Exits with status 1 when a
-    /// fixture failed.
+    /// the report gives a fixture's verdict. Exits with status 1 unless every
+    /// fixture passed.
     Report {
         /// The file of the verdicts.
         verdicts: PathBuf,
-    },
-    /// Report the entries of the coverage matrix, those of the QTI 3.0.1 XSD
-    /// that it lacks included, that name no fixture and no
-    /// reason, leaving out `qti-custom-interaction`, `qti-custom-operator`,
-    /// and their attributes, whose behaviour QTI leaves to a vendor. Exits
-    /// with status 1 when there is one.
-    Coverage,
-    /// Report the elements and attributes of the QTI 3.0.1 XSD and of the
-    /// XSD of the QTI 3 profile of AccessForAll PNP 3.0, as fetched by
-    /// `conformance/fetch-sources.sh`, that the model of `provatia-qti` does
-    /// not read. Exits with status 1 when there is one.
-    Model,
-    /// Generate the coverage matrix from the QTI 3.0.1 XSD, as fetched by
-    /// `conformance/fetch-sources.sh`, keeping the fixtures and reasons
-    /// already recorded in it.
-    Matrix,
-    /// Record in the coverage matrix that a fixture exercises the given
-    /// entries, each written as `element` or `element/@attribute`.
-    Register {
-        /// The fixture's identifier, such as `runtime/choice/single-selection`.
-        fixture: String,
-        /// The entries the fixture exercises.
-        #[arg(required = true)]
-        entries: Vec<String>,
     },
 }
 
@@ -130,99 +100,41 @@ pub fn run_command_line() -> ExitCode {
 }
 
 fn run(command: Command) -> Result<ExitCode> {
-    let matrix_path = Path::new(COVERAGE_MATRIX);
-    match command {
-        Command::Check => check(),
+    let fixtures = fixtures::discover(Path::new(FIXTURES))?;
+    let report = match command {
+        Command::Check => return check(&fixtures),
         Command::Run { adapter } => {
-            let fixtures = fixtures::discover(Path::new(FIXTURES))?;
             let mut adapter = adapter::Process::spawn(&adapter, adapter::DEADLINE)?;
-            let report = runner::run(&fixtures, &mut adapter)?;
-            print!("{report}");
-            Ok(exit_code(report.passes()))
+            runner::run(&fixtures, &mut adapter)?
         }
         Command::Report { verdicts } => {
-            let fixtures = fixtures::discover(Path::new(FIXTURES))?;
-            let report = runner::report::Report::of_rendering(&fixtures, &read(&verdicts)?)?;
-            print!("{report}");
-            Ok(exit_code(report.passes()))
+            runner::report::Report::of_rendering(&fixtures, &read(&verdicts)?)?
         }
-        Command::Coverage => {
-            // An entry the XSD declares and the matrix lacks joins it here
-            // without a fixture or a reason.
-            let root = xml::parse(&read(Path::new(QTI_XSD))?)?;
-            let declared = derive::derive(&xsd::Schema::new(&root)?)?;
-            let (matrix, _) = matrix::merge(declared, &matrix::from_tsv(&read(matrix_path)?)?);
-            let report = coverage::Report::new(&matrix);
-            print!("{report}");
-            Ok(exit_code(report.passes()))
-        }
-        Command::Model => {
-            let reports = model::reports(Path::new(QTI_XSD), Path::new(PNP_XSD))?;
-            for report in &reports {
-                print!("{report}");
-            }
-            Ok(exit_code(reports.iter().all(model::Report::passes)))
-        }
-        Command::Matrix => {
-            let root = xml::parse(&read(Path::new(QTI_XSD))?)?;
-            let generated = derive::derive(&xsd::Schema::new(&root)?)?;
-            let existing = match fs::read_to_string(matrix_path) {
-                Ok(text) => matrix::from_tsv(&text)?,
-                Err(error) if error.kind() == ErrorKind::NotFound => matrix::Matrix::new(),
-                Err(error) => return Err(format!("{COVERAGE_MATRIX}: {error}").into()),
-            };
-            let (merged, dropped) = matrix::merge(generated, &existing);
-            fs::write(matrix_path, matrix::to_tsv(&merged))?;
-            println!("wrote {} entries to {COVERAGE_MATRIX}", merged.len());
-            for key in dropped {
-                println!(
-                    "dropped {key}, which the XSD no longer declares, with its fixtures or reason"
-                );
-            }
-            Ok(ExitCode::SUCCESS)
-        }
-        Command::Register { fixture, entries } => {
-            let fixture = FixtureId::new(fixture);
-            if !fixtures::discover(Path::new(FIXTURES))?
-                .iter()
-                .any(|known| known.id == fixture)
-            {
-                return Err(format!("{fixture} is not a fixture under {FIXTURES}").into());
-            }
-            let keys = entries
-                .iter()
-                .map(|entry| entry.parse())
-                .collect::<Result<Vec<matrix::Key>, String>>()?;
-            let mut matrix = matrix::from_tsv(&read(matrix_path)?)?;
-            matrix::register(&mut matrix, &fixture, &keys)?;
-            fs::write(matrix_path, matrix::to_tsv(&matrix))?;
-            println!("registered {fixture} for {} entries", keys.len());
-            Ok(ExitCode::SUCCESS)
-        }
-    }
+    };
+    print!("{report}");
+    Ok(exit_code(report.passes()))
 }
 
 /// Runs the checks of the `check` command, prints each problem found, and
 /// exits with status 1 when there is one.
-fn check() -> Result<ExitCode> {
-    let fixtures = fixtures::discover(Path::new(FIXTURES))?;
+fn check(fixtures: &[Fixture]) -> Result<ExitCode> {
     let documents = provenance::public_documents(&read(Path::new(README))?)?;
-    let matrix = matrix::from_tsv(&read(Path::new(COVERAGE_MATRIX))?)?;
     let information_model = InformationModel::new(&read(Path::new(INFORMATION_MODEL))?);
     let record = read(Path::new(INTERPRETATIONS))?;
-    let mut problems = schema::check(&fixtures, Path::new(SCHEMAS))?;
-    for fixture in &fixtures {
+    let mut problems = schema::problems(fixtures, Path::new(SCHEMAS))?;
+    for fixture in fixtures {
         problems.extend(provenance::problems(fixture, &documents));
         problems.extend(information_model.fixture_problems(fixture));
-        problems.extend(features::problems(fixture, &matrix)?);
+        problems.extend(fixture.unnamed_documents()?);
+        problems.extend(features::problems(fixture)?);
+        problems.extend(interpretations::shared_choices(fixture)?);
     }
-    problems.extend(features::unshown(&fixtures));
-    let known = fixtures.iter().map(|fixture| fixture.id.clone()).collect();
-    problems.extend(matrix::unknown_fixtures(&matrix, &known));
-    let named_in = files::repository_files(Path::new("."), &["*.md", "*.rs", "*.ts"])?;
+    problems.extend(features::unshown(fixtures));
+    let named_in =
+        files::repository_files(Path::new("."), &["*.json", "*.md", "*.rs", "*.ts", "*.tsv"])?;
     problems.extend(interpretations::problems(
         &record,
-        &fixtures,
+        fixtures,
         Path::new("."),
         &named_in,
     )?);
@@ -232,6 +144,29 @@ fn check() -> Result<ExitCode> {
             .into_iter()
             .map(|problem| format!("{INTERPRETATIONS}, {problem}")),
     );
+    let qti_root = xml::parse(&read(Path::new(QTI_XSD))?)?;
+    let qti = Schema::new(&qti_root)?;
+    problems.extend(coverage::problems(
+        &qti,
+        fixtures,
+        &read(Path::new(COVERAGE_EXCLUSIONS))?,
+    )?);
+    let pnp_root = xml::parse(&read(Path::new(PNP_XSD))?)?;
+    let pnp = Schema::new(&pnp_root)?;
+    // The model reads the PNP document of one candidate, whose root this is,
+    // and not the records of several.
+    let candidate = pnp.global("access-for-all-pnp")?;
+    let unread = [
+        ("QTI 3.0.1 XSD", model::unread(&qti, &qti.globals()?)?),
+        ("PNP profile's XSD", model::unread(&pnp, &[candidate])?),
+    ];
+    for (xsd, entries) in unread {
+        problems.extend(
+            entries
+                .iter()
+                .map(|entry| format!("provatia-qti does not read {entry} of the {xsd}")),
+        );
+    }
     for problem in &problems {
         println!("{problem}");
     }

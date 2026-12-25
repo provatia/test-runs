@@ -11,7 +11,7 @@ use std::time::Duration;
 use provatia_authoring::templates::TemplateId;
 use provatia_qti::{AssessmentTest, Cardinality, binding};
 use provatia_qti_runtime::{TestContent, TestSession, Timestamp};
-use provatia_runtime_adapter::{Applied, OpenSession, apply, open, parse_timestamp};
+use provatia_runtime_adapter::{OpenSession, Refusal, apply, open, parse_timestamp};
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
@@ -119,7 +119,9 @@ impl Attempt {
 
     fn session(&self) -> (&TestContent, &TestSession) {
         match &self.0 {
-            OpenSession::Test { content, session } => (content, session),
+            OpenSession::Test {
+                content, session, ..
+            } => (content, session),
             OpenSession::Item { .. } => panic!("the session of an item"),
         }
     }
@@ -141,8 +143,13 @@ impl Attempt {
         Some(binding::to_json(value, Cardinality::Single))
     }
 
-    fn apply(&mut self, input: &Value, at: Timestamp) -> Applied {
-        apply(&mut self.0, input, at).expect("the input applies")
+    /// Applies `input`, and says whether the runtime accepted it.
+    fn apply(&mut self, input: &Value, at: Timestamp) -> bool {
+        match apply(&mut self.0, input, at) {
+            Ok(()) => true,
+            Err(Refusal::Rejected) => false,
+            Err(refusal) => panic!("{input} does not apply: {refusal:?}"),
+        }
     }
 }
 
@@ -222,13 +229,15 @@ impl Beside<'_> {
             .position()
             .is_some_and(|(part, _)| self.unchosen.contains(&part))
         {
-            attempt.apply(&json!({ "type": "endTestPart" }), now);
+            let ended = attempt.apply(&json!({ "type": "endTestPart" }), now);
+            assert!(ended, "{at}: a part that was not chosen does not end");
         }
     }
 
     /// Applies `input`, which the candidate gave in `part` of the simulation,
-    /// where it concerns a test part or an outcome of the template.
-    fn apply(&mut self, input: &Value, part: Option<&String>, at: &str) -> Option<Applied> {
+    /// where it concerns a test part or an outcome of the template, and says
+    /// whether the runtime accepted it.
+    fn apply(&mut self, input: &Value, part: Option<&String>, at: &str) -> Option<bool> {
         let now = self.time(at);
         let input = &self.marked(input);
         let attempt = self.attempt.as_mut()?;
@@ -239,9 +248,9 @@ impl Beside<'_> {
             ("endTest", _) => true,
             _ => part.is_some_and(|part| names.contains_key(part)),
         };
-        let applied = concerns.then(|| attempt.apply(&self.filled.named(input), now));
+        let accepted = concerns.then(|| attempt.apply(&self.filled.named(input), now));
         self.leave_unchosen(at);
-        applied
+        accepted
     }
 
     /// The value the template gives the simulation's `outcome`, if it has it.
@@ -294,18 +303,20 @@ fn differences(
             template.pass(part.as_ref(), session, last, at);
         }
         last = at;
-        let applied = attempt.apply(&input, time(at));
+        let accepted = attempt.apply(&input, time(at));
         for template in &mut *beside {
             let id = &template.filled.id;
-            if let Some(other) = template.apply(&input, part.as_ref(), at)
-                && other != applied
-            {
-                differences.push(format!("{at}: {input}: {applied:?}, in {id} {other:?}"));
+            let other = template.apply(&input, part.as_ref(), at);
+            if other.is_some_and(|other| other != accepted) {
+                let taken = if accepted { "accepted" } else { "rejected" };
+                differences.push(format!("{at}: {input}: {taken}, but not in {id}"));
             }
         }
         let stated = step["expect"]["test"]["variables"].as_object();
         for (outcome, stated) in stated.into_iter().flatten() {
-            if left_out == Some(outcome) {
+            // A template offers no choice, which alone leaves a test without its
+            // total.
+            if left_out == Some(outcome) || (outcome == "SCORE" && stated["base"].is_null()) {
                 continue;
             }
             let mut given = stated["base"].is_null();
@@ -330,8 +341,8 @@ fn differences(
 /// The traits of each question of `sheet` that is scored by them.
 fn traits(sheet: &FormatSheet) -> BTreeMap<String, &[Trait]> {
     let mut traits = BTreeMap::new();
-    for section in sheet.parts.iter().flat_map(|part| &part.sections) {
-        let of = section.scoring.traits.as_slice();
+    for section in sheet.sections() {
+        let of = section.scoring.traits();
         if !of.is_empty() {
             let questions = package::item_identifiers(section).expect("the questions");
             traits.extend(questions.into_iter().map(|question| (question, of)));
@@ -346,13 +357,13 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
     let written = tempfile::tempdir().expect("a directory");
     package::write_simulation(programme, written.path()).expect("the simulation is written");
     let package = written.path().join(package::PACKAGE);
-    let sheet = FormatSheet::new(&programme.format).expect("the format sheet");
+    let sheet = &programme.sheet;
     let test = crate::read(&package.join(package::TEST)).expect("the package's test");
     let simulation = AssessmentTest::read(&test).expect("the test reads");
     let filled = super::filled(programme, templates, &test).expect("the templates are filled");
-    let traits = traits(&sheet);
+    let traits = traits(sheet);
     // The questions as a template takes them, each with one score.
-    let mut one_score = FormatSheet::new(&programme.format).expect("the format sheet");
+    let mut one_score = sheet.clone();
     one_score.join_traits();
     let questions = tempfile::tempdir().expect("a directory");
     let files = package::files(&programme.name, &one_score).expect("the questions");
@@ -362,12 +373,12 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
         .into_iter()
         .zip(&filled)
         .map(|((template, parts), test)| {
-            let kept = templates::kept(&programme.format, Some(&parts)).expect("its test parts");
+            let kept = templates::kept(sheet, Some(&parts)).expect("its test parts");
             Filled::new((template, test), &kept, (&simulation, questions.path()))
         })
         .collect();
-    let left_out = templates::total_of_choices(&sheet).then_some("SCORE");
-    let scripts = scripts::read(root, programme, &sheet).expect("the scripts");
+    let left_out = templates::total_of_choices(sheet).then_some("SCORE");
+    let scripts = scripts::read(root, programme).expect("the scripts");
     let mut found = Vec::new();
     for (name, script) in scripts {
         let chosen = &script["session"]["context"]["variables"][package::CHOSEN];

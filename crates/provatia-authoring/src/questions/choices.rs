@@ -104,7 +104,7 @@ pub struct HowMany {
 impl HowMany {
     /// Whether it states nothing.
     #[must_use]
-    pub fn is_open(&self) -> bool {
+    pub fn is_default(&self) -> bool {
         *self == Self::default()
     }
 

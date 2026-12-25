@@ -23,7 +23,7 @@
             }
           ],
           "demands": [
-            "admission-closes-before-start",
+            "admission-closes",
             "identity-check-before-start",
             "candidate-photo-at-check-in",
             "biometric-identity"

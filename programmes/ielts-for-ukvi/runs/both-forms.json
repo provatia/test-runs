@@ -1,0 +1,118 @@
+{
+  "title": "A candidate for whom the papers of both forms were entered is given them all, each with its band, and there is no overall band",
+  "scenarios": ["programmes/coverage#Both forms chosen"],
+  "session": {
+    "at": "2027-03-13T09:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": [
+              "reading-academic",
+              "reading-general",
+              "writing-academic",
+              "writing-general"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2027-03-13T09:10:00+07:00",
+      "answers": {
+        "LISTENING2": "ABCA......",
+        "LISTENING3": "ABCAB....."
+      }
+    },
+    {
+      "at": "2027-03-13T09:20:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "reading-academic",
+            "item": "READING_ACADEMIC-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:21:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "reading-general",
+            "item": "READING_GENERAL-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:22:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "writing-academic",
+            "item": "WRITING_ACADEMIC-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:23:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "writing-general",
+            "item": "WRITING_GENERAL-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:24:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "LISTENING_SCALED": {
+              "base": {
+                "float": 3
+              }
+            },
+            "READING_ACADEMIC_SCALED": {
+              "base": {
+                "float": 0
+              }
+            },
+            "READING_GENERAL_SCALED": {
+              "base": {
+                "float": 0
+              }
+            },
+            "SCORE": {
+              "base": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -268,7 +268,8 @@ async fn administration_is_refused_to_every_request_but_an_administrators_staff_
                 assert_eq!(problem["code"], "staff_member_required", "{what}");
             }
             Needs::Scope(_)
-            | Needs::Both(_)
+            | Needs::AndEither(..)
+            | Needs::Each(_)
             | Needs::Either(_)
             | Needs::ByState(_)
             | Needs::ByRequest(_) => {

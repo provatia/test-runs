@@ -5,16 +5,11 @@
 use provatia_qti::{AssessmentTest, BaseType, OutcomeDeclaration};
 use serde_json::Value;
 
-/// Each score of the test document `document`, at `path`, that none of
-/// `scripts` expects above its least, which is its normal minimum, or 0
-/// where it declares none. A score that is given from outside the test, as
+/// Each score of `test`, that of the scripts of the directory `path`, that
+/// none of `scripts` expects above its least, which is its normal minimum, or
+/// 0 where it declares none. A score that is given from outside the test, as
 /// a cohort score is, no script of one attempt can show.
-pub(crate) fn problems(path: &str, document: &str, scripts: &[Value]) -> Vec<String> {
-    // What a document that cannot be read lacks, the comparison with the
-    // format sheet says.
-    let Ok(test) = AssessmentTest::read(document) else {
-        return Vec::new();
-    };
+pub(crate) fn problems(path: &str, test: &AssessmentTest, scripts: &[Value]) -> Vec<String> {
     test.outcome_declarations
         .iter()
         .filter(|outcome| {
@@ -56,7 +51,13 @@ mod tests {
     use super::*;
     use crate::test_material::{programme, written_file};
 
-    const PATH: &str = "programmes/toefl-itp/package/test.xml";
+    const PATH: &str = "programmes/toefl-itp/runs";
+
+    /// The problems of `scripts` of the test document `document`.
+    fn problems_of(document: &str, scripts: &[Value]) -> Vec<String> {
+        let test = AssessmentTest::read(document).expect("a test");
+        problems(PATH, &test, scripts)
+    }
 
     /// A script whose last step expects the points of Listening and Reading
     /// and their sum.
@@ -76,13 +77,13 @@ mod tests {
         // programmes/coverage#Score that is 0 in every script
         let document = written_file(&programme().format, "test.xml");
         assert_eq!(
-            problems(PATH, &document, &[script(3.0, 0.0), script(0.0, 0.0)]),
+            problems_of(&document, &[script(3.0, 0.0), script(0.0, 0.0)]),
             [format!(
                 "{PATH}: reading1: no script expects the score above 0, its least"
             )]
         );
         assert_eq!(
-            problems(PATH, &document, &[script(3.0, 0.0), script(0.0, 2.0)]),
+            problems_of(&document, &[script(3.0, 0.0), script(0.0, 2.0)]),
             Vec::<String>::new()
         );
     }
@@ -95,13 +96,13 @@ mod tests {
             1,
         );
         assert_eq!(
-            problems(PATH, &document, &[script(3.0, 31.0)]),
+            problems_of(&document, &[script(3.0, 31.0)]),
             [format!(
                 "{PATH}: reading1: no script expects the score above 31, its least"
             )]
         );
         assert_eq!(
-            problems(PATH, &document, &[script(3.0, 32.0)]),
+            problems_of(&document, &[script(3.0, 32.0)]),
             Vec::<String>::new()
         );
     }
@@ -114,7 +115,7 @@ mod tests {
             1,
         );
         assert_eq!(
-            problems(PATH, &document, &[script(3.0, 0.0)]),
+            problems_of(&document, &[script(3.0, 0.0)]),
             Vec::<String>::new()
         );
     }

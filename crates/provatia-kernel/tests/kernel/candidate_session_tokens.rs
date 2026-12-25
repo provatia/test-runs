@@ -1,6 +1,9 @@
 //! Candidate session tokens: what one authorises and until when, and its
 //! revocation.
 
+use std::time::Duration;
+
+use provatia_service_testing::content::files;
 use provatia_service_testing::wait_for_locks;
 use reqwest::StatusCode;
 use serde_json::json;
@@ -19,16 +22,6 @@ fn issued_token(issued: &Checked) -> String {
         .as_str()
         .expect("the candidate session token is a string")
         .to_owned()
-}
-
-/// Makes the candidate session tokens of the tenant of `attempt` older by
-/// `interval`.
-async fn age(attempt: &CandidateAttempt, interval: &str) {
-    sqlx::query("UPDATE candidate_session_tokens SET expires_at = expires_at - $1::text::interval")
-        .bind(interval)
-        .execute(&attempt.tenant.database())
-        .await
-        .expect("the candidate session tokens are aged");
 }
 
 /// kernel/access#Candidate session token used on another attempt
@@ -70,12 +63,10 @@ async fn a_candidate_session_token_is_refused_on_a_management_endpoint() {
 /// kernel/access#Expired candidate session token
 #[tokio::test]
 async fn an_expired_candidate_session_token_is_refused_as_unauthenticated() {
-    let attempt = CandidateAttempt::start().await;
-    // As if the token were used 5 seconds before 12 hours after its issue,
-    // when it still authorises, and then 12 hours and 1 second after it.
-    age(&attempt, "11 hours 59 minutes 55 seconds").await;
+    let attempt = CandidateAttempt::start_with_own_clock(&files()).await;
+    attempt.pass(Duration::from_mins(12 * 60 - 1)).await;
     assert_eq!(attempt.item().await.status, StatusCode::OK);
-    age(&attempt, "6 seconds").await;
+    attempt.pass(Duration::from_mins(1)).await;
     let refused = attempt.item().await;
     assert_eq!(
         (refused.status, refused.code()),
@@ -126,11 +117,11 @@ async fn a_token_issued_for_a_completed_attempt_opens_its_review() {
 /// kernel/attempts#Candidate session token expired mid-attempt
 #[tokio::test]
 async fn a_token_issued_after_the_first_expired_continues_the_same_attempt() {
-    let first = CandidateAttempt::start().await;
+    let first = CandidateAttempt::start_with_own_clock(&files()).await;
     first.view().await;
     let saved = first.save("I1", "save-1", 0, "ChoiceB").await;
     assert_eq!(saved.status, StatusCode::OK);
-    age(&first, "12 hours").await;
+    first.pass(Duration::from_hours(12)).await;
     let expired = first.item().await;
     assert_eq!(
         (expired.status, expired.code()),

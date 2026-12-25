@@ -1,12 +1,16 @@
 import type { EntryRecord, Report } from "@provatia/platform-client";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 
 import { useLoaded } from "../../../../src/api/loading.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { EntryRecordSection } from "../../../../src/screens/examinations/invigilation/entry-record.tsx";
 import { ReportScreen } from "../../../../src/screens/examinations/report.tsx";
-import { shownClock, shownTime } from "../../../../src/time/shown.ts";
+import {
+  shownClock,
+  shownDate,
+  shownTime,
+} from "../../../../src/time/shown.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -194,6 +198,39 @@ test("the record of an entry moved and the report name the examination it went t
   expect(report).toContain("Ani was moved to Mars, make-up: Taken ill, 09:20");
 });
 
+test("the report says who was refused, apart from who had not started in time", async () => {
+  const refused = {
+    type: "entry.refused",
+    occurred_at: "2027-01-11T08:10:00Z",
+    entry: "ent_1",
+  };
+  answerRequests((path) =>
+    path.endsWith("/report")
+      ? {
+          ...REPORT,
+          attendance: [
+            { entry: "ent_1", name: "Ani", state: "refused", attempts: [] },
+          ],
+          happenings: [
+            { ...refused, actor: "stf_1" },
+            { ...refused, actor: "assessment_platform" },
+          ],
+        }
+      : { id: "exm_1", title: "Mars", state: "closed" },
+  );
+  const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
+  await expect.poll(() => host.querySelectorAll("ol > li").length).toBe(2);
+
+  const said = [...host.querySelectorAll("ol > li")].map(
+    (item) => item.textContent,
+  );
+  expect(said[0]).toContain("Ani was refused.");
+  expect(said[1]).toContain("Ani had not started when admission ended.");
+  expect(host.querySelector("tbody tr")?.textContent).toContain(
+    WORDS.states.refused,
+  );
+});
+
 test("the record of an entry withdrawn and reinstated and the report say why, where a reason was given", async () => {
   const happening = {
     occurred_at: "2027-01-11T09:20:00Z",
@@ -286,4 +323,81 @@ test("the record parts who did something from what it was done to", async () => 
   expect(host.textContent).toContain(
     `${actors.candidate}, mechanics, ${incidents.minutesGiven("5")}`,
   );
+});
+
+/** platform/staff-interface/examinations#Room signed on a phone */
+test("the report of a room begins with who did not take it, and is signed for that room", async () => {
+  const attended = (number: number, name: string, state: string) => ({
+    entry: `ent_${String(number)}`,
+    number,
+    name,
+    reference: `2027-000${String(number)}`,
+    room: "Bandung 1",
+    state,
+    attempts:
+      state === "completed"
+        ? [
+            {
+              attempt: "att_1",
+              started_at: "2027-01-16T01:00:00Z",
+              completed_at: "2027-01-16T03:04:00Z",
+            },
+          ]
+        : [],
+  });
+  const sent: unknown[] = [];
+  const asked = answerRequests((path, body) => {
+    if (body !== undefined) {
+      sent.push([path, JSON.parse(body)]);
+    }
+    return path.includes("/report")
+      ? {
+          ...REPORT,
+          room: "Bandung 1",
+          attendance: [
+            attended(1, "Ani", "completed"),
+            attended(2, "Citra", "refused"),
+            attended(3, "Budi", "absent"),
+          ],
+        }
+      : { id: "exm_1", title: "Mars", state: "published" };
+  });
+  history.replaceState(null, "", "?room=Bandung+1");
+  onTestFinished(() => history.replaceState(null, "", location.pathname));
+  const { host } = showScreen(
+    <Toasts>
+      <ReportScreen id="exm_1" maySign />
+    </Toasts>,
+  );
+
+  await expect
+    .poll(() => host.querySelector("h1")?.textContent)
+    .toBe(WORDS.heading("Bandung 1"));
+  expect(asked()).toContain("/v1/examinations/exm_1/report?room=Bandung+1");
+  expect(host.textContent).toContain(shownDate("2027-01-16T03:04:00Z", "en"));
+  expect(host.querySelector("h2")?.textContent).toBe("2 of 3 did not take it");
+  expect(
+    [...host.querySelectorAll("section:first-of-type li")].map(
+      (row) => row.textContent,
+    ),
+  ).toEqual(["Budi2027-0003Absent", "Citra2027-0002Refused"]);
+  const list = host.querySelector("details");
+  expect(list?.open).toBe(false);
+  expect(list?.querySelector("summary")?.textContent).toBe(
+    "Attendance list, 3 candidates",
+  );
+  expect(
+    [...host.querySelectorAll("tbody th")].map((cell) => cell.textContent),
+  ).toEqual(["2027-0001", "2027-0003", "2027-0002"]);
+  expect(host.textContent).toContain(WORDS.ofRoomAlone);
+  dispatchEvent(new Event("beforeprint"));
+  expect(list?.open).toBe(true);
+
+  press(buttonOf(host, WORDS.sign));
+
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      ["/v1/examinations/exm_1/report/signatures", { room: "Bandung 1" }],
+    ]);
 });

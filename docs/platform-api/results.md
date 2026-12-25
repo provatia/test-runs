@@ -4,7 +4,7 @@ The results of an examination and of a candidate record, their release, and what
 
 ## Results of an examination
 
-`GET /v1/examinations/{examination}/results`, with `results:read`, lists a page of the entries that have made an attempt, each with the candidate's name and reference, when its results were released, whether it is [`withdrawn`](examinations.md#withdrawal), and each attempt it was admitted to: its identifier, its number in the order the candidate started them, when it started and completed, its status, `in_progress`, `awaiting_marking`, `awaiting_cohort_scores` while only its examination's [cohort scores](#cohort-scores) are missing, `awaiting_outcome` while an [outcome its CAT engine left out](#an-outcome-a-cat-engine-left-out) is, `final`, or `cancelled` by its [candidate](#cancelling-a-result), the test's outcomes with the maxima the test version declares, as the kernel holds them at the request, as `sections_cut_short`, the QTI identifiers of the sections [a CAT engine's failure cut short](#a-section-a-cat-engines-failure-cut-short), whether a request [`terminated`](invigilation.md#terminating-an-attempt) it, and, as `not_rescored`, whether a rescoring [left a score](#a-score-a-rescoring-left) in its result; in an examination that [ranks](#rank), each ranked entry has its `rank`: its `rank`, the number `ranked`, and the `attempt` it is ranked by. An attempt is `in_progress` until the assessment platform has followed the kernel's event of its completion:
+`GET /v1/examinations/{examination}/results`, with `results:read`, lists a page of the entries that have made an attempt, each with the candidate's name and reference, when its results were released, whether it is [`withdrawn`](examinations.md#withdrawal), and each attempt it was admitted to: its identifier, its number in the order the candidate started them, when it started and completed, its status, `in_progress`, `awaiting_marking`, `awaiting_cohort_scores` while only its examination's [cohort scores](#cohort-scores) are missing, `awaiting_outcome` while a score [from elsewhere](#scores-from-elsewhere) or one [a CAT engine left out](#an-outcome-a-cat-engine-left-out) is, `final`, or `cancelled` by its [candidate](#cancelling-a-result), the test's outcomes with the maxima the test version declares, as the kernel holds them at the request, one that rests on a score still awaited without a `value`, as `sections_cut_short`, the QTI identifiers of the sections [a CAT engine's failure cut short](#a-section-a-cat-engines-failure-cut-short), whether a request [`terminated`](invigilation.md#terminating-an-attempt) it, and, as `not_rescored`, whether a rescoring [left a score](#a-score-a-rescoring-left) in its result; in an examination that [ranks](#rank), each ranked entry has its `rank`: its `rank`, the number `ranked`, and the `attempt` it is ranked by. An attempt is `in_progress` until the assessment platform has followed the kernel's event of its completion:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/results" \
@@ -88,17 +88,27 @@ jq '{reference, status, revisions, essay: (.items[] | select(.key == "ESSAY") | 
   "reference": "2027-0041",
   "status": "final",
   "revisions": [
-    { "number": 1, "reason": "completion", "revised_at": "2027-01-11T09:41:07.551902Z" },
-    { "number": 2, "reason": "external_score", "revised_at": "2027-01-11T11:02:33.180446Z" }
+    { "number": 1, "kind": "completion", "revised_at": "2027-01-11T09:41:07.551902Z", "given": [], "changed": [] },
+    {
+      "number": 2,
+      "kind": "mark",
+      "revised_at": "2027-01-11T11:02:33.180446Z",
+      "given": [],
+      "changed": [{ "identifier": "SCORE", "after": { "base": { "float": 4.0 } } }]
+    }
   ],
   "essay": {
     "key": "ESSAY",
     "number": 3,
     "item": "itm_01m9tk00c2fsx8h3w7r5k1d9qe",
     "version": 1,
+    "opened": true,
+    "maximum": 5.0,
     "outcomes": { "SCORE": { "base": { "float": 4.0 } } },
     "response": "rsp_01m9tn4cr6w2hk8zv5d0x3qjfa",
     "duration": 412.8,
+    "title": "Red planet, essay",
+    "correct_responses": { "RESPONSE": { "base": null } },
     "responses": { "RESPONSE": { "base": { "string": "Iron oxide in its dust" } } }
   }
 }
@@ -110,16 +120,21 @@ jq '{reference, status, revisions, essay: (.items[] | select(.key == "ESSAY") | 
 | `withdrawn`, `withdrawals` | Whether the entry is [withdrawn](examinations.md#withdrawal), and each withdrawal and reinstatement of it, in the order of time: its `type`, `entry.withdrawn` or `entry.reinstated`, its `actor`, `occurred_at`, and the `reason`, where one was given |
 | `engine_outcomes` | Each outcome of the test that its CAT engine sets and [staff may give](#an-outcome-a-cat-engine-left-out), with its `label`, the `number_type` it takes, `float` or `integer`, its `minimum` and `maximum`, where the test declares them, and `awaited`, whether the result still awaits it |
 | `sections_cut_short` | The QTI identifiers of the sections [a CAT engine's failure cut short](#a-section-a-cat-engines-failure-cut-short), empty when none was |
-| `revisions` | Each revision of the result with its number, when it was made, and why: `completion`, `external_score` for scores from outside the test, those of a mark or [cohort scores](#cohort-scores), `external_score_corrected` for a correction, or `rescored` |
-| `items` | Each item the attempt presented, in the test's order, with its [number](marking.md#the-examinations-to-mark) in the test, with the version that scored it, its outcomes, and the seconds the candidate spent on it |
+| `revisions` | Each revision of the result, with its number and when it was made, and its [`kind` and what it changed](#what-a-revision-changed) |
+| `test_title`, `test_version` | The title of the test and the number of its version |
+| `outcomes` | Every outcome of the test, one that rests on a score still awaited, which the kernel counts as 0, without a `value` |
+| `candidate_outcomes` | What the candidate reads once the results are released, as `GET /v1/entry/results` [gives it](#what-a-candidate-reads): without a `value` while one rests on a score still awaited |
+| `rank` | The [rank](#rank) of the entry, where this attempt decides it |
+| `report_number` | The number of its issued [score report](#score-reports), by which anyone looks it up, in an examination that issues them |
+| `items` | Each item the attempt was given, in the order of the numbers the candidate saw, with its `number`, and `last_number` where it holds several questions, whether the candidate `opened` it, the version that scored it or would have, the `maximum` that version declares for `SCORE`, whether the answer is `correct`, its outcomes, and the seconds the candidate spent on it. One never opened holds no outcome, one opened none that awaits its score, and one without a correct response no `correct` |
 | `response` | Of an item markers score, the [response to mark](marking.md#reading-the-marks-of-a-response) it is, by which its marks are read and its score [corrected](marking.md#correcting-a-score) |
 | `marks` | Of such an item, for a request that also has `marks:read`, its marks and the corrections of its scores, in the form `GET /v1/responses/{response}/marks` [answers with](marking.md#reading-the-marks-of-a-response) |
 | `not_rescored` | Of an item whose score its last [rescoring left as it was](#a-score-a-rescoring-left), the `version` it was not scored with and the `reason` |
-| `responses`, `comment` | For a request that also has `content:read`, the candidate's responses to the item, and the comment they saved on it, if any |
+| `title`, `chosen_labels`, `correct_labels`, `correct_responses`, `responses`, `comment` | For a request that reads the answers, the item's title, the labels of the choices chosen and of the right ones, as the candidate saw them, where its only interaction is a choice with labels, the correct responses, the candidate's responses, and the comment they saved, if any |
 
-A request without `content:read` or `marks:read` reads every other member. A response that is a file holds its name, its media type, and its `id`, with which `GET /v1/attempts/{attempt}/files/{file}`, with `content:read` as well, downloads it.
+A request reads the answers with `content:read` or, once the examination is closed, with `results:release`, so that who releases results answers a candidate without reading the item bank; the audit trail then [names the version of the test](audit.md#reading-the-trail) they read the answers of. Any other request reads every other member, and one without `marks:read` no `marks`. A response that is a file holds its name, its media type, and its `id`, with which `GET /v1/attempts/{attempt}/files/{file}` downloads it for a request that reads the answers.
 
-`GET /v1/attempts/{attempt}/result/items/{item_key}`, with `results:read` and `content:read`, gives one item of the result as the candidate was asked it and answered it: the item as the kernel's `scorer` view gives it, with its scoring rubric, its stimuli, its `title`, the kernel's base URL, against which its asset URLs resolve, the responses, and each outcome with the greatest value the version that scored it declares:
+`GET /v1/attempts/{attempt}/result/items/{item_key}` gives such a request one item of the result as the candidate saw it, its choices in their order, or, where a person scores it, as the kernel's `scorer` view gives it, with its scoring rubric. Before the close it answers one that has `results:release` alone with 409 and `examination_not_closed`. It gives the item, its stimuli, its `title`, the kernel's base URL, against which its asset URLs resolve, the responses, and each outcome with the greatest value the version that scored it declares:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/attempts/$attempt/result/items/ESSAY" | jq '{title, outcomes}'
@@ -134,16 +149,57 @@ staff "$PROVATIA_PLATFORM_URL/v1/attempts/$attempt/result/items/ESSAY" | jq '{ti
 }
 ```
 
+### What a revision changed
+
+Each revision has a `kind`:
+
+| `kind` | Made by |
+|---|---|
+| `completion` | The end of the attempt |
+| `mark` | The marks of a response |
+| `correction` | [Corrected scores](marking.md#correcting-a-score) of a response |
+| `outcome_given` | [A score from elsewhere](#scores-from-elsewhere), or [one a CAT engine left out](#an-outcome-a-cat-engine-left-out), that staff gave, with `given_by`, the staff member or the platform credential, and their `reason`, where they stated one |
+| `cohort_scores` | A computation of the [cohort scores](#cohort-scores) |
+| `rescored` | A [rescoring](#rescoring-an-examination) |
+
+`given` lists the test outcomes that came from outside the test with it, and `changed` each other outcome [candidates read](#outcomes-candidates-read) whose value it moved, each with its `identifier`, its `label`, and its value `before` and `after`. A value is left out where the outcome had none, or rested on a score still awaited:
+
+```json
+{
+  "number": 3,
+  "kind": "outcome_given",
+  "revised_at": "2027-01-18T06:20:11.402113Z",
+  "given_by": "stf_01m9tk00c2fsx8h3w7r5k1d9qe",
+  "reason": "Typed wrong: the announcement says 450",
+  "given": [{ "identifier": "SKD", "label": "SKD score", "before": { "base": { "float": 350.0 } }, "after": { "base": { "float": 450.0 } } }],
+  "changed": [{ "identifier": "FINAL", "label": "Final score", "before": { "base": { "float": 28.4545 } }, "after": { "base": { "float": 35.7273 } } }]
+}
+```
+
+## Scores from elsewhere
+
+A test may weigh a score that it does not measure, such as that of an earlier stage: it declares a test outcome `external-scored="externalMachine"`, a single number, with its `interpretation` as the label and `normal-minimum` and `normal-maximum` as the range, and `candidate_needs` of the [examination](examinations.md#context-of-the-attempts) names it under `scores`. An outcome that a [cohort score](#cohort-scores) targets is not among them, nor is one of a test with an adaptive section, whose [CAT engine](#an-outcome-a-cat-engine-left-out) sets it.
+
+The score belongs to the person in the examination, so the entry holds it, before the attempt, during it, and after it. `PUT /v1/examinations/{examination}/entries/{entry}/outcomes/{outcome}`, with `results:write`, gives it a `value`, a number within the range, or `null` for a candidate who has no such score, whose result goes without it. The entry lists it as `outcomes`, such as `{ "SKD": 350.0 }`. The Mars test needs none:
+
+```sh
+refused 404 not_found "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/entries/$ani_entry/outcomes/SKD" \
+  --request PUT --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
+  --json '{"value": 350}'
+```
+
+The kernel is given each score as the attempt is completed, before the result is final. A result without one awaits it, has the status `awaiting_outcome`, and is left out of [a release](#release) with `result_not_final`. A score given or changed after the attempt computes the entry's results again at once, with their rank and [score report](#score-reports), or, while the kernel does not answer, within 5 minutes of its answering again. Once the entry's results are released, a change of a score it holds states its `reason`, in 1 to 2,000 characters. The same value again changes nothing. Each change is a [revision of the result](#what-a-revision-changed), and is recorded as `outcome.supply`.
+
 ## An outcome a CAT engine left out
 
-A test with an adaptive section may declare a test outcome `external-scored="externalMachine"` for its CAT engine to set, such as the ability `THETA`. A result whose engine did not, as when it failed for [10 minutes](../kernel-api/deliveries.md), has the status `awaiting_outcome`, and [a release](#release) leaves its entry out with `result_not_final`, until `PUT /v1/attempts/{attempt}/result/outcomes/{outcome}`, with `results:write`, gives the outcome a `value`:
+A test with an adaptive section may declare a test outcome `external-scored="externalMachine"` for its CAT engine to set, such as the ability `THETA`. A result whose engine did not, as when it failed for [10 minutes](../kernel-api/deliveries.md), has the status `awaiting_outcome`, and [a release](#release) leaves its entry out with `result_not_final`, until `PUT /v1/attempts/{attempt}/result/outcomes/{outcome}`, with `results:write`, gives the outcome:
 
-| `value` | Meaning |
+| Member | Holds |
 |---|---|
-| A number of the outcome's type within its declared range | The score, in the place of the engine's |
-| `null` | The candidate has no such score, and the result goes without it |
+| `value` | A number of the outcome's type within its declared range; or `null`, by which the candidate has no such score and the result goes without it |
+| `reason` | Why, of at most 2,000 characters; required for a change once the entry's results are released |
 
-The kernel processes the test's outcomes again, and the answer is the outcome as a result lists it. A value given again, before a release or after it, replaces the earlier one, or the engine's, and the same value again changes nothing. Each change is recorded as `outcome.supply`. An outcome that the test does not declare so, or that a [cohort score](#cohort-scores) targets, is refused with 404 and `not_found`.
+The kernel processes the test's outcomes again, and the answer is the outcome as a result lists it. A value given again replaces the earlier one, or the engine's, and the same value again changes nothing. Each change is a [revision of the result](#what-a-revision-changed), and is recorded as `outcome.supply`, whose `resource` is the attempt and the outcome, such as `att_01m9tk00c2fsx8h3w7r5k1d9qe/outcomes/THETA`, without a value or a reason. An outcome that the test does not declare so, that a [cohort score](#cohort-scores) targets, or that [the entry holds](#scores-from-elsewhere), is refused with 404 and `not_found`.
 
 ## A section a CAT engine's failure cut short
 
@@ -151,19 +207,21 @@ When a CAT engine fails for [10 minutes](../kernel-api/deliveries.md), the adapt
 
 ## Exporting the results
 
-`GET /v1/examinations/{examination}/results/export`, with `results:read`, returns the results of the whole examination as comma-separated values (RFC 4180), in UTF-8: a first line that names the columns, `attempt` the number of the entry's attempt and `attempt_id` its identifier, `withdrawn`, `true` or `false`, whether the entry is [withdrawn](examinations.md#withdrawal), `sections_cut_short` before the rank and the outcomes in an examination whose test has an adaptive section, which holds the identifiers of the sections [a CAT engine's failure cut short](#a-section-a-cat-engines-failure-cut-short) with a space between two, `terminated`, `true` or `false`, and `rank` before the outcomes in an examination that [ranks](#rank), and `within_cut` after it where the rank states a [cut](#cut-by-rank), `true` or `false` in the row of the attempt an entry is ranked by, the last ones for the outcomes the test declares, and a row for each attempt, in order of reference. It is sent as it is written, the rows of 100 entries at a time, so a failure of the kernel after the first of them ends the answer before its last chunk, which a client such as `curl` reports as a transfer that is not complete. It is recorded in the audit trail as `examination.export_results`:
+`GET /v1/examinations/{examination}/results/export`, with `results:read`, returns the results of the whole examination as comma-separated values (RFC 4180), in UTF-8: a first line that names the columns, `room` where the candidate sits, `groups` the names of the [groups](candidates.md#groups) they are in now with `;` between two, `attempt` the number of the entry's attempt and `attempt_id` its identifier, `withdrawn`, `true` or `false`, whether the entry is [withdrawn](examinations.md#withdrawal), `sections_cut_short` before the rank and the outcomes in an examination whose test has an adaptive section, which holds the identifiers of the sections [a CAT engine's failure cut short](#a-section-a-cat-engines-failure-cut-short) with a space between two, `terminated`, `true` or `false`, and `rank` before the outcomes in an examination that [ranks](#rank), and `within_cut` after it where the rank states a [cut](#cut-by-rank), `true` or `false` in the row of the attempt an entry is ranked by, both empty where its result has changed since the ranks were computed, the last ones for the outcomes the test declares, and a row for each attempt, in order of reference. It is sent as it is written, the rows of 100 entries at a time, so a failure of the kernel after the first of them ends the answer before its last chunk, which a client such as `curl` reports as a transfer that is not complete. It is recorded in the audit trail as `examination.export_results`:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/results/export"
 ```
 
 ```text
-reference,name,attempt,attempt_id,status,started_at,completed_at,released_at,withdrawn,SCORE
-2027-0041,Ani Wulandari,1,att_01kepk4j4rfp0vh5wm3d2x8n6c,final,2027-01-11T08:03:52.104418Z,2027-01-11T09:41:07.551902Z,,false,3.0
-2027-0042,Budi Santoso,1,att_01kepk6t9qe4za71jv5s0rgb2y,in_progress,2027-01-11T08:05:10.660274Z,,,false,
+reference,name,room,groups,attempt,attempt_id,status,started_at,completed_at,released_at,withdrawn,SCORE
+2027-0041,Ani Wulandari,,,1,att_01kepk4j4rfp0vh5wm3d2x8n6c,final,2027-01-11T08:03:52.104418Z,2027-01-11T09:41:07.551902Z,,false,3.0
+2027-0042,Budi Santoso,,,1,att_01kepk6t9qe4za71jv5s0rgb2y,in_progress,2027-01-11T08:05:10.660274Z,,,false,
 ```
 
-A single number, truth value, identifier, or string is written as it is, and an outcome without a value leaves its cell empty. Any other value is written in the JSON binding of QTI values, as is a string that starts as a spreadsheet program's formula, which an outcome taken from a candidate's response may.
+A single number, truth value, identifier, or string is written as it is. An outcome without a value leaves its cell empty, and so does one that rests on a score still awaited, which the kernel [counts as 0](../kernel-api/results.md) until it is given. Any other value is written in the JSON binding of QTI values, as is a string that starts as a spreadsheet program's formula, which an outcome taken from a candidate's response may.
+
+`labels=true` names the column of an outcome by its `interpretation`, what the test says it means, such as "Final score", with the identifier after it in parentheses where two have the same. An outcome without one keeps its identifier.
 
 ## Readings at once
 
@@ -236,7 +294,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/attempts/$attempt/result/document"
 | `itemResult`, one for each item presented, for a request that also has `content:read` | The responses, the outcomes, the values of template variables, `numAttempts`, and `duration` in seconds. It is named by the item's reference in the test, and `sequenceIndex` tells apart the results of one that is presented more than once |
 
 - Its `datestamp` is the time of the revision it holds, so the later of two documents of an attempt has the later one.
-- An item that waits for a marker has the `sessionStatus` `pendingExternalScoring`, and every other `final`.
+- An item that waits for a score has the `sessionStatus` `pendingExternalScoring`, and every other `final`. An outcome of an item or of the test that rests on such a score holds no `value`.
 - A system that validates the document may read the line breaks of an answer as spaces, by the type the schema gives a value. Where paragraphs matter, read the answer from the [result](#the-result-of-an-attempt).
 - A file a candidate uploaded or recorded is named by its path in this API, `/v1/attempts/{attempt}/files/{file}`, and is not in the document.
 - It holds no name, reference, access need, comment, or right answer. The receiver learns who a candidate is from the `attempt_id` of the [table](#exporting-the-results), when it is given both.
@@ -264,7 +322,7 @@ A candidate [reads](#what-a-candidate-reads) the test outcomes of single cardina
 
 ## Rank
 
-An examination states as `rank` the `outcomes` it ranks its entries by, 1 to 5 test outcomes of single cardinality and base type `integer` or `float` its test version declares, in order, and as `shown_to_candidates` whether its candidates read their rank, which is false where they read `nothing`; `null` in a change removes it, and it changes until the first release. An entry that is not withdrawn is ranked by the result of its last completed attempt that is not [cancelled](#cancelling-a-result), once that result is `final` and no choice to cancel it is open: by the first outcome, highest first, then by each next one in turn, an outcome without a value below every other. Values are compared to 8 decimals. Entries equal in every outcome share a rank, and the next has the rank that counts them all, as 1, 2, 2, 4; a withdrawal or a reinstatement ranks them again. An entry whose last completed attempt was [terminated](invigilation.md#terminating-an-attempt), which is the measure for misconduct, has no rank and is not counted: no earlier attempt ranks in its place, a cancel of the terminated attempt's result changes nothing, and the results give the attempt `terminated` true. An attempt that a close or a [move](examinations.md#moving-an-entry) completed is not terminated. An outcome the test does not declare so is refused with 422 and `invalid_request`, naming it as `/rank/outcomes/0`.
+An examination states as `rank` the `outcomes` it ranks its entries by, 1 to 5 test outcomes of single cardinality and base type `integer` or `float` its test version declares, in order, and as `shown_to_candidates` whether its candidates read their rank, which is false where they read `nothing`; `null` in a change removes it, and it changes until the first release. An entry that is not withdrawn is ranked by the result of its last completed attempt that is not [cancelled](#cancelling-a-result), or by its first where its candidate reads the [solutions at completion](#solutions-at-completion), once that result is `final` and no choice to cancel it is open: by the first outcome, highest first, then by each next one in turn, an outcome without a value below every other. Values are compared to 8 decimals. Entries equal in every outcome share a rank, and the next has the rank that counts them all, as 1, 2, 2, 4; a withdrawal or a reinstatement ranks them again. An entry whose attempt to rank by was [terminated](invigilation.md#terminating-an-attempt), which is the measure for misconduct, has no rank and is not counted: no other attempt ranks in its place, a cancel of the terminated attempt's result changes nothing, and the results give the attempt `terminated` true. An attempt that a close or a [move](examinations.md#moving-an-entry) completed is not terminated. An outcome the test does not declare so is refused with 422 and `invalid_request`, naming it as `/rank/outcomes/0`.
 
 ### Cut by rank
 
@@ -274,15 +332,15 @@ A rank may state a `cut`, as the programmes that pass a multiple of their places
 { "rank": { "outcomes": ["SCORE", "TKP", "TIU", "TWK"], "shown_to_candidates": true, "cut": { "places": 120, "multiple": 3, "label": "3 × kebutuhan, Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13", "eligible": "LULUS_PG" } } }
 ```
 
-The results give each ranked entry's `rank` its `cut`, whether it is `within` and how many are, `entries_within`; a candidate who reads their rank reads it too, with the cut's label as `cut_label`, and the candidate pages say that the cut applies the programme's rule and is no decision of its owner, since a simulation passes nobody to a stage.
+The results give each ranked entry's `rank` its `cut`, whether it is `within` and how many are, `entries_within`; a candidate who reads their rank reads it too once the examination is closed, with the cut's label as `cut_label`, and the candidate pages say that the cut applies the programme's rule and is no decision of its owner, since a simulation passes nobody to a stage.
 
 The assessment platform keeps each entry's rank, so a reading of a rank asks the kernel for no other entry's result ([Growth](../platform.md#growth)), and computes the ranks of an examination again as what they depend on changes:
 
 | When | The ranks hold it |
 |---|---|
-| A result changes, once its event is [followed](../platform.md#following-the-kernel); a candidate keeps or cancels a result; an entry is withdrawn, reinstated, or moved; a candidate is erased; the kernel refuses a termination | Within 30 seconds. An entry that has no rank any more is returned without one at once |
+| A result changes, once its event is [followed](../platform.md#following-the-kernel); a candidate keeps or cancels a result; an entry is withdrawn, reinstated, or moved; a candidate is erased; the kernel refuses a termination | Within 30 seconds. An entry that has no rank any more is returned without one at once, as is one whose result has changed since its rank and its place as to the cut were computed |
 | The examination closes, or its `rank` or `candidates_may_cancel` changes | At once |
-| The results are [released](#release) by a request or by the close, or [exported](#exporting-the-results) | At once, with every change before it |
+| The results are [released](#release) by a request or by the close, or [exported](#exporting-the-results), or a [rescoring](#rescoring-an-examination) has ended | At once, with every change before it |
 
 ## Release
 
@@ -364,11 +422,18 @@ A cancelled result keeps its outcomes for staff with the status `cancelled`, and
 
 ### Solutions at completion
 
-An examination whose `solutions_shown` is `at_completion` shows each candidate the solutions and the explanation of each question as their result is released: the assessment platform gives the attempt the review policy `responses_and_solutions` of its own in the kernel ([Attempts](../kernel-api/attempts.md#the-review-policy-of-one-attempt)) before it records the release, while its delivery keeps `responses` until the close. A candidate who finishes on the first day of a window open for a month reads them that day, and one still answering reads none. So that nothing rewards having read them, it needs results released `at_completion`, an attempt limit of 1, no [rank](#rank), and no [score board](#score-board); a request that breaks this is refused with 422 and `invalid_request`, naming the member it sets, `solutions_shown` at creation. Setting it needs what the release at completion needs ([Practice examinations](#practice-examinations)).
+An examination whose `solutions_shown` is `at_completion` shows each candidate the solutions and the explanation of each question as their result is released: the assessment platform gives the attempt the review policy `responses_and_solutions` of its own in the kernel ([Attempts](../kernel-api/attempts.md#the-review-policy-of-one-attempt)) before it records the release, while its delivery keeps `responses` until the close. A candidate who finishes on the first day of a window open for a month reads them that day, and one still answering reads none. It needs results released `at_completion`: a request that breaks this is refused with 422 and `invalid_request`, naming the member it sets, `solutions_shown` at creation. Where candidates may make several attempts, the first decides their [rank](#rank) and their row of the [score board](#score-board), since who has read the solutions may answer the same questions right. Nothing keeps a candidate from telling another what they read, so it is for practice, and not for an examination that counts. Setting it needs what the release at completion needs ([Practice examinations](#practice-examinations)).
 
 ## Rescoring an examination
 
-An answer key found wrong after an attempt is corrected by a new version of its item, [changed as a question](item-bank.md#questions) or imported with its package, and `POST /v1/examinations/{examination}/rescoring`, with `results:write`, which has the kernel put that version in the place of the one the test presents and evaluate the responses to it again in every completed attempt. A question without a right answer is [annulled](#annulling-a-question) so. Of the items of a package imported again, the version an import answers with is the one to name:
+What was wrong is corrected by a new version, and `POST /v1/examinations/{examination}/rescoring`, with `results:write`, has the kernel score every completed attempt again:
+
+| Wrong | A new version of | The request |
+|---|---|---|
+| An answer key, or how a question gives its points | The item, [changed as a question](item-bank.md#questions) or imported with its package | `{ "item": "<item>", "version": 2 }`, which puts that version in the place of the one the test presents |
+| A conversion table, a pass mark, a weight, the label of a score, or how many points a question is worth | The test, changed as an [assembly](item-bank.md#revising-an-assembled-test) or imported with its package, once the question is | `{ "test_version": 2 }`, which takes the scoring of that version, and the later versions of its items that it holds |
+
+A question without a right answer is [annulled](#annulling-a-question) so. Of the items of a package imported again, the version an import answers with is the one to name:
 
 ```sh
 rm -rf /tmp/provatia-corrected && cp -R content/examination /tmp/provatia-corrected
@@ -384,12 +449,14 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/rescoring" --json "$moons
 
 ```json
 {
-  "replacements": [{ "item": "itm_01m9tjr8x0e2m7c5v3b9k4q6tz", "qti_identifier": "examination-moons", "version": 3 }],
+  "replacements": [{ "item": "itm_01m9tjr8x0e2m7c5v3b9k4q6tz", "title": "Moons of Mars", "qti_identifier": "examination-moons", "version": 3 }],
   "rescoring": { "attempts_rescored": 0, "attempts_skipped": 0, "attempts_remaining": 2 }
 }
 ```
 
-The answer, with 202, is the examination as `GET /v1/examinations/{examination}` returns it: with the item versions its rescorings put in the place of its test's, and, until the rescoring ends, its progress in completed attempts. The event `examination.rescored` says when it has ended. Each result whose outcomes change gains a revision with the reason `rescored`, and a released one is read as changed; marks stand. A version that declares another response, or another outcome scored externally, than the one it replaces is refused with 422 and `invalid_request`, naming `/version`, and an item the test does not present naming `/item`.
+The answer, with 202, is the examination as `GET /v1/examinations/{examination}` returns it: with the item versions its rescorings put in the place of its test's, `replacements`, and with its progress in completed attempts as `rescoring`, until every reading gives what it changed: once the last attempt is evaluated, each count is 0 while the ranks are computed. The event `examination.rescored` says when it has ended, and the examination then names as `scored_test_version` the version of its test whose scoring one put in place: from then on the labels and the ranges beside each score are that version's. Each result that another version then scores gains a revision with the reason `rescored`, and a released one is read as changed; marks stand. A version that declares another response, or another outcome scored externally, than the one it replaces is refused with 422 and `invalid_request`, naming `/version`, and an item the test does not present naming `/item`. A version of an item that gives other points at most is refused so too where the test declares a highest score, as every test assembled here does. A version of the test that changes more than its scoring is refused so, naming `/test_version` once for each thing it changes.
+
+`GET /v1/examinations/{examination}/corrected-content`, with `results:write`, lists what was corrected since a published or closed examination, the latest first, as the kernel [lists it for its delivery](../kernel-api/deliveries.md#what-was-corrected-since-a-delivery), with the staff member who stored it as `corrected_by`, absent where a credential or the operator did, or the staff member is removed. What the rescoring above took is no longer among it.
 
 ### Annulling a question
 
@@ -489,11 +556,13 @@ An examination may state as `cohort_scores` scores computed over its completed a
 { "cohort_scores": [ { "method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD" } ] }
 ```
 
+The staff interface shows them, and takes a file that holds the list alone, from its `[` to its `]`.
+
 An examination of a [test made from a template](item-bank.md#making-a-test-from-a-template) that is created without `cohort_scores` has those of the template, for which it needs no other scope; `[]` states none. A change to another `test` that states no cohort scores gives it those of that test's template, or none, in the place of all it has, those that staff stated too.
 
 Stating cohort scores needs `content:read` besides `examinations:write`, since they name what the test holds; they may change until the first release. A test outcome declared `human` or `externalMachine` that no score targets is refused at the publication, and by a change of `cohort_scores`, with `invalid_request` naming it, since nothing else would score it, but for one declared `externalMachine` by a test with an adaptive section, whose CAT engine can set it.
 
-Results await their cohort scores, with the status `awaiting_cohort_scores`, and are not released, until a computation writes them. One is due when the examination closes, and again when the last of its responses to mark settles, when the kernel ends a rescoring of it, when a score is corrected or an [outcome](#an-outcome-a-cat-engine-left-out) given, and when its cohort scores change after the close; the [queue](../platform.md#queued-work) makes it once no attempt the scores cover awaits a mark. It writes nothing when it is refused, which `GET /v1/examinations/{examination}` gives to a request with `results:read` as `cohort_scoring`, and a list as `cohort_scores_refused`:
+Results await their cohort scores, with the status `awaiting_cohort_scores`, and are not released, until a computation writes them. One is due when the examination closes, and again when the last of its responses to mark settles, when the kernel ends a rescoring of it, when a score is corrected, when one [from elsewhere](#scores-from-elsewhere) or [left out by a CAT engine](#an-outcome-a-cat-engine-left-out) is given, and when its cohort scores change after the close; the [queue](../platform.md#queued-work) makes it once no attempt the scores cover awaits a mark. It writes nothing when it is refused, which `GET /v1/examinations/{examination}` gives to a request with `results:read` as `cohort_scoring`, and a list as `cohort_scores_refused`:
 
 ```json
 { "cohort_scoring": { "computing": false, "last_computation": { "ended_at": "2027-01-11T12:00:40Z", "refusal": { "code": "score_out_of_range", "attempt": "att_01m9tjvq4ve7dsx0y9n2kprm3a" } } } }
@@ -540,7 +609,7 @@ The entry token reads, with each result of `GET /v1/entry/results` in such an ex
 
 ## What a candidate reads
 
-After the close, an access code is accepted without changing its entry, and its entry token reads the entry with `examination_state` and `results_readable`, which holds once the entry is released in an examination whose candidates read anything but `nothing`. `GET /v1/entry/results` then gives, for each completed attempt whose result is not cancelled, its identifier, the examination's title, the time it completed, its `status`, and its `outcomes`: those its candidates [read](#outcomes-candidates-read), each with its `label`, or the test's `SCORE`, without a label, where the test names none for candidates; each with its `value`, which only a result that awaits a mark lacks, and the `maximum` the test version declares, as the kernel's result holds them at the request. Where the examination's candidates read their [rank](#rank), it gives the entry's `rank`, as the results of an examination give it, once the examination is closed and the entry is ranked, and before the close `rank_given_at`, the examination's `closes_at`, unless a [terminated](invigilation.md#terminating-an-attempt) attempt leaves the entry without a rank. Before the release, it is answered with 409 and `results_not_released`:
+After the close, an access code is accepted without changing its entry, and its entry token reads the entry with `examination_state` and `results_readable`, which holds once the entry is released in an examination whose candidates read anything but `nothing`. `GET /v1/entry/results` then gives, for each completed attempt whose result is not cancelled, its identifier, the examination's title, the time it completed, its `status`, and its `outcomes`: those its candidates [read](#outcomes-candidates-read), each with its `label`, or the test's `SCORE`, without a label, where the test names none for candidates; each with its `value`, which one that rests on a score still awaited lacks, and the `maximum` the test version declares, as the kernel's result holds them at the request. Where the examination's candidates read their [rank](#rank), it gives the entry's `rank`, as the results of an examination give it, once the entry is ranked, and, where several attempts may be made, `ranked_attempt`, whether everyone's `first` or `last` decides it. Before the close it gives `rank_given_at` too, the examination's `closes_at`: until then the rank is the one so far, or, where there is none yet, still to come, unless a [terminated](invigilation.md#terminating-an-attempt) attempt leaves the entry without one. `attempts_left` counts the attempts the same access code still starts, and `solutions_readable` says whether the review shows the solutions by now. Before the release, it is answered with 409 and `results_not_released`:
 
 ```sh
 resit_code=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq --raw-output '.data[0].access_code')

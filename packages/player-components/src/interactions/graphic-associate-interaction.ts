@@ -1,22 +1,13 @@
 import { ICON } from "@provatia/tokens/parts/icon";
-import { BUTTON } from "@provatia/tokens/parts/button";
-import { css, html, nothing, type PropertyValues, svg } from "lit";
+import { css, html, nothing, svg } from "lit";
 import { ref } from "lit/directives/ref.js";
 
 import { activates } from "./activation.js";
-import { exposeChoice } from "./aria.js";
-import { associable, type Associable } from "./associations.js";
+import { associable } from "./associations.js";
+import { exposeChoice } from "./exposed-choice.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { centerOf, drawnHotspots, type Point } from "./graphic.js";
 import { Pairing, PAIRING_STYLES } from "./pairing.js";
-
-/** A hotspot of the graphic associate interaction, as the component shows it. */
-interface AssociableHotspot extends Associable {
-  /** The hotspot's QTI element. */
-  readonly element: Element;
-  /** The label that names it. */
-  readonly label: string;
-}
 
 /** The line of an association from `from` to `to`, over a halo. */
 function associationLine(from: Point, to: Point) {
@@ -36,7 +27,6 @@ function associationLine(from: Point, to: Point) {
 class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
   static override styles = [
     ...GraphicInteraction.styles,
-    BUTTON,
     ICON,
     PAIRING_STYLES,
     css`
@@ -49,50 +39,27 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
     `,
   ];
 
-  /** The hotspots, by identifier, in the order of the content. */
-  #hotspots: ReadonlyMap<string, AssociableHotspot> = new Map();
-  readonly #pairing: Pairing<AssociableHotspot> =
-    new Pairing<AssociableHotspot>(this);
+  #pairing: Pairing = new Pairing(this, []);
 
   protected override groupRole(): "group" {
     return "group";
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    super.willUpdate(changed);
-    if (changed.has("interaction")) {
-      this.#hotspots = new Map(
-        this.hotspotsOf("qti-associable-hotspot").map((element) => {
-          const hotspot = {
-            ...associable(element),
-            element,
-            label: this.hotspotName(element),
-          };
-          return [hotspot.identifier, hotspot];
-        }),
-      );
-    }
-  }
-
-  /**
-   * Undoes the pair at `index` and focuses the control that takes the
-   * place of its own: the next pair's, else the previous pair's, else the
-   * first hotspot.
-   */
-  #remove(index: number): void {
-    if (this.#pairing.remove(index)) {
-      this.focusAfterUpdate(
-        `#remove-${String(index)}`,
-        `#remove-${String(index - 1)}`,
-        ".hotspot",
-      );
-    }
+  protected override renderContent(): void {
+    super.renderContent();
+    this.#pairing = new Pairing(
+      this,
+      this.hotspotsOf("qti-associable-hotspot").map((element) =>
+        associable(element, this.hotspotName(element)),
+      ),
+    );
   }
 
   protected override render() {
     const associations = this.#pairing.associations;
     const { pairs } = associations;
-    const hotspots = [...this.#hotspots.values()];
+    const { choices } = this.#pairing;
+    const hotspots = [...choices.values()];
     const drawn = new Map(
       drawnHotspots(
         hotspots.map((hotspot) => hotspot.element),
@@ -101,7 +68,7 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
     );
     const centers = pairs.map((pair) =>
       pair.map((identifier) => {
-        const element = this.#hotspots.get(identifier)?.element;
+        const element = choices.get(identifier)?.element;
         const shape = element && drawn.get(element)?.shape;
         return shape === undefined ? undefined : centerOf(shape);
       }),
@@ -120,9 +87,9 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
                   class="hotspot"
                   data-choice-identifier=${hotspot.identifier}
                   role="button"
-                  aria-label=${hotspot.label}
+                  aria-label=${hotspot.name}
                   aria-pressed=${String(this.#pairing.picked === hotspot)}
-                  aria-disabled=${this.readOnly || !associations.mayTakePart(hotspot) ? "true" : nothing}
+                  aria-disabled=${this.readOnly || associations.refusalOf(hotspot) !== undefined ? "true" : nothing}
                   tabindex="0"
                   @click=${() => this.#pairing.press(hotspot)}
                   @keydown=${(event: KeyboardEvent) => {
@@ -139,8 +106,7 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
       })}`,
     )}
     ${this.#pairing.pairsTemplate(
-      (identifier) => this.#hotspots.get(identifier)?.label ?? identifier,
-      (index) => this.#remove(index),
+      (identifier) => choices.get(identifier)?.name ?? identifier,
     )}
     ${this.messagesTemplate()}`;
   }

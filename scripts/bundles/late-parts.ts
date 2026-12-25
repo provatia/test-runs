@@ -70,10 +70,9 @@ function addWithImports(
   return into;
 }
 
-/** The specifier by which a module at `from` imports the one at `to`. */
+/** The specifier by which a module at `from` imports the one below it at `to`. */
 function specifier(from: string, to: string): string {
-  const path = posix.relative(posix.dirname(from), to);
-  return path.startsWith(".") ? path : `./${path}`;
+  return `./${posix.relative(posix.dirname(from), to)}`;
 }
 
 /**
@@ -122,9 +121,6 @@ export const LATE_PARTS = {
         if (files.length > 1) {
           parts.set(part, files);
         }
-      }
-      if (parts.size === 0) {
-        return;
       }
       const beside = (file: string) => `./${posix.basename(file)}`;
       const listed = Object.fromEntries(

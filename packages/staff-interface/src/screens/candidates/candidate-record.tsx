@@ -17,7 +17,9 @@ import {
   TextField,
 } from "../../components/index.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
-import { Form, onceSent, useEntered } from "../../forms/form.tsx";
+import { FileButton } from "../../forms/file-button.tsx";
+import { Form, useEntered } from "../../forms/form.tsx";
+import { onceSent } from "../../forms/once-sent.ts";
 import { headingAfter } from "../../heading.ts";
 import { useStrings } from "../../locales/localization.tsx";
 import { candidatesStrings } from "../../locales/part-strings.ts";
@@ -27,6 +29,17 @@ import { useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
 import { AccessNeedsSection } from "./access-needs.tsx";
 import { CandidateResults } from "./results.tsx";
+
+/** The scopes that together read everything about a candidate. */
+const COPY_SCOPES: readonly Scope[] = [
+  "candidates:read",
+  "audit:read",
+  "examinations:read",
+  "invigilation:read",
+  "results:read",
+  "content:read",
+  "marks:read",
+];
 
 /** The form that corrects the name and the reference of `record`. */
 function DetailsSection({
@@ -231,8 +244,8 @@ function PhotoSection({
 }
 
 /**
- * What is seldom done with `record`: its erasure, confirmed first, and the
- * look at who changed it.
+ * What is seldom done with `record`: the copy for a candidate who asks for
+ * their data, its erasure, confirmed first, and the look at who changed it.
  */
 function More({
   record,
@@ -259,6 +272,17 @@ function More({
   return (
     <>
       <Popover look="text" label={strings.more}>
+        {COPY_SCOPES.every((scope) => scopes.includes(scope)) ? (
+          <>
+            <FileButton
+              label={words.copy}
+              variant="text"
+              path={`/v1/candidate-records/${record.id}/export`}
+              name={`${record.reference}.zip`}
+            />
+            <p className="provatia-field-description">{words.copyPurpose}</p>
+          </>
+        ) : null}
         {scopes.includes("records:delete") ? (
           <ConfirmedButton
             label={words.erase}

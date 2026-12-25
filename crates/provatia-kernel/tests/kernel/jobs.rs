@@ -236,7 +236,7 @@ async fn a_claim_takes_one_job_however_many_are_queued() {
         }
     }
     let claimed: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM provatia_claim_job($1 + interval '2 hours', interval '60 seconds')",
+        "SELECT count(*) FROM provatia_claim_bulk_jobs($1 + interval '2 hours', interval '60 seconds', '{}')",
     )
     .bind(OffsetDateTime::now_utc())
     .fetch_one(&database)
@@ -352,7 +352,7 @@ async fn the_bulk_job_worker_removes_each_attempt_as_its_tenant_only() {
         .statements_once(|statements| {
             statements
                 .iter()
-                .any(|statement| statement.message.contains("provatia_claim_job"))
+                .any(|statement| statement.message.contains("provatia_claim_bulk_jobs"))
                 && deletions(statements) >= 2
         })
         .await;

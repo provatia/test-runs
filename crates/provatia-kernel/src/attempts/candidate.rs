@@ -11,15 +11,15 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_qti::pnp::PnpDocument;
-use provatia_qti::{AssessmentItem, Identifier, TestFeedbackAccess};
+use provatia_qti::{AssessmentItem, Identifier, TestFeedback, TestFeedbackAccess};
 use provatia_qti_runtime::{Feedback, ItemKey, ItemState as RuntimeItemState};
 use serde::Serialize;
 use serde_json::Value;
-use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::accommodations::{self, Supports};
 use super::following::{AttemptStatus, load_status};
+use super::plan::stored_index;
 use super::portable::{self, PortableInteraction};
 use super::presentation::{self, CardDocument, CatalogCard, Catalogs, PresentedStimulus};
 use super::recorded;
@@ -51,7 +51,7 @@ pub(crate) struct CandidateSession {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pnp_document: Option<String>,
-    /// The supports the PNP document names in its support sets.
+    /// The supports the PNP document names.
     supports: Supports,
 }
 
@@ -182,15 +182,16 @@ pub(crate) struct ItemView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     comment: Option<String>,
-    /// The test feedback with access `during` that the test's outcomes make
-    /// visible, of the test and then of its test part, each as QTI XML
-    /// without its catalogs and with path-absolute asset URLs.
+    /// The test feedback that the test's outcomes make visible, each as QTI
+    /// XML without its catalogs and with path-absolute asset URLs: that with
+    /// access `during` of the test and of the item's test part; and, until
+    /// the attempt has been at another item of that part, that with access
+    /// `atEnd` of the test part that ended last.
     test_feedback: Vec<String>,
     /// How many seconds after this response the asset URLs in the markup,
     /// the stimuli, the rubric blocks, the module URLs of the portable
-    /// custom interactions, and the test feedback remain valid:
-    /// more than one validity window. The player retrieves the item again
-    /// before they expire.
+    /// custom interactions, and the test feedback remain valid: one hour to
+    /// two. The player retrieves the item again before they expire.
     asset_urls_valid_seconds: u64,
 }
 
@@ -431,9 +432,15 @@ pub(super) async fn current_view(
         &mut catalogs,
     )
     .await?;
-    let rubric_blocks =
-        presentation::rubric_blocks(&test, &key.reference, grant.signed(), &mut catalogs);
-    let test_feedback = visible_test_feedback(attempt, &grant, &mut catalogs);
+    let rubric_blocks = presentation::rubric_blocks(
+        &attempt.session,
+        &test,
+        &key.reference,
+        grant.signed(),
+        &mut catalogs,
+    );
+    let test_feedback =
+        visible_test_feedback(transaction, (attempt, index), &grant, &mut catalogs).await?;
     let revision = attempt.revision(index).unwrap_or(0);
     attempt
         .append_to_trail(
@@ -499,7 +506,7 @@ pub(super) async fn current_view(
         end_waits_for_answers: attempt.record.end_waits_for_answers,
         comment: session.comment().map(str::to_owned),
         test_feedback,
-        asset_urls_valid_seconds: grant.seconds_valid(asset_urls, now),
+        asset_urls_valid_seconds: grant.valid_seconds,
     })
 }
 
@@ -525,7 +532,7 @@ fn available_moves(
         .items
         .iter()
         .chain((!moves.items.contains(current)).then_some(current))
-        .filter_map(|key| Some((key, attempt.session.place(key)?)))
+        .filter_map(|key| Some((key, attempt.session.position_of(key)?)))
         .filter(|(_, place)| attempt.record.responded.contains(*place))
         .collect();
     AvailableMoves {
@@ -535,7 +542,7 @@ fn available_moves(
         first_number: moves
             .items
             .iter()
-            .find_map(|key| numbers.get(attempt.session.place(key)?)?.as_ref())
+            .find_map(|key| numbers.get(attempt.session.position_of(key)?)?.as_ref())
             .map(|number| *number.start()),
         answered: answered.iter().map(|(key, _)| key.to_string()).collect(),
         questions: moves
@@ -551,7 +558,7 @@ fn available_moves(
                 let answered = attempt
                     .record
                     .questions_answered
-                    .get(attempt.session.place(key)?);
+                    .get(attempt.session.position_of(key)?);
                 (count > 1).then(|| (key.to_string(), ItemQuestions { count, answered }))
             })
             .collect(),
@@ -589,8 +596,8 @@ fn available_moves(
                 attempt.record.end_waits_for_answers
                     && attempt
                         .session
-                        .place(key)
-                        .is_some_and(|place| attempt.record.closed_unanswered.contains(place))
+                        .position_of(key)
+                        .is_some_and(|position| attempt.record.closed_unanswered.contains(position))
             })
             .map(ItemKey::to_string)
             .collect(),
@@ -624,45 +631,36 @@ pub(super) fn submission_mode<P: Following>(
         .ok_or_else(|| ApiError::internal("a presented item has no test part", []))
 }
 
-/// The grant of access to the assets of an attempt's delivery for the
-/// current validity window, which the asset URLs of a response to the
-/// candidate carry.
+/// The grant of access to the assets of an attempt's delivery that the asset
+/// URLs of a response carry.
 pub(super) struct AssetGrant {
-    grant: Grant,
     /// The grant as asset URLs carry it, signed with the tenant's key.
     signed: String,
+    /// How many seconds after the request its asset URLs remain valid.
+    pub(super) valid_seconds: u64,
 }
 
 impl AssetGrant {
-    /// The grant of `attempt`'s delivery for the validity window of the
-    /// request.
+    /// The grant of `attempt`'s delivery, issued at the time of the request.
     pub(super) async fn current(
         transaction: &mut Transaction,
         asset_urls: &AssetUrls,
         attempt: &AttemptSession<impl Following>,
     ) -> Result<Self, ApiError> {
         let key = asset_urls
-            .keys
             .key(attempt.record.tenant, tenancy::load_asset_key(transaction))
             .await?;
-        let grant = Grant::current(
-            attempt.record.tenant,
-            attempt.record.delivery,
-            asset_urls.window,
-            attempt.record.now,
-        );
-        let signed = grant.sign(&key);
-        Ok(Self { grant, signed })
+        let now = attempt.record.now;
+        let grant = Grant::current(attempt.record.tenant, attempt.record.delivery, now);
+        Ok(Self {
+            signed: grant.sign(&key),
+            valid_seconds: grant.seconds_valid_at(now),
+        })
     }
 
     /// The grant as asset URLs carry it.
     pub(super) fn signed(&self) -> &str {
         &self.signed
-    }
-
-    /// How many seconds after `now` the grant's asset URLs remain valid.
-    pub(super) fn seconds_valid(&self, asset_urls: &AssetUrls, now: OffsetDateTime) -> u64 {
-        self.grant.seconds_valid_at(asset_urls.window, now)
     }
 }
 
@@ -687,21 +685,40 @@ pub(super) fn presented_item(
     Ok(shown)
 }
 
-/// The test feedback with access `during` that the outcomes of `attempt`
-/// make visible, as QTI XML with the asset URLs of `grant` and its catalogs
-/// handled by `catalogs`.
-pub(super) fn visible_test_feedback(
-    attempt: &AttemptSession,
+/// The test feedback that the outcomes of `attempt` make visible beside the
+/// item at the plan index `index`, as QTI XML with the asset URLs of `grant`
+/// and its catalogs handled by `catalogs`: that for the end of an earlier
+/// test part only until the attempt has been at another item of this one,
+/// whose session then has a row.
+pub(super) async fn visible_test_feedback(
+    transaction: &mut Transaction,
+    (attempt, index): (&AttemptSession, usize),
     grant: &AssetGrant,
     catalogs: &mut Catalogs<'_>,
-) -> Vec<String> {
-    let during = attempt
-        .session
-        .feedback(&attempt.record.content)
-        .into_iter()
-        .filter(|feedback| feedback.access == TestFeedbackAccess::During)
-        .collect();
-    presentation::test_feedback(&attempt.record.content, during, grant.signed(), catalogs)
+) -> Result<Vec<String>, ApiError> {
+    let content = &attempt.record.content;
+    let mut visible = attempt.session.feedback(content);
+    let is_for_an_end = |feedback: &TestFeedback| feedback.access == TestFeedbackAccess::AtEnd;
+    if visible.iter().any(is_for_an_end) {
+        let went_on: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM item_sessions
+                            WHERE attempt_id = $1 AND plan_index >= $2 AND plan_index <> $3)",
+        )
+        .bind(attempt.record.id)
+        .bind(stored_index(attempt.session.part_start(content))?)
+        .bind(stored_index(index)?)
+        .fetch_one(&mut **transaction)
+        .await?;
+        if went_on {
+            visible.retain(|feedback| !is_for_an_end(feedback));
+        }
+    }
+    Ok(presentation::test_feedback(
+        content,
+        visible,
+        grant.signed(),
+        catalogs,
+    ))
 }
 
 /// `text`, an attempt's stored PNP document, as read, off the asynchronous

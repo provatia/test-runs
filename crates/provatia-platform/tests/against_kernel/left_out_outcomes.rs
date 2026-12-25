@@ -1,6 +1,7 @@
-//! An adaptive test that declares the ability its CAT engine reports, and an
-//! engine that never reports it: the result says so, no release takes it,
-//! and staff give the ability or do without it.
+//! A test outcome given from outside the test: the ability an adaptive test
+//! declares and its CAT engine never reports. The result says so, no release
+//! takes it, and staff give it, change it, or do without it, which the
+//! result's revisions tell.
 
 use std::time::Duration;
 
@@ -16,8 +17,9 @@ use crate::release_at_completion::{answer, started};
 use crate::support::{Published, adaptive_package, end, the_attempt, within, work_due};
 
 /// The adaptive package of `engine`, which reports no outcome, with the
-/// test outcomes `declared`, as QTI, in place of its own.
-fn package(engine: &TestCatEngine, declared: &str) -> Vec<(String, Vec<u8>)> {
+/// test outcomes `declared`, as QTI, in place of its own, and the outcome
+/// processing `processing`, if any.
+fn package(engine: &TestCatEngine, declared: &str, processing: &str) -> Vec<(String, Vec<u8>)> {
     adaptive_package(engine)
         .into_iter()
         .map(|(path, bytes)| {
@@ -26,7 +28,9 @@ fn package(engine: &TestCatEngine, declared: &str) -> Vec<(String, Vec<u8>)> {
                     let test = String::from_utf8(bytes).expect("the test is UTF-8");
                     let start = test.find("<qti-outcome-declaration").expect("an outcome");
                     let end = test.find("<qti-test-part").expect("a test part");
-                    format!("{}{declared}{}", &test[..start], &test[end..]).into_bytes()
+                    let part = "</qti-test-part>";
+                    let parts = test[end..].replace(part, &format!("{part}{processing}"));
+                    format!("{}{declared}{parts}", &test[..start]).into_bytes()
                 }
                 "cat/S1.json" => {
                     let mut settings: Value = serde_json::from_slice(&bytes).expect("settings");
@@ -47,11 +51,20 @@ const ABILITY: &str = r#"<qti-outcome-declaration identifier="THETA" cardinality
 /// The declaration of a level in words, which a CAT engine sets.
 const LEVEL: &str = r#"<qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="identifier" external-scored="externalMachine"/>"#;
 
-/// A closed examination of an adaptive test that declares `declared`, whose
-/// one attempt the close ended before its engine reported any of it.
-async fn without(declared: &str) -> (Published, String) {
+/// The declarations of `SKD`, of 550, which comes from outside the test, of
+/// `SKB`, which is 25 of 500, and of `FINAL`, which candidates read.
+const TWO_SCORES: &str = r#"<qti-outcome-declaration identifier="SKD" cardinality="single" base-type="float" external-scored="externalMachine" interpretation="SKD score" normal-minimum="0" normal-maximum="550"/><qti-outcome-declaration identifier="SKB" cardinality="single" base-type="float" normal-maximum="500"><qti-default-value><qti-value>25</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FINAL" cardinality="single" base-type="float" view="candidate" interpretation="Final score" normal-maximum="100"/>"#;
+
+/// The processing that counts `SKD` for 40 of the 100 of `FINAL`, and `SKB`
+/// for 60.
+const WEIGHTED: &str = r#"<qti-outcome-processing><qti-set-outcome-value identifier="FINAL"><qti-sum><qti-divide><qti-product><qti-variable identifier="SKD"/><qti-base-value base-type="float">40</qti-base-value></qti-product><qti-base-value base-type="float">550</qti-base-value></qti-divide><qti-divide><qti-product><qti-variable identifier="SKB"/><qti-base-value base-type="float">60</qti-base-value></qti-product><qti-base-value base-type="float">500</qti-base-value></qti-divide></qti-sum></qti-set-outcome-value></qti-outcome-processing>"#;
+
+/// A closed examination of an adaptive test that declares `declared`, with
+/// the outcome processing `processing`, whose one attempt the close ended
+/// before its engine reported any outcome.
+async fn without(declared: &str, processing: &str) -> (Published, String) {
     let engine = TestCatEngine::start().await;
-    let draft = Draft::of(&package(&engine, declared)).await;
+    let draft = Draft::of(&package(&engine, declared, processing)).await;
     let published = draft
         .published_with(&credentials(&engine, CLIENT_SECRET))
         .await;
@@ -73,20 +86,27 @@ async fn result(published: &Published, administrator: &str) -> Value {
 
 /// The answer to `session` giving `outcome` of the one attempt `value`.
 async fn give(published: &Published, session: &str, outcome: &str, value: &Value) -> Answer {
+    send(published, session, outcome, &json!({ "value": value })).await
+}
+
+/// The answer to `session` sending `body` to give `outcome` of the one attempt.
+async fn send(published: &Published, session: &str, outcome: &str, body: &Value) -> Answer {
     let attempt = the_attempt(published).await;
     let path = format!("/v1/attempts/{attempt}/result/outcomes/{outcome}");
     published
         .instance
         .with_session(Method::PUT, &path, session)
-        .json(&json!({ "value": value }))
+        .json(body)
         .send_checked()
         .await
 }
 
-/// How many outcomes the audit trail says were given.
-async fn recorded(published: &Published) -> i64 {
-    sqlx::query_scalar("SELECT count(*) FROM audit_records WHERE action = 'outcome.supply'")
-        .fetch_one(&published.instance.database.pool)
+/// The outcomes the audit trail says the action `action` gave, as it names
+/// them.
+async fn recorded(published: &Published, action: &str) -> Vec<String> {
+    sqlx::query_scalar("SELECT resource FROM audit_records WHERE action = $1")
+        .bind(action)
+        .fetch_all(&published.instance.database.pool)
         .await
         .expect("the audit trail")
 }
@@ -94,9 +114,10 @@ async fn recorded(published: &Published) -> i64 {
 /// platform/cohort-scoring#Ability a CAT engine reports
 /// platform/results#Engine that reports no ability
 /// platform/results#Ability given by an administrator
+/// platform/results#Released score changed without a reason
 #[tokio::test]
 async fn an_ability_the_engine_left_out_holds_the_release_back_until_staff_give_it() {
-    let (published, administrator) = without(ABILITY).await;
+    let (published, administrator) = without(ABILITY, "").await;
     let left_out = result(&published, &administrator).await;
     assert_eq!(left_out["status"], "awaiting_outcome", "{left_out}");
     assert_eq!(
@@ -123,13 +144,86 @@ async fn an_ability_the_engine_left_out_holds_the_release_back_until_staff_give_
     assert_eq!(again.status(), StatusCode::OK);
     let unchanged = result(&published, &administrator).await;
     assert_eq!(unchanged["revisions"], settled["revisions"]);
-    assert_eq!(recorded(&published).await, 1);
+    let ability = format!("{}/outcomes/THETA", the_attempt(&published).await);
+    assert_eq!(recorded(&published, "outcome.supply").await, [ability]);
     let released: Value = published.release(&administrator, None).await.json();
     assert_eq!(released["not_released"], json!([]), "{released}");
-    // Replaced after the release, as the score of an appeal is.
-    let replaced = give(&published, &administrator, "THETA", &json!(0.9)).await;
-    assert_eq!(replaced.status(), StatusCode::OK, "{}", replaced.text());
-    assert_eq!(recorded(&published).await, 2);
+
+    let unexplained = give(&published, &administrator, "THETA", &json!(0.9)).await;
+    assert_eq!(unexplained.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(unexplained.json::<Value>()["errors"][0]["field"], "/reason");
+    let again = give(&published, &administrator, "THETA", &json!(0.7)).await;
+    assert_eq!(again.status(), StatusCode::OK);
+    let unchanged = result(&published, &administrator).await;
+    assert_eq!(unchanged["revisions"], settled["revisions"]);
+    assert_eq!(recorded(&published, "outcome.supply").await.len(), 1);
+}
+
+/// platform/results#Final score before a score from elsewhere is given
+#[tokio::test]
+async fn a_score_nobody_gave_and_one_that_counts_it_have_no_value_in_a_result_or_a_list() {
+    let (published, administrator) = without(TWO_SCORES, WEIGHTED).await;
+    let list = format!("/v1/examinations/{}/results", published.examination);
+
+    let read = result(&published, &administrator).await;
+    let listed = published.instance.read(&list, &administrator).await;
+
+    let outcomes = json!([
+        { "identifier": "FINAL", "maximum": 100.0 },
+        { "identifier": "SKB", "value": { "base": { "float": 25.0 } }, "maximum": 500.0 },
+        { "identifier": "SKD", "maximum": 550.0 },
+    ]);
+    assert_eq!(read["outcomes"], outcomes);
+    assert_eq!(listed["data"][0]["attempts"][0]["outcomes"], outcomes);
+}
+
+/// platform/results#Score from elsewhere changed after the release
+#[tokio::test]
+async fn a_score_changed_after_the_release_is_a_revision_that_says_who_why_and_what_it_changed() {
+    let (published, administrator) = without(TWO_SCORES, WEIGHTED).await;
+    let me = published.instance.read("/v1/me", &administrator).await["id"].clone();
+    let first = give(&published, &administrator, "SKD", &json!(350)).await;
+    assert_eq!(first.status(), StatusCode::OK, "{}", first.text());
+    published.release(&administrator, None).await;
+
+    let reason = "Typed wrong: the announcement says 450";
+    let body = json!({ "value": 450, "reason": reason });
+    let changed = send(&published, &administrator, "SKD", &body).await;
+
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    let mut result = result(&published, &administrator).await;
+    let revisions = result["revisions"].as_array_mut().expect("the revisions");
+    let mut finals = Vec::new();
+    for revision in &mut *revisions {
+        let time = revision
+            .as_object_mut()
+            .and_then(|it| it.remove("revised_at"));
+        assert!(time.is_some_and(|time| time.is_string()), "{revision}");
+        // The final score is a number computed in two steps.
+        for changed in revision["changed"].as_array_mut().expect("a list") {
+            let changed = changed.as_object_mut().expect("a change");
+            for value in ["before", "after"].map(|name| changed.remove(name)) {
+                let value = value.and_then(|value| value["base"]["float"].as_f64());
+                finals.push(value.map(|value| (value * 1_000.0).round() / 1_000.0));
+            }
+        }
+    }
+    let float = |value: f64| json!({ "base": { "float": value } });
+    let read = json!([{ "identifier": "FINAL", "label": "Final score" }]);
+    assert_eq!(
+        result["revisions"],
+        json!([
+            { "number": 1, "kind": "completion", "given": [], "changed": [] },
+            { "number": 2, "kind": "outcome_given", "given_by": me,
+              "given": [{ "identifier": "SKD", "label": "SKD score", "after": float(350.0) }],
+              "changed": read },
+            { "number": 3, "kind": "outcome_given", "given_by": me, "reason": reason,
+              "given": [{ "identifier": "SKD", "label": "SKD score",
+                          "before": float(350.0), "after": float(450.0) }],
+              "changed": read },
+        ])
+    );
+    assert_eq!(finals, [None, Some(28.455), Some(28.455), Some(35.727)]);
 }
 
 /// The adaptive sample as an author copies it: its engine sets the ability
@@ -184,7 +278,7 @@ async fn an_ability_the_engine_sets_makes_the_result_final() {
 /// platform/audit#Outcome whose answer was lost
 #[tokio::test]
 async fn an_outcome_the_kernel_took_whose_commit_was_lost_is_in_the_audit_trail() {
-    let (published, administrator) = without(ABILITY).await;
+    let (published, administrator) = without(ABILITY, "").await;
     let database = &published.instance.database;
     database.fail_commits_writing("audit_records").await;
     let failed = give(&published, &administrator, "THETA", &json!(0.7)).await;
@@ -208,13 +302,8 @@ async fn an_outcome_the_kernel_took_whose_commit_was_lost_is_in_the_audit_trail(
     work_due(&published.instance, "unconfirmed_records").await;
 
     within(Duration::from_secs(60), || async {
-        let lost: Vec<String> = sqlx::query_scalar(
-            "SELECT resource FROM audit_records WHERE action = 'outcome.supply_unconfirmed'",
-        )
-        .fetch_all(&database.pool)
-        .await
-        .expect("the audit trail");
-        lost == [the_attempt(&published).await.as_str()]
+        recorded(&published, "outcome.supply_unconfirmed").await
+            == [format!("{}/outcomes/THETA", the_attempt(&published).await)]
     })
     .await;
     let computed: i64 = sqlx::query_scalar("SELECT count(*) FROM cohort_computations")
@@ -227,7 +316,7 @@ async fn an_outcome_the_kernel_took_whose_commit_was_lost_is_in_the_audit_trail(
 /// platform/results#Result that goes without the ability
 #[tokio::test]
 async fn a_result_given_null_for_an_ability_is_final_without_it() {
-    let (published, administrator) = without(ABILITY).await;
+    let (published, administrator) = without(ABILITY, "").await;
 
     let given = give(&published, &administrator, "THETA", &Value::Null).await;
 
@@ -242,7 +331,7 @@ async fn a_result_given_null_for_an_ability_is_final_without_it() {
 /// a number is.
 #[tokio::test]
 async fn a_result_given_null_for_a_text_the_engine_set_goes_without_it() {
-    let (published, administrator) = without(LEVEL).await;
+    let (published, administrator) = without(LEVEL, "").await;
     let level = json!({ "base": { "identifier": "B2" } });
     // As the CAT engine that sets it would have the kernel hold it.
     published
@@ -251,6 +340,7 @@ async fn a_result_given_null_for_a_text_the_engine_set_goes_without_it() {
             &the_attempt(&published).await,
             &SupplyScores {
                 scorer: "engine",
+                explanation: None,
                 scores: &[OutcomeScore {
                     key: None,
                     outcome: "LEVEL",
@@ -281,7 +371,7 @@ async fn a_result_given_null_for_a_text_the_engine_set_goes_without_it() {
 /// platform/results#Outcome the test computes
 #[tokio::test]
 async fn an_outcome_is_given_by_who_releases_results_within_its_range_and_no_other_is() {
-    let (published, administrator) = without(ABILITY).await;
+    let (published, administrator) = without(ABILITY, "").await;
 
     let computed = give(&published, &administrator, "SCORE", &json!(5)).await;
     assert_eq!(computed.status(), StatusCode::NOT_FOUND);
@@ -297,7 +387,10 @@ async fn an_outcome_is_given_by_who_releases_results_within_its_range_and_no_oth
         result(&published, &administrator).await["status"],
         "awaiting_outcome"
     );
-    assert_eq!(recorded(&published).await, 0);
+    assert_eq!(
+        recorded(&published, "outcome.supply").await,
+        Vec::<String>::new()
+    );
 }
 
 /// platform/cohort-scoring#Human outcome of an adaptive test
@@ -305,7 +398,7 @@ async fn an_outcome_is_given_by_who_releases_results_within_its_range_and_no_oth
 async fn an_adaptive_test_with_an_outcome_a_person_scores_is_refused_naming_it() {
     let engine = TestCatEngine::start().await;
     let declared = r#"<qti-outcome-declaration identifier="INTERVIEW" cardinality="single" base-type="float" external-scored="human"/>"#;
-    let draft = Draft::of(&package(&engine, declared)).await;
+    let draft = Draft::of(&package(&engine, declared, "")).await;
 
     let refused = draft
         .publish_with(&credentials(&engine, CLIENT_SECRET))

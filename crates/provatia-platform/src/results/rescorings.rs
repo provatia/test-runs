@@ -1,8 +1,10 @@
 //! The rescoring of an examination, which the kernel carries out: a version of
-//! an item is put in the place of the one the examination's test presents, and
-//! every completed attempt is evaluated again. Each is stored with who asks
-//! for it before the kernel is asked, and recorded once the kernel has
-//! accepted it, by the queue's worker, as work of the kind
+//! an item is put in the place of the one the examination's test presents, or
+//! the scoring of a version of the test, with the later versions of its items
+//! that it holds, in the place of what the one it offers has, and every
+//! completed attempt is evaluated again. Each is stored with
+//! who asks for it before the kernel is asked, and recorded once the kernel
+//! has accepted it, by the queue's worker, as work of the kind
 //! [`Kind::Rescorings`], when the kernel's answer was lost. The module owns
 //! the table `rescorings`.
 
@@ -10,9 +12,10 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use futures_util::{StreamExt, TryStreamExt, stream};
-use provatia_api::{Members, member};
+use provatia_api::{Members, ResourceIdError, member};
 use provatia_kernel_client::{
-    Client, DeliveryId, ItemVersion, LeftOut, LeftOutReason, RequestError, RescoringProgress,
+    Client, DeliveryId, ItemVersion, LeftOut, LeftOutReason, RequestError, Rescoring,
+    RescoringProgress,
 };
 use serde::Serialize;
 use sqlx::PgConnection;
@@ -31,29 +34,78 @@ use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::organization_transaction;
 use crate::examinations::endpoints::{RescoredExamination, found};
 use crate::examinations::{self};
-use crate::id::{ExaminationId, ItemId, OrganizationId, RescoringId};
+use crate::id::{ExaminationId, ItemId, OrganizationId, RescoringId, TestId};
+use crate::kernel::descriptions::Descriptions;
 use crate::kernel::{REQUESTS_AT_ONCE, SETTLING_TIME, Tenant, TenantError};
 use crate::queue::{self, Kind};
 use crate::records::{self, Actor, AuditRecord};
 use crate::state::ApiState;
 
-/// A version of an item that a rescoring puts in the place of the one an
-/// examination's test presents.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
-pub struct Replacement {
-    /// The item.
-    #[sqlx(rename = "item_id")]
-    pub item: ItemId,
-    /// The number of the version.
-    pub version: i32,
+/// What a rescoring puts in the place of what an examination is scored by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Replacement {
+    /// A version of an item its test presents.
+    Item {
+        /// The item.
+        item: ItemId,
+        /// The number of the version.
+        version: i32,
+    },
+    /// The scoring of a version of its test, with the later versions of its
+    /// items that it holds.
+    Test {
+        /// The test.
+        test: TestId,
+        /// The number of the version.
+        version: i32,
+    },
+}
+
+/// A [`Replacement`], as the table holds it.
+#[derive(sqlx::FromRow)]
+struct HeldReplacement {
+    content_id: String,
+    version: i32,
+}
+
+impl From<Replacement> for HeldReplacement {
+    fn from(replacement: Replacement) -> Self {
+        let (content_id, version) = match replacement {
+            Replacement::Item { item, version } => (item.to_string(), version),
+            Replacement::Test { test, version } => (test.to_string(), version),
+        };
+        Self {
+            content_id,
+            version,
+        }
+    }
+}
+
+impl TryFrom<HeldReplacement> for Replacement {
+    type Error = ResourceIdError;
+
+    fn try_from(held: HeldReplacement) -> Result<Self, ResourceIdError> {
+        let version = held.version;
+        if let Ok(item) = held.content_id.parse() {
+            return Ok(Self::Item { item, version });
+        }
+        let test = held.content_id.parse()?;
+        Ok(Self::Test { test, version })
+    }
 }
 
 impl Replacement {
     /// The replacement as the kernel is asked for it and lists it.
-    pub(crate) fn to_kernel(self) -> ItemVersion {
-        ItemVersion {
-            item: provatia_kernel_client::ItemId::from(self.item.to_string()),
-            version: u32::try_from(self.version).expect("a version is positive"),
+    fn to_kernel(self) -> Rescoring {
+        let number = |version| u32::try_from(version).expect("a version is positive");
+        match self {
+            Self::Item { item, version } => Rescoring::Item(ItemVersion {
+                item: provatia_kernel_client::ItemId::from(item.to_string()),
+                version: number(version),
+            }),
+            Self::Test { version, .. } => Rescoring::Test {
+                test_version: number(version),
+            },
         }
     }
 }
@@ -63,7 +115,12 @@ impl Replacement {
 pub(crate) struct Rescored {
     /// The item versions in the place of those its test presents.
     pub(crate) replacements: Vec<ReplacedItem>,
-    /// The progress of the rescoring, while one runs.
+    /// The version of its test whose scoring is in the place of that of the
+    /// one it offers, if one is.
+    pub(crate) scored_test_version: Option<u32>,
+    /// How many rescorings the kernel has accepted.
+    pub(crate) accepted: usize,
+    /// The progress of the rescoring, while one runs in the kernel.
     pub(crate) progress: Option<RescoringProgress>,
 }
 
@@ -73,6 +130,8 @@ pub(crate) struct ReplacedItem {
     /// The item.
     #[schema(value_type = ItemId)]
     pub(crate) item: provatia_kernel_client::ItemId,
+    /// The title of the version.
+    pub(crate) title: String,
     /// Its QTI identifier.
     pub(crate) qti_identifier: String,
     /// The number of the version.
@@ -123,19 +182,24 @@ provatia_api::named_values! {
     }
 }
 
-/// What the rescorings of the examination of `delivery` did, read with
-/// `client`.
+/// What the rescorings of the examination of `delivery`, of `organization`,
+/// did, read with `client`.
 pub(crate) async fn load_rescored(
     client: &Client,
+    descriptions: &Descriptions,
+    organization: OrganizationId,
     delivery: &DeliveryId,
 ) -> Result<Rescored, RequestError> {
     let delivery = client.get_delivery(delivery).await?;
     let replacements = stream::iter(delivery.replacements)
         .map(async |ItemVersion { item, version }| {
-            let content = client.get_content(&item).await?;
+            let described = descriptions
+                .of_item(client, organization, (&item, version))
+                .await?;
             Ok::<_, RequestError>(ReplacedItem {
                 item,
-                qti_identifier: content.qti_identifier,
+                title: described.title.clone(),
+                qti_identifier: described.qti_identifier.to_string(),
                 version,
             })
         })
@@ -144,6 +208,8 @@ pub(crate) async fn load_rescored(
         .await?;
     Ok(Rescored {
         replacements,
+        scored_test_version: delivery.scored_test_version,
+        accepted: delivery.accepted_rescorings.len(),
         progress: delivery.rescoring,
     })
 }
@@ -165,9 +231,10 @@ pub async fn insert(
     kernel_key: &str,
 ) -> Result<RescoringId, sqlx::Error> {
     let asked_at = OffsetDateTime::now_utc();
+    let held = HeldReplacement::from(replacement);
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO rescorings
-           (organization_id, rescoring_id, examination_id, item_id, version, actor, actor_id,
+           (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
             kernel_key, asked_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (organization_id, kernel_key) DO UPDATE SET asked_at = EXCLUDED.asked_at
@@ -176,8 +243,8 @@ pub async fn insert(
     .bind(organization)
     .bind(RescoringId::generate())
     .bind(examination)
-    .bind(replacement.item.to_string())
-    .bind(replacement.version)
+    .bind(held.content_id)
+    .bind(held.version)
     .bind(actor.kind())
     .bind(actor.id())
     .bind(kernel_key)
@@ -232,7 +299,7 @@ pub(crate) async fn record(
     if updated.rows_affected() == 0 {
         return Ok(None);
     }
-    examinations::update_rescored(transaction, examination).await?;
+    examinations::update_rescored(transaction, examination, None, None).await?;
     Ok(Some(AuditRecord::new("examination.rescore", &examination)))
 }
 
@@ -242,8 +309,8 @@ struct HeldRescoring {
     /// Its identifier.
     #[sqlx(rename = "rescoring_id")]
     id: RescoringId,
-    /// What replaces a version of the examination's test.
-    #[sqlx(flatten)]
+    /// What it puts in place.
+    #[sqlx(flatten, try_from = "HeldReplacement")]
     replacement: Replacement,
     /// Who asked for it.
     #[sqlx(flatten)]
@@ -288,7 +355,7 @@ async fn lock_by_examination(
     examination: ExaminationId,
 ) -> Result<Vec<HeldRescoring>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT rescoring_id, item_id, version, actor, actor_id, asked_at, recorded_at
+        "SELECT rescoring_id, content_id, version, actor, actor_id, asked_at, recorded_at
          FROM rescorings WHERE examination_id = $1
          ORDER BY asked_at, rescoring_id FOR UPDATE",
     )
@@ -298,11 +365,11 @@ async fn lock_by_examination(
 }
 
 /// Settles the rescorings of `examination` that are not recorded, by those the
-/// kernel lists as accepted for its delivery: one whose item version the
-/// kernel lists more often than it is recorded is recorded for who asked for
-/// it, and any other is deleted, since its request was answered with a failure
-/// and changed nothing. A rescoring asked for or recorded meanwhile leaves
-/// them to the next run.
+/// kernel lists as accepted for its delivery: one whose version the kernel
+/// lists more often than it is recorded is recorded for who asked for it, and
+/// any other is deleted, since its request was answered with a failure and
+/// changed nothing. A rescoring asked for or recorded meanwhile leaves them to
+/// the next run.
 async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), TenantError> {
     let examination = *examination;
     let found = tenant
@@ -340,7 +407,7 @@ async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Tena
         let listed = replacement.to_kernel();
         let times_accepted = accepted
             .iter()
-            .filter(|version| **version == listed)
+            .filter(|rescoring| **rescoring == listed)
             .count();
         let times_recorded = recorded
             .iter()
@@ -365,25 +432,53 @@ async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Tena
     Ok(())
 }
 
-/// A request to rescore an examination with a version of an item.
+/// A request to rescore an examination: with a version of an item, or with a
+/// version of its test.
 #[derive(Debug, ToSchema)]
-struct RescoreExamination {
-    /// The item, which the examination's test presents.
-    item: ItemId,
-    /// The version to put in the place of the one the test presents.
-    #[schema(minimum = 1)]
-    version: i32,
+#[serde(untagged)]
+enum RescoreExamination {
+    /// With a version of an item.
+    Item {
+        /// The item, which the examination's test presents.
+        item: ItemId,
+        /// The version to put in the place of the one the test presents.
+        #[schema(minimum = 1)]
+        version: i32,
+    },
+    /// With a version of its test.
+    Test {
+        /// The version whose scoring, and whose later versions of items, to
+        /// put in the place of those of the one the examination offers.
+        #[schema(minimum = 1)]
+        test_version: i32,
+    },
 }
 
 impl RescoreExamination {
     /// The request `members` hold.
     fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
+        let test_version = members.optional("test_version", member::positive_integer);
+        if test_version.is_some() || members.has_faults() {
+            return members.finish(test_version.map(|test_version| Self::Test { test_version }));
+        }
         let item = members.required("item", member::identifier::<ItemId>);
         let version = members.required("version", member::positive_integer);
         members.finish(
             item.zip(version)
-                .map(|(item, version)| Self { item, version }),
+                .map(|(item, version)| Self::Item { item, version }),
         )
+    }
+
+    /// What it puts in the place of what an examination that offers `test` is
+    /// scored by.
+    const fn replacement(self, test: TestId) -> Replacement {
+        match self {
+            Self::Item { item, version } => Replacement::Item { item, version },
+            Self::Test { test_version } => Replacement::Test {
+                test,
+                version: test_version,
+            },
+        }
     }
 }
 
@@ -394,18 +489,23 @@ impl RescoreExamination {
     tag = "results",
     summary = "Rescore an examination",
     description = "Has the kernel put a version of an item in the place of the one the examination's test presents, \
-                   such as one whose answer key is corrected, and evaluate the responses to the item again in every \
-                   completed attempt, in the background. Each result whose outcomes change gains a revision, and a \
-                   released one is read as changed; marks stand. An item that the version cannot score \
+                   such as one whose answer key is corrected, or the scoring of a version of the test in the place of \
+                   that of the one it offers, such as one whose conversion table is corrected, with the later \
+                   versions of its items that this one holds, and score every completed attempt again, in the \
+                   background. An item whose version gives other points at most goes with a version of the test that \
+                   holds it, where the test declares a highest score. Each result that other versions then score \
+                   gains a revision, and a released one is read as changed; marks stand. An item that the version \
+                   cannot score \
                    keeps its score, and the result of the attempt says why with `not_rescored`. The \
-                   examination lists the version and reports the progress, and the event `examination.rescored` \
-                   says when the rescoring has ended. An attempt started afterwards presents the version.",
+                   examination reports the progress and what it was rescored with, and the event \
+                   `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents \
+                   the version of the item; of a test it takes the scoring alone.",
     params(("examination" = ExaminationId, Path, description = "The examination, published or closed"), IdempotencyKey),
     request_body(content = RescoreExamination, content_type = "application/json"),
     responses(
         (status = 202, description = "The rescoring is accepted: the examination, with its progress", body = RescoredExamination),
         (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one that declares another response or another externally scored outcome: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`"),
+        (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one of an item that declares another response, one worth other points than the test counts, or one of the test that changes more than its scoring: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
@@ -420,11 +520,10 @@ pub(crate) async fn rescore(
     let PathId(examination) = named?;
     let once =
         key.of(members.fingerprint("rescore an examination", &[examination.uuid().as_bytes()]));
-    let RescoreExamination { item, version } = RescoreExamination::read(members)?;
-    let replacement = Replacement { item, version };
+    let request = RescoreExamination::read(members)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
-    let (transaction, _, delivery) = published_or_closed(
+    let (transaction, offered, delivery) = published_or_closed(
         &state,
         organization,
         actor,
@@ -432,6 +531,7 @@ pub(crate) async fn rescore(
     )
     .await?;
     transaction.commit().await?;
+    let replacement = request.replacement(offered.settings.test);
     let pool = state.pool();
     let mut asked_for = None;
     if once.earlier(pool, organization).await?.is_none() {

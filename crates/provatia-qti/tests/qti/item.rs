@@ -7,11 +7,11 @@ use provatia_qti::content::{
 };
 use provatia_qti::expression::Expression;
 use provatia_qti::{
-    AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, BaseType, BaseValue,
-    Cardinality, CorrectResponse, DocumentError, ExtensionAttribute, ExtensionElement,
-    ExtensionNode, Identifier, ItemBody, Lexical, Location, MAX_DIAGNOSTICS_REPORTED,
-    MAX_QUOTED_BYTES, OutcomeDeclaration, ResponseDeclaration, ResponseProcessing, ResponseRule,
-    SetValue, Value,
+    AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, BaseType, Cardinality,
+    CorrectResponse, DocumentError, ExtensionAttribute, ExtensionElement, ExtensionNode,
+    Identifier, ItemBody, Lexical, Location, MAX_DIAGNOSTICS_REPORTED, MAX_QUOTED_BYTES,
+    OutcomeDeclaration, ResponseDeclaration, ResponseProcessing, ResponseRule, SetValue, Single,
+    Value,
 };
 
 use crate::support;
@@ -25,7 +25,7 @@ fn identifier_value(text: &'static str) -> Value {
     Value {
         field_identifier: None,
         base_type: None,
-        value: BaseValue::Identifier(Lexical::new(Identifier::from_static(text))),
+        value: Lexical::new(Single::Identifier(Identifier::from_static(text))),
     }
 }
 
@@ -249,6 +249,27 @@ fn an_interaction_in_a_prompt_or_a_choice_is_rejected() {
                 "1:{}: qti-choice-interaction is not allowed here in {parent}",
                 support::column(&item, NESTED)
             )]
+        );
+    }
+}
+
+/// qti/content-model#Item of QTI 2.1
+#[test]
+fn a_document_of_qti_2_is_told_by_its_version() {
+    for (namespace, version) in [
+        ("http://www.imsglobal.org/xsd/imsqti_v2p1", "2.1"),
+        (
+            "http://www.imsglobal.org/xsd/apip/apipv1p0/qtiitem/imsqti_v2p2",
+            "2.2",
+        ),
+    ] {
+        let document = format!(r#"<assessmentItem xmlns="{namespace}" identifier="mars"/>"#);
+        let error = AssessmentItem::read(&document).expect_err("only QTI 3 is read");
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "1:1: this is a QTI {version} document, and Provatia reads QTI 3: convert it to QTI 3 first"
+            )
         );
     }
 }
@@ -504,6 +525,40 @@ fn an_entity_the_document_type_declares_is_rejected() {
             .expect_err("the body refers to an entity the reader does not expand")
             .to_string(),
         "4:29: undefined entity &planet;"
+    );
+}
+
+/// qti/content-model#Values no delivery can use
+///
+/// The test of interpretations INT-086, INT-088, INT-089, and INT-094 of the
+/// conformance suite.
+#[test]
+fn values_no_delivery_can_use_are_rejected_where_they_are_written() {
+    let item = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="Mars" time-dependent="false">
+  <qti-response-declaration identifier="PLACE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="LEVEL" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="integer"/>
+  <qti-stylesheet href="mars.css" type="text/ css"/>
+  <qti-item-body>
+    <qti-hotspot-interaction response-identifier="PLACE"><img src="mars.png" alt="Mars"/>
+      <qti-hotspot-choice identifier="A" shape="circle" coords="1,2,2147483648"/>
+    </qti-hotspot-interaction>
+    <qti-slider-interaction response-identifier="LEVEL" lower-bound="0" upper-bound="10" step="0"/>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-random-integer min="0" max="9223372036854775808"/>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>"#;
+    assert_eq!(
+        support::diagnostics(AssessmentItem::read(item)),
+        [
+            r#"5:35: attribute type of qti-stylesheet is "text/ css"; expected a media type such as text/css"#,
+            r#"8:57: attribute coords of qti-hotspot-choice is "1,2,2147483648"; expected 3, 4, or an even number of at least 6 comma-separated lengths, each digits of at most 2147483647 with an optional %"#,
+            r#"10:90: attribute step of qti-slider-interaction is "0"; expected a number greater than 0"#,
+            r#"14:35: attribute max of qti-random-integer is "9223372036854775808"; expected an integer, or the identifier of a variable"#,
+        ]
     );
 }
 

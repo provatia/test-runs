@@ -227,6 +227,10 @@ The library SHALL reject an archive whose documents exceed a limit its caller se
 - **WHEN** an archive of eight items, each of which declares 250 variables whose names have 1,000 characters, is read with a limit on the memory for its documents of what reading them takes
 - **THEN** the library rejects the archive, since each name counts at no less than it takes
 
+#### Scenario: Manifest and documents that do not fit together
+- **WHEN** a package is built whose manifest fits within the limit on the memory for its documents, and whose documents do, but not both
+- **THEN** the library refuses it, having taken no more memory than the limit
+
 ### Requirement: Items yielded when asked for
 The library SHALL hold no item and no stimulus whole: it yields each when it is asked for, so that the items of a package need not fit in memory together. It SHALL hold each file as the archive does, compressed or not, and a copy only of one less than half as long as its compressed form.
 

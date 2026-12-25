@@ -9,7 +9,7 @@ import { Listing } from "../../../lists/listing.tsx";
 import type { Language } from "../../../locales/locale.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import {
-  csvImportStrings,
+  listEntryStrings,
   type SettingsStrings,
   settingsStrings,
 } from "../../../locales/part-strings.ts";
@@ -48,7 +48,7 @@ export function signInState(
 export function StaffMembers(): ReactNode {
   const strings = useStrings();
   const areaStrings = settingsStrings.useStrings();
-  const importWords = csvImportStrings.useStrings();
+  const importWords = listEntryStrings.useStrings();
   const language = useLanguage();
   const members = usePages<StaffMember>("/v1/staff-members");
   const { title } = areaStrings.staffMembers;

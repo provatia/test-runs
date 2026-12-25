@@ -33,14 +33,18 @@ In an examination one of whose entries states a room (`specs/platform/entries` "
 - **THEN** the first suspends none, the second suspends those of "Lab 2" alone, and the attempts of "Lab 3" stay in progress
 
 ### Requirement: Operations on an examination within the assignments
-In an examination that "Operations within the assignments" bounds, a staff session that it binds SHALL release or read its start code, read its quit password of Safe Exam Browser, and sign its report only with an assignment that covers one of its entries, and SHALL refuse it otherwise with 403 and the code `not_assigned`.
+In an examination that "Operations within the assignments" bounds, a staff session that it binds SHALL release or read its start code and read its quit password of Safe Exam Browser only with an assignment that covers one of its entries, and read and sign the report of a room only with one that covers that room, and SHALL be refused otherwise with 403 and the code `not_assigned`.
 
 #### Scenario: Start code of another examination
 - **WHEN** a coordinator assigned to the room "Lab 2" of one examination releases the start code of another examination with rooms
 - **THEN** the assessment platform refuses with 403 and the code `not_assigned`, and no period of the code starts
 
+#### Scenario: Report of another room
+- **WHEN** the invigilator assigned to "Lab 2" reads the report of "Lab 3", and that of the examination
+- **THEN** both are refused with 403 and the code `not_assigned`
+
 ### Requirement: Operations on the whole of an examination
-In an examination that "Operations within the assignments" bounds, a staff session that it binds SHALL change, publish, close, or delete the examination only with an assignment to it that names no room, and SHALL be refused otherwise with 403 and the code `not_assigned`, before the kernel is asked for anything.
+In an examination that "Operations within the assignments" bounds, a staff session that it binds SHALL change, publish, close, or delete the examination, give everyone of a room another, and read or sign the report of the whole only with an assignment to it that names no room, and SHALL be refused otherwise with 403 and the code `not_assigned`, before the kernel is asked for anything.
 
 #### Scenario: Examination closed from one room
 - **WHEN** the invigilator assigned to "Lab 2" changes the title of an examination with entries in "Lab 2" and "Lab 3", publishes it as a draft, closes it, and deletes it as a draft, each in its own request
@@ -73,7 +77,7 @@ A staff session whose staff member is an invigilator or a coordinator, and no ad
 - **THEN** the entry is in "Lab 3"
 
 ### Requirement: Lists within the assignments
-For a staff session whose staff member is an invigilator or a coordinator, and no administrator, a list of the entries of an examination that "Operations within the assignments" bounds, its access codes, and the attendance list of its report SHALL hold only the entries their assignments cover, and a list of candidate records SHALL leave out each record whose every entry is in such an examination and is not covered.
+For a staff session whose staff member is an invigilator or a coordinator, and no administrator, a list of the entries of an examination that "Operations within the assignments" bounds and its access codes SHALL hold only the entries their assignments cover, and a list of candidate records SHALL leave out each record whose every entry is in such an examination and is not covered.
 
 #### Scenario: Entries of one room
 - **WHEN** the invigilator assigned to "Lab 2" lists the entries of an examination with 20 entries in "Lab 2" and 20 in "Lab 3", and downloads its access codes

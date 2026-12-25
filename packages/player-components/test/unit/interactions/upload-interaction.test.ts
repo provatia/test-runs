@@ -13,19 +13,19 @@ import {
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import { partOf, placeInteraction, type Placement } from "../../placed-item.ts";
 
-/** An upload interaction that accepts a PDF or a plain text. */
-const REPORT = itemMarkup(
-  '<qti-upload-interaction response-identifier="RESPONSE" type="application/pdf text/plain"><qti-prompt>Upload your report.</qti-prompt></qti-upload-interaction>',
-  '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>',
-);
-
 /**
- * The upload interaction of `REPORT`, placed as `shown` asks, and its file
- * input.
+ * An upload interaction of files of the types `type`, a PDF or a plain text
+ * where not given, placed as `shown` asks, and its file input.
  */
-async function placeUpload(shown?: Placement) {
+async function placeUpload(
+  shown?: Placement,
+  type = "application/pdf text/plain",
+) {
   const placed = await placeInteraction(
-    REPORT,
+    itemMarkup(
+      `<qti-upload-interaction response-identifier="RESPONSE" type="${type}"><qti-prompt>Upload your report.</qti-prompt></qti-upload-interaction>`,
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>',
+    ),
     "provatia-upload-interaction",
     shown,
   );
@@ -145,6 +145,17 @@ test("a file of a type the interaction refuses is neither read nor recorded, and
   expect(
     component.shadowRoot?.querySelector('[role="alert"]')?.textContent.trim(),
   ).toBe("This type of file is not accepted.");
+});
+
+/** INT-136 */
+test("an interaction of files of any type takes one of a type the browser does not know", async () => {
+  const { item, input, reported } = await placeUpload(undefined, "*/*");
+  expect(input.accept).toBe("");
+  choose(input, new File(["Phobos"], "moons.dat"));
+  await item.readResponses();
+  expect(reported.get("RESPONSE")).toMatchObject({
+    base: { file: { name: "moons.dat", mime: "application/octet-stream" } },
+  });
 });
 
 test("a file larger than the kernel accepts is neither read nor recorded, and a message states the largest size", async () => {
@@ -330,4 +341,44 @@ test("a file that cannot be read over one the kernel alone holds is told of as n
   expect(messageOf(component)).toBe("This file cannot be read.");
   expect(events).toEqual([ResponseDelayedEvent.type, ResponseKeptEvent.type]);
   expect(reported.has("RESPONSE")).toBe(false);
+});
+
+/** player/rendering#File cleared */
+test("a file is cleared and restored by the control beneath it, on the page that holds its bytes", async () => {
+  const { item, component, input, reported } = await placeUpload();
+  choose(input, new File(["Phobos"], "moons.txt", { type: "text/plain" }));
+  await item.readResponses();
+  await component.updateComplete;
+  const answer = reported.get("RESPONSE");
+  const control = partOf(component, ".clear", "control that clears");
+  // One still being read when the answer is cleared is none of it.
+  const read = Promise.withResolvers<ArrayBuffer>();
+  choose(
+    input,
+    textFile("later.txt", () => read.promise),
+  );
+  await userEvent.click(control);
+  expect(reported.get("RESPONSE")).toEqual({ base: null });
+  read.resolve(await new Blob(["Deimos"]).arrayBuffer());
+  await item.readResponses();
+  expect(reported.get("RESPONSE")).toEqual({ base: null });
+  expect(partOf(component, ".chosen", "status").textContent.trim()).toBe("");
+  await userEvent.click(control);
+  expect(reported.get("RESPONSE")).toEqual(answer);
+});
+
+test("a file that the kernel alone holds is cleared, and the focus goes to the control that chooses another", async () => {
+  const responses = {
+    RESPONSE: { base: { file: { name: "moons.txt", mime: "text/plain" } } },
+  };
+  const { component, reported } = await placeUpload({ responses });
+  const control = partOf(component, ".clear", "control that clears");
+  control.focus();
+  await userEvent.keyboard("{Enter}");
+  await component.updateComplete;
+  expect(reported.get("RESPONSE")).toEqual({ base: null });
+  expect(control.checkVisibility({ visibilityProperty: true })).toBe(false);
+  expect(component.shadowRoot?.activeElement).toBe(
+    partOf(component, "#choose", "control that chooses a file"),
+  );
 });

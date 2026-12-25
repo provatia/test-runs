@@ -60,7 +60,7 @@ export function useTaking(examination: string): Taking {
   };
 }
 
-/** How many responses of an item await each kind of mark. */
+/** How many responses of an item the marker can give each kind of mark. */
 export function awaitingOf({
   responses,
 }: ItemToMark): Readonly<Record<Purpose, number>> {

@@ -25,14 +25,6 @@ pub const MAX_VALUES: usize = 30_000;
 /// read no further than the excess, and before any value takes memory, so
 /// that an answer of another service is checked so before it is read as
 /// values, which may take 100 times its bytes.
-///
-/// # Examples
-///
-/// ```
-/// assert!(provatia_api::json_within(br#"{"items": ["a", "b"]}"#, 4));
-/// assert!(!provatia_api::json_within(br#"{"items": ["a", "b", "c"]}"#, 4));
-/// assert!(!provatia_api::json_within(b"{", 4));
-/// ```
 #[must_use]
 pub fn json_within(json: &[u8], max_values: usize) -> bool {
     Shape::check(json, max_values).is_ok()

@@ -6,9 +6,10 @@ use std::time::Duration;
 use provatia_api::PageRequest;
 use provatia_kernel_client::{AttemptId, CandidateId};
 use sqlx::PgConnection;
+use sqlx::types::Json;
 use time::OffsetDateTime;
 
-use super::{Entry, EntryState};
+use super::{Entry, EntryState, GivenScores, RoomOfEntries};
 use crate::examinations::access_codes::IssuedCode;
 use crate::examinations::context::ContextValues;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
@@ -30,7 +31,7 @@ macro_rules! entry_columns {
           WHERE attempt.entry_id = entry.entry_id AND attempt.completed_at IS NULL)
              AS open_attempt,
          entry.released_at, entry.number, entry.additional_seconds, entry.context_values,
-         entry.room, entry.created_at"
+         entry.outcomes, entry.room, entry.created_at"
     };
 }
 pub(super) use entry_columns;
@@ -124,6 +125,27 @@ pub(crate) async fn lock_each(
         .bind(entries)
         .execute(transaction)
         .await?;
+    Ok(())
+}
+
+/// Locks each entry of `examination`, of the organisation `transaction` acts
+/// for, whose candidate record has one of `references`, as [`lock`] does, in
+/// order of identifier.
+pub(crate) async fn lock_by_references(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    references: &[&str],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "SELECT FROM entries AS entry
+         JOIN candidate_records AS record USING (organization_id, candidate_record_id)
+         WHERE entry.examination_id = $1 AND record.reference = ANY($2)
+         ORDER BY entry.entry_id FOR UPDATE OF entry",
+    )
+    .bind(examination)
+    .bind(references)
+    .execute(transaction)
+    .await?;
     Ok(())
 }
 
@@ -263,12 +285,12 @@ pub(crate) async fn load_by_access_code(
 /// organisation `transaction` acts for, that has one, in order of
 /// identifier, but for an entry withdrawn, whose code is refused, and for
 /// one outside `rooms`, when given: those of `page` and the first of the
-/// next, or every one without it.
+/// next.
 pub(crate) async fn list_access_codes(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     rooms: Option<&[String]>,
-    page: Option<PageRequest>,
+    page: PageRequest,
 ) -> Result<Vec<SealedAccessCode>, sqlx::Error> {
     sqlx::query_as(
         "SELECT entry_id, candidate_record_id, number, room, access_code FROM entries
@@ -278,8 +300,8 @@ pub(crate) async fn list_access_codes(
          ORDER BY entry_id LIMIT $3",
     )
     .bind(examination)
-    .bind(page.and_then(PageRequest::after))
-    .bind(page.map(PageRequest::rows_to_fetch))
+    .bind(page.after())
+    .bind(page.rows_to_fetch())
     .bind(rooms)
     .fetch_all(transaction)
     .await
@@ -382,7 +404,8 @@ pub async fn update_numbers(
     Ok(())
 }
 
-/// What an entry gives its attempts beside the examination's settings.
+/// What an entry gives its attempts and their results beside the examination's
+/// settings.
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct EntrySettings {
     /// The entry.
@@ -394,18 +417,22 @@ pub(crate) struct EntrySettings {
     /// The values of context variables its attempts start with.
     #[sqlx(try_from = "String")]
     pub(crate) context_values: ContextValues,
+    /// The scores from elsewhere it holds.
+    #[sqlx(json)]
+    pub(crate) outcomes: GivenScores,
 }
 
 /// The settings of each entry of `examination`, of the organisation
-/// `transaction` acts for, that states additional seconds or context
-/// values, in the order of their identifiers.
+/// `transaction` acts for, that states additional seconds, context values,
+/// or scores from elsewhere, in the order of their identifiers.
 pub(crate) async fn list_settings(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<EntrySettings>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT entry_id, additional_seconds, context_values FROM entries
-         WHERE examination_id = $1 AND (additional_seconds <> '{}' OR context_values <> '{}')
+        "SELECT entry_id, additional_seconds, context_values, outcomes FROM entries
+         WHERE examination_id = $1
+           AND (additional_seconds <> '{}' OR context_values <> '{}' OR outcomes <> '{}')
          ORDER BY entry_id",
     )
     .bind(examination)
@@ -472,7 +499,7 @@ pub(crate) async fn update_additional_seconds(
          WHERE entry_id = $1 AND additional_seconds IS DISTINCT FROM $2",
     )
     .bind(entry)
-    .bind(sqlx::types::Json(seconds))
+    .bind(Json(seconds))
     .execute(transaction)
     .await?;
     Ok(changed.rows_affected() == 1)
@@ -495,17 +522,77 @@ pub(crate) async fn update_starting_until(
     Ok(())
 }
 
-/// Whether a start of `entry` holds its additional seconds now.
-pub(crate) async fn load_starting(
+/// Those of `entries` whose settings a start holds now.
+pub(crate) async fn list_starting(
     transaction: &mut PgConnection,
-    entry: EntryId,
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT coalesce(starting_until > now(), false) FROM entries WHERE entry_id = $1",
+    entries: &[EntryId],
+) -> Result<HashSet<EntryId>, sqlx::Error> {
+    let starting: Vec<EntryId> = sqlx::query_scalar(
+        "SELECT entry_id FROM entries WHERE entry_id = ANY($1) AND starting_until > now()",
     )
-    .bind(entry)
-    .fetch_one(transaction)
-    .await
+    .bind(entries)
+    .fetch_all(transaction)
+    .await?;
+    Ok(starting.into_iter().collect())
+}
+
+/// Gives each entry of `given` the room and the values of context variables
+/// beside it, in the place of its own.
+pub(crate) async fn update_settings(
+    transaction: &mut PgConnection,
+    given: &[(EntryId, Option<&str>, ContextValues)],
+) -> Result<(), sqlx::Error> {
+    let entries: Vec<EntryId> = given.iter().map(|(entry, ..)| *entry).collect();
+    let rooms: Vec<Option<&str>> = given.iter().map(|(_, room, _)| *room).collect();
+    let values: Vec<String> = (given.iter())
+        .map(|(.., values)| values.to_json())
+        .collect();
+    sqlx::query(
+        "UPDATE entries AS entry SET room = given.room, context_values = given.context_values
+         FROM unnest($1::uuid[], $2::text[], $3::text[]) AS given (entry_id, room, context_values)
+         WHERE entry.entry_id = given.entry_id",
+    )
+    .bind(&entries)
+    .bind(&rooms)
+    .bind(&values)
+    .execute(transaction)
+    .await?;
+    Ok(())
+}
+
+/// Stores the additional time, the values of context variables, and the scores
+/// from elsewhere that each of `stated`, which no attempt was started at,
+/// holds.
+pub(crate) async fn update_stated(
+    transaction: &mut PgConnection,
+    stated: &[&Entry],
+) -> Result<(), sqlx::Error> {
+    if stated.is_empty() {
+        return Ok(());
+    }
+    let entries: Vec<EntryId> = stated.iter().map(|entry| entry.id).collect();
+    let seconds: Vec<_> = (stated.iter())
+        .map(|entry| Json(&entry.additional_seconds))
+        .collect();
+    let values: Vec<String> = (stated.iter())
+        .map(|entry| entry.context_values.to_json())
+        .collect();
+    let outcomes: Vec<_> = stated.iter().map(|entry| Json(&entry.outcomes)).collect();
+    sqlx::query(
+        "UPDATE entries AS entry
+         SET additional_seconds = stated.additional_seconds,
+             context_values = stated.context_values, outcomes = stated.outcomes
+         FROM unnest($1::uuid[], $2::jsonb[], $3::text[], $4::jsonb[])
+              AS stated (entry_id, additional_seconds, context_values, outcomes)
+         WHERE entry.entry_id = stated.entry_id",
+    )
+    .bind(&entries)
+    .bind(&seconds)
+    .bind(&values)
+    .bind(&outcomes)
+    .execute(transaction)
+    .await?;
+    Ok(())
 }
 
 /// Gives `entry` the values of context variables `values`, and returns
@@ -613,6 +700,48 @@ pub(crate) async fn update_room(
     Ok(updated.rows_affected() > 0)
 }
 
+/// Gives each entry in the room `from` of `examination`, of the organisation
+/// `transaction` acts for, the room `to`, but one that has an attempt or
+/// whose start is under way, and returns those it gave it to, each with its
+/// state.
+pub(crate) async fn update_rooms(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    (from, to): (&Room, &Room),
+) -> Result<Vec<(EntryId, EntryState)>, sqlx::Error> {
+    sqlx::query_as(
+        "UPDATE entries AS entry SET room = $3
+         WHERE examination_id = $1 AND room = $2 AND room <> $3
+           AND coalesce(starting_until <= now(), true)
+           AND NOT EXISTS (SELECT FROM entry_attempts AS attempt
+                           WHERE attempt.organization_id = entry.organization_id
+                             AND attempt.entry_id = entry.entry_id)
+         RETURNING entry_id, state",
+    )
+    .bind(examination)
+    .bind(from.as_str())
+    .bind(to.as_str())
+    .fetch_all(transaction)
+    .await
+}
+
+/// How many entries of `examination`, of the organisation `transaction` acts
+/// for, are in `room`, without those withdrawn.
+pub(crate) async fn count_in_room(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    room: &Room,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM entries
+         WHERE examination_id = $1 AND room = $2 AND state <> 'withdrawn'",
+    )
+    .bind(examination)
+    .bind(room.as_str())
+    .fetch_one(transaction)
+    .await
+}
+
 /// The candidate record of each entry of `examination`, of the organisation
 /// `transaction` acts for.
 pub(crate) async fn list_candidate_records(
@@ -632,11 +761,13 @@ pub(crate) async fn list_rooms(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     rooms: Option<&[String]>,
-) -> Result<Vec<String>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT DISTINCT room FROM entries
+) -> Result<Vec<RoomOfEntries>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT room AS name, count(*) FILTER (WHERE state <> 'withdrawn') AS entries
+         FROM entries
          WHERE examination_id = $1 AND room IS NOT NULL
            AND ($2::text[] IS NULL OR room = ANY($2))
+         GROUP BY room
          ORDER BY room",
     )
     .bind(examination)

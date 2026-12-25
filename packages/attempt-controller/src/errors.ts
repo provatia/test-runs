@@ -1,31 +1,15 @@
-import type { ItemKey } from "@provatia/kernel-client";
-
 /**
- * An operation on the item on screen was asked for when none is: the
- * attempt is completed, or was opened while suspended and has not resumed.
+ * An operation was asked for on an item that is not on screen: a play of one
+ * that the candidate has left, as when an interaction reports late, a response
+ * or a comment for one that has not been shown, or any while none is shown,
+ * as when the attempt is completed, or was opened while suspended and has not
+ * resumed.
  */
-export class NoItemOnScreenError extends Error {
-  override readonly name = "NoItemOnScreenError";
+export class ItemNotOnScreenError extends Error {
+  override readonly name = "ItemNotOnScreenError";
 
   constructor() {
-    super("no item is on screen");
-  }
-}
-
-/**
- * A play was given for an item other than the one on screen, as when an
- * interaction of the item the candidate left reports late, or a response or a
- * comment for an item that has not been shown.
- */
-export class OtherItemOnScreenError extends Error {
-  override readonly name = "OtherItemOnScreenError";
-
-  /** The item the response, the play, or the comment was given for. */
-  readonly item: ItemKey;
-
-  constructor(item: ItemKey, shown: ItemKey) {
-    super(`item ${item} is not on screen; item ${shown} is`);
-    this.item = item;
+    super("the item is not on screen");
   }
 }
 

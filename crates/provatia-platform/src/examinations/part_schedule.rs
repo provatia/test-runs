@@ -194,7 +194,7 @@ mod tests {
             "context_variables": [],
             "adaptive_sections": [],
             "features": [],
-            "items": [], "vendor_extensions": [], "misfit_rules": [],
+            "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
             "structure": { "time_limits": {}, "parts": [part("math"), part("english")] },
         }))
         .expect("a description")

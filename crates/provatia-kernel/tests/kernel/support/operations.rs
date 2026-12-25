@@ -125,6 +125,12 @@ pub(crate) const OPERATIONS: &[Operation] = &[
         true,
     ),
     operation(
+        "list_item_deliveries",
+        Kind::Management("deliveries:read"),
+        Body::Empty,
+        true,
+    ),
+    operation(
         "create_delivery",
         Kind::Management("deliveries:write"),
         Body::Json,
@@ -151,6 +157,13 @@ pub(crate) const OPERATIONS: &[Operation] = &[
     operation(
         "delete_delivery",
         Kind::Management("deliveries:write"),
+        Body::Empty,
+        false,
+    ),
+    // A list as long as the test at most, whose pages `corrected_scoring` reads.
+    operation(
+        "list_corrected_content",
+        Kind::Management("deliveries:read"),
         Body::Empty,
         false,
     ),
@@ -246,6 +259,12 @@ pub(crate) const OPERATIONS: &[Operation] = &[
     ),
     operation(
         "get_result_revision",
+        Kind::Management("results:read"),
+        Body::Empty,
+        false,
+    ),
+    operation(
+        "get_result_answers",
         Kind::Management("results:read"),
         Body::Empty,
         false,

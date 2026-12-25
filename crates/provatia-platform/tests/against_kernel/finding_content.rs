@@ -12,10 +12,11 @@ use crate::assembled_tests::{assembled, imported_items};
 use crate::instance::{Instance, PlatformDatabase, SendChecked};
 use crate::pass_marks::{package, tryout};
 use crate::questions::{create, created};
+use crate::rescoring::Rescored;
 use crate::support::questions_of_each_kind::question;
 use crate::support::{
     PreviewAttempt, Unserved, examination_of, import_package, numbered_package, open_window,
-    package_of, signed_in, signed_in_to, within, work_due,
+    package_of, publish, signed_in, signed_in_to, within, work_due,
 };
 
 /// The entries of a page that the assessment platform lists at `path`.
@@ -96,6 +97,108 @@ async fn a_question_names_the_tests_that_hold_it_and_how_many_examinations_offer
         listed(&instance, &session, &nowhere).await,
         Vec::<Value>::new()
     );
+}
+
+/// A draft of the test is not among them, nor a preview of the question.
+///
+/// platform/item-bank#Test given the corrected question after an examination
+#[tokio::test]
+async fn a_question_names_each_examination_that_holds_it_with_the_version_that_scores_it() {
+    let rescored = Rescored::new().await;
+    let instance = &rescored.published.instance;
+    let administrator = &rescored.administrator;
+    let examination = rescored.published.read().await;
+    let (question, version) = rescored
+        .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
+        .await;
+    let test = json!({ "id": examination["test"], "version": 2 });
+    let next = examination_of(instance, administrator, (&test, 1), &open_window()).await;
+    publish(instance, administrator, &next)
+        .await
+        .json_with(StatusCode::OK);
+    let opens = instance
+        .read(&format!("/v1/examinations/{next}"), administrator)
+        .await["opens_at"]
+        .clone();
+    examination_of(instance, administrator, (&test, 0), &open_window()).await;
+    let previewed = json!({ "item": question, "version": 1 });
+    let _open = PreviewAttempt::of(instance, administrator, &previewed).await;
+    let author = rescored
+        .published
+        .staff_session("budi@example.org", &[Role::Author])
+        .await;
+    let path = format!("/v1/content/{question}/examinations");
+    let expected = |scored_by: i64, released: u32| {
+        let first = rescored.published.examination.as_str();
+        [
+            json!({ "id": next, "title": "Planets, January", "state": "published",
+                    "opens_at": opens, "versions": [2], "started": 0, "released": 0 }),
+            json!({ "id": first, "title": examination["title"], "state": "closed",
+                    "opens_at": examination["opens_at"], "versions": [scored_by],
+                    "started": 2, "released": released }),
+        ]
+    };
+
+    assert_eq!(listed(instance, &author, &path).await, expected(1, 0));
+    assert_eq!(
+        page_by_page(instance, &author, &path).await,
+        expected(1, 0),
+        "read one a page"
+    );
+
+    let accepted = rescored.rescore(&(question, version), "key").await;
+    assert_eq!(accepted.status(), StatusCode::ACCEPTED);
+    let releasing = format!(
+        "/v1/examinations/{}/release",
+        rescored.published.examination
+    );
+    let released = instance.post(&releasing, administrator, None).await;
+    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
+    assert_eq!(listed(instance, &author, &path).await, expected(version, 2));
+
+    let of_test = format!(
+        "/v1/content/{}/examinations",
+        examination["test"].as_str().expect("an identifier")
+    );
+    let refused = instance.get(&of_test, &author).await;
+    assert_eq!(
+        refused.status(),
+        StatusCode::NOT_FOUND,
+        "{}",
+        refused.text()
+    );
+}
+
+/// platform/item-bank#Question of a set in a test
+#[tokio::test]
+async fn a_test_names_the_question_set_through_which_it_holds_a_question() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let items = imported_items(&instance, &session, &package("A")).await;
+    let set = json!({ "title": "Ratios", "items": [{ "item": items[3], "version": 1 }] });
+    let set = instance
+        .post("/v1/question-sets", &session, &set)
+        .await
+        .json_with(StatusCode::CREATED);
+    let moons = json!({ "title": "Moons", "items": [{ "item": items[0] }] });
+    let planets = json!({
+        "title": "Planets",
+        "navigation_mode": "nonlinear",
+        "parts": [{ "title": "Planets", "sections": [moons, { "question_set": set["id"] }] }],
+    });
+    let test = assembled(&instance, &session, &planets).await;
+
+    let path = format!("/v1/content/{}/references", items[3]);
+    let referring = listed(&instance, &session, &path).await;
+
+    let holding = |id: &Value| {
+        let found = referring.iter().find(|content| content["id"] == *id);
+        found.expect("what holds the question")
+    };
+    assert_eq!(
+        holding(&test["id"])["through"],
+        json!([{ "id": set["id"], "title": "Ratios", "referenced_versions": [1] }])
+    );
+    assert_eq!(holding(&set["id"]).get("through"), None);
 }
 
 /// The files of a package of a test of one item, which presents the passage

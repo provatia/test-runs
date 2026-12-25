@@ -56,11 +56,10 @@ impl Format {
     }
 }
 
-/// Checks each of `fixtures` against the schema of its kind, which is the
-/// first component of its identifier: a `runtime/...` fixture against
-/// `<schemas>/runtime-fixture.schema.json`. Returns each violation found,
-/// as the fixture's identifier followed by the violation.
-pub(crate) fn check(fixtures: &[Fixture], schemas: &Path) -> Result<Vec<String>> {
+/// Each way one of `fixtures` violates the schema of its kind, which is the
+/// first component of its identifier: a `runtime/...` fixture that of
+/// `<schemas>/runtime-fixture.schema.json`.
+pub(crate) fn problems(fixtures: &[Fixture], schemas: &Path) -> Result<Vec<String>> {
     let definitions = crate::read(&schemas.join(DEFINITIONS_SCHEMA))?;
     let mut formats: HashMap<String, Format> = HashMap::new();
     let mut problems = Vec::new();
@@ -122,7 +121,7 @@ mod tests {
         }
         root.write("schemas/runtime-fixture.schema.json", RUNTIME_SCHEMA);
         root.write(&format!("schemas/{DEFINITIONS_SCHEMA}"), DEFINITIONS);
-        check(
+        problems(
             &fixtures::discover(&root.path().join("fixtures")).expect("the fixtures are found"),
             &root.path().join("schemas"),
         )
@@ -249,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn check_reports_each_malformed_fixture_by_identifier() {
+    fn each_malformed_fixture_is_named_by_its_identifier() {
         let problems = checked(&[
             ("valid", test_material::example()),
             ("malformed", serde_json::json!({})),

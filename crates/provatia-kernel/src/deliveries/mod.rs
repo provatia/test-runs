@@ -5,7 +5,6 @@ pub(crate) mod changes;
 pub(crate) mod creation;
 pub(crate) mod deletion;
 pub(crate) mod ends;
-pub(crate) mod exposures;
 pub(crate) mod rescorings;
 pub(crate) mod schedules;
 
@@ -21,6 +20,7 @@ use uuid::Uuid;
 use provatia_api::{InvalidField, Page, PageQuery, Tagged, fingerprint, member, safe_exam_browser};
 
 use changes::UpdateDelivery;
+use rescorings::Replaced;
 
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
@@ -38,20 +38,28 @@ macro_rules! delivery_columns {
     () => {
         "delivery_id AS id, title, test_id AS test, test_version, state, review_policy, ends_at,
          end_waits_for_answers, answers_final_when_chosen, time_warning_minutes,
-         exposure_limit_percent, break_seconds, part_schedule, latest_rescoring,
-         coalesce((SELECT jsonb_agg(jsonb_build_array(latest.item_id, latest.item_version)
-                                    ORDER BY latest.item_id)
-                   FROM (SELECT DISTINCT ON (item_id) item_id, item_version
+         break_seconds, part_schedule, latest_rescoring,
+         coalesce((SELECT jsonb_agg(jsonb_build_array(latest.content_id, latest.version)
+                                    ORDER BY latest.content_id)
+                   FROM (SELECT DISTINCT ON (content_id) content_id, version
                          FROM delivery_replacements replacement
                          WHERE replacement.tenant_id = deliveries.tenant_id
                            AND replacement.delivery_id = deliveries.delivery_id
-                         ORDER BY item_id, rescoring DESC) latest),
+                           AND replacement.content_id <> deliveries.test_id
+                         ORDER BY content_id, rescoring DESC) latest),
                   '[]') AS replacements,
-         coalesce((SELECT jsonb_agg(jsonb_build_array(accepted.item_id, accepted.item_version)
+         (SELECT version FROM delivery_replacements scoring
+          WHERE scoring.tenant_id = deliveries.tenant_id
+            AND scoring.delivery_id = deliveries.delivery_id
+            AND scoring.content_id = deliveries.test_id
+          ORDER BY rescoring DESC LIMIT 1) AS scored_test_version,
+         coalesce((SELECT jsonb_agg(jsonb_build_array(nullif(accepted.content_id, deliveries.test_id),
+                                                      accepted.version)
                                     ORDER BY accepted.rescoring)
                    FROM delivery_replacements accepted
                    WHERE accepted.tenant_id = deliveries.tenant_id
-                     AND accepted.delivery_id = deliveries.delivery_id),
+                     AND accepted.delivery_id = deliveries.delivery_id
+                     AND NOT accepted.with_test),
                   '[]') AS accepted_rescorings,
          CASE WHEN rescoring_job IS NULL THEN NULL
               ELSE jsonb_build_object('attempts_rescored', attempts_rescored,
@@ -155,11 +163,6 @@ pub(crate) struct Delivery {
     /// are warned.
     #[schema(minimum = 1, maximum = 60)]
     time_warning_minutes: i32,
-    /// The share of its attempts, in per cent, that may draw an item while
-    /// enough others remain, if it has an exposure limit.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false, minimum = 1, maximum = 99)]
-    exposure_limit_percent: Option<i32>,
     /// How many seconds the breaks of one attempt may take together, if they
     /// have a limit of their own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -181,13 +184,20 @@ pub(crate) struct Delivery {
     #[sqlx(try_from = "sqlx::types::Json<Vec<(Uuid, i32)>>")]
     #[schema(value_type = Vec<ItemVersion>)]
     replacements: ItemVersions,
-    /// The item version each rescoring accepted for it put in place, in the
-    /// order they were accepted, those replaced again since included, so
-    /// that a client whose request was not answered finds whether the kernel
+    /// The version of its test whose scoring a rescoring put in the place of
+    /// that of the version delivered: its outcome declarations, its outcome
+    /// processing, and the weights, variable mappings, and categories of its
+    /// item references. Absent until one did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false, minimum = 1)]
+    pub(crate) scored_test_version: Option<i32>,
+    /// What each rescoring accepted for it was asked for with, in the order
+    /// they were accepted, those replaced again since included, so that a
+    /// client whose request was not answered finds whether the kernel
     /// accepted it.
-    #[sqlx(try_from = "sqlx::types::Json<Vec<(Uuid, i32)>>")]
-    #[schema(value_type = Vec<ItemVersion>)]
-    accepted_rescorings: ItemVersions,
+    #[sqlx(try_from = "sqlx::types::Json<Vec<(Option<Uuid>, i32)>>")]
+    #[schema(value_type = Vec<Rescoring>)]
+    accepted_rescorings: AcceptedRescorings,
     /// The progress of its rescoring while one runs.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
@@ -297,6 +307,36 @@ impl ItemVersion {
     }
 }
 
+/// What a rescoring puts in place: a version of an item the delivery's test
+/// version pins, or the scoring of a version of the test.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(untagged)]
+pub(crate) enum Rescoring {
+    Item(ItemVersion),
+    Test(ScoringVersion),
+}
+
+/// The version of a delivery's test whose scoring a rescoring puts in place.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ScoringVersion {
+    /// Counted from 1, in the order the test's versions were created.
+    #[schema(minimum = 1)]
+    test_version: i32,
+}
+
+impl Rescoring {
+    /// The rescoring that puts version `version` of what is `replaced` in
+    /// place.
+    pub(crate) fn new(replaced: Replaced, version: i32) -> Self {
+        match replaced {
+            Replaced::Item(item) => Self::Item(ItemVersion::new(item, version)),
+            Replaced::Scoring => Self::Test(ScoringVersion {
+                test_version: version,
+            }),
+        }
+    }
+}
+
 #[utoipa::path(
     get,
     path = "/deliveries/{delivery}",
@@ -304,9 +344,9 @@ impl ItemVersion {
     tag = "deliveries",
     summary = "Retrieve a delivery",
     description = "The delivery, with its title, pinned test version, state, review policy, and end, the item versions \
-                   its rescorings put in the place of those the test version pins, the progress of its rescoring \
-                   while one runs, and the references of the CAT engines its adaptive sections are created on, \
-                   never their credentials.",
+                   its rescorings put in the place of those the test version pins, the version of the test whose \
+                   scoring one put in place, the progress of its rescoring while one runs, and the references of the \
+                   CAT engines its adaptive sections are created on, never their credentials.",
     params(("delivery" = DeliveryId, Path, description = "The delivery")),
     responses(
         (status = 200, description = "The delivery", body = Delivery, headers(
@@ -505,15 +545,6 @@ pub(crate) async fn load(
     .await
 }
 
-impl Delivery {
-    /// Its exposure limit, if it has one.
-    pub(crate) fn exposure_limit(&self) -> Option<provatia_qti_runtime::ExposureLimit> {
-        self.exposure_limit_percent
-            .and_then(|percent| u8::try_from(percent).ok())
-            .and_then(provatia_qti_runtime::ExposureLimit::new)
-    }
-}
-
 /// The delivery `id`, open, in which an attempt is to start. Its row is
 /// locked FOR SHARE until the transaction ends, which blocks the update of
 /// a closing (PostgreSQL, "Row-Level Locks"): the start sees a closing that
@@ -607,6 +638,26 @@ fn future_time(value: &Value) -> Result<OffsetDateTime, String> {
 struct CheckedFilter {
     state: Option<DeliveryState>,
     test: Option<TestId>,
+}
+
+/// The rescorings a delivery accepted, as a query reads them: each an item,
+/// or none for the scoring of the test, and the number of the version.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+struct AcceptedRescorings(Vec<Rescoring>);
+
+impl From<sqlx::types::Json<Vec<(Option<Uuid>, i32)>>> for AcceptedRescorings {
+    fn from(read: sqlx::types::Json<Vec<(Option<Uuid>, i32)>>) -> Self {
+        let replaced = |item: Option<Uuid>| {
+            item.map_or(Replaced::Scoring, |item| Replaced::Item(ItemId::from(item)))
+        };
+        Self(
+            read.0
+                .into_iter()
+                .map(|(item, version)| Rescoring::new(replaced(item), version))
+                .collect(),
+        )
+    }
 }
 
 /// The item versions that replace those a delivery's test version pins, as

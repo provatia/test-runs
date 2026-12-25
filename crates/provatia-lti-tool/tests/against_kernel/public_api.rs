@@ -32,7 +32,7 @@ async fn every_request_of_the_tool_to_the_kernel_is_to_a_documented_endpoint_wit
     let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
         .await
         .expect("the signing key");
-    let publishing = score_publication::spawn(state);
+    let publishing = tokio::spawn(score_publication::follow_each(state));
     let token = launch_learner_on(
         &tool.platform,
         &launch_of(&link, "learner-1"),

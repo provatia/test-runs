@@ -4,7 +4,8 @@
  * its candidates use it.
  */
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import {
   type Browser,
@@ -14,20 +15,16 @@ import {
   type Page,
 } from "@playwright/test";
 import { createAdministrator } from "@provatia/platform-testing/platform";
-import {
-  changeThrough,
-  signIn,
-} from "@provatia/platform-testing/staff-screens";
+import { changeThrough } from "@provatia/platform-testing/staff-screens";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import {
-  acceptInvitation,
   type Candidate,
   chooseResults,
-  type CohortScore,
   createExamination,
   importCandidates,
   importPackage,
+  joinStaff,
   publish,
   stateCohortScores,
 } from "./staff.ts";
@@ -65,18 +62,16 @@ export async function newPage(
  * for every answer where `endWaits` holds, which warns at `warningMinutes`
  * where given, offers contrast, larger text, and notes to every candidate
  * where `offersSupports` holds, whose first option confirmed is a final
- * answer where `finalWhenChosen` holds, which lets at most
- * `exposureLimit` per cent of its candidates see a question where given,
- * and whose names `mark` sets apart from those of another run. Its
- * candidates read their results released as each attempt ends where
- * `atCompletion`, which they may cancel where `mayCancel`, with their
- * answers and the solutions from the time `solutions` gives, and the
- * entries are ranked by the outcomes of `rank`, which candidates see where
- * its `isRead`, within its `cut` where it states one; where `scoreBoard`,
- * its score board is on; where `scoreReports`, each final result is issued
- * as a score report; where `checksMicrophone`, its candidates check
- * their sound and microphone before Start; and `markers` staff members or
- * programs mark each response.
+ * answer where `finalWhenChosen` holds, and whose names `mark` sets apart
+ * from those of another run. Its candidates read their results released as
+ * each attempt ends where `atCompletion`, which they may cancel where
+ * `mayCancel`, with their answers and the solutions from the time
+ * `solutions` gives, and the entries are ranked by the outcomes of `rank`,
+ * which candidates see where its `isRead`, within its `cut` where it states
+ * one; where `scoreBoard`, its score board is on; where `scoreReports`,
+ * each final result is issued as a score report; where `checksMicrophone`,
+ * its candidates check their sound and microphone before Start; and
+ * `markers` staff members or programs mark each response.
  */
 export async function publishExamination(
   browser: Browser,
@@ -90,7 +85,6 @@ export async function publishExamination(
     warningMinutes,
     offersSupports = false,
     finalWhenChosen = false,
-    exposureLimit,
     startCodeMinutes,
     atCompletion = false,
     solutions,
@@ -110,7 +104,6 @@ export async function publishExamination(
     readonly warningMinutes?: number;
     readonly offersSupports?: boolean;
     readonly finalWhenChosen?: boolean;
-    readonly exposureLimit?: number;
     readonly startCodeMinutes?: number;
     readonly atCompletion?: boolean;
     readonly solutions?: "at_close" | "at_completion";
@@ -123,13 +116,10 @@ export async function publishExamination(
   },
 ): Promise<Examination> {
   const administrator = await newPage(browser);
-  const emailAddress = `administrator.${mark}@example.org`;
-  const enrolled = await acceptInvitation(
+  await joinStaff(
     administrator,
-    createAdministrator(emailAddress, ADMINISTRATOR),
-    emailAddress,
+    createAdministrator(`administrator.${mark}@example.org`, ADMINISTRATOR),
   );
-  await signIn(administrator, enrolled, enrolled.step);
   const simulation = writeSimulation(programme);
   await importPackage(administrator, new URL("package/", simulation), test);
   const group = `${test} ${mark}`;
@@ -144,18 +134,13 @@ export async function publishExamination(
     ...(warningMinutes === undefined ? {} : { warningMinutes }),
     offersSupports,
     finalWhenChosen,
-    ...(exposureLimit === undefined ? {} : { exposureLimit }),
     ...(startCodeMinutes === undefined ? {} : { startCodeMinutes }),
     checksMicrophone,
     ...(markers === undefined ? {} : { markers }),
   });
   const cohort = new URL("cohort-scores.json", simulation);
   if (existsSync(cohort)) {
-    await stateCohortScores(
-      administrator,
-      id,
-      JSON.parse(readFileSync(cohort, "utf8")) as readonly CohortScore[],
-    );
+    await stateCohortScores(administrator, id, fileURLToPath(cohort));
   }
   if (
     atCompletion ||

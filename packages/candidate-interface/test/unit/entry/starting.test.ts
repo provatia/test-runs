@@ -5,6 +5,7 @@ import {
   ACCESS,
   ADMITTED,
   admitted,
+  ASKING,
   ok,
   REFUSED,
   refused,
@@ -110,6 +111,24 @@ test("a Start while the organisation is suspended keeps the start page, which sa
   expect(token()).toBe("ent_secret");
   await flow.startAttempt();
   expect(views.at(-1)).toEqual({ page: "attempt", access: ACCESS });
+});
+
+/** platform/candidate-interface#Session moved while its candidates wait to start */
+test("a Start before the hours their room was moved to is answered with when it begins, and the code is asked for again", async () => {
+  const { flow, views, endpoints, token } = await admitted();
+  const opensAt = "2027-01-11T13:00:00Z";
+  endpoints.start.mockResolvedValueOnce(
+    refused(409, "examination_not_open", {
+      opens_at: opensAt,
+      room: "Bandung 2",
+    }),
+  );
+  await flow.startAttempt();
+  expect(views.at(-1)).toEqual({
+    ...ASKING,
+    refusal: { reason: "notOpen", opensAt, room: "Bandung 2" },
+  });
+  expect(token()).toBeUndefined();
 });
 
 /** platform/candidate-interface#Start after a withdrawal */

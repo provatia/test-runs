@@ -1,14 +1,19 @@
 //! Writing the reference simulation of a testing programme from its format
 //! sheet: for each section, the items of its layout, each with the numbers of
 //! its questions in its prompt and an explanation, and the passages,
-//! recordings, and schedules that they share;
-//! the test of the sheet's parts, sections, time limits, and scores; and the
-//! manifest.
+//! recordings, and schedules that they share; the test of the sheet's parts,
+//! sections, time limits, and scores; and the manifest.
+//!
+//! What a test scores, and when its parts open and close, the scripts of the
+//! testing programmes show. The tests here hold what no script sees: what the
+//! writer refuses, and what a candidate sees of an item.
 
 mod cohort_scores;
+mod element;
 mod item;
 mod manifest;
 mod media;
+mod processing;
 mod question;
 mod refusal;
 mod right_parts;
@@ -26,13 +31,12 @@ pub(crate) use self::cohort_scores::{COHORT, cohort_scores};
 pub(crate) use self::item::instructions_page;
 use self::item::item;
 use self::manifest::manifest;
-use self::media::{
-    FIGURE, OPTION_FIGURES, RECORDING_MODULE, RECORDING_MODULE_SCRIPT, figure, option_figure,
-    recording, recording_path, shared_recording, stimulus,
-};
+use self::media::{Media, shared_recording, stimulus};
 pub(crate) use self::question::chosen;
 pub(crate) use self::scores::{LEVEL, SCALED};
-pub(crate) use self::test_document::{CHOSEN, test};
+#[cfg(test)]
+pub(crate) use self::test_document::CHOSEN;
+pub(crate) use self::test_document::test;
 use self::texts::{passage, schedule};
 use crate::Result;
 use crate::format_sheet::{FormatSheet, Part, QuestionKind, Section, Shared};
@@ -56,10 +60,10 @@ const SCHEMA: &str = r#"xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmln
 /// Writes the reference simulation of `programme` to `directory`, in place of
 /// what an earlier one left there.
 pub(crate) fn write_simulation(programme: &Programme, directory: &Path) -> Result<()> {
-    let sheet = FormatSheet::new(&programme.format)?;
-    write(&directory.join(PACKAGE), &files(&programme.name, &sheet)?)?;
+    let Programme { name, sheet, .. } = programme;
+    write(&directory.join(PACKAGE), &files(name, sheet)?)?;
     let cohort = directory.join(COHORT_SCORES);
-    match cohort_scores(&sheet)? {
+    match cohort_scores(sheet)? {
         Some(scores) => fs::write(cohort, scores)?,
         None if cohort.exists() => fs::remove_file(cohort)?,
         None => {}
@@ -71,9 +75,9 @@ pub(crate) fn write_simulation(programme: &Programme, directory: &Path) -> Resul
 /// `sheet`, by their paths in it.
 pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut files = BTreeMap::new();
-    let mut resources = Vec::new();
-    let mut number = 0;
+    let mut items = Vec::new();
     let mut stimuli = Vec::new();
+    let mut number = 0;
     let estimated: Vec<&str> = cohort_units(sheet)?
         .into_iter()
         .flat_map(|unit| unit.estimated)
@@ -119,7 +123,7 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
                     .chain(placed.group.map(|group| shared_identifier(section, &group)))
                     .collect();
                 for identifier in versions(section, &placed) {
-                    let path = format!("items/{identifier}.xml");
+                    let path = item_path(&identifier);
                     files.insert(
                         path.clone(),
                         item(
@@ -132,7 +136,7 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
                         )?
                         .into_bytes(),
                     );
-                    resources.push(Resource {
+                    items.push(PackageItem {
                         identifier,
                         path,
                         kind: placed.kind,
@@ -143,37 +147,21 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
             number += section.numbered_questions();
         }
     }
-    if resources.iter().any(|resource| resource.kind.figure) {
-        files.insert(FIGURE.to_owned(), figure().into_bytes());
+    let mut media: BTreeSet<Media> = items.iter().flat_map(|item| Media::of(item.kind)).collect();
+    if stimuli.iter().any(|stimulus| stimulus.recording) {
+        media.insert(Media::Recording(0));
     }
-    if resources
-        .iter()
-        .any(|resource| resource.kind.has_option_figures())
-    {
-        for (path, _, shape) in OPTION_FIGURES {
-            files.insert(path.to_owned(), option_figure(shape).into_bytes());
-        }
-    }
-    let recordings = recordings(&resources, &stimuli);
-    for &silent in &recordings {
-        files.insert(recording_path(silent), recording(silent));
-    }
-    if resources.iter().any(|resource| resource.kind.is_spoken()) {
-        files.insert(
-            RECORDING_MODULE.to_owned(),
-            RECORDING_MODULE_SCRIPT.as_bytes().to_vec(),
-        );
-    }
+    files.extend(media.iter().map(|media| (media.path(), media.content())));
     files.insert(TEST.to_owned(), test(name, sheet)?.into_bytes());
     files.insert(
         "imsmanifest.xml".to_owned(),
-        manifest(name, &resources, &stimuli, &recordings).into_bytes(),
+        manifest(name, &items, &stimuli, &media).into_bytes(),
     );
     Ok(files)
 }
 
 /// An item of the package, by its identifier and path.
-struct Resource<'a> {
+struct PackageItem<'a> {
     identifier: String,
     path: String,
     kind: &'a QuestionKind,
@@ -185,17 +173,6 @@ struct Resource<'a> {
 struct Stimulus {
     identifier: String,
     recording: bool,
-}
-
-/// The seconds of silence with which each recording of `items` and `stimuli`
-/// begins.
-fn recordings(items: &[Resource<'_>], stimuli: &[Stimulus]) -> BTreeSet<u32> {
-    let played = items.iter().filter(|item| item.kind.recording);
-    let shared = stimuli.iter().filter(|stimulus| stimulus.recording);
-    played
-        .map(|item| item.kind.silent_seconds)
-        .chain(shared.map(|_| 0))
-        .collect()
 }
 
 /// The path of the stimulus `identifier`.
@@ -226,13 +203,18 @@ pub(crate) fn item_identifier(section: &Section, index: usize) -> String {
     format!("{}-{:0width$}", section.identifier, index + 1)
 }
 
+/// The path of the item `identifier`.
+pub(crate) fn item_path(identifier: &str) -> String {
+    format!("items/{identifier}.xml")
+}
+
 /// The items of the place of `item` in `section`: the item alone, or each
 /// of its parallel versions, numbered from 1 after it.
-fn versions(section: &Section, item: &Item<'_>) -> Vec<String> {
+pub(crate) fn versions(section: &Section, item: &Item<'_>) -> Vec<String> {
     let question = item_identifier(section, item.first);
     match &section.parallel_forms {
         None => vec![question],
-        Some(forms) => (1..=forms.count)
+        Some(forms) => (1..=forms.count.get())
             .map(|version| format!("{question}-{version}"))
             .collect(),
     }
@@ -244,19 +226,6 @@ pub(crate) fn item_identifiers(section: &Section) -> Result<Vec<String>> {
     let items = section.items()?;
     let identifiers = items.iter().flat_map(|item| versions(section, item));
     Ok(identifiers.collect())
-}
-
-/// `lines` indented by one step.
-fn indented(lines: Vec<String>) -> impl Iterator<Item = String> {
-    lines.into_iter().map(|line| format!("  {line}"))
-}
-
-/// The text of `lines`, each ended by a line feed.
-fn document(lines: &[String]) -> String {
-    lines
-        .iter()
-        .flat_map(|line| [line.as_str(), "\n"])
-        .collect()
 }
 
 /// Writes `files` to `directory`, after removing what it held.
@@ -276,19 +245,20 @@ pub(crate) fn write(directory: &Path, files: &BTreeMap<String, Vec<u8>>) -> Resu
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
-    use crate::test_material::programme;
+    use crate::test_material::{cited, programme, sheet};
 
     /// programmes/coverage#Written over an earlier one
     #[test]
     fn a_simulation_written_over_an_earlier_one_leaves_nothing_of_it() {
         let directory = tempfile::tempdir().expect("a directory");
         let mut earlier = programme();
-        earlier.format["parts"][0]["sections"][0]["questionKinds"][0]["recording"] =
-            serde_json::json!(true);
-        write_simulation(&earlier, directory.path()).expect("the simulation is written");
+        earlier.format["parts"][0]["sections"][0]["questionKinds"][0]["recording"] = json!(true);
+        write_simulation(&earlier.read(), directory.path()).expect("the simulation is written");
         fs::write(directory.path().join(COHORT_SCORES), "[]").expect("the file is written");
-        write_simulation(&programme(), directory.path()).expect("the simulation is written");
+        write_simulation(&programme().read(), directory.path()).expect("the simulation is written");
         let names = |path: &str| -> BTreeSet<String> {
             let entries = fs::read_dir(directory.path().join(path)).expect("a directory");
             let entries = entries.map(|entry| entry.expect("an entry").file_name());
@@ -308,13 +278,8 @@ mod tests {
     fn a_question_that_plays_a_recording_counts_its_plays_up_to_one_and_the_package_holds_the_recording()
      {
         let mut format = programme().format;
-        format["parts"][0]["sections"][0]["questionKinds"][0]["recording"] =
-            serde_json::json!(true);
-        let files = files(
-            "toefl-itp",
-            &FormatSheet::new(&format).expect("the sheet is read"),
-        )
-        .expect("the package is written");
+        format["parts"][0]["sections"][0]["questionKinds"][0]["recording"] = json!(true);
+        let files = files("toefl-itp", &sheet(&format)).expect("the package is written");
         let item = String::from_utf8(files["items/listening1-01.xml"].clone()).expect("text");
         assert!(
             item.contains(
@@ -351,14 +316,10 @@ mod tests {
         let mut format = programme().format;
         for (part, seconds) in [(0, 7), (1, 3)] {
             let kind = &mut format["parts"][part]["sections"][0]["questionKinds"][0];
-            kind["recording"] = serde_json::json!(true);
-            kind["silentSeconds"] = serde_json::json!(seconds);
+            kind["recording"] = json!(true);
+            kind["silentSeconds"] = json!(seconds);
         }
-        let files = files(
-            "toefl-itp",
-            &FormatSheet::new(&format).expect("the sheet is read"),
-        )
-        .expect("the package is written");
+        let files = files("toefl-itp", &sheet(&format)).expect("the package is written");
         let item = String::from_utf8(files["items/listening1-01.xml"].clone()).expect("text");
         assert!(
             item.contains(r#"<audio src="../media/recording-after-7.wav" controls="controls"/>"#),
@@ -386,12 +347,8 @@ mod tests {
     fn the_questions_of_a_part_with_one_recording_refer_to_the_stimulus_that_plays_it_once_by_itself()
      {
         let mut format = programme().format;
-        format["parts"][0]["recording"] = serde_json::json!({ "demands": [] });
-        let files = files(
-            "toefl-itp",
-            &FormatSheet::new(&format).expect("the sheet is read"),
-        )
-        .expect("the package is written");
+        format["parts"][0]["recording"] = cited(json!({}));
+        let files = files("toefl-itp", &sheet(&format)).expect("the package is written");
         let stimulus =
             String::from_utf8(files["stimuli/listening-recording.xml"].clone()).expect("text");
         assert!(
@@ -428,49 +385,18 @@ mod tests {
     }
 
     #[test]
-    fn a_section_of_parallel_forms_draws_one_version_of_each_question_in_its_place() {
-        let mut format = programme().format;
-        format["parts"][0]["sections"][0]["parallelForms"] =
-            serde_json::json!({ "count": 2, "demands": [] });
-        let files = files(
-            "toefl-itp",
-            &FormatSheet::new(&format).expect("the sheet is read"),
-        )
-        .expect("the package is written");
-        let test = String::from_utf8(files[TEST].clone()).expect("text");
-        assert!(
-            test.contains(
-                r#"    <qti-assessment-section identifier="listening1" title="listening" visible="true">
-      <qti-assessment-section identifier="listening1-01" title="listening" visible="false">
-        <qti-selection select="1"/>
-        <qti-assessment-item-ref identifier="listening1-01-1" href="items/listening1-01-1.xml"/>
-        <qti-assessment-item-ref identifier="listening1-01-2" href="items/listening1-01-2.xml"/>
-      </qti-assessment-section>
-      <qti-assessment-section identifier="listening1-02" title="listening" visible="false">"#
-            ),
-            "{test}"
-        );
-        assert_eq!(test.matches("<qti-selection ").count(), 50, "{test}");
-        // The versions of a question are of its kind and have its answer.
-        let first = String::from_utf8(files["items/listening1-01-1.xml"].clone()).expect("text");
-        let second = String::from_utf8(files["items/listening1-01-2.xml"].clone()).expect("text");
-        assert_eq!(first.replace("listening1-01-1", "listening1-01-2"), second);
-        assert!(!files.contains_key("items/listening1-01.xml"));
-    }
-
-    #[test]
     fn a_group_of_questions_refers_to_the_passage_or_recording_it_shares() {
         // programmes/coverage#Questions on one passage
         let mut format = programme().format;
-        format["parts"][0]["sections"][0]["sharing"] = serde_json::json!([
+        format["parts"][0]["sections"][0]["sharing"] = cited(json!([
             { "questions": [40] },
             { "questions": [4], "shares": "recording" },
             { "questions": [6], "shares": "gappedPassage", "text": "en" },
-        ]);
-        format["parts"][1]["sections"][0]["sharing"] = serde_json::json!([
+        ]));
+        format["parts"][1]["sections"][0]["sharing"] = cited(json!([
             { "questions": [20, 30], "shares": "passage", "length": 200, "paragraphs": 6, "text": "en" },
-        ]);
-        let sheet = FormatSheet::new(&format).expect("the sheet is read");
+        ]));
+        let sheet = sheet(&format);
         let files = files("toefl-itp", &sheet).expect("the package is written");
         let text = |path: &str| String::from_utf8(files[path].clone()).expect("text");
         assert!(!text("items/listening1-40.xml").contains("stimulus"));

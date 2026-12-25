@@ -1,13 +1,12 @@
 import { expect, test, vi } from "vitest";
 
-import { AttemptController, memoryStore } from "../src/index.ts";
+import { memoryStore } from "../src/index.ts";
 import { pass } from "./clock.ts";
 import { firstSnapshot } from "./first-snapshot.ts";
 import { CHOICE_B } from "./given-responses.ts";
 import { takeWholePauses } from "./retries.ts";
 import {
   ATTEMPT,
-  CANDIDATE_SESSION_TOKEN,
   FIRST_ITEM,
   RESPONSE,
   ScriptedKernel,
@@ -182,20 +181,15 @@ test("a break taken back that the kernel has started, its answer lost, ends as t
   const kernel = new ScriptedKernel();
   kernel.secondsOfBreaks = 600;
   const takenBack = Promise.withResolvers<undefined>();
-  const controller = await AttemptController.open(
-    {
-      baseUrl: "https://kernel.example",
-      candidateSessionToken: CANDIDATE_SESSION_TOKEN,
-      fetch: async (input, init) => {
-        const answer = await kernel.fetch(input, init);
-        if (kernel.breaks.length > 0) {
-          await takenBack.promise;
-        }
-        return answer;
-      },
-    },
-    { store: memoryStore() },
-  );
+  const send = kernel.fetch;
+  vi.spyOn(kernel, "fetch").mockImplementation(async (input, init) => {
+    const answer = await send(input, init);
+    if (kernel.breaks.length > 0) {
+      await takenBack.promise;
+    }
+    return answer;
+  });
+  const controller = await kernel.open(memoryStore());
   try {
     const asked = controller.takeBreak();
     await expect.poll(() => kernel.breaks).toHaveLength(1);

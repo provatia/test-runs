@@ -1,4 +1,4 @@
-/** The places that the text of a question marks, as its kind has them. */
+/** What is marked in a question, as its kind has it. */
 import { withoutPlaces } from "../words.ts";
 import type { Asked, Kind } from "./asked.ts";
 import { rightOf } from "./gaps.ts";
@@ -8,6 +8,24 @@ export const MARKS: Readonly<Partial<Record<Kind, "gap" | "word">>> = {
   gaps: "gap",
   words: "word",
 };
+
+/**
+ * What is right of the options of `asked` as the kind `kind`, for which one
+ * is, or several may be: what was marked in the other kind, unless this one
+ * had it marked before.
+ */
+function rightsAs({ right, rights }: Asked, kind: Kind): Partial<Asked> {
+  if (right !== undefined && rights.includes(right)) {
+    return {};
+  }
+  if (kind === "several_answers" && right !== undefined) {
+    return { rights: [right] };
+  }
+  if (kind === "one_answer" && rights.length > 0) {
+    return { right: rights.length === 1 ? rights[0] : undefined };
+  }
+  return {};
+}
 
 /** `asked` as the kind `kind`, whose text marks what that kind asks about. */
 export function withKind(asked: Asked, kind: Kind): Partial<Asked> {
@@ -24,6 +42,7 @@ export function withKind(asked: Asked, kind: Kind): Partial<Asked> {
   };
   const before = to && marked[to];
   return {
+    ...rightsAs(asked, kind),
     kind,
     marked,
     // A text that was written on meanwhile has its places marked anew.

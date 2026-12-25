@@ -1,7 +1,7 @@
 /** Highlights and notes by touch on a small screen. */
 import { expect, type Locator, test } from "@playwright/test";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
-import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { openHostPage } from "@provatia/player-testing/host-page";
 
@@ -16,9 +16,7 @@ async function edgesOf(element: Locator) {
 test.use({ hasTouch: true });
 
 /** A PNP document that turns notes on. */
-const NOTES = pnpDocument(
-  "<note-taking-on-screen/><activate-at-initialization-set><note-taking-on-screen/></activate-at-initialization-set>",
-);
+const NOTES = pnpDocument(activated("note-taking-on-screen"));
 
 test("text selected on a small screen is highlighted with a tap, and its note opens within the width, its field in sight between the bars", async ({
   page,

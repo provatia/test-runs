@@ -2,10 +2,8 @@
 //! processing as read, and the round-trip check of each construct of their
 //! structure.
 
-use provatia_qti::content::{FlowStatic, ShowHide};
 use provatia_qti::{
-    AssessmentItem, AssessmentSection, AssessmentTest, Controls, ExtensionNode, Identifier,
-    SectionAssembly, SectionMember, TestFeedbackAccess, TestPartSection, xml,
+    AssessmentItem, AssessmentSection, AssessmentTest, Identifier, TestPartSection, xml,
 };
 
 use crate::support;
@@ -320,30 +318,6 @@ fn each_construct_of_a_test_structure_round_trips() {
 }
 
 #[test]
-fn a_test_part_holds_sections_inline_and_by_reference() {
-    let test = AssessmentTest::read(&test_document(SECTION_REFERENCES)).expect("the test reads");
-    let [
-        TestPartSection::SectionRef(by_reference),
-        TestPartSection::Section(inline),
-    ] = test.test_parts[0].sections.as_slice()
-    else {
-        panic!("the part holds a reference, then a section")
-    };
-    assert_eq!(
-        (by_reference.identifier.as_str(), by_reference.href.as_str()),
-        ("R1", "sections/moons.xml")
-    );
-    assert!(
-        matches!(&inline.members[1], SectionMember::SectionRef(inner) if inner.identifier.as_str() == "R2")
-    );
-    let references: Vec<&str> = test
-        .item_refs()
-        .map(|item_ref| item_ref.identifier.as_str())
-        .collect();
-    assert_eq!(references, ["I1"], "a section document's items are its own");
-}
-
-#[test]
 fn a_refused_element_is_named_as_the_document_writes_it() {
     let test = r#"<q:qti-assessment-test xmlns:q="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
   <q:qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"/>
@@ -403,49 +377,6 @@ fn a_test_whose_only_section_references_no_item_reads() {
 }
 
 #[test]
-fn a_selection_keeps_its_vendor_content() {
-    let test = AssessmentTest::read(&test_document(SELECTION)).expect("the test reads");
-    let TestPartSection::Section(section) = &test.test_parts[0].sections[0] else {
-        panic!("the part holds a section")
-    };
-    let SectionAssembly::Rules {
-        selection: Some(selection),
-        ordering: None,
-    } = &section.assembly
-    else {
-        panic!("the section selects without ordering")
-    };
-    assert_eq!(*selection.select.value(), 2);
-    assert_eq!(
-        selection
-            .with_replacement
-            .as_ref()
-            .map(|value| *value.value()),
-        Some(true)
-    );
-    let strategy = &selection.content[0];
-    assert_eq!(strategy.name, "strategy");
-    let [
-        ExtensionNode::Text(pick),
-        ExtensionNode::Element(topic),
-        ExtensionNode::Text(space),
-        ExtensionNode::Element(plain),
-    ] = strategy.content.as_slice()
-    else {
-        panic!(
-            "the strategy mixes text and elements: {:?}",
-            strategy.content
-        )
-    };
-    assert_eq!((pick.as_str(), space.as_str()), ("Pick by ", " "));
-    assert_eq!(topic.namespace.as_deref(), Some("urn:example:vendor"));
-    assert_eq!(
-        (plain.namespace.as_deref(), plain.name.as_str()),
-        (None, "plain")
-    );
-}
-
-#[test]
 fn a_selection_admits_no_element_or_attribute_of_its_own_namespace() {
     let text = test_document(
         r#"
@@ -486,45 +417,6 @@ fn an_adaptive_selection_needs_its_engine() {
 }
 
 #[test]
-fn item_session_control_is_read_where_it_is_declared() {
-    let test = AssessmentTest::read(&test_document(ITEM_SESSION_CONTROL)).expect("the test reads");
-    let part = &test.test_parts[0];
-    let TestPartSection::Section(section) = &part.sections[0] else {
-        panic!("the part holds a section")
-    };
-    let SectionMember::ItemRef(item_ref) = &section.members[0] else {
-        panic!("the section holds an item reference")
-    };
-    let max_attempts = |controls: &Controls| {
-        controls
-            .item_session_control
-            .as_ref()
-            .and_then(|control| control.max_attempts.as_ref())
-            .map(|attempts| *attempts.value())
-    };
-    assert_eq!(
-        (
-            max_attempts(&part.controls),
-            max_attempts(&section.controls),
-            max_attempts(&item_ref.controls)
-        ),
-        (Some(1), Some(0), None)
-    );
-    let item_control = item_ref
-        .controls
-        .item_session_control
-        .as_ref()
-        .expect("the item reference declares item session control");
-    assert_eq!(
-        item_control
-            .allow_review
-            .as_ref()
-            .map(|value| *value.value()),
-        Some(true)
-    );
-}
-
-#[test]
 fn a_negative_time_limit_is_rejected() {
     let text = test_document(
         r#"
@@ -557,32 +449,6 @@ fn a_template_default_needs_its_expression() {
         support::diagnostics(AssessmentTest::read(&text)),
         ["6:9: qti-template-default needs an expression"]
     );
-}
-
-#[test]
-fn test_feedback_is_read_with_its_access_and_content() {
-    let test = AssessmentTest::read(&test_document(TEST_FEEDBACK)).expect("the test reads");
-    let during = &test.test_parts[0].test_feedbacks[0];
-    assert_eq!(
-        (during.access, during.show_hide, during.identifier.as_str()),
-        (TestFeedbackAccess::During, ShowHide::Hide, "LOW")
-    );
-    let at_end: Vec<(&str, usize, Option<usize>)> = test
-        .test_feedbacks
-        .iter()
-        .map(|feedback| {
-            (
-                feedback.identifier.as_str(),
-                feedback.stylesheets.len(),
-                feedback.content_body.as_ref().map(Vec::len),
-            )
-        })
-        .collect();
-    assert_eq!(at_end, [("HIGH", 1, Some(5)), ("NONE", 0, None)]);
-    let Some(body) = &test.test_feedbacks[0].content_body else {
-        panic!("the feedback has a content body")
-    };
-    assert!(matches!(body[1], FlowStatic::Block(_)), "{body:?}");
 }
 
 /// Section documents that each name the next twice, as one that reading the

@@ -51,8 +51,8 @@ pub(crate) async fn count_unfit(
     };
     // A document that grants breaks holds the element's name, so no other
     // leaves the database.
-    let mut documents = sqlx::query_as::<_, (String, Json<BTreeMap<String, u32>>)>(
-        "SELECT record.pnp_document, entry.additional_seconds
+    let mut documents = sqlx::query_as::<_, (String, Json<BTreeMap<String, u32>>, Option<String>)>(
+        "SELECT record.pnp_document, entry.additional_seconds, entry.room
          FROM entries AS entry
          JOIN candidate_records AS record USING (organization_id, candidate_record_id)
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
@@ -60,7 +60,7 @@ pub(crate) async fn count_unfit(
     )
     .bind(examination.id)
     .fetch(transaction);
-    while let Some((document, Json(seconds))) = documents.try_next().await? {
+    while let Some((document, Json(seconds), room)) = documents.try_next().await? {
         let document = PnpDocument::read(&document).expect("a candidate record's document reads");
         if !document.grants_breaks() {
             continue;
@@ -74,7 +74,10 @@ pub(crate) async fn count_unfit(
         let finished = maximum_time(described, &seconds, additional)
             .and_then(|time| time::Duration::try_from(time).ok())
             .and_then(|time| time.checked_add(time::Duration::minutes(minutes.into())))
-            .and_then(|time| examination.settings.window.closes_at().checked_add(time));
+            .and_then(|time| {
+                let window = examination.settings.window_in(room.as_deref());
+                window.closes_at().checked_add(time)
+            });
         if let Some(finished) = finished.filter(|finished| *finished > end) {
             unfit.entries += 1;
             unfit.finishes_at = unfit.finishes_at.max(Some(finished));
@@ -88,7 +91,7 @@ pub(crate) async fn count_unfit(
 /// has one, whichever is shorter, each with the seconds `seconds` adds to
 /// it, or else with `additional`, as the kernel adds them. `None` where
 /// nothing limits it.
-fn maximum_time(
+pub(crate) fn maximum_time(
     described: &ContentDescription,
     seconds: &BTreeMap<String, u32>,
     additional: Option<AdditionalTime>,

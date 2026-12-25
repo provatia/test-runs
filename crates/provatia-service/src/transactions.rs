@@ -1,11 +1,18 @@
 //! Connections and transactions on a server that may vanish. The connection
 //! of one that is gone, its host or its network failed, may never close, and
-//! the driver waits on it for ever: no option of a connection bounds that wait. A server
-//! that is there ends every statement within the limits of
+//! the driver waits on it for ever: no option of a connection bounds that
+//! wait. A server that is there ends every statement within the limits of
 //! [`connect_options`](crate::connect_options), so a request that holds a
 //! connection and hears nothing for longer has lost its server.
+//!
+//! The connections are counted in the task that takes them, so what bounds a
+//! request, [`end_silent`], does not reach a task that it starts, nor the body
+//! of its answer, which is sent once it has returned: the one is started with
+//! [`uninterrupted`], and each part of the other read with
+//! [`unless_server_gone`].
 
 use std::future::poll_fn;
+use std::io;
 use std::ops::{Deref, DerefMut};
 use std::pin::pin;
 use std::sync::Arc;
@@ -16,6 +23,7 @@ use std::time::Duration;
 use axum::extract::Request;
 use axum::middleware::Next;
 use axum::response::Response;
+use opentelemetry::context::FutureExt;
 use sqlx::pool::PoolConnection;
 use sqlx::{PgConnection, PgPool, Postgres, SqlSafeStr};
 use tokio::time::{Instant, sleep, timeout};
@@ -49,7 +57,7 @@ pub struct Held(Option<Arc<Connections>>);
 
 impl Held {
     /// Counts a connection that is about to be taken; outside of
-    /// [`unless_silent`], nothing counts.
+    /// `unless_silent`, nothing counts.
     #[must_use]
     pub fn count() -> Self {
         let connections = CONNECTIONS.try_with(Arc::clone).ok();
@@ -245,26 +253,12 @@ impl DerefMut for Transaction {
 /// `answer` in its place once it has held a connection for
 /// [`LONGEST_SILENCE`] and heard nothing. What it had changed in an open
 /// transaction is rolled back.
-///
-/// # Examples
-///
-/// ```
-/// use axum::http::StatusCode;
-/// use axum::response::IntoResponse;
-/// use axum::{Router, middleware, routing::get};
-/// use provatia_service::transactions::end_silent;
-///
-/// let unavailable = || StatusCode::SERVICE_UNAVAILABLE.into_response();
-/// let router: Router = Router::new()
-///     .route("/groups", get(async || "the groups"))
-///     .layer(middleware::from_fn(move |request, next| end_silent(request, next, unavailable)));
-/// ```
 pub async fn end_silent(
     request: Request,
     next: Next,
     answer: impl FnOnce() -> Response,
 ) -> Response {
-    let answered = unless_silent(LONGEST_SILENCE, next.run(request)).await;
+    let answered = unless_silent(next.run(request)).await;
     answered.unwrap_or_else(|| {
         log::warning(
             "the database server does not answer, and a request was given up",
@@ -274,16 +268,65 @@ pub async fn end_silent(
     })
 }
 
+/// What `work` comes to, or a failure of the database once it has held a
+/// connection for [`LONGEST_SILENCE`] and heard nothing, as [`end_silent`]
+/// gives up a request. A loop that never ends gives each round to it, so that
+/// the next one begins anew; and what runs beside other work runs in a task
+/// of its own, since what either hears puts the end of the silence off.
+///
+/// # Errors
+///
+/// Returns the error of `work`, or that the server does not answer.
+pub async fn unless_server_gone<T, E: From<sqlx::Error>>(
+    work: impl Future<Output = Result<T, E>>,
+) -> Result<T, E> {
+    // Boxed, so that a task that gives its work up holds it once.
+    let done = unless_silent(Box::pin(work)).await;
+    done.unwrap_or_else(|| {
+        let silence = io::Error::new(
+            io::ErrorKind::TimedOut,
+            "the database server does not answer",
+        );
+        Err(sqlx::Error::Io(silence).into())
+    })
+}
+
+/// What `work`, which a request begins, comes to, as [`unless_server_gone`]
+/// gives it. It runs to its end, in the trace of the request, though the
+/// request is dropped, as when its client leaves.
+///
+/// # Errors
+///
+/// Returns the error of `work`, or that the server does not answer.
+///
+/// # Panics
+///
+/// Panics as `work` does.
+pub async fn uninterrupted<T, E>(
+    work: impl Future<Output = Result<T, E>> + Send + 'static,
+) -> Result<T, E>
+where
+    T: Send + 'static,
+    E: From<sqlx::Error> + Send + 'static,
+{
+    match tokio::spawn(unless_server_gone(work).with_current_context()).await {
+        Ok(done) => done,
+        Err(error) => match error.try_into_panic() {
+            Ok(panic) => std::panic::resume_unwind(panic),
+            // The runtime ends, and every request with it.
+            Err(_) => std::future::pending().await,
+        },
+    }
+}
+
 /// What `request` returns, or `None`, the request cut off, once it has held a
-/// connection for `limit` and nothing has woken it: no answer of its server,
-/// nor anything else. A request that waits without a connection, as for a
-/// change or for another service, waits as long as it does. Work that goes on
-/// beside the silent part of one request puts the end of the silence off, so
-/// what never ends runs each part in a task of its own.
-pub async fn unless_silent<T>(limit: Duration, request: impl Future<Output = T>) -> Option<T> {
+/// connection for [`LONGEST_SILENCE`] and nothing has woken it: no answer of
+/// its server, nor anything else. A request that waits without a connection,
+/// as for a change or for another service, waits as long as it does.
+async fn unless_silent<T>(request: impl Future<Output = T>) -> Option<T> {
     let connections = Arc::new(Connections::default());
     let mut request = pin!(CONNECTIONS.scope(Arc::clone(&connections), request));
-    let mut silence = pin!(sleep(limit));
+    let mut silence = pin!(sleep(LONGEST_SILENCE));
     // Whether the request held a connection when it was polled last, from
     // when the silence is counted.
     let mut held = false;
@@ -300,7 +343,7 @@ pub async fn unless_silent<T>(limit: Duration, request: impl Future<Output = T>)
         }
         held = holds;
         if holds {
-            silence.as_mut().reset(Instant::now() + limit);
+            silence.as_mut().reset(Instant::now() + LONGEST_SILENCE);
             // It wakes the request at the end of the silence.
             let _ = silence.as_mut().poll(context);
         }
@@ -311,49 +354,96 @@ pub async fn unless_silent<T>(limit: Duration, request: impl Future<Output = T>)
 
 #[cfg(test)]
 mod tests {
-    use provatia_service_testing::FreezingProxy;
+    use std::future::pending;
+
+    use opentelemetry::Context;
+    use opentelemetry::trace::{
+        SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState,
+    };
+    use provatia_service_testing::{FreezingProxy, server_url};
+    use tokio::sync::oneshot;
 
     use super::*;
-    use crate::{connect_options, pool_options};
+    use crate::{connect_options, is_database_unavailable, pool_options};
 
-    /// The limit of these tests, whose time is the runtime's and not a
-    /// clock's.
-    const LIMIT: Duration = Duration::from_secs(50);
-
+    /// services/operations#Database server gone during requests
     #[tokio::test(start_paused = true)]
-    async fn a_request_that_holds_a_transaction_in_silence_is_cut_off_at_the_limit() {
-        let started = Instant::now();
-        let request = async {
-            sleep(Duration::from_secs(20)).await;
-            let _held = Held::count();
-            std::future::pending::<()>().await;
-        };
-        assert_eq!(unless_silent(LIMIT, request).await, None);
-        assert_eq!(started.elapsed().as_secs(), 70);
+    async fn work_that_holds_a_connection_in_silence_fails_at_the_limit_in_a_task_of_its_own_too() {
+        for its_own in [false, true] {
+            let started = Instant::now();
+            let work = async {
+                sleep(Duration::from_secs(20)).await;
+                let _held = Held::count();
+                pending::<Result<(), sqlx::Error>>().await
+            };
+            let done = if its_own {
+                timeout(2 * LONGEST_SILENCE, uninterrupted(work)).await
+            } else {
+                timeout(2 * LONGEST_SILENCE, unless_server_gone(work)).await
+            };
+            let error = done.expect("it ends").expect_err("its server is silent");
+            assert!(is_database_unavailable(&error), "{error:?}");
+            let limit = Duration::from_secs(20) + LONGEST_SILENCE;
+            assert_eq!(started.elapsed().as_secs(), limit.as_secs());
+        }
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_request_whose_server_answers_each_statement_holds_its_transaction_for_longer() {
-        let request = async {
+    async fn work_whose_server_answers_each_statement_holds_its_connection_for_longer() {
+        let work = async {
             let _held = Held::count();
             for _ in 0..5 {
                 sleep(Duration::from_secs(30)).await;
             }
+            Ok::<_, sqlx::Error>(())
         };
-        assert_eq!(unless_silent(LIMIT, request).await, Some(()));
+        unless_server_gone(work).await.expect("it is not cut off");
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_request_that_waits_between_its_transactions_is_not_cut_off() {
-        let request = async {
+    async fn work_that_waits_between_its_connections_is_not_cut_off() {
+        let work = async {
             for _ in 0..3 {
                 drop(Held::count());
-                sleep(LIMIT * 2).await;
+                sleep(LONGEST_SILENCE * 2).await;
                 let _held = Held::count();
                 sleep(Duration::from_secs(1)).await;
             }
+            Ok::<_, sqlx::Error>(())
         };
-        assert_eq!(unless_silent(LIMIT, request).await, Some(()));
+        unless_server_gone(work).await.expect("it is not cut off");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn uninterrupted_work_ends_though_the_request_that_began_it_is_dropped() {
+        let (end, ended) = oneshot::channel();
+        let work = async {
+            sleep(Duration::from_secs(2)).await;
+            end.send(()).expect("the test waits");
+            Ok::<_, sqlx::Error>(())
+        };
+        let dropped = timeout(Duration::from_secs(1), uninterrupted(work)).await;
+        assert!(dropped.is_err(), "the request is dropped first");
+        ended.await.expect("the work ends");
+    }
+
+    /// What it logs then names the request's trace.
+    #[tokio::test]
+    async fn work_that_outlives_its_request_stays_in_its_trace() {
+        let trace = TraceId::from(1);
+        let request = SpanContext::new(
+            trace,
+            SpanId::from(1),
+            TraceFlags::SAMPLED,
+            true,
+            TraceState::default(),
+        );
+        let seen = uninterrupted(async {
+            Ok::<_, sqlx::Error>(Context::current().span().span_context().trace_id())
+        })
+        .with_context(Context::new().with_remote_span_context(request))
+        .await;
+        assert_eq!(seen.expect("the work is done"), trace);
     }
 
     /// The server goes between the commit and the test of the connection on
@@ -361,13 +451,9 @@ mod tests {
     /// thread.
     #[tokio::test]
     async fn a_connection_whose_server_goes_as_it_is_given_back_leaves_its_place() {
-        let url = std::env::var("PROVATIA_TEST_DATABASE_URL")
-            .expect("PROVATIA_TEST_DATABASE_URL names the tests' database server");
+        let (proxy, url) = FreezingProxy::before(&server_url()).await;
         let options = connect_options(&url).expect("a URL");
-        let server = (options.get_host().to_owned(), options.get_port());
-        let proxy = FreezingProxy::start(server).await;
-        let through = options.host("127.0.0.1").port(proxy.address().port());
-        let pool = pool_options().max_connections(1).connect_lazy_with(through);
+        let pool = pool_options().max_connections(1).connect_lazy_with(options);
         let transaction = Transaction::begin(&pool, "BEGIN").await;
         let committed = transaction.expect("a transaction opens").commit().await;
         committed.expect("the transaction commits");

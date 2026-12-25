@@ -55,7 +55,10 @@ export const Selected: Story = {
   },
 };
 
-/** The two matches allowed are made, so no other can be. */
+/**
+ * The two matches allowed are made, each with a choice that matches once, so
+ * neither row can take that of the other.
+ */
 export const Disabled: Story = {
   args: {
     responses: {

@@ -75,7 +75,7 @@ test("an access code entered before the opening is told the time, with no link",
   await enterCode(page, examination.accessCode);
 
   await expect(page.locator(".provatia-notice")).toContainText(
-    "This examination opens on",
+    "Your turn is from",
   );
   await expect(
     page.getByRole("link", { name: ENGLISH.entry.openSafeExamBrowser }),

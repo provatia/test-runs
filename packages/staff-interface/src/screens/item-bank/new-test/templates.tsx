@@ -3,7 +3,7 @@
  * its words (`specs/platform/staff-interface/tests` "Two ways to a new test").
  */
 import type { TemplateSummary, TestTemplates } from "@provatia/platform-client";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback } from "react";
 
 import { useLoaded } from "../../../api/loading.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
@@ -14,6 +14,7 @@ import {
   itemBankStrings,
   newTestStrings,
 } from "../../../locales/part-strings.ts";
+import { useKept } from "../../../navigation/kept.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 
@@ -114,7 +115,7 @@ export function Templates(): ReactNode {
   const { itemBank } = itemBankStrings.useStrings();
   const { templates: words } = newTestStrings.useStrings();
   const { value, refusal } = useLoaded<TestTemplates>("/v1/test-templates");
-  const [sought, setSought] = useState("");
+  const [sought, setSought] = useKept("sought", "");
   return (
     <Page
       title={words.title}
@@ -124,7 +125,11 @@ export function Templates(): ReactNode {
       <RefusalNotice refusal={refusal} />
       {value === undefined ? null : (
         <>
-          <SearchField label={words.find} onSearch={setSought} />
+          <SearchField
+            label={words.find}
+            sought={sought}
+            onSearch={setSought}
+          />
           <Found templates={value.templates} sought={sought} />
         </>
       )}

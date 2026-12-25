@@ -13,14 +13,13 @@ import { NOTICE } from "@provatia/tokens/parts/notice";
 import { moveFocus } from "@provatia/tokens/presses";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 
-import { LoadedWords, type LocaleWith } from "../locales/loaded-words.js";
+import { LoadedWords } from "../locales/loaded-words.js";
 import type { BreakStrings } from "../locales/locale.js";
 import type { ShippedWords } from "../locales/selection.js";
-import { LocalizedElement } from "../localized-element.js";
-import { QUICK_MILLISECONDS } from "./waits.js";
 import { TEXT_STYLES } from "./text-styles.js";
-import { clock, MINUTE_SECONDS } from "./time-left.js";
-import { limitsShown } from "./timers.js";
+import { clock, limitsShown, MINUTE_SECONDS } from "./time-left.js";
+import { QUICK_MILLISECONDS } from "./waits.js";
+import { WordedElement } from "./worded-element.js";
 
 const BREAK_WORDS: ShippedWords<BreakStrings> = {
   en: async () => (await import("../locales/breaks-english.js")).ENGLISH_BREAKS,
@@ -30,8 +29,7 @@ const BREAK_WORDS: ShippedWords<BreakStrings> = {
 
 /**
  * The candidate asks for a break, or, where `isWanted` is false, takes that
- * back: dispatched by `<provatia-break-control>`, it
- * bubbles to the host.
+ * back: dispatched by `<provatia-break-control>`, it bubbles to the host.
  */
 export class TakeBreakEvent extends Event {
   static readonly type = "provatia-take-break";
@@ -58,30 +56,18 @@ export class ReturnFromBreakEvent extends Event {
 }
 
 /** A component whose words are those of breaks. */
-abstract class BreakElement extends LocalizedElement {
-  readonly #words = new LoadedWords(this, "breaks", BREAK_WORDS);
-
-  /** The locale the component renders in, once its words have loaded. */
-  protected get localeShown(): LocaleWith<"breaks"> | undefined {
-    return this.#words.locale();
-  }
-
-  /** Settles once the component shows its words, where they load. */
-  protected override async getUpdateComplete(): Promise<boolean> {
-    await super.getUpdateComplete();
-    await this.#words.loading;
-    return super.getUpdateComplete();
-  }
+abstract class BreakElement extends WordedElement<"breaks"> {
+  protected readonly words = new LoadedWords(this, "breaks", BREAK_WORDS);
 }
 
 /**
  * The control that asks for a break with a `TakeBreakEvent`. While the break
- * asked for has not started after a second, as without a connection, it
- * says that the time runs, and takes that back instead; and once the time of breaks is used up it says so
- * and does nothing. Where `isRecording` says that the break would end a
- * recording, it opens a dialog that says so and asks. It shows nothing without
- * `breaks`, and delegates the focus to its button, so that it is one control
- * of a `<provatia-toolbar>`.
+ * asked for has not started after a second, as without a connection, it says
+ * that the time runs, and takes that back instead; and once the time of breaks
+ * is used up, it says so and does nothing. Where `isRecording` says that the
+ * break would end a recording, it opens a dialog that says so and asks. It
+ * shows nothing without `breaks`, and delegates the focus to its button, so
+ * that it is one control of a `<provatia-toolbar>`.
  *
  * @example
  * ```ts
@@ -138,11 +124,6 @@ export class ProvatiaBreakControl extends BreakElement {
     super();
     this.breaks = undefined;
     this.isRecording = () => false;
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    clearTimeout(this.#slowTimer);
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -226,7 +207,7 @@ export class ProvatiaBreakControl extends BreakElement {
         ${
           this.#isSlow
             ? html`<p class="provatia-notice" data-notice="waiting">
-                ${strings.waiting}
+                <bdi>${strings.waiting}</bdi>
               </p>`
             : nothing
         }
@@ -240,7 +221,7 @@ export class ProvatiaBreakControl extends BreakElement {
           event.stopPropagation();
         }}
       >
-        <p id="ends-recording">${strings.endsRecording}</p>
+        <p id="ends-recording"><bdi>${strings.endsRecording}</bdi></p>
         <div class="provatia-dialog-actions">
           <button
             part="keep-recording"
@@ -384,31 +365,39 @@ export class ProvatiaBreak extends BreakElement {
     return html`<div class="break" lang=${locale.language}>
       <div role="status" aria-atomic="false">
         <h2 tabindex="-1">
-          ${
-            isOver
-              ? strings.over
-              : isReturning
-                ? strings.returning
-                : strings.running
-          }
+          <bdi
+            >${
+              isOver
+                ? strings.over
+                : isReturning
+                  ? strings.returning
+                  : strings.running
+            }</bdi
+          >
         </h2>
         ${
           !isOver && secondsLeft !== undefined && secondsLeft <= MINUTE_SECONDS
             ? html`<p class="provatia-notice" data-notice="last-minute">
-                ${strings.lastMinute}
+                <bdi>${strings.lastMinute}</bdi>
               </p>`
             : nothing
         }
         ${
           isRunning && !snapshot.isConnected
             ? html`<p class="provatia-notice" data-notice="offline">
-                ${isReturning ? strings.returningOffline : strings.offline}
+                <bdi
+                  >${
+                    isReturning ? strings.returningOffline : strings.offline
+                  }</bdi
+                >
               </p>`
             : nothing
         }
       </div>
       ${times.map((time) =>
-        time === undefined ? nothing : html`<p class="left">${time}</p>`,
+        time === undefined
+          ? nothing
+          : html`<p class="left"><bdi>${time}</bdi></p>`,
       )}
       <button
         part="return"

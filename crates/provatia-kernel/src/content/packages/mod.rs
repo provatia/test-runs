@@ -20,8 +20,11 @@ use axum::body::{Body, Bytes};
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use futures_util::stream::{self, StreamExt};
-use provatia_api::{MAX_BODY_READ_TIME, MAX_PACKAGE_BYTES, read_limited, require_media_type};
+use provatia_api::{
+    MAX_BODY_READ_TIME, MAX_PACKAGE_BYTES, held_length, read_limited, require_media_type,
+};
 use provatia_qti_package::PackagedFile;
+use provatia_service::transactions::uninterrupted;
 use serde::Serialize;
 use tokio::sync::mpsc;
 use utoipa::ToSchema;
@@ -36,8 +39,7 @@ use super::roots;
 use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiError, ContentTurnProblems, Problem};
-use crate::database::{Transaction, tenant_transaction, uninterrupted};
-use crate::events;
+use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentKind, RootId, TenantId};
 use crate::storage::{AssetObject, MAX_UPLOAD_BYTES, Naming, Storage, UPLOAD_PART_BYTES};
 use crate::tenancy::authentication::Credential;
@@ -69,6 +71,10 @@ pub(super) const ASSETS_AT_ONCE: usize = 8;
 /// The bytes of the assets that an import holds while it stores them: 64 MiB,
 /// those of several small assets, or the parts of 3 large ones being sent.
 const MAX_STORING_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The bytes of the manifests that an export reads at once: 8 MiB, those of
+/// many imports, or one that is longer.
+const MAX_MANIFESTS_BYTES: u64 = 8 * 1024 * 1024;
 
 /// The bytes of an asset expanded at once, and of an export sent: 1 MiB.
 pub(super) const CHUNK_BYTES: usize = 1 << 20;
@@ -121,7 +127,7 @@ pub(crate) async fn import(
     State(storage): State<Storage>,
     idempotency_key: IdempotencyKey,
     headers: HeaderMap,
-    mut body: Body,
+    body: Body,
 ) -> Result<(StatusCode, Json<Import>), ApiError> {
     credential.require(Scope::ContentWrite)?;
     require_media_type(
@@ -132,7 +138,9 @@ pub(crate) async fn import(
     // The body is received before the import takes its turn, so that a slow
     // client holds up no other, within the bytes the instance holds of
     // packages.
-    let received = packages.room_for_body(&mut body, MAX_PACKAGE_BYTES).await?;
+    let received = packages
+        .room_for(held_length(&body, MAX_PACKAGE_BYTES))
+        .await?;
     let body = read_limited(body, MAX_PACKAGE_BYTES, MAX_BODY_READ_TIME).await?;
     let turn = packages.take().await?;
     // Reading the package goes on when the client leaves, so the turn does
@@ -301,7 +309,7 @@ async fn name(
 ) -> Result<Import, ApiError> {
     let root = RootId::generate();
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    let (root, events) = match idempotency_key
+    let root = match idempotency_key
         .claim(
             &mut transaction,
             credential.tenant,
@@ -325,13 +333,12 @@ async fn name(
             }
             let storing = Storing {
                 tenant: credential.tenant,
-                actor: credential.actor(),
                 root,
             };
-            let events = storing.store(&mut transaction, read, &objects).await?;
-            (root, events)
+            storing.store(&mut transaction, read, &objects).await?;
+            root
         }
-        Claim::Repeat(earlier) => (RootId::from(earlier), Vec::new()),
+        Claim::Repeat(earlier) => RootId::from(earlier),
     };
     let mut import = Import {
         root,
@@ -350,11 +357,30 @@ async fn name(
         };
         of_kind.push(object);
     }
-    // Last, since they hold back the later events of every tenant of the
-    // database until the transaction ends.
-    events::insert_all(&mut transaction, credential.tenant, events).await?;
     transaction.commit().await?;
     Ok(import)
+}
+
+/// Those of `roots` that an import created, in batches that
+/// [`list_manifests`] is to be asked for, one after the other: together they
+/// would take as much memory as that many imports.
+pub(super) async fn manifest_batches(
+    transaction: &mut Transaction,
+    roots: &[RootId],
+) -> Result<Vec<Vec<RootId>>, sqlx::Error> {
+    let roots: Vec<Uuid> = roots.iter().map(|root| root.uuid()).collect();
+    let imports: Vec<(Uuid, i64)> = sqlx::query_as(
+        "SELECT root_id, octet_length(manifest)::bigint FROM package_imports
+         WHERE root_id = ANY($1)",
+    )
+    .bind(&roots)
+    .fetch_all(&mut **transaction)
+    .await?;
+    let bytes = |(_, bytes): &(Uuid, i64)| u64::try_from(*bytes).unwrap_or(u64::MAX);
+    let batches = batches(&imports, MAX_MANIFESTS_BYTES, bytes).into_iter();
+    Ok(batches
+        .map(|batch| batch.iter().map(|(root, _)| RootId::from(*root)).collect())
+        .collect())
 }
 
 /// The manifest of the package each of `roots` that an import created was

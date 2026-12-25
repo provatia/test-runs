@@ -4,7 +4,12 @@
  * them, and what of a run of them fails a test: every failure, and every
  * result axe-core leaves undecided but those a package's tests accept.
  */
-import type { AxeResults, CheckResult, NodeResult } from "axe-core";
+import type { Page } from "@playwright/test";
+import axe, {
+  type AxeResults,
+  type CheckResult,
+  type NodeResult,
+} from "axe-core";
 
 /** The tags of the rules. */
 export const WCAG_TAGS = [
@@ -40,6 +45,20 @@ export type AcceptedIncomplete = {
       readonly part?: string;
     }
 );
+
+/**
+ * What the rules say of `page`: axe-core runs in it and in each of its frames,
+ * whose results it takes whatever their origin.
+ */
+export async function wcagResults(page: Page): Promise<AxeResults> {
+  for (const frame of page.frames()) {
+    await frame.evaluate(
+      `${axe.source}; axe.configure({ allowedOrigins: ["<unsafe_all_origins>"] });`,
+    );
+  }
+  // This runs in the page, whose own `axe` is what the line above left there.
+  return page.evaluate((tags) => axe.run({ runOnly: tags }), WCAG_TAGS);
+}
 
 /** A result of a run that fails a test. */
 export interface WcagFinding {

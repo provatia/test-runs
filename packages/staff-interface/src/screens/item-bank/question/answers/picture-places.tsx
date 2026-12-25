@@ -37,9 +37,14 @@ import {
 import type { Faults } from "../faults.ts";
 import { useAddressOf, useStoring } from "../files.tsx";
 import { directionOf } from "../text/direction.ts";
-import type { DraftPicture, DraftPlace, Place } from "./asked.ts";
+import {
+  type DraftPicture,
+  type DraftPlace,
+  MAX_PLACES,
+  type Place,
+} from "./asked.ts";
 import { DrawnShape, PlaceNumber, SizeHandle } from "./drawn-place.tsx";
-import { MAX_PLACES, measured, withoutPlace, withPlace } from "./picture.ts";
+import { measured, withoutPlace, withPlace } from "./picture.ts";
 import {
   type Box,
   boxOf,

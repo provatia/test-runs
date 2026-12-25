@@ -2,10 +2,7 @@ import type { SupportStrings } from "./locale.js";
 
 /** The names of the supports, in English. */
 export const ENGLISH_SUPPORTS: SupportStrings = {
-  magnification: "Magnification",
-  "text-appearance": "Text appearance",
   "high-contrast": "High contrast",
-  "invert-display-polarity": "Inverted colours",
   "layout-single-column": "Single column",
   "line-reader": "Line reader",
   "answer-masking": "Choice masking",

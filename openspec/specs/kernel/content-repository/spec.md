@@ -89,7 +89,7 @@ The kernel SHALL refuse to store a test whose adaptive section, inline or in a s
 - **THEN** the kernel refuses it, naming the document's file and the settings, and stores nothing
 
 ### Requirement: Content description
-The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the conformance features it uses, and the vendor-defined extensions it contains. For a test version it SHALL also return the QTI identifier of each item it pins.
+The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the conformance features it uses, the vendor-defined extensions it contains, the keys that no candidate can give and whether no response scores, and the companion materials it declares. For a test version it SHALL also return the QTI identifier and the title of each item it pins.
 
 #### Scenario: Client reads a test's score range
 - **WHEN** a client requests the description of a test version that declares a `SCORE` outcome with a maximum of 40
@@ -109,7 +109,23 @@ The kernel SHALL return, for any content version, the root and path that hold it
 
 #### Scenario: Client reads the items a test version pins
 - **WHEN** a client requests the description of a test version whose reference `I1` pins the item `q1`, and which pins a section document whose reference `I2` pins the item `q2`
-- **THEN** the description lists the items `q1` and `q2`
+- **THEN** the description lists the items `q1` and `q2`, each with its title
+
+#### Scenario: Client reads a key that names no option
+- **WHEN** a client requests the description of an item of the options `A` and `B` whose correct response is `C`
+- **THEN** the description says that nobody scores, and gives `C`, both options, and the line and column of the declaration
+
+#### Scenario: Client reads a wrong key on which some score
+- **WHEN** a client requests the description of an item of the options `A` and `B` whose mapping gives 1 point for `A` and 1 for `E`
+- **THEN** the description says that its key holds a value that no candidate can give, gives `E`, and does not say that nobody scores
+
+#### Scenario: Client reads a key of more options than may be chosen
+- **WHEN** a client requests the description of an item of the options `A`, `B`, and `C`, of which a candidate may choose 2, whose correct response is all three
+- **THEN** the description says that nobody scores, and gives the number 2 and the line and column of the declaration
+
+#### Scenario: Client reads a question's companion materials
+- **WHEN** a client requests the description of an item that declares a scientific calculator and the digital material "Orbital periods"
+- **THEN** the description lists the calculator with its description, and the digital material with its label
 
 ### Requirement: Questions in a test's description
 The description of a test version SHALL give, for each item reference whose item stands for several questions (`specs/kernel/candidate-session` "Questions an item stands for") or for none ("Items that stand for no question" there), how many.
@@ -117,6 +133,13 @@ The description of a test version SHALL give, for each item reference whose item
 #### Scenario: Client reads which items stand for several questions
 - **WHEN** a client requests the description of a test version whose references `I1` and `I2` name an item that states 10 questions, and whose reference `I3` one that states 0
 - **THEN** the description gives 10 questions for each of the first two, and 0 for the third
+
+### Requirement: Sounds in a test's description
+The description of a content version SHALL say whether it plays a sound (`specs/qti/content-inspection` "Sounds of a document"), and that of a test version SHALL count the shared stimuli it pins.
+
+#### Scenario: Recording in a shared stimulus
+- **WHEN** a client requests the descriptions of a test version, of its one item, and of the shared stimulus of that item, which holds an `audio`
+- **THEN** those of the test version and of the stimulus say that they play a sound, and that of the item says that it plays none
 
 ### Requirement: Listing content
 The kernel SHALL list a tenant's content objects, each with the number of its latest version, filterable by kind, QTI identifier, title, and up to 100 identifiers. The filter by title SHALL give the objects whose title contains the text, both in lower case and Unicode Normalization Form C (Unicode Standard Annex #15).
@@ -147,6 +170,17 @@ The kernel SHALL return a content object by its identifier, as of its latest ver
 #### Scenario: Test read as of an earlier version
 - **WHEN** a client reads as of version 1 a test whose version 2 pins version 2 of an item, and version 1 its first
 - **THEN** the response gives the test at version 1 with the item at version 1
+
+### Requirement: Wrong keys and companion materials of an item
+Where the kernel returns an item as of a version, on its own or in the answer of the import that stored it, it SHALL say whether no response to that version scores ("Items that score nobody" of `specs/qti/content-inspection`), or else its key holds a value that no candidate can give ("Keys that no candidate can give" there), and SHALL give the kinds of companion material the version declares.
+
+#### Scenario: Item mended by a second version
+- **WHEN** the first version of an item has the key `C` over the options `A` and `B`, and its second the key `B`
+- **THEN** the item as of its first version says that nobody scores, and as of its second says nothing of its key
+
+#### Scenario: Import repeated after the question was mended
+- **WHEN** a client imports, with an idempotency key, a package of an item whose key names no option and that declares two calculators and a globe, stores a version without a fault, and repeats the import with the same key
+- **THEN** both answers say of the item that nobody scores, and give a calculator and a physical material, each once
 
 ### Requirement: Kinds and order of listed items
 The list of content SHALL give each item the kinds of interaction its latest version holds, each once: the name of the element, and for a portable custom interaction its type identifier too. It SHALL be filterable by up to 30 kinds of which an item holds at least one, and by up to 30 beside which it holds another. It SHALL give the objects created last first when the request asks for them so.
@@ -207,6 +241,20 @@ The kernel SHALL return to a client holding `content:read` the latest version of
 #### Scenario: Object of another tenant
 - **WHEN** a client reads what refers to a content object of another tenant
 - **THEN** the kernel responds with 404
+
+### Requirement: Sections through which a test refers to an object
+Each test among what refers to a content object SHALL name each section document it pins whose own latest version refers to the object, with the versions that one refers to, since a later version of the object reaches the test through that section alone.
+
+#### Scenario: Item held through a section
+- **WHEN** a client reads what refers to an item whose version 1 the test `t1` pins through the section document `planets`, which holds version 1 still
+- **THEN** `t1` names `planets`, with version 1
+
+### Requirement: Deliveries of an item
+The kernel SHALL return to a client holding `deliveries:read`, in pages and the latest first, each delivery whose test version pins a version of an item, with the versions of the item that score its attempts: the one the last rescoring with the item put in place, and otherwise those the test version pins. A delivery being deleted SHALL NOT be among them.
+
+#### Scenario: Item of two deliveries, one of them rescored
+- **WHEN** a client reads the deliveries of an item whose version 1 the test of two deliveries pins, the first of which was rescored with version 2
+- **THEN** both are returned, the second first with version 1, and the first with version 2
 
 ### Requirement: Topic of an item
 An item SHALL have at most one topic, which belongs to the item and to none of its versions. A client holding `content:write` SHALL be able to state, change, and remove it, by a change conditional on the item as read; a client holding `content:read` SHALL read it with the item, list the items of one topic, and list the topics in use. The kernel SHALL refuse a topic for a test, a section, or a stimulus.
@@ -396,6 +444,17 @@ The kernel SHALL export a test version, or a set of 1 to 100 item versions, as a
 - **WHEN** a client exports a set of 101 item versions
 - **THEN** the kernel refuses with 422, naming `/items`
 
+### Requirement: Stimuli of exported items
+The kernel SHALL export with an item version the stimulus it refers to, in the latest version at that path of the item's root, as a test created then would pin it.
+
+#### Scenario: Export of questions about one passage
+- **WHEN** a client exports an item that refers to a shared stimulus, and then that item with a second one that refers to it
+- **THEN** each package holds the stimulus once, and imported into an empty tenant, yields the items that present it
+
+#### Scenario: Export of an item whose stimulus is deleted
+- **WHEN** a client exports an item that refers to `../stimuli/passage.xml`, whose stimulus was deleted
+- **THEN** the kernel refuses with 422, naming `/items`, the path of the item, and the reference
+
 ### Requirement: Package export size
 The kernel SHALL refuse an export whose files, with the parts and assets of their roots, hold more than the 128 MiB of "Package size", before it reads any of them, or whose package would be larger than those 128 MiB, so that every package it exports can be imported and an export holds no more in memory than an import. It SHALL refuse one whose documents, read, would take more memory than the kernel allows an import of as many bytes.
 
@@ -410,6 +469,17 @@ The kernel SHALL refuse an export whose files, with the parts and assets of thei
 #### Scenario: Export whose files exceed the package size
 - **WHEN** a client exports content whose files, with the parts and assets of their roots, hold more than 128 MiB
 - **THEN** the kernel refuses the export with `invalid_request` before it reads any asset
+
+### Requirement: Manifests of an export
+An export SHALL read the manifests of the imports that its content came from one after the other, and SHALL keep of each the resources of the files it holds alone, so that what an import says of other content takes no memory beyond the reading of one manifest. It SHALL refuse an export whose resources take more memory than "Package export size" allows the documents, before it holds more of them.
+
+#### Scenario: Items of many imports
+- **WHEN** a client exports an item of each of 24 imports, whose manifests describe another item in 4 MB of metadata
+- **THEN** the kernel returns the package, and takes less than 48 MiB of memory for it
+
+#### Scenario: Metadata that takes too much memory
+- **WHEN** a client exports those 24 other items, whose metadata takes more memory together than an export may
+- **THEN** the kernel refuses with `invalid_request`, naming the limit, and takes less than 160 MiB
 
 ### Requirement: One version of a content object in a package
 The kernel SHALL refuse an export that would hold two versions of one content object, naming the object, the versions, and where the test's root holds each, before it reads any file. An import knows an object by its QTI identifier, so another identifier would make a second object of one.

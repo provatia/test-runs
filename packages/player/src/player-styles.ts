@@ -24,11 +24,12 @@ export const PLAYER_STYLES: CSSResultGroup = [
       display: none !important;
     }
     /* The bar above the question, and the moves below it, stay in sight where
-     the screen is high enough to leave the question its room. */
+     they leave the question its room, over the tools and the panels too, which
+     scroll with it. */
     .top,
     .bottom {
       position: sticky;
-      z-index: 1;
+      z-index: 2;
       background: var(--provatia-semantic-color-surface-default);
     }
     .top {
@@ -69,6 +70,11 @@ export const PLAYER_STYLES: CSSResultGroup = [
     .bottom:has([part="navigation"][hidden]) {
       position: static;
     }
+    .top[data-scrolls],
+    .bottom[data-scrolls] {
+      position: static;
+    }
+    /* On a phone on its side half of the screen is six lines of text. */
     @media (height < 30rem) {
       .top,
       .bottom {

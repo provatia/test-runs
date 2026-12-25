@@ -1,13 +1,13 @@
 //! The simple types of the attributes and text of MathML and SSML, and the
 //! check of a value against one, as XML Schema Part 2 defines it.
 
-use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::LazyLock;
 
 use crate::element::ids::IdType;
-use crate::pattern::RegularExpression;
+use crate::pattern::Automaton;
 use crate::simple_types::{self, Decimal, FromText};
+use crate::xml;
 
 /// A simple type.
 pub(super) enum SimpleType {
@@ -20,7 +20,7 @@ pub(super) enum SimpleType {
     /// An `xs:string` that a pattern matches.
     Pattern {
         expected: &'static str,
-        pattern: &'static LazyLock<RegularExpression>,
+        pattern: &'static LazyLock<Automaton>,
     },
     /// One of the values named, separated by single spaces, whitespace
     /// around the value left out, as of an `xs:token`.
@@ -55,7 +55,7 @@ pub(super) static IDREF: SimpleType = SimpleType::Identity(IdType::Reference);
 
 pub(super) static NCNAME: SimpleType =
     SimpleType::checked("a value of the XML Schema type NCName", |value| {
-        simple_types::is_ncname(simple_types::trimmed(value))
+        xml::is_ncname(simple_types::trimmed(value))
     });
 
 /// `xs:QName`, whose prefix is not checked to be declared.
@@ -63,7 +63,7 @@ pub(super) static QNAME: SimpleType =
     SimpleType::checked("a value of the XML Schema type QName", |value| {
         let name = simple_types::trimmed(value);
         let (prefix, local) = name.split_once(':').unwrap_or((name, name));
-        simple_types::is_ncname(prefix) && simple_types::is_ncname(local)
+        xml::is_ncname(prefix) && xml::is_ncname(local)
     });
 
 pub(super) static NMTOKEN: SimpleType =
@@ -72,7 +72,7 @@ pub(super) static NMTOKEN: SimpleType =
         !token.is_empty()
             && token
                 .chars()
-                .all(|character| character == ':' || simple_types::is_name_continuation(character))
+                .all(|character| character == ':' || xml::is_name_continuation(character))
     });
 
 pub(super) static NMTOKENS: SimpleType = SimpleType::list(&NMTOKEN, 1);
@@ -119,7 +119,7 @@ pub(super) static BASE64_BINARY: SimpleType =
     SimpleType::checked("a value of the XML Schema type base64Binary", |value| {
         let characters: Vec<u8> = value
             .bytes()
-            .filter(|byte| !crate::xml::is_whitespace(char::from(*byte)))
+            .filter(|byte| !xml::is_whitespace(char::from(*byte)))
             .collect();
         let data = characters
             .strip_suffix(b"==")
@@ -148,9 +148,11 @@ macro_rules! pattern {
         SimpleType::Pattern {
             expected: $expected,
             pattern: {
-                static PATTERN: ::std::sync::LazyLock<$crate::pattern::RegularExpression> =
+                static PATTERN: ::std::sync::LazyLock<$crate::pattern::Automaton> =
                     ::std::sync::LazyLock::new(|| {
-                        $source.parse().expect("the schema's pattern is one")
+                        let expression: $crate::pattern::RegularExpression =
+                            $source.parse().expect("the schema's pattern is one");
+                        expression.automaton(usize::MAX).expect("no limit is met")
                     });
                 &PATTERN
             },
@@ -178,10 +180,7 @@ impl SimpleType {
     pub(super) fn admits(&self, value: &str) -> bool {
         match self {
             Self::Checked { admits, .. } => admits(value),
-            Self::Pattern { pattern, .. } => {
-                let text: Vec<char> = value.chars().collect();
-                ends(pattern, &text, BTreeSet::from([0])).contains(&text.len())
-            }
+            Self::Pattern { pattern, .. } => pattern.matches(value),
             Self::Token(values) => {
                 let value = simple_types::trimmed(value);
                 values.split(' ').any(|named| named == value)
@@ -224,48 +223,6 @@ impl fmt::Display for SimpleType {
                 write!(f, ", each {item}")
             }
             Self::Union(members) => f.write_str(&series(members)),
-        }
-    }
-}
-
-/// The offsets in `text` at which a match of `pattern` that starts at one
-/// of `starts` ends. Each part of the pattern follows an offset once, so the
-/// work grows with the length of the text and not with the number of ways
-/// to match it.
-fn ends(pattern: &RegularExpression, text: &[char], starts: BTreeSet<usize>) -> BTreeSet<usize> {
-    match pattern {
-        RegularExpression::Class(class) => starts
-            .into_iter()
-            .filter(|&start| {
-                text.get(start).is_some_and(|character| {
-                    class
-                        .ranges()
-                        .any(|(first, last)| (first..=last).contains(character))
-                })
-            })
-            .map(|start| start + 1)
-            .collect(),
-        RegularExpression::Sequence(pieces) => pieces
-            .iter()
-            .fold(starts, |starts, piece| ends(piece, text, starts)),
-        RegularExpression::Choice(branches) => branches
-            .iter()
-            .flat_map(|branch| ends(branch, text, starts.clone()))
-            .collect(),
-        RegularExpression::Repeat {
-            expression,
-            min,
-            max,
-        } => {
-            let mut reached = (0..*min).fold(starts, |starts, _| ends(expression, text, starts));
-            let mut last = reached.clone();
-            let mut count = *min;
-            while !last.is_empty() && max.is_none_or(|max| count < max) {
-                last = &ends(expression, text, last) - &reached;
-                reached.extend(&last);
-                count += 1;
-            }
-            reached
         }
     }
 }

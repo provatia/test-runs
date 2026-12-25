@@ -37,7 +37,7 @@ pub(super) fn read<E: From<RequestError>>(
             part.disregard_unread();
             return None;
         };
-        let text = text(part, false);
+        let text = text(part, false, scope);
         let points = part.optional("points", points);
         let answers = answers::read(part, kind, text.as_ref(), scope);
         let look = look::read(part, answers.as_ref());

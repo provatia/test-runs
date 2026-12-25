@@ -5,7 +5,8 @@
 
 use axum::body::Body;
 use axum::http::HeaderMap;
-use provatia_api::{RequestError, read_document, require_media_type};
+use provatia_api::text::trimmed;
+use provatia_api::{InvalidField, RequestError, parameter, read_document, require_media_type};
 use thiserror::Error;
 
 use crate::api::problem::{ApiError, Code, ProblemEntry};
@@ -115,13 +116,35 @@ pub(crate) fn read<T, const COLUMNS: usize>(
     }
 }
 
-/// The names a field holds between semicolons, without the spaces around
-/// each and without an empty one.
+/// The names a field holds between semicolons, each [`trimmed`], without an
+/// empty one.
 pub(crate) fn names(field: &str) -> impl Iterator<Item = &str> {
     field
         .split(';')
-        .map(str::trim)
+        .map(trimmed)
         .filter(|name| !name.is_empty())
+}
+
+/// Whether each of `asked`, the parameters of a request by name, is `true`;
+/// one omitted is not.
+///
+/// # Errors
+///
+/// Refuses each that is neither `true` nor `false`.
+pub(crate) fn flags<const FLAGS: usize>(
+    asked: [(&str, Option<&str>); FLAGS],
+) -> Result<[bool; FLAGS], RequestError> {
+    let read =
+        asked.map(|(name, asked)| asked.map_or(Ok(false), |asked| parameter::boolean(name, asked)));
+    let refused: Vec<InvalidField> = read
+        .iter()
+        .filter_map(|read| read.as_ref().err().cloned())
+        .collect();
+    if refused.is_empty() {
+        Ok(read.map(|read| read == Ok(true)))
+    } else {
+        Err(RequestError::Invalid(refused))
+    }
 }
 
 /// What `read` makes of the file a request sends as `body`.

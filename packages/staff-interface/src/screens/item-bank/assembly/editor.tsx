@@ -29,6 +29,7 @@ import {
 } from "../../../components/index.ts";
 import { useSavedDraft } from "../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../forms/form.tsx";
+import { UnequalPapers } from "../../../forms/unequal-papers.tsx";
 import { useStrings } from "../../../locales/localization.tsx";
 import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { useNavigate } from "../../../navigation/routing.tsx";
@@ -48,6 +49,7 @@ import {
   type StoredVersion,
 } from "./draft.ts";
 import type { Arrival } from "./items.tsx";
+import { paperPointsOf } from "./paper-points.ts";
 import { hasNoField, refusedMembers, refusedPointers } from "./refused.ts";
 import { assemblyOf } from "./request.ts";
 import { SectionEditor, titleField } from "./section.tsx";
@@ -221,6 +223,8 @@ export function AssemblyEditor({
   const settings = (value: Partial<Omit<Draft, "sections">>) => {
     change({ kind: "settings", settings: value });
   };
+  const unequal =
+    draft.scale === "points" ? paperPointsOf(sections, contents) : undefined;
 
   return (
     <div ref={fields} className="staff-section">
@@ -324,6 +328,19 @@ export function AssemblyEditor({
           rules={rules}
           onChange={settings}
         />
+        {unequal === undefined ? null : (
+          <UnequalPapers points={unequal}>
+            <Button
+              onPress={() => {
+                settings({ scale: "out_of_100" });
+                // The notice goes with the button pressed.
+                heading.current?.focus();
+              }}
+            >
+              {strings.unequalPapers.even}
+            </Button>
+          </UnequalPapers>
+        )}
       </div>
       <p>{words.summary(sections.length, held.length)}</p>
       <RefusalNotice refusal={refusal} rules={rules} />

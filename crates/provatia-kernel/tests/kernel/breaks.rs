@@ -2,9 +2,10 @@
 //! document grants them: what a break stops and keeps, what ends it, and
 //! what the kernel records of it.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use provatia_kernel::configuration::DatabaseName;
+use provatia_service_testing::{database_now, pass_time};
 use provatia_test_cat_engine::{Operation, TestCatEngine};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -49,22 +50,6 @@ async fn granted_by<'c>(
         delivery,
         id,
         token,
-    }
-}
-
-/// Moves the start of the break `attempt` is on `by` into the past, as the
-/// passing of that time would.
-pub(crate) async fn pass(tenant: &Tenant, attempt: &str, by: Duration) {
-    for statement in [
-        "UPDATE attempts SET break_started_at = break_started_at - $2 WHERE attempt_id = $1",
-        "UPDATE attempt_deadlines SET due_at = due_at - $2 WHERE attempt_id = $1",
-    ] {
-        sqlx::query(statement)
-            .bind(attempt_uuid(attempt))
-            .bind(by)
-            .execute(&tenant.database())
-            .await
-            .expect("the break is moved");
     }
 }
 
@@ -119,7 +104,7 @@ fn breaks_left(state: &Value) -> f64 {
 /// kernel/breaks#Section and test
 #[tokio::test]
 async fn a_break_stops_the_time_and_leaves_every_response_attempt_and_the_place() {
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
     let attempt = granted_by(&tenant.client, &json!({})).await;
     for (item, response) in [("I1", "ChoiceB"), ("I2", "ChoiceC"), ("I3", "ChoiceA")] {
         attempt.view().await;
@@ -153,15 +138,15 @@ async fn a_break_stops_the_time_and_leaves_every_response_attempt_and_the_place(
         &time::format_description::well_known::Rfc3339,
     )
     .expect("an RFC 3339 time");
-    assert!((OffsetDateTime::now_utc() - started) < time::Duration::minutes(1));
+    let database = tenant.database();
+    assert!((database_now(&database).await - started) < time::Duration::minutes(1));
     assert_refused(
         &attempt.item().await,
         StatusCode::CONFLICT,
         "attempt_suspended",
     );
 
-    // The passage of time is the scenario's condition, so the test sleeps.
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    pass_time(&database, Duration::from_hours(1)).await;
     let later = attempt.follow(None, 0).await;
     for unit in ["planets", "S1"] {
         assert_eq!(
@@ -170,9 +155,9 @@ async fn a_break_stops_the_time_and_leaves_every_response_attempt_and_the_place(
             "the time of {unit} stands still"
         );
     }
-    let returning = Instant::now();
+    let returning = database_now(&database).await;
     let returned = accepted(&attempt.return_from("break-1").await);
-    let since = returning.elapsed().as_secs_f64();
+    let since = (database_now(&database).await - returning).as_seconds_f64();
     assert_eq!(
         (
             &returned["state"],
@@ -289,11 +274,11 @@ async fn a_break_that_the_pnp_document_does_not_grant_is_refused_and_not_told_of
 /// kernel/breaks#Sum of several breaks
 #[tokio::test]
 async fn the_breaks_of_an_attempt_add_up_to_the_limit_of_its_delivery() {
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
     let attempt = granted_by(&tenant.client, &json!({ "break_seconds": 600 })).await;
     for (save, minutes, left) in [("break-1", 4, 360.0), ("break-2", 5, 60.0)] {
         accepted(&attempt.take_break(save).await);
-        pass(&tenant, &attempt.id, Duration::from_mins(minutes)).await;
+        pass_time(&tenant.database(), Duration::from_mins(minutes)).await;
         let on_break = attempt.follow(None, 0).await;
         let returned = accepted(&attempt.return_from(save).await);
         for state in [on_break, returned.clone(), attempt.follow(None, 0).await] {
@@ -343,10 +328,10 @@ async fn a_candidate_returns_from_a_break_with_another_token() {
 /// kernel/breaks#Suspended during a break
 #[tokio::test]
 async fn a_client_that_suspends_an_attempt_on_a_break_takes_the_suspension_over() {
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
     let attempt = granted_by(&tenant.client, &json!({ "break_seconds": 600 })).await;
     let on_break = accepted(&attempt.take_break("break-1").await);
-    pass(&tenant, &attempt.id, Duration::from_mins(2)).await;
+    pass_time(&tenant.database(), Duration::from_mins(2)).await;
     let (waited, suspended) = tokio::join!(
         attempt.follow(on_break["version"].as_i64(), WAIT_SECONDS),
         intervene(&tenant.client, &attempt.id, "suspension", None)
@@ -450,28 +435,12 @@ async fn an_attempt_terminated_on_a_break_holds_the_responses_recorded() {
     );
 }
 
-/// The seconds of breaks [`leave_seconds`] leaves, so that a break reaches
-/// its limit within a test.
-const LEFT_SECONDS: u32 = 3;
-
-/// Leaves the candidate of `attempt`, whose delivery states `break_seconds`
-/// 600, [`LEFT_SECONDS`] of breaks, as breaks taken before would.
-async fn leave_seconds(database: &sqlx::PgPool, attempt: &str) {
-    sqlx::query("UPDATE attempts SET break_milliseconds = $2 WHERE attempt_id = $1")
-        .bind(attempt_uuid(attempt))
-        .bind(i64::from(600 - LEFT_SECONDS) * 1_000)
-        .execute(database)
-        .await
-        .expect("the time of breaks is moved");
-}
-
 /// kernel/breaks#Break that reached its limit
 /// kernel/breaks#Limit reached while away
 #[tokio::test]
 async fn a_break_ends_at_its_limit_while_nobody_asks_and_no_further_one_starts() {
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
     let attempt = granted_by(&tenant.client, &json!({ "break_seconds": 600 })).await;
-    leave_seconds(&tenant.database(), &attempt.id).await;
     let on_break = accepted(&attempt.take_break("break-1").await);
     let observed = tenant
         .client
@@ -481,9 +450,10 @@ async fn a_break_ends_at_its_limit_while_nobody_asks_and_no_further_one_starts()
     assert!(
         observed["break"]["seconds_left"]
             .as_f64()
-            .is_some_and(|left| (0.0..=f64::from(LEFT_SECONDS)).contains(&left)),
+            .is_some_and(|left| (570.0..=600.0).contains(&left)),
         "{observed}"
     );
+    pass_time(&tenant.database(), Duration::from_mins(15)).await;
     let state = poll(
         async || {
             sqlx::query_scalar::<_, String>("SELECT state FROM attempts WHERE attempt_id = $1")
@@ -511,7 +481,7 @@ async fn a_break_ends_at_its_limit_while_nobody_asks_and_no_further_one_starts()
     .await
     .expect("the trail is read");
     assert!(
-        (lasted - 3.0).abs() < 0.002,
+        (lasted - 600.0).abs() < 0.002,
         "the break ends at its limit, whenever the kernel looks: after {lasted} s"
     );
     let resumed = attempt.follow(None, 0).await;
@@ -555,30 +525,28 @@ async fn a_break_ends_at_its_limit_while_nobody_asks_and_no_further_one_starts()
 /// kernel/breaks#Limit reached while away
 #[tokio::test]
 async fn the_time_runs_from_the_limit_though_the_kernel_was_killed_before_it() {
-    let installation = Installation::new().await;
+    let installation = Installation::with_clock_off("0 s").await;
     let credential = installation.credential(&EVERY_SCOPE);
     let killed = installation.spawn(&[]).await;
     let client = TenantClient::new(&killed.url, credential.clone()).await;
     let attempt = granted_by(&client, &json!({ "break_seconds": 600 })).await;
     let database = installation.pool(&DatabaseName::main());
-    leave_seconds(&database, &attempt.id).await;
+    let started = database_now(&database).await;
     let on_break = accepted(&attempt.take_break("break-1").await);
-    let started = Instant::now();
     drop(killed);
-    // The time between the limit and the next kernel is the scenario's
-    // condition, so the test sleeps.
-    tokio::time::sleep(Duration::from_secs(u64::from(LEFT_SECONDS) + 4)).await;
+    // The break's 10 minutes, and 4 of the test's.
+    pass_time(&database, Duration::from_mins(14)).await;
 
     let kernel = installation.spawn(&[]).await;
     let client = TenantClient::new(&kernel.url, credential).await;
     let attempt = attempt.through(&client);
     let state = attempt.follow(None, 0).await;
-    let since = started.elapsed().as_secs_f64();
+    let since_the_limit = (database_now(&database).await - started).as_seconds_f64() - 600.0;
     assert_eq!(state["state"], "in_progress");
     let passed = seconds_left(&on_break, "planets") - seconds_left(&state, "planets");
     assert!(
-        (4.0..=since - 3.0 + 1.0).contains(&passed),
-        "{passed} s passed of the {since} s since the break started, 3 of them the break's"
+        (240.0..=since_the_limit).contains(&passed),
+        "{passed} s of the test passed, 240 of them before the kernel started, of {since_the_limit}"
     );
     assert_refused(
         &attempt.take_break("break-2").await,
@@ -591,11 +559,10 @@ async fn the_time_runs_from_the_limit_though_the_kernel_was_killed_before_it() {
 /// before the kernel looked, is completed.
 #[tokio::test]
 async fn an_attempt_whose_time_ran_out_after_the_limit_of_a_break_is_completed() {
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
-    let files = timed_planets(r#"<qti-time-limits max-time="4"/>"#, "");
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
     let (_, delivery) = tenant
         .client
-        .deliver_with(&files, &json!({ "break_seconds": 1 }))
+        .deliver_with(&timed(), &json!({ "break_seconds": 600 }))
         .await;
     let start = json!({ "candidate": CANDIDATE, "pnp_document": pnp_document(true) });
     let (id, token) = tenant.client.start_attempt_with(&delivery, &start).await;
@@ -607,12 +574,11 @@ async fn an_attempt_whose_time_ran_out_after_the_limit_of_a_break_is_completed()
     };
     accepted(&attempt.take_break("break-1").await);
     // The deadline is held, as by an instance that stopped while it held it.
-    sqlx::query("UPDATE attempt_deadlines SET claimed_until = $1 + interval '1 hour'")
-        .bind(OffsetDateTime::now_utc())
+    sqlx::query("UPDATE attempt_deadlines SET claimed_until = now() + interval '1 hour'")
         .execute(&tenant.database())
         .await
         .expect("the deadline is held");
-    tokio::time::sleep(Duration::from_secs(6)).await;
+    pass_time(&tenant.database(), Duration::from_mins(45)).await;
     let state = attempt.follow(None, 0).await;
     assert_eq!(
         (&state["state"], &state["position_change"]),
@@ -645,7 +611,8 @@ async fn a_delivery_whose_limit_is_0_allows_no_break() {
 #[tokio::test]
 async fn an_attempt_on_a_break_at_the_end_of_its_delivery_is_completed_then() {
     let tenant = Tenant::new(&EVERY_SCOPE).await;
-    let ends_at = OffsetDateTime::now_utc() + Duration::from_mins(30);
+    let database = tenant.database();
+    let ends_at = database_now(&database).await + Duration::from_mins(30);
     let written = ends_at
         .format(&time::format_description::well_known::Rfc3339)
         .expect("a time is written as RFC 3339");
@@ -654,16 +621,18 @@ async fn an_attempt_on_a_break_at_the_end_of_its_delivery_is_completed_then() {
     attempt.view().await;
     accepted(&attempt.save("I1", "save-1", 0, "ChoiceB").await);
     accepted(&attempt.take_break("break-1").await);
+    let left = async || (ends_at - database_now(&database).await).as_seconds_f64();
+    let before = left().await;
     let state = attempt.follow(None, 0).await;
+    let after = left().await;
     let until = state["seconds_until_delivery_end"]
         .as_f64()
         .expect("the state carries the seconds until the end");
-    let expected = (ends_at - OffsetDateTime::now_utc()).as_seconds_f64();
     assert!(
-        (expected - 1.0..expected + 30.0).contains(&until),
-        "{until} s until the end, {expected} s as the test reads it"
+        (after - 0.001..=before + 0.001).contains(&until),
+        "{until} s until the end, of which {before} were left before the request and {after} after"
     );
-    end_now(&tenant.database(), &attempt.delivery).await;
+    end_now(&database, &attempt.delivery).await;
     let ended = attempt.follow(None, 0).await;
     assert_eq!(
         (&ended["state"], &ended["position_change"]),
@@ -738,10 +707,10 @@ async fn two_tabs_that_ask_at_once_start_one_break_and_end_it_once() {
 /// kernel/breaks#Result after a break
 #[tokio::test]
 async fn the_result_of_an_attempt_says_nothing_of_a_break() {
-    /// How long the break lasts: longer than the requests of one attempt.
-    const BREAK: Duration = Duration::from_secs(2);
+    /// How long the break lasts: longer than the whole test may take.
+    const BREAK: Duration = Duration::from_hours(1);
     let document = pnp_document(true);
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
     let attempt = granted_by(&tenant.client, &json!({})).await;
     let other = {
         let start = json!({ "candidate": "candidate-other", "pnp_document": document });
@@ -757,12 +726,13 @@ async fn the_result_of_an_attempt_says_nothing_of_a_break() {
         }
     };
     let mut results = Vec::new();
-    for (attempt, breaks) in [(&attempt, true), (&other, false)] {
+    // The one without a break ends first, since the hour passes for both.
+    for (attempt, breaks) in [(&other, false), (&attempt, true)] {
         attempt.view().await;
         accepted(&attempt.save("I1", "save-1", 0, "ChoiceB").await);
         if breaks {
             accepted(&attempt.take_break("break-1").await);
-            tokio::time::sleep(BREAK).await;
+            pass_time(&tenant.database(), BREAK).await;
             accepted(&attempt.return_from("break-1").await);
         }
         accepted(&attempt.end().await);
@@ -781,7 +751,7 @@ async fn the_result_of_an_attempt_says_nothing_of_a_break() {
             duration.as_f64().expect("the item has a duration"),
         ));
     }
-    let [(outcomes, items, duration), untaken] = &results[..] else {
+    let [untaken, (outcomes, items, duration)] = &results[..] else {
         panic!("two results")
     };
     assert_eq!((outcomes, items), (&untaken.0, &untaken.1));
@@ -790,4 +760,36 @@ async fn the_result_of_an_attempt_says_nothing_of_a_break() {
         "the break counts as no time spent: {duration} s, and {} s without one",
         untaken.2
     );
+}
+
+/// Staff end an attempt whose stored position is none of its test's, so that
+/// it cannot continue, also once a break of its candidate has reached its
+/// limit, and the limit is then no longer due.
+#[tokio::test]
+async fn an_attempt_that_cannot_continue_is_terminated_after_the_limit_of_its_break() {
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
+    let attempt = granted_by(&tenant.client, &json!({ "break_seconds": 600 })).await;
+    attempt.view().await;
+    accepted(&attempt.take_break("break-1").await);
+    let database = tenant.database();
+    sqlx::query(
+        "UPDATE attempts SET test_session = jsonb_set(test_session, '{state,position}', '9')",
+    )
+    .execute(&database)
+    .await
+    .expect("the position is changed");
+    pass_time(&database, Duration::from_mins(15)).await;
+    let terminated = accepted(&intervene(&tenant.client, &attempt.id, "termination", None).await);
+    assert_eq!(terminated["state"], "completed");
+    let due = poll(
+        async || {
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM attempt_deadlines")
+                .fetch_one(&database)
+                .await
+                .expect("the deadlines are counted")
+        },
+        |due| *due == 0,
+    )
+    .await;
+    assert_eq!(due, 0);
 }

@@ -206,6 +206,7 @@ test("the topic of a question is changed on its page, and taken away", async () 
     return path.endsWith("/description")
       ? {
           title: "Mars",
+          companion_materials: [],
           question_kinds: ["choice"],
           outcomes: [],
           misfit_rules: [],

@@ -2,6 +2,7 @@ import { FRAME_SCRIPT_HASHES } from "@provatia/player-components/frame-script-ha
 import { defineConfig } from "vite";
 
 import {
+  bundledFile,
   bundledLicense,
   PLAYER_LICENSES,
 } from "../../scripts/bundles/bundled-files.ts";
@@ -10,18 +11,14 @@ import { RESOLVED_TOKENS } from "../../scripts/bundles/resolved-tokens.ts";
 
 /**
  * The assessment platform the development server sends the API's requests
- * to: `PROVATIA_PLATFORM_URL`, or that of `pnpm serve-local`. Through it the staff interface and the API share an origin,
- * which the staff session cookie and the refusal of a changing request
- * from another origin require, as they do when the platform serves the
- * build.
+ * to: `PROVATIA_PLATFORM_URL`, or that of `pnpm serve-local`. Through it the
+ * staff interface and the API share an origin, which the staff session cookie
+ * and the refusal of a changing request from another origin require, as they
+ * do when the platform serves the build.
  */
 const PLATFORM_URL =
   process.env["PROVATIA_PLATFORM_URL"] ?? "http://127.0.0.1:8082";
 
-// Beside the page and its files, the build writes
-// `frame-script-hashes.json`, the hash sources of the scripts the frame of
-// a portable custom interaction runs inline, which the assessment platform
-// adds to the page's content security policy.
 export default defineConfig({
   // The manifest lists each chunk with its static and dynamic imports, which
   // scripts/check-bundle-size.ts reads.
@@ -44,15 +41,12 @@ export default defineConfig({
         import.meta.url,
       ),
     ),
-    {
-      name: "provatia-frame-script-hashes",
-      generateBundle() {
-        this.emitFile({
-          type: "asset",
-          fileName: "frame-script-hashes.json",
-          source: JSON.stringify(FRAME_SCRIPT_HASHES),
-        });
-      },
-    },
+    // The hash sources of the scripts that the frame of a portable custom
+    // interaction runs inline, which the assessment platform adds to the
+    // page's content security policy.
+    bundledFile(
+      "frame-script-hashes.json",
+      JSON.stringify(FRAME_SCRIPT_HASHES),
+    ),
   ],
 });

@@ -135,6 +135,7 @@ fn refusal(answer: &Answer) -> (StatusCode, Value, Vec<Value>) {
 }
 
 /// platform/item-bank#First question of a section exchanged
+/// platform/item-bank#Question exchanged for another
 #[tokio::test]
 async fn a_question_exchanged_stands_in_the_next_version_and_not_in_an_open_examination() {
     let kernel_url = provatia_kernel_testing::kernel_url();
@@ -190,6 +191,17 @@ async fn a_question_exchanged_stands_in_the_next_version_and_not_in_an_open_exam
         next.await,
         "nothing but the references changed"
     );
+    let before = item(instance, session, "Question 0").await;
+    let holding = async |question: &Value| {
+        let question = question.as_str().expect("an identifier");
+        let path = format!("/v1/content/{question}/examinations");
+        let listed = instance.read(&path, session).await;
+        let listed = listed["data"].as_array().expect("a page").clone();
+        let ids = listed.iter().map(|examination| examination["id"].clone());
+        ids.collect::<Vec<_>>()
+    };
+    assert_eq!(holding(&before).await, [json!(published.examination)]);
+    assert_eq!(holding(&new).await, Vec::<Value>::new());
     let records = recorded(instance, session).await;
     assert_eq!(records, [("content.write".to_owned(), second)]);
     let events = instance.read("/v1/events", session).await;

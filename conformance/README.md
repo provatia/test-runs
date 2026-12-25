@@ -4,31 +4,29 @@ Fixtures, written from public 1EdTech documents only, against which any QTI 3.0.
 
 ## Commands
 
-`check`, `run`, `coverage`, `model`, `matrix`, `register`, and `report` are commands of `cargo run --package provatia-conformance --`. Each reads the repository from its root and exits with status 1 when it fails.
+`check`, `run`, and `report` are commands of `cargo run --package provatia-conformance --`. Each reads the repository from its root and exits with status 1 when it fails.
 
 | Command | Does | Fails when |
 |---|---|---|
 | `conformance/fetch-sources.sh [--record]` | Downloads the [fetched sources](#fetched-sources); `--record` adds the checksums that `sources.sha256` lacks | A file differs from its checksum, or has none |
 | `pnpm generate-media` | Draws the images and the tone of the fixtures and of the gallery of `@provatia/player-components`, and the tone of `content/operations`, so that they hold no third-party material; every run writes the same pixels and samples. It does not write the SVG images, which are documents of their own, or the one-second video of `rendering/catalog/sign-language` and `sign-language-default-entry` | |
 | `conformance/validate-documents.sh <directory>...` | Validates offline, with `xmllint`, the QTI documents, the manifests, and the PNP documents below the directories against their XSDs | A document does not validate |
-| `check` | Checks [every fixture](#what-check-checks) and the [interpretation record](interpretations.md), whose citations of the information model are checked as those of a fixture | A rule is broken |
-| `run -- <adapter> [<argument>...]` | Runs every runtime fixture against an implementation through its [adapter](#adapter-protocol), and writes the [report](#conformance-report). Provatia's adapter is `target/debug/provatia-runtime-adapter`, after `cargo build --workspace` | A fixture fails, or the adapter misses the [deadline](#adapter-protocol) |
+| `check` | Checks the suite, as [below](#what-check-checks) | A rule is broken |
+| `run -- <adapter> [<argument>...]` | Runs every runtime fixture against an implementation through its [adapter](#adapter-protocol), and writes the [report](#conformance-report). Provatia's adapter is `target/debug/provatia-runtime-adapter`, after `cargo build --workspace` | A fixture fails or is pending, or the adapter misses the [deadline](#adapter-protocol) |
 | `report <verdicts>` | Writes the [report](#conformance-report) of a player from the file of its verdicts on the rendering fixtures | A fixture failed, or the file does not give each rendering fixture one verdict |
-| `coverage` | Reports the entries of the [coverage matrix](#coverage-matrix) that are not covered. `qti-custom-interaction`, `qti-custom-operator`, and their attributes are left out, since QTI leaves their behaviour to a vendor | There is one |
-| `model` | Reports what `provatia-qti` does not read of the QTI XSD and of the PNP profile's, by the [model check](#model-check) | There is something |
-| `register <fixture> <entry>...` | Records that a fixture exercises entries of the matrix, such as `register runtime/choice/single-selection qti-choice-interaction qti-choice-interaction/@max-choices`: those whose behaviour it checks, and not every element its documents hold | An entry or the fixture does not exist |
-| `matrix` | Generates the matrix from the fetched XSD, keeping what is recorded, and names each entry it drops with a record | An element is reachable from no top-level element |
 | `pnpm --filter @provatia/player-components test-rendering` | Runs the [rendering fixtures](#rendering-fixtures) against Provatia's player, and writes its verdicts to `packages/player-components/test-results/rendering-verdicts.txt` | A fixture fails |
 
 ### What `check` checks
 
-| Of a fixture | Rule |
+| Of | Rule |
 |---|---|
-| Its format | It matches the JSON Schema in `schemas/` that the first component of its identifier names |
+| A fixture's format | It matches the JSON Schema in `schemas/` that the first component of its identifier names |
 | Its sources | It cites one or more, each a document of [Public sources](#public-sources) with a section. One of the information model has the number and title of the section, and quotes what the section says, with `...` where it leaves text out |
-| Its documents | Each reads, unless the creation of the fixture's session must be rejected |
-| Its features | Appendix A of the Conformance Certification Guide lists each, and one that a document can use is used by a document of the fixture, as INT-024 reads it |
-| Its place in the coverage matrix | It lists the feature of each construct that holds an element the matrix names it for, such as that of the interaction for a choice |
+| Its documents | Each reads, unless the creation of the fixture's session must be rejected, and is named by the fixture's file or another of its documents, but in a package. No identifier is a choice's of two interactions, unless the fixture names INT-016, by which it may be |
+| Its features | Appendix A of the Conformance Certification Guide lists each, and one that a document can use is used by a document of the fixture, as INT-024 reads it. None of its documents uses a feature that the level at which the fixture [counts](#conformance-report) does not require |
+| All fixtures | Each document stands in the directory of one. One of them lists each feature that the guide requires at a level or for Elevated Accessibility, and a document of one holds each element and attribute of the QTI XSD, but for the [coverage exclusions](#coverage-exclusions) |
+| The [interpretation record](interpretations.md) | Its citations of the information model hold as those of a fixture do, each entry is relied on by a fixture, a test, or a source, and each name of an entry in the repository has one |
+| The model of `provatia-qti` | It reads each element and attribute of the QTI XSD, and of the PNP profile's below `access-for-all-pnp`, the document of one candidate: no client sends the records of several |
 
 ## Layout
 
@@ -38,8 +36,7 @@ Fixtures, written from public 1EdTech documents only, against which any QTI 3.0.
 | `fixtures/rendering/` | [Rendering fixtures](#rendering-fixtures) |
 | `fixtures/package/` | [Package fixtures](#package-fixtures) |
 | `schemas/` | The JSON Schemas of the fixture formats |
-| `coverage-matrix.tsv` | The [coverage matrix](#coverage-matrix) |
-| `reports/` | The [conformance reports](#conformance-report) of Provatia's runtime and player |
+| `coverage-exclusions.tsv` | The [coverage exclusions](#coverage-exclusions) |
 | `corpus-exclusions.tsv` | The [corpus exclusions](#corpus-exclusions) |
 | `interpretations.md` | Each ambiguity of a public document, and the reading taken |
 | `empty-state-adapter.sh` | An [adapter](#running-the-suite-against-another-implementation) that reports no state |
@@ -92,8 +89,8 @@ flowchart LR
   sums["sources.sha256"] -- "a file that differs is removed" --> sources
   sources --> validation["XSD validation, offline<br/>through catalog.xml"]
   sources --> corpus["The corpus tests<br/>of provatia-qti"]
-  sources --> cited["The check of what is quoted<br/>from the information model"]
-  sources --> derived["The coverage matrix, and the tests of<br/>the MathML and SSML declarations<br/>and of the guide's feature identifiers"]
+  sources --> check["check: what is quoted,<br/>covered, and modelled"]
+  sources --> tests["The tests of the MathML and SSML<br/>declarations and of the guide's<br/>feature identifiers"]
 ```
 
 | Source | Note |
@@ -120,7 +117,6 @@ flowchart LR
   runner -- "open, input" --> adapter["The implementation's adapter"]
   adapter -- "report, rejected, pending, error" --> runner
   runner --> report["Conformance report"]
-  report -. "a failed fixture, looked up by the reader" .-> matrix["Coverage matrix: the fixtures<br/>of each element and attribute"]
 ```
 
 | Step | What it needs |
@@ -129,7 +125,7 @@ flowchart LR
 | Write the adapter | [Adapter protocol](#adapter-protocol): it creates a session for each `open`, applies each `input`, and reports every member of the session it can; it answers `pending` for a session or an input the implementation does not support, and the runner reports the fixture as pending |
 | Run the fixtures | `run`, as [Commands](#commands) gives |
 | Read the results | [Conformance report](#conformance-report): each fixture's verdict, with the step and the first mismatch of a failure, and the results by the guide's identifiers and levels |
-| Find what a failure concerns | [Coverage matrix](#coverage-matrix): the `fixtures` column of `coverage-matrix.tsv` names the fixtures that exercise each element and attribute |
+| Find what a failure concerns | The fixture's file, below `fixtures/` at its identifier: its `title` says what it checks, and its `sources` cite the passage |
 
 `empty-state-adapter.sh` answers every request with a report of the fixture's subject that holds no member, `{"report": {"item": {}}}` or `{"report": {"test": {}}}`. Each fixture expects some state, or the rejection of an input, so `cargo run --package provatia-conformance -- run -- conformance/empty-state-adapter.sh` reports every runtime fixture as failed, which the test `the_empty_state_adapter_fails_every_runtime_fixture` of `provatia-conformance` checks by running the script as this command does. `tools/provatia-runtime-adapter` is a complete adapter, for Provatia's runtime.
 
@@ -150,13 +146,11 @@ An item may carry these beside what QTI defines. Each is an extension the XSD ad
 | Card `ext:says-nothing` | The catalog a `video` refers to | Empty | Shows the same | INT-120 |
 | `data-preparation-seconds`, `data-response-seconds` | `qti-portable-custom-interaction` of the type `urn:provatia:interaction:recording` | Seconds | Runs the module the package holds | [The recording interaction](../docs/player.md#the-recording-interaction) |
 
-The exposure limit of a selection (INT-099) is Provatia's too. A delivery is given it, and no document states it.
-
 ## Runtime fixtures
 
 A runtime fixture states, as data only, what an implementation must do with a QTI item or test: the session to create, a script of inputs with their timestamps, and what the implementation must report after each. It depends on no Provatia code; an implementation is run against it through an [adapter](#adapter-protocol).
 
-Each fixture is a directory under `fixtures/runtime/` holding a `fixture.json` and the QTI documents it uses. The fixture's identifier is its directory's path below `fixtures/`, such as `runtime/choice/single-selection`; the coverage matrix and test reports name fixtures by it. `schemas/runtime-fixture.schema.json` is the JSON Schema of `fixture.json`; the definitions it shares with the other formats are in `schemas/fixture-definitions.schema.json`, to which it refers by a relative reference.
+Each fixture is a directory under `fixtures/runtime/` holding a `fixture.json` and the QTI documents it uses. The fixture's identifier is its directory's path below `fixtures/`, such as `runtime/choice/single-selection`, by which the report names it. `schemas/runtime-fixture.schema.json` is the JSON Schema of `fixture.json`; the definitions it shares with the other formats are in `schemas/fixture-definitions.schema.json`, to which it refers by a relative reference.
 
 ### Members
 
@@ -280,7 +274,7 @@ Members of `subject`, whose paths are relative to `fixture.json`:
 | `responses` | The responses the item's session holds when the player shows the item, by response identifier, such as the defaults an attempt starts with. One left out is NULL |
 | `review` | `true` when the item is shown in the review state, after its last attempt |
 | `refusal` | What the delivery system names when it refuses the submission of `item`, before the candidate acts: for each response, the attributes that declare the constraints it breaks, among `min-choices`, `max-choices`, `min-associations`, `max-associations`, `match-min`, `match-max`, `required` of a gap, `min-strings`, `max-strings`, `pattern-mask`, and `min-plays` |
-| `pnp` | The candidate's PNP document, `pnp.xml`, whose supports the player applies. The delivery system gives the player the catalog cards its support sets select, and leaves the catalogs out of the documents, as `specs/kernel/accommodations` requires of the kernel |
+| `pnp` | The candidate's PNP document, `pnp.xml`, whose supports the player applies. The delivery system gives the player the catalog cards it selects, and leaves the catalogs out of the documents, as `specs/kernel/accommodations` requires of the kernel |
 
 Members of `expect`:
 
@@ -352,12 +346,12 @@ It holds when one element found, visible to the candidate, as an option of a lis
 | `playing` | Is media playing |
 | `source` | Is an image showing, or media playing, the file at this path, relative to the fixture |
 | `controls`, `captions` | Is media offering the controls of playback, and caption tracks in each of these languages |
-| `showing` | Is media showing the caption track in this language |
+| `showing` | Is media showing the caption track in this language, whose file has loaded |
 | `description` | Has this accessible description, as Accessible Name and Description Computation 1.2 computes it |
 | `magnified` | Is shown this many times as large as the player shows it without the PNP document: its text by the size of its font, times the zoom of the element and of every element around it, or, for an element that shows no text, by the width of its box |
 | `background` | Is shown on this colour: its own background colour, or else that of the nearest element around it that has one |
 | `lightOnDark` | Shows text of a higher relative luminance, as WCAG 2.2 defines it, than the colour it is shown on |
-| `lineHeight` | Has lines this many times its font size apart |
+| `lineHeight` | Has lines this many times as far apart, for the size of its font, as the player shows them without the PNP document |
 | `fontSizeOf` | Has the font size of the element showing this text |
 | `highlight` | Is on the line the player highlights in this colour, as a line reader marks the line being read |
 
@@ -383,7 +377,7 @@ Each fixture is a directory under `fixtures/package/` holding a `fixture.json` a
 | Member | Contents |
 |---|---|
 | `title`, `features`, `sources`, `interpretations`, `scenarios` | As for a [runtime fixture](#members) |
-| `expect` | `schema`: the schema the metadata of the manifest names; `documents`: every test, section, item, and stimulus of the package, in the order the manifest declares their resources; and, where the package holds them, `externalMetadata`, `ltiLinks`, and `variants` |
+| `expect` | `schema`: the schema the metadata of the manifest names; where the manifest declares them for the package, `lom` and `curriculumStandards`, as for a document; `documents`: every test, section, item, and stimulus of the package, in the order the manifest declares their resources; and, where the package holds them, `externalMetadata`, `ltiLinks`, and `variants` |
 
 What a document states:
 
@@ -394,8 +388,9 @@ What a document states:
 | `path` | Its path in the package: relative to the root, with `/` between segments |
 | `identifier` | The identifier its root element declares |
 | `references` | Each reference it makes to another file of the package, as written, after the `xml:base` of the elements that hold it, with the path that reference resolves to: item, section, and stimulus references, the LTI resource links item references name, the files its content loads, and the files of an adaptive section. Absent where it makes none |
-| `modules` | For an item, each module its portable custom interactions name, with its `primary` and `fallback` location: the `file` of the package that holds it, with `waitSeconds`, how long a delivery engine waits for it, or `null` where none names a file of the package. Absent where it names none |
+| `modules` | For an item, each module its portable custom interactions name, with its `primary` and `fallback` location: the `file` of the package that holds it, with `waitSeconds`, the seconds a delivery engine waits for it, 0 for no limit, or `null` where none names a file of the package. Absent where it names none |
 | `qtiMetadata` | The QTI metadata the manifest declares for its resource, each member named as its element in the QTI metadata schema, `imsqti_metadatav3p0_v1p0.xsd`: a boolean for an `xs:boolean`, and an array for an element that may repeat. Absent where the resource declares none |
+| `lom`, `curriculumStandards` | The text of the LOM and of the curriculum standards metadata the manifest declares for its resource, each run of white space as one space and none at its ends. Absent where the resource declares none |
 
 What the other members of `expect` state, each in the order the manifest declares it:
 
@@ -409,7 +404,7 @@ A reader passes the fixture when it reads the package without rejecting it and y
 
 ## Adapter protocol
 
-The runner runs a fixture against an implementation through an adapter: a program, written for that implementation, that the runner starts once per run and talks to over its standard input and output. Each message is one JSON object on one line, and the adapter answers each request with exactly one line within 30 seconds, after which the runner stops the adapter and ends the run.
+The runner runs a fixture against an implementation through an adapter: a program, written for that implementation, that the runner starts once per run and talks to over its standard input and output. Each message is one JSON object on one line, and the adapter answers each request with exactly one line within 30 seconds. One that ends, or gives no such answer, ends the run, and the error names the fixture and the step.
 
 ```mermaid
 sequenceDiagram
@@ -448,7 +443,7 @@ A member that an expectation states and the report lacks fails the step, so an a
 
 ## Conformance report
 
-`run` writes a line for each runtime fixture, as passed, as pending with the reason the adapter gave, or as failed with the step and the first mismatch, and then the totals. A step is named by its index in `steps`, from 0, as `step 0` for the first, as the schema's `/steps/<n>` locations number it. A reason or message of the adapter that holds a control character, which could start another line, fails its fixture as a breach of the protocol. The results by the QTI 3 Conformance Certification Guide follow, from the table of its identifiers in `tools/provatia-conformance/src/certification.rs`, each line with the fixtures passed, pending, and failed:
+`run` writes a line for each runtime fixture, as passed, as pending with the reason the adapter gave, or as failed with the step and the first mismatch, and then the totals. A step is named by its index in `steps`, from 0, and its time, `step 0, at 2026-01-05T09:00:05Z`, by which a reader finds it in the fixture. A reason or message of the adapter that holds a control character, which could start another line, fails its fixture as a breach of the protocol. The results by the QTI 3 Conformance Certification Guide follow, from the table of its identifiers in `tools/provatia-conformance/src/certification.rs`, each line with the fixtures passed, pending, and failed:
 
 | Line | Counts the fixtures |
 |---|---|
@@ -456,43 +451,28 @@ A member that an expectation states and the report lacks fails the step, so an a
 | `Advanced level beyond Basic` | That count at the Advanced level. Section 2.1 of the guide says Advanced certification "includes all of the features and functionality of the Basic level", and the fixtures of the Basic level are not counted again |
 | `<identifier>, <requirement>`, for each identifier of Appendix A | That carry the identifier. The lines are grouped by what the guide requires of the feature, `Basic`, `Advanced`, `Elevated Accessibility`, and `elective`, and follow the order of Appendix A within each group. Where no fixture of the report carries it, the line names the kinds of those that do in place of the counts, such as `P-1, Basic: see the package fixtures`, which the tests of a package reader run, or says `no fixture` |
 
-A fixture counts at the lowest level that requires every feature it carries, and at no level when it carries none or one that neither level requires, as INT-058 reads sections 3.1 to 3.3 of the guide; INT-024 decides which identifier section 3.1 requires where it and Appendix A differ. `check` refuses a suite in which no fixture carries a feature the guide requires, but for A-11, whose reason is INT-114.
+A fixture counts at the lowest level that requires every feature it carries, and at no level when it carries none or one that neither level requires, as INT-058 reads sections 3.1 to 3.3 of the guide; INT-024 decides which identifier section 3.1 requires where it and Appendix A differ.
 
 `report` writes the same report of a player's verdicts on the rendering fixtures, with no pending fixture. The rendering fixtures' run writes the verdicts with the reporter `packages/player-components/test/rendering/conformance-verdicts.ts`, beside Vitest's default reporter, which shows each failure in full: a line for each rendering fixture, as passed, or as failed with the first line of the first failure of its tests in any modality.
 
-`reports/` holds the reports of Provatia's implementations, each the output of its run, which CI compares with the file:
+CI writes both reports of Provatia's own, and fails unless every fixture passed. That they pass is not the whole of the Advanced level, which Provatia does not claim while no fixture shows three features the guide requires at it in full:
 
-| File | Written by |
+| Feature | What is missing |
 |---|---|
-| `runtime.txt` | `cargo run --package provatia-conformance -- run -- target/debug/provatia-runtime-adapter > conformance/reports/runtime.txt`, after `cargo build --workspace` |
-| `player.txt` | `cargo run --package provatia-conformance -- report packages/player-components/test-results/rendering-verdicts.txt > conformance/reports/player.txt`, after `pnpm --filter @provatia/player-components test-rendering` |
+| `I-19`, shared interaction vocabulary | A match interaction as a table and a horizontal order interaction, among what the [player's guide](../docs/player.md#shared-vocabulary) says it leaves out |
+| `A-30a`, magnification by the amount the candidate gives | The candidate turns the magnification of their PNP document off and on, and chooses no other amount; where the document gives no `zoom-amount`, they are offered none |
+| `A-42a`, colours of the text that the candidate changes | The candidate turns the colours of their PNP document off and on, and chooses no others |
 
-## Coverage matrix
+## Coverage exclusions
 
-`coverage-matrix.tsv` has one entry for every element the QTI 3.0.1 XSD declares, for every element of another namespace it refers to by name (`m3:math`, the SSML elements, and `xi:include`), and for every named attribute each element may carry, including `xml:lang` and `xml:base`. Attribute and element wildcards name nothing and have no entry. An element name the XSD declares with several types has one entry, whose attributes are those of all its types.
+`coverage-exclusions.tsv` lists the elements and attributes of the QTI XSD that no document of a fixture holds, in the order of their names:
 
-The file is tab-separated, with the columns `element`, `attribute` (empty for the element's own entry), `fixtures`, separated by spaces, and `reason`. An entry is covered when it names at least one fixture, or when its reason states why it has no behaviour of its own.
-
-## Model check
-
-The model check lists each entry of the [coverage matrix](#coverage-matrix) that `provatia-qti` does not read into its model, and each element and attribute of the XSD of the PNP profile that it does not read. It asks the library what it reads: `provatia_qti::modeled` reads a document as the item, test, or PNP reader does, ignoring its violations, and returns each element the model read with the attributes it read into fields. The check probes the library with documents built from each XSD:
-
-```mermaid
-flowchart LR
-  globals["Each top-level element of the QTI XSD,<br/>and access-for-all-pnp of the PNP profile's XSD"] --> probe["Probe document: the element, inside the elements that reach it,<br/>carrying every attribute the XSD declares for it"]
-  probe --> modeled["provatia_qti::modeled"]
-  modeled -- "the element is read" --> entries["Its entry and those of the attributes read"]
-  modeled -- "the element is read" --> children["Each element the XSD lets it contain"]
-  children --> probe
-```
-
-| Rule | Reason |
+| Column | Holds |
 |---|---|
-| A probe nests one element of each level in the next, from a top-level element down to the element probed, and probes an element only below elements the model has read | The reader reaches an element only through its ancestors, as in a document |
-| The attributes probed have empty values | An attribute is read once the model takes it into a field, whether or not it accepts the value |
-| An attribute the model keeps only as an extension attribute is not read | It is held as written, with no type of the model |
-| An element name the XSD declares with several types is read when any of them is | The matrix has one entry for the name |
-| The PNP profile's XSD is probed from `access-for-all-pnp` alone, and its other top-level element, `access-for-all-pnp-records`, with the `access-for-all-pnp-record`, `person-sourced-id`, and `appointment-id` only it reaches, is not checked | A records document holds the PNP documents of several people with their identifiers, which the kernel never takes: a client sends one candidate's PNP document with each attempt |
+| `entries` | One or more, with a space between them: an element by the name the XSD writes, such as `qti-rule` or `m3:math`, or an attribute of one, such as `qti-gap-img/@top`. A `*` stands for every element, or for every attribute whose name begins with what is before it: `*/@label`, `track/@aria-*` |
+| `reason` | Why no fixture shows them: they have no behaviour of their own, a vendor gives it, or the player leaves the hint out |
+
+`check` fails for an entry that nothing without a fixture matches, so a new fixture takes the line of what it shows away.
 
 ## Corpus exclusions
 

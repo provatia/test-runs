@@ -39,7 +39,7 @@ The assessment platform SHALL refuse with 422, naming the member or the paramete
 - **THEN** the mark is recorded with the comment as given
 
 ### Requirement: One spelling of names
-The assessment platform SHALL hold a candidate's name and reference, the name of a group, a room, and the email address of a staff member in Unicode Normalization Form C, count their characters in that form, and bring to it a text a list of candidate records, entries, or results is limited to, so that two texts that show the same letters name the same.
+The assessment platform SHALL hold a candidate's name and reference, the name of a group, a room, and the email address of a staff member in Unicode Normalization Form C, and count their characters in it. It SHALL take white space and characters without a width off the ends of these and of every other name and title, and refuse one of nothing else. A text that limits a list of candidate records, entries, or results SHALL be read so too, so that two texts that show the same letters name the same.
 
 #### Scenario: Group named with a combining accent
 - **WHEN** a group is named `Café` with the `é` as one code point, and a second is created with the `é` as `e` and a combining acute accent
@@ -49,6 +49,14 @@ The assessment platform SHALL hold a candidate's name and reference, the name of
 - **WHEN** an invigilator is assigned to the room `Salón 1` with the `ó` as one code point, and an administrator gives an entry the room with the `ó` as `o` and a combining acute accent
 - **THEN** the invigilator lists the entry, and the entries of the room written in either way hold it
 
+#### Scenario: Blank beside a reference in a list
+- **WHEN** an organisation holds `C-1`, and an administrator imports a list whose row holds `C-1` with a space behind it, and the same name and group with a U+200B behind them
+- **THEN** no candidate record and no group is created
+
+#### Scenario: Group whose name shows nothing
+- **WHEN** a staff member creates a group named by three spaces, and another named by U+200B
+- **THEN** the assessment platform refuses both with 422, naming `/name`
+
 ### Requirement: Resources named in one request
 The assessment platform SHALL refuse with 422, naming the member, a request that names more than 1,000 candidate records to enter in an examination or to add to a group, or more than 1,000 entries to admit or to release, and an export that names more than 100 item versions, the kernel's bound.
 
@@ -57,7 +65,7 @@ The assessment platform SHALL refuse with 422, naming the member, a request that
 - **THEN** the assessment platform refuses it, naming the member, and changes nothing
 
 ### Requirement: Requests that take no key
-An export, an import of candidate records or of staff members, the adding of members to a group, the end of a preview, and a staff member's own operations SHALL take no idempotency key, since a repeat changes nothing more. The start of a preview SHALL take none either: each request starts another, which is removed as "Previews are removed" in `specs/platform/item-bank` states.
+An export, an import of candidate records, of staff members, or of the candidates of an examination, the adding of members to a group, the end of a preview, and a staff member's own operations SHALL take no idempotency key, since a repeat changes nothing more. The start of a preview SHALL take none either: each request starts another, which is removed as "Previews are removed" in `specs/platform/item-bank` states.
 
 #### Scenario: Operations that take a key
 - **WHEN** a client reads the published description

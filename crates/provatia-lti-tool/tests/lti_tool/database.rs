@@ -122,7 +122,7 @@ async fn the_migrations_applied_twice_create_the_schema_once() {
 }
 
 /// The arguments of each command but `migrate`.
-const COMMANDS: [&[&str]; 8] = [
+const COMMANDS: [&[&str]; 9] = [
     &["serve"],
     &["key", "rotate"],
     &["replace-key"],
@@ -143,6 +143,7 @@ const COMMANDS: [&[&str]; 8] = [
         "--token-url",
         "https://platform.example/token",
     ],
+    &["platform", "list"],
     &[
         "platform",
         "update",

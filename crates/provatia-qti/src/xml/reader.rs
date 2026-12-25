@@ -1,12 +1,12 @@
 //! The reading of a document into its tree, by the events of quick-xml.
 
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use quick_xml::escape::resolve_predefined_entity;
-use quick_xml::events::{BytesRef, BytesStart, Event};
-use quick_xml::name::{NamespaceError, PrefixDeclaration, ResolveResult};
+use quick_xml::events::{BytesRef, BytesStart, Event, attributes};
+use quick_xml::name::{NamespaceError, PrefixDeclaration, QName, ResolveResult};
 use quick_xml::{NsReader, XmlVersion};
 
 use super::characters::{
@@ -25,6 +25,7 @@ use crate::diagnostics::{Diagnostic, Position, excerpt};
 pub(super) fn tree(text: &str, max_nodes: usize) -> Result<Element, Diagnostic> {
     // quick-xml counts its offsets from after a byte order mark.
     let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+    characters(text)?;
     let mut lines = LineIndex::new(text);
     let mut reader = NsReader::from_str(text);
     reader
@@ -32,7 +33,7 @@ pub(super) fn tree(text: &str, max_nodes: usize) -> Result<Element, Diagnostic> 
         .set_max_namespace_bindings(MAX_NAMESPACE_BINDINGS);
     reader.config_mut().check_comments = true;
     let mut held = Held {
-        namespaces: HashSet::new(),
+        namespaces: HashMap::new(),
         nodes: 0,
         max_nodes,
     };
@@ -91,7 +92,6 @@ pub(super) fn tree(text: &str, max_nodes: usize) -> Result<Element, Diagnostic> 
                 if open.is_empty() {
                     return Err(outside_root(root.is_some(), position));
                 }
-                characters(&content, advanced(position, "<![CDATA["))?;
                 append_text(&mut open, position, &content.xml10_content());
             }
             Event::GeneralRef(reference) => {
@@ -148,8 +148,9 @@ fn read_error(error: &quick_xml::Error, position: Position, stopped: Position) -
 
 /// What the tree of a document holds so far.
 struct Held {
-    /// One copy of each namespace.
-    namespaces: HashSet<Arc<str>>,
+    /// One copy of each namespace, by the value of its declaration as
+    /// written.
+    namespaces: HashMap<String, Arc<str>>,
     /// The number of elements and attributes.
     nodes: usize,
     /// The most there may be.
@@ -166,13 +167,21 @@ impl Held {
         match namespace {
             ResolveResult::Unbound => Ok(None),
             ResolveResult::Bound(namespace) => {
-                let name = namespace.as_ref();
-                let held = self.namespaces.get(name).cloned();
-                Ok(Some(held.unwrap_or_else(|| {
-                    let name = Arc::from(name);
-                    self.namespaces.insert(Arc::clone(&name));
-                    name
-                })))
+                let written = namespace.as_ref();
+                if let Some(held) = self.namespaces.get(written) {
+                    return Ok(Some(Arc::clone(held)));
+                }
+                let declaration = attributes::Attribute {
+                    key: QName("xmlns"),
+                    value: Cow::Borrowed(written),
+                };
+                // A value that cannot be read is reported with the
+                // attributes of the element that declares it.
+                let namespace = declaration.normalized_value(XmlVersion::Implicit1_0);
+                let namespace: Arc<str> = Arc::from(namespace.unwrap_or_default());
+                self.namespaces
+                    .insert(written.to_owned(), Arc::clone(&namespace));
+                Ok(Some(namespace))
             }
             ResolveResult::Unknown(prefix) => Err(Diagnostic::new(
                 position,
@@ -317,7 +326,7 @@ fn element(
 
 /// The normalised value of `attribute`, whose name is at `position`.
 fn attribute_value(
-    attribute: &quick_xml::events::attributes::Attribute<'_>,
+    attribute: &attributes::Attribute<'_>,
     position: Position,
 ) -> Result<String, Diagnostic> {
     let name = attribute.key.as_ref();
@@ -362,9 +371,9 @@ fn place(open: &mut [Element], root: &mut Option<Element>, element: Element) {
 
 /// Appends text to the innermost open element, joining it with text read
 /// just before, as entity references split one run of text into several
-/// events.
+/// events. An empty CDATA section is no text.
 fn append_text(open: &mut [Element], position: Position, text: &str) {
-    let Some(parent) = open.last_mut() else {
+    let Some(parent) = open.last_mut().filter(|_| !text.is_empty()) else {
         return;
     };
     match parent.content.last_mut() {
@@ -453,6 +462,14 @@ mod tests {
     }
 
     #[test]
+    fn a_namespace_is_the_value_its_declaration_holds() {
+        let root = parse(r#"<p:a xmlns:p="urn:u?a=1&amp;b=&#50;"/>"#)
+            .expect("the document is well-formed");
+        assert!(root.name.is(Some("urn:u?a=1&b=2"), "a"), "{root:?}");
+        assert_eq!(root.namespaces[0].namespace, "urn:u?a=1&b=2");
+    }
+
+    #[test]
     fn the_names_of_a_document_share_one_copy_of_a_namespace() {
         let text = format!(
             "<a xmlns='urn:u' xmlns:p='urn:u'>{}</a>",
@@ -500,6 +517,8 @@ mod tests {
             .expect("the document is well-formed");
         assert_eq!(root.content.len(), 1, "{root:?}");
         assert_eq!(text_of(&root), "a & b <c>\n d");
+        let empty = parse("<p><![CDATA[]]></p>").expect("the document is well-formed");
+        assert!(empty.content.is_empty(), "{empty:?}");
     }
 
     #[test]
@@ -565,6 +584,10 @@ mod tests {
         assert_eq!(
             error("<p><![CDATA[a\u{FFFE}]]></p>"),
             "1:14: the document is not well-formed XML: U+FFFE is not an XML character"
+        );
+        assert_eq!(
+            error("<p>\n<!-- \u{1} --></p>"),
+            "2:6: the document is not well-formed XML: U+0001 is not an XML character"
         );
     }
 

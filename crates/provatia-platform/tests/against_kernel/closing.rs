@@ -15,7 +15,8 @@ use time::OffsetDateTime;
 
 use crate::instance::{PlatformDatabase, Served};
 use crate::support::{
-    EXECUTABLE, Published, from_now, pass, run_queue, the_attempt, timed_package, within,
+    EXECUTABLE, Published, from_now, open_window, pass, run_queue, the_attempt, timed_package,
+    within,
 };
 
 /// How soon after it is due an examination is closed, and its waiting
@@ -140,7 +141,7 @@ async fn once_ended(published: &Published) {
 /// platform/examinations#Waiting at the end of admission
 /// platform/admission#End of admission while the page asks nothing
 #[tokio::test]
-async fn an_entry_that_waits_at_the_end_of_admission_is_refused_and_absent() {
+async fn an_entry_that_waits_at_the_end_of_admission_is_refused() {
     let published = Published::with_entries(1).await;
     let entry = published.entry();
     let token = published.enter(entry).await;
@@ -154,7 +155,7 @@ async fn an_entry_that_waits_at_the_end_of_admission_is_refused_and_absent() {
     let waiting: Value = waiting.json();
     assert_eq!(waiting["ended"], "refused");
     assert_eq!(waiting["admission_closed"], true);
-    assert_eq!(entry_state(pool, entry).await, "absent");
+    assert_eq!(entry_state(pool, entry).await, "refused");
     assert_eq!(
         actors_of(pool, "entry.refused").await,
         ["assessment_platform"]
@@ -169,6 +170,128 @@ async fn an_entry_that_waits_at_the_end_of_admission_is_refused_and_absent() {
     let delivery = published.kernel.get_delivery(&published.delivery).await;
     assert_eq!(delivery.expect("the delivery").state, DeliveryState::Closed);
     assert_eq!(closes_audited(pool).await, [] as [&str; 0]);
+}
+
+/// A published examination with an entry in each of `rooms`, in which
+/// "Lab 2" takes its candidates for an hour, and "Lab 3" for two.
+async fn in_rooms(rooms: &[&str]) -> Published {
+    let files = timed_package(1..=1, 3_000);
+    let published = Published::by_administrator((&files, rooms.len()), &open_window()).await;
+    for ((entry, _), room) in published.codes.iter().zip(rooms) {
+        sqlx::query("UPDATE entries SET room = $2 WHERE entry_id = $1")
+            .bind(entry.uuid())
+            .bind(room)
+            .execute(&published.instance.database.pool)
+            .await
+            .expect("the room");
+    }
+    let opens_at = published.read().await["opens_at"].clone();
+    let [one, two] = [1, 2].map(|hours| from_now(time::Duration::hours(hours)));
+    let hours = json!([
+        { "room": "Lab 2", "opens_at": opens_at, "closes_at": one },
+        { "room": "Lab 3", "opens_at": opens_at, "closes_at": two },
+    ]);
+    let given = published.change(&json!({ "room_hours": hours })).await;
+    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    published
+}
+
+/// platform/admission#End of a room's hours
+#[tokio::test]
+async fn the_end_of_a_rooms_hours_ends_its_admission_alone() {
+    let published = in_rooms(&["Lab 2", "Lab 2", "Lab 2", "Lab 3", "Lab 3"]).await;
+    let pool = &published.instance.database.pool;
+    let [waiting, admitted, taking, elsewhere, let_in] =
+        [0, 1, 2, 3, 4].map(|place| published.codes[place].0);
+    let token = published.enter(waiting).await;
+    let start = published.enter(admitted).await;
+    published.enter(elsewhere).await;
+    let last = published.enter(let_in).await;
+    for entry in [admitted, let_in] {
+        assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+    }
+    published.started(taking).await;
+
+    pass(&published.instance, time::Duration::hours(1)).await;
+
+    let late = published.admit(waiting).await;
+    assert_eq!(late.status(), StatusCode::CONFLICT, "{}", late.text());
+    let refused = published
+        .as_candidate(Method::GET, "/v1/entry?seen=waiting&wait=55", &token)
+        .await;
+    let refused: Value = refused.json();
+    assert_eq!(
+        [&refused["ended"], &refused["admission_closed"]],
+        [&json!("refused"), &json!(true)]
+    );
+    assert_eq!(
+        published.start(&start).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(entry_state(pool, admitted).await, "absent");
+    assert_eq!(entry_state(pool, taking).await, "admitted");
+    assert_eq!(entry_state(pool, elsewhere).await, "waiting");
+    assert_eq!(entry_state(pool, let_in).await, "admitted");
+    assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
+
+    // The hours of the last room end while nobody writes, and the examination
+    // goes on to an end of its own.
+    let ended = published
+        .act(&format!("entries/{taking}/termination"))
+        .await;
+    assert_eq!(ended.status(), StatusCode::OK, "{}", ended.text());
+    published.completed(1).await;
+    pass(&published.instance, time::Duration::hours(1)).await;
+    let followed = published
+        .as_candidate(Method::GET, "/v1/entry?seen=admitted&wait=55", &last)
+        .await;
+    assert_eq!(followed.json::<Value>()["ended"], "refused");
+    let closes: i64 = sqlx::query_scalar("SELECT count(*) FROM kernel_requests")
+        .fetch_one(pool)
+        .await
+        .expect("the requests");
+    assert_eq!(closes, 0);
+    assert_eq!(examination_state(pool).await, "published");
+}
+
+/// Its report is there once whoever began in the room has finished, and what
+/// was signed of it outlives the close of the whole.
+///
+/// platform/invigilation#Session that is over while another writes
+/// platform/invigilation#Room signed while another writes
+#[tokio::test]
+async fn a_room_is_signed_once_whoever_began_there_has_finished() {
+    let published = in_rooms(&["Lab 2", "Lab 3"]).await;
+    let taking = published.entry();
+    published.started(taking).await;
+    pass(&published.instance, time::Duration::hours(1)).await;
+    let report = format!("/v1/examinations/{}/report", published.examination);
+    let sign = async || {
+        (published.instance)
+            .post(
+                &format!("{report}/signatures"),
+                &published.session,
+                &json!({ "room": "Lab 2" }),
+            )
+            .await
+    };
+
+    let early = sign().await;
+    assert_eq!(early.status(), StatusCode::CONFLICT, "{}", early.text());
+    assert_eq!(early.json::<Value>()["code"], "room_not_finished");
+    let ended = published
+        .act(&format!("entries/{taking}/termination"))
+        .await;
+    assert_eq!(ended.status(), StatusCode::OK, "{}", ended.text());
+    published.completed(1).await;
+    let signed = sign().await;
+
+    assert_eq!(signed.status(), StatusCode::OK, "{}", signed.text());
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let whole = (published.instance).read(&report, &published.session).await;
+    assert_eq!(whole["attendance"].as_array().map(Vec::len), Some(2));
+    assert_eq!(whole["signatures"][0]["room"], "Lab 2");
+    assert_eq!(whole["signatures"][0]["current"], true);
 }
 
 /// platform/admission#Admission after the end of admission
@@ -253,7 +376,7 @@ async fn a_close_on_request_ends_the_attempts_and_lets_in_no_one_who_waits_or_ha
         published.attempts(None).await,
         [AttemptState::Completed, AttemptState::Completed]
     );
-    assert_eq!(entry_state(pool, entries[2]).await, "absent");
+    assert_eq!(entry_state(pool, entries[2]).await, "refused");
     assert_eq!(entry_state(pool, entries[3]).await, "absent");
     assert_eq!(
         published.start(&unstarted).await.status(),

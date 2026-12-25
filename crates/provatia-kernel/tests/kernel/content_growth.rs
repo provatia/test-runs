@@ -147,18 +147,39 @@ async fn statements_by_request(
     let other = tenant.serve_again().await;
     let through = TenantClient::new(other.url(), client.credential().to_owned()).await;
     let (_, retrieving) = tenant.statements_of(attempt.through(&through).view()).await;
+
+    let corrected: Vec<(String, Vec<u8>)> = files
+        .into_iter()
+        .map(|(path, bytes)| {
+            if !path.starts_with("items/") {
+                return (path, bytes);
+            }
+            let item = String::from_utf8(bytes).expect("an item is UTF-8");
+            let retitled = item.replacen("title=\"", "title=\"Corrected: ", 1);
+            (path, retitled.into_bytes())
+        })
+        .collect();
+    let third = client.import(&corrected).await;
+    assert_eq!(third.status, StatusCode::CREATED, "{}", third.text());
+    let path = format!("/v1/deliveries/{delivery}/corrected-content");
+    let (listed, listing) = tenant.statements_of(client.get(&path)).await;
+    let listed = listed.json();
+    let corrected = listed["data"].as_array().map(Vec::len);
+    assert_eq!(corrected, Some(size), "{listed}");
     vec![
         ("the import of a package", importing),
         ("the import of new versions", importing_again),
         ("the creation of a test", creating),
         ("the description of a test", describing),
         ("the first retrieval of an item", retrieving),
+        ("the list of what was corrected", listing),
     ]
 }
 
 #[tokio::test]
 async fn a_request_on_content_sends_as_many_statements_for_twenty_documents_as_for_one() {
-    let tenant = Arc::new(Tenant::logging_statements(&SCOPES).await);
+    let scopes = [&SCOPES[..], &["deliveries:read"]].concat();
+    let tenant = Arc::new(Tenant::logging_statements(&scopes).await);
     let small = statements_by_request(&tenant, SIZES[0]).await;
     let large = statements_by_request(&tenant, SIZES[1]).await;
     for ((request, small), (_, large)) in small.iter().zip(&large) {
@@ -212,9 +233,10 @@ async fn copy_item(tenant: &Tenant, count: i32) {
              jsonb_build_object('content_id', gen_random_uuid(), 'qti_identifier', 'copy-' || number)) AS copy
          WHERE copied.qti_identifier = 'q1'",
         "INSERT INTO content_versions
-             (tenant_id, content_id, version, root_id, path, title, document, external_scored, imported)
+             (tenant_id, content_id, version, root_id, path, title, document, external_scored,
+              companion_materials, imported)
          SELECT object.tenant_id, object.content_id, 1, version.root_id,
-                'copies/' || object.qti_identifier, object.title, version.document, '{}', false
+                'copies/' || object.qti_identifier, object.title, version.document, '{}', '{}', false
          FROM content_objects AS object CROSS JOIN content_versions AS version
          WHERE object.qti_identifier LIKE 'copy-%' AND version.path = 'q1.xml' AND $1 > 0",
     ] {

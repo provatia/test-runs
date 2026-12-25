@@ -24,16 +24,16 @@
       <qti-prompt>Connect the planet in the middle with the Sun.</qti-prompt>
       <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
       <qti-associable-hotspot identifier="Sun" shape="ellipse" coords="30,100,25,40" match-max="1" hotspot-label="The Sun"/>
-      <qti-associable-hotspot identifier="Inner" shape="poly" coords="200,40,280,100,200,160,120,100" match-max="1" hotspot-label="The planet"/>
-      <qti-associable-hotspot identifier="Outer" shape="rect" coords="70,20,330,180" match-max="1" hotspot-label="Around the planet"/>
+      <qti-associable-hotspot identifier="AssociateInner" shape="poly" coords="200,40,280,100,200,160,120,100" match-max="1" hotspot-label="The planet"/>
+      <qti-associable-hotspot identifier="AssociateOuter" shape="rect" coords="70,20,330,180" match-max="1" hotspot-label="Around the planet"/>
     </qti-graphic-associate-interaction>
     <qti-graphic-gap-match-interaction response-identifier="GAPS" max-associations="1">
       <qti-prompt>Name the planet in the middle.</qti-prompt>
       <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
       <qti-gap-text identifier="Earth" match-max="1">Earth</qti-gap-text>
       <qti-gap-text identifier="Mars" match-max="1">Mars</qti-gap-text>
-      <qti-associable-hotspot identifier="Inner" shape="rect" coords="100,40,300,160" match-max="1" hotspot-label="The planet"/>
-      <qti-associable-hotspot identifier="Outer" shape="rect" coords="50,20,350,180" match-max="1" hotspot-label="Around the planet"/>
+      <qti-associable-hotspot identifier="GapsInner" shape="rect" coords="100,40,300,160" match-max="1" hotspot-label="The planet"/>
+      <qti-associable-hotspot identifier="GapsOuter" shape="rect" coords="50,20,350,180" match-max="1" hotspot-label="Around the planet"/>
     </qti-graphic-gap-match-interaction>
   </qti-item-body>
 </qti-assessment-item>

@@ -1,0 +1,24 @@
+{
+  "title": "Of the caption tracks of a video, a candidate without a PNP document is shown the one that is its default",
+  "features": ["A-13b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-13b Captions: track",
+      "quote": "Content supplies a captions track in the video or audio element. Delivery systems ensure the captions track is available to candidates."
+    }
+  ],
+  "interpretations": ["INT-063"],
+  "scenarios": ["player/rendering#Video with captions"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "media": "video",
+        "showing": "id"
+      }
+    ]
+  }
+}

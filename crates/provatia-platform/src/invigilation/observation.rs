@@ -14,7 +14,7 @@ use provatia_kernel_client::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{PgConnection, QueryBuilder};
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 
 use crate::access::Scope;
@@ -76,8 +76,15 @@ struct ObservedAttempt {
     items_presented: u32,
     /// How many of its items hold a response the candidate gave.
     items_responded: u32,
-    /// The time left in each active timed unit.
+    /// The time left in each active timed unit, none more than until the
+    /// examination's `ends_at`.
     remaining_times: Vec<RemainingTimeView>,
+    /// The seconds left before the attempt ends: in the first of its timed
+    /// units, the whole test where it has a limit, or until the examination's
+    /// `ends_at`, whichever is less; absent where neither limits it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    seconds_left: Option<f64>,
     /// Why it is suspended, while it is for a reason:
     /// `safe_exam_browser_required`, for a request of its candidate from
     /// outside Safe Exam Browser, or `break`, for a break its candidate
@@ -91,8 +98,30 @@ struct ObservedAttempt {
     current_break: Option<ObservedBreakView>,
 }
 
-impl From<Attempt> for ObservedAttempt {
-    fn from(attempt: Attempt) -> Self {
+/// The seconds from now until the `ends_at` of `examination`, if it states
+/// one.
+fn seconds_until_end(examination: &Examination) -> Option<f64> {
+    examination.settings.window.ends_at().map(|end| {
+        (end - OffsetDateTime::now_utc())
+            .max(Duration::ZERO)
+            .as_seconds_f64()
+    })
+}
+
+/// The seconds left of `limit`, those of a timed unit, where there is one,
+/// and of `until_end`, those until the examination's end: the less of both.
+fn seconds_left(limit: Option<f64>, until_end: Option<f64>) -> Option<f64> {
+    match (limit, until_end) {
+        (Some(limit), Some(end)) => Some(limit.min(end)),
+        (limit, end) => limit.or(end),
+    }
+}
+
+impl ObservedAttempt {
+    /// `attempt`, of an examination that ends in `until_end` seconds, if it
+    /// states an end.
+    fn new(attempt: Attempt, until_end: Option<f64>) -> Self {
+        let first = attempt.remaining_times.first().map(|unit| unit.seconds);
         Self {
             id: attempt.id,
             state: attempt.state,
@@ -103,9 +132,10 @@ impl From<Attempt> for ObservedAttempt {
                 .into_iter()
                 .map(|unit| RemainingTimeView {
                     identifier: unit.identifier.as_str().to_owned(),
-                    seconds: unit.seconds,
+                    seconds: until_end.map_or(unit.seconds, |end| unit.seconds.min(end)),
                 })
                 .collect(),
+            seconds_left: seconds_left(first, until_end),
             suspension_reason: attempt.suspension_reason,
             current_break: attempt.current_break.map(|taken| ObservedBreakView {
                 started_at: taken.started_at,
@@ -159,7 +189,7 @@ impl ObservedEntry {
         entry: &Entry,
         record: Option<&CandidateRecord>,
         waiting_began_at: Option<OffsetDateTime>,
-        attempt: Option<Attempt>,
+        attempt: Option<ObservedAttempt>,
     ) -> Self {
         Self {
             id: entry.id,
@@ -170,7 +200,7 @@ impl ObservedEntry {
             room: entry.room.clone(),
             state: entry.state,
             waiting_began_at,
-            attempt: attempt.map(ObservedAttempt::from),
+            attempt,
         }
     }
 }
@@ -213,14 +243,14 @@ impl ObservationFilter {
     }
 }
 
-/// The entries counted by an observation.
+/// The room whose entries an observation counts, or a report is of.
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub(crate) struct RoomFilter {
     /// Only the entries in this room.
     #[serde(default, deserialize_with = "deserialize_composed")]
     #[param(nullable = false)]
-    room: Option<String>,
+    pub(super) room: Option<String>,
 }
 
 /// Since when each of `entries` that waits for admission does, by entry.
@@ -243,8 +273,9 @@ async fn waiting_since(
     tag = "invigilation",
     summary = "Observe an examination",
     description = "Each entry of the examination, oldest first, a page at a time, with its state, since when it \
-                   waits while it does, and, for an open attempt, where it stands, how many items were presented and responded to, and the time left in \
-                   each active timed unit, named by its QTI identifier. It holds no content of the test, and each \
+                   waits while it does, and, for an open attempt, where it stands, how many items were presented \
+                   and responded to, and the time left in each active timed unit, named by its QTI identifier, and \
+                   before the attempt ends. It holds no content of the test, and each \
                    candidate's name and reference only when the request also has `candidates:read`. The attempts \
                    are those the kernel held open at most 2 seconds before, so one completed since has no attempt. \
                    It is limited to the entries of a room, to those that stand so, and to those whose candidate's \
@@ -327,6 +358,7 @@ pub(crate) async fn observe(
             .map_err(|error| kernel::failure(&error))?,
         (None, None) => Attempts::default(),
     };
+    let until_end = seconds_until_end(&held_in);
     let observed = |entry: Entry| {
         let attempt = entry
             .attempt
@@ -338,7 +370,7 @@ pub(crate) async fn observe(
             &entry,
             record,
             since.get(&entry.id).copied(),
-            attempt.cloned(),
+            attempt.map(|attempt| ObservedAttempt::new(attempt.clone(), until_end)),
         )
     };
     Ok(Json(Page {
@@ -399,14 +431,16 @@ pub(crate) struct ObservationCounts {
     /// Those whose candidate has not entered their access code.
     #[schema(minimum = 0)]
     absent: i64,
+    /// Those whose candidate was refused, and has made no attempt.
+    #[schema(minimum = 0)]
+    refused: i64,
     /// Those whose attempt is completed.
     #[schema(minimum = 0)]
     completed: i64,
     /// Those withdrawn.
     #[schema(minimum = 0)]
     withdrawn: i64,
-    /// The most seconds left in the first timed unit of an attempt in
-    /// progress, the whole test where it has a limit, when one has a limit.
+    /// The most `seconds_left` of an attempt in progress, when one has any.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     longest_remaining_seconds: Option<f64>,
@@ -457,8 +491,7 @@ pub(crate) async fn count(
     } else {
         Attempts::default()
     };
-    let counts =
-        count_standings(&mut transaction, examination, rooms.as_deref(), &attempts).await?;
+    let counts = count_standings(&mut transaction, &held_in, rooms.as_deref(), &attempts).await?;
     transaction.commit().await?;
     Ok(Json(counts))
 }
@@ -469,7 +502,7 @@ pub(crate) async fn count(
 /// reading the observations share.
 async fn count_standings(
     transaction: &mut PgConnection,
-    examination: ExaminationId,
+    examination: &Examination,
     rooms: Option<&[String]>,
     attempts: &BTreeMap<AttemptId, Attempt>,
 ) -> Result<ObservationCounts, sqlx::Error> {
@@ -479,12 +512,13 @@ async fn count_standings(
             .map(ToString::to_string)
             .collect()
     };
+    let until_end = seconds_until_end(examination);
     let (timed, seconds): (Vec<String>, Vec<f64>) = attempts
         .values()
         .filter(|attempt| attempt.state == AttemptState::InProgress)
         .filter_map(|attempt| {
-            let first = attempt.remaining_times.first()?;
-            Some((attempt.id.to_string(), first.seconds))
+            let first = attempt.remaining_times.first().map(|unit| unit.seconds);
+            Some((attempt.id.to_string(), seconds_left(first, until_end)?))
         })
         .unzip();
     let (of_units, units): (Vec<String>, Vec<String>) = attempts
@@ -505,7 +539,7 @@ async fn count_standings(
                                 LIMIT 1) AS open ON true
              WHERE entry.examination_id = ",
     );
-    statement.push_bind(examination);
+    statement.push_bind(examination.id);
     if let Some(rooms) = rooms {
         statement
             .push(" AND entry.room = ANY(")
@@ -526,7 +560,8 @@ async fn count_standings(
         .push_bind(named(Some(true)))
         .push(
             ")) AS on_break,
-                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id <> ALL(",
+                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NOT NULL
+                                       AND attempt_id <> ALL(",
         )
         .push_bind(named(None))
         .push(
@@ -534,6 +569,7 @@ async fn count_standings(
                     count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NULL)
                         AS not_started,
                     count(*) FILTER (WHERE state = 'absent') AS absent,
+                    count(*) FILTER (WHERE state = 'refused') AS refused,
                     count(*) FILTER (WHERE state = 'completed') AS completed,
                     count(*) FILTER (WHERE state = 'withdrawn') AS withdrawn,
                     (SELECT max(timed.seconds) FROM unnest(",
@@ -595,6 +631,7 @@ pub(crate) async fn observe_entry(
         .filter(|entry| entry.examination == examination)
         .ok_or_else(|| no_entry(examination, entry))?;
     assignments::require_entry(&mut transaction, actor, &entry).await?;
+    let until_end = seconds_until_end(&found(&mut transaction, examination).await?);
     let records = readable_records(&mut transaction, &held, slice::from_ref(&entry)).await?;
     let since = waiting_since(&mut transaction, slice::from_ref(&entry)).await?;
     let client = if entry.open_attempt {
@@ -613,7 +650,7 @@ pub(crate) async fn observe_entry(
         &entry,
         record,
         since.get(&entry.id).copied(),
-        attempt,
+        attempt.map(|attempt| ObservedAttempt::new(attempt, until_end)),
     )))
 }
 

@@ -5,7 +5,7 @@ import { useFieldIds } from "../../../../components/field-parts.tsx";
 import { RadioGroup } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
-import { wordsOf } from "../words.ts";
+import { nameOf } from "../words.ts";
 import { MAX_OPTIONS, withOption, written } from "./asked.ts";
 import { Lines } from "./lines.tsx";
 import type { AnswersProps } from "./props.ts";
@@ -22,7 +22,7 @@ export function Statements({
   const ids = useFieldIds();
   const judgements = written(columns).map(({ id, text }) => ({
     value: id,
-    label: wordsOf(text),
+    label: nameOf(text) || words.picture,
   }));
   return (
     <>

@@ -33,7 +33,7 @@ provatia-kernel-testing.workspace = true
 provatia-lti-tool-testing.workspace = true
 provatia-service-testing.workspace = true
 provatia-test-learning-platform.workspace = true
-tokio = { workspace = true, features = ["macros"] }
+tokio = { workspace = true, features = ["macros", "net", "test-util"] }
 
 # Needs a running kernel, so `cargo test` leaves it out; run it with
 # `cargo test --package provatia-lti-tool --test against_kernel`.

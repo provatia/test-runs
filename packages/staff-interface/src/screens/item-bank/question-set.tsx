@@ -14,7 +14,7 @@ import { useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Link } from "../../navigation/routing.tsx";
 import { itemsPath } from "./assembly/contents.ts";
-import { wordsOf } from "./question/words.ts";
+import { nameOf } from "./question/words.ts";
 
 /** The question set `stored`. */
 export function QuestionSetShown({
@@ -62,7 +62,7 @@ export function QuestionSetShown({
       {instructions === undefined ? null : (
         <dl className="staff-facts">
           <dt>{assembly.instructions}</dt>
-          <dd>{wordsOf(instructions)}</dd>
+          <dd>{nameOf(instructions)}</dd>
         </dl>
       )}
       <Listing

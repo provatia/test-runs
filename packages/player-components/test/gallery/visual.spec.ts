@@ -7,7 +7,7 @@ import { GALLERY, showStory } from "./stories.ts";
  * The stories that show where things are placed, which no variant of the
  * theme changes: its tokens give colours alone.
  */
-const LAYOUT = /--(?:right-to-left|shared-[\w-]+)$/;
+const LAYOUT = /-right-to-left$|--shared-[\w-]+$/;
 
 testScreenshots(GALLERY, showStory, (id) =>
   LAYOUT.test(id) ? ["light"] : VARIANTS,

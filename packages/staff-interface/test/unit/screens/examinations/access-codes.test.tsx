@@ -5,9 +5,13 @@ import type {
 } from "@provatia/platform-client";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { INDONESIAN } from "../../../../src/locales/indonesian.ts";
+import { LocaleContext } from "../../../../src/locales/localization.tsx";
 import { qrCodeImage } from "../../../../src/qr-code.ts";
 import { AccessCodeScreen } from "../../../../src/screens/examinations/access-codes.tsx";
+import { readWorkbook } from "../../../../src/spreadsheets/workbook.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -18,6 +22,7 @@ import {
 import { DRAFT } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
+const STRINGS = { en: ENGLISH, id: INDONESIAN };
 
 /** The link the platform gives, whose host is not that of the test's page. */
 const LINK = "https://platform.example/candidate/#AAAABBBBCCCC";
@@ -32,15 +37,25 @@ const BUDI: DisclosedAccessCode = {
   entry_url: LINK,
 };
 
-/** The screen of the codes of a published examination of Budi alone. */
-function showCodes(): HTMLElement {
+/**
+ * The screen of the codes of a published examination in `language`: that of
+ * Budi alone, with what else `code` gives it and `settings` the examination.
+ */
+function showCodes(
+  code: Partial<DisclosedAccessCode> = {},
+  settings: Partial<ExaminationInFull> = {},
+  language: "en" | "id" = "en",
+): HTMLElement {
   const examination: ExaminationInFull = {
     ...DRAFT,
     state: "published",
     entries: 1,
+    ...settings,
   };
   answerRequests((path) =>
-    path.includes("/access-codes") ? { data: [BUDI] } : examination,
+    path.includes("/access-codes")
+      ? { data: [{ ...BUDI, ...code }] }
+      : examination,
   );
   const me: Pick<Me, "assignments" | "photos_held" | "roles" | "scopes"> = {
     assignments: [],
@@ -49,9 +64,11 @@ function showCodes(): HTMLElement {
     scopes: ["examinations:write"],
   };
   return showScreen(
-    <Toasts>
-      <AccessCodeScreen id={examination.id} me={me as Me} />
-    </Toasts>,
+    <LocaleContext value={{ language, strings: STRINGS[language] }}>
+      <Toasts>
+        <AccessCodeScreen id={examination.id} me={me as Me} />
+      </Toasts>
+    </LocaleContext>,
   ).host;
 }
 
@@ -77,6 +94,22 @@ test("the link copied beside a code is the one of the slip's QR code", async () 
   expect(written).toHaveBeenCalledExactlyOnceWith(LINK);
 });
 
+/** platform/staff-interface/candidates#Codes to be sent one by one */
+test("the codes are saved as a workbook, each with whose it is", async () => {
+  const saved = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:codes");
+  const host = showCodes({ reference: "0042", room: "Lab 1" }, {}, "id");
+  await expect.poll(() => host.textContent).toContain("Budi Santoso");
+
+  press(buttonOf(host, "Unduh"));
+
+  await expect.poll(() => saved.mock.calls.length).toBe(1);
+  const workbook = await readWorkbook(saved.mock.calls[0]?.[0] as Blob);
+  expect(workbook.map(({ cells }) => cells)).toEqual([
+    ["Nomor", "Nama", "Ruang", "Nomor ujian", "Kode akses", "Tautan"],
+    ["0042", "Budi Santoso", "Lab 1", "73104", "AAAA BBBB CCCC", LINK],
+  ]);
+});
+
 test("a link the browser does not copy is said to be in the file", async () => {
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
     new DOMException("refused", "NotAllowedError"),
@@ -89,4 +122,25 @@ test("a link the browser does not copy is said to be in the file", async () => {
   await expect
     .poll(() => document.body.textContent)
     .toContain(WORDS.linkNotCopied);
+});
+
+/** platform/staff-interface/examinations#Slip of a room with hours of its own */
+test("a slip says to come when its room opens, and by when to start there", async () => {
+  const at = (hour: number, minute = 0) =>
+    new Date(2027, 0, 16, hour, minute).toISOString();
+  const host = showCodes(
+    { room: "Bandung 2" },
+    {
+      opens_at: at(8),
+      closes_at: at(17),
+      rooms: [{ name: "Bandung 2", entries: 1 }],
+      room_hours: [
+        { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+      ],
+    },
+  );
+
+  await expect
+    .poll(() => host.querySelector(".staff-slips strong ~ strong")?.textContent)
+    .toBe(WORDS.slipTimes("13:00", "13:30"));
 });

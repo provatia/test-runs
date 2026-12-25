@@ -54,21 +54,8 @@
     },
     {
       "at": "2027-04-20T07:05:15+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:05:20+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "PPU": "A..................."
       }
     },
     {
@@ -120,21 +107,8 @@
     },
     {
       "at": "2027-04-20T07:20:35+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:20:40+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "LIP": "A............................."
       }
     },
     {

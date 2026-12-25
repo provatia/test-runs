@@ -6,9 +6,9 @@
 import { INPUT_WIDTHS, SHARED_CSS } from "../src/content/shared-css.ts";
 
 /**
- * The comment that opens each section of `SHARED_CSS`, such as
- * `/* 2.3 Margin CSS *\/`: the number of the section of the shared
- * vocabulary whose classes follow it.
+ * The comment that opens each section of `SHARED_CSS`, such as `/* 2.3 Margin
+ * CSS *\/`: the number of the section of the shared vocabulary whose classes
+ * follow it.
  */
 const SECTION_HEADING = /\/\* (2\.\d+) [^*]+\*\//g;
 

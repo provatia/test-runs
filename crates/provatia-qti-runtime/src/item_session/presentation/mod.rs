@@ -10,7 +10,7 @@ mod decimal;
 mod format;
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use format::Format;
 use provatia_qti::content::{
@@ -20,11 +20,10 @@ use provatia_qti::content::{
 use provatia_qti::xml::replace_inadmissible;
 use provatia_qti::{
     AssessmentItem, ExtensionElement, ExtensionNode, Identifier, NumberOrVariable, Single,
-    VariableValue,
+    VariableValue, View,
 };
 
-use super::variables::{COMPLETION_STATUS, CompletionStatus};
-use super::visibility::{self, Visibility};
+use super::visibility::{Shown, Visibility};
 use super::{ItemContent, ItemSession, ItemState, shuffle};
 
 /// The bound on the text the variables of one presentation print, in
@@ -44,7 +43,9 @@ const MAX_PRINTING_WORK: usize = 16 << 20;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Feedback {
     /// The feedback the outcome values make visible is shown, and printed
-    /// outcome variables print their values.
+    /// outcome variables print their values. What rests on an outcome of
+    /// [`ItemSession::unsettled_outcomes`] is presented as at the start of an
+    /// attempt, in an adaptive item only once it is closed.
     Shown,
     /// The item is presented as at the start of an attempt, as the QTI
     /// 3.0.1 information model, section 7.19.3, defines the absence of
@@ -66,27 +67,55 @@ pub(crate) fn present(
     content: &ItemContent,
     feedback: Feedback,
 ) -> AssessmentItem {
-    let values = Values::new(session, content, feedback);
-    let value = |identifier: &Identifier| values.value(identifier);
+    let shown = match feedback {
+        Feedback::Shown => Shown::now(session, content),
+        Feedback::Withheld => Shown::at_start(session, content),
+    };
+    let value = |identifier: &Identifier| shown.value(identifier);
     let mut printer = Printer::of_item(&value, content);
     let mut presented = content.view().clone();
     let processed = feedback == Feedback::Shown
-        && (session.state() == ItemState::Closed || session.between_attempts());
+        && (session.state == ItemState::Closed || session.ended_attempt.is_some());
     if let Some(body) = &mut presented.item_body {
-        body.visit_inline_mut(|inline| keep_text_of_hidden(inline, &values));
+        body.visit_inline_mut(|inline| keep_text_of_hidden(inline, |part| shown.shows(part)));
     }
     presented.retain(
-        |part| values.shows(part),
-        |modal| {
-            processed
-                && Visibility::new(
-                    &modal.outcome_identifier,
-                    &modal.identifier,
-                    Some(modal.show_hide),
-                )
-                .shown(|identifier| values.value(identifier))
-        },
+        |part| shown.shows(part),
+        |modal| processed && shown.shows_modal(modal),
     );
+    print(&mut presented, &mut printer);
+    shuffle::present(&mut presented, &session.choice_orders);
+    presented
+}
+
+/// The item `content` holds as a role other than the candidate's reads it in
+/// `view`: as [`present`] presents it, with what the view holds for the role
+/// beside, the rubric blocks, the declarations, the processing, and all
+/// feedback, whose outcomes hide none of it.
+pub(crate) fn present_to(
+    session: &ItemSession,
+    content: &ItemContent,
+    view: View,
+) -> AssessmentItem {
+    let value = |identifier: &Identifier| session.value_of(identifier);
+    let shows = |part: BodyPart<'_>| {
+        matches!(
+            part,
+            BodyPart::FeedbackBlock(_) | BodyPart::FeedbackInline(_)
+        ) || Visibility::of(part).is_none_or(|visibility| visibility.shown(value))
+    };
+    let mut presented = content.item().view(view);
+    if let Some(body) = &mut presented.item_body {
+        body.visit_inline_mut(|inline| keep_text_of_hidden(inline, shows));
+    }
+    presented.retain(shows, |_| true);
+    print(&mut presented, &mut Printer::of_item(&value, content));
+    shuffle::present(&mut presented, &session.choice_orders);
+    presented
+}
+
+/// Prints the variables `presented` names, wherever its content stands.
+fn print(presented: &mut AssessmentItem, printer: &mut Printer<'_>) {
     if let Some(body) = &mut presented.item_body {
         body.visit_inline_mut(|inline| printer.print_in(inline));
         body.visit_mut(|part| printer.substitute(part));
@@ -99,67 +128,20 @@ pub(crate) fn present(
         modal.visit_inline_mut(|inline| printer.print_in(inline));
         modal.visit_mut(|part| printer.substitute(part));
     }
-    shuffle::present(&mut presented, &session.choice_orders);
-    presented
 }
 
-/// Replaces `inline`, where it is a hottext `values` hide, by its content in
-/// a `span`: "the content of the choice must still be presented to the
-/// candidate as if it were simply part of the surrounding material" (QTI
+/// Replaces `inline`, where it is a hottext that `shows` refuses, by its
+/// content in a `span`: "the content of the choice must still be presented to
+/// the candidate as if it were simply part of the surrounding material" (QTI
 /// 3.0.1 information model, section 5.65).
-fn keep_text_of_hidden(inline: &mut Inline, values: &Values<'_>) {
+fn keep_text_of_hidden(inline: &mut Inline, shows: impl Fn(BodyPart<'_>) -> bool) {
     if let Inline::Hottext(hottext) = inline
-        && !values.shows(BodyPart::Hottext(hottext))
+        && !shows(BodyPart::Hottext(hottext))
     {
         *inline = Inline::Html(HtmlInline::Span(Box::new(HtmlText {
             attributes: hottext.attributes.clone(),
             content: std::mem::take(&mut hottext.content),
         })));
-    }
-}
-
-/// The values a presentation reads: those of the session, except that,
-/// with feedback withheld, each outcome takes the value it starts an
-/// attempt with.
-struct Values<'s> {
-    session: &'s ItemSession,
-    /// With feedback withheld, the value each outcome starts an attempt
-    /// with, `completionStatus` among them.
-    outcomes: Option<BTreeMap<Identifier, VariableValue>>,
-}
-
-impl<'s> Values<'s> {
-    fn new(session: &'s ItemSession, content: &ItemContent, feedback: Feedback) -> Self {
-        let outcomes = (feedback == Feedback::Withheld).then(|| {
-            let completion = if session.num_attempts == 0 {
-                CompletionStatus::NotAttempted
-            } else {
-                CompletionStatus::Unknown
-            };
-            let mut outcomes = session.outcome_defaults(content);
-            outcomes.insert(
-                COMPLETION_STATUS.clone(),
-                VariableValue::Single(Single::Identifier(Identifier::from_static(
-                    completion.token(),
-                ))),
-            );
-            outcomes
-        });
-        Self { session, outcomes }
-    }
-
-    /// The value of the variable `identifier`.
-    fn value(&self, identifier: &Identifier) -> Option<Cow<'_, VariableValue>> {
-        self.outcomes
-            .as_ref()
-            .and_then(|outcomes| outcomes.get(identifier))
-            .map(Cow::Borrowed)
-            .or_else(|| self.session.value_of(identifier))
-    }
-
-    /// Whether `part` is shown by the values.
-    fn shows(&self, part: BodyPart<'_>) -> bool {
-        visibility::shows(part, |identifier| self.value(identifier))
     }
 }
 

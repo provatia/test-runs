@@ -4,12 +4,9 @@
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
-import { enrollmentCode } from "@provatia/platform-testing/authenticator";
-import {
-  type Enrolled,
-  PASSWORD,
-} from "@provatia/platform-testing/staff-members";
-import { clockTime, signIn } from "@provatia/platform-testing/staff-screens";
+import { codeAt, stepAt } from "@provatia/platform-testing/authenticator";
+import { PASSWORD } from "@provatia/platform-testing/staff-members";
+import { clockTime } from "@provatia/platform-testing/staff-screens";
 import { ENGLISH as WORDS } from "@provatia/staff-interface/strings";
 import { ENGLISH as NEEDS } from "@provatia/staff-interface/strings/access-needs";
 import { ENGLISH as CANDIDATES } from "@provatia/staff-interface/strings/candidates";
@@ -49,17 +46,6 @@ async function confirm(page: Page, name: string): Promise<void> {
     .press("Enter");
 }
 
-/** Imports `file` on the screen at `path`. */
-async function importFile(
-  page: Page,
-  path: string,
-  file: { name: string; mimeType: string; buffer: Buffer },
-): Promise<void> {
-  await page.goto(path);
-  await page.locator("input[type=file]").setInputFiles(file);
-  await press(page, WORDS.files.import);
-}
-
 /**
  * The administrator adds the staff member `name` of the role `role`;
  * returns the invitation link, which the screen shows once.
@@ -92,39 +78,16 @@ async function inviteStaffMember(
 }
 
 /**
- * The staff member `emailAddress` opens their invitation `link`, sets a
- * password, and enrols in two-step verification.
+ * A staff member opens their invitation `link`, sets a password, and enrols
+ * in two-step verification, which signs them in.
  */
-export async function acceptInvitation(
-  page: Page,
-  link: string,
-  emailAddress: string,
-): Promise<Enrolled> {
+export async function joinStaff(page: Page, link: string): Promise<void> {
   await page.goto(link);
   await page.locator("input[name=password]").fill(PASSWORD);
   await page.locator("input[name=password]").press("Enter");
   const key = (await page.locator(".staff-key code").textContent()) ?? "";
-  const { code, step } = enrollmentCode(key);
-  await page.locator("input[name=code]").fill(code);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-    WORDS.signInLink.readyHeading,
-  );
-  return { emailAddress, key, step };
-}
-
-/** An invitation to the staff, as its screen or the operator gives it. */
-export interface Invitation {
-  readonly link: string;
-  readonly emailAddress: string;
-}
-
-/** Accepts an invitation on `page`, and signs in with what it set up. */
-export async function joinStaff(
-  page: Page,
-  { link, emailAddress }: Invitation,
-): Promise<void> {
-  const enrolled = await acceptInvitation(page, link, emailAddress);
-  await signIn(page, enrolled, enrolled.step);
+  await page.locator("input[name=code]").fill(codeAt(key, stepAt(Date.now())));
+  await expect(page.locator('header a[href="/account"]')).toBeVisible();
 }
 
 /**
@@ -138,21 +101,18 @@ export async function signInStaff<Roles extends readonly RoleName[]>(
   open: () => Promise<Page>,
   mark: string,
 ): Promise<{ [Place in keyof Roles]: Page }> {
-  const invitations: Invitation[] = [];
+  const links: string[] = [];
   for (const [place, role] of roles.entries()) {
     const emailAddress = `${role}.${String(place)}.${mark}@example.org`;
     const name = `${ROLES[role]} ${String(place)}`;
-    const link = await inviteStaffMember(administrator, {
-      name,
-      emailAddress,
-      role,
-    });
-    invitations.push({ link, emailAddress });
+    links.push(
+      await inviteStaffMember(administrator, { name, emailAddress, role }),
+    );
   }
   return (await Promise.all(
-    invitations.map(async (invitation) => {
+    links.map(async (link) => {
       const page = await open();
-      await joinStaff(page, invitation);
+      await joinStaff(page, link);
       return page;
     }),
   )) as { [Place in keyof Roles]: Page };
@@ -167,11 +127,13 @@ export async function importPackage(
   directory: URL,
   title: string,
 ): Promise<void> {
-  await importFile(author, "/item-bank/import", {
+  await author.goto("/item-bank/import");
+  await author.locator("input[type=file]").setInputFiles({
     name: "package.zip",
     mimeType: "application/zip",
     buffer: Buffer.from(packageArchive(directory)),
   });
+  await press(author, WORDS.files.import);
   // The screen says that a large package takes some minutes, and the
   // reference simulations import side by side.
   await expect(
@@ -235,10 +197,7 @@ export async function prepareTest(author: Page, title: string): Promise<void> {
   await expect(author.getByRole("heading", { level: 1 })).toHaveText(title);
 }
 
-/**
- * The invigilator imports `candidates` in the group `group`, from a file
- * of comma-separated values.
- */
+/** The invigilator enters a list of `candidates`, in the group `group`. */
 export async function importCandidates(
   invigilator: Page,
   candidates: readonly Candidate[],
@@ -247,14 +206,14 @@ export async function importCandidates(
   const rows = candidates.map(
     ({ name, reference }) => `${reference},${name},${group}`,
   );
-  await importFile(invigilator, "/candidates/import", {
+  await invigilator.goto("/candidates/import");
+  await invigilator.locator("input[type=file]").setInputFiles({
     name: "candidates.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from(["reference,name,groups", ...rows, ""].join("\n")),
+    buffer: Buffer.from(["Number,Name,Groups", ...rows, ""].join("\n")),
   });
-  await expect(
-    invigilator.getByText(CANDIDATES.imported.created(candidates.length)),
-  ).toBeVisible();
+  await press(invigilator, CANDIDATES.import(candidates.length));
+  await expectSaid(invigilator, CANDIDATES.imported.created(candidates.length));
 }
 
 /** Opens the record of `candidate` from the list of candidates. */
@@ -364,7 +323,6 @@ export async function createExamination(
     warningMinutes,
     offersSupports = false,
     finalWhenChosen = false,
-    exposureLimit,
     startCodeMinutes,
     checksMicrophone = false,
     breakMinutes,
@@ -384,8 +342,6 @@ export async function createExamination(
     readonly offersSupports?: boolean;
     /** Whether the first option a candidate confirms is their final answer. */
     readonly finalWhenChosen?: boolean;
-    /** The share of the candidates, in per cent, that may see a question. */
-    readonly exposureLimit?: number;
     /** The minutes the start code changes after, where it has one. */
     readonly startCodeMinutes?: number;
     /** Whether candidates check their sound and microphone before Start. */
@@ -402,12 +358,17 @@ export async function createExamination(
     name: EXAMINATIONS.examinations.findTest,
   });
   await search.fill(test);
-  // Enter asks for the list at once, and a click waits until it is there. The
-  // list before takes no press from then on, one already on its way included.
+  // Enter asks for the list at once. Both lists show their options in the same
+  // elements, by place: a button found in the list before is pressed as what
+  // the new one has there.
   await search.press("Enter");
-  await invigilator.getByRole("button", { name: test, exact: true }).click();
+  await invigilator
+    .locator('[aria-busy="false"]')
+    .getByRole("button", { name: test, exact: true })
+    .click();
   await blankOf(invigilator, "takers").click();
-  await press(invigilator, group);
+  await invigilator.getByRole("checkbox", { name: group, exact: true }).check();
+  await invigilator.keyboard.press("Escape");
   await openNow(invigilator, timeZone);
 
   await invigilator
@@ -436,25 +397,21 @@ export async function createExamination(
       .getByRole("textbox", { name: EXAMINATIONS.examinations.breakMinutes })
       .fill(String(breakMinutes));
   }
-  if (checksMicrophone) {
-    await invigilator
-      .getByRole("radio", {
-        name: EXAMINATIONS.examinations.deviceChecks.sound_and_microphone,
-      })
-      // The control hides the input it draws a circle for.
-      .check({ force: true });
-  }
+  // A test that plays or records proposes a check of its own.
+  const { deviceChecks } = EXAMINATIONS.examinations;
+  await invigilator
+    .getByRole("radio", {
+      name: checksMicrophone
+        ? deviceChecks.sound_and_microphone
+        : deviceChecks.none,
+      exact: true,
+    })
+    // The control hides the input it draws a circle for.
+    .check({ force: true });
   if (warningMinutes !== undefined) {
     await invigilator
       .getByRole("textbox", { name: EXAMINATIONS.examinations.warningMinutes })
       .fill(String(warningMinutes));
-  }
-  if (exposureLimit !== undefined) {
-    await invigilator
-      .getByRole("textbox", {
-        name: EXAMINATIONS.examinations.exposureLimit,
-      })
-      .fill(String(exposureLimit));
   }
   if (finalWhenChosen) {
     await invigilator
@@ -561,12 +518,11 @@ export async function chooseResults(
       .selectOption({
         label: EXAMINATIONS.examinations.reads.score_responses_and_solutions,
       });
+  }
+  if (solutions !== undefined && atCompletion) {
     await manager
       .getByRole("radio", {
-        name:
-          solutions === "at_close"
-            ? EXAMINATIONS.examinations.solutionsWhen.at_close
-            : EXAMINATIONS.examinations.solutionsWhen.at_completion,
+        name: EXAMINATIONS.examinations.solutionsWhen[solutions],
       })
       .check({ force: true });
   }
@@ -628,33 +584,36 @@ export async function chooseResults(
   await expectSaid(manager, WORDS.saved);
 }
 
+/** What the test of an examination needs of one candidate. */
+export interface Needed {
+  /** The titles of the parts they chose. */
+  readonly parts?: readonly string[];
+  /** Their scores from elsewhere, each by its label. */
+  readonly scores?: Readonly<Record<string, string>>;
+}
+
 /**
- * Gives the entry of `candidate`, in the examination `examination`, the
- * values `chosen`, identifiers or where `type` says so a number, as the
- * context variable `variable`, on the screen of its candidates.
+ * Enters the `parts` and the `scores` of `candidate`, who is entered in the
+ * examination `examination`, on the screen of the candidate there.
  */
-export async function chooseFor(
+export async function giveNeeded(
   manager: Page,
   examination: string,
   candidate: Candidate,
-  [variable, chosen]: readonly [string, readonly string[]],
-  type: "identifiers" | "float" = "identifiers",
+  { parts = [], scores = {} }: Needed,
 ): Promise<void> {
   await manager.goto(`/examinations/${examination}/candidates`);
-  await press(
-    manager,
-    EXAMINATIONS.examinations.entryContextOf(candidate.name),
-  );
-  await press(manager, WORDS.context.addVariable);
   await manager
-    .getByRole("textbox", { name: WORDS.context.variableName })
-    .fill(variable);
-  await manager
-    .getByRole("combobox", { name: WORDS.context.variableType })
-    .selectOption(type);
-  await manager
-    .getByRole("textbox", { name: WORDS.context.variableValue })
-    .fill(chosen.join(" "));
+    .getByRole("link", { name: candidate.name, exact: true })
+    .press("Enter");
+  for (const part of parts) {
+    await manager
+      .getByRole("checkbox", { name: part, exact: true })
+      .press("Space");
+  }
+  for (const [label, score] of Object.entries(scores)) {
+    await manager.getByRole("textbox", { name: label }).fill(score);
+  }
   await press(manager, WORDS.save);
   await expectSaid(
     manager,
@@ -971,57 +930,21 @@ export async function releaseChosen(
   await release(administrator, names.length);
 }
 
-/** A cohort score as the API writes it. */
-export interface CohortScore {
-  readonly method: "standardised" | "irt_2pl";
-  readonly target: string;
-  readonly source?: string;
-  readonly discrimination?: string;
-  readonly difficulty?: string;
-  readonly items_of?: string;
-  readonly mean: number;
-  readonly standard_deviation: number;
-}
-
 /**
- * Has `manager` state the cohort scores `scores` of the draft
- * `examination`, from the link of its results settings to their screen.
+ * Has `manager` give the draft `examination` the cohort scores of the file at
+ * `path`, from the link of its results settings to their screen.
  */
 export async function stateCohortScores(
   manager: Page,
   examination: string,
-  scores: readonly CohortScore[],
+  path: string,
 ): Promise<void> {
   await manager.goto(`/examinations/${examination}/settings`);
   await manager
     .getByRole("link", { name: EXAMINATIONS.examinations.changeCohortScores })
     .click();
-  const { cohort } = EXAMINATIONS.results;
-  for (const [index, score] of scores.entries()) {
-    await press(manager, cohort.add);
-    const group = manager.getByRole("group", {
-      name: cohort.scoreNumber(index + 1),
-      exact: true,
-    });
-    const fill = (label: string, value: string | number | undefined) =>
-      value === undefined
-        ? Promise.resolve()
-        : group.getByRole("textbox", { name: label }).fill(String(value));
-    if (score.method === "irt_2pl") {
-      await group
-        .getByRole("radio", { name: cohort.irt_2pl })
-        // The control hides the input it draws a circle for.
-        .check({ force: true });
-    }
-    await fill(cohort.target, score.target);
-    await fill(cohort.source, score.source);
-    await fill(cohort.discrimination, score.discrimination);
-    await fill(cohort.difficulty, score.difficulty);
-    await fill(cohort.itemsOf, score.items_of);
-    await fill(cohort.mean, score.mean);
-    await fill(cohort.deviation, score.standard_deviation);
-  }
-  await press(manager, cohort.save);
+  await manager.locator("input[type=file]").setInputFiles(path);
+  await press(manager, EXAMINATIONS.results.cohort.use);
   await expectSaid(manager, WORDS.saved);
 }
 
@@ -1075,6 +998,7 @@ export async function correctEssay(
 ): Promise<void> {
   await administrator.goto(`/examinations/${id}/results`);
   await administrator.getByRole("link", { name }).click();
+  await administrator.locator("summary", { hasText: ESSAY }).press("Enter");
   await administrator
     .getByRole("link", { name: EXAMINATIONS.results.correctionOf(ESSAY) })
     .click();
@@ -1086,8 +1010,6 @@ export async function correctEssay(
     .fill(reason);
   await press(administrator, EXAMINATIONS.results.correct);
   await expect(
-    administrator.getByRole("table", {
-      name: EXAMINATIONS.results.correctionsOf(ESSAY),
-    }),
+    administrator.getByRole("list", { name: EXAMINATIONS.results.history }),
   ).toContainText(reason);
 }

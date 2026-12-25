@@ -11,9 +11,11 @@ import {
   heldAnswer,
   moveCursor,
   press,
+  settle,
 } from "../../../../support.tsx";
 import {
   chooseFile,
+  chooseFurther,
   contentPage,
   open,
   stored,
@@ -168,7 +170,7 @@ test("words whose help is taken away are like the others again, and have it as i
   textOf(ENGLISH.help.explanation).focus();
   await userEvent.keyboard("One of them.");
   // Changes on end are undone together, for half a second after each.
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  settle(600);
   press(buttonOf(host, ENGLISH.help.unmake));
   await expect
     .poll(() => host.querySelector("[id^=question-help-]"))
@@ -179,6 +181,36 @@ test("words whose help is taken away are like the others again, and have it as i
   await expect
     .poll(() => host.querySelector("[id^=question-help-] summary")?.textContent)
     .toBe(`Which${ENGLISH.help.explained}`);
+});
+
+/** platform/staff-interface/questions#Word with help made a gap */
+test("a word with help that becomes a gap is a choice without that help, which would tell the right one", async () => {
+  const sent = storeFiles();
+  const shown = await open();
+  const { host, textOf } = shown;
+  await write(shown);
+  await chooseFurther(shown, "gaps");
+  const text = textOf(ENGLISH.markedText);
+  await moveCursor(text, "{ArrowDown}{ArrowLeft}{ArrowLeft}");
+  press(buttonOf(host, TEXT_EDITOR.insert));
+  await drawn();
+  press(buttonOf(host, ENGLISH.help.make));
+  await expect
+    .poll(() => text.querySelector(".staff-text-helped")?.textContent)
+    .toBe("red");
+  text.focus();
+  press(buttonOf(host, ENGLISH.makeGap));
+  await expect.poll(() => text.querySelector("[data-gap]")).not.toBeNull();
+  await userEvent.fill(textOf(ENGLISH.column(2)), "blue");
+  press(buttonOf(host, ENGLISH.save));
+  await expect.poll(sent).toBeDefined();
+  // The names of the choices, drawn by chance, order them.
+  const [gap] = (sent() as { gaps: { choices: { text: string }[] }[] }).gaps;
+  expect(gap?.choices.map((choice) => choice.text).sort()).toEqual([
+    "blue",
+    "red",
+  ]);
+  await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_1");
 });
 
 test("a video of a passage asks for its captions, or that nothing is said in it", async () => {
@@ -219,6 +251,30 @@ test("a video of a passage asks for its captions, or that nothing is said in it"
   });
   // The page of what was saved follows, and would be that of the next test.
   await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_1");
+});
+
+/** platform/staff-interface/questions#Picture of what is heard */
+test("a picture of what is heard asks what it shows, as one of the text does", async () => {
+  const sent = storeFiles("mp3", "png");
+  const { host, labelled, textOf } = await open("/item-bank/passages/new");
+  await userEvent.fill(labelled(ENGLISH.passage.title), "The rivers of Mars");
+  press(buttonOf(host, TEXT_EDITOR.insert));
+  await drawn();
+  press(buttonOf(host, TEXT_EDITOR.sound));
+  chooseFile(host.querySelector("#question-text"), "mars.mp3");
+  const heard = () => host.querySelector("#question-sound-0");
+  await expect.poll(heard).not.toBeNull();
+  await userEvent.fill(textOf(ENGLISH.sounds.transcript), "Mars is dry.");
+  chooseFile(heard(), "mars.png");
+  await expect.poll(() => heard()?.querySelector("img[src]")).not.toBeNull();
+  press(buttonOf(host, ENGLISH.passage.save));
+  await expect
+    .poll(() => host.querySelector("[role=alert] a")?.textContent)
+    .toBe(ENGLISH.missing.description);
+  expect(heard()?.textContent).toContain(TEXT_EDITOR.describeRule);
+  host.querySelector<HTMLElement>("[role=alert] a")?.click();
+  expect(document.activeElement).toBe(labelled(TEXT_EDITOR.describe(1, 1)));
+  expect(sent()).toBeUndefined();
 });
 
 /** Types `text` at the cursor of a text, all at once. */

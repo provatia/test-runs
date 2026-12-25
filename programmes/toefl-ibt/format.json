@@ -66,7 +66,6 @@
         "quote": "TOEFL test takers will receive the Reading section first, followed by the Listening section, the Writing section, and the Speaking section."
       }
     ],
-    "demands": [],
     "note": "BP says it is \"subject to minor revisions … until the official launch\"; no later revision was found. ETS's modules of Reading and Listening also hold questions that count for nothing (TM, II-7), which the reference simulation leaves out. The online practice tests open with an agreement not to disclose their questions, and were not taken."
   },
   "total": {
@@ -143,8 +142,7 @@
           "at": "What Changed in January 2026",
           "quote": "For a two-year transition period after January 2026, you will also receive a comparable overall score on the 0 – 120 scale, representing the midpoint of the corresponding total range."
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "MyBest scores",
@@ -155,8 +153,7 @@
           "at": "MyBest Scores",
           "quote": "Your score report will show both your selected test date scores and your MyBest scores"
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "unreported": [
@@ -168,7 +165,6 @@
   "scores": [
     {
       "identifier": "READING",
-      "title": "Reading",
       "sections": ["READING1", "READING2L", "READING2U"],
       "maximum": 35,
       "cites": [
@@ -199,7 +195,6 @@
     },
     {
       "identifier": "LISTENING",
-      "title": "Listening",
       "sections": ["LISTENING1", "LISTENING2L", "LISTENING2U"],
       "maximum": 35,
       "cites": [
@@ -214,7 +209,6 @@
     },
     {
       "identifier": "WRITING",
-      "title": "Writing",
       "sections": ["BUILD", "EMAIL", "DISCUSSION"],
       "maximum": 20,
       "cites": [
@@ -233,7 +227,6 @@
     },
     {
       "identifier": "SPEAKING",
-      "title": "Speaking",
       "sections": ["REPEAT", "INTERVIEW"],
       "maximum": 55,
       "cites": [
@@ -281,8 +274,7 @@
                 "document": "TM",
                 "at": "Table 1"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -353,8 +345,7 @@
                   "document": "TM",
                   "at": "Table 1"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [2, 3],
@@ -371,7 +362,6 @@
                   "at": "Reading, Read in Daily Life"
                 }
               ],
-              "demands": [],
               "note": "OV gives the texts 15 to 150 words."
             },
             {
@@ -384,8 +374,7 @@
                   "document": "OV",
                   "at": "p. 7"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": {
@@ -439,8 +428,7 @@
                 "document": "TM",
                 "at": "Table 1"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -468,16 +456,14 @@
                   "document": "TM",
                   "at": "Table 1"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [2, 3],
               "shares": "passage",
               "length": 100,
               "text": "en",
-              "cites": { "$ref": "#/parts/0/sections/0/sharing/1/cites" },
-              "demands": []
+              "cites": { "$ref": "#/parts/0/sections/0/sharing/1/cites" }
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
@@ -509,8 +495,7 @@
                 "document": "TM",
                 "at": "Table 1"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -538,8 +523,7 @@
                   "document": "TM",
                   "at": "Table 1"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [5],
@@ -551,8 +535,7 @@
                   "document": "OV",
                   "at": "p. 7"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
@@ -602,8 +585,7 @@
                 "document": "TM",
                 "at": "Table 1"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -705,8 +687,7 @@
                   "document": "TM",
                   "at": "Table 1"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [2, 2, 2, 2],
@@ -717,8 +698,7 @@
                   "at": "p. 9",
                   "quote": "answers two questions about the conversation"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [4],
@@ -729,8 +709,7 @@
                   "at": "p. 12",
                   "quote": "answers four questions about it"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
@@ -778,8 +757,7 @@
                 "document": "TM",
                 "at": "Table 1"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -816,8 +794,7 @@
                   "document": "TM",
                   "at": "Table 1"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [2, 2, 2, 2],
@@ -828,8 +805,7 @@
                   "at": "p. 9",
                   "quote": "answers two questions about the conversation"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
@@ -865,8 +841,7 @@
                 "document": "TM",
                 "at": "Table 1"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -903,8 +878,7 @@
                   "document": "TM",
                   "at": "Table 1"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [2, 2],
@@ -915,8 +889,7 @@
                   "at": "p. 9",
                   "quote": "answers two questions about the conversation"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [4, 4],
@@ -927,8 +900,7 @@
                   "at": "p. 12",
                   "quote": "answers four questions about it"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
@@ -959,8 +931,7 @@
       },
       "navigation": {
         "mode": "linear",
-        "placeholder": "ETS does not say whether a candidate may go back in Writing; the reference simulation leads through its tasks in order.",
-        "demands": []
+        "placeholder": "ETS does not say whether a candidate may go back in Writing; the reference simulation leads through its tasks in order."
       },
       "sections": [
         {
@@ -973,8 +944,7 @@
                 "document": "TM",
                 "at": "Table 2"
               }
-            ],
-            "demands": []
+            ]
           },
           "timeLimit": {
             "seconds": 360,
@@ -1025,8 +995,7 @@
                 "document": "TM",
                 "at": "Table 2"
               }
-            ],
-            "demands": []
+            ]
           },
           "timeLimit": {
             "seconds": 420,
@@ -1092,8 +1061,7 @@
                 "document": "TM",
                 "at": "Table 2"
               }
-            ],
-            "demands": []
+            ]
           },
           "timeLimit": {
             "seconds": 600,
@@ -1170,8 +1138,7 @@
       },
       "navigation": {
         "mode": "linear",
-        "placeholder": "ETS does not say whether a candidate may go back in Speaking; the reference simulation leads through its questions in order.",
-        "demands": []
+        "placeholder": "ETS does not say whether a candidate may go back in Speaking; the reference simulation leads through its questions in order."
       },
       "sections": [
         {
@@ -1184,8 +1151,7 @@
                 "document": "TM",
                 "at": "Table 2"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1237,8 +1203,7 @@
                 "document": "TM",
                 "at": "Table 2"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {

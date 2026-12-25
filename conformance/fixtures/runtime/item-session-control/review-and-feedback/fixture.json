@@ -1,6 +1,6 @@
 {
   "title": "After an item's last attempt its feedback is shown where show-feedback is true, and withheld where show-feedback has its default, and nothing of it is presented where allow-review is false",
-  "features": ["S-1"],
+  "features": ["S-1", "I-9a", "I-10"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

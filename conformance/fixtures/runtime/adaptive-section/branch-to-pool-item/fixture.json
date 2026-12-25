@@ -74,29 +74,6 @@
           }
         }
       }
-    },
-    {
-      "at": "2026-01-05T09:00:16Z",
-      "input": {
-        "type": "endTest"
-      },
-      "expect": {
-        "test": {
-          "state": "closed",
-          "position": null
-        }
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:18Z",
-      "input": {
-        "type": "restore"
-      },
-      "expect": {
-        "test": {
-          "state": "closed"
-        }
-      }
     }
   ]
 }

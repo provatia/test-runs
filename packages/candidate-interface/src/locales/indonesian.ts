@@ -1,5 +1,6 @@
 import { INDONESIAN as FIRST } from "./first/indonesian.ts";
 import type { Strings } from "./locale.ts";
+import { SCORE_STRINGS } from "./score.ts";
 
 /** The Indonesian strings, with those of the first load. */
 export const INDONESIAN: Strings = {
@@ -9,16 +10,11 @@ export const INDONESIAN: Strings = {
     end: "Akhiri ujian",
   },
   waiting: {
-    resultReleased:
-      "Setelah hasil Anda dirilis, kode yang sama menampilkannya di sini.",
-    resultAtEnd: "Hasil Anda ditampilkan di sini begitu Anda selesai.",
-    resultTold:
-      "Hasil Anda tidak ditampilkan di sini: pemberi kode Anda akan memberitahukannya.",
     earlier: (time) => `Hasil Anda pada ${time}`,
     title: "Menunggu dimulai",
     heading: (name) => `Anda sudah masuk, ${name}.`,
     explanation:
-      "Pengawas akan menerima Anda sebentar lagi. Setelah itu Anda menekan Mulai ujian, dan baru saat itu waktu Anda berjalan.",
+      "Pengawas akan menerima Anda sebentar lagi, lalu Anda menekan Mulai ujian.",
     resumes:
       "Pengawas akan mengizinkan Anda melanjutkan sebentar lagi. Ujian terbuka sendiri di sini, di tempat Anda berhenti, dengan semua jawaban yang sudah tersimpan.",
     identity: (name, reference) =>
@@ -33,7 +29,6 @@ export const INDONESIAN: Strings = {
   },
   start: {
     heading: (name) => `Anda boleh mulai, ${name}.`,
-    explanation: "Waktu Anda berjalan saat Anda menekan Mulai ujian.",
     start: "Mulai ujian",
     notStarted:
       "Ujian belum bisa dimulai. Beri tahu pengawas, lalu tekan Mulai ujian lagi.",
@@ -105,10 +100,6 @@ export const INDONESIAN: Strings = {
     savedKept:
       "Semua jawaban yang tersimpan sebelum ujian berakhir tetap ada. Yang belum sampai saat itu tidak tersimpan.",
     askWhy: "Jika Anda tidak tahu alasannya, tanya pemberi kode Anda.",
-    readLater:
-      "Anda boleh menutup halaman ini. Untuk melihat hasil setelah dirilis, masukkan lagi kode yang sama di sini.",
-    toldLater:
-      "Anda boleh menutup halaman ini. Hasil Anda tidak ditampilkan di sini: pemberi kode Anda akan memberitahukannya.",
   },
   choice: {
     keep: "Pertahankan hasil",
@@ -123,23 +114,22 @@ export const INDONESIAN: Strings = {
       "Anda membatalkan hasil ini. Hasil ini tidak akan pernah dirilis.",
   },
   result: {
+    ...SCORE_STRINGS.id,
     title: "Hasil Anda",
     completedAt: (time) => `Selesai pada ${time}`,
-    score: "Skor",
-    of: (maximum) => `dari ${maximum}`,
-    yes: "Ya",
-    no: "Tidak",
     awaitsMark: "Menunggu penilaian",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
-    rank: (rank, ranked) => `Peringkat Anda: ${rank} dari ${ranked}`,
-    rankFrom: (time) =>
-      `Peringkat Anda ditampilkan di sini mulai ${time}, saat ujian ditutup.`,
+    rank: (rank, ranked) => `Peringkat ${rank} dari ${ranked}`,
+    rankSoFar: (rank, ranked) => `Peringkat ${rank} dari ${ranked} sejauh ini`,
+    rankOpenUntil: (time) => `Bisa berubah sampai ujian ditutup, ${time}.`,
+    rankToCome: "Peringkat Anda menyusul. Kode yang sama menampilkannya nanti.",
     withinCut: "Anda masuk dalam batas peringkat",
     outsideCut: "Anda di luar batas peringkat",
     cutRule:
       "Batas peringkat menandai peringkat yang lolos ke tahap berikutnya menurut aturan program ujian ini. Ini bukan keputusan pemilik program ujian.",
     review: "Lihat jawaban saya",
+    reviewWithSolutions: "Lihat jawaban dan pembahasan",
     unavailable:
       "Jawaban Anda tidak bisa dibuka. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda.",
     report: "Buka laporan skor",

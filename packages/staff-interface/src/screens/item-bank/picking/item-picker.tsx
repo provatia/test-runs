@@ -9,14 +9,8 @@ import { type ReactNode, useCallback, useState } from "react";
 
 import { Button, Modal } from "../../../components/index.ts";
 import { ItemSearch } from "../../../lists/item-search.tsx";
-import { useLanguage } from "../../../locales/localization.tsx";
 import { itemBankStrings } from "../../../locales/part-strings.ts";
-import {
-  part,
-  Parts,
-  reloadPage,
-  Unavailable,
-} from "../../../navigation/parts.tsx";
+import { part, Parts } from "../../../navigation/parts.tsx";
 import { useStableCallback } from "../../../stable-callback.ts";
 
 /** The preview, which loads the player. */
@@ -55,7 +49,6 @@ export function ItemPicker({
   readonly onRemove?: (item: ListedContent) => void;
 }): ReactNode {
   const { assembly: words, itemBank } = itemBankStrings.useStrings();
-  const language = useLanguage();
   const [said, setSaid] = useState("");
   const [previewed, setPreviewed] = useState<ListedContent>();
   const close = () => setPreviewed(undefined);
@@ -138,9 +131,7 @@ export function ItemPicker({
             <Button onPress={close}>{words.closePreview}</Button>
           </div>
           <div className="staff-section staff-preview">
-            <Parts
-              failed={<Unavailable language={language} onRetry={reloadPage} />}
-            >
+            <Parts>
               <Preview
                 content={{ item: previewed.id, version: previewed.version }}
               />

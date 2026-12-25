@@ -22,16 +22,6 @@ pub const MAX_WAIT_SECONDS: u64 = 55;
 ///
 /// Names the parameter when it is not a whole number from 1 to
 /// [`MAX_LIMIT`].
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::parameter;
-///
-/// assert_eq!(parameter::limit(None), Ok(100));
-/// assert_eq!(parameter::limit(Some("25")), Ok(25));
-/// assert!(parameter::limit(Some("101")).is_err());
-/// ```
 pub fn limit(limit: Option<&str>) -> Result<u16, InvalidField> {
     limit.map_or(Ok(MAX_LIMIT), |limit| {
         limit
@@ -53,18 +43,6 @@ pub fn limit(limit: Option<&str>) -> Result<u16, InvalidField> {
 ///
 /// Names the parameter when it is not a whole number of seconds from 0 to
 /// [`MAX_WAIT_SECONDS`].
-///
-/// # Examples
-///
-/// ```
-/// use std::time::Duration;
-///
-/// use provatia_api::parameter;
-///
-/// assert_eq!(parameter::wait(None), Ok(Duration::ZERO));
-/// assert_eq!(parameter::wait(Some("30")), Ok(Duration::from_secs(30)));
-/// assert!(parameter::wait(Some("56")).is_err());
-/// ```
 pub fn wait(wait: Option<&str>) -> Result<Duration, InvalidField> {
     wait.map_or(Some(0), |wait| {
         wait.parse::<u64>()
@@ -87,15 +65,6 @@ pub fn wait(wait: Option<&str>) -> Result<Duration, InvalidField> {
 /// # Errors
 ///
 /// Names the parameter when its value is not such a string.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::parameter;
-///
-/// assert_eq!(parameter::short_string("name", "notes.pdf"), Ok("notes.pdf".to_owned()));
-/// assert!(parameter::short_string("name", "").is_err());
-/// ```
 pub fn short_string(name: &str, value: &str) -> Result<String, InvalidField> {
     member::short_string(&Value::from(value)).map_err(|reason| InvalidField::new(name, reason))
 }
@@ -106,15 +75,6 @@ pub fn short_string(name: &str, value: &str) -> Result<String, InvalidField> {
 /// # Errors
 ///
 /// Names the parameter when its value is neither.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::parameter;
-///
-/// assert_eq!(parameter::boolean("awaiting", "false"), Ok(false));
-/// assert!(parameter::boolean("awaiting", "no").is_err());
-/// ```
 pub fn boolean(name: &str, value: &str) -> Result<bool, InvalidField> {
     value
         .parse()
@@ -127,16 +87,31 @@ pub fn boolean(name: &str, value: &str) -> Result<bool, InvalidField> {
 /// # Errors
 ///
 /// Names the parameter when its value is not such a number.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::parameter;
-///
-/// assert_eq!(parameter::non_negative_integer("revision", "3"), Ok(3));
-/// assert!(parameter::non_negative_integer("revision", "three").is_err());
-/// ```
 pub fn non_negative_integer(name: &str, value: &str) -> Result<i32, InvalidField> {
     let number = value.parse::<i64>().map_or(Value::Null, Value::from);
     member::non_negative_integer(&number).map_err(|reason| InvalidField::new(name, reason))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_parameter_is_read_within_its_bounds_and_named_when_it_is_refused() {
+        assert_eq!((limit(None), limit(Some("1"))), (Ok(100), Ok(1)));
+        assert_eq!(wait(None), Ok(Duration::ZERO));
+        assert_eq!(wait(Some("55")), Ok(Duration::from_secs(55)));
+        assert_eq!(boolean("awaiting", "false"), Ok(false));
+        assert_eq!(non_negative_integer("revision", "3"), Ok(3));
+        for (refused, name) in [
+            (limit(Some("0")).err(), "limit"),
+            (limit(Some("101")).err(), "limit"),
+            (wait(Some("56")).err(), "wait"),
+            (short_string("name", "").err(), "name"),
+            (boolean("awaiting", "no").err(), "awaiting"),
+            (non_negative_integer("revision", "three").err(), "revision"),
+        ] {
+            assert_eq!(refused.map(|fault| fault.field).as_deref(), Some(name));
+        }
+    }
 }

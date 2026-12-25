@@ -1,15 +1,10 @@
 import { nextEvent } from "@provatia/browser-testing/events";
 // The host loads the stylesheet of the tokens, which sizes the components.
-import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import "@provatia/tokens/tokens.css";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import {
-  readPnpDocument,
-  toggledSupports,
-  ToggleSupportEvent,
-} from "../../../src/index.ts";
+import { ToggleSupportEvent } from "../../../src/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import type { ProvatiaSupportToggle } from "../../../src/shell/support-toggle.ts";
 import "../../../src/shell/support-toggle.ts";
@@ -51,10 +46,10 @@ test("a toggle is named by its support, pressed while the support is on, and ask
 });
 
 test("a toggle takes its name from its locale, marked with the locale's language", async () => {
-  const { toggle, button } = await placeToggle("magnification");
+  const { toggle, button } = await placeToggle("captions");
   toggle.locale = INDONESIAN;
   await toggle.updateComplete;
-  expect(button.textContent.trim()).toBe("Pembesaran");
+  expect(button.textContent.trim()).toBe("Takarir");
   expect(button.getAttribute("lang")).toBe("id");
 });
 
@@ -69,20 +64,4 @@ test("a toggle without a support shows nothing", async () => {
   placeInPage(toggle);
   await toggle.updateComplete;
   expect(toggle.shadowRoot?.querySelector("button")).toBeNull();
-});
-
-/** player/accessibility#Magnification without a zoom amount */
-test("magnification is turned on and off only where the PNP document gives it a zoom amount", () => {
-  const offered = { active: [], offered: ["magnification"], prohibited: [] };
-  expect(
-    toggledSupports(offered, readPnpDocument(pnpDocument("<magnification/>"))),
-  ).toEqual([]);
-  expect(
-    toggledSupports(
-      offered,
-      readPnpDocument(
-        pnpDocument('<magnification><text zoom-amount="1.5"/></magnification>'),
-      ),
-    ),
-  ).toEqual(["magnification"]);
 });

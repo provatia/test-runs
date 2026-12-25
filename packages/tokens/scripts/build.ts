@@ -3,8 +3,8 @@
  * Tokens Community Group format, with Style Dictionary, and the stylesheets
  * of the parts under `src/parts/`. It writes `dist/tokens.css` with its type
  * declaration; `src/built-stylesheet.ts`, whose stylesheet `src/index.ts`
- * exports as `STYLESHEET`; and a module `dist/parts/<part>.js` for each part, which
- * exports its rules as a `CSSStyleSheet` for a shadow root to adopt; and
+ * exports as `STYLESHEET`; a module `dist/parts/<part>.js` for each part,
+ * which exports its rules as a `CSSStyleSheet` for a shadow root to adopt; and
  * `src/built-formula-font.ts`, which holds the font of formulas. None of them
  * is committed.
  *
@@ -63,16 +63,14 @@ function variantFile(variant: Variant): string {
 }
 
 /**
- * The tokens of `files` in `directory`, transformed for CSS, with the
- * dictionary they belong to, which also holds the tokens of `context` that
- * they may refer to.
+ * The tokens of `files`, transformed for CSS, with the dictionary they belong
+ * to, which also holds the tokens of `context` that they may refer to.
  */
 async function loadTokens(
-  directory: URL,
   files: readonly string[],
-  context: readonly string[],
+  context: readonly string[] = [],
 ) {
-  const path = (file: string) => fileURLToPath(new URL(file, directory));
+  const path = (file: string) => fileURLToPath(new URL(file, TOKEN_DIRECTORY));
   const dictionary = await new StyleDictionary({
     source: [...context, ...files].map(path),
     usesDtcg: true,
@@ -95,11 +93,10 @@ async function loadTokens(
  * stylesheet a page loads carries no comments.
  */
 async function customProperties(
-  directory: URL,
   files: readonly string[],
-  context: readonly string[] = [],
+  context?: readonly string[],
 ): Promise<string> {
-  const { dictionary, tokens } = await loadTokens(directory, files, context);
+  const { dictionary, tokens } = await loadTokens(files, context);
   return formattedVariables({
     format: "css",
     dictionary: { ...dictionary, allTokens: tokens },
@@ -117,18 +114,14 @@ function cssRule(selector: string, body: string, media?: string): string {
     : `@media ${media} {\n${block.replace(/^(?=.)/gm, "  ")}}\n`;
 }
 
-/** The CSS of the tokens in `directory`. */
-export async function buildCss(
-  directory: URL = TOKEN_DIRECTORY,
-): Promise<string> {
+/** The CSS of the tokens. */
+export async function buildCss(): Promise<string> {
   const colors = async (variant: Variant) =>
     `${colorScheme(variant)}\n${await customProperties(
-      directory,
       [variantFile(variant)],
       ["primitive.tokens.json"],
     )}`;
   const reducedMotion = await customProperties(
-    directory,
     ["reduced-motion.tokens.json"],
     ["primitive.tokens.json"],
   );
@@ -136,7 +129,7 @@ export async function buildCss(
     GENERATED,
     cssRule(
       ":root",
-      `${colorScheme("light")}\n${await customProperties(directory, [
+      `${colorScheme("light")}\n${await customProperties([
         ...SHARED_FILES,
         variantFile("light"),
       ])}`,
@@ -158,13 +151,8 @@ export async function buildCss(
  */
 export async function resolvedTokens(
   variant: Variant,
-  directory: URL = TOKEN_DIRECTORY,
 ): Promise<Map<string, TransformedToken>> {
-  const { tokens } = await loadTokens(
-    directory,
-    [...SHARED_FILES, variantFile(variant)],
-    [],
-  );
+  const { tokens } = await loadTokens([...SHARED_FILES, variantFile(variant)]);
   return new Map(tokens.map((token) => [`--${token.name}`, token]));
 }
 

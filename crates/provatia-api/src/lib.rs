@@ -31,10 +31,10 @@ pub mod text;
 pub use bearer::bearer_token;
 pub use body::{
     MAX_BODY_READ_TIME, MAX_DOCUMENT_BYTES, MAX_DOCUMENT_READ_TIME, MAX_PACKAGE_BYTES, MERGE_PATCH,
-    discard_rest, held_length, next_chunk, read_document, read_limited, received, require_length,
+    held_length, next_chunk, read_document, read_limited, received, require_length,
     require_media_type,
 };
-pub use description::{described, operations_mut};
+pub use description::{operations_mut, router_and_description};
 pub use error::{InvalidField, RequestCode, RequestError, from_path};
 pub use event_position::{EVENT_LIFETIME, EventPosition, EventPositionKey};
 pub use idempotency::{fingerprint, idempotency_key};

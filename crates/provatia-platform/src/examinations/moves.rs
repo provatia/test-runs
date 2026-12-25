@@ -6,6 +6,8 @@
 //! (`specs/platform/entries` "Moving an entry whose attempt is open"). The
 //! module owns the table `entry_moves`.
 
+use std::slice;
+
 use axum::Json;
 use axum::extract::State;
 use provatia_api::{InvalidField, Members, RequestError, member};
@@ -19,17 +21,18 @@ use utoipa::ToSchema;
 
 use super::endpoints::{closed, not_published, unknown};
 use super::entries::endpoints::{EntryView, lock_entry, read_entry, read_entry_again};
-use super::entries::{self, Entry, EntryState};
+use super::entries::{self, Entry, EntryQuery, EntryState};
 use super::publication::issue_codes;
+use super::taken_along::{self, ReadTest};
 use super::withdrawals::reason;
 use super::{Examination, ExaminationState};
 use crate::access::Scope;
 use crate::admission;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once};
+use crate::api::change::{Access, Changed, act_once, authorized};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathIds;
-use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED};
+use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED, KernelProblems};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::PersistentIntervention;
 use crate::kernel::HeldIdentifier;
@@ -38,7 +41,7 @@ use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
 use crate::results::ranks;
 use crate::score_reports;
-use crate::staff::assignments;
+use crate::staff::assignments::{self, Room};
 use crate::state::ApiState;
 
 /// A move of an entry, as the record of an entry and the report of an
@@ -86,19 +89,18 @@ macro_rules! columns {
     };
 }
 
-/// The moves of the entries of `examination`, of the organisation
+/// The moves of `entries` to another examination, of the organisation
 /// `transaction` acts for, in the order they were made.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
-    examination: ExaminationId,
+    entries: &[EntryId],
 ) -> Result<Vec<Move>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
-        " JOIN entries AS moved ON moved.entry_id = move.entry_id
-         WHERE moved.examination_id = $1 ORDER BY move.moved_at, move.entry_id"
+        " WHERE move.entry_id = ANY($1) ORDER BY move.moved_at, move.entry_id"
     ))
-    .bind(examination)
+    .bind(entries)
     .fetch_all(transaction)
     .await
 }
@@ -128,10 +130,12 @@ pub(crate) async fn moved_to(
     entry: EntryId,
 ) -> Result<Option<(String, OffsetDateTime)>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT target.title, target.opens_at
+        "SELECT target.title, COALESCE((hours->>'opens_at')::timestamptz, target.opens_at)
          FROM entry_moves AS move
          JOIN entries AS added ON added.entry_id = move.to_entry_id
          JOIN examinations AS target ON target.examination_id = added.examination_id
+         LEFT JOIN jsonb_array_elements(target.room_hours) AS hours
+             ON hours->>'room' = added.room
          WHERE move.entry_id = $1",
     )
     .bind(entry)
@@ -149,6 +153,10 @@ struct MoveEntry {
     /// Why, in 1 to 500 characters, none a control character.
     #[schema(min_length = 1, max_length = 500)]
     reason: String,
+    /// The room, of 1 to 100 characters, the entry added is in; none when
+    /// omitted.
+    #[schema(value_type = Option<String>, nullable = false, min_length = 1, max_length = 100)]
+    room: Option<Room>,
 }
 
 impl MoveEntry {
@@ -160,9 +168,11 @@ impl MoveEntry {
                 .map_err(|error| error.to_string())
         });
         let reason = members.required("reason", reason);
+        let room = members.optional("room", member::parsed);
         members.finish(examination.zip(reason).map(|(examination, reason)| Self {
             examination,
             reason,
+            room,
         }))
     }
 }
@@ -186,7 +196,10 @@ pub(crate) struct MovedEntry {
                    candidate who could not finish to a make-up examination, with the reason: in one step it \
                    withdraws the entry, as a withdrawal does, and adds to the other an entry of the same \
                    candidate record that has made no attempt, with an access code once that examination is \
-                   published, which the answer discloses once, as adding an entry does. An attempt open at the \
+                   published, which the answer discloses once, and in the room the request names, if any, as \
+                   adding an entry does. The entry added states the additional time, the values of context \
+                   variables, and the scores from elsewhere of the one withdrawn, but for those that the test \
+                   there does not take. An attempt open at the \
                    move is completed with the responses saved so far, once the kernel answers, which \
                    is no termination: the record of the entry and the report of the examination hold the move. \
                    A moved entry is not reinstated.",
@@ -199,8 +212,9 @@ pub(crate) struct MovedEntry {
     responses(
         (status = 200, description = "The entry, withdrawn, and the entry added", body = MovedEntry),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
-        (status = 409, description = "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its examination is a draft: `examination_not_published`; it, or the other examination, is closed: `examination_closed`; or the candidate record has an entry in the other examination: `entry_exists`"),
+        (status = 409, description = "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its examination is a draft: `examination_not_published`; it, or the other examination, is closed: `examination_closed`; the candidate record has an entry in the other examination: `entry_exists`; or what the entry takes along, or the test that takes it, was changed meanwhile: `examination_changed`"),
         (status = 422, description = "The reason is missing or outside its bounds, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`"),
+        KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -219,6 +233,14 @@ pub(crate) async fn move_entry(
     let request = MoveEntry::read(members)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
+    let (transaction, _) =
+        authorized(state.pool(), organization, actor, Scope::ExaminationsWrite).await?;
+    let named = EntryQuery {
+        entries: Some(&[entry]),
+        ..EntryQuery::of(examination)
+    };
+    let between = (examination, request.examination);
+    let test = taken_along::read_test(&state, organization, transaction, between, &named).await?;
     let (moved, completion) = act_once(
         &state.database,
         organization,
@@ -232,6 +254,7 @@ pub(crate) async fn move_entry(
                 (&state, organization, actor),
                 (examination, entry),
                 &request,
+                test.as_ref(),
             )
             .await
         },
@@ -285,14 +308,17 @@ async fn complete(
 /// `organization`, in `transaction`, and stores the completion of its open
 /// attempt, if any, which the kernel is asked for once the move commits: an
 /// attempt completed before would be taken for one its candidate ended, and
-/// released.
+/// released. The entry added states what the one withdrawn does, but for what
+/// the test of the other examination, `test` where it had to be read, does not
+/// take.
 async fn record(
     transaction: &mut PgConnection,
     (state, organization, actor): (&ApiState, OrganizationId, Actor),
     (examination, entry): (ExaminationId, EntryId),
     request: &MoveEntry,
+    test: Option<&ReadTest>,
 ) -> Result<Changed<(Json<MovedEntry>, Option<PersistentIntervention>)>, ApiError> {
-    let (moved, other) = movable(transaction, actor, (examination, entry), request).await?;
+    let (moved, held, other) = movable(transaction, actor, (examination, entry), request).await?;
     let open = moved.attempt.as_ref().filter(|_| moved.open_attempt);
     let completion = match open {
         Some(attempt) => {
@@ -313,6 +339,7 @@ async fn record(
     };
     let from = [
         EntryState::Absent,
+        EntryState::Refused,
         EntryState::Completed,
         EntryState::Admitted,
         EntryState::Withdrawn,
@@ -322,17 +349,17 @@ async fn record(
     score_reports::queue(transaction, &[entry]).await?;
     admission::end_entry_tokens(transaction, &moved).await?;
     let target = request.examination;
-    let entered = entries::insert(
+    let mut added = entries::insert(
         transaction,
         organization,
         target,
         &[moved.candidate_record],
-        None,
+        request.room.as_ref(),
     )
-    .await?
-    .into_iter()
-    .next()
-    .ok_or_else(|| entry_exists(target))?;
+    .await?;
+    let former = slice::from_ref(&moved);
+    taken_along::take_along(transaction, (&held, &other), test, former, &mut added).await?;
+    let entered = added.pop().ok_or_else(|| entry_exists(target))?;
     let added = entered.id;
     let view = if other.state == ExaminationState::Published {
         let mut issued = issue_codes(transaction, state, organization, target, &[added]).await?;
@@ -373,14 +400,14 @@ async fn record(
 
 /// The entry `entry`, of `examination` of the organisation `transaction` acts
 /// for, locked, once `actor` may move it as `request` asks
-/// (`specs/platform/entries` "Move refused"), and the examination it is moved
-/// to.
+/// (`specs/platform/entries` "Move refused"), `examination`, and the one it is
+/// moved to.
 async fn movable(
     transaction: &mut PgConnection,
     actor: Actor,
     (examination, entry): (ExaminationId, EntryId),
     request: &MoveEntry,
-) -> Result<(Entry, Examination), ApiError> {
+) -> Result<(Entry, Examination, Examination), ApiError> {
     let held = super::lock_shared(transaction, examination)
         .await?
         .ok_or_else(|| unknown(examination))?;
@@ -393,14 +420,14 @@ async fn movable(
     let other = super::lock_shared(transaction, target)
         .await?
         .filter(|_| target != examination)
-        .ok_or_else(|| {
-            ApiError::from(RequestError::Invalid(vec![InvalidField::new(
-                "/examination",
-                format!("no other examination of the organisation is {target}"),
-            )]))
-        })?;
+        .ok_or_else(|| no_other("/examination", target))?;
     if other.state == ExaminationState::Closed {
         return Err(closed(target));
+    }
+    if let Some(room) = &request.room {
+        assignments::coverage(transaction, actor, target)
+            .await?
+            .require(Some(room.as_str()))?;
     }
     let locked = lock_entry(transaction, actor, examination, entry).await?;
     if moved_to(transaction, entry).await?.is_some() {
@@ -426,7 +453,7 @@ async fn movable(
     if entered {
         return Err(entry_exists(target));
     }
-    Ok((locked, other))
+    Ok((locked, held, other))
 }
 
 /// Records the move of `entry` to the entry `added` of the examination
@@ -456,6 +483,13 @@ async fn insert(
     .execute(transaction)
     .await?;
     Ok(())
+}
+
+/// The refusal of a request whose member at `field` names `examination`, which
+/// is no other examination of the organisation.
+pub(super) fn no_other(field: &str, examination: ExaminationId) -> ApiError {
+    let detail = format!("no other examination of the organisation is {examination}");
+    RequestError::Invalid(vec![InvalidField::new(field, detail)]).into()
 }
 
 /// The refusal of a move to `examination`, in which the candidate record

@@ -24,6 +24,54 @@ use provatia_service_testing::validate_against_schema;
 use crate::any::{BLOCKS, HELPED, any_passage, any_question};
 use crate::support::{answer_option, identifier, points, question};
 
+/// What the elements of a question may state and mean the same without: the
+/// defaults of the XSD, and the name of the tool that wrote the item.
+const SAYING_NOTHING: [&str; 25] = [
+    "qti-assessment-item adaptive='false' tool-name='Pen' tool-version='2'",
+    "qti-associable-hotspot match-min='0' show-hide='show'",
+    "qti-card-entry default='false'",
+    "qti-choice-interaction max-choices='1' min-choices='0' orientation='vertical' dir='auto' shuffle='false'",
+    "qti-extended-text-interaction base='10' format='plain' min-strings='0'",
+    "qti-feedback-block show-hide='show'",
+    "qti-gap required='false' show-hide='show'",
+    "qti-gap-img match-min='0' show-hide='show'",
+    "qti-gap-match-interaction max-associations='1' shuffle='false'",
+    "qti-gap-text match-min='0' show-hide='show'",
+    "qti-graphic-gap-match-interaction max-associations='1'",
+    "qti-hotspot-choice show-hide='show'",
+    "qti-hotspot-interaction max-choices='1' min-choices='0'",
+    "qti-hottext show-hide='show'",
+    "qti-hottext-interaction max-choices='1' min-choices='0'",
+    "qti-inline-choice fixed='false' show-hide='show'",
+    "qti-inline-choice-interaction min-choices='0' required='false' shuffle='false'",
+    "qti-map-entry case-sensitive='false'",
+    "qti-mapping default-value='0'",
+    "qti-match-interaction max-associations='1' min-associations='0' shuffle='false'",
+    "qti-media-interaction loop='false' max-plays='0' min-plays='0'",
+    "qti-outcome-declaration normal-minimum='0.0'",
+    "qti-simple-associable-choice match-min='0'",
+    "qti-simple-choice dir='auto' fixed='false' show-hide='show'",
+    "qti-text-entry-interaction base='10'",
+];
+
+/// `document` with `attribute` on each element `element` that states none of
+/// its name.
+fn stating(document: &str, element: &str, attribute: &str) -> String {
+    let name = attribute.split('=').next().expect("a name");
+    let start = format!("<{element}");
+    let mut parts = document.split(&start);
+    let mut stated = parts.next().expect("a start").to_owned();
+    for part in parts {
+        stated.push_str(&start);
+        let tag = part.split('<').next().expect("a tag");
+        if tag.starts_with([' ', '/', '>']) && !tag.contains(&format!(" {name}=")) {
+            stated.extend([" ", attribute]);
+        }
+        stated.push_str(part);
+    }
+    stated
+}
+
 proptest! {
     /// platform/questions#Question read as it was written
     #[test]
@@ -33,6 +81,19 @@ proptest! {
             TestCaseError::fail(format!("{obstacles:?}\n{document}"))
         })?;
         prop_assert_eq!(&read, &question, "{}", document);
+    }
+
+    /// platform/questions#Item that states what holds without it
+    #[test]
+    fn what_says_nothing_in_an_item_makes_no_difference(question in any_question()) {
+        let mut document = question.document(&identifier("q1"));
+        for line in SAYING_NOTHING {
+            let (element, attributes) = line.split_once(' ').expect("an element");
+            for attribute in attributes.split(' ') {
+                document = stating(&document, element, attribute);
+            }
+        }
+        prop_assert_eq!(Question::read(&document), Ok(question), "{}", document);
     }
 
     /// An attribute that no question knows, on any element of an item, is
@@ -52,9 +113,30 @@ proptest! {
             .collect();
         let (before, after) = document.split_at(ends[place.index(ends.len())]);
         let added = format!("{before} data-added=\"1\"{after}");
-        if let Ok(read) = Question::read(&added) {
-            let written = read.document(&identifier("q1"));
-            prop_assert!(written.contains("data-added=\"1\""), "{}", added);
+        match Question::read(&added) {
+            Ok(read) => {
+                let written = read.document(&identifier("q1"));
+                prop_assert!(written.contains("data-added=\"1\""), "{}", added);
+            }
+            Err(obstacles) => prop_assert!(!obstacles.is_empty(), "{}", added),
+        }
+    }
+
+    /// An item that lacks an attribute is read as what it still says, or the
+    /// refusal names something.
+    #[test]
+    fn nothing_left_out_of_an_item_is_missed_unnamed(
+        question in any_question(),
+        place in any::<prop::sample::Index>(),
+    ) {
+        let document = question.document(&identifier("q1"));
+        let values: Vec<_> = document.match_indices("=\"").map(|(at, _)| at).collect();
+        let value = values[place.index(values.len())];
+        let start = document[..value].rfind(char::is_whitespace).expect("a name begins");
+        let (_, after) = document[value + 2..].split_once('"').expect("a value ends");
+        let without = format!("{}{after}", &document[..start]);
+        if let Err(obstacles) = Question::read(&without) {
+            prop_assert!(!obstacles.is_empty(), "{}", without);
         }
     }
 
@@ -81,7 +163,7 @@ proptest! {
 fn the_document_of_a_passage_is_valid() {
     let passage = Passage {
         title: "The rivers of Mars".to_owned(),
-        language: "ar".parse().expect("a language"),
+        language: Some("ar".parse().expect("a language")),
         text: [
             &BLOCKS.concat(),
             HELPED,
@@ -269,10 +351,7 @@ fn an_answer_that_a_marker_scores_states_its_range_and_hides_its_guide() {
     });
     for answers in [essay, spoken] {
         let document = question(Some(points("10")), answers).document(&identifier("q1"));
-        assert!(
-            document.contains("normal-maximum=\"10\" normal-minimum=\"0\" mastery-value")
-                || document.contains("external-scored=\"human\"")
-        );
+        assert!(document.contains("external-scored=\"human\""));
         let item = AssessmentItem::read(&document).expect("an item");
         let candidate = item.view(provatia_qti::View::Candidate).to_xml();
         assert!(!candidate.contains("iron oxide"), "{candidate}");

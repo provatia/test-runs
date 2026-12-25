@@ -1,0 +1,279 @@
+{
+  "title": "An item whose response processing adds the scores of a marker to that of its choice has the sum once each is supplied, and so has the test, also after the item is re-evaluated against a version that corrects its text",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.5.10 \"external-scored\" Characteristic Description",
+      "quote": "This identifies whether or not the value for this outcome is produced by human or by machine scoring."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.9 Outcome Processing",
+      "quote": "The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions described by the outcome rules."
+    }
+  ],
+  "interpretations": ["INT-044"],
+  "scenarios": [
+    "qti/item-processing#Marks added to the score of a choice",
+    "qti/test-processing#External score after the test"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Evaporation"
+            }
+          },
+          "ESSAY": {
+            "base": {
+              "string": "Water evaporates, condenses into clouds, and falls as rain."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "CHOICES": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "variables": {
+                "CHOICE": {
+                  "base": {
+                    "float": 1
+                  }
+                },
+                "CONTENT": {
+                  "base": {
+                    "float": 0
+                  }
+                },
+                "LANGUAGE": {
+                  "base": {
+                    "float": 0
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              },
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "human"
+                },
+                {
+                  "outcome": "LANGUAGE",
+                  "kind": "human"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T11:00:00Z",
+      "input": {
+        "type": "externalScore",
+        "item": "I1",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "CHOICES": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 4
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "variables": {
+                "CHOICE": {
+                  "base": {
+                    "float": 1
+                  }
+                },
+                "CONTENT": {
+                  "base": {
+                    "float": 3
+                  }
+                },
+                "LANGUAGE": {
+                  "base": {
+                    "float": 0
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 4
+                  }
+                }
+              },
+              "awaitingExternalScore": [
+                {
+                  "outcome": "LANGUAGE",
+                  "kind": "human"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T11:00:10Z",
+      "input": {
+        "type": "externalScore",
+        "item": "I1",
+        "outcome": "LANGUAGE",
+        "value": {
+          "base": {
+            "float": 1
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "CHOICES": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 5
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "variables": {
+                "CHOICE": {
+                  "base": {
+                    "float": 1
+                  }
+                },
+                "CONTENT": {
+                  "base": {
+                    "float": 3
+                  }
+                },
+                "LANGUAGE": {
+                  "base": {
+                    "float": 1
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 5
+                  }
+                }
+              },
+              "awaitingExternalScore": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T12:00:00Z",
+      "input": {
+        "type": "reevaluate",
+        "item": "I1",
+        "document": "item-corrected.xml"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "CHOICES": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 5
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "variables": {
+                "CHOICE": {
+                  "base": {
+                    "float": 1
+                  }
+                },
+                "CONTENT": {
+                  "base": {
+                    "float": 3
+                  }
+                },
+                "LANGUAGE": {
+                  "base": {
+                    "float": 1
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 5
+                  }
+                }
+              },
+              "awaitingExternalScore": []
+            }
+          }
+        }
+      }
+    }
+  ]
+}

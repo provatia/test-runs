@@ -23,11 +23,11 @@ use crate::support::KERNEL;
 /// Fills an organisation with 100,000 audit records, 50,000 candidate
 /// records in 500 groups, and 100 examinations, two of each of 50 tests, of
 /// 1,000 entries, each with an attempt, an incident, and a response to mark,
-/// of which all but the last examination's are settled and released, and
-/// gathers the statistics of them. The first half of the examinations is closed, of which all but the
+/// of which all but the last examination's are marked, settled, and released,
+/// and gathers the statistics of them. The first half of the examinations is closed, of which all but the
 /// first three show their candidates nothing and release nothing. The rows
 /// refer to others of the same numbers, and not to a kernel's attempt.
-const LARGE_INSTALLATION: [&str; 11] = [
+const LARGE_INSTALLATION: [&str; 12] = [
     // A foreign key is checked by a trigger, which the owner's setting
     // turns off.
     "SET session_replication_role = replica",
@@ -78,6 +78,12 @@ const LARGE_INSTALLATION: [&str; 11] = [
             '{SCORE}',
             CASE WHEN n > 99000 THEN 'awaiting_first' ELSE 'settled' END
      FROM organizations, generate_series(1, 100000) AS n",
+    "INSERT INTO marks
+         (organization_id, mark_id, response_id, marker, marker_id, outcome_values, pending,
+          recorded_at)
+     SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
+            '{}', false, now()
+     FROM responses WHERE state = 'settled'",
     "INSERT INTO incidents
          (organization_id, incident_id, examination_id, entry_id, text, recorder, recorder_id,
           occurred_at, recorded_at)
@@ -289,15 +295,19 @@ async fn a_reading_of_a_question_is_looked_for_through_the_index_of_its_version(
     assert!(plan.contains("audit_record_id >= "), "{plan}");
 }
 
-/// An examination read alone looks for the items it does not link among
-/// those of every published examination through their index, and reads no
-/// row of an item it does not hold.
+/// An examination read alone looks for its items among those of every
+/// published examination through their index, and reads no row of an item it
+/// does not hold.
 #[tokio::test]
 async fn the_examinations_that_share_items_are_found_through_the_items_index() {
     let description = json!({
         "title": "Planets", "qti_identifier": "planets", "root": "rot_01m92px12qfcma3avvey6jgs5a",
         "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
-        "adaptive_sections": [], "features": [], "items": ["q7", "q8"], "vendor_extensions": [], "misfit_rules": [],
+        "adaptive_sections": [], "features": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
+        "items": [
+            { "qti_identifier": "q7", "title": "Tides" },
+            { "qti_identifier": "q8", "title": "Moons" },
+        ],
     });
     let kernel = StandIn::start(StatusCode::OK, "application/json", description.to_string()).await;
     let instance = Instance::on(
@@ -380,7 +390,8 @@ async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
          FROM organizations, generate_series(1, 100000) AS n",
         r#"INSERT INTO test_outlines (organization_id, test_id, version, outline)
          SELECT organization_id, 'tst_' || lpad(n::text, 26, '0'), 1,
-                '{ "outcomes": [], "parts": [], "declares_context_variables": false }'
+                '{ "title": "Planets", "outcomes": [], "parts": [], "timed_units": [],
+                   "candidate_needs": { "scores": [], "parts": [] }, "device_check": "none" }'
          FROM organizations, generate_series(1, 100000) AS n"#,
         "INSERT INTO question_sets (organization_id, section_id, version, qti_identifier,
                                     question_set, item_versions, points)

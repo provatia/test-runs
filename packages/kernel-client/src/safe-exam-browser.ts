@@ -1,7 +1,7 @@
 /**
  * What Safe Exam Browser's JavaScript API gives a page, sent with each
  * request to a service of another host than the page's, to which the
- * browser sends its own headers not (`specs/kernel/safe-exam-browser`
+ * browser sends no headers of its own (`specs/kernel/safe-exam-browser`
  * "Hashes of Safe Exam Browser"). The developer page "Config Key" of Safe
  * Exam Browser, read on 2026-12-19, defines the API: each value is the
  * hash of a key for the address the page was loaded from.

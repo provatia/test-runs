@@ -109,9 +109,10 @@ export function reportPage(
   back: string,
   onBack: () => void,
 ): TemplateResult {
-  const words = REPORT_STRINGS[locale.language];
+  const { language } = locale;
+  const words = REPORT_STRINGS[language];
   const download = async () => {
-    const printed = documentRequest(locale.language);
+    const printed = documentRequest(language);
     const document = await downloaded((entryToken, signal) =>
       requestFile("POST", `/v1/entry/reports/${report.number}/document`, {
         bearer: entryToken,
@@ -125,7 +126,7 @@ export function reportPage(
   };
   return html`<h1 tabindex="-1">${words.title}</h1>
     <p>${`${words.number}: ${grouped(report.number)}`}</p>
-    ${reportValues(locale, report)}
+    ${reportValues(language, report)}
     <figure>
       <img
         src=${toSvgDataURL(qrCodeOf(report.qr_code), {

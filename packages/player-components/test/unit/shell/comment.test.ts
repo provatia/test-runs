@@ -163,3 +163,42 @@ test("the host takes what it was not asked to save, once, also while the comment
   expect(element.take()).toBe("Check units");
   expect(element.take()).toBeUndefined();
 });
+
+test("a comment whose field is not shown yet is asked to be saved neither as nothing nor at all", async () => {
+  const element = document.createElement("provatia-comment");
+  element.comment = "Check units";
+  const asked: string[] = [];
+  element.addEventListener(SaveCommentEvent.type, (event) => {
+    asked.push(event.comment);
+  });
+  placeInPage(element);
+  element.save();
+  expect(element.take()).toBeUndefined();
+  await element.updateComplete;
+  element.save();
+  expect(asked).toEqual([]);
+});
+
+test("a text is asked to be saved again where another page has saved a different one since", async () => {
+  const element = document.createElement("provatia-comment");
+  placeInPage(element);
+  await element.updateComplete;
+  const asked: string[] = [];
+  element.addEventListener(SaveCommentEvent.type, (event) => {
+    asked.push(event.comment);
+    element.comment = event.comment;
+  });
+  const field = element.shadowRoot?.querySelector("textarea");
+  if (field == null) {
+    throw new Error("the comment component shows no field");
+  }
+  await userEvent.fill(field, "Check units");
+  element.save();
+  await element.updateComplete;
+  element.comment = "Check signs";
+  await element.updateComplete;
+  expect(field.value).toBe("Check signs");
+  await userEvent.fill(field, "Check units");
+  element.save();
+  expect(asked).toEqual(["Check units", "Check units"]);
+});

@@ -1,10 +1,10 @@
 {
-  "title": "In a nonlinear test part a move to the next item 10 seconds into an item whose minimum time is 60 seconds is accepted",
-  "features": ["I-16"],
+  "title": "In a nonlinear test part a candidate leaves an item and its section, each with a minimum time of 60 seconds, after 15",
+  "features": ["S-2", "I-16"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+      "section": "A.2 QTI Sections, S-2 Time Limits Section Level"
     },
     {
       "document": "QTI 3 Conformance Certification Guide",
@@ -16,6 +16,7 @@
       "quote": "Minimum times are applicable to qti-assessment-sections and qti-assessment-items only when linear navigation mode is in effect."
     }
   ],
+  "interpretations": ["INT-024"],
   "scenarios": ["qti/test-processing#Minimum time in a nonlinear part"],
   "subject": {
     "test": "test.xml"

@@ -1,6 +1,6 @@
 [package]
 name = "provatia-runtime-adapter"
-description = "The adapter of the conformance suite for provatia-qti-runtime, and the interpreter of its runtime fixtures, which the corpus test of provatia-qti-runtime uses too."
+description = "The adapter of the conformance suite for provatia-qti-runtime, and the interpreter of its runtime fixtures, which tests of other crates use too."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ bytes.workspace = true
 provatia-qti.workspace = true
 provatia-qti-package.workspace = true
 provatia-qti-runtime.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 time = { workspace = true, features = ["parsing"] }
 

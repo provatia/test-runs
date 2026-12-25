@@ -1,8 +1,7 @@
-import { indexedDbStore } from "@provatia/attempt-controller";
 import { nextEvent } from "@provatia/browser-testing/events";
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
 import type {
-  AttemptId,
+  FileId,
   ItemKey,
   ResponseId,
   SaveId,
@@ -24,11 +23,14 @@ import {
   ResponseDelayedEvent,
 } from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
+import { storedSaves } from "@provatia/player-testing/indexed-db";
 import { typeText } from "@provatia/player-testing/typing";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import {
   AttemptCompletedEvent,
+  AttemptLoadedEvent,
   PositionChangedEvent,
   type ProvatiaPlayer,
 } from "../../src/index.ts";
@@ -37,6 +39,7 @@ import {
   interceptRequests,
   moveTo,
   noticesOf,
+  openPlayer,
   placePlayer,
   recordRequests,
   textOf,
@@ -255,23 +258,29 @@ test("text typed as a client suspends the attempt is told as not saved where the
 test("a page opened again tells of the last change that the end of the attempt overtook on the page before", async () => {
   const { attempt, candidateSessionToken } = await startAttemptOf(SAMPLE);
   await (await candidateClient(candidateSessionToken)).end();
-  // What the page before left on the device.
-  const store = indexedDbStore();
-  await store.put({
-    id: "overtaken" as SaveId,
-    attempt: attempt as AttemptId,
-    item: ESSAY as ItemKey,
-    response: "RESPONSE" as ResponseId,
-    value: { base: null },
-    order: 0,
+  await nextEvent(await openPlayer(SAMPLE), AttemptLoadedEvent.type);
+  // What the page before left on the device, in the database that the player
+  // of another attempt made.
+  await storedSaves({
+    put: [
+      {
+        version: 1,
+        id: "overtaken",
+        attempt,
+        item: ESSAY,
+        response: "RESPONSE",
+        value: { base: null },
+        order: 0,
+      },
+    ],
   });
   const player = placePlayer(candidateSessionToken);
   await expect
     .poll(() => noticesOf(player))
     .toEqual([ENGLISH.strings.notices.unsaved.ended(undefined)]);
   await expect
-    .poll(async () => (await store.list(attempt as AttemptId)).saves)
-    .toEqual([]);
+    .poll(() => storedSaves({}))
+    .not.toContainEqual(expect.objectContaining({ attempt }));
 });
 
 /**
@@ -295,6 +304,36 @@ async function chooseFile() {
     .toBe(ENGLISH.strings.save.saving);
   return { player, candidateSessionToken };
 }
+
+/** player/rendering#File cleared */
+test("a file the candidate clears is gone from the kernel, which holds it again once they restore it", async () => {
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
+  await moveTo(candidateSessionToken, "UPLOAD");
+  const client = await candidateClient(candidateSessionToken);
+  /** The candidate file the kernel holds as the response, if any. */
+  const held = async () => {
+    const { responses } = await client.item();
+    const response = responses["RESPONSE" as ResponseId] as
+      { base: { file: { id: FileId } } | null } | undefined;
+    return response?.base?.file.id;
+  };
+  const player = placePlayer(candidateSessionToken);
+  const input = await whenShown(player, 'input[type="file"]');
+  await userEvent.upload(
+    input,
+    new File(["%PDF"], "moons.pdf", { type: "application/pdf" }),
+  );
+  const first = await vi.waitUntil(held);
+  const control = await whenShown(player, ".clear[data-shown]");
+  await userEvent.click(control);
+  await expect.poll(held).toBeUndefined();
+  await expect(client.file(first)).rejects.toMatchObject({
+    problem: { code: "not_found" },
+  });
+  await userEvent.click(control);
+  const second = await vi.waitUntil(held);
+  expect(await (await client.file(second)).text()).toBe("%PDF");
+});
 
 /** player/shell#File read as the candidate answers beside it */
 test("a file that is still being read is not said to be saved once another answer of the question is", async () => {
@@ -372,6 +411,44 @@ test("text typed after Next on an item that has closed is not recorded, and the 
     .toEqual([ENGLISH.strings.notices.unsaved.closed(PLACE)]);
   expect(textOf(player, '[part="status"]')).toBe(ENGLISH.strings.save.unsaved);
 });
+
+/** player/attempt-controller#Answer with characters the kernel refuses */
+test.each([
+  {
+    interaction: "provatia-extended-text-interaction",
+    item: ESSAY,
+    response: "RESPONSE" as ResponseId,
+  },
+  {
+    interaction: "provatia-text-entry-interaction",
+    item: "TEXT_ENTRY",
+    response: "TYPED" as ResponseId,
+  },
+])(
+  "text with half a surrogate pair and U+0000 in a $interaction is saved, and so is what the candidate types after it",
+  async ({ interaction, item, response }) => {
+    const { candidateSessionToken } = await startAttemptOf(SAMPLE);
+    await moveTo(candidateSessionToken, item);
+    const player = placePlayer(candidateSessionToken);
+    const field = (await whenShown(
+      await whenShown(player, interaction),
+      "input, textarea",
+    )) as HTMLInputElement | HTMLTextAreaElement;
+    const client = await candidateClient(candidateSessionToken);
+    const recorded = async () => (await client.item()).responses[response];
+    typeText(field, "687 \ud83d\0");
+    await expect
+      .poll(recorded)
+      .toEqual({ base: { string: "687 \ufffd\ufffd" } });
+    typeText(field, " days");
+    await expect
+      .poll(recorded)
+      .toEqual({ base: { string: "687 \ufffd\ufffd days" } });
+    await expect
+      .poll(() => textOf(player, '[part="status"]'))
+      .toBe(ENGLISH.strings.save.saved);
+  },
+);
 
 /** player/shell#Save state while the candidate types */
 test("the save indicator shows text just typed as being saved, and as saved once the kernel has it", async () => {

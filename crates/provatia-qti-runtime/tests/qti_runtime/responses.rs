@@ -452,7 +452,8 @@ fn an_interaction_or_a_choice_inside_hidden_content_takes_no_response() {
     let item = support::item_from(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="hidden" title="Moons" adaptive="true" time-dependent="false">
              <qti-response-declaration identifier="MOONS" cardinality="multiple" base-type="directedPair"/>
-             <qti-response-declaration identifier="REASON" cardinality="single" base-type="string"/>
+             <qti-response-declaration identifier="YEAR" cardinality="single" base-type="integer"/>
+             <qti-response-declaration identifier="TYPED" cardinality="single" base-type="string"/>
              <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
              <qti-template-declaration identifier="LEVEL" cardinality="single" base-type="identifier"/>
              <qti-item-body>
@@ -461,7 +462,7 @@ fn an_interaction_or_a_choice_inside_hidden_content_takes_no_response() {
                  <p>Mars: <qti-gap identifier="Mars"/><qti-template-inline template-identifier="LEVEL" identifier="hard">, Jupiter: <qti-gap identifier="Jupiter"/></qti-template-inline></p>
                </qti-gap-match-interaction>
                <qti-feedback-block outcome-identifier="FEEDBACK" identifier="explain">
-                 <qti-content-body><p>Why? <qti-text-entry-interaction response-identifier="REASON"/></p></qti-content-body>
+                 <qti-content-body><p>Found in <qti-text-entry-interaction response-identifier="YEAR" string-identifier="TYPED"/></p></qti-content-body>
                </qti-feedback-block>
              </qti-item-body>
            </qti-assessment-item>"#,
@@ -469,14 +470,16 @@ fn an_interaction_or_a_choice_inside_hidden_content_takes_no_response() {
     let mut session = ItemSession::new(&item, 1);
     session.begin(&item, at(0)).expect("the attempt begins");
     let before = session.clone();
-    let reason = Identifier::from_static("REASON");
-    let typed = VariableValue::Single(Single::String("It is closest".to_owned()));
-    assert_eq!(
-        session.respond(&item, BTreeMap::from([(reason.clone(), typed)])),
-        Err(ItemInputError::Hidden(reason)),
-        "the feedback around the text entry is hidden"
-    );
-    assert_eq!(session, before);
+    let typed = VariableValue::Single(Single::String("1877".to_owned()));
+    for (response, value) in [("YEAR", integer(1877)), ("TYPED", typed)] {
+        let response = Identifier::from_static(response);
+        assert_eq!(
+            session.respond(&item, BTreeMap::from([(response.clone(), value)])),
+            Err(ItemInputError::Hidden(response)),
+            "the feedback around the text entry is hidden"
+        );
+        assert_eq!(session, before);
+    }
     let pair = |gap: &'static str| {
         VariableValue::Multiple(vec![Single::DirectedPair(Pair {
             first: Identifier::from_static("Phobos"),

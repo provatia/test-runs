@@ -1,6 +1,5 @@
 {
   "title": "Inline feedback inside a choice, in the item as presented after response processing, is shown at that choice",
-  "features": ["Q-2"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

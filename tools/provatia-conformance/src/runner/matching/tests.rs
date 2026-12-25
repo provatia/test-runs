@@ -49,6 +49,12 @@ fn an_empty_container_and_an_empty_string_match_null() {
         assert_eq!(run(&null, &empty), Ok(()));
         assert_eq!(run(&empty, &null), Ok(()));
     }
+    for malformed in [
+        json!({ "list": [] }),
+        json!({ "list": { "identifier": [], "integer": [] } }),
+    ] {
+        assert!(run(&json!({ "list": null }), &malformed).is_err());
+    }
     assert_eq!(
         run(
             &json!({ "base": null }),
@@ -503,7 +509,7 @@ fn permutation_keeps_fixed_identifiers_in_place() {
     assert_eq!(run(&matcher, &json!(["C", "A", "B", "D"])), Ok(()));
     assert_eq!(
         run(&matcher, &json!(["D", "A", "B", "C"])),
-        Err(r#"report: D is fixed at position 3 of ["A", "B", "C", "D"], reported ["D", "A", "B", "C"]"#.to_owned())
+        Err(r#"report: expected D in its place of ["A", "B", "C", "D"], reported ["D", "A", "B", "C"]"#.to_owned())
     );
     assert_eq!(
         run(&matcher, &json!(["A", "B", "C"])),
@@ -518,6 +524,23 @@ fn permutation_keeps_fixed_identifiers_in_place() {
             &json!({ "list": { "identifier": ["B", "A", "C", "D"] } })
         ),
         Ok(())
+    );
+}
+
+#[test]
+fn a_matcher_that_cannot_hold_or_be_read_fails() {
+    assert_eq!(
+        run(
+            &json!({ "$permutationOf": ["A", "B"], "$fixed": ["C"] }),
+            &json!(["B", "A"])
+        ),
+        Err(r#"report: expected C in its place of ["A", "B"], reported ["B", "A"]"#.to_owned())
+    );
+    let unread = run(&json!({ "$permutation": ["A"] }), &json!(["A"]))
+        .expect_err("a matcher of an unknown member is no expectation");
+    assert!(
+        unread.starts_with("report: cannot read the matcher: unknown field `$permutation`"),
+        "{unread}"
     );
 }
 
@@ -636,10 +659,10 @@ fn captured_values_are_checked_and_substituted() {
         ),
         Err(r#"order[0]: expected "B", reported "A""#.to_owned())
     );
-    let input = json!({ "type": "respond", "responses": { "R": { "$captured": "order" } } });
+    let input = json!({ "type": "respond", "responses": { "R": [{ "$captured": "order" }] } });
     assert_eq!(
         substitute(&input, &captures),
-        Ok(json!({ "type": "respond", "responses": { "R": ["B", "A"] } }))
+        Ok(json!({ "type": "respond", "responses": { "R": [["B", "A"]] } }))
     );
     assert_eq!(
         substitute(&json!({ "$captured": "missing" }), &captures),

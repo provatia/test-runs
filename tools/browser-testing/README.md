@@ -15,7 +15,8 @@
 | `src/gallery.ts` | `builtGallery`, the stories and documentation pages of a gallery Storybook built, which fails while a source of the gallery is newer than the build |
 | `src/gallery-configuration.ts`, `src/serve-gallery.ts` | The Playwright configuration of a gallery's tests, and the server of the built gallery it starts |
 | `src/gallery-tests.ts` | The tests of a gallery a package declares in its Playwright suite: a screenshot of each story in each variant, the axe-core rules of WCAG 2.2 level AA on each, and each entry's page of its documentation and every story |
-| `src/wcag.ts` | `WCAG_TAGS`, the tags of the axe-core rules of WCAG 2.2 level AA, and `wcagFindings`, the results of a run that fail a test, given those left undecided that a package's tests accept |
+| `src/layout.ts` | `layoutFailures`, what of a page a person cannot read or press with its text as it is and at 200 %: a page wider than its window, a text cut short, and what lies over something else |
+| `src/wcag.ts` | `WCAG_TAGS`, the tags of the axe-core rules of WCAG 2.2 level AA, `wcagResults`, what these say of a page and its frames, and `wcagFindings`, the results that fail a test, given those left undecided that a package's tests accept |
 | `src/services.ts` | Starting a service's executable, reading what it prints, waiting until it answers, and stopping it |
 | `src/suite-configuration.ts`, `src/service-logs.ts` | What the Playwright configurations of the suites share, and their project that hears VoiceOver: a test that fails leaves a picture of each open page and a trace, and a run that fails prints the last lines of its services' logs, and their requests that were slow or got no answer |
 | `src/static-server.ts` | Serving a test page's files as a production server does |

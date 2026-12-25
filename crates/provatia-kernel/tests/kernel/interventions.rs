@@ -9,7 +9,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use provatia_service_testing::LoggedStatement;
+use provatia_service_testing::{LoggedStatement, database_now};
 
 use crate::support::documents::timed_planets;
 use crate::support::{
@@ -38,7 +38,7 @@ async fn intervened(attempt: &CandidateAttempt, action: &str) -> Value {
 /// An attempt of the planets test, which allows 30 minutes, whose first item
 /// the candidate retrieves.
 async fn timed() -> CandidateAttempt {
-    let attempt = CandidateAttempt::start_of_package(&timed_planets(
+    let attempt = CandidateAttempt::start_with_own_clock(&timed_planets(
         r#"<qti-time-limits max-time="1800"/>"#,
         "",
     ))
@@ -56,8 +56,6 @@ async fn a_suspended_attempt_resumes_with_the_time_it_had_left() {
     assert_eq!(suspended["state"], "suspended");
     let left = seconds_left(&suspended, "planets");
     assert!((1_700.0..1_800.0).contains(&left), "{suspended}");
-    // A deadline would complete the attempt once its 30 minutes passed,
-    // longer than a test may wait, so the test reads that none is kept.
     let database = attempt.tenant.database();
     let deadlines: i64 = sqlx::query_scalar("SELECT count(*) FROM attempt_deadlines")
         .fetch_one(&database)
@@ -69,8 +67,7 @@ async fn a_suspended_attempt_resumes_with_the_time_it_had_left() {
     );
 
     // The kernel's clock runs on while the attempt stands still.
-    // The passage of time is the scenario's condition, so the test sleeps.
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    attempt.pass(Duration::from_hours(1)).await;
     let read = attempt
         .tenant
         .client
@@ -83,9 +80,9 @@ async fn a_suspended_attempt_resumes_with_the_time_it_had_left() {
         "a suspended attempt's time stands still"
     );
 
-    let resuming = Instant::now();
+    let resuming = database_now(&database).await;
     let resumed = intervened(&attempt, "resumption").await;
-    let since = resuming.elapsed().as_secs_f64();
+    let since = (database_now(&database).await - resuming).as_seconds_f64();
     assert_eq!(resumed["state"], "in_progress");
     let after = seconds_left(&resumed, "planets");
     assert!(

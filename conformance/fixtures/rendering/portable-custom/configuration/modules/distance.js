@@ -1,6 +1,7 @@
 // A portable custom interaction that states a distance from what its item
-// gives it: the text of the markup's paragraph, the template variable
-// `DISTANCE`, and the context variable `UNIT`, followed by the text of the
+// gives it: the value of the response it is bound to, the text of the
+// markup's paragraph, the property of `data-planet-name`, the template
+// variable `DISTANCE`, the context variable `UNIT`, and the text of the
 // markup's template. It reports that statement, of base type string, as its
 // response once it is constructed, so that the response shows what it was
 // given.
@@ -17,7 +18,10 @@ define(["qtiCustomInteractionContext"], function (qtiCustomInteractionContext) {
       var distance = configuration.templateVariables.DISTANCE;
       var unit = configuration.contextVariables.UNIT;
       var statement = [
+        configuration.boundTo.base.string,
         paragraph === null ? "" : paragraph.textContent.trim(),
+        configuration.properties.planetName,
+        "at",
         distance === undefined || distance.base === null
           ? ""
           : String(distance.base.integer),

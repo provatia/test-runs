@@ -1,10 +1,15 @@
 /** What a text of a question says and shows, read from its markup. */
+import { formulaOnOneLine } from "@provatia/player-components/formula-on-one-line";
 
 /** The namespace of the markup, which the API's texts do not state. */
 export const XHTML = "http://www.w3.org/1999/xhtml";
 
 /** What says something without a word. */
 const SHOWING = "math, img, audio, video, object";
+
+/** The elements that stand in a line. */
+export const IN_LINES =
+  "span, a, abbr, bdi, bdo, br, cite, code, dfn, em, i, b, kbd, label, q, ruby, samp, small, strong, sub, sup, var, img, math, qti-printed-variable";
 
 /** The element that holds `markup`. */
 export function rootOf(markup: string): Element {
@@ -14,19 +19,63 @@ export function rootOf(markup: string): Element {
   ).documentElement;
 }
 
-/** The words of `markup`, to name it by. */
+/** What `node` says, with `ofPicture` for each picture in it. */
+function saidBy(node: Node, ofPicture: (picture: Element) => string): string {
+  if (!(node instanceof Element)) {
+    return node instanceof Text ? node.data : "";
+  }
+  switch (node.localName) {
+    // How the words beside it are read.
+    case "rt":
+    case "rp":
+      return "";
+    case "br":
+      return " ";
+    case "img":
+      return ofPicture(node);
+    case "math":
+      return formulaOnOneLine(node);
+  }
+  const said = Array.from(node.childNodes, (child) =>
+    saidBy(child, ofPicture),
+  ).join("");
+  return node.matches(IN_LINES) ? said : `${said} `;
+}
+
+/** `said` with one space wherever it has some. */
+function spaced(said: string): string {
+  return said.replaceAll(/\s+/g, " ").trim();
+}
+
+/** The words of `markup`, on one line, as the platform makes a title of them. */
 export function wordsOf(markup: string): string {
-  return rootOf(markup).textContent.trim();
+  return spaced(saidBy(rootOf(markup), () => ""));
+}
+
+/** What names `root` in a list or a button: its words, and what it shows. */
+function nameIn(root: Element): string {
+  return spaced(
+    saidBy(root, (picture) => ` ${picture.getAttribute("alt") ?? ""} `),
+  );
+}
+
+/** What names `markup` in a list or a button: its words, and what it shows. */
+export function nameOf(markup: string): string {
+  return nameIn(rootOf(markup));
 }
 
 /**
- * The markup that `root` holds, without the control characters XML has none
- * of.
+ * `text` without the control characters that XML has none of, and with a mark
+ * for each half of a character, which the browser reads no XML with: a PDF
+ * gives either.
  */
+export function wholeText(text: string): string {
+  return text.toWellFormed().replaceAll(/[^\P{Cc}\t\n]/gu, "");
+}
+
+/** The markup that `root` holds. */
 export function markupIn(root: Element): string {
-  return new XMLSerializer()
-    .serializeToString(root)
-    .replaceAll(/[^\P{Cc}\t\n]/gu, "")
+  return wholeText(new XMLSerializer().serializeToString(root))
     .replace(/^<div[^>]*?(\/>|>)/, "")
     .replace(/<\/div>$/, "");
 }
@@ -47,18 +96,10 @@ export function isBlank(markup: string): boolean {
   return root.textContent.trim() === "" && root.querySelector(SHOWING) === null;
 }
 
-/** The letters of `markup`, but those that say how others are read. */
-function lettersOf(markup: string): string {
-  const root = rootOf(markup);
-  for (const reading of root.querySelectorAll("rt, rp")) {
-    reading.remove();
-  }
-  return root.textContent.replaceAll(/\s/g, "");
-}
-
 /** Whether `title` is the first words of `markup`, as a title made of it is. */
 export function saysAsTitle(markup: string, title: string): boolean {
-  return lettersOf(markup).startsWith(title.replaceAll(/\s/g, ""));
+  const lettersOf = (words: string) => words.replaceAll(/\s/g, "");
+  return lettersOf(wordsOf(markup)).startsWith(lettersOf(title));
 }
 
 /** Whether a picture of `markup` neither says what it shows nor decorates. */
@@ -69,21 +110,34 @@ export function hasUndescribed(markup: string): boolean {
   );
 }
 
-/** The files that the elements `element` of `markup` show, each once. */
+/** The files that the elements `element` of `markup` play, in its order. */
+export function playedIn(
+  markup: string,
+  element: "audio" | "video",
+): readonly string[] {
+  return markup.includes(`<${element}`)
+    ? [...rootOf(markup).querySelectorAll(element)].map(
+        (each) => each.getAttribute("src") ?? "",
+      )
+    : [];
+}
+
+/** {@link playedIn}, each once. */
 export function filesIn(
   markup: string,
   element: "audio" | "video",
 ): readonly string[] {
-  if (!markup.includes(`<${element}`)) {
-    return [];
-  }
-  return [
-    ...new Set(
-      [...rootOf(markup).querySelectorAll(element)].map(
-        (each) => each.getAttribute("src") ?? "",
-      ),
-    ),
-  ];
+  return [...new Set(playedIn(markup, element))];
+}
+
+/** Whether `markup` plays a file after the first gap or word that it marks. */
+export function playsAfterPlace(markup: string): boolean {
+  const all = [...rootOf(markup).querySelectorAll("span[id], audio, video")];
+  const first = all.findIndex(({ localName }) => localName === "span");
+  return (
+    first !== -1 &&
+    all.findLastIndex(({ localName }) => localName !== "span") > first
+  );
 }
 
 /**
@@ -103,7 +157,7 @@ export const NAMED_BY: Readonly<Record<PlaceKind, string>> = {
 export interface MarkedPlace {
   /** What the question names it by. */
   readonly id: string;
-  /** The words that are marked, none for a gap. */
+  /** What names the words that are marked, empty for a gap. */
   readonly words: string;
 }
 
@@ -125,7 +179,7 @@ export function placesOf(
   const places = markup.includes("<span")
     ? markedIn(rootOf(markup), kind).map((span) => ({
         id: span.getAttribute(NAMED_BY[kind]) ?? "",
-        words: span.textContent.trim(),
+        words: nameIn(span),
       }))
     : [];
   return kind === "help"

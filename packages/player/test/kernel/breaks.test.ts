@@ -22,10 +22,12 @@ import "../../src/index.ts";
 import {
   candidateClient,
   interceptRequests,
+  isForItem,
   moveTo,
   noticesOf,
   openPlayer,
   placePlayer,
+  recordASecond,
   recordRequests,
   textOf,
 } from "./placed-player.ts";
@@ -141,6 +143,13 @@ test(
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
     const { candidateSessionToken } = await commands.startAttemptWithBreaks(4);
+    let questions = 0;
+    interceptRequests(isForItem, async (send) => {
+      const answer = await send();
+      const question = await answer.text();
+      questions += 1;
+      return new Response(question, answer);
+    });
     const element = placePlayer(candidateSessionToken);
     await takeBreak(element);
     await expect
@@ -156,8 +165,9 @@ test(
       .toMatch(/^(20:00|19:\d\d) left in the test$/);
     const client = await candidateClient(candidateSessionToken);
     expect((await client.state()).state).toBe("in_progress");
-    // The question waits for the candidate, however long they stay away.
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // The question has come again, and waits for the candidate.
+    await expect.poll(() => questions).toBe(2);
+    await new Promise(requestAnimationFrame);
     expect(held(element)).not.toContain("volcano");
     (await whenShown(element, '[part="return"]')).click();
     await whenShown(element, "textarea");
@@ -365,7 +375,7 @@ test("a break during a recording is confirmed first, the recording going on mean
   await moveTo(candidateSessionToken, "SPOKEN");
   const element = placePlayer(candidateSessionToken);
   const said = () => textOf(element, "[data-phase]");
-  await expect.poll(said).toMatch(/^Recording\. Speak now/);
+  await recordASecond(element);
   const requests = recordRequests();
   const sent = () =>
     requests()
@@ -411,7 +421,7 @@ test("a recording under way as another page starts the break is kept, and is the
   await moveTo(candidateSessionToken, "SPOKEN");
   const element = placePlayer(candidateSessionToken);
   const said = () => textOf(element, "[data-phase]") ?? "";
-  await expect.poll(said).toMatch(/^Recording\. Speak now/);
+  await recordASecond(element);
   const client = await candidateClient(candidateSessionToken);
   await client.takeBreak({ save: crypto.randomUUID() as SaveId });
   await expect.poll(() => headingOf(element)).toBe(ON_BREAK);

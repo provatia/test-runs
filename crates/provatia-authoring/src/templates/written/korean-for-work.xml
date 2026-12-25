@@ -9,8 +9,7 @@
   <qti-test-part identifier="reading" title="Reading" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1500"/>
-    <qti-assessment-section identifier="READING" title="Reading" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="READING" title="Reading" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="listening" title="Listening" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>

@@ -39,18 +39,20 @@ pub use self::attempts::{
     TrailKind,
 };
 pub use self::content::{
-    AdaptiveSectionDescription, BaseType, Cardinality, ContentDescription, ContentKind,
-    ContentObject, ContentOrder, ContentQuery, ContentSummary, ContextVariableDescription,
-    ExportContent, ExportedItem, ExternalScored, Import, ItemToPlace, ListQuery,
+    AdaptiveSectionDescription, BaseType, Cardinality, CompanionMaterialDescription,
+    CompanionMaterialKind, ContentDescription, ContentKind, ContentObject, ContentOrder,
+    ContentQuery, ContentSummary, ContextVariableDescription, DeliveryOfItem, DescribedItem,
+    ExportContent, ExportedItem, ExternalScored, Import, ItemToPlace, KeyFault, ListQuery,
     MisfitRuleDescription, NavigationMode, OutcomeDescription, PartStructure, PinnedItem,
-    PlacedItem, PlacedSection, ReferringContent, Root, SectionStructure, SectionToPlace,
-    SubmissionMode, TestQuery, TestStructure, TestSummary, TimeLimits, Topic,
-    VendorExtensionDescription,
+    PlacedItem, PlacedSection, ReferringContent, ReferringSection, Root, SectionStructure,
+    SectionToPlace, SubmissionMode, TestQuery, TestStructure, TestSummary, TimeLimits, Topic,
+    UnmatchedKeyDescription, VendorExtensionDescription,
 };
 pub use self::credential::{RequestCredential, Scope};
 pub use self::deliveries::{
-    CatEngineCredentials, CreateDelivery, Delivery, DeliveryEnd, DeliveryQuery, DeliveryState,
-    ItemVersion, RescoringProgress, ReviewPolicy, SafeExamBrowserKeys, ScheduledPart,
+    CatEngineCredentials, ContentDifference, ContentDifferenceKind, CorrectedContent,
+    CorrectedScoring, CreateDelivery, Delivery, DeliveryEnd, DeliveryQuery, DeliveryState,
+    ItemVersion, Rescoring, RescoringProgress, ReviewPolicy, SafeExamBrowserKeys, ScheduledPart,
     UpdateDelivery,
 };
 pub use self::events::{
@@ -58,9 +60,9 @@ pub use self::events::{
 };
 use self::repeats::Repeats;
 pub use self::results::{
-    AttemptResult, ItemProcessing, LeftOut, LeftOutReason, OutcomeScore, PresentedStimulus,
-    QtiValue, RecordedItem, ResultItem, ResultQuery, ResultStatus, RevisionReason, ScoredItem,
-    SupplyScores,
+    AttemptResult, ItemAnswer, ItemProcessing, LeftOut, LeftOutReason, OutcomeScore,
+    PresentedStimulus, QtiValue, RecordedItem, ResultItem, ResultQuery, ResultStatus,
+    RevisionChange, RevisionReason, RoleView, ScoredItem, ScoredOutcome, SupplyScores,
 };
 use crate::connection::{ApiCredential, KernelUrl};
 use crate::error::{Problem, RequestError};
@@ -115,23 +117,6 @@ static REQUESTS: LazyLock<Counter<u64>> = LazyLock::new(|| {
 /// requests to other services, may share one and its connections. It follows
 /// no redirect, which would send a request where nobody configured, or turn
 /// a `POST` into a `GET` that is answered in its place.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_kernel_client::{ApiCredential, Client, HttpClient, KernelUrl};
-/// use reqwest::Url;
-///
-/// let http = HttpClient::new();
-/// let secret = format!("pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_{}", "0f".repeat(32));
-/// let client = Client::with_http_client(
-///     http.clone(),
-///     KernelUrl::new(Url::parse("http://127.0.0.1:8080")?)?,
-///     ApiCredential::new(secret)?,
-/// );
-/// let learning_platform = http.reqwest().get("https://platform.example/jwks");
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
 #[derive(Debug, Clone)]
 pub struct HttpClient {
     requests: reqwest::Client,
@@ -145,32 +130,23 @@ pub struct HttpClient {
 }
 
 impl HttpClient {
-    /// The connect timeout of a request.
-    pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-
     /// The timeout of a request, from sending it to reading its response.
     /// A waiting read of the event log adds its wait.
     /// A [`Download`] has it for its head, and again for each part of its
     /// body, since whoever receives it sets how long the whole takes.
     pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
-    /// An HTTP client with [`HttpClient::CONNECT_TIMEOUT`] and
-    /// [`HttpClient::REQUEST_TIMEOUT`].
+    /// An HTTP client with [`HttpClient::REQUEST_TIMEOUT`], of which a
+    /// request takes 10 seconds at most to connect.
     ///
     /// # Panics
     ///
     /// Panics if the TLS backend cannot be initialised.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let http = provatia_kernel_client::HttpClient::new();
-    /// ```
     #[must_use]
     pub fn new() -> Self {
         let client = |timeouts: reqwest::ClientBuilder| {
             timeouts
-                .connect_timeout(Self::CONNECT_TIMEOUT)
+                .connect_timeout(Duration::from_secs(10))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .expect("the TLS backend initialises")
@@ -194,12 +170,6 @@ impl HttpClient {
     /// clients told the same time send apart; and it sends the request again
     /// only while that begins within [`HttpClient::REQUEST_TIMEOUT`] of the
     /// first send.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let http = provatia_kernel_client::HttpClient::new().repeating();
-    /// ```
     #[must_use]
     pub fn repeating(mut self) -> Self {
         self.repeats = true;
@@ -238,27 +208,6 @@ impl Default for HttpClient {
 /// A client of the kernel's management endpoints, authenticated with an
 /// API credential. Each of its requests returns the kernel's refusal, or the
 /// failure of the request.
-///
-/// # Examples
-///
-/// ```no_run
-/// use provatia_kernel_client::{
-///     ApiCredential, CandidateId, Client, DeliveryId, KernelUrl, StartAttempt,
-/// };
-/// use reqwest::Url;
-///
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// let client = Client::new(
-///     KernelUrl::new(Url::parse("https://kernel.example")?)?,
-///     ApiCredential::new(std::env::var("PROVATIA_CREDENTIAL")?)?,
-/// );
-/// let delivery = DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned());
-/// let candidate = CandidateId::from("candidate-7f3a".to_owned());
-/// let started = client.start_attempt(&delivery, &StartAttempt::of(&candidate)).await?;
-/// println!("attempt {}", started.attempt.id);
-/// # Ok(())
-/// # }
-/// ```
 #[derive(Debug)]
 pub struct Client {
     http: HttpClient,
@@ -273,20 +222,6 @@ impl Client {
     /// # Panics
     ///
     /// Panics if the TLS backend cannot be initialised.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::{ApiCredential, Client, KernelUrl};
-    /// use reqwest::Url;
-    ///
-    /// let secret = format!("pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_{}", "0f".repeat(32));
-    /// let client = Client::new(
-    ///     KernelUrl::new(Url::parse("http://127.0.0.1:8080")?)?,
-    ///     ApiCredential::new(secret)?,
-    /// );
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
     #[must_use]
     pub fn new(base: KernelUrl, credential: ApiCredential) -> Self {
         Self::with_http_client(HttpClient::new(), base, credential)
@@ -294,22 +229,6 @@ impl Client {
 
     /// A client like [`Client::new`] that sends its requests through
     /// `http`, whose connections it shares with other users of `http`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::{ApiCredential, Client, HttpClient, KernelUrl};
-    /// use reqwest::Url;
-    ///
-    /// let http = HttpClient::new();
-    /// let secret = format!("pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_{}", "0f".repeat(32));
-    /// let client = Client::with_http_client(
-    ///     http,
-    ///     KernelUrl::new(Url::parse("http://127.0.0.1:8080")?)?,
-    ///     ApiCredential::new(secret)?,
-    /// );
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
     #[must_use]
     pub fn with_http_client(http: HttpClient, base: KernelUrl, credential: ApiCredential) -> Self {
         Self {
@@ -430,7 +349,7 @@ impl Client {
                 serde_json::from_reader(BufReader::new(Arriving { chunks, chunk }))
             });
             let mut read = 0;
-            while let Some(chunk) = response.chunk().await.map_err(RequestError::Transport)? {
+            while let Some(chunk) = response.chunk().await.map_err(transport)? {
                 read += chunk.len();
                 if read > limit {
                     return Err(RequestError::OversizedBody { status });
@@ -521,16 +440,13 @@ impl Client {
             propagator.inject(&mut HeaderInjector(&mut trace));
         });
         let (client, request) = request.headers(trace).build_split();
-        let mut request = request.map_err(RequestError::Transport)?;
+        let mut request = request.map_err(transport)?;
         let repeats = self.http.repeats && (repeatable || repeats::is_idempotent(&request));
         let mut repeated = Repeats::new();
         let mut response = loop {
             // `None` for a body that is sent as it is read, which is not repeated.
             let again = repeats.then(|| request.try_clone()).flatten();
-            let response = client
-                .execute(request)
-                .await
-                .map_err(RequestError::Transport)?;
+            let response = client.execute(request).await.map_err(transport)?;
             match again.zip(repeated.pause(&response)) {
                 Some((again, pause)) => {
                     tokio::time::sleep(pause).await;
@@ -636,6 +552,15 @@ impl Answer {
     }
 }
 
+/// The failure `error`, whose URL loses its query: that of a list of attempts
+/// names a candidate, and a caller logs what it is returned.
+fn transport(mut error: reqwest::Error) -> RequestError {
+    if let Some(url) = error.url_mut() {
+        url.set_query(None);
+    }
+    RequestError::Transport(error)
+}
+
 /// The length of the body of `response`, if it is declared.
 fn length(response: &Response) -> Option<usize> {
     usize::try_from(response.content_length()?).ok()
@@ -671,7 +596,7 @@ async fn read_whole(response: &mut Response, limit: usize) -> Result<Vec<u8>, Re
 /// whether more followed; what followed is left unread.
 async fn read_body(response: &mut Response, limit: usize) -> Result<(Vec<u8>, bool), RequestError> {
     let mut body = Vec::with_capacity(length(response).unwrap_or(0).min(limit));
-    while let Some(chunk) = response.chunk().await.map_err(RequestError::Transport)? {
+    while let Some(chunk) = response.chunk().await.map_err(transport)? {
         let room = limit - body.len();
         if chunk.len() > room {
             body.extend_from_slice(&chunk[..room]);

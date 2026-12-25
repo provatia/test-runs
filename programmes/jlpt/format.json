@@ -60,16 +60,14 @@
         "at": "2. Levels, Test Sections and Test Hours"
       }
     ],
-    "demands": [],
     "note": "The JLPT has five levels, of which a candidate takes one; the sheet states N5, whose samples print furigana. N1 gives 110 minutes to Language Knowledge (Vocabulary/Grammar)・Reading and 55 to Listening; N2 105 and 50; N3 30, 70, and 40; N4 25, 55, and 35 (TEST). The JLPT is taken on a mark sheet; the reference simulation states its form on screen."
   },
   "scores": [
     {
       "identifier": "KNOWLEDGE",
-      "title": "Language Knowledge (Vocabulary/Grammar)・Reading",
       "sections": ["VOCABULARY", "GRAMMAR", "READING"],
       "maximum": 43,
-      "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
+      "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores; the reference simulation gives each question a point, and places the points on a straight line over the scale.",
       "demands": ["part-score"],
       "scale": {
         "minimum": 0,
@@ -84,14 +82,8 @@
         "demands": ["scaled-score-from-a-table"]
       },
       "conversion": {
-        "table": [
-          [39, 120],
-          [30, 90],
-          [22, 60],
-          [13, 38],
-          [0, 0]
-        ],
-        "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
+        "roundTo": 1,
+        "placeholder": { "$ref": "#/scores/0/placeholder" },
         "demands": ["scaled-score-from-a-table"]
       },
       "threshold": {
@@ -156,8 +148,7 @@
           "at": "1. Test Result",
           "quote": "the result of the JLPT will show \"Scores by Scoring Section,\" \"Total Score\" (the sum of the \"scores by scoring section\") and three types of \"Reference Information.\""
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "Whether the candidate passed, and the CEFR level of who did",
@@ -179,7 +170,6 @@
           "quote": "N5: a total score of 80 or higher is indicated as A1 level"
         }
       ],
-      "demands": [],
       "note": "Who passes N5 has a total of 80 or higher, so every pass is given A1."
     },
     {
@@ -200,8 +190,7 @@
           "at": "1. Scoring sections and range of scores for each level",
           "quote": "Test results are given according to scoring sections in the table below."
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The percentage of correct responses of vocabulary, grammar, and reading, as A, B, or C",
@@ -225,8 +214,7 @@
           "at": "1. Test Result",
           "quote": "the result of the JLPT will show \"Scores by Scoring Section,\" \"Total Score\" (the sum of the \"scores by scoring section\") and three types of \"Reference Information.\""
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The percentile rank",
@@ -237,8 +225,7 @@
           "at": "1. Test Result",
           "quote": "the result of the JLPT will show \"Scores by Scoring Section,\" \"Total Score\" (the sum of the \"scores by scoring section\") and three types of \"Reference Information.\""
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "unreported": [
@@ -342,7 +329,6 @@
                 "at": "the table of N5, After"
               }
             ],
-            "demands": [],
             "note": "Kanji reading 7, Orthography 5, Contextually-defined expressions 6, and Paraphrases 3. The owners call the numbers approximate: they vary slightly from session to session."
           },
           "questionKinds": [
@@ -446,12 +432,11 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
-            "demands": []
+            "placeholder": { "$ref": "#/scores/0/placeholder" }
           },
           "maximum": {
             "points": 21,
-            "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
             "demands": ["part-score"]
           }
         }
@@ -483,7 +468,6 @@
                 "at": "the table of N5, After"
               }
             ],
-            "demands": [],
             "note": "Sentential grammar 1 9, Sentential grammar 2 4, and Text grammar 4. The owners call the numbers approximate: they vary slightly from session to session."
           },
           "questionKinds": [
@@ -580,8 +564,7 @@
                   "document": "NUM",
                   "at": "the table of N5, After"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [4],
@@ -594,20 +577,13 @@
                   "document": "N5G",
                   "at": "PDF pp. 3 to 7"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
-            "demands": []
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 17,
-            "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
             "demands": ["part-score"]
           }
         },
@@ -622,7 +598,6 @@
                 "at": "the table of N5, After"
               }
             ],
-            "demands": [],
             "note": "Comprehension of short passages 2, of mid-size passages 2, and Information retrieval 1. The owners call the numbers approximate: they vary slightly from session to session."
           },
           "questionKinds": [
@@ -721,8 +696,7 @@
                   "document": "N5G",
                   "at": "the sample questions of the part"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [2],
@@ -739,8 +713,7 @@
                   "document": "N5G",
                   "at": "the sample questions of the part"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [1],
@@ -757,20 +730,13 @@
                   "document": "N5G",
                   "at": "the sample questions of the part"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
-            "demands": []
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 5,
-            "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
             "demands": ["part-score"]
           }
         }
@@ -802,7 +768,6 @@
                 "at": "the table of N5, After"
               }
             ],
-            "demands": [],
             "note": "Task-based comprehension 7, Point comprehension 6, Utterance Expressions 5, and Quick response 6. The owners call the numbers approximate: they vary slightly from session to session."
           },
           "questionKinds": [
@@ -888,16 +853,10 @@
               "demands": ["kinds-of-question"]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
-            "demands": []
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 24,
-            "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
             "demands": ["part-score"]
           },
           "scale": {
@@ -912,17 +871,7 @@
             ],
             "demands": ["scaled-score-from-a-table"]
           },
-          "conversion": {
-            "table": [
-              [22, 60],
-              [17, 45],
-              [12, 30],
-              [7, 19],
-              [0, 0]
-            ],
-            "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores.",
-            "demands": ["scaled-score-from-a-table"]
-          },
+          "conversion": { "$ref": "#/scores/0/conversion" },
           "threshold": {
             "minimum": 19,
             "cites": [

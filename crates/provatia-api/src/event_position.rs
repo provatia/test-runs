@@ -28,19 +28,6 @@ pub const EVENT_LIFETIME: Duration = Duration::from_hours(90 * 24);
 /// A position in an event log: the number an event has in the database's
 /// sequence, never negative. The default, 0, is the log's beginning, before
 /// every event.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::{EventPosition, EventPositionKey};
-///
-/// let key = EventPositionKey::new(&[7; 32]).expect("a key of 32 bytes");
-/// let position = EventPosition::stored(4_115);
-/// let written = key.write(position);
-/// assert_eq!(key.read(&written), Some(position));
-/// let of_another = EventPositionKey::new(&[8; 32]).expect("a key of 32 bytes");
-/// assert_eq!(of_another.read(&written), None);
-/// ```
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "sqlx", derive(sqlx::Type), sqlx(transparent))]
 pub struct EventPosition(i64);

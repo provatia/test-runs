@@ -3,12 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use provatia_qti::{Identifier, Single, VariableValue, xml};
+use provatia_qti::{Identifier, Single, VariableValue, View, xml};
 use provatia_qti_runtime::{
-    Feedback, InvalidResponse, ItemContent, ItemInputError, ItemSession, RefusedResponse,
+    Feedback, InvalidResponse, ItemContent, ItemInputError, ItemSession, ItemSetup, ItemState,
+    RefusedResponse, StoppedProcessing,
 };
 
-use crate::support::{SUM, at, choice, choices, item_from};
+use crate::attempts::allowing;
+use crate::support::{SUM, at, choice, choices, identifier, item_from, setup, variable};
 
 /// An item whose template processing sets `MOON` to `Phobos` and `SIZE` to
 /// 22.5, whose body holds `body`, and whose response processing sets
@@ -145,6 +147,50 @@ fn template_content_and_choices_a_template_variable_hides_are_not_presented() {
     );
 }
 
+#[test]
+fn a_scorer_is_shown_the_values_the_content_and_the_choices_the_candidate_is_shown() {
+    let item = templated(
+        r#"<qti-rubric-block use="scoring" view="scorer"><qti-content-body><p>Right is <qti-printed-variable identifier="SIZE"/> km.</p></qti-content-body></qti-rubric-block>
+           <p>Is it <qti-printed-variable identifier="SIZE"/> km wide?</p>
+           <qti-template-block template-identifier="MOON" identifier="Phobos" show-hide="show"><qti-content-body><p><img src="phobos.svg" alt="A moon"/></p></qti-content-body></qti-template-block>
+           <qti-template-block template-identifier="MOON" identifier="Deimos" show-hide="show"><qti-content-body><p><img src="deimos.svg" alt="A moon"/></p></qti-content-body></qti-template-block>
+           <qti-choice-interaction response-identifier="RESPONSE" shuffle="true">
+             <qti-simple-choice identifier="A">Yes</qti-simple-choice>
+             <qti-simple-choice identifier="B">No</qti-simple-choice>
+             <qti-simple-choice identifier="C">Nobody knows</qti-simple-choice>
+             <qti-simple-choice identifier="Phobos" template-identifier="MOON" show-hide="hide">Ask Phobos</qti-simple-choice>
+           </qti-choice-interaction>
+           <qti-feedback-block outcome-identifier="FEEDBACK" identifier="praise" show-hide="show"><qti-content-body><p>Well done.</p></qti-content-body></qti-feedback-block>"#,
+    );
+    let authored = ["A", "B", "C", "Phobos"].map(Identifier::from_static);
+    let session = (0..20)
+        .map(|seed| ItemSession::new(&item, seed))
+        .find(|session| session.choice_orders().any(|(_, order)| order != authored))
+        .expect("a seed shuffles the choices");
+
+    let candidate = session.presented(&item, Feedback::Withheld).to_xml();
+    let scorer = session.presented_to(&item, View::Scorer).to_xml();
+
+    let question = candidate
+        .split_once("<p>Is it 22.5 km wide?</p>")
+        .and_then(|(_, rest)| rest.split_once("</qti-choice-interaction>"))
+        .map(|(question, _)| question)
+        .expect("the candidate is asked");
+    assert!(question.contains("phobos.svg"), "{question}");
+    for hidden in ["deimos.svg", "Ask Phobos"] {
+        assert!(!question.contains(hidden), "{question}");
+    }
+    assert!(scorer.contains(question), "{scorer}");
+    for theirs in [
+        "Right is 22.5 km.",
+        "Well done.",
+        "<qti-template-processing>",
+    ] {
+        assert!(scorer.contains(theirs), "{theirs}: {scorer}");
+        assert!(!candidate.contains(theirs), "{theirs}: {candidate}");
+    }
+}
+
 /// qti/item-processing#A choice presented since its list requires one is accepted
 ///
 /// The test of interpretation INT-087 of the conformance suite.
@@ -206,6 +252,233 @@ fn nested_visible_feedback_is_presented_once() {
     let shown = markup(&submitted(&item), &item);
     assert_eq!(shown.matches("Outer.").count(), 1, "{shown}");
     assert_eq!(shown.matches("Inner.").count(), 1, "{shown}");
+}
+
+/// qti/item-processing#Feedback beside a verdict that waits for a mark
+#[test]
+fn feedback_that_rests_on_a_mark_waits_for_it_and_the_feedback_around_it_does_not() {
+    let item = item_from(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="essay" title="Essay" time-dependent="false">
+             <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+             <qti-outcome-declaration identifier="ESSAY" cardinality="single" base-type="float" external-scored="human"/>
+             <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+             <qti-outcome-declaration identifier="VERDICT" cardinality="single" base-type="identifier"/>
+             <qti-outcome-declaration identifier="RECEIVED" cardinality="single" base-type="identifier"/>
+             <qti-item-body>
+               <qti-extended-text-interaction response-identifier="RESPONSE"/>
+               <p>Points: <qti-printed-variable identifier="SCORE"/></p>
+               <qti-feedback-block outcome-identifier="RECEIVED" identifier="yes"><qti-content-body>
+                 <p>Received<qti-feedback-inline outcome-identifier="VERDICT" identifier="passed" show-hide="hide"> and failed</qti-feedback-inline></p>
+                 <qti-feedback-block outcome-identifier="VERDICT" identifier="failed"><qti-content-body><p>Read the text again</p></qti-content-body></qti-feedback-block>
+                 <qti-feedback-block outcome-identifier="RECEIVED" identifier="yes"><qti-content-body><p>Scored <qti-printed-variable identifier="SCORE"/></p></qti-content-body></qti-feedback-block>
+               </qti-content-body></qti-feedback-block>
+             </qti-item-body>
+             <qti-response-processing>
+               <qti-set-outcome-value identifier="RECEIVED"><qti-base-value base-type="identifier">yes</qti-base-value></qti-set-outcome-value>
+               <qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="ESSAY"/><qti-base-value base-type="float">1</qti-base-value></qti-sum></qti-set-outcome-value>
+               <qti-response-condition>
+                 <qti-response-if><qti-gte><qti-variable identifier="SCORE"/><qti-base-value base-type="float">3</qti-base-value></qti-gte>
+                   <qti-set-outcome-value identifier="VERDICT"><qti-base-value base-type="identifier">passed</qti-base-value></qti-set-outcome-value></qti-response-if>
+                 <qti-response-else><qti-set-outcome-value identifier="VERDICT"><qti-base-value base-type="identifier">failed</qti-base-value></qti-set-outcome-value></qti-response-else>
+               </qti-response-condition>
+             </qti-response-processing>
+             <qti-modal-feedback outcome-identifier="RECEIVED" identifier="yes" show-hide="show"><qti-content-body><p>Thank you</p></qti-content-body></qti-modal-feedback>
+             <qti-modal-feedback outcome-identifier="VERDICT" identifier="passed" show-hide="hide"><qti-content-body><p>Not passed</p></qti-content-body></qti-modal-feedback>
+             <qti-modal-feedback outcome-identifier="RECEIVED" identifier="yes" show-hide="show"><qti-content-body><p>In all <qti-printed-variable identifier="SCORE"/></p></qti-content-body></qti-modal-feedback>
+           </qti-assessment-item>"#,
+    );
+    let texts = |session: &ItemSession| -> Vec<String> {
+        markup(session, &item)
+            .split('<')
+            .filter_map(|markup| markup.split_once('>'))
+            .map(|(_, text)| text.trim().to_owned())
+            .filter(|text| !text.is_empty())
+            .collect()
+    };
+    let mut session = allowing(&item, 2);
+    session.begin(&item, at(0)).expect("the attempt begins");
+    session.submit(&item, at(1_000)).expect("the attempt ends");
+    assert_eq!(texts(&session), ["Points: 0", "Received", "Thank you"]);
+    session.begin(&item, at(2_000)).expect("another begins");
+    assert_eq!(texts(&session), ["Points: 0", "Received"]);
+    session.submit(&item, at(3_000)).expect("the attempt ends");
+    assert_eq!(texts(&session), ["Points: 0", "Received", "Thank you"]);
+
+    let mark = VariableValue::Single(Single::Float(1.0));
+    session
+        .score_externally(&item, &Identifier::from_static("ESSAY"), mark)
+        .expect("the essay awaits its score");
+    assert_eq!(
+        texts(&session),
+        [
+            "Points: 2",
+            "Received",
+            "and failed",
+            "Read the text again",
+            "Scored 2",
+            "Thank you",
+            "Not passed",
+            "In all 2",
+        ]
+    );
+}
+
+/// qti/item-processing#Choice inside feedback that waits for a mark
+#[test]
+fn a_choice_in_feedback_that_waits_for_a_mark_is_none() {
+    let item = item_from(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="errors" title="Errors" time-dependent="false">
+             <qti-response-declaration identifier="WORDS" cardinality="multiple" base-type="identifier"/>
+             <qti-outcome-declaration identifier="MARK" cardinality="single" base-type="float" external-scored="human"/>
+             <qti-outcome-declaration identifier="VERDICT" cardinality="single" base-type="identifier"/>
+             <qti-item-body>
+               <qti-hottext-interaction response-identifier="WORDS" max-choices="0">
+                 <p>Mars <qti-hottext identifier="are">are</qti-hottext> red.</p>
+                 <qti-feedback-block outcome-identifier="VERDICT" identifier="failed"><qti-content-body><p>It is <qti-hottext identifier="small">small</qti-hottext>.</p></qti-content-body></qti-feedback-block>
+               </qti-hottext-interaction>
+             </qti-item-body>
+             <qti-response-processing>
+               <qti-response-condition><qti-response-if>
+                 <qti-lt><qti-variable identifier="MARK"/><qti-base-value base-type="float">3</qti-base-value></qti-lt>
+                 <qti-set-outcome-value identifier="VERDICT"><qti-base-value base-type="identifier">failed</qti-base-value></qti-set-outcome-value>
+               </qti-response-if></qti-response-condition>
+             </qti-response-processing>
+           </qti-assessment-item>"#,
+    );
+    let mut session = allowing(&item, 2);
+    session.begin(&item, at(0)).expect("the attempt begins");
+    session.submit(&item, at(1_000)).expect("the attempt ends");
+    session.begin(&item, at(2_000)).expect("another begins");
+    assert_eq!(variable(&session, "VERDICT"), Some(identifier("failed")));
+    assert!(!markup(&session, &item).contains("small"));
+    let words = Identifier::from_static("WORDS");
+    let word = Identifier::from_static("small");
+    let chosen = VariableValue::Multiple(vec![Single::Identifier(word.clone())]);
+    assert_eq!(
+        session.respond(&item, BTreeMap::from([(words.clone(), chosen)])),
+        Err(ItemInputError::Responses(vec![RefusedResponse {
+            variable: words,
+            invalid: InvalidResponse::NotAChoice(word),
+        }]))
+    );
+}
+
+/// qti/item-processing#Questions inside feedback that waits for a mark
+#[test]
+fn an_adaptive_item_asks_by_its_outcomes_and_waits_for_a_mark_once_it_is_closed() {
+    let item = item_from(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="essay" title="Essay" adaptive="true" time-dependent="false">
+             <qti-response-declaration identifier="ESSAY" cardinality="single" base-type="string"/>
+             <qti-response-declaration identifier="HELP" cardinality="single" base-type="identifier"/>
+             <qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="identifier" external-scored="human"/>
+             <qti-outcome-declaration identifier="STEP" cardinality="single" base-type="identifier"/>
+             <qti-item-body>
+               <qti-feedback-block outcome-identifier="LEVEL" identifier="low" show-hide="hide"><qti-content-body>
+                 <qti-extended-text-interaction response-identifier="ESSAY"/>
+               </qti-content-body></qti-feedback-block>
+               <qti-feedback-block outcome-identifier="STEP" identifier="received"><qti-content-body>
+                 <p>Your level: <qti-printed-variable identifier="LEVEL"/></p>
+                 <qti-choice-interaction response-identifier="HELP" min-choices="1">
+                   <qti-prompt>What would have helped you?</qti-prompt>
+                   <qti-simple-choice identifier="TIME">More time</qti-simple-choice>
+                   <qti-simple-choice identifier="NOTES">My notes</qti-simple-choice>
+                 </qti-choice-interaction>
+               </qti-content-body></qti-feedback-block>
+             </qti-item-body>
+             <qti-response-processing>
+               <qti-response-condition>
+                 <qti-response-if><qti-match><qti-variable identifier="STEP"/><qti-base-value base-type="identifier">received</qti-base-value></qti-match>
+                   <qti-set-outcome-value identifier="completionStatus"><qti-base-value base-type="identifier">completed</qti-base-value></qti-set-outcome-value></qti-response-if>
+                 <qti-response-else><qti-set-outcome-value identifier="STEP"><qti-base-value base-type="identifier">received</qti-base-value></qti-set-outcome-value></qti-response-else>
+               </qti-response-condition>
+             </qti-response-processing>
+           </qti-assessment-item>"#,
+    );
+    let asked = |session: &ItemSession| -> Vec<&str> {
+        let markup = markup(session, &item);
+        let asks =
+            |response: &&str| markup.contains(&format!(r#"response-identifier="{response}""#));
+        ["ESSAY", "HELP"].into_iter().filter(asks).collect()
+    };
+    let setup = ItemSetup {
+        validate_responses: true,
+        ..setup()
+    };
+    let mut session = ItemSession::with_setup(&item, setup).expect("the setup is the item's");
+    session.begin(&item, at(0)).expect("the attempt begins");
+    assert_eq!(asked(&session), ["ESSAY"]);
+    session
+        .submit(&item, at(1_000))
+        .expect("the first step ends");
+    assert_eq!(asked(&session), ["ESSAY", "HELP"]);
+    session.begin(&item, at(2_000)).expect("the second begins");
+    assert!(matches!(
+        session.submit(&item, at(3_000)),
+        Err(ItemInputError::Constraints(_))
+    ));
+    let help = BTreeMap::from([(Identifier::from_static("HELP"), identifier("TIME"))]);
+    session.respond(&item, help).expect("the question is asked");
+    session
+        .submit(&item, at(4_000))
+        .expect("the second step ends");
+    assert_eq!(session.state(), ItemState::Closed);
+    assert_eq!(asked(&session), ["ESSAY"]);
+
+    session
+        .score_externally(&item, &Identifier::from_static("LEVEL"), identifier("low"))
+        .expect("the essay awaits its level");
+    assert_eq!(asked(&session), ["HELP"]);
+}
+
+/// The first submission shows the feedback that holds the interaction, the
+/// processing of the second stops, and the third closes the item.
+#[test]
+fn an_adaptive_item_stays_at_its_step_when_its_processing_stops() {
+    let item = item_from(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="letters" title="Letters" adaptive="true" time-dependent="false">
+             <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+             <qti-outcome-declaration identifier="STEP" cardinality="single" base-type="identifier"/>
+             <qti-outcome-declaration identifier="LETTERS" cardinality="single" base-type="boolean"/>
+             <qti-item-body>
+               <qti-feedback-block outcome-identifier="STEP" identifier="letters"><qti-content-body>
+                 <qti-extended-text-interaction response-identifier="RESPONSE"/>
+               </qti-content-body></qti-feedback-block>
+             </qti-item-body>
+             <qti-response-processing>
+               <qti-set-outcome-value identifier="STEP"><qti-base-value base-type="identifier">letters</qti-base-value></qti-set-outcome-value>
+               <qti-set-outcome-value identifier="LETTERS"><qti-pattern-match pattern="([a-z]{1,500})+"><qti-variable identifier="RESPONSE"/></qti-pattern-match></qti-set-outcome-value>
+               <qti-response-condition><qti-response-if><qti-variable identifier="LETTERS"/>
+                 <qti-set-outcome-value identifier="completionStatus"><qti-base-value base-type="identifier">completed</qti-base-value></qti-set-outcome-value>
+               </qti-response-if></qti-response-condition>
+             </qti-response-processing>
+           </qti-assessment-item>"#,
+    );
+    let typed = |letters| {
+        let typed = VariableValue::Single(Single::String("a".repeat(letters)));
+        BTreeMap::from([(Identifier::from_static("RESPONSE"), typed)])
+    };
+    let mut session = ItemSession::new(&item, 1);
+    session.begin(&item, at(0)).expect("the attempt begins");
+    session
+        .submit(&item, at(1_000))
+        .expect("the first step ends");
+    session
+        .respond(&item, typed(2_001))
+        .expect("the text is recorded");
+    session.submit(&item, at(2_000)).expect("the attempt ends");
+    assert!(markup(&session, &item).contains("<qti-extended-text-interaction"));
+    session
+        .respond(&item, typed(5))
+        .expect("the candidate answers again");
+    session
+        .submit(&item, at(3_000))
+        .expect("the last step ends");
+    assert_eq!(session.state(), ItemState::Closed);
+    assert_eq!(
+        session.stopped_processing(),
+        Some(StoppedProcessing::Response)
+    );
+    assert!(markup(&session, &item).contains("<qti-extended-text-interaction"));
 }
 
 #[test]
@@ -332,19 +605,22 @@ fn template_variables_are_substituted_into_mathml_and_object_parameters() {
              </qti-item-body>
            </qti-assessment-item>"#,
     );
-    let shown = markup(&ItemSession::new(&item, 1), &item);
-    assert!(
-        shown.contains(":mn>7</") && shown.contains(":mi> B </") && !shown.contains(":mi>A</"),
-        "A is substituted, and B, declared without math-variable, is not: {shown}"
-    );
-    assert!(
-        shown.contains(r#"<param name="radius" value="3" valuetype="DATA"/><param name="moon" value="B" valuetype="DATA"/>"#),
-        "R is substituted, and B, declared without param-variable, is not: {shown}"
-    );
-    assert!(
-        shown.contains(r#"<param name="none" value="" valuetype="DATA"/><param name="link" value="R" valuetype="REF"/><param name="map" value="mars.svg" valuetype="REF"/>"#),
-        "NULL is nothing, and a reference takes a URI alone: {shown}"
-    );
+    let session = ItemSession::new(&item, 1);
+    let of_a_scorer = session.presented_to(&item, View::Scorer).to_xml();
+    for shown in [markup(&session, &item), of_a_scorer] {
+        assert!(
+            shown.contains(":mn>7</") && shown.contains(":mi> B </") && !shown.contains(":mi>A</"),
+            "A is substituted, and B, declared without math-variable, is not: {shown}"
+        );
+        assert!(
+            shown.contains(r#"<param name="radius" value="3" valuetype="DATA"/><param name="moon" value="B" valuetype="DATA"/>"#),
+            "R is substituted, and B, declared without param-variable, is not: {shown}"
+        );
+        assert!(
+            shown.contains(r#"<param name="none" value="" valuetype="DATA"/><param name="link" value="R" valuetype="REF"/><param name="map" value="mars.svg" valuetype="REF"/>"#),
+            "NULL is nothing, and a reference takes a URI alone: {shown}"
+        );
+    }
 }
 
 #[test]
@@ -520,11 +796,14 @@ fn the_cards_of_a_catalog_hold_the_template_content_the_variables_show() {
 }
 
 /// An item whose body is `interaction`, bound to `RESPONSE` of
-/// `cardinality`, and whose template processing sets `MOON` to `Phobos`.
+/// `cardinality`, whose correct response is `C1`, and whose template
+/// processing sets `MOON` to `Phobos`.
 fn labelled(cardinality: &str, interaction: &str) -> ItemContent {
     item_from(&format!(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="moons" title="Moons" time-dependent="false">
-             <qti-response-declaration identifier="RESPONSE" cardinality="{cardinality}" base-type="identifier"/>
+             <qti-response-declaration identifier="RESPONSE" cardinality="{cardinality}" base-type="identifier">
+               <qti-correct-response><qti-value>C1</qti-value></qti-correct-response>
+             </qti-response-declaration>
              <qti-template-declaration identifier="MOON" cardinality="single" base-type="identifier"/>
              <qti-template-processing>
                <qti-set-template-value identifier="MOON"><qti-base-value base-type="identifier">Phobos</qti-base-value></qti-set-template-value>
@@ -535,7 +814,7 @@ fn labelled(cardinality: &str, interaction: &str) -> ItemContent {
 }
 
 #[test]
-fn the_chosen_labels_follow_the_order_the_session_presents_the_choices_in() {
+fn the_chosen_and_the_correct_labels_follow_the_order_the_session_presents_the_choices_in() {
     let item = labelled(
         "multiple",
         r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="2" shuffle="true" class="qti-labels-upper-alpha qti-labels-suffix-period">
@@ -550,12 +829,14 @@ fn the_chosen_labels_follow_the_order_the_session_presents_the_choices_in() {
         panic!("the item has one choice interaction")
     };
     let letters = ["A", "B", "C", "D"];
-    let expected: Vec<String> = order
-        .iter()
-        .zip(letters)
-        .filter(|(choice, _)| ["C1", "C3"].contains(&choice.as_str()))
-        .map(|(_, letter)| letter.to_owned())
-        .collect();
+    let of = |held: &[&str]| -> Vec<String> {
+        let shown = order.iter().zip(letters);
+        shown
+            .filter(|(choice, _)| held.contains(&choice.as_str()))
+            .map(|(_, letter)| letter.to_owned())
+            .collect()
+    };
+    let (chosen, correct) = (of(&["C1", "C3"]), of(&["C1"]));
     assert_ne!(
         order,
         ["C1", "C2", "C3", "C4"].map(Identifier::from_static),
@@ -566,7 +847,10 @@ fn the_chosen_labels_follow_the_order_the_session_presents_the_choices_in() {
     session
         .respond(&item, choices(&["C3", "C1"]))
         .expect("the choices are offered");
-    assert_eq!(session.chosen_labels(&item), Some(expected));
+    assert_eq!(session.chosen_labels(&item), Some(chosen));
+    assert_eq!(session.correct_labels(&item), None, "the session is open");
+    session.submit(&item, at(1)).expect("the attempt ends");
+    assert_eq!(session.correct_labels(&item), Some(correct));
 }
 
 #[test]

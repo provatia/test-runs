@@ -4,11 +4,10 @@
  * screenshot, and with no control over another. The variants change colours
  * alone, which the gallery compares for each component.
  */
+import { readdir } from "node:fs/promises";
+
 import { expect, type Page, type Request, test } from "@playwright/test";
-import {
-  overlappingControls,
-  scrollsHorizontally,
-} from "@provatia/platform-testing/screen-check";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import { answerWith } from "@provatia/platform-testing/stand-in";
 
 import { ALL_ENGLISH } from "../strings.ts";
@@ -24,6 +23,19 @@ const DEVICES = {
     hasTouch: true,
   },
 };
+
+/** Each state of each screen, by its name. */
+const STATES = [
+  ...Object.values(screens(ALL_ENGLISH)).flatMap((states) =>
+    Object.entries(states),
+  ),
+  ...Object.entries(otherScreens(ALL_ENGLISH)),
+];
+
+/** The file of the picture of the state `name` in a window `width` wide. */
+function pictureOf(name: string, width: number): string {
+  return `${name.replace(/\W+/g, "-")}--${String(width)}.png`;
+}
 
 /** For how long a page that is whole asks for nothing and changes nothing. */
 const QUIET_MILLISECONDS = 500;
@@ -104,16 +116,23 @@ async function showWhole(
   }
 }
 
+// Playwright compares the pictures of the tests there are, and leaves those
+// of a state that was renamed or removed.
+test("every picture is of a state of a screen", async () => {
+  const compared = new Set(
+    Object.values(DEVICES).flatMap(({ viewport }) =>
+      STATES.map(([name]) => pictureOf(name, viewport.width)),
+    ),
+  );
+  const kept = await readdir(new URL("screenshots", import.meta.url));
+  expect(kept.filter((file) => !compared.has(file))).toEqual([]);
+});
+
 for (const [device, options] of Object.entries(DEVICES)) {
   test.describe(device, () => {
     test.use(options);
     const { width } = options.viewport;
-    for (const [name, { at, answers = {}, then }] of [
-      ...Object.values(screens(ALL_ENGLISH)).flatMap((states) =>
-        Object.entries(states),
-      ),
-      ...Object.entries(otherScreens(ALL_ENGLISH)),
-    ]) {
+    for (const [name, { at, answers = {}, then }] of STATES) {
       /**
        * platform/staff-interface/accessibility#Screen changed
        * platform/staff-interface/accessibility#Text enlarged on a phone
@@ -143,17 +162,16 @@ for (const [device, options] of Object.entries(DEVICES)) {
         await whole();
         await then?.(page);
         await whole();
-        // platform/staff-interface/accessibility "Minimum width"
-        expect(await scrollsHorizontally(page)).toBe(false);
         // What moves under the pointer as the window grows shows at times
         // that it is pointed at, and at others not.
         await page.mouse.move(0, 0);
         await showWhole(page, width, whole);
-        expect(await overlappingControls(page)).toEqual([]);
-        await expect(page).toHaveScreenshot(
-          `${name.replace(/\W+/g, "-")}--${String(width)}.png`,
-          { timeout: PATIENCE_MILLISECONDS },
-        );
+        await expect(page).toHaveScreenshot(pictureOf(name, width), {
+          timeout: PATIENCE_MILLISECONDS,
+        });
+        // platform/staff-interface/accessibility "Minimum width"; after the
+        // picture, since a menu keeps the place it took beside larger text.
+        expect(await layoutFailures(page)).toEqual([]);
         expect(unanswered()).toEqual([]);
       });
     }

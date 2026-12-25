@@ -48,7 +48,8 @@ A reload keeps your place. A new tab or a new browser asks for the code again.
 2. Wait. Your time has not begun. When the invigilator lets you in, the page changes by itself: "You may start, …."
 3. Where the page asks for a **Start code**, type the one your invigilator announces in the room.
 4. Where it asks, [check your device](#device-check).
-5. Press **Start**. Your time begins now.
+5. Read what the page says of your attempt: your time, the number of questions, until when you may start, and, where it does, when everyone stops.
+6. Press **Start**. Your time begins now, unless the page says that the parts follow the clock.
 
 Where the examination lets you in with your code alone, you go straight to step 3, and tell whoever gave you the code when something is wrong.
 
@@ -82,7 +83,7 @@ flowchart TB
 | Hide the time | Press **Hide the time**. It shows itself again when a few minutes are left |
 | Highlight words | Select the words, and press **Highlight**. By the keyboard, press it first, and choose the words with the arrow keys and Enter. Press a highlight to add a **Note**, where notes are offered, or to **Take the highlight off**. Highlights and notes stay on this device |
 | Take a break, where you may | Press **Take a break**. The question closes, your time stands still, and the page shows the break time left. Press **Go on with the test** when you are back. Once your break time is used up, the time of the test runs again by itself. A break ends a recording under way |
-| Use larger text or high contrast, where offered | Press it under the tools, such as **Text appearance** or **High contrast** |
+| Use larger text or other colours, where offered | Press **Display**, and choose the **Size** and the **Colours**. The question changes at once. **Standard** and the size 100% bring back how it was. Your choice stays on this device |
 
 In some examinations you cannot go back. The first question says so: "Once you go on from a question, you cannot come back to it." **Next** on a question you have not answered asks once more, with **Go on without an answer**.
 
@@ -98,7 +99,7 @@ If your computer fails, go to another one and enter your code there. Your invigi
 
 1. After the last question, press **Review**. The page lists the questions not answered or flagged. **Open** goes to one; **Back to the questions** returns.
 2. Press **End the examination**. Once you end, you cannot change your answers.
-3. "Done. All your answers are saved." Close the page, or read your result if it is shown.
+3. "Done. All your answers are saved." The page shows your result, or says when and how you learn it, and whether you have an attempt left. Then close it.
 
 Where you cannot go back, **End the examination** follows the last question. Where the examination waits for every answer, it offers no end until each is answered, and ends by itself when the time is up.
 
@@ -119,11 +120,11 @@ You can choose until the examination closes. If you closed the page first, enter
 
 Enter the same code again once your result is released. Until then: "The results are not released yet. Enter the same code again later." Where results are not shown here, whoever gave you the code tells you yours.
 
-**Your result** shows your score as "… of …", and, where the examination ranks, "Your rank: … of …" from its close. Where some answers wait for a marker, it says that this result may change. Where the examination shows it, **The marker's comment** says why a marker gave the score. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
+**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …": before its close the rank so far, which may take half a minute to appear and may change until the close. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, it says that this result may change. Where the examination shows it, **The marker's comment** says why a marker gave the score. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
 
 | To | Press |
 |---|---|
-| See each question with your answer | **See my answers**, then **Back to the result** |
+| See each question with your answer | **See my answers**, or **See the answers and explanations**, then **Back to the result** |
 | Get your score report | **Open the score report**, then **Download the PDF** or **Print** |
 | See the score board | **Open the score board**. It shows your entry number and scores, never your name |
 
@@ -144,10 +145,11 @@ For anyone shown a score report, such as a school or an employer.
 |---|---|
 | "The code has 12 letters and digits. … are missing." | Type the rest of the code |
 | "This code is not known. Check it, or ask whoever gave you the code." | Check each letter and digit against the slip |
-| "This examination opens on …. Enter the code again then." | Come back at that time |
+| "Your turn is from …. Enter the code again then." | Come back at that time |
 | "This code is no longer used, as you were moved to another examination. … It opens on …:" | Ask whoever gave you the code for the new one, and enter it once the examination named there opens |
-| "You were withdrawn from this examination. If you do not know why, ask whoever gave you the code." | Ask them. If you are let back in, the same code works again, and shows your result as before |
+| "You are no longer registered for this examination. If you do not know why, ask whoever gave you the code." | Ask them. If you are let back in, the same code works again, and shows your result as before |
 | "You have already taken this examination, and your answers are saved." | Nothing: you are done. The same code shows your result once released |
+| "Your examination was ended for you, and your answers are saved. You have no other attempt." | Ask whoever gave you the code why. If it was a mistake, they give you another examination, with a new code |
 | "This examination is taken in Safe Exam Browser." | Press **Open Safe Exam Browser**, and enter your code there |
 | "It is more than 12 hours since your code was entered here. Enter it again to go on." | Enter the code again. An examination you left goes on where you were, while its time runs |
 | **You were not let in** | Ask whoever gave you the code. **Enter a code again** tries once more |

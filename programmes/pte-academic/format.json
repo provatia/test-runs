@@ -92,7 +92,6 @@
         "quote": "You will complete between 65–75 questions in any given test and a range of 22 different question types."
       }
     ],
-    "demands": [],
     "note": "SG calls the test \"a maximum of 2 hours 15 minutes long\" (p. 14), IG says 2 hours 18 minutes (p. 17), and HB \"approximately 2 hours\" (p. 12). The reference simulation has the 65 questions of the fewest of each kind, and the unscored Personal Introduction before them."
   },
   "total": {
@@ -106,13 +105,11 @@
         "quote": "Note: the overall score is not an average calculation of the communicative skills scores."
       }
     ],
-    "demands": [],
     "note": "The total is the overall score on its scale."
   },
   "scores": [
     {
       "identifier": "OVERALL",
-      "title": "Overall",
       "sections": [
         "READ_ALOUD",
         "REPEAT_SENTENCE",
@@ -145,7 +142,6 @@
           "quote": "The overall score is based on your performance across the entire test."
         }
       ],
-      "demands": [],
       "scale": {
         "minimum": 10,
         "maximum": 90,
@@ -161,7 +157,6 @@
             "quote": "31-38"
           }
         ],
-        "demands": [],
         "note": "The bands of p. 12, such as 31 to 38, show that the scores are whole numbers."
       },
       "conversion": {
@@ -172,7 +167,6 @@
     },
     {
       "identifier": "LISTENING",
-      "title": "Listening",
       "sections": [
         "REPEAT_SENTENCE",
         "RETELL_LECTURE",
@@ -217,7 +211,6 @@
     },
     {
       "identifier": "READING",
-      "title": "Reading",
       "sections": [
         "SUMMARIZE_TEXT",
         "DROPDOWN",
@@ -246,7 +239,6 @@
     },
     {
       "identifier": "SPEAKING",
-      "title": "Speaking",
       "sections": [
         "READ_ALOUD",
         "REPEAT_SENTENCE",
@@ -273,7 +265,6 @@
     },
     {
       "identifier": "WRITING",
-      "title": "Writing",
       "sections": ["SUMMARIZE_TEXT", "ESSAY", "SUMMARIZE_SPOKEN", "DICTATION"],
       "maximum": 80,
       "cites": [
@@ -342,8 +333,7 @@
           "at": "Skills Profile",
           "quote": "a detailed report of your performance across different language skills, with personal recommendations"
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "unreported": [
@@ -398,7 +388,6 @@
                 "quote": "A spoken personal introduction from you"
               }
             ],
-            "demands": [],
             "note": "SG counts it neither among the kinds of question nor in the time of Part 1, so it is a part of its own before it."
           },
           "questionKinds": [
@@ -473,8 +462,7 @@
                 "at": "p. 15",
                 "quote": "6-7"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -531,7 +519,6 @@
             "placeholder": {
               "$ref": "#/parts/1/sections/0/scoring/placeholder"
             },
-            "demands": [],
             "note": "6 questions of 5, 5, and 5 points."
           }
         },
@@ -546,8 +533,7 @@
                 "at": "p. 16",
                 "quote": "10-12"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -617,7 +603,6 @@
                 "at": "pp. 16 and 17"
               }
             ],
-            "demands": [],
             "note": "10 questions of 3, 5, and 5 points."
           }
         },
@@ -632,8 +617,7 @@
                 "at": "p. 18",
                 "quote": "5-6"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -697,7 +681,6 @@
                 "at": "pp. 18 to 20"
               }
             ],
-            "demands": [],
             "note": "5 questions of 6, 5, and 5 points."
           }
         },
@@ -712,8 +695,7 @@
                 "at": "p. 21",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -776,7 +758,6 @@
                 "at": "pp. 21 to 24"
               }
             ],
-            "demands": [],
             "note": "2 questions of 6, 5, and 5 points."
           }
         },
@@ -791,8 +772,7 @@
                 "at": "p. 24",
                 "quote": "5-6"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -852,8 +832,7 @@
                 "at": "p. 25",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -909,7 +888,6 @@
                 "at": "pp. 25 to 28"
               }
             ],
-            "demands": [],
             "note": "2 questions of 6, 5, and 5 points."
           }
         },
@@ -924,8 +902,7 @@
                 "at": "p. 29",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -987,7 +964,6 @@
                 "at": "pp. 29 to 31"
               }
             ],
-            "demands": [],
             "note": "2 questions of 6, 5, and 5 points."
           }
         },
@@ -1001,8 +977,7 @@
                 "document": "SG",
                 "at": "p. 32"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionTimeLimit": {
             "seconds": 600,
@@ -1051,8 +1026,7 @@
                   "at": "Prompt length",
                   "quote": "Text up to 300 words"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": {
@@ -1102,7 +1076,6 @@
                 "at": "pp. 32 and 33"
               }
             ],
-            "demands": [],
             "note": "2 questions of 4, 1, 2, and 2 points."
           }
         },
@@ -1116,8 +1089,7 @@
                 "document": "SG",
                 "at": "p. 34"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionTimeLimit": {
             "seconds": 1200,
@@ -1214,7 +1186,6 @@
                 "at": "pp. 34 to 39"
               }
             ],
-            "demands": [],
             "note": "1 question of 6, 2, 6, 2, 6, 2, and 2 points."
           }
         }
@@ -1253,8 +1224,7 @@
                 "at": "p. 40",
                 "quote": "5-6"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1301,8 +1271,7 @@
                 "at": "p. 40",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1336,8 +1305,7 @@
                   "at": "Prompt length",
                   "quote": "Text up to 350 words"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": {
@@ -1365,8 +1333,7 @@
                 "at": "p. 40",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1413,8 +1380,7 @@
                 "at": "p. 40",
                 "quote": "4-5"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1449,8 +1415,7 @@
                 "at": "p. 40",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1483,8 +1448,7 @@
                   "at": "Prompt length",
                   "quote": "Text up to 110 words"
                 }
-              ],
-              "demands": []
+              ]
             }
           ],
           "scoring": {
@@ -1497,8 +1461,7 @@
                 "at": "p. 7",
                 "quote": "If responses are correct, 1 score point will be given, but if they are incorrect, no points are awarded."
               }
-            ],
-            "demands": []
+            ]
           }
         }
       ]
@@ -1535,8 +1498,7 @@
                 "document": "SG",
                 "at": "p. 41"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionTimeLimit": {
             "seconds": 600,
@@ -1626,7 +1588,6 @@
                 "at": "pp. 41 to 43"
               }
             ],
-            "demands": [],
             "note": "1 question of 4, 2, 2, 2, and 2 points."
           }
         },
@@ -1641,8 +1602,7 @@
                 "at": "p. 44",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1695,8 +1655,7 @@
                 "at": "p. 44",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1749,8 +1708,7 @@
                 "at": "p. 44",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1784,8 +1742,7 @@
                 "document": "SG",
                 "at": "p. 44"
               }
-            ],
-            "demands": []
+            ]
           }
         },
         {
@@ -1799,8 +1756,7 @@
                 "at": "p. 44",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1840,8 +1796,7 @@
                 "at": "p. 44",
                 "quote": "1-2"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1880,8 +1835,7 @@
                 "at": "p. 44",
                 "quote": "2-3"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -1938,8 +1892,7 @@
                 "at": "p. 44",
                 "quote": "3-4"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {

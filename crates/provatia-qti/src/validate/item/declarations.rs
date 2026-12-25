@@ -3,7 +3,8 @@
 use crate::diagnostics::{Position, excerpt};
 use crate::element::read::Reporter;
 use crate::validate::Report;
-use crate::variables::{BaseType, BaseValue, LookupTable, OutcomeDeclaration, ResponseDeclaration};
+use crate::variable_value::Single;
+use crate::variables::{BaseType, LookupTable, OutcomeDeclaration, ResponseDeclaration};
 
 /// Checks an outcome declaration document whose model could be built,
 /// whatever reading reported.
@@ -92,7 +93,7 @@ pub(super) fn map_keys(report: &mut Report<'_>, declaration: &ResponseDeclaratio
         return;
     };
     for entry in &mapping.entries {
-        if let Err(expected) = BaseValue::parse(base_type, &entry.map_key) {
+        if let Err(expected) = Single::parse(base_type, &entry.map_key) {
             report.at(
                 &declaration.location,
                 format!(
@@ -137,7 +138,7 @@ pub(in crate::validate) fn lookup_values(
         ),
     };
     for value in targets.into_iter().chain(default.map(String::as_str)) {
-        if let Err(expected) = BaseValue::parse_as_written(base_type, value) {
+        if let Err(expected) = Single::parse_as_written(base_type, value) {
             report.at(
                 &declaration.location,
                 format!(

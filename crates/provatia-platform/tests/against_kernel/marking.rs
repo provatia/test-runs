@@ -2,7 +2,7 @@
 //! `scorer` view, and settled by one marker's mark, whose values the kernel
 //! receives as the scores.
 
-use provatia_kernel_client::{QtiIdentifier, ResultStatus, RevisionReason};
+use provatia_kernel_client::{QtiIdentifier, ResultStatus, RevisionReason, RoleView};
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -86,7 +86,7 @@ async fn one_markers_mark_settles_the_response_and_scores_the_result() {
     assert_eq!(result.status, ResultStatus::Final);
     let essay = published
         .kernel
-        .get_result_item(&attempt, "ESSAY")
+        .get_result_item(&attempt, "ESSAY", RoleView::Scorer)
         .await
         .expect("the essay");
     assert_eq!(
@@ -156,7 +156,7 @@ async fn a_mark_of_two_outcomes_scores_the_result_in_one_revision() {
     );
     let essay = published
         .kernel
-        .get_result_item(&attempt, "ESSAY")
+        .get_result_item(&attempt, "ESSAY", RoleView::Scorer)
         .await
         .expect("the essay");
     let held = ["SCORE", "STYLE"]
@@ -414,7 +414,7 @@ async fn what_a_program_leaves_unmarked_a_person_marks_on_the_same_outcomes() {
     for attempt in attempts(&published).await {
         let essay = published
             .kernel
-            .get_result_item(&attempt, "ESSAY")
+            .get_result_item(&attempt, "ESSAY", RoleView::Scorer)
             .await
             .expect("the essay");
         let score =

@@ -13,9 +13,9 @@ use utoipa::openapi::response::Response as DescribedResponse;
 const INTERNAL_ERROR: &str = "The kernel failed; the request may be repeated: `internal_error`";
 /// The description of the 503 response of every endpoint that takes a
 /// tenant's secret.
-const TEMPORARILY_UNAVAILABLE: &str = "The kernel instance cannot tell whether the tenant is \
-    suspended, did not record within 15 minutes what the request stored, or the database did not \
-    answer in time; the request may be repeated: `temporarily_unavailable`";
+const TEMPORARILY_UNAVAILABLE: &str = "The kernel did not record within 15 minutes what the \
+    request stored, or the database or the object store did not answer in time; the request may \
+    be repeated: `temporarily_unavailable`";
 /// The description of the 503 response of every endpoint that takes the
 /// operator credential.
 const DATABASE_UNAVAILABLE: &str =

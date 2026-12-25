@@ -55,6 +55,18 @@ pub(crate) const POLL_DEADLINE: Duration = Duration::from_secs(30);
 /// PostgreSQL's log more than once, stays well within it.
 pub(crate) const WAIT_SECONDS: u64 = 55;
 
+/// What `waiting` answers, one or more requests that wait for
+/// [`WAIT_SECONDS`], which a change is to end sooner.
+pub(crate) async fn woken<T>(waiting: impl Future<Output = T>) -> T {
+    let started = Instant::now();
+    let answer = waiting.await;
+    assert!(
+        started.elapsed() < Duration::from_secs(WAIT_SECONDS),
+        "the change ends the wait"
+    );
+    answer
+}
+
 /// The value `read` returns once `ready` holds for it, reading every 100
 /// ms; after [`POLL_DEADLINE`], the last value read.
 pub(crate) async fn poll<T>(read: impl AsyncFnMut() -> T, ready: impl Fn(&T) -> bool) -> T {
@@ -131,6 +143,30 @@ pub(crate) async fn hold_after_insertion(
          BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NULL; END $$;
          CREATE TRIGGER test_wait AFTER INSERT ON {table}
              FOR EACH STATEMENT EXECUTE FUNCTION test_wait();"
+    )))
+    .execute(database)
+    .await
+    .expect("the trigger is created");
+    let mut transaction = database.begin().await.expect("the transaction opens");
+    sqlx::query("SELECT pg_advisory_xact_lock(1)")
+        .execute(&mut *transaction)
+        .await
+        .expect("the lock is taken");
+    transaction
+}
+
+/// Has each commit of `change` in `database`, such as `INSERT ON attempts`,
+/// wait until the transaction returned ends.
+pub(crate) async fn hold_commits(
+    database: &PgPool,
+    change: &str,
+) -> Transaction<'static, Postgres> {
+    // The change is one the test names.
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "CREATE FUNCTION test_commit_wait() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NULL; END $$;
+         CREATE CONSTRAINT TRIGGER test_commit_wait AFTER {change} DEFERRABLE INITIALLY DEFERRED
+             FOR EACH ROW EXECUTE FUNCTION test_commit_wait();"
     )))
     .execute(database)
     .await

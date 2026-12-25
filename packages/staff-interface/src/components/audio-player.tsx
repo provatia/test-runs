@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { MINUTE_SECONDS } from "../time/units.ts";
 import { Button } from "./button.tsx";
+import { Notice } from "./notice.tsx";
 
 /**
  * The seconds a control moves the recording by. Chosen: one press repeats
@@ -113,9 +114,7 @@ export function AudioPlayer({
         onError={() => setUnplayable(true)}
       />
       {isUnplayable ? (
-        <p className="provatia-notice" data-tone="error">
-          {unplayableText}
-        </p>
+        <Notice tone="error">{unplayableText}</Notice>
       ) : (
         <>
           <Button

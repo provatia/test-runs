@@ -1,7 +1,6 @@
 //! The OpenAPI description: generated from the handlers, served by the
 //! kernel, and committed as `docs/kernel-api/openapi.json`.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::future;
 
 use axum::Router;
@@ -16,25 +15,6 @@ use crate::support::{Api, Installation};
 
 /// The description committed in the repository.
 const COMMITTED: &str = include_str!("../../../../docs/kernel-api/openapi.json");
-
-/// The paths of the operations that need no credential: the assets, which
-/// a grant in the path authorises, and the description itself.
-const OPEN_PATHS: [&str; 2] = ["/v1/assets/{grant}/{root}/{path}", "/v1/openapi.json"];
-
-/// Each operation of `description`, with its method and path.
-fn operations(description: &Value) -> Vec<(&str, &str, &Value)> {
-    description["paths"]
-        .as_object()
-        .expect("the description has paths")
-        .iter()
-        .flat_map(|(path, item)| {
-            item.as_object()
-                .expect("a path item is an object")
-                .iter()
-                .map(move |(method, operation)| (method.as_str(), path.as_str(), operation))
-        })
-        .collect()
-}
 
 #[test]
 fn the_committed_description_is_generated_from_the_handlers() {
@@ -73,10 +53,11 @@ async fn the_kernel_serves_the_committed_openapi_3_1_description() {
     let installation = Installation::new().await;
     let server = installation.serve().await;
     let api = Api::new(server.url()).await;
+    let answer = api.send(api.request(Method::GET, "/v1/openapi.json")).await;
     let committed: Value =
         serde_json::from_str(COMMITTED).expect("the committed description is JSON");
     assert!(
-        api.description() == &committed,
+        answer.json() == committed,
         "the served description differs from the committed one"
     );
     assert!(
@@ -105,65 +86,28 @@ async fn a_response_the_served_description_does_not_describe_fails_its_test() {
     api.send(api.request(Method::GET, "/v1/content")).await;
 }
 
-/// kernel/api-conventions#Credential of each endpoint in the description
-#[test]
-fn every_operation_but_the_open_ones_names_one_credential() {
-    let description: Value = serde_json::from_str(COMMITTED).expect("the description is JSON");
-    for (method, path, operation) in operations(&description) {
-        if OPEN_PATHS.contains(&path) {
-            assert!(operation.get("security").is_none(), "{method} {path}");
-            continue;
-        }
-        let schemes: Vec<&String> = operation["security"]
-            .as_array()
-            .expect("the operation names its security")
-            .iter()
-            .flat_map(|requirement| requirement.as_object().expect("a requirement").keys())
-            .collect();
-        assert!(
-            matches!(
-                schemes.as_slice(),
-                [scheme] if ["api_credential", "candidate_session_token", "operator_credential"]
-                    .contains(&scheme.as_str())
-            ),
-            "{method} {path}: {schemes:?}"
-        );
-    }
-}
-
-#[test]
-fn every_operation_has_an_identifier_of_its_own() {
-    let description: Value = serde_json::from_str(COMMITTED).expect("the description is JSON");
-    let operations = operations(&description);
-    let identifiers: BTreeSet<&str> = operations
-        .iter()
-        .map(|(_, _, operation)| {
-            operation["operationId"]
-                .as_str()
-                .expect("every operation has an operationId")
-        })
-        .collect();
-    assert_eq!(identifiers.len(), operations.len(), "operationIds repeat");
-}
-
 /// The table the scope, isolation, and convention tests read holds every
-/// operation of the description, and only those, each with the secret its
-/// security requirement names and, for an API credential, the scope.
+/// operation of the description, and only those, each once with the secret
+/// its security requirement names and, for an API credential, the scope.
+///
+/// kernel/api-conventions#Credential of each endpoint in the description
 #[test]
 fn the_operation_table_holds_each_operation_with_its_security_requirement() {
     let description: Value = serde_json::from_str(COMMITTED).expect("the description is JSON");
-    let described: BTreeMap<&str, Value> = operations(&description)
-        .into_iter()
-        .map(|(_, _, operation)| {
+    let paths = description["paths"].as_object();
+    let mut described: Vec<(&str, Value)> = paths
+        .expect("the description has paths")
+        .values()
+        .flat_map(|item| item.as_object().expect("a path item is an object").values())
+        .map(|operation| {
+            let id = operation["operationId"].as_str();
             (
-                operation["operationId"]
-                    .as_str()
-                    .expect("every operation has an operationId"),
+                id.expect("every operation has an operationId"),
                 operation["security"].clone(),
             )
         })
         .collect();
-    let tabled: BTreeMap<&str, Value> = OPERATIONS
+    let mut tabled: Vec<(&str, Value)> = OPERATIONS
         .iter()
         .map(|operation| {
             let security = match operation.kind {
@@ -176,6 +120,8 @@ fn the_operation_table_holds_each_operation_with_its_security_requirement() {
             (operation.id, security)
         })
         .collect();
+    described.sort_by_key(|(id, _)| *id);
+    tabled.sort_by_key(|(id, _)| *id);
     assert_eq!(
         tabled, described,
         "tests/kernel/support/operations.rs lists every operation of the description with its security"

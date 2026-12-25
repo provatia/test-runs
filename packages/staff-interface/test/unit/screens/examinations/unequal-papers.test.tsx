@@ -1,0 +1,144 @@
+import type { ExaminationInFull, Scope } from "@provatia/platform-client";
+import { expect, onTestFinished, test } from "vitest";
+
+import { ENGLISH } from "../../../../src/locales/english.ts";
+import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  drawn,
+  press,
+  settle,
+  showScreen,
+} from "../../../support.tsx";
+import { DRAFT } from "./support.ts";
+
+const WORDS = ENGLISH.unequalPapers;
+
+/** A draft whose candidates write 2 of 4 essays of 1, 2, 3, and 5 points. */
+const UNEQUAL: ExaminationInFull = {
+  ...DRAFT,
+  paper_points: {
+    least: 18,
+    most: 23,
+    sections: [{ title: "Essays", select: 2, items: 4 }],
+  },
+};
+
+/** What its test was assembled from, as far as this page reads it. */
+const ASSEMBLY = { title: "Biology", score_scale: "points", parts: [] };
+
+/**
+ * The page of the draft as who holds `scopes` sees it, whose test's latest
+ * version is `latest`, assembled from `assembly`; and what it sends. The first
+ * answer to a change of `lost` never arrives.
+ */
+function shown({
+  scopes = ["examinations:write", "content:read", "content:write"],
+  latest = 1,
+  assembly = ASSEMBLY,
+  lost,
+}: {
+  readonly scopes?: readonly Scope[];
+  readonly latest?: number;
+  readonly assembly?: object;
+  readonly lost?: string;
+}) {
+  const path = window.location.pathname;
+  onTestFinished(() => {
+    history.replaceState(null, "", path);
+  });
+  const sent: [string, unknown][] = [];
+  const isStored = () => sent.some(([path]) => path.endsWith("/versions"));
+  let isGiven = false;
+  answerRequests((asked, body) => {
+    if (asked === "/v1/tests/tst_1/assembly") {
+      return { id: "tst_1", version: isStored() ? 2 : latest, assembly };
+    }
+    if (body !== undefined) {
+      const isFirst = !sent.some(([path]) => path === asked);
+      sent.push([asked, JSON.parse(body)]);
+      if (isFirst && asked === lost) {
+        return Response.error();
+      }
+      isGiven = asked === "/v1/examinations/exm_1";
+    }
+    if (asked === "/v1/tests/tst_1/versions") {
+      return { id: "tst_1", version: 2, assembly };
+    }
+    return isGiven ? { ...DRAFT, test_version: 2 } : UNEQUAL;
+  });
+  const { host } = showScreen(
+    <ExaminationScreen
+      id="exm_1"
+      me={{ assignments: [], roles: ["administrator"], scopes }}
+    />,
+  );
+  return { host, sent };
+}
+
+/** platform/staff-interface/examinations#Essays of unequal points before the publication */
+test("an author has the test of a draft scored out of 100, and is told nothing more of the points", async () => {
+  const { host, sent } = shown({});
+  await expect
+    .poll(() => host.textContent)
+    .toContain("Candidates' papers are worth 18 to 23 points.");
+  expect(host.textContent).toContain(WORDS.drawn("Essays", 2, 4));
+
+  press(buttonOf(host, WORDS.even));
+
+  await expect.poll(() => host.textContent).not.toContain(WORDS.worth(18, 23));
+  expect(sent).toEqual([
+    ["/v1/tests/tst_1/versions", { ...ASSEMBLY, score_scale: "out_of_100" }],
+    ["/v1/examinations/exm_1", { test_version: 2 }],
+  ]);
+});
+
+/** platform/staff-interface/examinations#Pass mark in points */
+test.each([
+  ["a pass mark in points", { assembly: { ...ASSEMBLY, pass_score: 12 } }],
+  ["a later version", { latest: 3 }],
+])(
+  "of a test with %s, the change opens, and nothing is changed before",
+  async (_, held) => {
+    const { host, sent } = shown(held);
+    await expect.poll(() => host.textContent).toContain(WORDS.even);
+
+    press(buttonOf(host, WORDS.even));
+
+    await expect
+      .poll(() => window.location.pathname)
+      .toBe("/item-bank/tst_1/revision");
+    expect(sent).toEqual([]);
+  },
+);
+
+/** platform/staff-interface/examinations#Answer lost once the version is stored */
+test.each(["/v1/tests/tst_1/versions", "/v1/examinations/exm_1"])(
+  "a press whose answer from %s was lost is carried on by the next, which repeats that alone",
+  async (lost) => {
+    const { host, sent } = shown({ lost });
+    await expect.poll(() => host.textContent).toContain(WORDS.even);
+    press(buttonOf(host, WORDS.even));
+    await expect
+      .poll(() => host.querySelector("[role=alert]")?.textContent)
+      .toBeTruthy();
+    settle();
+
+    press(buttonOf(host, WORDS.even));
+
+    await expect
+      .poll(() => host.textContent)
+      .not.toContain(WORDS.worth(18, 23));
+    const paths = sent.map(([path]) => path);
+    expect(paths.filter((path) => path === lost)).toHaveLength(2);
+    expect(paths).toHaveLength(3);
+  },
+);
+
+test("who writes no content is told of the points, and offered nothing", async () => {
+  const { host } = shown({ scopes: ["examinations:write"] });
+  await expect.poll(() => host.textContent).toContain(WORDS.worth(18, 23));
+  await drawn();
+  expect(host.textContent).not.toContain(WORDS.even);
+});

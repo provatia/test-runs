@@ -1,4 +1,5 @@
 /** The item renderer, placed in the page showing an item. */
+import { allThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
 import type { QtiValue, ResponseId } from "@provatia/kernel-client";
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
@@ -92,6 +93,23 @@ export function partOf(
 }
 
 /**
+ * The direction in which `component` lays out `text`, a whole text of the
+ * interface; undefined where it does not show it.
+ */
+export function directionOf(
+  component: HTMLElement,
+  text: string,
+): string | undefined {
+  const holder = allThroughShadowRoots(
+    component.shadowRoot ?? component,
+    "*",
+  ).findLast(
+    ({ textContent }) => textContent.trim().replaceAll(/\s+/g, " ") === text,
+  );
+  return holder && getComputedStyle(holder).direction;
+}
+
+/**
  * The handle of `choice`, a choice a candidate drags, from which alone a
  * touch drags it; throws where the choice shows none.
  */
@@ -130,7 +148,9 @@ export async function placeInteraction<Tag extends keyof HTMLElementTagNameMap>(
   item.supports = supports;
   const reported = new Map<string, QtiValue>();
   item.addEventListener(ResponseChangedEvent.type, (event) => {
-    reported.set(event.identifier, event.value);
+    if (event.value !== undefined) {
+      reported.set(event.identifier, event.value);
+    }
   });
   await item.updateComplete;
   const component = bodyRoot(item).querySelector(tagName);

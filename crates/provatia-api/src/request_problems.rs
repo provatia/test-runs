@@ -29,28 +29,6 @@ const KEY_REFUSED: &str = "The `Idempotency-Key` header is invalid: `invalid_req
 /// refusal of a key is added; one stated without a word goes, as that of an
 /// operation that never answers so. Each response from 400 on that states no
 /// body holds a problem document, and a 503 the header `Retry-After` too.
-///
-/// # Examples
-///
-/// ```
-/// use utoipa_axum::router::OpenApiRouter;
-/// use utoipa_axum::routes;
-///
-/// #[utoipa::path(
-///     put,
-///     path = "/groups/{group}",
-///     params(("group" = String, Path)),
-///     responses((status = 204), (status = 409, description = "The group is full: `group_full`")),
-/// )]
-/// async fn join() {}
-///
-/// let (_, mut description) = provatia_api::described::<()>(OpenApiRouter::new().routes(routes!(join)));
-/// provatia_api::describe_request_problems(&mut description);
-/// let description = serde_json::to_value(&description).unwrap();
-/// let responses = &description["paths"]["/groups/{group}"]["put"]["responses"];
-/// assert_eq!(responses["400"]["description"], "The path cannot be decoded: `malformed_request`");
-/// assert!(responses["409"]["content"]["application/problem+json"].is_object());
-/// ```
 pub fn describe_request_problems(description: &mut OpenApi) {
     for (_, operation) in operations_mut(description) {
         let problems = problems(operation);

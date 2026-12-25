@@ -63,6 +63,8 @@ export const ACCESS: AttemptAccess = {
 /** The results of one attempt, which its candidate may review. */
 export const RESULTS: CandidateResults = {
   reviewable: true,
+  solutions_readable: false,
+  attempts_left: 0,
   results: [
     {
       attempt: "att_1",
@@ -288,7 +290,8 @@ export const ENDED = {
   page: "end",
   end: "ended",
   allSaved: true,
-  candidatesRead: "score",
+  entry: expect.anything() as unknown,
+  endedAt: expect.any(String) as string,
 } as const;
 
 /** An entry of an examination that releases results as attempts end. */

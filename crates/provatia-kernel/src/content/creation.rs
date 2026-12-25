@@ -10,11 +10,14 @@ use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use provatia_api::{MAX_DOCUMENT_BYTES, fingerprint, read_document, require_media_type};
+use provatia_api::{
+    MAX_DOCUMENT_BYTES, fingerprint, held_length, read_document, require_media_type,
+};
 use provatia_qti::xml::Element;
 use provatia_qti::{AssessmentItem, AssessmentTest, Identifier};
 use provatia_qti_package::{ModuleLocations, resolve_href};
 use provatia_qti_runtime::image_files;
+use provatia_service::transactions::uninterrupted;
 use serde::Deserialize;
 
 use super::documents::Document;
@@ -30,8 +33,7 @@ use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiError, Code, ContentTurnProblems, Problem};
 use crate::database::locks::{self, LockMode};
-use crate::database::{Transaction, tenant_transaction, uninterrupted};
-use crate::events;
+use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, TenantId, TestId};
 use crate::storage::Storage;
 use crate::tenancy::authentication::Credential;
@@ -212,7 +214,7 @@ async fn submit(
     existing: Option<Existing>,
     location: Result<Query<LocationQuery>, QueryRejection>,
     headers: &HeaderMap,
-    mut body: Body,
+    body: Body,
 ) -> Result<Response, ApiError> {
     let location = location?.0.validate()?;
     require_media_type(
@@ -221,7 +223,7 @@ async fn submit(
         "a QTI document is sent as application/xml",
     )?;
     let received = documents
-        .room_for_body(&mut body, MAX_DOCUMENT_BYTES)
+        .room_for(held_length(&body, MAX_DOCUMENT_BYTES))
         .await?;
     let body = read_document(body).await?;
     let turn = documents.take().await?;
@@ -397,8 +399,8 @@ async fn store(
         .into_response())
 }
 
-/// Stores `submitted` as version 1 of the new content object `id`, and
-/// records the event, returning the version's number.
+/// Stores `submitted` as version 1 of the new content object `id`,
+/// returning the version's number.
 async fn insert_new(
     transaction: &mut Transaction,
     credential: &Credential,
@@ -413,13 +415,11 @@ async fn insert_new(
         version: submitted_version(submitted),
     };
     versions::insert(transaction, credential.tenant, &submitted.location, new).await?;
-    let event = versions::versioned_event(credential.actor(), id, 1);
-    events::insert(transaction, credential.tenant, event).await?;
     Ok(1)
 }
 
-/// Stores `submitted` as the next version of the content object `id`, and
-/// records the event, returning the version's number.
+/// Stores `submitted` as the next version of the content object `id`,
+/// returning the version's number.
 ///
 /// # Errors
 ///
@@ -466,8 +466,6 @@ async fn insert_next(
             format!("the latest version of the {} is {latest}", kind.noun()),
         ));
     }
-    let event = versions::versioned_event(credential.actor(), id, version);
-    events::insert(transaction, credential.tenant, event).await?;
     Ok(version)
 }
 

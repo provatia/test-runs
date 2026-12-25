@@ -158,13 +158,21 @@ function membersWith(
   };
 }
 
+/** The texts of `asked` and of its parts, each with what it plays. */
+export function textsOf(asked: Asked): readonly [Asked, ...DraftPart[]] {
+  return asked.kind === "parts" ? [asked, ...(asked.parts ?? [])] : [asked];
+}
+
 /** What the parts of `asked`, whose texts have `aids`, lack. */
 function partFaults(asked: Asked, place: Place, aids: Aids): readonly Fault[] {
+  const texts = textsOf(asked).map(({ text }) => text);
   return (asked.parts ?? []).flatMap((each, index) => {
     const part = within(asked, each);
     const at = placeInPart(place, part.id);
     return [
-      ...textFaults(part.text, part.sounds, at),
+      ...textFaults(part.text, part.sounds, at, {
+        before: texts.slice(0, index + 1),
+      }),
       ...aidFaults(part.text, aids, at),
       ...answersIn(part).faults(part, at),
       ...(isForEach(asked)
@@ -208,11 +216,6 @@ export function askedMembers(asked: Asked): Pick<Question, "kind"> {
     kind === "parts" ? partMembers : ANSWERS[kind].members,
     true,
   );
-}
-
-/** The texts of `asked` and of its parts, each with what it plays. */
-export function textsOf(asked: Asked): readonly [Asked, ...DraftPart[]] {
-  return asked.kind === "parts" ? [asked, ...(asked.parts ?? [])] : [asked];
 }
 
 /**

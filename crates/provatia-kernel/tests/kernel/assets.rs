@@ -2,19 +2,15 @@
 //! the asset route: a delivery's assets, loaded without credentials from any
 //! origin under a grant that expires.
 
-use std::time::Duration;
-
 use provatia_kernel::asset_urls::grant::Grant;
 use provatia_kernel::id::{DeliveryId, TenantId};
 use reqwest::{Method, StatusCode, Url};
 use serde_json::json;
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 
-use crate::support::{BACKENDS, CandidateAttempt, Tenant, image_source, poll};
-
-/// The window of the asset URL grants of a [`Delivery`]'s kernel, which the
-/// tests sign their own grants with.
-const GRANT_WINDOW: Duration = Duration::from_secs(3600);
+use crate::support::{
+    BACKENDS, Backend, CANDIDATE, CandidateAttempt, SCOPES, Tenant, image_source,
+};
 
 /// A delivery of the planets test, with the root of its package and the
 /// tenant's asset key.
@@ -28,11 +24,12 @@ struct Delivery {
 impl Delivery {
     /// A new delivery of the planets test, by a tenant of its own.
     async fn new() -> Self {
-        let tenant = Tenant::with_asset_url_window(
-            &["content:read", "content:write", "deliveries:write"],
-            GRANT_WINDOW,
-        )
-        .await;
+        Self::on_backend(Backend::Filesystem).await
+    }
+
+    /// [`Self::new`], with the assets stored on `backend`.
+    async fn on_backend(backend: Backend) -> Self {
+        let tenant = Tenant::on_backend(backend, &SCOPES).await;
         let (import, delivery) = tenant.client.deliver_planets().await;
         let key = sqlx::query_scalar("SELECT asset_key FROM tenants")
             .fetch_one(&tenant.database())
@@ -58,10 +55,10 @@ impl Delivery {
             .expect("the tenant is an identifier")
     }
 
-    /// The URL of the asset at `path` of `root` under a grant for the
-    /// window holding `at`.
+    /// The URL of the asset at `path` of `root` under a grant issued at
+    /// `at`.
     fn url(&self, root: &str, path: &str, at: OffsetDateTime) -> String {
-        let grant = Grant::current(self.tenant_id(), self.id, GRANT_WINDOW, at).sign(&self.key);
+        let grant = Grant::current(self.tenant_id(), self.id, at).sign(&self.key);
         format!("/v1/assets/{grant}/{root}/{path}")
     }
 }
@@ -75,9 +72,6 @@ const VIDEO: &[u8] = include_bytes!(
 );
 
 /// kernel/operations#Filesystem storage
-///
-/// The suite runs on each backend too, as `PROVATIA_TEST_OBJECT_STORE`
-/// chooses, packages and candidate files included.
 #[tokio::test]
 async fn an_uploaded_asset_is_served_at_its_path_in_its_media_type_on_each_backend() {
     for backend in BACKENDS {
@@ -239,42 +233,44 @@ async fn an_asset_at_a_path_in_use_or_without_a_media_type_is_refused() {
 
 #[tokio::test]
 async fn an_upload_repeated_or_refused_stores_nothing_beside_the_assets() {
-    let tenant = Tenant::new(&["content:read", "content:write"]).await;
-    let client = &tenant.client;
-    let root = client.create_root().await;
-    let mars = |key| {
-        client.upload(
-            &root,
-            "images/mars.svg",
-            "image/svg+xml",
-            IMAGE.as_bytes(),
-            key,
-        )
-    };
-    let created = mars(Some("upload-mars")).await;
-    assert_eq!(created.status, StatusCode::CREATED);
-    let stored = tenant.stored_objects().await;
-    let [asset] = stored.as_slice() else {
-        panic!("one object is stored: {stored:?}")
-    };
-    assert!(asset.contains("/objects/"), "{asset}");
-    let repeated = mars(Some("upload-mars")).await;
-    assert_eq!(
-        (repeated.status, repeated.json()["id"].clone()),
-        (StatusCode::CREATED, created.json()["id"].clone())
-    );
-    let refused = client
-        .upload(&root, "images/mars.svg", "image/svg+xml", b"<svg/>", None)
-        .await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::CONFLICT, json!("path_in_use"))
-    );
-    assert_eq!(
-        tenant.stored_objects().await,
-        stored,
-        "no staged upload stays"
-    );
+    for backend in BACKENDS {
+        let tenant = Tenant::on_backend(backend, &["content:read", "content:write"]).await;
+        let client = &tenant.client;
+        let root = client.create_root().await;
+        let mars = |key| {
+            client.upload(
+                &root,
+                "images/mars.svg",
+                "image/svg+xml",
+                IMAGE.as_bytes(),
+                key,
+            )
+        };
+        let created = mars(Some("upload-mars")).await;
+        assert_eq!(created.status, StatusCode::CREATED);
+        let stored = tenant.stored_objects().await;
+        let [asset] = stored.as_slice() else {
+            panic!("one object is stored: {stored:?}")
+        };
+        assert!(asset.contains("/objects/"), "{asset}");
+        let repeated = mars(Some("upload-mars")).await;
+        assert_eq!(
+            (repeated.status, repeated.json()["id"].clone()),
+            (StatusCode::CREATED, created.json()["id"].clone())
+        );
+        let refused = client
+            .upload(&root, "images/mars.svg", "image/svg+xml", b"<svg/>", None)
+            .await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::CONFLICT, json!("path_in_use"))
+        );
+        assert_eq!(
+            tenant.stored_objects().await,
+            stored,
+            "no staged upload stays"
+        );
+    }
 }
 
 /// An asset whose bytes another asset of the tenant holds names that
@@ -403,7 +399,12 @@ async fn an_asset_loads_without_credentials_for_any_origin() {
 /// sections 3 and 4).
 #[tokio::test]
 async fn a_shared_cache_may_give_an_image_to_every_candidate_of_the_delivery() {
-    let first = CandidateAttempt::start_with_asset_url_window(Duration::from_hours(24)).await;
+    // The clock by which the URLs are issued stands at half past, so that no
+    // hour ends between the two.
+    let past_the_hour = OffsetDateTime::now_utc().unix_timestamp() % 3600;
+    let to_half_past = format!("{} s", 1800 - past_the_hour);
+    let first =
+        CandidateAttempt::start_with(Tenant::with_clock_off(&SCOPES, &to_half_past).await).await;
     let second = first.start_for("candidate-of-the-same-delivery").await;
     let (first_view, second_view) = (first.view().await, second.view().await);
     let [url, again] = [&first_view, &second_view]
@@ -424,42 +425,45 @@ async fn a_shared_cache_may_give_an_image_to_every_candidate_of_the_delivery() {
 /// kernel/candidate-session#Range beyond the asset
 #[tokio::test]
 async fn a_byte_range_of_an_asset_is_served_alone() {
-    let delivery = Delivery::new().await;
-    let uploaded = delivery
-        .tenant
-        .client
-        .upload(
+    for backend in BACKENDS {
+        let delivery = Delivery::on_backend(backend).await;
+        let uploaded = delivery
+            .tenant
+            .client
+            .upload(
+                &delivery.root,
+                "videos/sign.webm",
+                "video/webm",
+                VIDEO,
+                None,
+            )
+            .await;
+        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+        let url = delivery.url(
             &delivery.root,
             "videos/sign.webm",
-            "video/webm",
-            VIDEO,
-            None,
-        )
-        .await;
-    assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
-    let url = delivery.url(
-        &delivery.root,
-        "videos/sign.webm",
-        OffsetDateTime::now_utc(),
-    );
-    let size = VIDEO.len();
-    let api = &delivery.tenant.client.api;
-    let ranged = |range: String| api.send(api.request(Method::GET, &url).header("range", range));
-    let part = ranged("bytes=100-199".to_owned()).await;
-    assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
-    assert_eq!(
-        part.header("content-range"),
-        format!("bytes 100-199/{size}")
-    );
-    assert_eq!(part.header("accept-ranges"), "bytes");
-    assert_eq!(part.content_type(), "video/webm");
-    assert_eq!(part.body(), &VIDEO[100..200]);
-    let beyond = ranged(format!("bytes={size}-")).await;
-    assert_eq!(beyond.status, StatusCode::RANGE_NOT_SATISFIABLE);
-    assert_eq!(beyond.header("content-range"), format!("bytes */{size}"));
-    let several = ranged("bytes=0-0,-1".to_owned()).await;
-    assert_eq!(several.status, StatusCode::OK);
-    assert_eq!(several.body(), VIDEO);
+            OffsetDateTime::now_utc(),
+        );
+        let size = VIDEO.len();
+        let api = &delivery.tenant.client.api;
+        let ranged =
+            |range: String| api.send(api.request(Method::GET, &url).header("range", range));
+        let part = ranged("bytes=100-199".to_owned()).await;
+        assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
+        assert_eq!(
+            part.header("content-range"),
+            format!("bytes 100-199/{size}")
+        );
+        assert_eq!(part.header("accept-ranges"), "bytes");
+        assert_eq!(part.content_type(), "video/webm");
+        assert_eq!(part.body(), &VIDEO[100..200]);
+        let beyond = ranged(format!("bytes={size}-")).await;
+        assert_eq!(beyond.status, StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(beyond.header("content-range"), format!("bytes */{size}"));
+        let several = ranged("bytes=0-0,-1".to_owned()).await;
+        assert_eq!(several.status, StatusCode::OK);
+        assert_eq!(several.body(), VIDEO);
+    }
 }
 
 /// kernel/content-repository#Asset read by its path
@@ -576,66 +580,35 @@ async fn an_asset_is_found_by_either_encoding_of_its_accents() {
     }
 }
 
+/// kernel/candidate-session#URL after the next hour
 /// kernel/candidate-session#Expired asset URL
 #[tokio::test]
-async fn an_item_retrieved_after_its_asset_urls_expired_has_new_ones() {
-    let attempt = CandidateAttempt::start_with_asset_url_window(Duration::from_secs(1)).await;
-    let first = attempt.item().await.json();
-    let first_image = image_source(first["markup"].as_str().expect("markup"));
-    let expired = poll(
-        async || attempt.tenant.client.api.load(first_image).await,
-        |response| response.status == StatusCode::FORBIDDEN,
-    )
-    .await;
-    assert_eq!(expired.code(), "grant_expired");
-
-    let again = attempt.item().await.json();
-    let image = attempt
-        .tenant
-        .client
-        .api
-        .load(image_source(again["markup"].as_str().expect("markup")))
-        .await;
-    assert_eq!(image.status, StatusCode::OK);
-}
-
-/// kernel/candidate-session#URL used in the next window
-/// kernel/candidate-session#URL after the next window
-#[tokio::test]
-async fn a_grant_serves_its_window_and_the_next_and_is_refused_after() {
+async fn an_expired_asset_url_is_refused_and_the_item_retrieved_again_has_another() {
     let delivery = Delivery::new().await;
-    let three_hours_ago = OffsetDateTime::now_utc() - time::Duration::hours(3);
-    let refused = delivery
-        .tenant
-        .client
+    let client = &delivery.tenant.client;
+    let issued = OffsetDateTime::now_utc() - Duration::hours(3);
+    let refused = client
         .api
-        .load(&delivery.url(&delivery.root, "images/mars.png", three_hours_ago))
+        .load(&delivery.url(&delivery.root, "images/mars.png", issued))
         .await;
-    assert_eq!(refused.status, StatusCode::FORBIDDEN);
-    assert_eq!(refused.code(), "grant_expired");
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::FORBIDDEN, json!("grant_expired"))
+    );
     assert_eq!(
         refused.header("access-control-allow-origin"),
         "*",
         "a script may read the refusal"
     );
 
-    // Issued 10 minutes before the end of the window before the current one.
-    let now = OffsetDateTime::now_utc();
-    let window = i64::try_from(GRANT_WINDOW.as_secs()).expect("the window fits in 64 bits");
-    let window_start = now.unix_timestamp() - now.unix_timestamp() % window;
-    let issued =
-        OffsetDateTime::from_unix_timestamp(window_start - 10 * 60).expect("a representable time");
-    let previous_window = delivery
-        .tenant
-        .client
+    let attempt =
+        CandidateAttempt::start_through(client, &delivery.id.to_string(), CANDIDATE).await;
+    let item = attempt.view().await;
+    let image = client
         .api
-        .load(&delivery.url(&delivery.root, "images/mars.png", issued))
+        .load(image_source(item["markup"].as_str().expect("markup")))
         .await;
-    assert_eq!(
-        previous_window.status,
-        StatusCode::OK,
-        "a grant is valid for its window and the next"
-    );
+    assert_eq!(image.status, StatusCode::OK);
 }
 
 /// kernel/candidate-session#Asset of another delivery

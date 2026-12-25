@@ -1,11 +1,8 @@
 //! What the follower does when the kernel no longer holds the events after
 //! the position it has applied: it reads the resources those events may have
 //! concerned, applies what they show as the events would have been, and goes
-//! on from the log's end.
-//!
-//! The kernel shows that no rescoring runs, and not whether one ended since.
-//! Every cohort score is therefore computed again, as after the end of one,
-//! and the organisation's own event of an end is left out.
+//! on from the log's end. Several rescorings of an examination that ended
+//! meanwhile are taken in as one.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -21,8 +18,6 @@ use time::OffsetDateTime;
 
 use super::{Following, apply, effects, update};
 use crate::candidates::erasures;
-use crate::cohort_scoring;
-use crate::database::in_background;
 use crate::examinations::{self, entries};
 use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, Tenant, TenantError};
 
@@ -50,6 +45,7 @@ pub(super) async fn read_again(
     let (open, closed) = list_deliveries(tenant).await?;
     let attempts = attempts_to_read(tenant, &open).await?;
     let revised = list_revised(tenant).await?;
+    let rescored = list_rescored(tenant).await?;
 
     let event = |kind: &EventType, resource: &str, state: EventState| Event {
         position: latest.clone(),
@@ -104,6 +100,10 @@ pub(super) async fn read_again(
             let state = EventState::default();
             event(&EventType::DeliveryClosed, delivery.id.as_str(), state)
         }))
+        .chain(rescored.iter().map(|delivery| {
+            let state = EventState::default();
+            event(&EventType::DeliveryRescored, delivery.as_str(), state)
+        }))
         .collect();
 
     for page in events.chunks(EVENTS_AT_ONCE) {
@@ -111,29 +111,24 @@ pub(super) async fn read_again(
         if let Some(error) = failure {
             return Err(error);
         }
-        let applying = apply(tenant, (Some(expired), expired), &effects);
-        if !in_background(applying).await? {
+        if !apply(tenant, (Some(expired), expired), &effects).await? {
             return Ok(());
         }
     }
-    let moving = async {
-        let mut transaction = tenant.begin().await?;
-        if update(&mut transaction, organization, Some(expired), latest).await? {
-            erasures::queue_again(&mut transaction).await?;
-            cohort_scoring::make_each_due(&mut transaction).await?;
-            transaction.commit().await?;
-        }
-        Ok(())
-    };
-    in_background(moving).await
+    let mut transaction = tenant.begin().await?;
+    if update(&mut transaction, organization, Some(expired), latest).await? {
+        erasures::queue_again(&mut transaction).await?;
+        transaction.commit().await?;
+    }
+    Ok(())
 }
 
 /// The deliveries of the published examinations of `tenant`: those open in the
 /// kernel, and those closed.
 async fn list_deliveries(tenant: &Tenant) -> Result<(Vec<Delivery>, Vec<Delivery>), TenantError> {
     let client = tenant.client().await?;
-    let reading = tenant.read(examinations::list_published_deliveries);
-    let held: Vec<Option<Delivery>> = stream::iter(in_background(reading).await?)
+    let published = tenant.read(examinations::list_published_deliveries).await?;
+    let held: Vec<Option<Delivery>> = stream::iter(published)
         .map(
             async |delivery| match client.get_delivery(&delivery).await {
                 Ok(delivery) => Ok(Some(delivery)),
@@ -151,6 +146,29 @@ async fn list_deliveries(tenant: &Tenant) -> Result<(Vec<Delivery>, Vec<Delivery
         .partition(|delivery| delivery.state == DeliveryState::Open))
 }
 
+/// The deliveries of `tenant` of which a rescoring has ended that is not taken
+/// in, and that none changes now.
+async fn list_rescored(tenant: &Tenant) -> Result<Vec<DeliveryId>, TenantError> {
+    let client = tenant.client().await?;
+    let rescored = tenant.read(examinations::list_rescored_deliveries).await?;
+    let read: Vec<Option<DeliveryId>> = stream::iter(rescored)
+        .map(
+            async |(delivery, ended)| match client.get_delivery(&delivery).await {
+                Ok(read) => {
+                    let ended = usize::try_from(ended).unwrap_or(0);
+                    let is_left = read.accepted_rescorings.len() > ended;
+                    Ok((is_left && read.rescoring.is_none()).then_some(delivery))
+                }
+                Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(None),
+                Err(error) => Err(error),
+            },
+        )
+        .buffered(REQUESTS_AT_ONCE)
+        .try_collect()
+        .await?;
+    Ok(read.into_iter().flatten().collect())
+}
+
 /// The attempts of `tenant` whose events may be among those deleted, each with
 /// whether its completion is applied: those whose result is not known to be
 /// final, and those completed in the deliveries `open` that no entry has. In a
@@ -166,9 +184,8 @@ async fn attempts_to_read(
     }
     // Read after them, so that an attempt whose start is recorded meanwhile
     // is among the one or the other.
-    let reading = tenant.read(entries::list_unfinalized_attempts);
-    let mut attempts: BTreeMap<AttemptId, bool> =
-        in_background(reading).await?.into_iter().collect();
+    let unfinalized = tenant.read(entries::list_unfinalized_attempts).await?;
+    let mut attempts: BTreeMap<AttemptId, bool> = unfinalized.into_iter().collect();
     for attempt in unrecorded {
         attempts.entry(attempt).or_insert(false);
     }
@@ -193,7 +210,7 @@ async fn list_unrecorded(
         let page = client.list_attempts(delivery, &query).await?;
         let mut listed: Vec<AttemptId> = page.data.into_iter().map(|attempt| attempt.id).collect();
         let list = async |transaction: &mut _| entries::list_by_attempt(transaction, &listed).await;
-        let recorded = in_background(tenant.read(list)).await?;
+        let recorded = tenant.read(list).await?;
         listed.retain(|attempt| !recorded.contains_key(attempt));
         unrecorded.append(&mut listed);
         cursor = page.next_cursor;
@@ -208,9 +225,8 @@ async fn list_unrecorded(
 /// makes.
 async fn list_revised(tenant: &Tenant) -> Result<Vec<AttemptId>, TenantError> {
     let client = tenant.client().await?;
-    let reading = tenant.read(entries::list_kept_revisions);
     let mut revised = Vec::new();
-    for (delivery, kept) in in_background(reading).await? {
+    for (delivery, kept) in tenant.read(entries::list_kept_revisions).await? {
         let attempts: Vec<AttemptId> = kept.keys().cloned().collect();
         for attempts in attempts.chunks(ATTEMPTS_A_REQUEST) {
             revised.append(&mut revised_among(client, &delivery, (attempts, &kept)).await?);

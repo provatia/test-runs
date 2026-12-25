@@ -17,7 +17,7 @@ import { ENGLISH, ENGLISH_LATER } from "@provatia/player-components/locales";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import { enterCode } from "../steps/candidate.ts";
-import { chooseFor } from "../steps/staff.ts";
+import { giveNeeded, type Needed } from "../steps/staff.ts";
 import {
   endPart,
   publishExamination,
@@ -38,7 +38,7 @@ const MAX_STEPS = 40;
 /**
  * Has an administrator publish an examination of the reference simulation
  * of `programme`, whose test is `title`, with `settings`, to one
- * candidate, whose entry holds `chosen` where given, and starts their
+ * candidate, with what the test needs of them where given, and starts their
  * attempt on `page`, the window VoiceOver reads, which is brought in front.
  */
 async function started(
@@ -47,7 +47,7 @@ async function started(
   programme: string,
   title: string,
   settings: Partial<Parameters<typeof publishExamination>[1]> = {},
-  chosen?: readonly [string, readonly string[]],
+  needed?: Needed,
 ): Promise<void> {
   const mark = crypto.randomUUID().slice(0, 8);
   const candidate = { name: "Ani Wulandari", reference: `${mark}-1` };
@@ -58,8 +58,8 @@ async function started(
     mark,
     ...settings,
   });
-  if (chosen !== undefined) {
-    await chooseFor(administrator, id, candidate, chosen);
+  if (needed !== undefined) {
+    await giveNeeded(administrator, id, candidate, needed);
   }
   await enterCode(page, codeOf(candidate));
   await page.getByRole("button", { name: "Start", exact: true }).click();
@@ -232,10 +232,16 @@ test("VoiceOver says the controls of TOEIC Writing that keep the answer in its b
   page,
   voiceOver,
 }) => {
-  await started(browser, page, "toeic", "TOEIC", {}, [
-    "CHOSEN_PARTS",
-    ["writing-sentences"],
-  ]);
+  await started(
+    browser,
+    page,
+    "toeic",
+    "TOEIC",
+    {},
+    {
+      parts: ["Writing, questions 1 to 5"],
+    },
+  );
   const box = page.getByRole("textbox").first();
   await through(page, box);
   await voiceOver.navigateToWebContent();

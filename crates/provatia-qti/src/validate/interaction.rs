@@ -147,8 +147,8 @@ fn least_and_available(report: &mut Report<'_>, part: BodyPart<'_>, location: &L
 /// accepts and requires. "The max-strings characteristic is required when
 /// the interaction is bound to a response variable that is a container",
 /// `min-strings` is at most `max-strings`, of which 0 accepts none, and bound
-/// to a single value it is at most 1 (QTI 3.0.1 information model, Tables
-/// 5.48.6 and 5.48.7).
+/// to a single value, or to a record, whose fields describe one string, it is
+/// at most 1 (QTI 3.0.1 information model, Tables 5.48.6 and 5.48.7).
 fn strings(
     report: &mut Report<'_>,
     variables: &ItemVariables<'_>,
@@ -173,13 +173,17 @@ fn strings(
                 found.kind, found.response, variable.cardinality
             ),
         ),
-        Cardinality::Single if min.as_ref().is_some_and(|min| *min.value() > 1) => report.at(
-            &found.location,
-            format!(
-                "{} is bound to {}, of single cardinality, so its min-strings must be 0 or 1",
-                found.kind, found.response
-            ),
-        ),
+        Cardinality::Single | Cardinality::Record
+            if min.as_ref().is_some_and(|min| *min.value() > 1) =>
+        {
+            report.at(
+                &found.location,
+                format!(
+                    "{} is bound to {}, of {} cardinality, so its min-strings must be 0 or 1",
+                    found.kind, found.response, variable.cardinality
+                ),
+            );
+        }
         _ => {}
     }
 }
@@ -595,15 +599,16 @@ mod tests {
     /// qti/content-model#Several texts without a maximum
     #[test]
     fn the_strings_of_an_extended_text_interaction_suit_its_variable() {
-        let declarations = "  <qti-response-declaration identifier=\"NONE\" cardinality=\"multiple\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"LESS\" cardinality=\"ordered\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"ONE\" cardinality=\"single\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"FITS\" cardinality=\"single\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"NO\" cardinality=\"multiple\" base-type=\"string\"/>";
-        let body = "    <qti-extended-text-interaction response-identifier=\"NONE\"/>\n    <qti-extended-text-interaction response-identifier=\"LESS\" min-strings=\"3\" max-strings=\"2\"/>\n    <qti-extended-text-interaction response-identifier=\"ONE\" min-strings=\"2\"/>\n    <qti-extended-text-interaction response-identifier=\"FITS\" min-strings=\"1\"/>\n    <qti-extended-text-interaction response-identifier=\"NO\" min-strings=\"1\" max-strings=\"0\"/>";
+        let declarations = "  <qti-response-declaration identifier=\"NONE\" cardinality=\"multiple\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"LESS\" cardinality=\"ordered\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"ONE\" cardinality=\"single\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"FITS\" cardinality=\"single\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"FIELDS\" cardinality=\"record\"/>\n  <qti-response-declaration identifier=\"NO\" cardinality=\"multiple\" base-type=\"string\"/>";
+        let body = "    <qti-extended-text-interaction response-identifier=\"NONE\"/>\n    <qti-extended-text-interaction response-identifier=\"LESS\" min-strings=\"3\" max-strings=\"2\"/>\n    <qti-extended-text-interaction response-identifier=\"ONE\" min-strings=\"2\"/>\n    <qti-extended-text-interaction response-identifier=\"FITS\" min-strings=\"1\"/>\n    <qti-extended-text-interaction response-identifier=\"FIELDS\" min-strings=\"2\"/>\n    <qti-extended-text-interaction response-identifier=\"NO\" min-strings=\"1\" max-strings=\"0\"/>";
         assert_eq!(
             body_diagnostics(declarations, body),
             [
-                "10:5: qti-extended-text-interaction is bound to NONE, of multiple cardinality, so it needs max-strings",
-                "11:5: max-strings is 2, less than min-strings, 3 (QTI 3.0.1 information model, Table 5.48.7)",
-                "12:5: qti-extended-text-interaction is bound to ONE, of single cardinality, so its min-strings must be 0 or 1",
-                "14:5: max-strings is 0, less than min-strings, 1 (QTI 3.0.1 information model, Table 5.48.7)",
+                "11:5: qti-extended-text-interaction is bound to NONE, of multiple cardinality, so it needs max-strings",
+                "12:5: max-strings is 2, less than min-strings, 3 (QTI 3.0.1 information model, Table 5.48.7)",
+                "13:5: qti-extended-text-interaction is bound to ONE, of single cardinality, so its min-strings must be 0 or 1",
+                "15:5: qti-extended-text-interaction is bound to FIELDS, of record cardinality, so its min-strings must be 0 or 1",
+                "16:5: max-strings is 0, less than min-strings, 1 (QTI 3.0.1 information model, Table 5.48.7)",
             ]
         );
     }

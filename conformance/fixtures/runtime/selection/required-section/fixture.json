@@ -1,6 +1,6 @@
 {
   "title": "A selection of three of six sections always selects the three that are required",
-  "features": ["S-3"],
+  "features": ["S-3", "S-8"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -13,7 +13,7 @@
   },
   "session": {
     "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
+    "seed": 5,
     "expect": {
       "test": {
         "presented": ["b1", "d1", "e1"]

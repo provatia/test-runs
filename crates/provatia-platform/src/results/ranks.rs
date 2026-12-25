@@ -7,15 +7,19 @@
 //! change of what ranks depend on, such as a result, a choice, or a
 //! withdrawal, only makes one due ([`make_due`]), which the queue's worker
 //! makes, as work of the kind [`Kind::Ranks`], for every change since the
-//! last. The close, a change of the examination's rank, a release, and an
-//! export need the ranks as they are then, and compute them at once (`update`,
-//! `update_due`). The module owns the tables `rankings` and `entry_ranks`.
+//! last. The close, a change of the examination's rank, a release, the end of
+//! a rescoring, and an export need the ranks as they are then, and compute
+//! them at once (`update`, `update_due`). Each rank is kept with what it was
+//! computed from, so that none is shown beside a result that has changed
+//! since ([`Computed::beside`]). The module owns the tables `rankings` and
+//! `entry_ranks`.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 use provatia_kernel_client::AttemptId;
+use provatia_qti::Identifier;
 use serde::Serialize;
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgPool};
@@ -25,6 +29,7 @@ use utoipa::ToSchema;
 use super::{Results, Standing, TestResult, Values};
 use crate::database::organization_transaction;
 use crate::decimals::settled;
+use crate::examinations::SolutionsShown;
 use crate::examinations::entries::{AdmittedAttempt, Choice};
 use crate::examinations::rank::{Cut, Rank};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
@@ -41,6 +46,20 @@ const COMPUTATION_INTERVAL: Duration = Duration::from_secs(15);
 /// without a numeric value.
 pub(crate) type Compared = Vec<Option<f64>>;
 
+impl<Outcomes> TestResult<Outcomes> {
+    /// A result of which only what a rank compares is known.
+    fn compared(standing: Standing, completed_at: OffsetDateTime, outcomes: Outcomes) -> Self {
+        Self {
+            standing,
+            completed_at,
+            scored_test_version: 0,
+            outcomes,
+            unsettled: Vec::new(),
+            sections_cut_short: Vec::new(),
+        }
+    }
+}
+
 /// Where an entry stands among those its examination ranks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 #[schema(as = RankOfEntry)]
@@ -52,14 +71,59 @@ pub(crate) struct Placed {
     /// How many entries of the examination are ranked.
     #[schema(minimum = 1)]
     pub(crate) ranked: u32,
-    /// The attempt it is ranked by, its last completed one whose result is
-    /// not cancelled.
+    /// The attempt it is ranked by: of its completed ones whose result is not
+    /// cancelled the last or, where solutions are shown `at_completion`, the
+    /// first.
     #[schema(value_type = crate::id::AttemptId)]
     pub(crate) attempt: AttemptId,
     /// Where it stands as to the cut, where the rank states one.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) cut: Option<CutStanding>,
+}
+
+/// A rank as the last computation left it.
+#[derive(Debug)]
+pub(crate) struct Computed {
+    pub(crate) placed: Placed,
+    /// What of the result it was computed from, as [`basis_of`] gives it.
+    pub(crate) basis: Box<str>,
+}
+
+impl Computed {
+    /// The rank as it is shown beside `results`, in an examination that ranks
+    /// by `rank`: none where the result it was computed from has changed
+    /// since (`specs/platform/ranks` "Rank beside its result").
+    pub(crate) fn beside(self, rank: Option<&Rank>, results: &Results) -> Option<Placed> {
+        let result = results.get(&self.placed.attempt)?;
+        self.unless_changed(rank, &result.outcomes)
+    }
+
+    /// The rank, as [`Self::beside`] gives it, beside `outcomes`, those of the
+    /// attempt it was computed from.
+    pub(crate) fn unless_changed(self, rank: Option<&Rank>, outcomes: &Values) -> Option<Placed> {
+        (basis_of(rank?, outcomes) == self.basis).then_some(self.placed)
+    }
+}
+
+/// What the place of a result by `rank` is computed from, of its test
+/// outcomes `outcomes`, as one text.
+pub(crate) fn basis_of(rank: &Rank, outcomes: &Values) -> Box<str> {
+    let (compared, is_eligible) = compared(rank, &numeric(outcomes));
+    basis(&compared, is_eligible)
+}
+
+/// The values `compared`, each as [`higher_first`] compares it, and whether
+/// the result `is_eligible` for the cut, as one text.
+fn basis(compared: &Compared, is_eligible: bool) -> Box<str> {
+    let values = compared
+        .iter()
+        .map(|value| value.map_or_default(|value| settled(value).to_string()));
+    values
+        .chain([is_eligible.to_string()])
+        .collect::<Vec<_>>()
+        .join(" ")
+        .into()
 }
 
 /// Where a ranked entry stands as to the cut of its examination's rank.
@@ -72,28 +136,61 @@ pub(crate) struct CutStanding {
     pub(crate) entries_within: u32,
 }
 
-/// The attempt among `attempts`, those of an entry in the order they started,
-/// that decides its rank: its last completed one that is not cancelled. A
-/// terminated one decides it, cancelled or not, and leaves the entry without a
-/// rank (`specs/platform/ranks` "No rank of a terminated attempt").
-pub(crate) fn deciding(attempts: &[AdmittedAttempt]) -> Option<&AdmittedAttempt> {
-    attempts
-        .iter()
-        .rfind(|attempt| attempt.completed && (attempt.terminated || !attempt.cancelled()))
+provatia_api::named_values! {
+    /// Which of an entry's completed attempts that are not cancelled decides
+    /// its rank, and its row of the score board.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum DecidingAttempt(
+        "the attempt that decides a rank",
+        "Which completed attempt of an entry whose result is not cancelled decides its rank."
+    ) {
+        /// The first, before which its candidate read no solution.
+        First = "first",
+        /// The last.
+        Last = "last",
+    }
+}
+
+impl DecidingAttempt {
+    /// That of an examination that shows its solutions at `shown`
+    /// (`specs/platform/ranks` "Rank by the first attempt").
+    pub(crate) fn of(shown: Option<SolutionsShown>) -> Self {
+        if shown == Some(SolutionsShown::AtCompletion) {
+            Self::First
+        } else {
+            Self::Last
+        }
+    }
+
+    /// The one among `attempts`, those of an entry in the order they started.
+    /// A terminated one decides, cancelled or not, and leaves the entry
+    /// without a rank (`specs/platform/ranks` "No rank of a terminated
+    /// attempt").
+    pub(crate) fn among(self, attempts: &[AdmittedAttempt]) -> Option<&AdmittedAttempt> {
+        let mut decide = attempts
+            .iter()
+            .filter(|attempt| attempt.completed && (attempt.terminated || !attempt.cancelled()));
+        match self {
+            Self::First => decide.next(),
+            Self::Last => decide.next_back(),
+        }
+    }
 }
 
 /// The rank of each entry of `admitted`, by the result among `results` of
-/// the attempt [`deciding`] it, unless that one was terminated, once that
+/// its attempt that is `deciding`, unless that one was terminated, once that
 /// result is final and, where its candidate is `choosing` still, kept.
 pub(crate) fn ranks(
     admitted: &HashMap<EntryId, Vec<AdmittedAttempt>>,
     results: &Results<Compared>,
-    choosing: bool,
+    (deciding, choosing): (DecidingAttempt, bool),
 ) -> HashMap<EntryId, Placed> {
     let mut last: Vec<(EntryId, &AttemptId, &Compared)> = admitted
         .iter()
         .filter_map(|(entry, attempts)| {
-            let attempt = deciding(attempts).filter(|attempt| !attempt.terminated)?;
+            let attempt = deciding
+                .among(attempts)
+                .filter(|attempt| !attempt.terminated)?;
             let result = results.get(&attempt.id)?;
             let chosen = !choosing || attempt.chosen.is_some();
             (result.standing == Standing::Final && chosen).then_some((
@@ -287,31 +384,35 @@ pub(crate) async fn update(
     // From its start, since a change that waited for this computation is held
     // by the one after, which may take as long.
     let computed_at = OffsetDateTime::now_utc();
-    // What it ranks by, and whether its candidates may still choose.
-    let stated: Option<(Json<Rank>, bool)> = sqlx::query_as(
+    // What it ranks by, when its solutions are shown, and whether its
+    // candidates may still choose.
+    let stated: Option<(Json<Rank>, Option<SolutionsShown>, bool)> = sqlx::query_as(
         "WITH stated AS (
-             SELECT rank, candidates_may_cancel AND state <> 'closed' AS choosing
+             SELECT rank, solutions_shown,
+                    candidates_may_cancel AND state <> 'closed' AS choosing
              FROM examinations WHERE examination_id = $1),
          unranked AS (
              DELETE FROM rankings
              WHERE examination_id = $1 AND EXISTS (SELECT FROM stated WHERE rank IS NULL))
-         SELECT rank, choosing FROM stated WHERE rank IS NOT NULL",
+         SELECT rank, solutions_shown, choosing FROM stated WHERE rank IS NOT NULL",
     )
     .bind(examination)
     .fetch_optional(&mut *transaction)
     .await?;
-    if let Some((Json(rank), choosing)) = stated {
-        update_stated(transaction, examination, (&rank, choosing), computed_at).await?;
+    if let Some((Json(rank), shown, choosing)) = stated {
+        let by = (DecidingAttempt::of(shown), choosing);
+        update_stated(transaction, examination, (&rank, by), computed_at).await?;
     }
     Ok(())
 }
 
-/// Computes and writes the ranks of `examination`, which ranks by `rank`, and
-/// whose candidates are `choosing` still, as computed at `computed_at`.
+/// Computes and writes the ranks of `examination`, which ranks by `rank` and,
+/// as [`ranks`] takes them, by which attempt and whether its candidates are
+/// choosing still, as computed at `computed_at`.
 async fn update_stated(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-    (rank, choosing): (&Rank, bool),
+    (rank, by): (&Rank, (DecidingAttempt, bool)),
     computed_at: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
     let rows: Vec<RankedRow> = sqlx::query_as(concat!(
@@ -327,7 +428,7 @@ async fn update_stated(
     .fetch_all(&mut *transaction)
     .await?;
     let (admitted, results, eligible) = compared_of(rows, rank);
-    let mut placed = ranks(&admitted, &results, choosing);
+    let mut placed = ranks(&admitted, &results, by);
     if let Some(cut) = &rank.cut {
         place_in_cut(&mut placed, cut, &eligible);
     }
@@ -335,11 +436,14 @@ async fn update_stated(
     let mut attempts = Vec::with_capacity(placed.len());
     let mut positions = Vec::with_capacity(placed.len());
     let mut within = Vec::with_capacity(placed.len());
+    let mut bases = Vec::with_capacity(placed.len());
     for (entry, placed) in &placed {
         entries.push(*entry);
         attempts.push(placed.attempt.as_str());
         positions.push(i32::try_from(placed.rank).unwrap_or(i32::MAX));
         within.push(placed.cut.map(|cut| cut.within));
+        let compared = &results[&placed.attempt].outcomes;
+        bases.push(basis(compared, eligible.contains(&placed.attempt)));
     }
     let entries_within = rank.cut.as_ref().map(|_| {
         let count = within
@@ -372,26 +476,28 @@ async fn update_stated(
     .bind(&entries)
     .execute(&mut *transaction)
     .await?;
-    // Writes the rows whose rank, attempt, or place in the cut changed, and
-    // no other.
+    // Writes the rows of which something changed, and no other.
     sqlx::query(
         "INSERT INTO entry_ranks (organization_id, entry_id, examination_id, attempt_id, rank,
-                                  within_cut)
+                                  within_cut, basis)
          SELECT provatia_current_organization(), placed.entry_id, $1, placed.attempt_id,
-                placed.rank, placed.within_cut
-         FROM unnest($2::uuid[], $3::text[], $4::integer[], $5::boolean[])
-              AS placed (entry_id, attempt_id, rank, within_cut)
+                placed.rank, placed.within_cut, placed.basis
+         FROM unnest($2::uuid[], $3::text[], $4::integer[], $5::boolean[], $6::text[])
+              AS placed (entry_id, attempt_id, rank, within_cut, basis)
          ON CONFLICT (organization_id, entry_id) DO UPDATE
          SET attempt_id = excluded.attempt_id, rank = excluded.rank,
-             within_cut = excluded.within_cut
-         WHERE (entry_ranks.attempt_id, entry_ranks.rank, entry_ranks.within_cut)
-               IS DISTINCT FROM (excluded.attempt_id, excluded.rank, excluded.within_cut)",
+             within_cut = excluded.within_cut, basis = excluded.basis
+         WHERE (entry_ranks.attempt_id, entry_ranks.rank, entry_ranks.within_cut,
+                entry_ranks.basis)
+               IS DISTINCT FROM (excluded.attempt_id, excluded.rank, excluded.within_cut,
+                                 excluded.basis)",
     )
     .bind(examination)
     .bind(&entries)
     .bind(&attempts)
     .bind(&positions)
     .bind(&within)
+    .bind(&bases)
     .execute(&mut *transaction)
     .await?;
     Ok(())
@@ -427,12 +533,12 @@ fn compared_of(
     let mut admitted: HashMap<EntryId, Vec<AdmittedAttempt>> = HashMap::new();
     let mut results = Results::new();
     let mut eligible = BTreeSet::new();
-    let eligibility = rank.cut.as_ref().and_then(|cut| cut.eligible.as_ref());
     for (entry, attempt, started_at, completed_at, chosen, finalized, outcomes, terminated) in rows
     {
         let id = AttemptId::from(attempt);
         if let (Some(completed_at), Some(Json(outcomes))) = (completed_at, outcomes) {
-            if eligibility.is_some_and(|outcome| outcomes.get(outcome.as_str()) == Some(&1.0)) {
+            let (compared, is_eligible) = compared(rank, &outcomes);
+            if is_eligible {
                 eligible.insert(id.clone());
             }
             let standing = if finalized {
@@ -440,20 +546,9 @@ fn compared_of(
             } else {
                 Standing::AwaitingMarking
             };
-            let compared = rank
-                .outcomes
-                .iter()
-                .map(|outcome| outcomes.get(outcome.as_str()).copied())
-                .collect();
             results.insert(
                 id.clone(),
-                TestResult {
-                    standing,
-                    completed_at,
-                    outcomes: compared,
-                    unsettled: Vec::new(),
-                    sections_cut_short: Vec::new(),
-                },
+                TestResult::compared(standing, completed_at, compared),
             );
         }
         admitted.entry(entry).or_default().push(AdmittedAttempt {
@@ -468,6 +563,18 @@ fn compared_of(
     (admitted, results, eligible)
 }
 
+/// The values `rank` compares among `numeric`, the numeric outcomes of a
+/// result, and whether it holds true the outcome of eligibility of the rank's
+/// cut.
+fn compared(rank: &Rank, numeric: &HashMap<String, f64>) -> (Compared, bool) {
+    let value = |outcome: &Identifier| numeric.get(outcome.as_str()).copied();
+    let eligibility = rank.cut.as_ref().and_then(|cut| cut.eligible.as_ref());
+    (
+        rank.outcomes.iter().map(value).collect(),
+        eligibility.and_then(value) == Some(1.0),
+    )
+}
+
 /// The rank of each of `entries` that is ranked, given with the attempts of
 /// each in the order they started, of the organisation `transaction` acts
 /// for. An entry that has none any more is left out, though the computation
@@ -475,58 +582,69 @@ fn compared_of(
 pub(crate) async fn list<'a>(
     transaction: &mut PgConnection,
     entries: impl IntoIterator<Item = (EntryId, &'a [AdmittedAttempt])>,
-) -> Result<HashMap<EntryId, Placed>, sqlx::Error> {
-    // The attempt each may be ranked by.
-    let decided: HashMap<EntryId, &AttemptId> = entries
+) -> Result<HashMap<EntryId, Computed>, sqlx::Error> {
+    let made: HashMap<EntryId, &[AdmittedAttempt]> = entries
         .into_iter()
-        .filter_map(|(entry, attempts)| {
-            let attempt = deciding(attempts).filter(|attempt| !attempt.terminated)?;
-            Some((entry, &attempt.id))
-        })
+        .filter(|(_, attempts)| !attempts.is_empty())
         .collect();
-    if decided.is_empty() {
+    if made.is_empty() {
         return Ok(HashMap::new());
     }
-    let (ids, attempts): (Vec<EntryId>, Vec<&str>) = decided
-        .iter()
-        .map(|(entry, attempt)| (*entry, attempt.as_str()))
-        .unzip();
+    let ids: Vec<EntryId> = made.keys().copied().collect();
     let rows: Vec<RankRow> = sqlx::query_as(
         "SELECT entry_ranks.entry_id, entry_ranks.attempt_id, entry_ranks.rank, rankings.ranked,
-                entry_ranks.within_cut, rankings.within_cut
-         FROM unnest($1::uuid[], $2::text[]) AS decided (entry_id, attempt_id)
-         JOIN entry_ranks USING (entry_id, attempt_id)
+                entry_ranks.within_cut, rankings.within_cut, entry_ranks.basis,
+                examinations.solutions_shown
+         FROM unnest($1::uuid[]) AS made (entry_id)
+         JOIN entry_ranks USING (entry_id)
          JOIN rankings USING (organization_id, examination_id)
+         JOIN examinations USING (organization_id, examination_id)
          JOIN entries USING (organization_id, entry_id)
          WHERE entries.state <> 'withdrawn'",
     )
     .bind(&ids)
-    .bind(&attempts)
     .fetch_all(transaction)
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(entry, attempt, rank, ranked, within, entries_within)| {
-            let count = |value: i32| u32::try_from(value).expect("a rank is positive");
-            let placed = Placed {
-                rank: count(rank),
-                ranked: count(ranked),
-                attempt: AttemptId::from(attempt),
-                cut: within
-                    .zip(entries_within)
-                    .map(|(within, entries_within)| CutStanding {
-                        within,
-                        entries_within: count(entries_within),
-                    }),
-            };
-            (entry, placed)
+        .filter(|(entry, attempt, .., shown)| {
+            DecidingAttempt::of(*shown)
+                .among(made[entry])
+                .is_some_and(|decides| !decides.terminated && decides.id.as_str() == attempt)
         })
+        .map(
+            |(entry, attempt, rank, ranked, within, entries_within, basis, _)| {
+                let count = |value: i32| u32::try_from(value).expect("a rank is positive");
+                let placed = Placed {
+                    rank: count(rank),
+                    ranked: count(ranked),
+                    attempt: AttemptId::from(attempt),
+                    cut: within
+                        .zip(entries_within)
+                        .map(|(within, entries_within)| CutStanding {
+                            within,
+                            entries_within: count(entries_within),
+                        }),
+                };
+                (entry, Computed { placed, basis })
+            },
+        )
         .collect())
 }
 
 /// A rank as [`list`] reads it: the entry, the attempt it is ranked by, its
-/// rank, the number ranked, whether it is within the cut, and how many are.
-type RankRow = (EntryId, String, i32, i32, Option<bool>, Option<i32>);
+/// rank, the number ranked, whether it is within the cut, how many are, and
+/// what it was computed from, and when the examination shows its solutions.
+type RankRow = (
+    EntryId,
+    String,
+    i32,
+    i32,
+    Option<bool>,
+    Option<i32>,
+    Box<str>,
+    Option<SolutionsShown>,
+);
 
 /// The numeric values among `outcomes`, a result's test outcomes, by
 /// identifier, as `entry_attempts` keeps them: a number as it is, and a
@@ -566,6 +684,7 @@ fn higher_first(first: &[Option<f64>], second: &[Option<f64>]) -> Ordering {
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
+    use serde_json::json;
     use uuid::Uuid;
 
     use super::*;
@@ -587,13 +706,7 @@ mod tests {
                 let completed_at = OffsetDateTime::UNIX_EPOCH;
                 results.insert(
                     id.clone(),
-                    TestResult {
-                        standing: *standing,
-                        completed_at,
-                        outcomes: vec![*score, *tkp],
-                        unsettled: Vec::new(),
-                        sections_cut_short: Vec::new(),
-                    },
+                    TestResult::compared(*standing, completed_at, vec![*score, *tkp]),
                 );
                 admitted
                     .entry(entry)
@@ -615,17 +728,18 @@ mod tests {
     /// not ranked, and the number ranked.
     fn placed(attempts: &[&[Made]]) -> (Vec<Option<u32>>, u32) {
         let (admitted, results) = entered(attempts);
-        placed_among(&admitted, &results, false)
+        placed_among(&admitted, &results, (DecidingAttempt::Last, false))
     }
 
     /// The ranks of the entries of `admitted`, numbered from 1, by `results`,
-    /// as [`placed`] gives them, while their candidates are `choosing`.
+    /// as [`placed`] gives them, by the attempt that is deciding, while their
+    /// candidates are choosing or not.
     fn placed_among(
         admitted: &HashMap<EntryId, Vec<AdmittedAttempt>>,
         results: &Results<Compared>,
-        choosing: bool,
+        by: (DecidingAttempt, bool),
     ) -> (Vec<Option<u32>>, u32) {
-        let ranks = ranks(admitted, results, choosing);
+        let ranks = ranks(admitted, results, by);
         let ranked = ranks.values().next().map_or(0, |placed| placed.ranked);
         let each = (1..=admitted.len())
             .map(|entry| {
@@ -693,6 +807,36 @@ mod tests {
         assert_eq!(placed(&marked), (vec![Some(2), Some(1)], 2));
     }
 
+    /// platform/ranks#Second attempt after the solutions
+    /// platform/ranks#Second attempt that scores less
+    /// platform/ranks#First attempt cancelled
+    #[test]
+    fn an_entry_that_reads_solutions_after_each_attempt_is_ranked_by_its_first_that_counts() {
+        let final_with = |score| (Standing::Final, Some(score), Some(100.0));
+        let attempts: [&[_]; 4] = [
+            &[final_with(385.0), final_with(550.0)],
+            &[final_with(386.0), final_with(300.0)],
+            &[
+                (Standing::Cancelled, Some(100.0), Some(100.0)),
+                final_with(412.0),
+            ],
+            &[final_with(400.0)],
+        ];
+        let (mut admitted, results) = entered(&attempts);
+        let by_first = (DecidingAttempt::First, false);
+        assert_eq!(
+            placed_among(&admitted, &results, by_first),
+            (vec![Some(4), Some(3), Some(1), Some(2)], 4)
+        );
+
+        let first = EntryId::from(Uuid::from_u128(1));
+        admitted.get_mut(&first).expect("an entry")[0].terminated = true;
+        assert_eq!(
+            placed_among(&admitted, &results, by_first),
+            (vec![None, Some(3), Some(1), Some(2)], 3)
+        );
+    }
+
     /// platform/ranks#Second attempt before its choice
     #[test]
     fn an_entry_whose_last_result_awaits_its_choice_is_ranked_once_it_is_chosen() {
@@ -715,14 +859,14 @@ mod tests {
         choose(&mut admitted, first, 0, Choice::Kept);
         choose(&mut admitted, second, 0, Choice::Kept);
         assert_eq!(
-            placed_among(&admitted, &results, true),
+            placed_among(&admitted, &results, (DecidingAttempt::Last, true)),
             (vec![None, Some(1)], 1)
         );
 
         let mut kept = admitted.clone();
         choose(&mut kept, first, 1, Choice::Kept);
         assert_eq!(
-            placed_among(&kept, &results, true),
+            placed_among(&kept, &results, (DecidingAttempt::Last, true)),
             (vec![Some(1), Some(2)], 2)
         );
 
@@ -730,7 +874,7 @@ mod tests {
         let cancelled = &admitted[&first][1].id;
         results.get_mut(cancelled).expect("a result").standing = Standing::Cancelled;
         assert_eq!(
-            placed_among(&admitted, &results, true),
+            placed_among(&admitted, &results, (DecidingAttempt::Last, true)),
             (vec![Some(2), Some(1)], 2)
         );
     }
@@ -756,7 +900,7 @@ mod tests {
             second_terminated[1].chosen = chosen;
             admitted.insert(first, second_terminated.clone());
             assert_eq!(
-                placed_among(&admitted, &results, false),
+                placed_among(&admitted, &results, (DecidingAttempt::Last, false)),
                 (vec![None, Some(1)], 1),
                 "{chosen:?}"
             );
@@ -768,7 +912,7 @@ mod tests {
         first_terminated[1].chosen = None;
         admitted.insert(first, first_terminated);
         assert_eq!(
-            placed_among(&admitted, &results, false),
+            placed_among(&admitted, &results, (DecidingAttempt::Last, false)),
             (vec![Some(2), Some(1)], 2)
         );
     }
@@ -876,6 +1020,53 @@ mod tests {
             let (within, _) = cut_of(&ranks, (1, 2.0), (false, &[]));
             assert_eq!(within[1], within[2], "{one} and {other}");
         }
+    }
+
+    /// platform/ranks#Eligibility corrected
+    #[test]
+    fn a_rank_is_shown_beside_the_values_it_was_computed_from_alone() {
+        let rank: Rank = serde_json::from_value(json!({
+            "outcomes": ["SCORE", "TKP"],
+            "shown_to_candidates": true,
+            "cut": { "places": 2, "multiple": 3.0, "label": "3 kali kebutuhan", "eligible": "PASS" },
+        }))
+        .expect("a rank");
+        let of = |score: f64, tkp: Option<f64>, pass: bool, other: f64| -> Values {
+            serde_json::from_value(json!({
+                "SCORE": { "base": { "float": score } },
+                "TKP": { "base": tkp.map(|tkp| json!({ "float": tkp })) },
+                "PASS": { "base": { "boolean": pass } },
+                "DETAIL": { "base": { "float": other } },
+            }))
+            .expect("values")
+        };
+        let ranked = of(0.1 + 0.2, None, true, 1.0);
+        let attempt = AttemptId::from("att_1".to_owned());
+        let shown = |outcomes: Option<Values>| {
+            let computed = Computed {
+                placed: Placed {
+                    rank: 1,
+                    ranked: 3,
+                    attempt: attempt.clone(),
+                    cut: None,
+                },
+                basis: basis_of(&rank, &ranked),
+            };
+            let results = outcomes.map(|outcomes| {
+                let result =
+                    TestResult::compared(Standing::Final, OffsetDateTime::UNIX_EPOCH, outcomes);
+                (attempt.clone(), result)
+            });
+            computed
+                .beside(Some(&rank), &results.into_iter().collect())
+                .is_some()
+        };
+        assert!(shown(Some(ranked.clone())), "what it was computed from");
+        assert!(shown(Some(of(0.3, None, true, 2.0))), "nothing it compares");
+        assert!(!shown(Some(of(0.4, None, true, 1.0))), "another score");
+        assert!(!shown(Some(of(0.3, Some(0.0), true, 1.0))), "a second one");
+        assert!(!shown(Some(of(0.3, None, false, 1.0))), "not eligible");
+        assert!(!shown(None), "no result");
     }
 
     /// platform/ranks#Three times the places, with a tie at the cut
@@ -996,6 +1187,7 @@ mod tests {
         /// numbers.
         ///
         /// platform/ranks#Rank
+        /// platform/ranks#Rank by the first attempt
         /// platform/ranks#No rank of a terminated attempt
         /// platform/ranks#Equal values of a rank
         /// platform/ranks#Cut by rank
@@ -1003,6 +1195,7 @@ mod tests {
         fn ranks_and_cuts_are_those_of_the_definition(
             entries in prop::collection::vec(prop::collection::vec(drawn(), 0..4), 0..25),
             choosing in any::<bool>(),
+            by_first in any::<bool>(),
             places in 1_u32..5,
             hundredths in prop_oneof![Just(300_u32), 100_u32..=500],
             has_threshold in any::<bool>(),
@@ -1023,13 +1216,7 @@ mod tests {
                         } else {
                             Standing::AwaitingMarking
                         };
-                        results.insert(id.clone(), TestResult {
-                            standing,
-                            completed_at: OffsetDateTime::UNIX_EPOCH,
-                            outcomes: attempt.floats(),
-                            unsettled: Vec::new(),
-                            sections_cut_short: Vec::new(),
-                        });
+                        results.insert(id.clone(), TestResult::compared(standing, OffsetDateTime::UNIX_EPOCH, attempt.floats()));
                         if attempt.eligible {
                             eligible.insert(id.clone());
                         }
@@ -1053,7 +1240,8 @@ mod tests {
                 eligible: has_threshold.then(|| "LULUS_PG".parse().expect("an identifier")),
             };
 
-            let mut placed = ranks(&admitted, &results, choosing);
+            let deciding = if by_first { DecidingAttempt::First } else { DecidingAttempt::Last };
+            let mut placed = ranks(&admitted, &results, (deciding, choosing));
             place_in_cut(&mut placed, &cut, &eligible);
 
             let ranked: Vec<(usize, &Drawn)> = entries
@@ -1063,15 +1251,15 @@ mod tests {
                     let cancelled = |made: &&Drawn| {
                         made.chosen == Some(Choice::Cancelled) && made.ended == Some(End::Other)
                     };
-                    let last = attempts
+                    let mut counted = attempts
                         .iter()
-                        .rev()
-                        .filter(|made| made.ended.is_some())
-                        .find(|made| !cancelled(made))?;
-                    if last.ended == Some(End::Termination) {
+                        .filter(|made| made.ended.is_some() && !cancelled(made));
+                    let decides = if by_first { counted.next() } else { counted.next_back() }?;
+                    if decides.ended == Some(End::Termination) {
                         return None;
                     }
-                    (last.is_final && (!choosing || last.chosen.is_some())).then_some((index, last))
+                    (decides.is_final && (!choosing || decides.chosen.is_some()))
+                        .then_some((index, decides))
                 })
                 .collect();
             let passes = |attempt: &Drawn| !has_threshold || attempt.eligible;

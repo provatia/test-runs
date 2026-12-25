@@ -5,6 +5,7 @@ import {
   type Asked,
   type DraftChoose,
   type Fault,
+  isTooLong,
   isWithin,
   type Place,
   pointsForIn,
@@ -49,13 +50,18 @@ export function chooseFaults(
   right: number,
   place: Place,
 ): readonly Fault[] {
-  const { least, greatest } = asked.choose;
+  const { least, greatest, text } = asked.choose;
   const isRight =
     (least.trim() === "" || isWithin(least, 1, Math.min(count, right))) &&
     (greatest.trim() === "" ||
       choosesNoMoreThanRight(asked) ||
       isWithin(greatest, Math.max(whole(least) ?? 1, right), count));
-  return isRight ? [] : [{ kind: "choose", at: place("choose") }];
+  return [
+    ...(isRight ? [] : [{ kind: "choose", at: place("choose") } as const]),
+    ...(isTooLong(text)
+      ? [{ kind: "long", at: place("choose-text") } as const]
+      : []),
+  ];
 }
 
 /**

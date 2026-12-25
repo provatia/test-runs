@@ -1,6 +1,10 @@
 import { inject } from "vitest";
 
-import { indexedDbStore, memoryStore, type SaveStore } from "../src/index.ts";
+import {
+  indexedDbStore,
+  memoryStore,
+  type SaveStore,
+} from "../src/save-store.ts";
 import { inRealTime } from "./clock.ts";
 
 /** Where a project's tests run. */
@@ -18,7 +22,7 @@ export function storeForEnvironment(name: string): SaveStore {
   const store = indexedDbStore(`${name}-${crypto.randomUUID()}`);
   return {
     put: (save) => inRealTime(store.put(save)),
-    delete: (id) => inRealTime(store.delete(id)),
+    delete: (attempt, isOver) => inRealTime(store.delete(attempt, isOver)),
     list: (attempt) => inRealTime(store.list(attempt)),
     clear: (attempt) => inRealTime(store.clear(attempt)),
   };

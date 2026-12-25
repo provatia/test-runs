@@ -12,9 +12,9 @@ import ts from "typescript";
 import {
   type Finding,
   report,
+  type RepositoryFile,
+  repositoryFiles,
   ROOT,
-  type TrackedFile,
-  trackedFiles,
 } from "./lib/workspace.ts";
 
 /** An example: its code, and its file and line. */
@@ -26,7 +26,7 @@ interface Example {
 }
 
 /** The examples of `file`, whose lines may start as a comment's do. */
-export function examplesOf({ path, text }: TrackedFile): Example[] {
+export function examplesOf({ path, text }: RepositoryFile): Example[] {
   return Array.from(
     text.matchAll(/^( *\* |)```(tsx?)\n([^]*?)^\1```$/gm),
     ({ index, 1: prefix = "", 2: language = "", 3: block = "" }) => ({
@@ -42,7 +42,7 @@ export function examplesOf({ path, text }: TrackedFile): Example[] {
 }
 
 /** What the compiler finds wrong in `examples` of the package `directory`. */
-function exampleFindings(
+export function exampleFindings(
   directory: string,
   examples: readonly Example[],
 ): Finding[] {
@@ -74,24 +74,21 @@ function exampleFindings(
     { ...options, noEmit: true },
     host,
   );
-  return ts
-    .getPreEmitDiagnostics(program)
-    .flatMap(({ file, start = 0, messageText }) => {
-      const example = modules.get(file?.fileName ?? "");
-      const line = file?.getLineAndCharacterOfPosition(start).line ?? 0;
-      return example === undefined
-        ? []
-        : [
-            {
-              place: `${example.path}:${String(example.line + line)}`,
-              message: ts.flattenDiagnosticMessageText(messageText, " "),
-            },
-          ];
-    });
+  return [...modules].flatMap(([name, { path, line }]) =>
+    ts
+      .getPreEmitDiagnostics(program, program.getSourceFile(name))
+      .map(({ file, start = 0, messageText }) => {
+        const own = file?.getLineAndCharacterOfPosition(start).line ?? 0;
+        return {
+          place: `${path}:${String(line + own)}`,
+          message: ts.flattenDiagnosticMessageText(messageText, " "),
+        };
+      }),
+  );
 }
 
 if (import.meta.main) {
-  const examples = trackedFiles(
+  const examples = repositoryFiles(
     /^packages\/[^/]+\/(?:README\.md|src\/.+\.tsx?)$/,
   ).flatMap(examplesOf);
   const packages = Map.groupBy(examples, ({ path }) =>

@@ -7,7 +7,8 @@ export const INDONESIAN_PART_SCHEDULE: PartScheduleStrings = {
   left: (time) => `Tinggal ${time} lagi`,
   waiting:
     "Soal pertamanya akan muncul sendiri di sini saat bagian ini dibuka.",
-  opened: (part) => `${part} sudah dibuka.`,
+  opened: (part) =>
+    `Bagian ${part === undefined ? "berikutnya" : `“${part}”`} sudah dibuka.`,
   closedBeforeStart: (parts) =>
-    `${parts} sudah ditutup sebelum Anda mulai. Tidak ada tambahan waktu untuk bagian tersebut.`,
+    `Sudah ditutup sebelum Anda mulai: ${parts}. Tidak ada tambahan waktu untuk bagian tersebut.`,
 };

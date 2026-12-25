@@ -1,9 +1,5 @@
 /** The English strings of the pages that the first load shows. */
 export const ENGLISH = {
-  product: "Provatia",
-  language: "Language",
-  /** The names of the languages, each in its own language. */
-  languages: { en: "English", id: "Bahasa Indonesia" },
   /** Shown once loading has lasted for a second. */
   reading: "Loading. If this lasts, check your network.",
   entry: {
@@ -19,15 +15,17 @@ export const ENGLISH = {
       `The code has 12 letters and digits. ${missing === 1 ? "1 is" : `${String(missing)} are`} missing.`,
     unknownCode:
       "This code is not known. Check it, or ask whoever gave you the code.",
-    notOpen: (time: string) =>
-      `This examination opens on ${time}. Enter the code again then.`,
+    notOpen: (time: string, room?: string) =>
+      `Your turn is from ${time}${room ? `, in the room ${room}` : ""}. Enter the code again then.`,
     /** The title of the other examination follows. */
     moved: (time: string) =>
       `This code is no longer used, as you were moved to another examination. Ask whoever gave you the code for the new one. It opens on ${time}:`,
     withdrawn:
-      "You were withdrawn from this examination. If you do not know why, ask whoever gave you the code.",
+      "You are no longer registered for this examination. If you do not know why, ask whoever gave you the code.",
     noAttemptLeft:
       "You have already taken this examination, and your answers are saved. If its results are released to you, the same code shows yours.",
+    terminated:
+      "Your examination was ended for you, and your answers are saved. You have no other attempt. If you do not know why, ask whoever gave you the code.",
     unavailable:
       "The code could not be checked. Try again in a moment. If this lasts, check your network. Your code is still here.",
     expired:

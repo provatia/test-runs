@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::{ends, exposures, not_found};
+use super::{ends, not_found};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
 use crate::cat_engines;
 use crate::database::Transaction;
@@ -147,7 +147,6 @@ pub(crate) async fn delete_rows(
     delivery: DeliveryId,
 ) -> Result<(), sqlx::Error> {
     cat_engines::sections::delete(transaction, delivery).await?;
-    exposures::delete(transaction, delivery).await?;
     for statement in [
         "DELETE FROM delivery_replacements WHERE delivery_id = $1",
         "DELETE FROM deliveries WHERE delivery_id = $1",

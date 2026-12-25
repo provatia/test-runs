@@ -30,7 +30,7 @@ use crate::examinations::{self, Examination};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::kernel::{REQUESTS_AT_ONCE, open_attempts};
 use crate::records::Actor;
-use crate::staff::assignments::{self, Room};
+use crate::staff::assignments::{self, InRoom, Room};
 use crate::state::ApiState;
 
 /// The most seconds one request grants: a day, the kernel's limit.
@@ -63,27 +63,6 @@ impl GrantTime {
         });
         let unit = members.optional("unit", member::string);
         seconds.map(|seconds| Self { seconds, unit })
-    }
-}
-
-/// A request to intervene in every attempt of an examination; a request
-/// without a body acts on every room.
-#[derive(Debug, Default, ToSchema)]
-struct InterveneInEvery {
-    /// The room whose attempts alone to act on, of 1 to 100 characters;
-    /// those of every room when omitted.
-    #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 100)]
-    room: Option<Room>,
-}
-
-impl InterveneInEvery {
-    /// The request `members` hold, if the request has a body.
-    fn read(members: Option<Members<ApiError>>) -> Result<Self, ApiError> {
-        let Some(mut members) = members else {
-            return Ok(Self::default());
-        };
-        let room = members.optional("room", member::parsed);
-        members.finish(Some(Self { room }))
     }
 }
 
@@ -672,7 +651,7 @@ pub(crate) async fn terminate(
         ("examination" = ExaminationId, Path, description = "The examination"),
         IdempotencyKey,
     ),
-    request_body(content = Option<InterveneInEvery>, content_type = "application/json"),
+    request_body(content = Option<InRoom>, content_type = "application/json"),
     responses(
         (status = 200, description = "What the suspension did", body = Intervened),
         (status = 409, description = "The examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
@@ -686,7 +665,7 @@ pub(crate) async fn suspend_each(
     PathId(examination): PathId<ExaminationId>,
     members: Result<Option<Members<ApiError>>, ApiError>,
 ) -> Result<Json<Intervened>, ApiError> {
-    let InterveneInEvery { room } = InterveneInEvery::read(members?)?;
+    let InRoom { room } = InRoom::read(members?)?;
     intervene_in_each(
         &state,
         &authenticated,
@@ -713,7 +692,7 @@ pub(crate) async fn suspend_each(
         ("examination" = ExaminationId, Path, description = "The examination"),
         IdempotencyKey,
     ),
-    request_body(content = Option<InterveneInEvery>, content_type = "application/json"),
+    request_body(content = Option<InRoom>, content_type = "application/json"),
     responses(
         (status = 200, description = "What the resumption did", body = Intervened),
         (status = 409, description = "The examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
@@ -728,7 +707,7 @@ pub(crate) async fn resume_each(
     PathId(examination): PathId<ExaminationId>,
     members: Result<Option<Members<ApiError>>, ApiError>,
 ) -> Result<Json<Intervened>, ApiError> {
-    let InterveneInEvery { room } = InterveneInEvery::read(members?)?;
+    let InRoom { room } = InRoom::read(members?)?;
     intervene_in_each(
         &state,
         &authenticated,

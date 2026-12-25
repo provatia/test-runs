@@ -37,7 +37,7 @@ import {
   TitleField,
 } from "./settings/offer.tsx";
 import { OFFERED_NEEDS } from "./settings/question-screen.tsx";
-import { faultsOf, settingsRules } from "./settings/rules.ts";
+import { settingsRules } from "./settings/rules.ts";
 import {
   asPermitted,
   changeOf,
@@ -166,7 +166,7 @@ function ChangeForm({
   const { settings, held, chosen } = draft;
   const { offered, isDrawn } = useOffered(settings, chosen);
   const rules = {
-    ...settingsRules(settings, strings, areaStrings),
+    ...settingsRules(settings, areaStrings, held.room_hours),
     ...needRules(saving.refusal, OFFERED_NEEDS, needs),
   };
   const fields = {
@@ -231,18 +231,7 @@ function ChangeForm({
           {strings.save}
         </Button>
       }
-      onSubmit={() => {
-        const faults = [
-          ...(typeof settings.opensAt === "string" ? [] : ["/opens_at"]),
-          ...(typeof settings.closesAt === "string" ? [] : ["/closes_at"]),
-          ...faultsOf(settings),
-        ];
-        if (faults.length > 0) {
-          saving.refuse(...faults);
-          return;
-        }
-        save(send);
-      }}
+      onSubmit={() => save(send)}
     >
       <TitleField {...fields} />
       {state === "draft" ? (

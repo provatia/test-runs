@@ -1,2 +1,9 @@
 # Proper names that doc comments write as prose, added to Clippy's defaults.
 doc-valid-idents = ["AccessForAll", "MathML", "OpenAPI", "OpenID", "UUIDv7", "XInclude", "XPointer", ".."]
+
+# Asked of the sources of the three services, `disallowed_methods`: a task
+# loses the count of its request's connections, the bound on a silent
+# database with it, and the request's trace.
+[[disallowed-methods]]
+path = "tokio::spawn"
+reason = "`provatia_service::Background` starts what goes on beside the requests, and `provatia_service::transactions::uninterrupted` what goes on without the one that began it"

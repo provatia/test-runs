@@ -14,7 +14,7 @@ use provatia_qti::binding::from_json;
 use provatia_qti::pnp::AdditionalTime;
 use provatia_qti::{ContextDeclaration, Identifier, VariableValue};
 use provatia_qti_runtime::{
-    Context, Exposure, PartWindow, TestContent, TestInputError, TestSession, TestSetup,
+    Context, PartWindow, TestContent, TestInputError, TestSession, TestSetup,
 };
 use provatia_service::log;
 use serde::Serialize;
@@ -336,11 +336,6 @@ async fn insert(
     .await?;
     let pinned = content.pins();
     let preview = request.preview.unwrap_or(false);
-    // Locked once the content is loaded, so that starts at once wait for
-    // each other only while their sessions are drawn and stored.
-    let exposure =
-        deliveries::exposures::lock(transaction, delivery, delivered.exposure_limit()).await?;
-    let limited = exposure.is_some();
     // Read last, since loading the content takes nothing from the candidate's
     // time.
     let now = read_time(transaction).await?;
@@ -350,11 +345,7 @@ async fn insert(
         &content,
         pinned.keys(),
         request,
-        (
-            granted.additional_time,
-            exposure,
-            schedules::windows(schedule),
-        ),
+        (granted.additional_time, schedules::windows(schedule)),
         now,
     )?;
     let planned = planned_items(&session, &content, pinned)?;
@@ -391,12 +382,6 @@ async fn insert(
     .execute(&mut **transaction)
     .await?;
     plan::insert(transaction, tenant, id, &planned).await?;
-    if limited {
-        let drawn = planned
-            .iter()
-            .map(|planned| &planned.delivered.key.reference);
-        deliveries::exposures::record(transaction, delivery, drawn).await?;
-    }
     if deadline.is_some() {
         deadlines::update(transaction, tenant, id, deadline).await?;
     }
@@ -492,17 +477,13 @@ fn planned_items(
 /// A new test session of `content` as of `now`, whose context `request`
 /// gives with the test's QTI identifier, the values of its context
 /// variables read as [`context_values`] reads them from the items of
-/// `references`, with the additional testing time, the exposure, and the
-/// schedule of test parts of `(additional_time, exposure, part_schedule)`.
+/// `references`, with the additional testing time and the schedule of test
+/// parts of `(additional_time, part_schedule)`.
 fn new_session<'a>(
     content: &TestContent,
     references: impl Iterator<Item = &'a Identifier>,
     request: &StartAttempt,
-    (additional_time, exposure, part_schedule): (
-        Option<AdditionalTime>,
-        Option<Exposure>,
-        BTreeMap<Identifier, PartWindow>,
-    ),
+    (additional_time, part_schedule): (Option<AdditionalTime>, BTreeMap<Identifier, PartWindow>),
     now: OffsetDateTime,
 ) -> Result<TestSession, ApiError> {
     let variables = match &request.context_values {
@@ -523,7 +504,6 @@ fn new_session<'a>(
         },
         additional_time,
         unit_additional_time,
-        exposure,
         part_schedule,
     };
     TestSession::with_setup(content, timestamp(now), setup).map_err(|rejection| match &rejection {

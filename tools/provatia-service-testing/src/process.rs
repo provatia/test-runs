@@ -1,9 +1,12 @@
 //! Child processes of tests, each with a total timeout.
 
 use std::io::{self, Read, Write};
+use std::net::TcpListener;
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+
+use serde_json::Value;
 
 use crate::TOTAL_TIMEOUT;
 
@@ -43,15 +46,60 @@ pub fn output_within(command: &mut Command, timeout: Duration) -> io::Result<Out
     run(command, Vec::new(), timeout)
 }
 
-/// Runs `command` as [`Command::output`] does, with `input` written to its
-/// standard input, which is then closed, and its standard output and error
-/// captured, and kills it once it has run for `timeout`.
+/// Tells `service`, the `serve` of a service, to stop by `SIGTERM` while it
+/// starts: the database whose URL it reads from the variable `database_url`
+/// takes its connection, and never answers.
 ///
-/// # Errors
+/// # Panics
 ///
-/// Returns why the command cannot start, its input cannot be written, or its
-/// output cannot be read, or an error of kind [`io::ErrorKind::TimedOut`]
-/// for a command that was killed.
+/// Panics if the service has not ended 5 s later, which is before it gives
+/// the database up, ends with another status than 0, or logs anything but
+/// that it stopped.
+pub fn stops_while_it_starts(service: &mut Command, database_url: &str) {
+    let database = TcpListener::bind("127.0.0.1:0").expect("a local port");
+    let address = database.local_addr().expect("its address");
+    let url = format!("postgres://provatia@{address}/provatia?sslmode=disable");
+    let mut service = service
+        .env(database_url, url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the service starts");
+    let stdout = read_in_background(service.stdout.take());
+    let stderr = read_in_background(service.stderr.take());
+    database
+        .set_nonblocking(true)
+        .expect("a port that is asked and not awaited");
+    let deadline = Instant::now() + TOTAL_TIMEOUT;
+    let _unanswered = loop {
+        if let Ok(connection) = database.accept() {
+            break connection;
+        }
+        let runs = matches!(service.try_wait(), Ok(None));
+        assert!(runs && Instant::now() < deadline, "it asks no database");
+        thread::sleep(EXIT_CHECK_INTERVAL);
+    };
+    let process = service.id().to_string();
+    let kill = output(Command::new("kill").args(["-TERM", &process])).expect("kill runs");
+    assert!(kill.status.success(), "the service is sent SIGTERM");
+
+    let status = wait(&mut service, Duration::from_secs(5)).expect("it stops at once");
+    let stderr = joined(stderr).expect("its errors are read");
+    assert!(
+        status.success(),
+        "{status}: {}",
+        String::from_utf8_lossy(&stderr)
+    );
+    let records = joined(stdout).expect("its log is read");
+    let messages: Vec<Value> = serde_json::Deserializer::from_slice(&records)
+        .into_iter::<Value>()
+        .map(|record| record.expect("a record is JSON")["message"].clone())
+        .collect();
+    assert_eq!(messages, ["stopped"]);
+}
+
+/// [`output_with_input`], killing the command once it has run for `timeout`.
 fn run(command: &mut Command, input: Vec<u8>, timeout: Duration) -> io::Result<Output> {
     let mut child = command
         .stdin(Stdio::piped())

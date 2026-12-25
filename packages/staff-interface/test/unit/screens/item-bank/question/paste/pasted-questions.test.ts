@@ -3,6 +3,11 @@ import { expect, test } from "vitest";
 
 import { pastedFrom } from "../../../../../../src/screens/item-bank/question/paste/clipboard.ts";
 import {
+  foundOf,
+  twinsOf,
+} from "../../../../../../src/screens/item-bank/question/paste/found.tsx";
+import { questionOf } from "../../../../../../src/screens/item-bank/question/paste/plain-question.ts";
+import {
   type Block,
   blocksOf,
 } from "../../../../../../src/screens/item-bank/question/paste/reading.ts";
@@ -256,6 +261,42 @@ test("numbered letters in the text of a question, or in an explanation, are no k
   ).toEqual([
     "Red? | A Venus, B Mars | B",
     "Kunci determinasi\n1 b\n2 a\nWhich plant is it? | A A fern, B A moss | ?",
+  ]);
+});
+
+/** What is found of `lines`, one of each question that stands there twice. */
+const found = (...lines: readonly string[]) =>
+  foundOf(blocksOf(lines.join("\n")), {
+    language: "en",
+    pictures: {},
+    points: "1",
+    ownPoints: {},
+    rights: {},
+    saved: {},
+  }).map(({ block }) => told(block));
+
+/** platform/staff-interface/questions#Questions again with their answers */
+test("a question that stands twice has the answer, the explanation, and the points that any copy states", () => {
+  const asked = ["Which is red?", "A. Venus", "B. Mars"];
+  const answered = [...asked, "Answer: B", "Explanation: Rust."];
+  const one = ["Which is red? | A Venus, B Mars | B | \u2192 Rust."];
+  expect(found(...asked, "", ...answered)).toEqual(one);
+  expect(found(...answered, "", ...asked)).toEqual(one);
+  expect(found(...answered, "", ...asked, "Answer: A5 B1")).toEqual([
+    "Which is red? | A Venus 5, B Mars 1 | B | \u2192 Rust.",
+  ]);
+});
+
+/** platform/staff-interface/questions#Two answers to one question */
+test("a question that stands twice with another answer has none, nor points of an option that differ", () => {
+  const asked = ["Which is red?", "A. Venus", "B. Mars"];
+  const answeredBy = (...answers: readonly string[]) =>
+    found(...answers.flatMap((each) => [...asked, `Answer: ${each}`, ""]));
+  expect(answeredBy("B", "A", "B")).toEqual([
+    "Which is red? | A Venus, B Mars | ? B, A",
+  ]);
+  expect(answeredBy("A5 B1", "A5 B2", "A5 B2")).toEqual([
+    "Which is red? | A Venus 5, B Mars | ?",
   ]);
 });
 
@@ -952,6 +993,59 @@ test("a table is named beside its question, and neither the cells of a spreadshe
       `<p>1. Red?</p>${table("Istilah", "Penjelasan")}<p>A. Venus</p>`,
     ).text,
   ).toContain("Penjelasan [table]");
+});
+
+/** platform/staff-interface/questions#Lines broken within a paragraph */
+test.each(["\r\n", "\r", "\v", "\u2028"])(
+  "a line ends where the program that copied it has it end: %j",
+  (end) => {
+    const lines = ["1. Which is red?", "A. Venus", "B. Mars", "Answer: B"];
+    expect(read(lines.join(end))).toEqual([
+      "Which is red? | A Venus, B Mars | B",
+    ]);
+  },
+);
+
+test("what no file holds is left out before anything is compared, and the lines of a cell are parted by a space", () => {
+  const [question] = foundOf(
+    blocksOf("1. Half \ud835 a sign\nA. x\nB. \u0002x\nAnswer: B"),
+    {
+      language: "en",
+      pictures: {},
+      points: "1",
+      ownPoints: {},
+      rights: {},
+      saved: {},
+    },
+  ).map((each) => each.question);
+  expect(question && twinsOf(question)).toEqual([{ id: "B", twin: "A" }]);
+  expect(question && questionOf(question, {}, "en").text).toBe(
+    "<p>Half \ufffd a sign</p>",
+  );
+  const [cells] = blocksOf('Which is red?\t"Venus\n(hot)"\tMars\tB\n');
+  expect(
+    cells?.kind === "question" && questionOf(cells.question, {}, "en"),
+  ).toMatchObject({ options: [{ text: "Venus (hot)" }, { text: "Mars" }] });
+});
+
+test("what a paste brings that XML does not hold is no part of a question", () => {
+  const plain = {
+    text: "Is a[b[1]]>2\u0002?",
+    options: [
+      { id: "A", text: "Yes\u000b" },
+      { id: "B", text: "No" },
+      { id: "C", text: "\u0002" },
+    ],
+    labels: "capital_letters",
+    right: "A",
+  } as const;
+  expect(questionOf(plain, {}, "en")).toMatchObject({
+    text: "<p>Is a[b[1]]&gt;2?</p>",
+    options: [
+      { id: "A", text: "Yes" },
+      { id: "B", text: "No" },
+    ],
+  });
 });
 
 test("a text whose lines a pattern could try in many ways is read at once", () => {

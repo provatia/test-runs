@@ -13,6 +13,7 @@ import type {
   Scope,
   StoredPassage,
   StoredQuestion,
+  Test,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
@@ -26,12 +27,7 @@ import { QuestionNote } from "../../lists/question-note.tsx";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
-import {
-  part,
-  Parts,
-  reloadPage,
-  Unavailable,
-} from "../../navigation/parts.tsx";
+import { part, Parts } from "../../navigation/parts.tsx";
 import {
   ActionLink,
   Link,
@@ -40,7 +36,15 @@ import {
 } from "../../navigation/routing.tsx";
 import { shownDay } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
-import { MisfitRules, NotRun, Scores } from "./description.tsx";
+import { EachNeeds } from "../examinations/needs.tsx";
+import { offeredPath } from "../examinations/offered.ts";
+import {
+  Faults,
+  KeyRemedy,
+  MisfitRules,
+  NotRun,
+  Scores,
+} from "./description.tsx";
 import { QuestionSetShown } from "./question-set.tsx";
 import { NotChangedHere } from "./question/not-changed.tsx";
 import { References } from "./references.tsx";
@@ -65,7 +69,7 @@ function QtiDocument({ path }: { readonly path: string }): ReactNode {
   const reading = useOperation();
   const read = async () => {
     const file = await reading.sendForFile("GET", path);
-    if (file !== undefined) {
+    if (file?.ok === true) {
       setDocument(await file.value.text());
     }
   };
@@ -175,6 +179,25 @@ function AssemblyOutline({
         ),
       }))}
     />
+  );
+}
+
+/** What version `version` of the test `id` needs of each candidate, if any. */
+function NeedsOfTest({
+  id,
+  version,
+}: {
+  readonly id: string;
+  readonly version: number;
+}): ReactNode {
+  const { value } = useLoaded<Test>(offeredPath(id, version), {
+    isAside: true,
+  });
+  const needs = value?.candidate_needs;
+  // The words are those of examinations, which most tests load none of.
+  return needs === undefined ||
+    needs.scores.length + needs.parts.length === 0 ? null : (
+    <EachNeeds needs={needs} />
   );
 }
 
@@ -404,10 +427,15 @@ function VersionScreen({
           </Link>
         </p>
       ) : null}
+      {isWrittenHere ? (
+        <Faults description={description.value}>
+          {isWriter && isLatest ? (
+            <KeyRemedy description={description.value} />
+          ) : null}
+        </Faults>
+      ) : null}
       {stored.value !== undefined ? (
-        <Parts
-          failed={<Unavailable language={language} onRetry={reloadPage} />}
-        >
+        <Parts>
           {"question" in stored.value ? (
             <QuestionShown stored={stored.value} />
           ) : (
@@ -415,10 +443,13 @@ function VersionScreen({
           )}
         </Parts>
       ) : obstacles?.code === "question_not_editable" ? (
-        <NotChangedHere problem={obstacles} />
+        <NotChangedHere problem={obstacles} description={description.value} />
       ) : (
         <RefusalNotice refusal={stored.refusal} />
       )}
+      {assembly.refusal?.problem?.code === "test_not_assembled" ? (
+        <NeedsOfTest id={content.id} version={version} />
+      ) : null}
       <MisfitRules rules={description.value.misfit_rules} />
       {description.value.structure === undefined ? null : (
         <Structure structure={description.value.structure} />

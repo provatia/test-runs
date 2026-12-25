@@ -3,10 +3,10 @@
 //!
 //! A binary exports only once its [`Process`](crate::Process) starts with a
 //! collector and installs the providers. Until then the global ones of the
-//! OpenTelemetry API are no-ops, so every
-//! span and measurement made through them is discarded and nothing is sent;
-//! a span then carries the trace context of its parent alone, so that a
-//! request's log records still name the trace its client sent.
+//! OpenTelemetry API are no-ops, so every span and measurement made through
+//! them is discarded and nothing is sent; a span then carries the trace
+//! context of its parent alone, so that a request's log records still name
+//! the trace its client sent.
 
 use std::fmt;
 use std::sync::{Arc, LazyLock, OnceLock};
@@ -251,11 +251,11 @@ pub fn trace_headers() -> HeaderMap {
 /// Observes a request: a span for it, a child of the trace context its
 /// headers carry, its duration in the request histogram, and a log record,
 /// which names the span, with its method, route, status, duration, tenant,
-/// and actor, and the [`RefusalCode`] of its response. The route template stands for the path, which may hold a signed
-/// grant, a bearer capability. A request dropped before its response, as
-/// when its client closes the connection or the grace period of a shutdown
-/// ends, is observed when it is dropped, with no status and the error
-/// `aborted`.
+/// and actor, and the [`RefusalCode`] of its response. The route template
+/// stands for the path, which may hold a signed grant, a bearer capability.
+/// A request dropped before its response, as when its client closes the
+/// connection or the grace period of a shutdown ends, is observed when it is
+/// dropped, with no status and the error `aborted`.
 pub(crate) async fn observe(mut request: Request, next: Next) -> Response {
     let method = method_name(request.method());
     let parent = global::get_text_map_propagator(|propagator| {

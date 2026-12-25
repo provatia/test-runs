@@ -581,6 +581,40 @@ fn a_package_is_built_within_the_limits_given() {
         ["images/mars.svg: the files expand beyond the limit of 5500 bytes for a package"],
         "the manifest and the image pass the limit"
     );
+    assert_eq!(
+        rejections(Limits {
+            document_memory_bytes: 1_000,
+            ..Limits::default()
+        }),
+        [
+            "imsmanifest.xml: reading the documents takes more than the limit of 1000 bytes of \
+             memory for a package; split the package into smaller ones"
+        ]
+    );
+}
+
+#[test]
+fn a_manifest_states_the_memory_that_reading_it_is_counted_at() {
+    let mut builder = PackageBuilder::new(Identifier::from_static("planets"));
+    builder.typed_file(
+        path("images/mars.svg"),
+        ResourceType::WebContent,
+        Bytes::from_static(b"<svg/>"),
+    );
+    let archive = builder
+        .build(Limits::default())
+        .expect("the package builds");
+    let read = |document_memory_bytes| {
+        let limits = Limits {
+            document_memory_bytes,
+            ..Limits::default()
+        };
+        Package::read(&archive, limits)
+    };
+    let package = read(Limits::default().document_memory_bytes).expect("the package reads");
+    let bytes = package.manifest().reading_bytes();
+    read(bytes).expect("reading takes no more than it states");
+    read(bytes - 1).expect_err("reading is counted at no less");
 }
 
 #[test]

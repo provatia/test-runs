@@ -2,15 +2,14 @@ import { expect, type Page } from "@playwright/test";
 import { editedPackage } from "@provatia/platform-testing/packages";
 import { endTest } from "@provatia/player-testing/end-test";
 
+import { ATTEMPT_STRINGS } from "../../src/locales/attempt.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import {
-  admitEvery,
   close,
   endIn,
   enterCode,
   expectPage,
   LABELS,
-  pressStart,
   publishedExamination,
   sectionScores,
   startAttempt,
@@ -41,7 +40,7 @@ async function expectEnd(
     { timeout: END_SHOWN_MILLISECONDS },
   );
   await expect(
-    page.getByText(strings.toldLater, { exact: true }),
+    page.getByText(ATTEMPT_STRINGS.en.toldLater, { exact: true }),
   ).toBeVisible();
   await expect(page.locator("provatia-player")).toHaveCount(0);
 }
@@ -67,7 +66,6 @@ test("an attempt its candidate ends is done with every answer saved, and a reloa
 /**
  * platform/candidate-interface#Score at the end
  * platform/candidate-interface#Result awaiting a mark
- * platform/results-release#Told of the score at the end
  */
 test("an attempt whose result is released as it ends shows the outcomes under their labels on the end page, the total as awaiting its mark and one that holds no value not at all, which the same code shows again before the close", async ({
   page,
@@ -76,10 +74,7 @@ test("an attempt whose result is released as it ends shows the outcomes under th
     archive: sectionScores(),
     resultsReleased: "at_completion",
   });
-  await enterCode(page, examination.accessCode);
-  await expect(page.getByText(ENGLISH.waiting.resultAtEnd)).toBeVisible();
-  await admitEvery(examination);
-  await pressStart(page);
+  await startAttempt(page, examination);
   await page.getByRole("radio", { name: "Two" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.locator('[part="next"]').click();
@@ -108,7 +103,7 @@ test("an attempt whose result is released as it ends shows the outcomes under th
   await expect(
     page.getByRole("main").getByText(ENGLISH.result.awaitingMarks),
   ).toBeVisible();
-  await expect(page.getByText(ENGLISH.end.readLater)).toHaveCount(0);
+  await expect(page.getByText(ATTEMPT_STRINGS.en.mayClose)).toHaveCount(0);
   await expect(page.getByText(/rank/i)).toHaveCount(0);
 
   await enterCode(page, examination.accessCode);
@@ -126,7 +121,11 @@ test("a candidate who will read a result is told that the same code shows it", a
 
   await endTest(page);
 
-  await expect(page.getByText(ENGLISH.end.readLater)).toBeVisible();
+  await expect(
+    page.getByText(
+      /^Your result is here once released, .+ at the earliest\. Enter the same code\.$/,
+    ),
+  ).toBeVisible();
 });
 
 test("an answer typed after the end is not said to be saved", async ({
@@ -199,7 +198,11 @@ test("an attempt the close of the examination terminates says that the examinati
   await expectEnd(page, "over");
   // The page said first that the attempt was ended for the candidate.
   await expect(page.getByRole("status")).toHaveText(
-    `${ENGLISH.end.allSaved(ENGLISH.end.over)} ${ENGLISH.end.toldLater}`,
+    [
+      ENGLISH.end.allSaved(ENGLISH.end.over),
+      ATTEMPT_STRINGS.en.toldLater,
+      ATTEMPT_STRINGS.en.mayClose,
+    ].join(" "),
   );
   await expectForgotten(page);
 });

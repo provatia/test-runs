@@ -13,12 +13,12 @@
 -- provatia_lti_directory     reads and writes what is looked up before a
 --                            registration is known: the registrations by
 --                            issuer, a waiting login by its state, a deep
---                            linking session by its identifier, the
---                            expired logins and sessions, the signing
---                            keys, the identifier of the key they are
---                            sealed under, and the count of the scores
---                            waiting; and none of a registration's
---                            secrets.
+--                            linking session and a learner's choice by
+--                            their identifiers, each of the three once
+--                            expired, the signing keys, the identifier of
+--                            the key they are sealed under, and the count
+--                            of the scores waiting; and none of a
+--                            registration's secrets.
 
 -- Roles belong to the whole PostgreSQL cluster, so the databases on one
 -- cluster, migrated at the same time, may each try to create them:
@@ -43,6 +43,9 @@ BEGIN
     END;
 END
 $$;
+
+-- Every role may use the schema by default, but not in a hardened database.
+GRANT USAGE ON SCHEMA public TO provatia_lti_registration, provatia_lti_directory;
 
 -- The registration named by the current transaction, or NULL when none is.
 -- A policy calls it in a subquery, so that it is computed once for a

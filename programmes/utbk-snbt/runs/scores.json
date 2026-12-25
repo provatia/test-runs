@@ -7,21 +7,8 @@
   "steps": [
     {
       "at": "2027-04-20T07:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:00:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "LATIHAN": "A.."
       }
     },
     {
@@ -40,21 +27,9 @@
     },
     {
       "at": "2027-04-20T07:00:20+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:00:25+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "PU-INDUKTIF": "A.........",
+        "PU-DEDUKTIF": "B........."
       }
     },
     {
@@ -118,34 +93,6 @@
       }
     },
     {
-      "at": "2027-04-20T07:01:00+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "PU-DEDUKTIF-01"
-        }
-      }
-    },
-    {
-      "at": "2027-04-20T07:01:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:01:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
-      }
-    },
-    {
       "at": "2027-04-20T07:01:15+07:00",
       "input": {
         "type": "navigate",
@@ -193,21 +140,8 @@
     },
     {
       "at": "2027-04-20T07:01:35+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:01:40+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "PPU": "A..................."
       }
     },
     {
@@ -246,21 +180,8 @@
     },
     {
       "at": "2027-04-20T07:02:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:02:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
+      "answers": {
+        "PBM": "B..................."
       }
     },
     {
@@ -303,21 +224,8 @@
     },
     {
       "at": "2027-04-20T07:02:35+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:02:40+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "C"
-            }
-          }
-        }
+      "answers": {
+        "PK": "C..................."
       }
     },
     {
@@ -356,21 +264,8 @@
     },
     {
       "at": "2027-04-20T07:03:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:03:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "LIP": "A............................."
       }
     },
     {
@@ -413,21 +308,8 @@
     },
     {
       "at": "2027-04-20T07:03:35+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:03:40+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "D"
-            }
-          }
-        }
+      "answers": {
+        "LBING": "D..................."
       }
     },
     {
@@ -466,21 +348,8 @@
     },
     {
       "at": "2027-04-20T07:04:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-04-20T07:04:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "E"
-            }
-          }
-        }
+      "answers": {
+        "PM": "E..................."
       }
     },
     {

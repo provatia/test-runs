@@ -60,16 +60,17 @@ export function shownScore(
   strings: ExaminationsStrings,
 ): string {
   const number = new Intl.NumberFormat(language);
-  const score = outcomes.find(({ identifier }) => identifier === "SCORE");
-  const value = score === undefined ? undefined : numberOf(score.value);
-  if (score === undefined || value === undefined) {
+  const { value: held, maximum } =
+    outcomes.find(({ identifier }) => identifier === "SCORE") ?? {};
+  const value = held && numberOf(held);
+  if (value === undefined) {
     return "";
   }
   const words = strings.results;
   return words.score(
-    score.maximum === undefined
+    maximum === undefined
       ? number.format(value)
-      : words.scoreOf(number.format(value), number.format(score.maximum)),
+      : words.scoreOf(number.format(value), number.format(maximum)),
   );
 }
 

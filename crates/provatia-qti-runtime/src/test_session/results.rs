@@ -20,14 +20,13 @@ impl TestSession {
     /// presented, from 1; as its `datestamp`, the time its session last
     /// stopped interacting, which for an item skipped or ended by a time
     /// limit is when that happened, or else the time of the request; its
-    /// `sessionStatus`; the built-in outcome variables `numAttempts`,
-    /// `duration`, and `completionStatus`; and the candidate's comment, if
-    /// any. An item the candidate responded to also reports its response and
-    /// template variables, its declared outcome variables, and those the engine
-    /// has set that it does not declare; one the candidate skipped, or gave
-    /// no response before a time limit ended it, reports the status `initial`
-    /// and the built-in variables alone (implementation guide, section 4.3.1,
-    /// and interpretation INT-060).
+    /// `sessionStatus`; and the built-in outcome variables `numAttempts`,
+    /// `duration`, and `completionStatus`. An item the candidate responded to
+    /// also reports its response and template variables, its declared outcome
+    /// variables, and those the engine has set that it does not declare; one
+    /// the candidate skipped, or gave no response before a time limit ended
+    /// it, reports the status `initial` and the built-in variables alone
+    /// (implementation guide, section 4.3.1, and interpretation INT-060).
     /// In a test part that submits its items simultaneously, the result is
     /// that of the item as if the part ended now, while its session stays
     /// open (section 2.4). `None` when a time to report is outside the years
@@ -96,9 +95,6 @@ impl ResultOf<'_> {
             "sessionStatus".to_owned(),
             json!(session_status(item, responded).token()),
         );
-        if let Some(comment) = item.comment() {
-            result.insert("candidateComment".to_owned(), json!(comment));
-        }
         let orders: BTreeMap<&Identifier, &[Identifier]> = item.choice_orders().collect();
         let responses: Vec<Json> = content
             .response_identifiers()

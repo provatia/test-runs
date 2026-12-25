@@ -142,7 +142,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/candidate-records?starts_with=2027-004" | jq '[
 
 ## Groups
 
-A group gathers candidate records under a name of 1 to 200 characters, unique within the organisation, such as a class; a record belongs to any number of groups. `POST /v1/groups`, with `candidates:write`, creates one, and `POST /v1/groups/{group}/members` makes up to 1,000 records members at a time, answering with those it added; a record that is a member already stays one, so a repeat adds none:
+A group gathers candidate records under a name, such as that of a class, of 1 to 200 characters, unique within the organisation and bound as a candidate's name is; a record belongs to any number of groups. `POST /v1/groups`, with `candidates:write`, creates one, and `POST /v1/groups/{group}/members` makes up to 1,000 records members at a time, answering with those it added; a record that is a member already stays one, so a repeat adds none:
 
 ```sh
 year=$(staff "$PROVATIA_PLATFORM_URL/v1/groups" --json '{"name": "Year 12"}' | jq --raw-output '.id')
@@ -180,10 +180,12 @@ A name another group of the organisation has is refused with 409 and `group_name
 
 ## Importing candidate records
 
-`POST /v1/candidate-records/import`, with `candidates:write`, takes a file of comma-separated values in UTF-8, in the format of [RFC 4180](https://www.rfc-editor.org/rfc/rfc4180), as `text/csv`. Its first line is `reference,name,groups`, and each row after it gives one candidate record, `groups` holding names of groups separated by `;`. A row whose reference no record has creates one; any other gives the record of its reference the row's name, and the row's groups in place of those it belonged to. A group named and not held is created:
+`POST /v1/candidate-records/import`, with `candidates:write`, takes a file of comma-separated values in UTF-8, in the format of [RFC 4180](https://www.rfc-editor.org/rfc/rfc4180), as `text/csv`. Its first line is `reference,name,groups`, and each row after it gives one candidate record, `groups` holding names of groups separated by `;`. A row whose reference no record has creates one; any other gives the record of its reference the row's groups in place of those it belonged to. A group named and not held is created.
+
+A row that names somebody else than the record of its reference is refused in `name`, since an organisation that numbers each year's candidates from 001 would otherwise put this year's names on last year's results. `replace_names=true` gives such a record the name of its row. `renamed` then holds each with the name before, and `score_reports` how many issued [score reports](results.md#score-reports) are withdrawn for it, and issued again:
 
 ```sh
-staff "$PROVATIA_PLATFORM_URL/v1/candidate-records/import" --header "Content-Type: text/csv" --data-binary @- <<'CSV' | jq .
+staff "$PROVATIA_PLATFORM_URL/v1/candidate-records/import?replace_names=true" --header "Content-Type: text/csv" --data-binary @- <<'CSV' | jq .
 reference,name,groups
 2027-0043,Citra Dewi Lestari,Year 12;Resit
 2027-0060,"Hartono, Dian",Year 12
@@ -191,8 +193,16 @@ CSV
 ```
 
 ```json
-{ "created": 1, "changed": 1, "unchanged": 0 }
+{
+  "created": 1,
+  "changed": 1,
+  "unchanged": 0,
+  "renamed": [{ "reference": "2027-0043", "name": "Citra Lestari" }],
+  "score_reports": 0
+}
 ```
+
+`preview=true` answers the same, a refusal included, and changes nothing.
 
 The import takes effect whole or not at all. A file with an invalid row is refused with 422 and `invalid_request`, and `errors` names every fault by the number of its `row`, counted from 1 after the first line, and its `column_name`. A row against the format, such as one with a double quote that nothing closes, is named without a column and is the last, since where the next row starts is unknown; a row of another number of fields than three is named without one too, and the rows after it are read:
 

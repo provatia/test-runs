@@ -198,7 +198,7 @@ fn copy_file(from: &Path, to: &Path) {
 
 /// What an item view presents: the view without what changes as the
 /// candidate answers or time passes, and with the grant of each asset URL,
-/// which changes with the validity window, left out.
+/// which changes with the hour, left out.
 fn presented(view: &Value) -> String {
     let mut view = view.clone();
     let members = view.as_object_mut().expect("an item view is an object");

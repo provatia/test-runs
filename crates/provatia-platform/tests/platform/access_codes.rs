@@ -1,10 +1,8 @@
-//! The access codes of an examination: typed by a candidate, disclosed as
-//! comma-separated values, and replaced.
+//! The access codes of an examination: typed by a candidate, disclosed, and
+//! replaced.
 
 use provatia_platform::access::Role;
-use provatia_platform::csv::Records;
-use provatia_platform::id::{EntryId, ExaminationId};
-use reqwest::header::CONTENT_TYPE;
+use provatia_platform::id::{EntryId, ExaminationId, StaffMemberId};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -68,52 +66,40 @@ async fn access_codes_are_disclosed_by_entry_number_to_a_credential_that_reads_n
     let issued = instance
         .platform_credential(&administrator, &["examinations:write"])
         .await;
-    let disclosed = async |query: &str| {
-        let answer = instance
-            .request(
-                Method::GET,
-                &format!("/v1/examinations/{examination}/access-codes{query}"),
-            )
-            .bearer_auth(issued["secret"].as_str().expect("a secret"))
-            .send_checked()
-            .await;
-        assert_eq!(answer.status(), StatusCode::OK);
-        answer
-    };
+    let answer = instance
+        .request(
+            Method::GET,
+            &format!("/v1/examinations/{examination}/access-codes"),
+        )
+        .bearer_auth(issued["secret"].as_str().expect("a secret"))
+        .send_checked()
+        .await;
 
-    let downloaded = disclosed("?format=csv").await;
-    let listed: Value = disclosed("").await.json();
+    let disclosed = answer.json_with(StatusCode::OK);
 
-    let records: Vec<_> = Records::new(downloaded.text(), 3)
-        .map(|record| record.expect("comma-separated values").fields)
+    let codes = disclosed["data"].as_array().expect("the codes");
+    let mut numbers: Vec<_> = (codes.iter())
+        .map(|code| code["entry_number"].as_i64().expect("an entry number"))
         .collect();
-    let (columns, rows) = records.split_first().expect("the columns");
-    assert_eq!(columns, &["entry_number", "access_code", "entry_url"]);
-    assert_eq!(rows.len(), 30);
-    let numbers: Vec<i64> = rows
-        .iter()
-        .map(|row| row[0].parse().expect("an entry number"))
-        .collect();
+    numbers.sort_unstable();
     assert_eq!(numbers, (1..=30).collect::<Vec<_>>());
-    let codes: Vec<&str> = rows.iter().map(|row| row[1].as_str()).collect();
     for (_, code) in &entries {
-        assert!(codes.contains(&code.as_str()), "{code}");
+        let url = format!("{PUBLIC_URL}candidate/#{code}");
+        let is_listed = (codes.iter())
+            .any(|listed| listed["access_code"] == **code && listed["entry_url"] == *url);
+        assert!(is_listed, "{code}");
     }
-    for row in rows {
-        assert_eq!(row[2], format!("{PUBLIC_URL}candidate/#{}", row[1]));
-    }
-    for code in listed["data"].as_array().expect("the codes") {
+    for code in codes {
         assert!(
             code.get("name").is_none() && code.get("reference").is_none(),
             "{code}"
         );
-        assert!(code["entry_number"].is_i64(), "{code}");
     }
 }
 
 /// platform/entries#Access codes a page at a time
 #[tokio::test]
-async fn the_access_codes_are_read_a_page_at_a_time_and_downloaded_whole() {
+async fn the_access_codes_are_read_a_page_at_a_time() {
     let room = Room::with(5).await;
 
     let mut pages = Vec::new();
@@ -126,9 +112,6 @@ async fn the_access_codes_are_read_a_page_at_a_time_and_downloaded_whole() {
         };
         path = format!("access-codes?limit=2&cursor={cursor}");
     }
-    let downloaded = room
-        .send(Method::GET, "access-codes?format=csv&limit=2", None)
-        .await;
 
     assert_eq!(pages.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2, 1]);
     let listed: Vec<String> = pages
@@ -143,11 +126,6 @@ async fn the_access_codes_are_read_a_page_at_a_time_and_downloaded_whole() {
         .collect();
     entries.sort();
     assert_eq!(listed, entries, "each entry once, in order of identifier");
-    assert_eq!(
-        Records::new(downloaded.text(), 5).count(),
-        6,
-        "a file holds every code"
-    );
 }
 
 #[tokio::test]
@@ -167,65 +145,29 @@ async fn a_candidate_enters_with_a_code_typed_in_lower_case_with_hyphens() {
 /// platform/entries#List for the examination room
 /// platform/audit#Access codes disclosed
 #[tokio::test]
-async fn the_access_codes_are_downloaded_as_a_row_for_each_entry_and_the_download_recorded() {
+async fn the_access_codes_are_read_with_the_candidate_of_each_and_the_reading_recorded() {
     let room = Room::with(30).await;
 
-    let downloaded = room
-        .send(Method::GET, "access-codes?format=csv", None)
-        .await;
+    let disclosed = room.send(Method::GET, "access-codes", None).await;
 
-    assert_eq!(downloaded.status(), StatusCode::OK);
-    assert_eq!(
-        downloaded.headers()[CONTENT_TYPE],
-        "text/csv; charset=utf-8; header=present"
-    );
-    let records: Vec<_> = Records::new(downloaded.text(), 5)
-        .map(|record| record.expect("comma-separated values").fields)
-        .collect();
-    let (columns, rows) = records.split_first().expect("the columns");
-    assert_eq!(
-        columns,
-        &[
-            "entry_number",
-            "reference",
-            "name",
-            "access_code",
-            "entry_url"
-        ]
-    );
-    assert_eq!(rows[0][1..3], ["2027-0042", "Budi Santoso"]);
-    assert_eq!(rows.len(), 30);
-    let listed: Value = room.send(Method::GET, "access-codes", None).await.json();
-    let listed: Vec<[String; 6]> = listed["data"]
-        .as_array()
-        .expect("the codes")
-        .iter()
-        .map(|code| {
-            [
-                "entry",
-                "entry_number",
-                "reference",
-                "name",
-                "access_code",
-                "entry_url",
-            ]
-            .map(|member| match &code[member] {
-                Value::String(text) => text.clone(),
-                value => value.to_string(),
-            })
-        })
-        .collect();
+    let disclosed = disclosed.json_with(StatusCode::OK);
+    let codes = disclosed["data"].as_array().expect("the codes");
+    assert_eq!(codes.len(), 30);
     for (entry, code) in &room.entries {
-        let entry = entry.to_string();
-        assert!(
-            listed.iter().any(|[of, .., listed, url]| *of == entry
-                && listed == code
-                && *url == format!("{PUBLIC_URL}candidate/#{code}")),
-            "{entry} has the code {code}: {listed:?}"
+        let listed = (codes.iter())
+            .find(|listed| listed["entry"] == entry.to_string())
+            .expect("the entry's code");
+        assert_eq!(listed["access_code"], **code);
+        assert_eq!(
+            listed["entry_url"],
+            format!("{PUBLIC_URL}candidate/#{code}")
         );
+        for member in ["entry_number", "reference", "name"] {
+            assert!(!listed[member].is_null(), "{member} of {listed}");
+        }
     }
-    let listed: Vec<&[String]> = listed.iter().map(|code| &code[1..]).collect();
-    assert_eq!(listed, rows.iter().map(Vec::as_slice).collect::<Vec<_>>());
+    let budi = (codes.iter()).find(|listed| listed["reference"] == "2027-0042");
+    assert_eq!(budi.expect("Budi's code")["name"], "Budi Santoso");
     let me: Value = room.instance.get("/v1/me", &room.session).await.json();
     let recorded: Vec<(Uuid, String)> = sqlx::query_as(
         "SELECT actor_id, resource FROM audit_records
@@ -234,18 +176,11 @@ async fn the_access_codes_are_downloaded_as_a_row_for_each_entry_and_the_downloa
     .fetch_all(&room.instance.database.pool)
     .await
     .expect("the audit records");
-    assert_eq!(recorded.len(), 2, "the download and the list");
-    assert_eq!(
-        provatia_platform::id::StaffMemberId::from(recorded[0].0).to_string(),
-        me["id"]
-    );
-    assert_eq!(recorded[0].1, room.examination.to_string());
-
-    let refused = room
-        .send(Method::GET, "access-codes?format=pdf", None)
-        .await;
-    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(refused.json::<Value>()["errors"][0]["field"], "format");
+    let [(actor, resource)] = &recorded[..] else {
+        panic!("one record of one reading: {recorded:?}")
+    };
+    assert_eq!(StaffMemberId::from(*actor).to_string(), me["id"]);
+    assert_eq!(*resource, room.examination.to_string());
 }
 
 /// platform/entries#Code seen by another candidate

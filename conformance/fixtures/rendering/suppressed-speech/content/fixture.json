@@ -1,6 +1,6 @@
 {
-  "title": "Each element of the fixture content/global-attributes that names screen-reader in data-qti-suppress-tts is shown, hidden from assistive technology",
-  "features": ["A-2a", "A-2b", "A-40f", "I-11", "I-6"],
+  "title": "Each element of content that names screen-reader in data-qti-suppress-tts is shown, hidden from assistive technology unless it is or holds a control",
+  "features": ["A-2a", "A-40f", "I-8", "I-11"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",
@@ -20,90 +20,93 @@
   },
   "expect": {
     "shown": [
-      {
-        "id": "prompt-xml",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "feedback-block-xml",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "feedback-inline-xml",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "template-inline-xml",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "template-block-xml",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "rubric-block-xml",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "prompt-lang",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "feedback-block-lang",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "feedback-inline-lang",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "template-inline-lang",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "template-block-lang",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "rubric-block-lang",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "stimulus-body-xml",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      },
-      {
-        "id": "stimulus-body-lang",
-        "attributes": {
-          "aria-hidden": "true"
-        }
-      }
+      { "id": "p", "attributes": { "aria-hidden": "true" } },
+      { "id": "a", "attributes": { "aria-hidden": "true" } },
+      { "id": "abbr", "attributes": { "aria-hidden": "true" } },
+      { "id": "acronym", "attributes": { "aria-hidden": "true" } },
+      { "id": "b", "attributes": { "aria-hidden": "true" } },
+      { "id": "bdi", "attributes": { "aria-hidden": "true" } },
+      { "id": "bdo", "attributes": { "aria-hidden": "true" } },
+      { "id": "big", "attributes": { "aria-hidden": "true" } },
+      { "id": "br", "attributes": { "aria-hidden": "true" } },
+      { "id": "cite", "attributes": { "aria-hidden": "true" } },
+      { "id": "code", "attributes": { "aria-hidden": "true" } },
+      { "id": "dfn", "attributes": { "aria-hidden": "true" } },
+      { "id": "em", "attributes": { "aria-hidden": "true" } },
+      { "id": "i", "attributes": { "aria-hidden": "true" } },
+      { "id": "img", "attributes": { "aria-hidden": "true" } },
+      { "id": "kbd", "attributes": { "aria-hidden": "true" } },
+      { "id": "label", "attributes": { "aria-hidden": "true" } },
+      { "id": "q", "attributes": { "aria-hidden": "true" } },
+      { "id": "ruby", "attributes": { "aria-hidden": "true" } },
+      { "id": "rb", "attributes": { "aria-hidden": "true" } },
+      { "id": "rt", "attributes": { "aria-hidden": "true" } },
+      { "id": "rtc", "attributes": { "aria-hidden": "true" } },
+      { "id": "rt-2", "attributes": { "aria-hidden": "true" } },
+      { "id": "samp", "attributes": { "aria-hidden": "true" } },
+      { "id": "small", "attributes": { "aria-hidden": "true" } },
+      { "id": "span", "attributes": { "aria-hidden": "true" } },
+      { "id": "strong", "attributes": { "aria-hidden": "true" } },
+      { "id": "sub", "attributes": { "aria-hidden": "true" } },
+      { "id": "sup", "attributes": { "aria-hidden": "true" } },
+      { "id": "tt", "attributes": { "aria-hidden": "true" } },
+      { "id": "var", "attributes": { "aria-hidden": "true" } },
+      { "id": "picture", "attributes": { "aria-hidden": "true" } },
+      { "id": "img-2", "attributes": { "aria-hidden": "true" } },
+      { "id": "object", "attributes": { "aria-hidden": "true" } },
+      { "id": "address", "attributes": { "aria-hidden": "true" } },
+      { "id": "article", "attributes": { "aria-hidden": "true" } },
+      { "id": "aside", "attributes": { "aria-hidden": "true" } },
+      { "id": "blockquote", "attributes": { "aria-hidden": "true" } },
+      { "id": "p-2", "attributes": { "aria-hidden": "true" } },
+      { "id": "div", "attributes": { "aria-hidden": null } },
+      { "id": "details", "attributes": { "aria-hidden": null } },
+      { "id": "summary", "attributes": { "aria-hidden": null } },
+      { "id": "p-3", "attributes": { "aria-hidden": "true" } },
+      { "id": "dl", "attributes": { "aria-hidden": "true" } },
+      { "id": "dt", "attributes": { "aria-hidden": "true" } },
+      { "id": "dd", "attributes": { "aria-hidden": "true" } },
+      { "id": "figure", "attributes": { "aria-hidden": "true" } },
+      { "id": "img-3", "attributes": { "aria-hidden": "true" } },
+      { "id": "figcaption", "attributes": { "aria-hidden": "true" } },
+      { "id": "footer", "attributes": { "aria-hidden": "true" } },
+      { "id": "h1", "attributes": { "aria-hidden": "true" } },
+      { "id": "h2", "attributes": { "aria-hidden": "true" } },
+      { "id": "h3", "attributes": { "aria-hidden": "true" } },
+      { "id": "h4", "attributes": { "aria-hidden": "true" } },
+      { "id": "h5", "attributes": { "aria-hidden": "true" } },
+      { "id": "h6", "attributes": { "aria-hidden": "true" } },
+      { "id": "header", "attributes": { "aria-hidden": "true" } },
+      { "id": "hr", "attributes": { "aria-hidden": "true" } },
+      { "id": "nav", "attributes": { "aria-hidden": "true" } },
+      { "id": "ol", "attributes": { "aria-hidden": "true" } },
+      { "id": "li", "attributes": { "aria-hidden": "true" } },
+      { "id": "pre", "attributes": { "aria-hidden": "true" } },
+      { "id": "section", "attributes": { "aria-hidden": "true" } },
+      { "id": "table", "attributes": { "aria-hidden": "true" } },
+      { "id": "caption", "attributes": { "aria-hidden": "true" } },
+      { "id": "colgroup", "attributes": { "aria-hidden": "true" } },
+      { "id": "col", "attributes": { "aria-hidden": "true" } },
+      { "id": "thead", "attributes": { "aria-hidden": "true" } },
+      { "id": "tr", "attributes": { "aria-hidden": "true" } },
+      { "id": "th", "attributes": { "aria-hidden": "true" } },
+      { "id": "tbody", "attributes": { "aria-hidden": "true" } },
+      { "id": "tr-2", "attributes": { "aria-hidden": "true" } },
+      { "id": "td", "attributes": { "aria-hidden": "true" } },
+      { "id": "tfoot", "attributes": { "aria-hidden": "true" } },
+      { "id": "tr-3", "attributes": { "aria-hidden": "true" } },
+      { "id": "td-2", "attributes": { "aria-hidden": "true" } },
+      { "id": "ul", "attributes": { "aria-hidden": "true" } },
+      { "id": "li-2", "attributes": { "aria-hidden": "true" } },
+      { "id": "audio", "attributes": { "aria-hidden": null } },
+      { "id": "video", "attributes": { "aria-hidden": null } },
+      { "id": "moon-prompt", "attributes": { "aria-hidden": "true" } },
+      { "id": "feedback-block", "attributes": { "aria-hidden": "true" } },
+      { "id": "feedback-inline", "attributes": { "aria-hidden": "true" } },
+      { "id": "template-inline", "attributes": { "aria-hidden": "true" } },
+      { "id": "template-block", "attributes": { "aria-hidden": "true" } },
+      { "id": "rubric-block", "attributes": { "aria-hidden": "true" } },
+      { "id": "stimulus-body", "attributes": { "aria-hidden": "true" } }
     ]
   }
 }

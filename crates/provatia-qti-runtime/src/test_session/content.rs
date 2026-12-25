@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use provatia_qti::content::TestRubricBlock;
 use provatia_qti::{
     AssessmentItem, AssessmentSection, AssessmentTest, ExternalScored, Identifier, NavigationMode,
     OutcomeDeclaration, SubmissionMode, TestFeedbackAccess, TestPart,
@@ -16,15 +15,15 @@ use super::ItemKey;
 use super::control::ItemControl;
 use super::plan::{self, Member, PartPlan};
 use super::processing;
-use super::scope::TestScope;
+use super::scope::{self, TestScope};
 use super::timing::Limits;
 use super::walk::Walked;
 use crate::expression::{Expression, Extent, Patterns};
 use crate::image::ItemImages;
-use crate::item_session::{BuiltIn, ItemContent, QTI_CONTEXT};
+use crate::item_session::{ItemContent, ItemSession, QTI_CONTEXT};
 use crate::processing::Rule;
 use crate::random::Random;
-use crate::unsupported::{self, ItemSupportError, TestSupportError};
+use crate::unsupported::{ItemSupportError, TestSupportError};
 
 /// A test this runtime runs, the section documents its section references
 /// include, and the items its references resolve to, with what the runtime
@@ -34,7 +33,10 @@ use crate::unsupported::{self, ItemSupportError, TestSupportError};
 /// session with some of its items does not walk the whole test.
 #[derive(Debug, Clone)]
 pub struct TestContent {
-    test: AssessmentTest,
+    test: Arc<AssessmentTest>,
+    /// The section document each section reference includes, by reference
+    /// identifier.
+    documents: Arc<BTreeMap<Identifier, AssessmentSection>>,
     /// The index of each of the test's outcome declarations, by identifier.
     outcomes: BTreeMap<Identifier, usize>,
     /// The identifier of the test part of the first item.
@@ -62,9 +64,6 @@ pub struct TestContent {
     /// its identifier: each template variable of its item with the
     /// expression that computes its default.
     template_defaults: BTreeMap<Identifier, Vec<(Identifier, Expression)>>,
-    /// The rubric blocks of each test part and section that declares any,
-    /// by its identifier.
-    rubric_blocks: BTreeMap<Identifier, Vec<TestRubricBlock>>,
     /// The CAT engine of each section that selects adaptively, the `href` of
     /// its `qti-adaptive-engine-ref`, by the section's identifier.
     adaptive: BTreeMap<Identifier, String>,
@@ -82,13 +81,15 @@ pub struct TestContent {
     places: Vec<Place>,
     /// The index in `places` of each item reference.
     positions: BTreeMap<Identifier, usize>,
-    /// The identifiers of the test's sections and section references.
-    sections: BTreeSet<Identifier>,
+    /// The identifier of each section, by its own and by that of the
+    /// reference that includes its section document.
+    sections: BTreeMap<Identifier, Identifier>,
     /// The title and visibility of each section, by its identifier.
     headings: BTreeMap<Identifier, Heading>,
-    /// The item the content was built with for each item reference whose item
-    /// is another version of it, against which sessions were re-evaluated.
-    delivered: BTreeMap<Identifier, Arc<ItemContent>>,
+    /// What stood in the place of each item reference whose item is another
+    /// version, against which sessions were re-evaluated: the item the
+    /// content was built with, then each version put in its place before.
+    earlier: BTreeMap<Identifier, Vec<Arc<ItemContent>>>,
 }
 
 impl TestContent {
@@ -96,9 +97,8 @@ impl TestContent {
     /// includes, by reference identifier, and the item each of its item
     /// references names, by reference identifier, those of the section
     /// documents included; a section document or an item no reference names
-    /// is left out. A section document whose section has the identifier of
-    /// the reference stands in the reference's place; one whose section has
-    /// another is the one section the reference holds. An `xi:include` among
+    /// is left out. The section of a section document stands in the place of
+    /// the reference, whose identifier names it too. An `xi:include` among
     /// the members of a section stands for what its fallback holds.
     ///
     /// # Errors
@@ -176,11 +176,21 @@ impl TestContent {
         sections: &BTreeMap<Identifier, AssessmentSection>,
         items: BTreeMap<Identifier, Arc<ItemContent>>,
     ) -> Result<Self, TestContentError> {
+        Self::of(Arc::new(test), Arc::new(sections.clone()), items)
+    }
+
+    /// The content of `test` with its section documents `documents` and its
+    /// items `items`, each by the identifier of its references.
+    fn of(
+        test: Arc<AssessmentTest>,
+        documents: Arc<BTreeMap<Identifier, AssessmentSection>>,
+        items: BTreeMap<Identifier, Arc<ItemContent>>,
+    ) -> Result<Self, TestContentError> {
         let patterns = Patterns::new();
-        let (walked, parts) = Walked::of(&test, sections, items)?;
+        let (walked, parts) = Walked::of(&test, &documents, items)?;
         let Walked {
             places,
-            sections: section_identifiers,
+            sections: section_names,
             headings,
             numbered,
             fixes_plan,
@@ -188,11 +198,10 @@ impl TestContent {
             branch_rules,
             template_defaults,
             time_limits,
-            rubric_blocks,
+            prints_outcome,
             adaptive,
             ..
         } = walked;
-        unsupported::check_test(&test, sections).map_err(TestContentError::Unsupported)?;
         let by_reference: BTreeMap<Identifier, &Place> = places
             .iter()
             .map(|place| (place.key.reference.clone(), place))
@@ -204,8 +213,8 @@ impl TestContent {
             places: Some(&by_reference),
             groups: None,
         };
-        let mut groups = section_identifiers.clone();
-        groups.extend(test.test_parts.iter().map(|part| part.identifier.clone()));
+        let parts_named = test.test_parts.iter().map(|part| &part.identifier);
+        let groups = section_names.keys().chain(parts_named).cloned().collect();
         let outcome_scope = TestScope {
             groups: Some(&groups),
             ..scope
@@ -217,6 +226,7 @@ impl TestContent {
             || !template_defaults.is_empty()
             || !adaptive.is_empty();
         let outcomes_wait = !read_by_rules
+            && !prints_outcome
             && !read_during(&test)
             && !submitted_late(&test, &time_limits)
             && repeatable(&outcome_rules, &outcome_scope, plan::max_items(&parts));
@@ -252,6 +262,7 @@ impl TestContent {
         let test_time_limits = test.time_limits.as_ref().map(Limits::of);
         Ok(Self {
             test,
+            documents,
             outcomes,
             first_test_part,
             outcome_rules,
@@ -263,15 +274,14 @@ impl TestContent {
             pre_conditions: compiled,
             branch_rules: rules,
             template_defaults: defaults,
-            rubric_blocks,
             adaptive,
             test_time_limits,
             time_limits,
             places,
             positions,
-            sections: section_identifiers,
+            sections: section_names,
             headings,
-            delivered: BTreeMap::new(),
+            earlier: BTreeMap::new(),
         })
     }
 
@@ -284,30 +294,44 @@ impl TestContent {
     ///
     /// # Errors
     ///
-    /// Returns that the test has no item reference `reference`, or that a
-    /// template default of the reference names a variable the version does
-    /// not declare as a template variable.
+    /// Returns that the test has no item reference `reference`, the first
+    /// outcome variable of the item in its place that `version` does not
+    /// declare with the same cardinality and base type, or why the test does
+    /// not run with `version`, as a rule of the test that reads what only the
+    /// item in its place declares.
     pub fn with_item_version(
         &self,
         reference: &Identifier,
         version: impl Into<Arc<ItemContent>>,
     ) -> Result<Self, ItemVersionError> {
         let version = version.into();
-        let Some(position) = self.position(reference) else {
-            return Err(ItemVersionError::UnknownReference(reference.clone()));
-        };
-        if let Some((template, _)) = self
-            .template_defaults(reference)
+        let mut items: BTreeMap<Identifier, Arc<ItemContent>> = self
+            .places
             .iter()
-            .find(|(template, _)| version.template_declaration(template).is_none())
+            .map(|place| (place.key.reference.clone(), Arc::clone(&place.item)))
+            .collect();
+        let before = items
+            .insert(reference.clone(), Arc::clone(&version))
+            .ok_or_else(|| ItemVersionError::UnknownReference(reference.clone()))?;
+        let declared = |item: &ItemContent, outcome: &Identifier| {
+            item.outcome_declaration(outcome)
+                .map(|declaration| (declaration.cardinality, declaration.base_type))
+        };
+        let outcomes = before.item().outcome_declarations.iter();
+        let mut outcomes = outcomes.map(|declaration| &declaration.identifier);
+        if let Some(outcome) =
+            outcomes.find(|outcome| declared(&before, outcome) != declared(&version, outcome))
         {
-            return Err(ItemVersionError::TemplateDefault(template.clone()));
+            return Err(ItemVersionError::Outcome {
+                reference: reference.clone(),
+                outcome: outcome.clone(),
+            });
         }
-        let mut content = self.clone();
-        if let Some(place) = content.places.get_mut(position) {
-            let before = std::mem::replace(&mut place.item, version);
-            content.delivered.entry(reference.clone()).or_insert(before);
-        }
+        let test = (Arc::clone(&self.test), Arc::clone(&self.documents));
+        let mut content = Self::of(test.0, test.1, items)?;
+        content.earlier.clone_from(&self.earlier);
+        let earlier = content.earlier.entry(reference.clone());
+        earlier.or_default().push(before);
         Ok(content)
     }
 
@@ -339,10 +363,26 @@ impl TestContent {
     /// reference the test does not have.
     #[must_use]
     pub fn delivered_item(&self, reference: &Identifier) -> Option<&ItemContent> {
-        match self.delivered.get(reference) {
+        let earlier = self.earlier.get(reference);
+        match earlier.and_then(|earlier| earlier.first()) {
             Some(delivered) => Some(delivered),
             None => self.item(reference),
         }
+    }
+
+    /// The item of the item reference `reference` that `session` is a session
+    /// of: the one in its place or, for an instance not yet re-evaluated
+    /// against that version, one that stood there before.
+    pub(crate) fn item_of(
+        &self,
+        reference: &Identifier,
+        session: &ItemSession,
+    ) -> Option<&ItemContent> {
+        let earlier = self.earlier.get(reference).into_iter().flatten();
+        self.item(reference)
+            .into_iter()
+            .chain(earlier.rev().map(|item| &**item))
+            .find(|item| session.require_content(item).is_ok())
     }
 
     /// The position of an item reference in document order, counted from 0,
@@ -359,14 +399,26 @@ impl TestContent {
     /// added to it, may name.
     #[must_use]
     pub fn holds_unit(&self, unit: &Identifier) -> bool {
-        self.test.identifier == *unit
-            || self
-                .test
-                .test_parts
-                .iter()
-                .any(|part| part.identifier == *unit)
-            || self.sections.contains(unit)
-            || self.positions.contains_key(unit)
+        self.test.identifier == *unit || self.unit(unit).is_some()
+    }
+
+    /// The identifier of the section `name` names: its own, where `name` is
+    /// that of the reference that includes its section document.
+    pub(crate) fn section(&self, name: &Identifier) -> Option<&Identifier> {
+        self.sections.get(name)
+    }
+
+    /// The identifier of the test part or section `name` names.
+    pub(crate) fn group(&self, name: &Identifier) -> Option<&Identifier> {
+        self.section(name)
+            .or_else(|| Some(&self.test_part(name)?.identifier))
+    }
+
+    /// The identifier of the test part, section, or item reference `name`
+    /// names.
+    pub(crate) fn unit(&self, name: &Identifier) -> Option<&Identifier> {
+        self.group(name)
+            .or_else(|| Some(&self.place(name)?.1.key.reference))
     }
 
     /// The identifier of the test part of the first item.
@@ -409,8 +461,9 @@ impl TestContent {
     /// part ends, so that a session restored with only some of its items
     /// takes the submission and the outcomes of the ended test stay the
     /// same. It may where nothing reads the outcomes before: no test
-    /// feedback with access `during`, pre-condition, branch rule, template
-    /// default, adaptive section, or time limit that allows late submission.
+    /// feedback with access `during`, rubric block that prints one,
+    /// pre-condition, branch rule, template default, adaptive section, or
+    /// time limit that allows late submission.
     /// And each run must depend on the item sessions alone, as it does
     /// unless a rule draws a random number, or may take more than the work
     /// of one run, which leaves the outcomes of the run before
@@ -451,8 +504,8 @@ impl TestContent {
     }
 
     /// Whether a CAT engine may set the test's variable `identifier`: an
-    /// outcome declared `externalMachine`, or a name the test gives no
-    /// variable (CAT 1.0 implementation guide, section 4.3.2).
+    /// outcome declared `externalMachine`, or a name that the rules of the
+    /// test give no variable (CAT 1.0 implementation guide, section 4.3.2).
     pub(crate) fn set_by_engines(&self, identifier: &Identifier) -> bool {
         match self.outcome_declaration(identifier) {
             Some(declaration) => {
@@ -461,7 +514,7 @@ impl TestContent {
             None => {
                 self.test.context_declaration(identifier).is_none()
                     && *identifier != *QTI_CONTEXT
-                    && identifier != BuiltIn::Duration.identifier()
+                    && !scope::names_a_unit(self, identifier)
             }
         }
     }
@@ -472,11 +525,6 @@ impl TestContent {
             .sections
             .iter()
             .any(|section| self.is_adaptive(section))
-    }
-
-    /// The rubric blocks of the test part or section `holder`.
-    pub(crate) fn rubric_blocks(&self, holder: &Identifier) -> &[TestRubricBlock] {
-        self.rubric_blocks.get(holder).map_or(&[], Vec::as_slice)
     }
 
     /// The time limits of the test.
@@ -527,17 +575,12 @@ impl TestContent {
 
     /// The items of a session, in the order presented, as the selection and
     /// ordering rules of the test's sections decide with draws from
-    /// `random`, within `exposure`, if any.
-    pub(crate) fn assemble(
-        &self,
-        random: &Random,
-        exposure: Option<&super::Exposure>,
-    ) -> plan::Assembled {
+    /// `random`.
+    pub(crate) fn assemble(&self, random: &Random) -> plan::Assembled {
         plan::assemble(
             &self.parts,
             |reference| self.numbered.contains(reference),
             random,
-            exposure,
         )
     }
 
@@ -550,12 +593,12 @@ impl TestContent {
     /// Whether the item of the item reference `reference` is another version
     /// of the one the content was built with.
     pub(crate) fn carries_version(&self, reference: &Identifier) -> bool {
-        self.delivered.contains_key(reference)
+        self.earlier.contains_key(reference)
     }
 
     /// The item references the content carries another version of.
     pub(crate) fn versioned(&self) -> impl Iterator<Item = &Identifier> {
-        self.delivered.keys()
+        self.earlier.keys()
     }
 
     /// Whether a session numbers the instances of the item reference
@@ -581,15 +624,7 @@ impl TestContent {
         Some((position, self.places.get(position)?))
     }
 
-    /// Whether the test has a section or a section reference with the
-    /// identifier `identifier`.
-    pub(crate) fn has_section(&self, identifier: &Identifier) -> bool {
-        self.sections.contains(identifier)
-    }
-
-    /// The title and visibility of the section `identifier`, or `None` for
-    /// a section reference whose section document holds a section of
-    /// another identifier, and for an identifier of no section.
+    /// The title and visibility of the section `identifier`.
     pub(crate) fn heading(&self, identifier: &Identifier) -> Option<&Heading> {
         self.headings.get(identifier)
     }
@@ -638,12 +673,21 @@ pub enum ItemVersionError {
     /// The test has no item reference of this identifier.
     #[error("the test has no item reference {0}")]
     UnknownReference(Identifier),
-    /// A template default of the reference names this variable, which the
-    /// version does not declare as a template variable.
+    /// The version declares this outcome variable otherwise than the item in
+    /// its place, or not at all, so that a rule of the test that reads it, of
+    /// this item alone or of several together, would lose its value.
     #[error(
-        "a template default names {0}, which the version does not declare as a template variable"
+        "the version declares the outcome variable {outcome} of the item reference {reference} otherwise than the item in its place, or not at all"
     )]
-    TemplateDefault(Identifier),
+    Outcome {
+        /// The identifier of the item reference.
+        reference: Identifier,
+        /// The outcome variable.
+        outcome: Identifier,
+    },
+    /// The test does not run with the version.
+    #[error("the test does not run with the version")]
+    Test(#[from] TestContentError),
 }
 
 /// Where a branch rule jumps to.
@@ -663,7 +707,7 @@ pub(crate) enum BranchTarget {
 impl BranchTarget {
     /// The target `target` names, one of the reserved targets or an
     /// identifier.
-    fn of(target: &Identifier) -> Self {
+    pub(super) fn of(target: &Identifier) -> Self {
         match target.as_str() {
             "EXIT_SECTION" => BranchTarget::ExitSection,
             "EXIT_TESTPART" => BranchTarget::ExitTestPart,
@@ -681,8 +725,7 @@ pub(crate) struct Place {
     pub(crate) key: ItemKey,
     /// The identifier of the test part that holds the reference.
     pub(crate) test_part: Identifier,
-    /// The sections and section references that hold the reference,
-    /// outermost first.
+    /// The sections that hold the reference, outermost first.
     pub(crate) sections: Vec<Identifier>,
     pub(crate) categories: Vec<Identifier>,
     /// The item session control in force for the reference's item.

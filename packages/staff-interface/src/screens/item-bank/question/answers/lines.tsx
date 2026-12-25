@@ -11,7 +11,7 @@ import { useStrings } from "../../../../locales/localization.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import type { Faults } from "../faults.ts";
 import { TextEditor } from "../text/text-editor.tsx";
-import { wordsOf } from "../words.ts";
+import { nameOf } from "../words.ts";
 import { type DraftOption, type Place, twinOf, withMoved } from "./asked.ts";
 
 /** The properties of the lines of a question. */
@@ -85,7 +85,7 @@ export function Lines<Line extends DraftOption>({
       return;
     }
     movedTo.current = to;
-    setSaid(order.movedTo(wordsOf(line.text) || label(from + 1), to + 1));
+    setSaid(order.movedTo(nameOf(line.text) || label(from + 1), to + 1));
     onChange(withMoved(lines, from, to));
   };
   return (

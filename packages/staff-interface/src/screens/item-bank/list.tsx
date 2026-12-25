@@ -32,6 +32,7 @@ import { Listing } from "../../lists/listing.tsx";
 import { QuestionNote } from "../../lists/question-note.tsx";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
+import { useKept } from "../../navigation/kept.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
 import { shownDay } from "../../time/shown.ts";
@@ -136,7 +137,7 @@ export function ItemBank({
   const strings = useStrings();
   const { questionSet, itemBank: words } = itemBankStrings.useStrings();
   const language = useLanguage();
-  const [sought, setSought] = useState(ANYTHING);
+  const [sought, setSought] = useKept("sought", ANYTHING);
   const [isChoosing, setIsChoosing] = useState(false);
   const choices = useChoices<ChosenItem>();
   const items = useContent("item", sought);
@@ -243,7 +244,7 @@ export function ItemBank({
       }
     >
       <div className="staff-section">
-        {isNew ? null : <ContentSearch onSearch={setSought} />}
+        {isNew ? null : <ContentSearch sought={sought} onSearch={setSought} />}
         {isChoosing ? (
           <ChosenItems
             choices={choices}

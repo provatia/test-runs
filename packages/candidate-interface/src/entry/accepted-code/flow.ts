@@ -32,7 +32,6 @@ import {
   type End,
   type EndView,
   type ResultView,
-  type Standing,
   type StartRefusal,
   type View,
 } from "../views.ts";
@@ -60,19 +59,6 @@ function endOf(change: PositionChange): End {
  */
 function lastEndOf(read: CandidateEntry | EndedEntryToken): End {
   return endOf(read.attempt_end ?? "delivery_ended");
-}
-
-/** Where `read` says the candidate stands, without what it leaves out. */
-function standingOf({
-  rank,
-  rank_given_at: from,
-  cut_label: cutLabel,
-}: CandidateResults): Standing {
-  return {
-    ...(rank === undefined ? {} : { rank }),
-    ...(from === undefined ? {} : { rankGivenAt: from }),
-    ...(cutLabel === undefined ? {} : { cutLabel }),
-  };
 }
 
 /**
@@ -125,15 +111,7 @@ export async function followOpening(
 
 /** The page of an attempt that came to the end `end`. */
 function endView(way: Way, end: End | undefined, allSaved: boolean): EndView {
-  return {
-    page: "end",
-    end,
-    allSaved,
-    candidatesRead: way.entry?.candidates_read,
-    ...(way.entry?.safe_exam_browser === true
-      ? { inSafeExamBrowser: true }
-      : {}),
-  };
+  return { page: "end", end, allSaved, entry: way.entry };
 }
 
 /** Whether `answer` refuses a request as the organisation is suspended. */
@@ -189,12 +167,52 @@ function resultView(entry: CandidateEntry, read: CandidateResults): ResultView {
   return {
     page: "result",
     name: entry.name,
-    results: read.results,
-    isReviewable: read.reviewable,
+    read,
     unopened: undefined,
     board: boardOf(entry),
-    ...standingOf(read),
   };
+}
+
+/** How often a page asks for a rank still to be computed. */
+const RANK_ASKED = 4;
+
+/**
+ * Shows the page `pageOf` gives of `view`, results read with `entryToken`,
+ * and again as they are read anew while they hold no rank that is still to be
+ * computed, which takes 30 seconds at most (`specs/platform/ranks` "Ranks
+ * while results change"). One that awaits a mark takes longer, and is not
+ * waited for.
+ */
+async function showRanked(
+  way: Way,
+  entryToken: string,
+  view: ResultView,
+  signal: AbortSignal,
+  pageOf: (view: ResultView) => View = (shown) => shown,
+): Promise<void> {
+  let shown = view;
+  for (let asked = 0; ; asked += 1) {
+    way.released = { entryToken, view: shown };
+    leave(way, pageOf(shown));
+    const { rank, rank_given_at: givenAt, results } = shown.read;
+    if (
+      asked === RANK_ASKED ||
+      rank !== undefined ||
+      givenAt === undefined ||
+      results.some(({ status }) => status !== "final")
+    ) {
+      return;
+    }
+    // From 2 to 30 seconds, each about twice the one before.
+    await pause(way, signal, pauseBeforeRetry(asked + 3));
+    const answer = signal.aborted
+      ? undefined
+      : await way.options.endpoints.results(entryToken, signal);
+    if (signal.aborted || answer?.ok !== true) {
+      return;
+    }
+    shown = { ...shown, read: answer.value };
+  }
 }
 
 /**
@@ -335,8 +353,7 @@ async function showReleased(
   }
   if (results.ok) {
     const view = resultView(entry, results.value);
-    way.released = { entryToken, view };
-    leave(way, view);
+    await showRanked(way, entryToken, view, signal);
   } else if (results.status === 409) {
     leave(way, { page: "closed", candidatesRead: entry.candidates_read });
   } else {
@@ -387,11 +404,13 @@ async function readResult(
     leave(way, end);
     return;
   }
-  const view = resultView(entry, results.value);
-  way.released = { entryToken, view };
-  const { isReviewable, board } = view;
-  const standing = { board, ...standingOf(results.value) };
-  leave(way, { ...end, result: { result, isReviewable, ...standing } });
+  await showRanked(
+    way,
+    entryToken,
+    resultView(entry, results.value),
+    signal,
+    ({ read, board }) => ({ ...end, result: { result, read, board } }),
+  );
 }
 
 /**
@@ -502,12 +521,19 @@ export async function showEntry(
       }
       return;
     case "completed":
+      // Until admission ends, the access code of such an entry is refused.
       // The kernel refuses the token of an attempt it completed, which may
       // reach the player before the completion does: whether the last
       // answers were saved is then not known.
-      leave(way, endView(way, lastEndOf(entry), false));
+      leave(
+        way,
+        way.view.page === "entry"
+          ? { page: "admissionOver" }
+          : endView(way, lastEndOf(entry), false),
+      );
       return;
     case "absent":
+    case "refused":
     case "withdrawn":
       leave(way, unadmitted(entry));
       return;
@@ -549,6 +575,9 @@ export async function startAttempt(
     show(way, { page: "attempt", access: started.value });
   } else if (code === "admission_closed") {
     leave(way, { page: "admissionOver" });
+  } else if (code === "examination_not_open") {
+    // The hours of the room were moved, or the candidate to another room.
+    askAnew(way, refusalOf(started));
   } else if (started.status === 401 || code === "entry_not_admitted") {
     await read(way, entryToken, signal);
   } else {
@@ -603,7 +632,10 @@ export async function complete(
 ): Promise<void> {
   const signal = begin(way);
   const entryToken = entryTokenOf(way);
-  const end = endView(way, endOf(change), allSaved);
+  const end = {
+    ...endView(way, endOf(change), allSaved),
+    endedAt: new Date().toISOString(),
+  };
   const entry = entryOf(way.entry);
   const hasResult =
     entry !== undefined &&
@@ -692,7 +724,7 @@ export async function showResults(
     ...(isSuspended ? { isSuspended } : {}),
   };
   if (entryTokenOf(way) === null) {
-    show(way, view);
+    await showRanked(way, released.entryToken, view, signal);
     return;
   }
   way.released = { ...released, view };

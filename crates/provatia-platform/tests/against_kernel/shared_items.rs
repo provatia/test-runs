@@ -37,17 +37,9 @@ async fn published(
     examination
 }
 
-/// The identifier of a draft of `test`, with `members` besides.
-async fn draft(
-    instance: &crate::instance::Instance,
-    session: &str,
-    test: &Value,
-    members: &Value,
-) -> String {
-    let mut created = examination_members(test, &written_window());
-    for (name, value) in members.as_object().expect("members") {
-        created[name] = value.clone();
-    }
+/// The identifier of a draft of `test`.
+async fn draft(instance: &crate::instance::Instance, session: &str, test: &Value) -> String {
+    let created = examination_members(test, &written_window());
     let created = instance
         .post("/v1/examinations", session, &created)
         .await
@@ -58,15 +50,14 @@ async fn draft(
 /// platform/examinations#Morning and afternoon examinations
 /// platform/examinations#Shared items read by an invigilator
 #[tokio::test]
-async fn a_draft_names_each_published_examination_that_shares_items_it_does_not_link() {
+async fn a_draft_names_each_published_examination_that_shares_items_with_it() {
     let (instance, administrator, _) = signed_in(&[Role::Administrator]).await;
     // Version 1 of the test "utbk" pins q1 to q8, and version 2 q3 to q10:
     // the two share q3 to q8.
     let morning = published(&instance, &administrator, &numbered_package("utbk", 1..=8)).await;
     let test = imported_test(&instance, &administrator, &numbered_package("utbk", 3..=10)).await;
     assert_eq!(test["version"], 2);
-    let linking = json!({ "linking_items": ["q3", "q4", "q5", "q6"] });
-    let afternoon = draft(&instance, &administrator, &test, &linking).await;
+    let afternoon = draft(&instance, &administrator, &test).await;
     let organization: Uuid = sqlx::query_scalar("SELECT organization_id FROM examinations LIMIT 1")
         .fetch_one(&instance.database.pool)
         .await
@@ -82,13 +73,15 @@ async fn a_draft_names_each_published_examination_that_shares_items_it_does_not_
     assert_eq!(
         read_by_administrator["shared_items"],
         json!([{
-            "examination": morning, "title": "Planets, January", "items": 2,
-            "qti_identifiers": ["q7", "q8"],
+            "examination": morning, "title": "Planets, January", "same_test": false, "items": 6,
+            "titles": ["Question 3", "Question 4", "Question 5"],
         }])
     );
     assert_eq!(
         read_by_invigilator["shared_items"],
-        json!([{ "examination": morning, "title": "Planets, January", "items": 2 }])
+        json!([{
+            "examination": morning, "title": "Planets, January", "same_test": false, "items": 6,
+        }])
     );
     // A draft can present nothing yet, so the morning examination is told
     // of no other.
@@ -114,7 +107,7 @@ async fn an_examination_names_another_of_another_test_that_can_present_its_items
         &numbered_package("tryout-3", 3..=7),
     )
     .await;
-    let examination = draft(&instance, &administrator, &tryout_3, &json!({})).await;
+    let examination = draft(&instance, &administrator, &tryout_3).await;
 
     let read = instance
         .read(&format!("/v1/examinations/{examination}"), &administrator)
@@ -123,8 +116,33 @@ async fn an_examination_names_another_of_another_test_that_can_present_its_items
     assert_eq!(
         read["shared_items"],
         json!([{
-            "examination": tryout_2, "title": "Planets, January", "items": 3,
-            "qti_identifiers": ["q3", "q4", "q5"],
+            "examination": tryout_2, "title": "Planets, January", "same_test": false, "items": 3,
+            "titles": ["Question 3", "Question 4", "Question 5"],
+        }])
+    );
+}
+
+/// platform/examinations#Second session of the same test
+#[tokio::test]
+async fn a_draft_names_a_published_examination_of_the_same_version_of_its_test_as_such() {
+    let (instance, administrator, _) = signed_in(&[Role::Administrator]).await;
+    let files = numbered_package("utbk", 1..=2);
+    let session_a = published(&instance, &administrator, &files).await;
+    let offered = instance
+        .read(&format!("/v1/examinations/{session_a}"), &administrator)
+        .await;
+    let test = json!({ "id": offered["test"], "version": offered["test_version"] });
+    let session_b = draft(&instance, &administrator, &test).await;
+
+    let read = instance
+        .read(&format!("/v1/examinations/{session_b}"), &administrator)
+        .await;
+
+    assert_eq!(
+        read["shared_items"],
+        json!([{
+            "examination": session_a, "title": "Planets, January", "same_test": true, "items": 2,
+            "titles": ["Question 1", "Question 2"],
         }])
     );
 }

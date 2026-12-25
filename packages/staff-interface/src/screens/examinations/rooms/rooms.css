@@ -1,0 +1,21 @@
+/* The head of the list of rooms, with what the end of each row holds. */
+.staff-rooms-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--provatia-semantic-space-gap-medium);
+  color: var(--provatia-semantic-color-text-muted);
+}
+
+/* The two times of a room, side by side where there is room for both. */
+.staff-room-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--provatia-semantic-space-gap-large);
+}
+
+/* As wide while nothing is entered as with a time. */
+.staff-room-hours > * {
+  flex: 1 1 calc(var(--provatia-semantic-size-column) * 3 / 4);
+}

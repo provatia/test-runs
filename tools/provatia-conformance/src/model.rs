@@ -8,112 +8,32 @@
 //! been seen to read, with every attribute the XSD declares for it, and asks
 //! `provatia_qti::modeled` whether the model read the element and which of
 //! the attributes. An element the model reads opens its children to probing
-//! in turn. The entries are those of the coverage matrix, so an element name
-//! the XSD declares with several types is read when any of them is.
+//! in turn. An element name the XSD declares with several types is read when
+//! any of them is.
 
 use std::collections::BTreeSet;
-use std::fmt;
-use std::path::Path;
 
 use provatia_qti::{modeled, xml};
 
 use crate::Result;
-use crate::matrix::Key;
-use crate::xsd::{DeclaredElement, Schema};
+use crate::xsd::{DeclaredElement, Entry, Schema};
 
-/// The entries of an XSD and those the model does not read.
-pub(crate) struct Report {
-    /// The XSD's name, as the report's title gives it.
-    xsd: &'static str,
-    elements: usize,
-    attributes: usize,
-    missing: Vec<Key>,
-}
-
-impl Report {
-    /// Probes the model with the elements and attributes of `schema`, the
-    /// XSD named `xsd`, that `roots`, top-level elements, reach.
-    pub(crate) fn new<'a>(
-        xsd: &'static str,
-        schema: &Schema<'a>,
-        roots: &[DeclaredElement<'a>],
-    ) -> Result<Self> {
-        let mut entries = BTreeSet::new();
-        for element in schema.reachable(roots.iter().copied())? {
-            entries.insert(Key::new(element.name, None));
-            for attribute in schema.attributes(element)? {
-                entries.insert(Key::new(element.name, Some(attribute)));
-            }
-        }
-        let read = read_entries(schema, roots)?;
-        Ok(Self {
-            xsd,
-            elements: entries.iter().filter(|key| key.attribute.is_none()).count(),
-            attributes: entries.iter().filter(|key| key.attribute.is_some()).count(),
-            missing: entries
-                .into_iter()
-                .filter(|key| !read.contains(key))
-                .collect(),
-        })
+/// The elements and attributes of `schema` that `roots`, top-level elements,
+/// reach and the model does not read.
+pub(crate) fn unread<'a>(
+    schema: &Schema<'a>,
+    roots: &[DeclaredElement<'a>],
+) -> Result<BTreeSet<Entry>> {
+    let mut entries = schema.entries(roots.iter().copied())?;
+    for read in read_entries(schema, roots)? {
+        entries.remove(&read);
     }
-
-    /// Whether the model reads every element and attribute.
-    pub(crate) fn passes(&self) -> bool {
-        self.missing.is_empty()
-    }
-}
-
-impl fmt::Display for Report {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let missing_elements = self
-            .missing
-            .iter()
-            .filter(|key| key.attribute.is_none())
-            .count();
-        let missing_attributes = self.missing.len() - missing_elements;
-        writeln!(f, "Model of the {}", self.xsd)?;
-        writeln!(
-            f,
-            "  elements not modelled:    {missing_elements} of {}",
-            self.elements
-        )?;
-        writeln!(
-            f,
-            "  attributes not modelled:  {missing_attributes} of {}",
-            self.attributes
-        )?;
-        if !self.missing.is_empty() {
-            writeln!(f, "Not modelled:")?;
-            for key in &self.missing {
-                writeln!(f, "  {key}")?;
-            }
-        }
-        Ok(())
-    }
-}
-
-/// The reports of the QTI 3.0.1 XSD at `qti_xsd` and of the XSD of the PNP
-/// profile at `pnp_xsd`. The model reads one candidate's PNP document, so
-/// the PNP profile's XSD is probed from its root `access-for-all-pnp`
-/// alone, as `conformance/README.md` explains.
-pub(crate) fn reports(qti_xsd: &Path, pnp_xsd: &Path) -> Result<[Report; 2]> {
-    let qti_root = xml::parse(&crate::read(qti_xsd)?)?;
-    let qti = Schema::new(&qti_root)?;
-    let pnp_root = xml::parse(&crate::read(pnp_xsd)?)?;
-    let pnp = Schema::new(&pnp_root)?;
-    Ok([
-        Report::new("QTI 3.0.1 XSD", &qti, &qti.globals()?)?,
-        Report::new(
-            "XSD of the PNP profile",
-            &pnp,
-            &[pnp.global("access-for-all-pnp")?],
-        )?,
-    ])
+    Ok(entries)
 }
 
 /// The entries the model reads: each element read in a probe, and each
 /// attribute read from it, probed from `roots`.
-fn read_entries<'a>(schema: &Schema<'a>, roots: &[DeclaredElement<'a>]) -> Result<BTreeSet<Key>> {
+fn read_entries<'a>(schema: &Schema<'a>, roots: &[DeclaredElement<'a>]) -> Result<BTreeSet<Entry>> {
     let mut read = BTreeSet::new();
     let mut reached = BTreeSet::new();
     let mut pending: Vec<Vec<DeclaredElement<'a>>> = roots.iter().map(|root| vec![*root]).collect();
@@ -125,11 +45,11 @@ fn read_entries<'a>(schema: &Schema<'a>, roots: &[DeclaredElement<'a>]) -> Resul
         let Some(attributes) = probe(schema, &path)? else {
             continue;
         };
-        read.insert(Key::new(element.name, None));
+        read.insert(Entry::new(element.name, None));
         read.extend(
             attributes
                 .iter()
-                .map(|attribute| Key::new(element.name, Some(attribute))),
+                .map(|attribute| Entry::new(element.name, Some(attribute))),
         );
         reached.insert(element);
         for child in schema.children(element)? {
@@ -228,6 +148,7 @@ fn push_attribute(text: &mut String, name: &str, value: &str) {
 #[cfg(test)]
 mod tests {
     use std::collections::{BTreeMap, VecDeque};
+    use std::path::Path;
 
     use provatia_qti::xml::parse;
 
@@ -262,57 +183,37 @@ mod tests {
           </xs:element>
         </xs:schema>"#;
 
-    #[test]
-    fn elements_and_attributes_the_model_does_not_read_are_reported_by_name() {
-        let root = parse(SCHEMA).expect("the schema is well-formed XML");
+    /// What the model does not read of `schema`, from the top-level elements
+    /// named `roots`.
+    fn unread_from(schema: &str, roots: &[&str]) -> Vec<String> {
+        let root = parse(schema).expect("the schema is well-formed XML");
         let schema = Schema::new(&root).expect("the schema is read");
-        let roots = schema.globals().expect("the top-level elements are found");
-        let report = Report::new("sample XSD", &schema, &roots).expect("the model is probed");
-        assert!(!report.passes());
-        let missing: Vec<_> = report.missing.iter().map(ToString::to_string).collect();
+        let roots: Vec<_> = roots
+            .iter()
+            .map(|root| schema.global(root).expect("the schema declares it"))
+            .collect();
+        unread(&schema, &roots)
+            .expect("the model is probed")
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    }
+
+    #[test]
+    fn elements_and_attributes_the_model_does_not_read_are_found() {
         assert_eq!(
-            missing,
+            unread_from(SCHEMA, &["qti-assessment-item"]),
             [
                 "qti-assessment-item/@sample-unread",
                 "qti-sample-unread",
                 "sample:unread",
             ]
         );
-        let text = report.to_string();
-        assert!(text.starts_with("Model of the sample XSD\n"), "{text}");
-        assert!(
-            text.contains("elements not modelled:    2 of 4\n"),
-            "{text}"
-        );
-        assert!(
-            text.contains("attributes not modelled:  1 of 5\n"),
-            "{text}"
-        );
-        assert!(text.contains("  qti-sample-unread\n"), "{text}");
-    }
-
-    #[test]
-    fn a_schema_the_model_reads_entirely_passes() {
-        let root = parse(
-            r#"<xs:schema xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-                   targetNamespace="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-                   xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
-                 <xs:element name="qti-assessment-item">
-                   <xs:complexType><xs:attribute name="identifier"/></xs:complexType>
-                 </xs:element>
-               </xs:schema>"#,
-        )
-        .expect("the schema is well-formed XML");
-        let schema = Schema::new(&root).expect("the schema is read");
-        let roots = schema.globals().expect("the top-level elements are found");
-        let report = Report::new("sample XSD", &schema, &roots).expect("the model is probed");
-        assert!(report.passes(), "{report}");
     }
 
     #[test]
     fn a_pnp_document_is_probed_from_its_root_alone() {
-        let root = parse(
-            r#"<xs:schema xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"
+        let schema = r#"<xs:schema xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"
                    targetNamespace="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"
                    xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
                  <xs:element name="access-for-all-pnp">
@@ -330,16 +231,11 @@ mod tests {
                      <xs:sequence><xs:element ref="access-for-all-pnp"/></xs:sequence>
                    </xs:complexType>
                  </xs:element>
-               </xs:schema>"#,
-        )
-        .expect("the schema is well-formed XML");
-        let schema = Schema::new(&root).expect("the schema is read");
-        let roots = [schema
-            .global("access-for-all-pnp")
-            .expect("the schema declares the element")];
-        let report = Report::new("sample XSD", &schema, &roots).expect("the model is probed");
-        let missing: Vec<_> = report.missing.iter().map(ToString::to_string).collect();
-        assert_eq!(missing, ["sample-unread"]);
+               </xs:schema>"#;
+        assert_eq!(
+            unread_from(schema, &["access-for-all-pnp"]),
+            ["sample-unread"]
+        );
     }
 
     #[test]
@@ -390,9 +286,9 @@ mod tests {
     /// The elements that hold elements of any name.
     const HOLDERS_OF_ANY: [&str; 3] = ["qti-custom-interaction", "template", "xi:include"];
 
-    /// The check of [`Report`] meets each element in one place the XSD
-    /// admits it; this meets it in all of them, and in each place of the
-    /// content where the XSD does not admit it.
+    /// [`unread`] meets each element in one place the XSD admits it; this
+    /// meets it in all of them, and in each place of the content where the
+    /// XSD does not admit it.
     #[test]
     fn content_is_read_where_the_xsd_admits_it_and_nowhere_else() {
         let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

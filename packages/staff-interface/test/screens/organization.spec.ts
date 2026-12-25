@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import { enter } from "@provatia/platform-testing/candidates";
-import { scrollsHorizontally } from "@provatia/platform-testing/screen-check";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 import { readFileSync } from "node:fs";
 
@@ -92,7 +92,7 @@ test("an invigilator on a phone compares who waits with the photo stored for the
   ]) {
     await expect(shown).toBeInViewport({ ratio: 1 });
   }
-  expect(await scrollsHorizontally(page)).toBe(false);
+  expect(await layoutFailures(page)).toEqual([]);
 
   const other = rows.filter({ hasText: second?.reference ?? "" });
   await expect(

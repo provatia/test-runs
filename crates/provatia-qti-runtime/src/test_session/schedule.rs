@@ -1,14 +1,15 @@
 //! The schedule of a session's test parts: when each opens and closes, a
 //! setting of the delivery that QTI does not declare. A session enters a
 //! scheduled part no earlier than its opening, waiting with its time
-//! standing still, and the part closes for the session as a maximum time
-//! would: as long after the session entered it as the part is scheduled,
-//! extended by the session's additional time for it and the time granted
-//! to it, so that a suspension, a grant, and a stay in an earlier part past
-//! its close move the close later. A session started after a part opened
-//! has the time left until its close, and one started after a part closed
-//! never enters it.
+//! standing still, and the part closes for the session as long after the
+//! session entered it as the part is scheduled, extended by the session's
+//! additional time for it and the time granted to it, or to the test while
+//! the session is in it. So a suspension, a grant, and a stay in an earlier
+//! part past its close move the close later, and the wait for a stage does
+//! not. A session started after a part opened has the time left until its
+//! close, and one started after a part closed never enters it.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use provatia_qti::Identifier;
@@ -30,24 +31,17 @@ pub struct PartWindow {
 impl TestSession {
     /// Ends, as never reached, each test part at the start of the session
     /// whose window closed by `at`, and returns the position from which the
-    /// session enters the next; a session started inside that part's window
-    /// has the time left until its close.
+    /// session enters the next.
     pub(super) fn skip_closed_parts(&mut self, content: &TestContent, at: Timestamp) -> usize {
         let mut from = 0;
         for part in &content.test().test_parts {
-            let Some(window) = self.schedule.get(&part.identifier) else {
-                break;
-            };
-            if window.closes > at {
-                if window.opens < at {
-                    self.started_late = Some((part.identifier.clone(), window.closes.since(at)));
-                }
+            let window = self.schedule.get(&part.identifier);
+            if window.is_none_or(|window| window.closes > at) {
                 break;
             }
             self.parts_ended.insert(part.identifier.clone());
-            while from < self.plan.len()
-                && self.test_part_at(content, from) == Some(&part.identifier)
-            {
+            self.pass_adaptive_of(&part.identifier);
+            while self.test_part_at(content, from) == Some(&part.identifier) {
                 from += 1;
             }
         }
@@ -55,10 +49,13 @@ impl TestSession {
         from
     }
 
-    /// Enters the first item from `from` on at `at`, as [`TestSession::enter`]
-    /// does, or waits for the opening of the test part there, of the item or
-    /// of an adaptive section yet to run, when it opens later, its time
-    /// standing still; ends the test when no item is left.
+    /// Goes on at `at` into the first test part from the position `from` on
+    /// that presents anything: to the first item, or adaptive section, that
+    /// the pre-conditions of the part, and in a part navigated in linear mode
+    /// those of its sections and items, allow. Before a scheduled part that
+    /// its pre-conditions allow and that opens later the session waits, its
+    /// time standing still, and does not evaluate them again as it opens. The
+    /// test ends when nothing is left, or without `from`.
     pub(super) fn advance(
         &mut self,
         content: &TestContent,
@@ -66,29 +63,66 @@ impl TestSession {
         from: Option<usize>,
         created: bool,
     ) {
-        let waited = from.and_then(|from| {
-            // An adaptive section yet to run stands where its first stage
-            // goes, before the item there.
-            let adaptive = self.adaptive.iter().find(|adaptive| {
-                adaptive.position == from
-                    && !adaptive.ended
-                    && !self.parts_ended.contains(&adaptive.test_part)
-            });
-            let part = match adaptive {
-                Some(adaptive) => &adaptive.test_part,
-                None => self.test_part_at(content, from)?,
-            };
-            let opens = self.schedule.get(part)?.opens;
-            (opens > at).then(|| (from, part.clone()))
-        });
-        if waited.is_some() {
-            self.opening = waited;
-            self.clock = None;
-        } else if from.is_some_and(|position| self.enter(content, at, position)) {
-            let entered = self.entered(content);
-            self.evaluate_template_defaults(content, entered, created);
-        } else {
-            self.finish(content, at);
+        let awaited = self.opening.take().map(|(_, test_part)| test_part);
+        let mut evaluated: BTreeMap<Identifier, bool> =
+            awaited.into_iter().map(|part| (part, true)).collect();
+        let end = self.plan.len();
+        for position in from.unwrap_or(end + 1)..=end {
+            for test_part in self.parts_at(content, position) {
+                if !self.holds_once(content, &test_part, &mut evaluated) {
+                    self.pass_adaptive_of(&test_part);
+                    continue;
+                }
+                let opens = self.schedule.get(&test_part).map(|window| window.opens);
+                if opens.is_some_and(|opens| opens > at) {
+                    self.opening = Some((position, test_part));
+                    self.clock = None;
+                    self.closes_in = None;
+                    return;
+                }
+                // Only a session created after the opening has missed some of it.
+                let opened = opens.filter(|_| created).unwrap_or(at);
+                let open_time = self.open_time(content, &test_part);
+                self.closes_in = open_time.map(|time| time.saturating_sub(at.since(opened)));
+                if let Some(section) = self.adaptive_at(content, position, &test_part) {
+                    self.await_stage(at, position, &test_part, section);
+                } else if self.test_part_at(content, position) == Some(&test_part)
+                    && (!content.linear(&test_part)
+                        || self.allows(content, position, &[], &mut evaluated))
+                {
+                    self.position = position;
+                    self.test_part = test_part;
+                    self.give_reached(content);
+                } else {
+                    continue;
+                }
+                let entered = self.entered(content);
+                return self.evaluate_template_defaults(content, entered, created);
+            }
+        }
+        self.finish(content, at);
+    }
+
+    /// The test parts of what stands at `position`, in document order: of
+    /// the adaptive sections yet to run, which stand where their first stage
+    /// goes, and of the item there.
+    fn parts_at(&self, content: &TestContent, position: usize) -> Vec<Identifier> {
+        let adaptive = self.adaptive.iter();
+        let mut parts: Vec<Identifier> = adaptive
+            .filter(|adaptive| adaptive.position == position && !adaptive.ended)
+            .map(|adaptive| &adaptive.test_part)
+            .chain(self.test_part_at(content, position))
+            .cloned()
+            .collect();
+        parts.dedup();
+        parts
+    }
+
+    /// Ends the adaptive sections of the test part `test_part`, which the
+    /// session leaves or does not enter.
+    pub(super) fn pass_adaptive_of(&mut self, test_part: &Identifier) {
+        for adaptive in &mut self.adaptive {
+            adaptive.ended |= adaptive.test_part == *test_part;
         }
     }
 
@@ -135,7 +169,7 @@ impl TestSession {
 
     /// Enters at `at` the test part whose opening the session awaits.
     pub(super) fn open(&mut self, content: &TestContent, at: Timestamp) {
-        if let Some((from, _)) = self.opening.take() {
+        if let Some(&(from, _)) = self.opening.as_ref() {
             self.clock = Some(at);
             self.advance(content, at, Some(from), false);
         }
@@ -143,6 +177,13 @@ impl TestSession {
 }
 
 impl<P: Plan> TestSession<P> {
+    /// Whether the candidate has left the test part that the session names
+    /// its own: the test has ended, or the part has and the next has yet to
+    /// open.
+    pub(super) fn has_left_part(&self) -> bool {
+        self.phase == Phase::Closed || self.opening.is_some()
+    }
+
     /// The test part whose opening the session awaits, by its identifier,
     /// with the time it opens; `None` while the session awaits none.
     #[must_use]
@@ -160,29 +201,12 @@ impl<P: Plan> TestSession<P> {
         self.awaited_opening().map(|(_, opens)| opens)
     }
 
-    /// The maximum time of the scheduled test part `part`, from when the
-    /// session entered it: the length of its window, or what was left of it
-    /// when the session started inside it, extended by `added`, the time
-    /// added to the part, or else by what the session's additional time adds
-    /// to the window's length. `None` for a part with no window, and where
-    /// the session's additional time is unlimited.
-    pub(super) fn scheduled_time(
-        &self,
-        part: &Identifier,
-        added: Option<Duration>,
-    ) -> Option<Duration> {
+    /// How long the scheduled test part `part` stays open for a session that
+    /// enters it: the length of its window, with the time added and granted
+    /// to it. `None` for a part with no window, and where the session's
+    /// additional time is unlimited.
+    pub(super) fn open_time(&self, content: &TestContent, part: &Identifier) -> Option<Duration> {
         let window = self.schedule.get(part)?;
-        let length = window.closes.since(window.opens);
-        let base = match &self.started_late {
-            Some((late, left)) if late == part => *left,
-            _ => length,
-        };
-        match (added, self.additional_time) {
-            (Some(added), _) => Some(base.saturating_add(added)),
-            (None, Some(additional)) => additional
-                .adjust(length)
-                .map(|adjusted| base.saturating_add(adjusted.saturating_sub(length))),
-            (None, None) => Some(base),
-        }
+        self.extended(content, Some(part), window.closes.since(window.opens))
     }
 }

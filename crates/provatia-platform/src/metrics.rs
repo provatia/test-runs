@@ -12,14 +12,14 @@ use std::time::Duration;
 
 use opentelemetry::metrics::Counter;
 use opentelemetry::{KeyValue, global};
-use provatia_service::log;
 use provatia_service::telemetry::SCOPE;
+use provatia_service::transactions::unless_server_gone;
+use provatia_service::{Background, log};
 use serde_json::json;
 use sqlx::PgPool;
 use time::OffsetDateTime;
-use tokio::task::AbortHandle;
 
-use crate::database::{directory_transaction, in_background};
+use crate::database::directory_transaction;
 use crate::id::OrganizationId;
 
 /// How often each instance reads the entries waiting, so that an export
@@ -113,61 +113,44 @@ impl Lags {
     }
 }
 
-/// The task that reads the entries waiting that a gauge reports, which stops
-/// when this is dropped.
-#[derive(Debug)]
-pub(crate) struct Gauges {
-    task: AbortHandle,
-}
-
-impl Gauges {
-    /// Registers the gauges, reading the entries waiting from `pool`, and
-    /// the follower's lags from `lags`, and that of the use of `pool`.
-    pub(crate) fn start(pool: PgPool, lags: Lags) -> Self {
-        // `None` before the first read, and after a read failed.
-        let waiting: Arc<Mutex<Option<i64>>> = Arc::default();
-        let meter = global::meter(SCOPE);
-        let counted = Arc::clone(&waiting);
-        meter
-            .i64_observable_gauge("provatia.platform.entries.waiting")
-            .with_unit("{entry}")
-            .with_description("Entries waiting to be admitted")
-            .with_callback(move |observer| {
-                if let Some(count) = *counted.lock().unwrap_or_else(PoisonError::into_inner) {
-                    observer.observe(count, &[]);
-                }
-            })
-            .build();
-        meter
-            .f64_observable_gauge("provatia.platform.event_log.lag")
-            .with_unit("s")
-            .with_description("How far behind each organisation's event log the last read was")
-            .with_callback(move |observer| {
-                for (organization, seconds) in lags.readings(OffsetDateTime::now_utc()) {
-                    observer.observe(
-                        seconds,
-                        &[KeyValue::new("organization", organization.to_string())],
-                    );
-                }
-            })
-            .build();
-        Self {
-            task: tokio::spawn(keep_reading(pool, waiting)).abort_handle(),
-        }
-    }
-}
-
-impl Drop for Gauges {
-    fn drop(&mut self) {
-        self.task.abort();
-    }
+/// Registers the gauges of the entries waiting, which it starts reading from
+/// `pool`, of the follower's `lags`, and of the use of `pool`.
+pub(crate) fn start_gauges(pool: PgPool, lags: Lags) -> Background {
+    // `None` before the first read, and after a read failed.
+    let waiting: Arc<Mutex<Option<i64>>> = Arc::default();
+    let meter = global::meter(SCOPE);
+    let counted = Arc::clone(&waiting);
+    meter
+        .i64_observable_gauge("provatia.platform.entries.waiting")
+        .with_unit("{entry}")
+        .with_description("Entries waiting to be admitted")
+        .with_callback(move |observer| {
+            if let Some(count) = *counted.lock().unwrap_or_else(PoisonError::into_inner) {
+                observer.observe(count, &[]);
+            }
+        })
+        .build();
+    meter
+        .f64_observable_gauge("provatia.platform.event_log.lag")
+        .with_unit("s")
+        .with_description("How far behind each organisation's event log the last read was")
+        .with_callback(move |observer| {
+            for (organization, seconds) in lags.readings(OffsetDateTime::now_utc()) {
+                observer.observe(
+                    seconds,
+                    &[KeyValue::new("organization", organization.to_string())],
+                );
+            }
+        })
+        .build();
+    Background::start(keep_reading(pool, waiting))
 }
 
 /// Reads the entries waiting from `pool` into `waiting` every
 /// [`GAUGES_READ_INTERVAL`], logging a read that fails.
 async fn keep_reading(pool: PgPool, waiting: Arc<Mutex<Option<i64>>>) {
     loop {
-        let read = match in_background(count_waiting(&pool)).await {
+        let read = match unless_server_gone(count_waiting(&pool)).await {
             Ok(count) => Some(count),
             Err(error) => {
                 log::warning(

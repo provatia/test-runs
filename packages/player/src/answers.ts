@@ -87,7 +87,11 @@ export function saveState(
   if (isDelayed) {
     return "saving";
   }
-  if (snapshot.hasUnsent || snapshot.hasUnstored || snapshot.hasRefused) {
+  if (
+    snapshot.unsentItems.length > 0 ||
+    snapshot.hasUnstored ||
+    snapshot.hasRefused
+  ) {
     return "unsaved";
   }
   if (snapshot.isHolding) {

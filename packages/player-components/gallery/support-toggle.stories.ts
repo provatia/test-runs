@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import type { AppliedSupport } from "../src/index.ts";
+import type { ToggledSupport } from "../src/index.ts";
 import "../src/shell/support-toggle.ts";
 import { focusOnceUpdated } from "./support.ts";
 
 /** What a story of the support toggle shows. */
 interface Arguments {
   /** The support the toggle turns on and off. */
-  readonly support: AppliedSupport;
+  readonly support: ToggledSupport;
   /** Whether the support is on. */
   readonly on: boolean;
   /** The direction of the page. */

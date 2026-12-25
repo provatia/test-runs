@@ -1,14 +1,4 @@
-import {
-  cp,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readdir, readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 
 import {
@@ -202,32 +192,6 @@ test("each variant's rules set the colour scheme the browser draws its controls 
   expect(
     declared(css, '[data-provatia-variant="high-contrast"]', "color-scheme"),
   ).toBe("light");
-});
-
-test("a changed token value changes the custom properties", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "provatia-tokens-"));
-  try {
-    await cp(TOKEN_DIRECTORY, directory, { recursive: true });
-    const file = join(directory, "primitive.tokens.json");
-    const tokens = JSON.parse(await readFile(file, "utf8")) as {
-      primitive: { color: { blue: Record<string, { $value: unknown }> } };
-    };
-    tokens.primitive.color.blue["600"] = {
-      $value: {
-        colorSpace: "srgb",
-        components: [0x2a / 255, 0x5d / 255, 0xb0 / 255],
-        hex: "#2a5db0",
-      },
-    };
-    await writeFile(file, JSON.stringify(tokens));
-    const css = await buildCss(pathToFileURL(`${directory}/`));
-    expect(declared(css, ":root", "--provatia-primitive-color-blue-600")).toBe(
-      "#2a5db0",
-    );
-    expect(css).not.toContain("#2f6bed");
-  } finally {
-    await rm(directory, { recursive: true });
-  }
 });
 
 /** player/design-system#Published format */

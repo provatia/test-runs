@@ -60,6 +60,75 @@ test("a draft that nobody takes leads to adding candidates, and is published wit
     .toContain(`/v1/examinations/${DRAFT.id}/publication`);
 });
 
+/** platform/staff-interface/examinations#Publication before every score is there */
+test("a draft says before its publication who has no score yet and how many parts candidates take, and is published", async () => {
+  const { host, asked } = pageOf({
+    ...DRAFT,
+    entries: 500,
+    candidate_needs: {
+      scores: [
+        {
+          identifier: "SKD",
+          label: "Nilai SKD",
+          number_type: "float",
+          missing: 12,
+        },
+      ],
+      parts: [
+        { identifier: "PSI", title: "Psikotes", variable: "CHOSEN" },
+        { identifier: "PRA", title: "Praktik", variable: "CHOSEN" },
+      ],
+      parts_taken: [
+        { parts: 2, entries: 485 },
+        { parts: 1, entries: 3 },
+        { parts: 0, entries: 12 },
+      ],
+    },
+  });
+  await expect
+    .poll(() => host.textContent)
+    .toContain("12 have no Nilai SKD yet.");
+  expect(host.textContent).toContain(
+    "485 take 2 parts, 3 take 1 part, and 12 chose none.",
+  );
+  press(buttonOf(host, WORDS.publish(500)));
+  await expect
+    .poll(asked)
+    .toContain(`/v1/examinations/${DRAFT.id}/publication`);
+});
+
+/** platform/staff-interface/examinations#Practice test published while it is open */
+test("an open examination whose candidates enter alone leads to its codes until one of them has entered", async () => {
+  const open = {
+    ...DRAFT,
+    state: "published",
+    opens_at: "2026-01-11T08:00:00Z",
+    closes_at: "2099-01-11T10:00:00Z",
+    entries: 30,
+  } as const;
+  const { host, filled } = pageOf(open);
+  await expect
+    .poll(filled)
+    .toEqual([
+      [
+        WORDS.shareCodes,
+        expect.stringContaining(`/examinations/${DRAFT.id}/access-codes`),
+      ],
+    ]);
+  expect(host.textContent).toContain(WORDS.codesUnused(30));
+
+  const entered = pageOf({ ...open, codes_used: true });
+  await expect
+    .poll(entered.filled)
+    .toEqual([
+      [
+        WORDS.results,
+        expect.stringContaining(`/examinations/${DRAFT.id}/results`),
+      ],
+    ]);
+  expect(entered.host.textContent).toContain(WORDS.enterAlone);
+});
+
 /** platform/staff-interface/examinations#Open examination without a candidate */
 test.for([
   ["before it opens", "2099-01-11T08:00:00Z"],

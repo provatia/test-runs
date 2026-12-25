@@ -57,10 +57,11 @@ test("a portable custom interaction runs in the LTI tool's player page, whose po
     (response) => response.url() === page.url(),
   );
   const policy = await playerPage?.headerValue("content-security-policy");
-  const scripts = directives(policy ?? "").get("script-src") ?? [];
-  expect(scripts).toEqual(expect.arrayContaining([...FRAME_SCRIPT_HASHES]));
-  expect(scripts).toContainEqual(expect.stringMatching(/\/v1\/assets\/$/u));
-  expect(scripts).not.toContain("'unsafe-inline'");
+  expect(directives(policy ?? "").get("script-src")).toEqual([
+    "'self'",
+    ...FRAME_SCRIPT_HASHES,
+    expect.stringMatching(/\/v1\/assets\/$/u),
+  ]);
 
   const token = await page.locator("provatia-player").getAttribute("token");
   if (token === null) {

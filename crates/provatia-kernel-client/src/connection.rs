@@ -16,24 +16,6 @@ const TENANT_SUFFIX_LENGTH: usize = 26;
 /// The base URL of a kernel: an `http://` or `https://` URL without a user
 /// name or password, which a log of the URL would show, and with neither
 /// query nor fragment. The client appends `/v1/...` to its path.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_kernel_client::{KernelUrl, KernelUrlError};
-/// use reqwest::Url;
-///
-/// let kernel = KernelUrl::new(Url::parse("https://kernel.example/provatia/")?)?;
-/// assert_eq!(kernel.as_url().as_str(), "https://kernel.example/provatia/");
-/// for refused in [
-///     "mailto:kernel@example.org",
-///     "https://kernel.example/?tenant=7",
-///     "https://operator:secret@kernel.example/",
-/// ] {
-///     assert_eq!(KernelUrl::new(Url::parse(refused)?), Err(KernelUrlError));
-/// }
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KernelUrl(Url);
 
@@ -67,19 +49,6 @@ impl KernelUrl {
 /// An API credential: `pvk_`, the tenant's identifier, `_`, and 64
 /// hexadecimal digits, as `docs/kernel-api/conventions.md` describes it. Its
 /// `Debug` form omits the secret.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_kernel_client::ApiCredential;
-///
-/// let secret = format!("pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_{}", "0f".repeat(32));
-/// let credential = ApiCredential::new(secret)?;
-/// assert_eq!(format!("{credential:?}"), "ApiCredential(..)");
-/// assert_eq!(credential.tenant(), "ten_01m92pkxq2ebc9va3d6mefk9v4");
-/// assert!(ApiCredential::new("pvk_ten_short".to_owned()).is_err());
-/// # Ok::<(), provatia_kernel_client::ApiCredentialError>(())
-/// ```
 #[derive(Clone)]
 pub struct ApiCredential(String);
 
@@ -158,9 +127,26 @@ mod tests {
     }
 
     #[test]
+    fn a_url_that_holds_more_than_an_address_is_no_kernels() {
+        for (url, taken) in [
+            ("https://kernel.example/provatia/", true),
+            ("mailto:kernel@example.org", false),
+            ("https://kernel.example/?tenant=7", false),
+            ("https://kernel.example/#tenant", false),
+            ("https://operator@kernel.example/", false),
+            ("https://:secret@kernel.example/", false),
+        ] {
+            let kernel = KernelUrl::new(Url::parse(url).expect("a URL"));
+            assert_eq!(kernel.is_ok(), taken, "{url}");
+        }
+    }
+
+    #[test]
     fn a_credential_names_a_tenant_and_64_hexadecimal_digits() {
         let random = "0f".repeat(32);
-        assert!(credential(TENANT, &random).is_ok());
+        let accepted = credential(TENANT, &random).expect("a credential");
+        assert_eq!(accepted.tenant(), TENANT);
+        assert_eq!(format!("{accepted:?}"), "ApiCredential(..)");
         for (tenant, random) in [
             ("key_01m92pkxq2ebc9va3d6mefk9v4", random.clone()),
             ("ten_01m92pkxq2ebc9va3d6mefk9v", random.clone()),

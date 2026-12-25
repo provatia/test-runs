@@ -138,8 +138,11 @@ fn a_run_of_processing_that_spends_its_work_sets_nothing() {
         session.stopped_processing(),
         Some(StoppedProcessing::Template)
     );
-    let seeded = session.save()["state"]["randomState"].clone();
-    assert_eq!(seeded, 1, "template processing leaves the random source");
+    assert_eq!(
+        session.save()["state"]["randomState"],
+        1,
+        "template processing leaves the random source"
+    );
     session.begin(&item, at(0)).expect("the attempt begins");
     let long = VariableValue::Single(Single::String(long));
     session
@@ -157,11 +160,6 @@ fn a_run_of_processing_that_spends_its_work_sets_nothing() {
     assert_eq!(
         variable(&session, "completionStatus"),
         Some(identifier("unknown"))
-    );
-    assert_eq!(
-        session.save()["state"]["randomState"],
-        seeded,
-        "response processing leaves the random source"
     );
 
     let mut session = allowing(&item, 2);

@@ -31,4 +31,4 @@ flowchart LR
 
 | Command | Runs |
 |---|---|
-| `cargo test --package provatia-kernel` | Unit tests, and `tests/kernel/`: one module per API resource and per kernel module tested, such as `tenancy`, `database`, `telemetry`, and `openapi` for the committed OpenAPI description, with their helpers in `support`. Each test has a database of its own ([Testing](../../docs/testing.md#configuration)) |
+| `cargo test --package provatia-kernel` | Unit tests; `tests/kernel/`: one module per API resource and per kernel module tested, such as `tenancy`, `database`, `telemetry`, and `openapi` for the committed OpenAPI description, with their helpers in `support`; and `tests/memory.rs`, the memory an instance takes, counted by the allocator of its own process. Each test has a database of its own ([Testing](../../docs/testing.md#configuration)) |

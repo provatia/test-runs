@@ -16,7 +16,12 @@ import {
 
 import { useEvery, usePages } from "../../api/lists.ts";
 import { ReadInPlace } from "../../api/reads.tsx";
-import { type Act, Popover } from "../../components/index.ts";
+import {
+  type Act,
+  Button,
+  CheckboxGroup,
+  Popover,
+} from "../../components/index.ts";
 import { SearchField } from "../../lists/search-field.tsx";
 import { useLanguage } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
@@ -66,27 +71,33 @@ function dayOf(entered: string): Pick<WallClock, "year" | "month" | "day"> {
   return { year, month, day };
 }
 
-/** Who takes the examination. */
-export type Takers = Group | "later";
+/** Who takes the examination: the candidates of one or more groups. */
+export type Takers = readonly Group[] | "later";
+
+/** The groups chosen of `takers`. */
+export function groupsOf(takers: Takers | undefined): readonly Group[] {
+  return takers === undefined || takers === "later" ? [] : takers;
+}
 
 /** A thing that may be chosen. */
 interface Option<Value> {
   readonly value: Value;
   readonly label: string;
-  /** What tells it from the others where some may come before it. */
-  readonly id?: string;
 }
 
 /** The choice of one of `options`, in a popover. */
 export function Options<Value>({
   options,
   isAwaitingOthers = false,
+  staysOpen = isAwaitingOthers,
   isChosen,
   onChoose,
 }: {
   readonly options: readonly Option<Value>[];
   /** Whether other options are awaited, and none of these is chosen. */
   readonly isAwaitingOthers?: boolean;
+  /** Whether a choice leaves the popover open, which has more to say. */
+  readonly staysOpen?: boolean;
   readonly isChosen?: (value: Value) => boolean;
   readonly onChoose: Act<[value: Value]>;
 }): ReactNode {
@@ -94,12 +105,12 @@ export function Options<Value>({
     <ul
       className="staff-options"
       aria-busy={isAwaitingOthers}
-      data-stays-open={isAwaitingOthers ? true : undefined}
+      data-stays-open={staysOpen || undefined}
     >
-      {options.map(({ value, label, id }, index) => (
+      {options.map(({ value, label }, index) => (
         // By its place, the option that has the focus keeps it as the list
         // that is awaited comes.
-        <li key={id ?? index}>
+        <li key={index}>
           <button
             type="button"
             className="provatia-button"
@@ -209,13 +220,11 @@ export function TestChoice({
   );
 }
 
-/** The choice of a group, or of one of the `others`, which stand after them. */
-export function GroupChoice<Other = never>({
-  others = [],
-  onChoose,
+/** What `children` makes of the groups, once every one is read. */
+function EveryGroup({
+  children,
 }: {
-  readonly others?: readonly Option<Other>[];
-  readonly onChoose: Act<[chosen: Group | Other]>;
+  readonly children: (groups: readonly Group[]) => ReactNode;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const {
@@ -227,21 +236,61 @@ export function GroupChoice<Other = never>({
   return (
     <>
       <ReadInPlace isAwaited={!isRead} refusal={refusal} onRetry={retry} />
-      {isRead && refusal === undefined && groups.length === 0 ? (
+      {!isRead ? null : groups.length === 0 ? (
         <p>{words.noGroup}</p>
-      ) : null}
-      <Options<Group | Other>
-        options={[
-          ...groups.map((group) => ({
-            value: group,
-            label: group.name,
-            id: group.id,
-          })),
-          ...others,
-        ]}
-        onChoose={onChoose}
-      />
+      ) : (
+        children(groups)
+      )}
     </>
+  );
+}
+
+/** The choice of a group. */
+export function GroupChoice({
+  onChoose,
+  ...stays
+}: {
+  readonly onChoose: Act<[group: Group]>;
+  /** Whether the choice leaves the popover open, which has more to say. */
+  readonly staysOpen: boolean;
+}): ReactNode {
+  return (
+    <EveryGroup>
+      {(groups) => (
+        <Options
+          options={groups.map((group) => ({ value: group, label: group.name }))}
+          onChoose={onChoose}
+          {...stays}
+        />
+      )}
+    </EveryGroup>
+  );
+}
+
+/** The choice of one or more groups, of which `takers` are chosen. */
+function GroupsChoice({
+  takers,
+  onChoose,
+}: {
+  readonly takers: Takers | undefined;
+  readonly onChoose: (takers: Takers | undefined) => void;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  return (
+    <EveryGroup>
+      {(groups) => (
+        <CheckboxGroup
+          label={words.whom}
+          isLabelHidden
+          options={groups.map(({ id, name }) => ({ value: id, label: name }))}
+          value={groupsOf(takers).map(({ id }) => id)}
+          onChange={(ids) => {
+            const ticked = groups.filter(({ id }) => ids.includes(id));
+            onChoose(ticked.length === 0 ? undefined : ticked);
+          }}
+        />
+      )}
+    </EveryGroup>
   );
 }
 
@@ -258,14 +307,14 @@ export function Sentence({
   readonly test: Test | undefined;
   readonly takers: Takers | undefined;
   readonly onTest: (test: Test) => void;
-  readonly onTakers: (takers: Takers) => void;
+  readonly onTakers: (takers: Takers | undefined) => void;
   readonly onChange: (settings: Partial<Settings>) => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const language = useLanguage();
+  const names = new Intl.ListFormat(language);
   const zone = localTimeZone();
-  const opensAt = settings.opensAt ?? "";
-  const closesAt = settings.closesAt ?? "";
+  const { opensAt, closesAt } = settings;
   const clock = wallClockOf(opensAt, zone);
   const minutes =
     (Date.parse(closesAt) - Date.parse(opensAt)) / MINUTE_MILLISECONDS;
@@ -321,13 +370,13 @@ export function Sentence({
             ? words.whom
             : takers === "later"
               ? words.laterChosen
-              : takers.name
+              : names.format(takers.map(({ name }) => name))
         }
       >
-        <GroupChoice<"later">
-          others={[{ value: "later", label: words.later, id: "later" }]}
-          onChoose={onTakers}
-        />
+        <GroupsChoice takers={takers} onChoose={onTakers} />
+        <Button variant="text" onPress={() => onTakers("later")}>
+          {words.later}
+        </Button>
       </Popover>
     ),
     day: (

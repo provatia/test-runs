@@ -2,8 +2,9 @@
 
 use std::time::Duration;
 
-use axum::extract::{DefaultBodyLimit, Request, State};
-use axum::http::{HeaderMap, header};
+use axum::body::{Body, Bytes};
+use axum::extract::{DefaultBodyLimit, FromRequest, Request, State};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -65,6 +66,7 @@ pub(crate) fn router(state: ToolState) -> Router {
         .route(&format!("/{KEY_SET}"), get(key_set))
         .route(&format!("/{CONFIGURATION}"), get(configuration))
         .nest_service(&format!("/{PLAYER}"), player)
+        .route_layer(middleware::from_fn(refuse_null_characters))
         .route_layer(middleware::from_fn(telemetry::record_route))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn_with_state(state.clone(), silence))
@@ -87,6 +89,23 @@ async fn silence(State(state): State<ToolState>, request: Request, next: Next) -
         Step::Launch
     };
     end_silent(request, next, || pages.unavailable(step)).await
+}
+
+/// Refuses a request whose address or form holds the character U+0000, which
+/// PostgreSQL takes in no text. Anyone may send one, and what fails in the
+/// database is logged for the operator.
+async fn refuse_null_characters(request: Request, next: Next) -> Response {
+    let (parts, body) = request.into_parts();
+    let form = match Bytes::from_request(Request::from_parts(parts.clone(), body), &()).await {
+        Ok(form) => form,
+        Err(refusal) => return refusal.into_response(),
+    };
+    let holds_null = |text: &[u8]| text.contains(&0) || text.windows(3).any(|code| code == b"%00");
+    if holds_null(parts.uri.to_string().as_bytes()) || holds_null(&form) {
+        let reason = "the request holds the character U+0000";
+        return (StatusCode::BAD_REQUEST, reason).into_response();
+    }
+    next.run(Request::from_parts(parts, Body::from(form))).await
 }
 
 /// The tool's key set: the public keys of the signing keys it publishes

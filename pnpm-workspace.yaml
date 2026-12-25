@@ -9,19 +9,17 @@ catalog:
   # The root manifest's playwright and the Playwright image of
   # scripts/gallery-image/Dockerfile carry the version of @playwright/test,
   # whose browsers another image lacks.
-  "@axe-core/playwright": 4.14.1
   "@guidepup/guidepup": 0.41.0
   "@guidepup/playwright": 0.21.0
   "@playwright/test": 1.65.2
   "@storybook/addon-docs": 11.0.2
   "@storybook/web-components-vite": 11.0.2
-  "@types/react": 19.3.3
-  "@types/react-dom": 19.3.0
+  "@vitest/browser-playwright": 5.1.2
   axe-core: 4.14.1
+  fast-check: 5.0.1
+  lean-qr: 2.7.4
   lit: 3.3.3
   openapi-typescript: 7.13.0
-  react: 19.3.1
-  react-dom: 19.3.1
   storybook: 11.0.2
   vite: 8.4.1
 
@@ -41,9 +39,6 @@ peerDependencyRules:
   allowedVersions:
     # docs/dependencies.md, row openapi-typescript, gives the reason.
     openapi-typescript>typescript: "6"
-
-minimumReleaseAgeExclude:
-  - skills@1.12.2
 
 # pnpm refuses a patch whose version is no longer installed.
 patchedDependencies:

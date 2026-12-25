@@ -1,6 +1,7 @@
 import type { QtiValue } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
+import { RetrieveFileEvent } from "../src/events.ts";
 import { itemMarkup } from "../samples/items.ts";
 import { bodyOf, focusOnceUpdated, NO_CONSTRAINT } from "./support.ts";
 
@@ -10,6 +11,11 @@ interface Arguments {
   readonly prompt: string;
   /** Whether the response holds a drawing of an arc. */
   readonly drawn: boolean;
+  /**
+   * How far the drawing has come that the kernel holds as the response, where
+   * it holds one: on its way, or not given by the host.
+   */
+  readonly held: "loading" | "unloaded" | undefined;
   /** Whether the canvas has the focus, which shows the pen. */
   readonly focused: boolean;
   /** Whether the item body is written right to left, in Arabic. */
@@ -54,8 +60,15 @@ function render(story: Arguments): HTMLElement {
   );
   const responses: Readonly<Record<string, QtiValue>> = story.drawn
     ? { RESPONSE: arc() }
-    : {};
+    : story.held !== undefined
+      ? { RESPONSE: { base: { file: { id: "fil_1", mime: "image/png" } } } }
+      : {};
   item.responses = responses;
+  if (story.held === "loading") {
+    item.addEventListener(RetrieveFileEvent.type, (event) => {
+      event.bytes = new Promise(() => undefined);
+    });
+  }
   if (story.focused) {
     focusOnceUpdated(item, (shown) =>
       bodyOf(shown)
@@ -88,6 +101,7 @@ const META: Meta<Arguments> = {
   args: {
     prompt: "Draw the path of a ball thrown on Mars.",
     drawn: false,
+    held: undefined,
     focused: false,
     rightToLeft: false,
   },
@@ -103,6 +117,12 @@ export const Focused: Story = { args: { focused: true } };
 
 /** A drawing is recorded and shown on the canvas. */
 export const Drawn: Story = { args: { drawn: true } };
+
+/** The drawing that the kernel holds is on its way: no line is taken. */
+export const Loading: Story = { args: { held: "loading" } };
+
+/** The drawing did not come, and is asked for again at a press. */
+export const Unloaded: Story = { args: { held: "unloaded" } };
 
 /** The item body is written right to left. */
 export const RightToLeft: Story = {

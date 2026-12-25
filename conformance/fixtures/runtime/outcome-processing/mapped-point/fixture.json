@@ -1,6 +1,6 @@
 {
   "title": "Outcome processing maps the point of an item by the area mapping the item declares, as the response processing of the item does",
-  "features": ["T-9"],
+  "features": ["T-9", "Q-18"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

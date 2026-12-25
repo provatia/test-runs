@@ -13,3 +13,6 @@ export const QUICK_MILLISECONDS = 1_000;
  * request for it is open, however long that takes.
  */
 export const UNLOADED_MILLISECONDS = 30_000;
+
+/** How long after code did not load it is asked for again, while it is wanted. */
+export const AGAIN_MILLISECONDS = 5_000;

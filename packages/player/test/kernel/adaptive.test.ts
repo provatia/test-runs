@@ -3,7 +3,7 @@ import {
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
-import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { ADAPTIVE } from "@provatia/kernel-testing/test-packages";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
@@ -14,7 +14,10 @@ import { placePlayer, textOf } from "./placed-player.ts";
 
 /** A PNP document that activates a scientific calculator at initialisation. */
 const CALCULATOR_PNP_DOCUMENT = pnpDocument(
-  '<calculator-on-screen calculator-type="scientific"/><activate-at-initialization-set><calculator-on-screen/></activate-at-initialization-set>',
+  activated(
+    "calculator-on-screen",
+    '<calculator-on-screen calculator-type="scientific"/>',
+  ),
 );
 
 /**

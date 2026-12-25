@@ -1,12 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
     xmlns:qti="http://www.imsglobal.org/xsd/imsqti_metadata_v3p0"
+    xmlns:csmd="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscsmd_v1p1"
+    xmlns:lom="http://ltsc.ieee.org/xsd/LOM"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd http://www.imsglobal.org/xsd/imsqti_metadata_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_metadatav3p0_v1p0.xsd"
     identifier="uranus-package">
   <metadata>
     <schema>QTI Package</schema>
     <schemaversion>3.0.0</schemaversion>
+    <csmd:curriculumStandardsMetadataSet>
+      <csmd:curriculumStandardsMetadata providerId="IMS_CASE_REGISTER">
+        <csmd:setOfGUIDs region="Europe" version="1.0">
+          <csmd:labelledGUID>
+            <csmd:label>Compares the planets of the solar system</csmd:label>
+            <csmd:GUID>6b0f3a52-6e5d-4c1c-9a57-1f3d8e2b7a90</csmd:GUID>
+          </csmd:labelledGUID>
+        </csmd:setOfGUIDs>
+      </csmd:curriculumStandardsMetadata>
+    </csmd:curriculumStandardsMetadataSet>
+    <lom:lom>
+      <lom:general>
+        <lom:title>
+          <lom:string language="en">The outer planets</lom:string>
+        </lom:title>
+      </lom:general>
+    </lom:lom>
   </metadata>
   <organizations/>
   <resources>
@@ -23,6 +42,23 @@
           <qti:toolVersion>1</qti:toolVersion>
           <qti:toolVendor>Provatia</qti:toolVendor>
         </qti:qtiMetadata>
+        <csmd:curriculumStandardsMetadataSet>
+          <csmd:curriculumStandardsMetadata providerId="IMS_CASE_REGISTER">
+            <csmd:setOfGUIDs region="Europe" version="1.0">
+              <csmd:labelledGUID>
+                <csmd:label>Names the planet that rotates on its side</csmd:label>
+                <csmd:GUID>c1d7e2f4-0a3b-4e8f-8b6a-52d9c4e7f013</csmd:GUID>
+              </csmd:labelledGUID>
+            </csmd:setOfGUIDs>
+          </csmd:curriculumStandardsMetadata>
+        </csmd:curriculumStandardsMetadataSet>
+        <lom:lom>
+          <lom:general>
+            <lom:title>
+              <lom:string language="en">Uranus</lom:string>
+            </lom:title>
+          </lom:general>
+        </lom:lom>
       </metadata>
       <file href="uranus.xml"/>
     </resource>

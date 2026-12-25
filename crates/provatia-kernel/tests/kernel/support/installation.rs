@@ -3,6 +3,7 @@
 //! service, all removed when the test ends, and the migrations applied by
 //! `provatia-kernel migrate`.
 
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -39,10 +40,6 @@ const PROCESS_DEADLINE: Duration = Duration::from_secs(30);
 /// The variable naming the S3-compatible service of the tests that store in
 /// a bucket.
 const S3_ENDPOINT: &str = "PROVATIA_TEST_S3_ENDPOINT";
-
-/// The variable naming the object store backend of an installation whose
-/// test names none: `filesystem`, when unset, or `s3`.
-const OBJECT_STORE: &str = "PROVATIA_TEST_OBJECT_STORE";
 
 /// The variables whose values a kernel's records may not hold: the
 /// operator credential, and the keys CAT engine credentials are sealed with.
@@ -82,17 +79,6 @@ pub(crate) enum Backend {
     S3,
 }
 
-impl Backend {
-    /// The backend `PROVATIA_TEST_OBJECT_STORE` names.
-    fn from_environment() -> Self {
-        match std::env::var(OBJECT_STORE).as_deref() {
-            Err(std::env::VarError::NotPresent) | Ok("filesystem") => Backend::Filesystem,
-            Ok("s3") => Backend::S3,
-            _ => panic!("{OBJECT_STORE} names filesystem or s3, as docs/testing.md describes"),
-        }
-    }
-}
-
 /// The databases of an installation of the kernel, each by the name it is
 /// configured under, and its object store.
 pub(crate) struct Installation {
@@ -104,8 +90,7 @@ pub(crate) struct Installation {
 }
 
 impl Installation {
-    /// An installation with the one database `main`, storing on the backend
-    /// `PROVATIA_TEST_OBJECT_STORE` names.
+    /// An installation with the one database `main`, storing in a directory.
     pub(crate) async fn new() -> Self {
         Self::with_databases(&[DatabaseName::main()]).await
     }
@@ -116,10 +101,9 @@ impl Installation {
     }
 
     /// An installation with a migrated database for each name, the first
-    /// being `main`, storing on the backend `PROVATIA_TEST_OBJECT_STORE`
-    /// names.
+    /// being `main`, storing in a directory.
     pub(crate) async fn with_databases(names: &[DatabaseName]) -> Self {
-        Self::with(names, Backend::from_environment()).await
+        Self::with(names, Backend::Filesystem).await
     }
 
     /// [`Self::with_databases`], storing on `backend`.
@@ -141,11 +125,7 @@ impl Installation {
     /// kernel's computer.
     pub(crate) async fn with_clock_off(shift: &str) -> Self {
         let database = TestDatabase::create_with_clock_off(shift).await;
-        Self::migrated(
-            vec![(DatabaseName::main(), database)],
-            Backend::from_environment(),
-        )
-        .await
+        Self::migrated(vec![(DatabaseName::main(), database)], Backend::Filesystem).await
     }
 
     /// An installation with the one database `main`, whose user is no
@@ -154,11 +134,7 @@ impl Installation {
         // The server has the kernel's roles from here on.
         drop(Self::new().await);
         let database = TestDatabase::create_as_installed().await;
-        Self::migrated(
-            vec![(DatabaseName::main(), database)],
-            Backend::from_environment(),
-        )
-        .await
+        Self::migrated(vec![(DatabaseName::main(), database)], Backend::Filesystem).await
     }
 
     /// An installation with `databases`, which it migrates, storing on
@@ -446,7 +422,9 @@ impl Installation {
     /// removed when no row names it.
     pub(crate) async fn collect(&self, written_before: OffsetDateTime) -> Collected {
         let configuration = self.configuration();
-        let storage = Storage::open(&configuration.object_store).expect("the object store opens");
+        let storage = Storage::open(&configuration.object_store)
+            .await
+            .expect("the object store opens");
         let directory = Directory::new(connect(&configuration).await);
         collection::collect(&directory, &storage, written_before)
             .await
@@ -456,28 +434,20 @@ impl Installation {
     /// Serves the API at a free local port until the returned server is
     /// dropped, which closes the kernel's connections.
     pub(crate) async fn serve(&self) -> LocalServer {
-        self.serve_with_asset_url_window(self.configuration().asset_url_window)
-            .await
-    }
-
-    /// [`Self::serve`], with asset URLs valid for windows of `window`.
-    pub(crate) async fn serve_with_asset_url_window(&self, window: Duration) -> LocalServer {
-        let mut configuration = self.configuration();
-        configuration.asset_url_window = window;
-        self.serve_configured(configuration).await
+        self.serve_configured(self.configuration()).await
     }
 
     /// [`Self::serve`], configured by `variables` besides the installation's
     /// own, which they take precedence over.
     pub(crate) async fn serve_with(&self, variables: &[(&str, &str)]) -> LocalServer {
-        // A configuration reads the first value of each variable.
-        let configured = variables
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .chain(self.variables())
-            .collect::<Variables>();
-        let configuration =
-            Configuration::from_variables(&configured).expect("the configuration is valid");
+        let mut configured: BTreeMap<_, _> = self.variables().into_iter().collect();
+        configured.extend(
+            variables
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
+        );
+        let configuration = Configuration::from_variables(&configured.into_iter().collect())
+            .expect("the configuration is valid");
         self.serve_configured(configuration).await
     }
 
@@ -488,8 +458,9 @@ impl Installation {
         // connections close when the server stops.
         let server = LocalServer::start(async move {
             let databases = connect(&configuration).await;
-            let storage =
-                Storage::open(&configuration.object_store).expect("the object store opens");
+            let storage = Storage::open(&configuration.object_store)
+                .await
+                .expect("the object store opens");
             let instance = Instance::new(databases, storage, &configuration)
                 .await
                 .expect("the kernel instance starts on the test databases");

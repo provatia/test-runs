@@ -2,9 +2,9 @@
   "title": "An adaptive section awaiting a stage that the engine cannot supply ends with the items already presented, and the session continues with the section after it",
   "sources": [
     {
-      "document": "QTI 3.0.1 information model",
-      "section": "5.3 AdaptiveSelection Class Description",
-      "quote": "This information is required when a CAT engine is to be used to determine which items are to be supplied next."
+      "document": "CAT 1.0 implementation guide",
+      "section": "3.4 Submit Results",
+      "quote": "It also returns the next item stage to be presented to the candidate. Instead of the next item stage, it may also return an indication that the adaptive section has ended"
     },
     {
       "document": "QTI 3.0.1 information model",

@@ -6,7 +6,7 @@
 -- of the tables it reads, and of no other, and returns identifiers and
 -- counts alone.
 --
--- Each claim selects its row in a WITH query that is MATERIALIZED, which
+-- Each claim selects its rows in a WITH query that is MATERIALIZED, which
 -- PostgreSQL then calculates once ("Common Table Expression Materialization"
 -- in its documentation of WITH queries): a selection with SKIP LOCKED
 -- that the update joined with the queue could run again for each row the
@@ -24,77 +24,94 @@ CREATE POLICY claim ON attempt_deadlines TO provatia_queue USING (true) WITH CHE
 CREATE POLICY claim ON delivery_ends TO provatia_queue USING (true) WITH CHECK (true);
 CREATE POLICY claim ON bulk_jobs TO provatia_queue USING (true) WITH CHECK (true);
 CREATE POLICY claim ON cat_engine_calls TO provatia_queue USING (true) WITH CHECK (true);
-GRANT SELECT, UPDATE ON attempt_deadlines, delivery_ends, bulk_jobs, cat_engine_calls TO provatia_queue;
+GRANT SELECT, UPDATE (claimed_until) ON attempt_deadlines, delivery_ends, bulk_jobs, cat_engine_calls
+    TO provatia_queue;
 
--- Claims for `lease` the earliest deadline that has passed by `claimed_at`,
--- the kernel's time, and that no claim holds, and returns its tenant, its
--- attempt, and the end of the claim.
-CREATE FUNCTION provatia_claim_deadline(claimed_at timestamptz, lease interval)
-    RETURNS TABLE (tenant_id uuid, attempt_id uuid, claimed_until timestamptz)
+-- Each claim, which the kernel calls by the name of its queue's table, takes
+-- for `lease` the rows a worker may process beside those whose keys are
+-- `running`, and returns the tenant of each, its identifier, the end of the
+-- claim, and its key. It takes those that have been due and unclaimed longest
+-- at `claimed_at`, the kernel's time.
+
+-- Claims the deadline of one attempt that did not fail, and of one that did.
+CREATE FUNCTION provatia_claim_attempt_deadlines(claimed_at timestamptz, lease interval, running text[])
+    RETURNS TABLE (tenant_id uuid, attempt_id uuid, claimed_until timestamptz, key text)
     LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp
     AS $$
         WITH due AS MATERIALIZED (
-            SELECT due.tenant_id, due.attempt_id FROM public.attempt_deadlines AS due
-            WHERE due.due_at <= claimed_at
-              AND (due.claimed_until IS NULL OR due.claimed_until <= claimed_at)
-            ORDER BY due.due_at LIMIT 1
-            FOR UPDATE SKIP LOCKED
+            SELECT longest.tenant_id, longest.attempt_id, failed
+            FROM unnest(ARRAY[false, true]) AS failed
+            CROSS JOIN LATERAL (
+                SELECT queued.tenant_id, queued.attempt_id FROM public.attempt_deadlines AS queued
+                WHERE (queued.processing_failures > 0) = failed
+                  AND greatest(queued.due_at, queued.claimed_until) <= claimed_at
+                ORDER BY greatest(queued.due_at, queued.claimed_until) LIMIT 1
+                FOR UPDATE SKIP LOCKED
+            ) AS longest
+            WHERE failed::text <> ALL (running)
         )
         UPDATE public.attempt_deadlines AS claimed SET claimed_until = claimed_at + lease
         FROM due
         WHERE claimed.tenant_id = due.tenant_id AND claimed.attempt_id = due.attempt_id
-        RETURNING claimed.tenant_id, claimed.attempt_id, claimed.claimed_until
+        RETURNING claimed.tenant_id, claimed.attempt_id, claimed.claimed_until, due.failed::text
     $$;
 
--- Claims for `lease` the earliest end of a delivery that has passed by
--- `claimed_at`, the kernel's time, and that no claim holds, and returns its
--- tenant, its delivery, and the end of the claim.
-CREATE FUNCTION provatia_claim_delivery_end(claimed_at timestamptz, lease interval)
-    RETURNS TABLE (tenant_id uuid, delivery_id uuid, claimed_until timestamptz)
+-- Claims the end of one delivery that did not fail, and of one that did.
+CREATE FUNCTION provatia_claim_delivery_ends(claimed_at timestamptz, lease interval, running text[])
+    RETURNS TABLE (tenant_id uuid, delivery_id uuid, claimed_until timestamptz, key text)
     LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp
     AS $$
         WITH due AS MATERIALIZED (
-            SELECT due.tenant_id, due.delivery_id FROM public.delivery_ends AS due
-            WHERE due.due_at <= claimed_at
-              AND (due.claimed_until IS NULL OR due.claimed_until <= claimed_at)
-            ORDER BY due.due_at LIMIT 1
-            FOR UPDATE SKIP LOCKED
+            SELECT longest.tenant_id, longest.delivery_id, failed
+            FROM unnest(ARRAY[false, true]) AS failed
+            CROSS JOIN LATERAL (
+                SELECT queued.tenant_id, queued.delivery_id FROM public.delivery_ends AS queued
+                WHERE (queued.processing_failures > 0) = failed
+                  AND greatest(queued.due_at, queued.claimed_until) <= claimed_at
+                ORDER BY greatest(queued.due_at, queued.claimed_until) LIMIT 1
+                FOR UPDATE SKIP LOCKED
+            ) AS longest
+            WHERE failed::text <> ALL (running)
         )
         UPDATE public.delivery_ends AS claimed SET claimed_until = claimed_at + lease
         FROM due
         WHERE claimed.tenant_id = due.tenant_id AND claimed.delivery_id = due.delivery_id
-        RETURNING claimed.tenant_id, claimed.delivery_id, claimed.claimed_until
+        RETURNING claimed.tenant_id, claimed.delivery_id, claimed.claimed_until, due.failed::text
     $$;
 
--- Claims for `lease` the job queued longest that no claim holds at
--- `claimed_at`, the kernel's time, and returns its tenant, the job, and the
--- end of the claim.
-CREATE FUNCTION provatia_claim_job(claimed_at timestamptz, lease interval)
-    RETURNS TABLE (tenant_id uuid, job_id uuid, claimed_until timestamptz)
+-- Claims one bulk job that did not fail, and one that did.
+CREATE FUNCTION provatia_claim_bulk_jobs(claimed_at timestamptz, lease interval, running text[])
+    RETURNS TABLE (tenant_id uuid, job_id uuid, claimed_until timestamptz, key text)
     LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp
     AS $$
-        WITH queued AS MATERIALIZED (
-            SELECT queued.tenant_id, queued.job_id FROM public.bulk_jobs AS queued
-            WHERE queued.claimed_until IS NULL OR queued.claimed_until <= claimed_at
-            ORDER BY queued.queued_at LIMIT 1
-            FOR UPDATE SKIP LOCKED
+        WITH due AS MATERIALIZED (
+            SELECT longest.tenant_id, longest.job_id, failed
+            FROM unnest(ARRAY[false, true]) AS failed
+            CROSS JOIN LATERAL (
+                SELECT queued.tenant_id, queued.job_id FROM public.bulk_jobs AS queued
+                WHERE (queued.processing_failures > 0) = failed
+                  AND greatest(queued.queued_at, queued.claimed_until) <= claimed_at
+                ORDER BY greatest(queued.queued_at, queued.claimed_until) LIMIT 1
+                FOR UPDATE SKIP LOCKED
+            ) AS longest
+            WHERE failed::text <> ALL (running)
         )
         UPDATE public.bulk_jobs AS claimed SET claimed_until = claimed_at + lease
-        FROM queued
-        WHERE claimed.tenant_id = queued.tenant_id AND claimed.job_id = queued.job_id
-        RETURNING claimed.tenant_id, claimed.job_id, claimed.claimed_until
+        FROM due
+        WHERE claimed.tenant_id = due.tenant_id AND claimed.job_id = due.job_id
+        RETURNING claimed.tenant_id, claimed.job_id, claimed.claimed_until, due.failed::text
     $$;
 
--- Claims for `lease` the call due earliest by `claimed_at`, the kernel's
--- time, that no claim holds and whose engine is none of `busy`, the
--- engines whose calls the claiming worker sends as many of at once as it
--- may, and returns its tenant, the call, the end of the claim, and the
--- engine. It reads the first due call of each engine that is not busy, each
--- engine found after the one before it in the index of calls by engine, so
--- that it passes over no call of a busy one ("Loose indexscan" in the wiki of
--- PostgreSQL).
-CREATE FUNCTION provatia_claim_cat_engine_call(claimed_at timestamptz, lease interval, busy text[])
-    RETURNS TABLE (tenant_id uuid, call_id uuid, claimed_until timestamptz, engine text)
+-- Claims calls to CAT engines, whose key is their engine, those that failed
+-- after the others. A worker sends 64 at once, 8 of them to one engine, both
+-- chosen values: a call holds a connection to its engine, and one to the
+-- database only while it is loaded and recorded, and an engine that never
+-- answers holds its 8 for their 40 seconds, while the other 56 go to other
+-- engines. Each engine is found after the one before it in the index of
+-- calls by engine, so that a claim reads at most 16 calls of each, however
+-- many wait ("Loose indexscan" in the wiki of PostgreSQL).
+CREATE FUNCTION provatia_claim_cat_engine_calls(claimed_at timestamptz, lease interval, running text[])
+    RETURNS TABLE (tenant_id uuid, call_id uuid, claimed_until timestamptz, key text)
     LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp
     AS $$
         WITH RECURSIVE engines (engine) AS (
@@ -104,18 +121,24 @@ CREATE FUNCTION provatia_claim_cat_engine_call(claimed_at timestamptz, lease int
                     WHERE call.engine > engines.engine)
             FROM engines WHERE engines.engine IS NOT NULL
         ), due AS MATERIALIZED (
-            SELECT earliest.tenant_id, earliest.call_id
+            SELECT longest.tenant_id, longest.call_id
             FROM engines
             CROSS JOIN LATERAL (
-                SELECT call.tenant_id, call.call_id, call.due_at
-                FROM public.cat_engine_calls AS call
-                WHERE call.engine = engines.engine AND call.due_at <= claimed_at
-                  AND (call.claimed_until IS NULL OR call.claimed_until <= claimed_at)
-                ORDER BY call.due_at LIMIT 1
-                FOR UPDATE SKIP LOCKED
-            ) AS earliest
-            WHERE engines.engine <> ALL (busy)
-            ORDER BY earliest.due_at LIMIT 1
+                SELECT queued.tenant_id, queued.call_id, failed, queued.claimable_at
+                FROM unnest(ARRAY[false, true]) AS failed
+                CROSS JOIN LATERAL (
+                    SELECT call.tenant_id, call.call_id,
+                           greatest(call.due_at, call.claimed_until) AS claimable_at
+                    FROM public.cat_engine_calls AS call
+                    WHERE call.engine = engines.engine AND (call.processing_failures > 0) = failed
+                      AND greatest(call.due_at, call.claimed_until) <= claimed_at
+                    ORDER BY greatest(call.due_at, call.claimed_until) LIMIT 8
+                    FOR UPDATE SKIP LOCKED
+                ) AS queued
+                ORDER BY failed, queued.claimable_at
+                LIMIT 8 - cardinality(array_positions(running, engines.engine))
+            ) AS longest
+            ORDER BY longest.failed, longest.claimable_at LIMIT 64 - cardinality(running)
         )
         UPDATE public.cat_engine_calls AS claimed SET claimed_until = claimed_at + lease
         FROM due
@@ -124,10 +147,10 @@ CREATE FUNCTION provatia_claim_cat_engine_call(claimed_at timestamptz, lease int
     $$;
 
 GRANT CREATE ON SCHEMA public TO provatia_queue;
-ALTER FUNCTION provatia_claim_deadline(timestamptz, interval) OWNER TO provatia_queue;
-ALTER FUNCTION provatia_claim_delivery_end(timestamptz, interval) OWNER TO provatia_queue;
-ALTER FUNCTION provatia_claim_job(timestamptz, interval) OWNER TO provatia_queue;
-ALTER FUNCTION provatia_claim_cat_engine_call(timestamptz, interval, text[]) OWNER TO provatia_queue;
+ALTER FUNCTION provatia_claim_attempt_deadlines OWNER TO provatia_queue;
+ALTER FUNCTION provatia_claim_delivery_ends OWNER TO provatia_queue;
+ALTER FUNCTION provatia_claim_bulk_jobs OWNER TO provatia_queue;
+ALTER FUNCTION provatia_claim_cat_engine_calls OWNER TO provatia_queue;
 REVOKE CREATE ON SCHEMA public FROM provatia_queue;
 
 -- provatia_metrics reads every tenant's rows of what it counts.
@@ -135,9 +158,11 @@ CREATE POLICY metrics ON attempts FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON attempt_deadlines FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON events FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON event_reads FOR SELECT TO provatia_metrics USING (true);
+CREATE POLICY metrics ON tenants FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON api_credentials FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON cat_engine_calls FOR SELECT TO provatia_metrics USING (true);
 GRANT SELECT ON attempts, attempt_deadlines, events, event_reads, cat_engine_calls TO provatia_metrics;
+GRANT SELECT (tenant_id, state) ON tenants TO provatia_metrics;
 GRANT SELECT (tenant_id, credential_id, expires_at, revoked_at) ON api_credentials TO provatia_metrics;
 
 -- The attempts in progress that no request has removed.
@@ -148,37 +173,37 @@ CREATE FUNCTION provatia_attempts_in_progress() RETURNS bigint
         WHERE state = 'in_progress' AND removal IS NULL
     $$;
 
--- The attempts with a time limit that elapsed by `checked_at`, the kernel's
--- time, and that no worker has applied since.
+-- The attempts whose deadline passed by `checked_at`, the kernel's time, and
+-- is not yet applied.
 CREATE FUNCTION provatia_attempts_overdue(checked_at timestamptz) RETURNS bigint
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
     AS $$
         SELECT count(*) FROM public.attempt_deadlines WHERE due_at <= checked_at
     $$;
 
--- For each tenant, the events recorded after the oldest position that an
--- API credential of the tenant read that is neither revoked nor expired by
--- `checked_at`, the kernel's time, counted up to `most`. The count reads one
--- index entry per event it counts, so a client that stopped following costs
--- no more than `most`, and nothing once its credential has ended.
-CREATE FUNCTION provatia_event_lags(checked_at timestamptz, most bigint) RETURNS TABLE (tenant_id uuid, lag bigint)
+-- For each active tenant whose event log is read, the seconds from the first
+-- event that one of its API credentials has not read to `checked_at`, the
+-- kernel's time, of those neither revoked nor expired by then; 0 when each
+-- has read all. It reads one event of each tenant, however many wait.
+CREATE FUNCTION provatia_event_lags(checked_at timestamptz) RETURNS TABLE (tenant_id uuid, seconds double precision)
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
     AS $$
-        SELECT oldest.tenant_id,
-               (SELECT count(*) FROM (
-                    SELECT FROM public.events AS recorded
-                    WHERE recorded.tenant_id = oldest.tenant_id
-                      AND recorded.sequence > oldest.sequence
-                    LIMIT most
-                ) AS counted)
+        SELECT oldest.tenant_id, greatest(extract(epoch FROM checked_at - unread.occurred_at), 0)
         FROM (
-            SELECT DISTINCT ON (read.tenant_id) read.tenant_id, read.sequence
+            SELECT read.tenant_id, min(read.sequence) AS sequence
             FROM public.event_reads AS read
+            JOIN public.tenants AS tenant USING (tenant_id)
             JOIN public.api_credentials AS credential USING (tenant_id, credential_id)
-            WHERE credential.revoked_at IS NULL
+            WHERE tenant.state = 'active'
+              AND credential.revoked_at IS NULL
               AND (credential.expires_at IS NULL OR credential.expires_at > checked_at)
-            ORDER BY read.tenant_id, read.sequence
+            GROUP BY read.tenant_id
         ) AS oldest
+        LEFT JOIN LATERAL (
+            SELECT recorded.occurred_at FROM public.events AS recorded
+            WHERE recorded.tenant_id = oldest.tenant_id AND recorded.sequence > oldest.sequence
+            ORDER BY recorded.sequence LIMIT 1
+        ) AS unread ON true
     $$;
 
 -- The calls to CAT engines queued and not yet answered, and the failures
@@ -190,10 +215,10 @@ CREATE FUNCTION provatia_cat_engine_calls() RETURNS TABLE (pending bigint, faile
     $$;
 
 GRANT CREATE ON SCHEMA public TO provatia_metrics;
-ALTER FUNCTION provatia_attempts_in_progress() OWNER TO provatia_metrics;
-ALTER FUNCTION provatia_attempts_overdue(timestamptz) OWNER TO provatia_metrics;
-ALTER FUNCTION provatia_event_lags(timestamptz, bigint) OWNER TO provatia_metrics;
-ALTER FUNCTION provatia_cat_engine_calls() OWNER TO provatia_metrics;
+ALTER FUNCTION provatia_attempts_in_progress OWNER TO provatia_metrics;
+ALTER FUNCTION provatia_attempts_overdue OWNER TO provatia_metrics;
+ALTER FUNCTION provatia_event_lags OWNER TO provatia_metrics;
+ALTER FUNCTION provatia_cat_engine_calls OWNER TO provatia_metrics;
 REVOKE CREATE ON SCHEMA public FROM provatia_metrics;
 
 -- provatia_expiry reads and deletes every tenant's expired idempotency keys,
@@ -280,24 +305,34 @@ CREATE FUNCTION provatia_delete_expired_events(recorded_before timestamptz, most
     $$;
 
 GRANT CREATE ON SCHEMA public TO provatia_expiry;
-ALTER FUNCTION provatia_delete_expired_idempotency_keys(timestamptz, integer) OWNER TO provatia_expiry;
-ALTER FUNCTION provatia_delete_expired_candidate_session_tokens(timestamptz, integer) OWNER TO provatia_expiry;
-ALTER FUNCTION provatia_delete_expired_events(timestamptz, integer) OWNER TO provatia_expiry;
+ALTER FUNCTION provatia_delete_expired_idempotency_keys OWNER TO provatia_expiry;
+ALTER FUNCTION provatia_delete_expired_candidate_session_tokens OWNER TO provatia_expiry;
+ALTER FUNCTION provatia_delete_expired_events OWNER TO provatia_expiry;
 REVOKE CREATE ON SCHEMA public FROM provatia_expiry;
 
-REVOKE ALL ON FUNCTION provatia_claim_deadline(timestamptz, interval), provatia_claim_delivery_end(timestamptz, interval),
-                       provatia_claim_job(timestamptz, interval),
-                       provatia_claim_cat_engine_call(timestamptz, interval, text[]), provatia_attempts_in_progress(),
-                       provatia_attempts_overdue(timestamptz), provatia_event_lags(timestamptz, bigint),
-                       provatia_cat_engine_calls(), provatia_delete_expired_idempotency_keys(timestamptz, integer),
-                       provatia_delete_expired_candidate_session_tokens(timestamptz, integer),
-                       provatia_delete_expired_events(timestamptz, integer)
+REVOKE ALL ON FUNCTION
+    provatia_claim_attempt_deadlines,
+    provatia_claim_delivery_ends,
+    provatia_claim_bulk_jobs,
+    provatia_claim_cat_engine_calls,
+    provatia_attempts_in_progress,
+    provatia_attempts_overdue,
+    provatia_event_lags,
+    provatia_cat_engine_calls,
+    provatia_delete_expired_idempotency_keys,
+    provatia_delete_expired_candidate_session_tokens,
+    provatia_delete_expired_events
     FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION provatia_claim_deadline(timestamptz, interval), provatia_claim_delivery_end(timestamptz, interval),
-                          provatia_claim_job(timestamptz, interval),
-                          provatia_claim_cat_engine_call(timestamptz, interval, text[]), provatia_attempts_in_progress(),
-                          provatia_attempts_overdue(timestamptz), provatia_event_lags(timestamptz, bigint),
-                          provatia_cat_engine_calls(), provatia_delete_expired_idempotency_keys(timestamptz, integer),
-                          provatia_delete_expired_candidate_session_tokens(timestamptz, integer),
-                          provatia_delete_expired_events(timestamptz, integer)
+GRANT EXECUTE ON FUNCTION
+    provatia_claim_attempt_deadlines,
+    provatia_claim_delivery_ends,
+    provatia_claim_bulk_jobs,
+    provatia_claim_cat_engine_calls,
+    provatia_attempts_in_progress,
+    provatia_attempts_overdue,
+    provatia_event_lags,
+    provatia_cat_engine_calls,
+    provatia_delete_expired_idempotency_keys,
+    provatia_delete_expired_candidate_session_tokens,
+    provatia_delete_expired_events
     TO provatia_directory;

@@ -13,6 +13,7 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
+import { rankOutcomes } from "../../steps/written-simulations.ts";
 import {
   admissionRuns,
   deliveryRuns,
@@ -81,7 +82,7 @@ test("a candidate of PPPK enters, answers the first part and the interview, ends
     mark: MARK,
     endWaits: true,
     atCompletion: true,
-    rank: { outcomes: ["SCORE", "TEKNIS", "MSK", "WAWANCARA"], isRead: false },
+    rank: { outcomes: rankOutcomes("pppk"), isRead: false },
     scoreBoard: true,
     scoreReports: true,
   });

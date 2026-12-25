@@ -324,7 +324,11 @@ async fn ended(published: &Published, position: usize, right: bool) -> (String, 
 
 /// The value the board of `published` shows in the row of the entry at
 /// `position`, once `shown` holds of the board.
-async fn row_of(published: &Published, position: usize, shown: impl Fn(&Value) -> bool) -> Value {
+pub(crate) async fn row_of(
+    published: &Published,
+    position: usize,
+    shown: impl Fn(&Value) -> bool,
+) -> Value {
     let number = number_of(published, position).await;
     let board = board_once(&published.instance, &published.examination, shown).await;
     board["rows"]

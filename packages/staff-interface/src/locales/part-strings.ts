@@ -44,11 +44,6 @@ export const candidatesStrings = partStrings(
   () => import("./candidates/indonesian.ts"),
 );
 
-export const csvImportStrings = partStrings(
-  () => import("./csv-import/english.ts"),
-  () => import("./csv-import/indonesian.ts"),
-);
-
 export const examinationsStrings = partStrings(
   () => import("./examinations/english.ts"),
   () => import("./examinations/indonesian.ts"),
@@ -66,6 +61,12 @@ export const itemBankStrings = partStrings(
   () => import("./item-bank/indonesian.ts"),
 );
 export type ItemBankStrings = StringsOf<typeof itemBankStrings>;
+
+export const listEntryStrings = partStrings(
+  () => import("./list-entry/english.ts"),
+  () => import("./list-entry/indonesian.ts"),
+);
+export type ListEntryStrings = StringsOf<typeof listEntryStrings>;
 
 export const newTestStrings = partStrings(
   () => import("./new-test/english.ts"),

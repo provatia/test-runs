@@ -2,8 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectResult } from "../../steps/candidate.ts";
+import { touch } from "../../steps/hands.ts";
 import { closeExamination, releaseOthers } from "../../steps/staff.ts";
-import { admissionRuns } from "../steps/delivery.ts";
 import {
   answer,
   endControl,
@@ -14,10 +14,11 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { touch } from "../steps/hands.ts";
+import { kindsOfPackage, take } from "../../steps/take.ts";
+import { rankOutcomes } from "../../steps/written-simulations.ts";
+import { admissionRuns } from "../steps/delivery.ts";
 import { detailsRun, expectOptions } from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
-import { kindsOfPackage, take } from "../steps/take.ts";
 
 test.use({ timezoneId: TIME_ZONE });
 
@@ -105,7 +106,7 @@ test("a candidate of EPS-TOPIK answers Reading, waits for each recording of List
     candidates: [BUDI, CITRA, DODI],
     mark: `${MARK}b`,
     rank: {
-      outcomes: ["SCORE"],
+      outcomes: rankOutcomes("eps-topik"),
       isRead: false,
       // In the order of merit within the number selected.
       cut: { places: 1, multiple: 1, label: "Selecting number, HRD Korea" },

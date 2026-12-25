@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use provatia_kernel_client::{
     ContentQuery, CreateDelivery, DeliveryId, DeliveryQuery, EventQuery, EventType, EventWait,
-    ResourceId, ReviewPolicy,
+    ResourceId,
 };
 use provatia_kernel_testing::{IssuedCredential, move_to_item, send_as_candidate};
 use provatia_platform::access::Role;
@@ -181,12 +181,11 @@ async fn a_preview_of_a_test_version_is_taken_as_a_candidate_would_and_no_examin
     assert_eq!(preview_attempt["preview"], true);
     // The tenant's log ends with the attempt's completion, so the follower
     // has read it once its position is where the log ends.
-    let wait = EventWait::from_seconds(10).expect("a wait the kernel takes");
     let read = kernel(&credential)
         .read_events(&EventQuery {
             after: None,
             types: &[EventType::AttemptCompleted],
-            wait,
+            wait: EventWait::MAX,
         })
         .await
         .expect("the events");
@@ -582,19 +581,8 @@ async fn a_preview_whose_request_may_still_be_at_work_is_kept() {
     kernel(&credential)
         .create_delivery(
             &CreateDelivery {
-                test: &test,
-                test_version: 1,
                 title: Some(&name),
-                review_policy: ReviewPolicy::None,
-                ends_at: None,
-                end_waits_for_answers: false,
-                answers_final_when_chosen: false,
-                exposure_limit_percent: None,
-                break_seconds: None,
-                part_schedule: &[],
-                time_warning_minutes: None,
-                safe_exam_browser: None,
-                cat_engine_credentials: &[],
+                ..CreateDelivery::of(&test, 1)
             },
             "late-creation",
         )

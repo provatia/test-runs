@@ -16,11 +16,7 @@ use crate::{CONNECT_TIMEOUT, TOTAL_TIMEOUT, remove_on_drop};
 
 /// The variable naming a database on the server, as a user who may create
 /// and drop databases.
-pub(crate) const SERVER: &str = "PROVATIA_TEST_DATABASE_URL";
-
-/// The variable that sets the clock of every test's database off the server's,
-/// as [`SHIFTED_CLOCK`] says; not set, or empty, for none.
-const CLOCK_SHIFT: &str = "PROVATIA_TEST_DATABASE_CLOCK_SHIFT";
+const SERVER: &str = "PROVATIA_TEST_DATABASE_URL";
 
 /// What sets the clock of a database off the server's.
 const SHIFTED_CLOCK: &str = include_str!("shifted_clock.sql");
@@ -36,6 +32,23 @@ const POOL_SIZE: u32 = 3;
 /// load of several suites; a removal stopped on the way leaves a database
 /// that nothing can use.
 const REMOVAL_TIMEOUT: Duration = Duration::from_mins(10);
+
+/// The URL of the database that `PROVATIA_TEST_DATABASE_URL` names, which the
+/// tests that need no table share.
+///
+/// # Panics
+///
+/// Panics if the variable is not set.
+#[must_use]
+pub fn server_url() -> String {
+    std::env::var(SERVER).unwrap_or_else(|_| {
+        panic!("{SERVER} is not set: set it to a PostgreSQL URL whose user may create databases, as docs/testing.md describes")
+    })
+}
+
+/// Takes the use of its schema from every role that is not given it, as
+/// whoever hardens a database does.
+const HARDENED: &str = "REVOKE ALL ON SCHEMA public FROM PUBLIC";
 
 /// An empty database created for one test, and dropped when this is
 /// dropped.
@@ -59,9 +72,9 @@ impl TestDatabase {
         Self::create_owned(false).await
     }
 
-    /// Creates an empty database as `docs/installing.md#on-one-machine` has it: its
-    /// owner, whom [`url`](Self::url) names, is no superuser, and may create
-    /// roles. The roles of the services that the server has already are
+    /// Creates an empty database as `docs/installing.md#on-one-machine` has
+    /// it: its owner, whom [`url`](Self::url) names, is no superuser, and may
+    /// create roles. The roles of the services that the server has already are
     /// granted to the owner as PostgreSQL grants a role to the user who
     /// creates it, who may grant it and not act as it (PostgreSQL
     /// documentation, "Role Attributes"). A role that another test creates
@@ -83,18 +96,30 @@ impl TestDatabase {
     /// Panics as [`create`](Self::create) does, or if `shift` is no interval.
     pub async fn create_with_clock_off(shift: &str) -> Self {
         let database = Self::create().await;
-        database.shift_clock(shift).await;
+        let shifted = async {
+            let mut connection = connect(&database.url).await?;
+            sqlx::query("SELECT set_config('test.clock_shift', $1, false)")
+                .bind(shift)
+                .execute(&mut connection)
+                .await?;
+            sqlx::raw_sql(SHIFTED_CLOCK)
+                .execute(&mut connection)
+                .await?;
+            Ok::<_, Box<dyn Error + Send + Sync>>(())
+        };
+        shifted
+            .await
+            .unwrap_or_else(|error| panic!("the clock is not set off by {shift}: {error}"));
         database
     }
 
     /// Creates an empty database, of an owner of its own if `has_owner`.
     async fn create_owned(has_owner: bool) -> Self {
-        let server = std::env::var(SERVER).unwrap_or_else(|_| {
-            panic!("{SERVER} is not set: set it to a PostgreSQL URL whose user may create databases, as docs/testing.md describes")
-        });
+        let server = server_url();
         let name = TestRun::of(&server).new_name();
         let mut url = Url::parse(&server).unwrap_or_else(|_| panic!("{SERVER} is a URL"));
         url.set_path(&name);
+        let as_superuser = url.to_string();
         // Dropped from here on, whichever statement below fails.
         let mut database = Self {
             server,
@@ -130,34 +155,11 @@ impl TestDatabase {
                 .await
                 .unwrap_or_else(|error| panic!("the test database {name} is not created: {error}"));
         }
-        database.url = url.into();
-        if let Ok(shift) = std::env::var(CLOCK_SHIFT)
-            && !shift.is_empty()
-        {
-            database.shift_clock(&shift).await;
-        }
-        database
-    }
-
-    /// Sets the clock of the empty database off the server's by `shift`, an
-    /// interval of PostgreSQL's.
-    async fn shift_clock(&self, shift: &str) {
-        let mut url = Url::parse(&self.server).expect("the server's URL is one");
-        url.set_path(&self.name);
-        let shifted = async {
-            let mut connection = connect(url.as_str()).await?;
-            sqlx::query("SELECT set_config('test.clock_shift', $1, false)")
-                .bind(shift)
-                .execute(&mut connection)
-                .await?;
-            sqlx::raw_sql(SHIFTED_CLOCK)
-                .execute(&mut connection)
-                .await?;
-            Ok::<_, Box<dyn Error + Send + Sync>>(())
-        };
-        shifted
+        execute_on_server(&as_superuser, HARDENED.to_owned(), TOTAL_TIMEOUT)
             .await
-            .unwrap_or_else(|error| panic!("the clock is not set off by {shift}: {error}"));
+            .unwrap_or_else(|error| panic!("the test database {name} is not hardened: {error}"));
+        database.url = url.into();
+        database
     }
 
     /// The database's name.
@@ -277,19 +279,6 @@ impl TestDatabase {
     /// Panics if the database cannot be dumped or restored.
     pub async fn restored(&self) -> Self {
         let restored = Self::create().await;
-        let shift: Option<String> =
-            sqlx::query_scalar("SELECT current_setting('test.clock_shift', true)")
-                .fetch_one(&mut self.connect().await)
-                .await
-                .expect("the setting is read");
-        if let Some(shift) = shift {
-            restored.shift_clock(&shift).await;
-            // The dump holds them, and restores them before what reads them.
-            sqlx::query("DROP FUNCTION public.now(), public.clock_timestamp()")
-                .execute(&mut restored.connect().await)
-                .await
-                .expect("the functions of the clock are left to the dump");
-        }
         let mut server = restored.connect_to_server().await;
         let user: String = sqlx::query_scalar("SELECT current_user")
             .fetch_one(&mut server)
@@ -391,6 +380,28 @@ pub async fn database_now(pool: &PgPool) -> OffsetDateTime {
         .expect("the database tells the time")
 }
 
+/// Lets `by` pass at once by the clock of the database of `pool`, which
+/// [`TestDatabase::create_with_clock_off`] gave one of its own: for every
+/// session, those that are open and a statement that waits included, while
+/// `now()` of a transaction that is open stays when that began. What a
+/// service times by its own computer's clock, such as how long a request
+/// waits, does not pass with it.
+///
+/// # Panics
+///
+/// Panics if the database has no clock of its own.
+pub async fn pass_time(pool: &PgPool, by: Duration) {
+    let moved = sqlx::query(
+        "INSERT INTO test.clock
+         SELECT pg_catalog.clock_timestamp(), shift + $1 FROM test.clock ORDER BY since DESC LIMIT 1",
+    )
+    .bind(by)
+    .execute(pool)
+    .await
+    .expect("the database has a clock of its own");
+    assert_eq!(moved.rows_affected(), 1);
+}
+
 /// Waits until `count` connections to the database of `pool` wait for a lock
 /// another holds.
 ///
@@ -442,24 +453,46 @@ mod tests {
 
     use super::*;
 
+    /// As it has when a test waits: `clock_timestamp()` tells it, and
+    /// `now()` tells when the transaction began.
     #[tokio::test]
-    async fn a_database_with_a_clock_of_its_own_is_restored() {
-        let database = TestDatabase::create_with_clock_off("60 s").await;
-        sqlx::query("CREATE TABLE made (at timestamptz NOT NULL DEFAULT now())")
-            .execute(&mut database.connect().await)
+    async fn time_that_passes_has_passed_for_a_statement_that_waits() {
+        let database = TestDatabase::create_with_clock_off("0 s").await;
+        let pool = database.pool();
+        sqlx::raw_sql("CREATE TABLE held (id int); INSERT INTO held VALUES (1)")
+            .execute(&pool)
             .await
             .expect("the table is created");
+        let mut holder = pool.begin().await.expect("a transaction begins");
+        sqlx::query("UPDATE held SET id = 2")
+            .execute(&mut *holder)
+            .await
+            .expect("the row is held");
 
-        let restored = database.restored().await;
+        let mut waiting = pool.begin().await.expect("a transaction begins");
+        let ((off, begun), ()) = tokio::join!(
+            async {
+                sqlx::query("SELECT id FROM held FOR UPDATE")
+                    .execute(&mut *waiting)
+                    .await
+                    .expect("the row is held in its turn");
+                sqlx::query_as::<_, (f64, f64)>(
+                    "SELECT extract(epoch FROM clock_timestamp() - pg_catalog.clock_timestamp())::float8,
+                            extract(epoch FROM now() - pg_catalog.now())::float8",
+                )
+                .fetch_one(&mut *waiting)
+                .await
+                .expect("the time is read")
+            },
+            async {
+                wait_for_locks(&pool, 1).await;
+                pass_time(&pool, Duration::from_hours(1)).await;
+                holder.commit().await.expect("the row is released");
+            }
+        );
 
-        let off: f64 = sqlx::query_scalar(
-            "INSERT INTO made DEFAULT VALUES
-             RETURNING extract(epoch FROM at - pg_catalog.now())::float8",
-        )
-        .fetch_one(&mut restored.connect().await)
-        .await
-        .expect("the time is read");
-        assert!((off - 60.0).abs() < 0.5, "{off}");
+        assert!((off - 3_600.0).abs() < 0.5, "{off}");
+        assert!(begun.abs() < 0.5, "{begun}");
     }
 
     #[tokio::test]

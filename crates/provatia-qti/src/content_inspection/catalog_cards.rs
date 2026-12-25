@@ -1,8 +1,7 @@
 //! Catalog cards for a PNP document: of the cards of a document's
-//! catalogs, those that serve a support the PNP document activates at
-//! initialisation or offers as an option and does not prohibit, as
-//! [`NamedSupports::selects`] reads the PNP sets; and a document without its
-//! catalogs, so that the cards selected are the only ones it is shown with.
+//! catalogs, those of a support that is active or offered, as
+//! [`NamedSupports::selects`] tells; and a document without its catalogs, so
+//! that the cards selected are the only ones it is shown with.
 //!
 //! [`NamedSupports::selects`]: crate::pnp::NamedSupports::selects
 
@@ -67,8 +66,7 @@ impl AssessmentStimulus {
     ///     <access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0">
     ///       <sign-language xml:lang="ase"/>
     ///     </access-for-all-pnp>"#)?;
-    /// // The PNP document assigns sign language, but names it in no set.
-    /// assert!(stimulus.catalog_cards(&pnp).is_empty());
+    /// assert_eq!(stimulus.catalog_cards(&pnp)[0].catalog.as_str(), "mars");
     /// # Ok::<(), provatia_qti::DocumentError>(())
     /// ```
     #[must_use]

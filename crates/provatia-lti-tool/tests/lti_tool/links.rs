@@ -4,6 +4,7 @@
 use std::num::NonZeroU32;
 use std::time::Duration;
 
+use axum::http::StatusCode;
 use provatia_kernel_client::DeliveryId;
 use provatia_lti_tool::binding::Binding;
 use provatia_lti_tool::deep_links;
@@ -11,9 +12,9 @@ use provatia_lti_tool::id::DeepLinkId;
 use provatia_lti_tool::links::{self, BindingError, Link};
 use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation, ToolDatabase};
 use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
+use time::OffsetDateTime;
 
-use crate::support::{KERNEL, UNUSED_CREDENTIAL};
+use crate::support::{KERNEL, UNUSED_CREDENTIAL, kernel};
 
 fn delivery(suffix: &str) -> DeliveryId {
     DeliveryId::from(format!("dlv_01m92q79rwft48nwwxbdjt2j{suffix}"))
@@ -68,6 +69,33 @@ async fn a_link_is_bound_by_the_latest_of_the_command_and_deep_linking() {
         Some(rechosen),
         "the launch binds the link"
     );
+}
+
+/// The clock of the machine that answered the launch is ahead of the one that
+/// runs the command.
+///
+/// lti/registrations#Link bound from a machine whose clock is behind
+#[tokio::test]
+async fn the_command_replaces_a_binding_that_a_clock_ahead_has_timed() {
+    let tool = Installation::start(KERNEL).await;
+    let link = Link {
+        registration_id: tool.register_platform(UNUSED_CREDENTIAL).await,
+        deployment_id: DEPLOYMENT_ID,
+        resource_link_id: "link-1",
+    };
+    let pool = &tool.database.pool;
+    let ahead = OffsetDateTime::now_utc() + Duration::from_mins(1);
+    for (suffix, chosen_at) in [("aa", Some(ahead)), ("bb", None)] {
+        let binding = Binding {
+            delivery: delivery(suffix),
+            attempt_limit: None,
+        };
+        links::insert(pool, &link, &binding, chosen_at)
+            .await
+            .expect("a binding");
+        let bound = links::load(pool, &link).await.expect("a binding");
+        assert_eq!(bound, Some(binding));
+    }
 }
 
 /// The tool that a backup restores knows the choices made before it alone.
@@ -198,36 +226,45 @@ async fn a_deep_link_the_tool_never_gave_is_refused() {
     }
 }
 
-/// An administrator corrects the command after the first, and waits for the
+/// An operator corrects the command after the first, and waits for the
 /// database after the second, as when it has become a standby server.
+///
+/// lti/registrations#Link of a deployment that is not registered
 #[tokio::test]
 async fn a_link_not_bound_says_whether_the_deployment_or_the_database_is_at_fault() {
-    let tool = Installation::start(KERNEL).await;
-    let registration_id = tool.register_platform(UNUSED_CREDENTIAL).await;
-    let link = |deployment_id| Link {
-        registration_id,
-        deployment_id,
-        resource_link_id: "link-1",
+    let kernel = kernel(StatusCode::OK, 1.0, 1.0).await;
+    let tool = Installation::start(kernel.url().as_str()).await;
+    tool.register_platform(UNUSED_CREDENTIAL).await;
+    let issuer = tool.platform.issuer();
+    let bind = |deployment_id| {
+        let command = [
+            "link",
+            "bind",
+            "--issuer",
+            &issuer,
+            "--deployment-id",
+            deployment_id,
+            "--resource-link-id",
+            "link-1",
+            "--delivery-id",
+            "dlv_01m92q79rwft48nwwxbdjt2j29",
+        ];
+        let output = tool.run(env!("CARGO_BIN_EXE_provatia-lti-tool"), &command);
+        let error = String::from_utf8_lossy(&output.stderr).into_owned();
+        (output.status.code(), error)
     };
-    let binding = Binding {
-        delivery: delivery("aa"),
-        attempt_limit: None,
-    };
-    let pool = &tool.database.pool;
-    let unknown = links::insert(pool, &link("deployment-unknown"), &binding, None).await;
+    let (status, error) = bind("deployment-unknown");
+    assert_eq!(status, Some(2), "{error}");
     assert!(
-        matches!(unknown, Err(BindingError::UnknownDeployment)),
-        "{unknown:?}"
+        error.contains("the deployment is not registered"),
+        "{error}"
     );
 
-    let options = PgPool::connect_options(pool)
-        .as_ref()
-        .clone()
-        .options([("default_transaction_read_only", "on")]);
-    let read_only = PgPoolOptions::new().connect_lazy_with(options);
-    let unwritten = links::insert(&read_only, &link(DEPLOYMENT_ID), &binding, None).await;
-    assert!(
-        matches!(unwritten, Err(BindingError::Database(_))),
-        "{unwritten:?}"
-    );
+    sqlx::query("REVOKE INSERT ON links FROM provatia_lti_registration")
+        .execute(&tool.database.pool)
+        .await
+        .expect("a database that takes no link");
+    let (status, error) = bind(DEPLOYMENT_ID);
+    assert_eq!(status, Some(1), "{error}");
+    assert!(error.contains("the database failed"), "{error}");
 }

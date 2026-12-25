@@ -7,9 +7,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "A"
-                ],
                 "seed": 6791897765849424158
               },
               "version": 1
@@ -24,12 +21,11 @@
                   ]
                 },
                 "completionStatus": "unknown",
-                "durationMilliseconds": 20000,
+                "durationMilliseconds": 30000,
                 "endedAttempt": "counted",
                 "given": [
                   "RESPONSE"
                 ],
-                "interactingSince": 1767603640000,
                 "maxAttempts": 2,
                 "numAttempts": 1,
                 "outcomes": {
@@ -59,8 +55,8 @@
                   }
                 },
                 "seed": 6791897765849424158,
-                "state": "interacting",
-                "stoppedInteracting": 1767603640000,
+                "state": "suspended",
+                "stoppedInteracting": 1767603650000,
                 "validateResponses": false
               },
               "version": 1
@@ -75,15 +71,15 @@
                 "entered": true,
                 "position": 1,
                 "reported": 0,
-                "requested": 1767603600000,
+                "requested": 1767603650000,
                 "section": "A",
                 "testPart": "P1"
               }
             ],
-            "clock": 1767603640000,
+            "awaiting": "A",
             "durationMilliseconds": {
-              "A": 30000,
-              "P1": 30000
+              "A": 40000,
+              "P1": 40000
             },
             "given": [
               [
@@ -92,19 +88,19 @@
               ]
             ],
             "planLength": 1,
-            "position": 0,
+            "position": 1,
             "processed": true,
             "random": 3405187124814469334,
             "state": "interacting",
             "suspended": false,
-            "testDurationMilliseconds": 30000,
+            "testDurationMilliseconds": 40000,
             "testGrantedMilliseconds": 0,
             "testPart": "P1"
           },
           "version": 1
         }
       },
-      "steps": 4,
+      "steps": 5,
       "versions": {}
     },
     {
@@ -113,9 +109,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "A"
-                ],
                 "seed": 6791897765849424158
               },
               "version": 1
@@ -143,6 +136,7 @@
                     }
                   }
                 },
+                "furtherAttempts": 1,
                 "given": [
                   "RESPONSE"
                 ],
@@ -185,9 +179,6 @@
           "1": {
             "instance": {
               "state": {
-                "sections": [
-                  "A"
-                ],
                 "seed": 17405687883870564846
               },
               "version": 1
@@ -233,7 +224,7 @@
           "version": 1
         }
       },
-      "steps": 9,
+      "steps": 10,
       "versions": {}
     }
   ]

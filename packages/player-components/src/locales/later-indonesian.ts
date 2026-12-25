@@ -42,6 +42,9 @@ export const INDONESIAN_LATER: LaterStrings = {
     response: "Jawaban Anda",
     correct: "Jawaban benar",
     explanation: "Pembahasan",
+    awaitingMarks:
+      "Sebagian jawaban masih dinilai, jadi halaman ini bisa berubah.",
+    awaitsMark: "Menunggu penilaian",
     score: (score, maximum) =>
       `Skor: ${score.toLocaleString("id")}${maximum === undefined ? "" : ` dari ${maximum.toLocaleString("id")}`}`,
   },

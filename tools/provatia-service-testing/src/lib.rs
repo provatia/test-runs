@@ -1,5 +1,4 @@
-//! Helpers for the tests of more than one crate and for
-//! `provatia-conformance`, which `README.md` lists.
+//! Helpers for the tests of more than one crate, which `README.md` lists.
 
 mod collector;
 pub mod content;
@@ -32,12 +31,14 @@ pub use http::{http_client, http_client_builder};
 pub use local_server::LocalServer;
 pub use log_capture::LogCapture;
 pub use port::free_address;
-pub use process::{output, output_with_input, output_within};
+pub use process::{output, output_with_input, output_within, stops_while_it_starts};
 pub use removal::remove_on_drop;
 pub use schema::validate_against_schema;
 pub use stand_in::StandIn;
 pub use statement_log::{LoggedStatement, StatementLog};
-pub use test_database::{TestDatabase, database_now, end_waiting_connections, wait_for_locks};
+pub use test_database::{
+    TestDatabase, database_now, end_waiting_connections, pass_time, server_url, wait_for_locks,
+};
 pub use time::seconds_since_epoch;
 
 use std::time::Duration;

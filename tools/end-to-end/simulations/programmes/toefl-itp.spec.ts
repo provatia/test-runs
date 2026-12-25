@@ -13,7 +13,7 @@ import {
 } from "../../steps/simulation.ts";
 import { admissionRuns } from "../steps/delivery.ts";
 import { expectOptions } from "../steps/question-screen.ts";
-import { resultLaterRun } from "../steps/results.ts";
+import { resultLaterRun, terminatedRuns } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 
 test.use({ timezoneId: TIME_ZONE });
@@ -78,5 +78,6 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
     );
   });
   await admissionRuns(runs, browser, simulation);
+  await terminatedRuns(runs, browser, simulation);
   runs.write();
 });

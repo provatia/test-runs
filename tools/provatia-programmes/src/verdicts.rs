@@ -1,13 +1,14 @@
 //! The verdicts of each testing programme: that they concern the demands of
-//! its sheets, name scripts that exist, and say what an unmet one observed;
-//! and that each agrees with the runs that show it.
+//! its sheets and name scripts that exist, and that each agrees with the runs
+//! that show it.
 
 use std::collections::BTreeMap;
 
 use provatia_conformance::Verdict;
-use serde_json::Value;
+use serde::Deserialize;
 
-use crate::sheets::{PRACTICE, Programme, Schemas, VERDICTS, violations};
+use crate::cited::listed;
+use crate::sheets::{Demand, Demands, Programme, VERDICTS};
 
 /// The testing programme on whose reference simulation the practice demands
 /// are run.
@@ -20,76 +21,89 @@ pub(crate) const RUNS: &str = "runs";
 /// of `tools/end-to-end` performs.
 const BROWSER: &str = "browser: ";
 
-/// Each problem of the verdicts of `programme`: against their schema; a
-/// demand its sheets name, or a practice demand on [`PRACTICE_PROGRAMME`], with
-/// no verdict; a verdict on a demand its sheets do not name, unless a practice
-/// demand on [`PRACTICE_PROGRAMME`], or on one outside a simulation; a run
-/// of a script that `scripts`, the scripts of its directory `runs`, does not
-/// hold; and a script that no verdict names.
+/// The verdict recorded on each demand of a testing programme, by the
+/// demand's identifier.
+pub(crate) type Verdicts = BTreeMap<String, Recorded>;
+
+/// A verdict, with the runs that show it: a script of the directory `runs`,
+/// by its file, or a run in a browser, as `browser: ` and its name.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "verdict", rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) enum Recorded {
+    Met {
+        #[serde(deserialize_with = "listed")]
+        runs: Vec<String>,
+    },
+    Unmet {
+        #[serde(deserialize_with = "listed")]
+        runs: Vec<String>,
+        /// What the run observed in place of what the demand asks.
+        #[expect(dead_code, reason = "people read it")]
+        observed: String,
+    },
+}
+
+impl Recorded {
+    fn runs(&self) -> &[String] {
+        match self {
+            Self::Met { runs } | Self::Unmet { runs, .. } => runs,
+        }
+    }
+}
+
+/// Each problem of the verdicts of `programme`: a demand its sheets name, or
+/// a practice demand on [`PRACTICE_PROGRAMME`], with no verdict; a verdict on
+/// a demand its sheets do not name, unless a practice demand on
+/// [`PRACTICE_PROGRAMME`], or on one outside a simulation; a run of a script
+/// that `scripts`, the scripts of its directory `runs`, does not hold; and a
+/// script that no verdict names.
 pub(crate) fn problems(
-    schemas: &Schemas,
     programme: &Programme,
-    demands: &Value,
+    demands: &Demands,
     scripts: &[String],
 ) -> Vec<String> {
     let path = programme.path(VERDICTS);
-    let mut problems = violations(&schemas.verdicts, &programme.verdicts, &path);
-    let Some(verdicts) = programme.verdicts.as_object() else {
-        return problems;
-    };
+    let verdicts = &programme.verdicts;
     let named = programme.demands();
-    let judged = demands
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter(|(demand, entry)| {
-            !entry["outside"].is_string()
-                && (named.contains(demand.as_str())
-                    || (entry["source"] == PRACTICE && programme.name == PRACTICE_PROGRAMME))
-        });
-    problems.extend(
-        judged
-            .filter(|(demand, _)| !verdicts.contains_key(*demand))
-            .map(|(demand, _)| {
-                format!("{path}: /{demand}: no verdict, and no run, judges the demand")
-            }),
-    );
-    for (demand, verdict) in verdicts {
-        let place = format!("{path}: /{demand}");
-        let entry = &demands[demand];
-        let practice = entry["source"] == PRACTICE && programme.name == PRACTICE_PROGRAMME;
-        if entry["outside"].is_string() {
+    let is_judged = |id: &str, demand: Option<&Demand>| {
+        named.contains(id)
+            || (programme.name == PRACTICE_PROGRAMME && demand.is_some_and(Demand::is_practice))
+    };
+    let mut problems = Vec::new();
+    for (id, demand) in demands {
+        let is_judged = demand.outside.is_none() && is_judged(id, Some(demand));
+        if is_judged && !verdicts.contains_key(id) {
+            problems.push(format!(
+                "{path}: /{id}: no verdict, and no run, judges the demand"
+            ));
+        }
+    }
+    for (id, verdict) in verdicts {
+        let place = format!("{path}: /{id}");
+        let demand = demands.get(id);
+        if demand.is_some_and(|demand| demand.outside.is_some()) {
             problems.push(format!(
                 "{place}: a verdict on a demand outside a simulation"
             ));
-        } else if !named.contains(demand.as_str()) && !practice {
+        } else if !is_judged(id, demand) {
             problems.push(format!(
                 "{place}: a verdict on a demand that no sheet of the programme names"
             ));
         }
+        let runs = verdict.runs().iter();
+        let missing = runs.filter(|run| !run.starts_with(BROWSER) && !scripts.contains(run));
         problems.extend(
-            runs(verdict)
-                .filter(|run| {
-                    !run.starts_with(BROWSER) && !scripts.iter().any(|script| script == run)
-                })
-                .map(|run| format!("{place}: names the run {run}, which {RUNS}/ does not hold")),
+            missing.map(|run| format!("{place}: names the run {run}, which {RUNS}/ does not hold")),
         );
     }
-    problems.extend(
-        scripts
-            .iter()
-            .filter(|script| {
-                !verdicts
-                    .values()
-                    .any(|verdict| runs(verdict).any(|run| run == *script))
-            })
-            .map(|script| {
-                format!(
-                    "{}/{script}: no verdict names the script",
-                    programme.path(RUNS)
-                )
-            }),
-    );
+    let is_named = |script: &String| verdicts.values().any(|of| of.runs().contains(script));
+    let spare = scripts.iter().filter(|script| !is_named(script));
+    problems.extend(spare.map(|script| {
+        format!(
+            "{}/{script}: no verdict names the script",
+            programme.path(RUNS)
+        )
+    }));
     problems
 }
 
@@ -104,37 +118,32 @@ pub(crate) fn disagreements(
     browser: bool,
 ) -> Vec<String> {
     let path = programme.path(VERDICTS);
-    let Some(verdicts) = programme.verdicts.as_object() else {
-        return Vec::new();
-    };
     let mut disagreements = Vec::new();
-    for (demand, verdict) in verdicts {
+    for (demand, verdict) in &programme.verdicts {
         let place = format!("{path}: /{demand}");
-        let mut outcomes = Vec::new();
-        for run in runs(verdict).filter(|run| browser || !run.starts_with(BROWSER)) {
-            match results.get(run) {
-                Some(outcome) => outcomes.push((run, outcome)),
-                None => disagreements.push(format!("{place}: its run {run} was not run")),
+        let mut passed = 0;
+        for run in verdict.runs() {
+            // A run left unjudged may be the one that shows a demand unmet.
+            if run.starts_with(BROWSER) && !browser {
+                continue;
             }
+            let problem = match (results.get(run), verdict) {
+                (None, _) => format!("its run {run} was not run"),
+                (Some(Verdict::Passed), _) => {
+                    passed += 1;
+                    continue;
+                }
+                (Some(Verdict::Pending(reason)), _) => {
+                    format!("its run {run} is pending: {reason}")
+                }
+                (Some(Verdict::Failed(seen)), Recorded::Met { .. }) => {
+                    format!("recorded met, and its run {run} failed: {seen}")
+                }
+                (Some(Verdict::Failed(_)), Recorded::Unmet { .. }) => continue,
+            };
+            disagreements.push(format!("{place}: {problem}"));
         }
-        if verdict["verdict"] == "met" {
-            disagreements.extend(outcomes.iter().filter_map(|(run, outcome)| match outcome {
-                Verdict::Passed => None,
-                Verdict::Failed(problem) => Some(format!(
-                    "{place}: recorded met, and its run {run} failed: {problem}"
-                )),
-                Verdict::Pending(reason) => Some(format!(
-                    "{place}: recorded met, and its run {run} is pending: {reason}"
-                )),
-            }));
-        } else if !outcomes.is_empty()
-            // A run left unjudged may be the one that shows the demand
-            // unmet.
-            && outcomes.len() == runs(verdict).count()
-            && outcomes
-                .iter()
-                .all(|(_, outcome)| matches!(outcome, Verdict::Passed))
-        {
+        if matches!(verdict, Recorded::Unmet { runs, .. } if runs.len() == passed) {
             disagreements.push(format!(
                 "{place}: recorded unmet, and its runs pass: the demand is met"
             ));
@@ -143,21 +152,12 @@ pub(crate) fn disagreements(
     disagreements
 }
 
-/// The runs of the verdict `verdict`.
-fn runs(verdict: &Value) -> impl Iterator<Item = &str> {
-    verdict["runs"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::test_material::{demands, programme, schemas};
+    use crate::test_material::{demand, demands, programme};
 
     const PATH: &str = "programmes/toefl-itp/runs/verdicts.json";
 
@@ -180,11 +180,11 @@ mod tests {
     #[test]
     fn verdicts_that_runs_bear_out_pass() {
         assert_eq!(
-            problems(&schemas(), &programme(), &demands(), &scripts()),
+            problems(&programme().read(), &demands(), &scripts()),
             Vec::<String>::new()
         );
         assert_eq!(
-            disagreements(&programme(), &results(), true),
+            disagreements(&programme().read(), &results(), true),
             Vec::<String>::new()
         );
     }
@@ -200,7 +200,7 @@ mod tests {
             ),
         );
         assert_eq!(
-            disagreements(&programme(), &results, true),
+            disagreements(&programme().read(), &results, true),
             [format!(
                 "{PATH}: /time-limit-of-a-part: recorded met, and its run time-limit.json failed: step 4: /test/state: expected \"closed\", reported \"interacting\""
             )]
@@ -213,7 +213,7 @@ mod tests {
         let mut results = results();
         results.insert("recording.json".to_owned(), Verdict::Passed);
         assert_eq!(
-            disagreements(&programme(), &results, true),
+            disagreements(&programme().read(), &results, true),
             [format!(
                 "{PATH}: /recording-plays-once-by-itself: recorded unmet, and its runs pass: the demand is met"
             )]
@@ -221,23 +221,23 @@ mod tests {
     }
 
     #[test]
-    fn a_run_that_is_pending_or_not_run_shows_no_demand_met() {
-        let mut results = results();
-        results.insert(
-            "time-limit.json".to_owned(),
-            Verdict::Pending("no tests".to_owned()),
-        );
-        results.remove("recording.json");
-        assert_eq!(
-            disagreements(&programme(), &results, true),
+    fn a_run_that_is_pending_or_was_not_run_bears_out_no_verdict() {
+        let pending = scripts().into_iter();
+        let pending = pending.map(|run| (run, Verdict::Pending("no tests".to_owned())));
+        let said = |what: &str| {
             [
-                format!(
-                    "{PATH}: /recording-plays-once-by-itself: its run recording.json was not run"
-                ),
-                format!(
-                    "{PATH}: /time-limit-of-a-part: recorded met, and its run time-limit.json is pending: no tests"
-                ),
+                format!("{PATH}: /recording-plays-once-by-itself: its run recording.json {what}"),
+                format!("{PATH}: /time-limit-of-a-part: its run time-limit.json {what}"),
             ]
+        };
+        let programme = programme().read();
+        assert_eq!(
+            disagreements(&programme, &pending.collect(), true),
+            said("is pending: no tests")
+        );
+        assert_eq!(
+            disagreements(&programme, &BTreeMap::new(), true),
+            said("was not run")
         );
     }
 
@@ -249,7 +249,7 @@ mod tests {
         let mut results = results();
         results.insert("recording.json".to_owned(), Verdict::Passed);
         assert_eq!(
-            disagreements(&programme, &results, false),
+            disagreements(&programme.read(), &results, false),
             Vec::<String>::new()
         );
     }
@@ -262,11 +262,11 @@ mod tests {
         programme.verdicts["time-limit-of-a-part"]["runs"] =
             json!(["time-limit.json", "browser: time"]);
         assert_eq!(
-            disagreements(&programme, &results(), false),
+            disagreements(&programme.read(), &results(), false),
             Vec::<String>::new()
         );
         assert_eq!(
-            disagreements(&programme, &results(), true),
+            disagreements(&programme.read(), &results(), true),
             [
                 format!(
                     "{PATH}: /recording-plays-once-by-itself: its run browser: listening was not run"
@@ -282,7 +282,7 @@ mod tests {
             Verdict::Failed("no timer".to_owned()),
         );
         assert_eq!(
-            disagreements(&programme, &results, true),
+            disagreements(&programme.read(), &results, true),
             [
                 format!(
                     "{PATH}: /recording-plays-once-by-itself: recorded unmet, and its runs pass: the demand is met"
@@ -293,7 +293,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            problems(&schemas(), &programme, &demands(), &scripts()),
+            problems(&programme.read(), &demands(), &scripts()),
             Vec::<String>::new()
         );
     }
@@ -309,8 +309,7 @@ mod tests {
             .remove("time-limit-of-a-part");
         assert_eq!(
             problems(
-                &schemas(),
-                &programme,
+                &programme.read(),
                 &demands(),
                 &["recording.json".to_owned()]
             ),
@@ -323,18 +322,18 @@ mod tests {
     #[test]
     fn a_practice_demand_is_judged_on_skd_cpns_alone() {
         let mut demands = demands();
-        demands["start-without-invigilator"] = json!({
-            "statement": "A candidate starts without an invigilator.",
-            "source": PRACTICE,
-        });
+        demands.insert(
+            "start-without-invigilator".to_owned(),
+            demand(json!({ "statement": "A candidate starts alone.", "source": "practice" })),
+        );
         assert_eq!(
-            problems(&schemas(), &programme(), &demands, &scripts()),
+            problems(&programme().read(), &demands, &scripts()),
             Vec::<String>::new()
         );
         let mut programme = programme();
         programme.name = PRACTICE_PROGRAMME.to_owned();
         assert_eq!(
-            problems(&schemas(), &programme, &demands, &scripts()),
+            problems(&programme.read(), &demands, &scripts()),
             [
                 "programmes/skd-cpns/runs/verdicts.json: /start-without-invigilator: no verdict, and no run, judges the demand"
             ]
@@ -350,10 +349,11 @@ mod tests {
             .expect("the verdict is an object")
             .remove("observed");
         assert_eq!(
-            problems(&schemas(), &programme, &demands(), &scripts()),
-            [format!(
-                "{PATH}: /recording-plays-once-by-itself: \"observed\" is a required property"
-            )]
+            programme
+                .programme()
+                .expect_err("it is refused")
+                .to_string(),
+            format!("{PATH}: /recording-plays-once-by-itself: missing field `observed`")
         );
     }
 
@@ -362,11 +362,13 @@ mod tests {
         let mut programme = programme();
         programme.verdicts["volume-control"] = json!({ "verdict": "met", "runs": ["volume.json"] });
         let mut demands = demands();
-        demands["volume-control"] = json!({ "statement": "The candidate sets the volume." });
+        demands.insert(
+            "volume-control".to_owned(),
+            demand(json!({ "statement": "The candidate sets the volume." })),
+        );
         assert_eq!(
             problems(
-                &schemas(),
-                &programme,
+                &programme.read(),
                 &demands,
                 &[scripts(), vec!["spare.json".to_owned()]].concat()
             ),

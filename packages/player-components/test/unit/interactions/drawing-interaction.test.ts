@@ -1,19 +1,18 @@
-import type { QtiValue, ResponseId } from "@provatia/kernel-client";
-import {
-  activate,
-  draw,
-  MODALITIES,
-} from "@provatia/player-testing/modalities";
+import { fileValue } from "@provatia/attempt-controller";
+import type { FileId, QtiValue, ResponseId } from "@provatia/kernel-client";
+import { draw, MODALITIES } from "@provatia/player-testing/modalities";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import {
+  type ProvatiaItem,
   RenderingFailedEvent,
+  RetrieveFileEvent,
   UnloadableImageError,
 } from "../../../src/index.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
-import { placeInteraction, type Placement } from "../../placed-item.ts";
+import { partOf, placeInteraction, type Placement } from "../../placed-item.ts";
 
 /**
  * A drawing interaction on the image `canvas`, of 300 by 200 and transparent
@@ -52,6 +51,15 @@ async function placeCanvas(markup: string, shown?: Placement) {
   return { ...placed, canvas };
 }
 
+/** How opaque `canvas` is at `x`, `y`, from 0 to 255. */
+function alphaAt(
+  canvas: HTMLCanvasElement | undefined,
+  x: number,
+  y: number,
+): number | undefined {
+  return canvas?.getContext("2d")?.getImageData(x, y, 1, 1).data[3];
+}
+
 /** The image a file response holds, decoded. */
 async function imageOf(value: QtiValue | undefined) {
   const file = (value as { base: { file: { mime: string; data: string } } })
@@ -76,7 +84,7 @@ test("a line drawn on a PNG canvas records a PNG file of the canvas's size holdi
   // From the centre, 150 100, ten to the left, a point, then twenty to the
   // right, a second point: a line from 140 100 to 160 100.
   await userEvent.keyboard(
-    "{Shift>}{ArrowLeft}{/Shift} {Shift>}{ArrowRight}{ArrowRight}{/Shift} {Escape}",
+    "{Shift>}{ArrowLeft}{/Shift} {Shift>}{ArrowRight}{ArrowRight}{/Shift}{Enter}{Escape}",
   );
   const { file, image, context } = await imageOf(reported.get("RESPONSE"));
   expect(file.mime).toBe("image/png");
@@ -85,25 +93,14 @@ test("a line drawn on a PNG canvas records a PNG file of the canvas's size holdi
   expect(context?.getImageData(150, 50, 1, 1).data[3]).toBe(0);
 });
 
-test("a canvas whose image is a JPEG records a JPEG, and clearing every line records no file", async () => {
-  const { component, canvas, reported } = await placeCanvas(
-    canvasOf("canvas.jpg"),
-  );
+test("a canvas whose image is a JPEG records a JPEG", async () => {
+  const { canvas, reported } = await placeCanvas(canvasOf("canvas.jpg"));
   canvas.focus();
   await userEvent.keyboard(" {Escape}");
   expect(
     (reported.get("RESPONSE") as { base: { file: { mime: string } } }).base.file
       .mime,
   ).toBe("image/jpeg");
-  await component.updateComplete;
-  const clear = [
-    ...(component.shadowRoot?.querySelectorAll("button") ?? []),
-  ].find((button) => button.textContent.trim() === "Clear");
-  if (!clear) {
-    throw new Error("the interaction offers no control that clears");
-  }
-  await userEvent.click(clear);
-  expect(reported.get("RESPONSE")).toEqual({ base: null });
 });
 
 /** player/rendering#Image reached by the keyboard */
@@ -124,110 +121,255 @@ test("what the keys do is shown once the keyboard reaches the canvas, until the 
 });
 
 /** player/rendering#Drawing cleared by a slip */
-test("what was cleared is brought back by the control that cleared it, until the candidate draws anew", async () => {
-  const { item, component, canvas, reported } = await placeCanvas(
+test("a drawing cleared is brought back by the control that cleared it, until the candidate draws anew", async () => {
+  const { component, canvas, reported } = await placeCanvas(
     canvasOf("canvas.png"),
   );
-  const control = (text: string) =>
-    [...(component.shadowRoot?.querySelectorAll("button") ?? [])].find(
-      (button) => button.textContent.trim() === text,
-    );
-  const { clear, restore } = ENGLISH.strings.drawing;
   canvas.focus();
-  // A line that has ended, and one that has not.
+  // A line that has ended, and one that has not, nor been recorded.
   await userEvent.keyboard(" {Escape}{Shift>}{ArrowLeft}{/Shift} ");
-  await item.readResponses();
-  await component.readResponse();
-  const drawn = reported.get("RESPONSE");
-  await userEvent.click(control(clear) ?? canvas);
+  const control = partOf(component, ".clear", "control that clears");
+  const drawn = () => [140, 150].map((x) => alphaAt(canvas, x, 100));
+  await userEvent.click(control);
+  await component.updateComplete;
   expect(reported.get("RESPONSE")).toEqual({ base: null });
-  await userEvent.click(control(restore) ?? canvas);
-  expect(reported.get("RESPONSE")).toEqual(drawn);
-  await userEvent.click(control(clear) ?? canvas);
+  expect(drawn()).toEqual([0, 0]);
+
+  await userEvent.click(control);
+  await drawable(canvas);
+  expect(drawn()).toEqual([255, 255]);
+  const { context } = await imageOf(reported.get("RESPONSE"));
+  expect([140, 150].map((x) => alphaAt(context?.canvas, x, 100))).toEqual([
+    255, 255,
+  ]);
+  expect(component.shadowRoot?.activeElement).toBe(control);
+
+  await userEvent.click(control);
   canvas.focus();
   await userEvent.keyboard(" {Escape}");
   await component.updateComplete;
-  expect(control(restore)).toBeUndefined();
-  expect(control(clear)?.hasAttribute("aria-disabled")).toBe(false);
+  expect(control.textContent.trim()).toBe(ENGLISH.strings.answer.clear);
 });
 
-test("a drawing the response recorded before is shown on the canvas", async () => {
-  const first = await placeCanvas(canvasOf("canvas.png"));
-  first.canvas.focus();
-  await userEvent.keyboard(" {Escape}");
-  const drawn = first.reported.get("RESPONSE");
-  first.item.remove();
-  const { item, canvas } = await placeCanvas(canvasOf("canvas.png"));
-  const responses: Readonly<Record<string, QtiValue>> = {
-    RESPONSE: drawn ?? { base: null },
+/** A response that holds a drawing as the kernel gives it, by its identifier. */
+function heldDrawing(): Readonly<Record<ResponseId, QtiValue>> {
+  return {
+    ["RESPONSE" as ResponseId]: {
+      base: { file: { mime: "image/png", id: "fil_1" } },
+    },
   };
-  item.responses = responses;
-  await expect
-    .poll(() => canvas.getContext("2d")?.getImageData(150, 100, 1, 1).data[3])
-    .toBe(255);
-});
+}
 
-test("the control that clears refuses its activation while a drawing the response recorded before loads", async () => {
-  const first = await placeCanvas(canvasOf("canvas.png"));
-  first.canvas.focus();
-  await userEvent.keyboard(" {Escape}");
-  const drawn = first.reported.get("RESPONSE");
-  first.item.remove();
+/** A PNG file of 300 by 200 pixels with a point at its centre. */
+async function pointAtCentre(): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 300;
+  canvas.height = 200;
+  canvas.getContext("2d")?.fillRect(145, 95, 10, 10);
+  return new Promise((resolve) => {
+    canvas.toBlob((file) => resolve(file ?? new Blob()), "image/png");
+  });
+}
+
+/**
+ * Has the host of `item` answer each request for the bytes of a file with
+ * what `answer` gives, and returns the files asked for.
+ */
+function answerFiles(
+  item: ProvatiaItem,
+  answer: () => Promise<Blob>,
+): FileId[] {
+  const asked: FileId[] = [];
+  item.addEventListener(RetrieveFileEvent.type, (event) => {
+    asked.push(event.file);
+    event.bytes = answer();
+  });
+  return asked;
+}
+
+/** Whether something is drawn at the centre of `canvas`. */
+function isDrawnAtCentre(canvas: HTMLCanvasElement): boolean {
+  return alphaAt(canvas, 150, 100) === 255;
+}
+
+/** What `component` says of a drawing that the canvas does not show, if it does. */
+function saidOf(component: Element): string {
+  return ["status", "alert"]
+    .map((role) => component.shadowRoot?.querySelector(`[role="${role}"] `))
+    .map((element) => element?.textContent.replace(/\s+/g, " ").trim() ?? "")
+    .join("");
+}
+
+/** player/rendering#Drawing on its way */
+/** player/rendering#Drawing over a file still to come */
+test("a drawing the response names alone is asked of the host once, takes no line until it shows, which would be recorded without it, and takes one over it then", async () => {
   const { item, component, canvas, reported } = await placeCanvas(
     canvasOf("canvas.png"),
   );
-  const responses: Readonly<Record<string, QtiValue>> = {
-    RESPONSE: drawn ?? { base: null },
-  };
-  item.responses = responses;
+  const coming = Promise.withResolvers<Blob>();
+  const asked = answerFiles(item, () => coming.promise);
+  item.responses = heldDrawing();
   await component.updateComplete;
-  const clear = [
-    ...(component.shadowRoot?.querySelectorAll("button") ?? []),
-  ].find((button) => button.textContent.trim() === "Clear");
-  expect(clear?.getAttribute("aria-disabled")).toBe("true");
-  clear?.click();
-  await expect
-    .poll(() => canvas.getContext("2d")?.getImageData(150, 100, 1, 1).data[3])
-    .toBe(255);
-  expect(reported.has("RESPONSE")).toBe(false);
-});
-
-/** player/rendering#Drawing over a file still to come */
-test("a drawing whose bytes are still to come takes no line, which would be recorded without it, and takes one over it once they have", async () => {
-  const first = await placeCanvas(canvasOf("canvas.png"));
-  first.canvas.focus();
-  await userEvent.keyboard(" {Escape}");
-  const { file } = (
-    first.reported.get("RESPONSE") as {
-      base: { file: { mime: string; data: string } };
-    }
-  ).base;
-  first.item.remove();
-  const held = (data?: string): Readonly<Record<string, QtiValue>> => ({
-    RESPONSE: {
-      base: {
-        file: {
-          mime: file.mime,
-          id: "fil_1",
-          ...(data === undefined ? {} : { data }),
-        },
-      },
-    },
-  });
-  const { item, canvas, reported } = await placeCanvas(canvasOf("canvas.png"));
-  item.responses = held();
-  await item.updateComplete;
+  const { loading } = ENGLISH.strings.drawing;
+  await expect.poll(() => saidOf(component)).toBe(loading);
+  expect(component.shadowRoot?.querySelector(".clear")).toBeNull();
   expect(canvas.getAttribute("aria-disabled")).toBe("true");
   canvas.focus();
   await userEvent.keyboard("{ArrowLeft} {Escape}");
   await item.readResponses();
   expect(reported.has("RESPONSE")).toBe(false);
 
-  item.responses = held(file.data);
+  // The same file, as the item retrieved again for new asset URLs gives it.
+  item.responses = heldDrawing();
+  await item.updateComplete;
+  coming.resolve(await pointAtCentre());
   await drawable(canvas);
+  expect(saidOf(component)).toBe("");
+  expect(isDrawnAtCentre(canvas)).toBe(true);
+  item.responses = heldDrawing();
+  await item.updateComplete;
+  expect(asked).toEqual(["fil_1"]);
+
   await userEvent.keyboard(
     "{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift} {Escape}",
   );
+  const { context } = await imageOf(reported.get("RESPONSE"));
+  expect(context?.getImageData(150, 100, 1, 1).data[3]).toBe(255);
+});
+
+/** player/rendering#Drawing of another page */
+test("a drawing that another page recorded takes the place of the lines drawn here, and so does none", async () => {
+  const { item, component, canvas, reported } = await placeCanvas(
+    canvasOf("canvas.png"),
+  );
+  answerFiles(item, pointAtCentre);
+  canvas.focus();
+  // A point 30 to the left of the centre.
+  await userEvent.keyboard(
+    "{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift} {Escape}",
+  );
+  expect(alphaAt(canvas, 120, 100)).toBe(255);
+  item.responses = heldDrawing();
+  await expect.poll(() => alphaAt(canvas, 150, 100)).toBe(255);
+  expect(alphaAt(canvas, 120, 100)).toBe(0);
+
+  await userEvent.keyboard(
+    "{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift} {Escape}",
+  );
+  const { context } = await imageOf(reported.get("RESPONSE"));
+  expect([90, 120, 150].map((x) => alphaAt(context?.canvas, x, 100))).toEqual([
+    255, 0, 255,
+  ]);
+
+  item.responses = { ["RESPONSE" as ResponseId]: { base: null } };
+  await item.updateComplete;
+  await component.updateComplete;
+  expect([90, 120, 150].map((x) => alphaAt(canvas, x, 100))).toEqual([0, 0, 0]);
+});
+
+/** player/rendering#Line under way as another page records */
+test("a line still under way as another page's drawing comes is kept, and recorded", async () => {
+  const { item, component, canvas, reported } = await placeCanvas(
+    canvasOf("canvas.png"),
+  );
+  answerFiles(item, pointAtCentre);
+  canvas.focus();
+  await userEvent.keyboard(
+    "{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift} ",
+  );
+  item.responses = heldDrawing();
+  await item.updateComplete;
+  await component.updateComplete;
+  await userEvent.keyboard("{Escape}");
+  const { context } = await imageOf(reported.get("RESPONSE"));
+  expect([120, 150].map((x) => alphaAt(context?.canvas, x, 100))).toEqual([
+    255, 0,
+  ]);
+});
+
+/** player/rendering#Drawing asked for again */
+test.each([
+  {
+    failure: "that no host gives",
+    answer: undefined,
+  },
+  {
+    failure: "whose file is refused",
+    answer: () => Promise.reject(new TypeError("Failed to fetch")),
+  },
+  {
+    failure: "whose file is no image",
+    answer: () => Promise.resolve(new Blob(["no image"])),
+  },
+])(
+  "a drawing $failure is said to be missing, by the interaction and to the host, and shows once it is asked for again",
+  async ({ answer }) => {
+    const { item, component, canvas } = await placeCanvas(
+      canvasOf("canvas.png"),
+    );
+    const failures: Error[] = [];
+    item.addEventListener(RenderingFailedEvent.type, ({ error }) => {
+      failures.push(error);
+    });
+    let isThere = false;
+    if (answer !== undefined) {
+      answerFiles(item, () => (isThere ? pointAtCentre() : answer()));
+    }
+    item.responses = heldDrawing();
+    const { unloaded, retry } = ENGLISH.strings.item;
+    await expect.poll(() => saidOf(component)).toContain(unloaded);
+    expect(failures).toEqual([expect.any(UnloadableImageError)]);
+    expect(canvas.getAttribute("aria-disabled")).toBe("true");
+
+    isThere = true;
+    if (answer === undefined) {
+      answerFiles(item, pointAtCentre);
+    }
+    const again = partOf(
+      component,
+      '[role="alert"] button',
+      "way to try again",
+    );
+    expect(again.textContent.trim()).toBe(retry);
+    again.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => isDrawnAtCentre(canvas)).toBe(true);
+    expect(saidOf(component)).toBe("");
+    expect(component.shadowRoot?.activeElement).toBe(canvas);
+  },
+);
+
+test("a drawing that did not come is asked for again as the connection is back", async () => {
+  const { item, component, canvas } = await placeCanvas(canvasOf("canvas.png"));
+  let isOffline = true;
+  answerFiles(item, () =>
+    isOffline ? Promise.reject(new TypeError("offline")) : pointAtCentre(),
+  );
+  item.responses = heldDrawing();
+  await expect.poll(() => saidOf(component)).not.toBe("");
+  isOffline = false;
+  item.loadAgain();
+  await expect.poll(() => isDrawnAtCentre(canvas)).toBe(true);
+});
+
+/** player/rendering#Drawing given up */
+test("a drawing that does not come is cleared to draw anew, and not brought back", async () => {
+  const { item, component, canvas, reported } = await placeCanvas(
+    canvasOf("canvas.png"),
+  );
+  answerFiles(item, () => Promise.reject(new TypeError("gone")));
+  item.responses = heldDrawing();
+  await expect
+    .poll(() => saidOf(component))
+    .toContain(ENGLISH.strings.item.unloaded);
+  const clear = partOf(component, ".clear", "control that clears");
+  await userEvent.click(clear);
+  expect(reported.get("RESPONSE")).toEqual({ base: null });
+  await expect.poll(() => component.shadowRoot?.activeElement).toBe(canvas);
+  expect(component.shadowRoot?.querySelector('[role="alert"]')).toBeNull();
+  expect(clear.checkVisibility({ visibilityProperty: true })).toBe(false);
+  // A press at once would be the second of the one that cleared it.
+  await userEvent.keyboard("{ArrowLeft}{ArrowRight} {Escape}");
   const { context } = await imageOf(reported.get("RESPONSE"));
   expect(context?.getImageData(150, 100, 1, 1).data[3]).toBe(255);
 });
@@ -396,50 +538,13 @@ test("a line that ends once the canvas became read-only is recorded", async () =
   expect((await imageOf(reported.get("RESPONSE"))).file.mime).toBe("image/png");
 });
 
-test("the pen shows while the keyboard operates the canvas, and not for a line the pointer draws", async () => {
-  const { component, canvas } = await placeCanvas(canvasOf("canvas.png"));
-  const pen = () => component.shadowRoot?.querySelector(".pen") ?? null;
-  await draw(
-    canvas,
-    [
-      [100, 60],
-      [200, 140],
-    ],
-    "pointer",
-  );
-  await component.updateComplete;
-  expect(pen()).toBeNull();
-  await userEvent.keyboard("{ArrowLeft}");
-  await component.updateComplete;
-  expect(pen()).not.toBeNull();
-});
-
-test("read-only, the canvas draws nothing by the pointer, touch, the keyboard, or tapping, and the control that clears it refuses its activation", async () => {
-  const first = await placeCanvas(canvasOf("canvas.png"));
-  first.canvas.focus();
-  await userEvent.keyboard(" {Escape}");
-  const drawn = first.reported.get("RESPONSE");
-  first.item.remove();
-  const responses: Readonly<Record<string, QtiValue>> = {
-    RESPONSE: drawn ?? { base: null },
-  };
+test("read-only, the canvas draws nothing by the pointer, touch, the keyboard, or tapping, and nothing ends its line or clears it", async () => {
+  const drawn = await fileValue(await pointAtCentre());
   const { component, canvas, reported } = await placeCanvas(
     canvasOf("canvas.png"),
-    { responses, readOnly: true },
+    { responses: { ["RESPONSE" as ResponseId]: drawn }, readOnly: true },
   );
-  const center = () =>
-    canvas.getContext("2d")?.getImageData(150, 100, 1, 1).data[3];
-  await expect.poll(center).toBe(255);
-  const controls = [
-    ...(component.shadowRoot?.querySelectorAll("button") ?? []),
-  ];
-  expect(controls).toHaveLength(2);
-  const clear = controls.find(
-    (button) => button.textContent.trim() === "Clear",
-  );
-  if (!clear) {
-    throw new Error("the interaction offers no control that clears");
-  }
+  await expect.poll(() => isDrawnAtCentre(canvas)).toBe(true);
   for (const modality of MODALITIES) {
     await draw(
       canvas,
@@ -449,13 +554,13 @@ test("read-only, the canvas draws nothing by the pointer, touch, the keyboard, o
       ],
       modality,
     );
-    await activate(clear, modality);
   }
-  expect(canvas.getContext("2d")?.getImageData(125, 80, 1, 1).data[3]).toBe(0);
-  expect(center()).toBe(255);
-  for (const control of controls) {
-    expect(control.getAttribute("aria-disabled")).toBe("true");
-  }
+  expect(alphaAt(canvas, 125, 80)).toBe(0);
+  expect(isDrawnAtCentre(canvas)).toBe(true);
+  const [end, ...others] =
+    component.shadowRoot?.querySelectorAll("button") ?? [];
+  expect(end?.getAttribute("aria-disabled")).toBe("true");
+  expect(others).toEqual([]);
   expect(component.response).toEqual(drawn);
   expect(reported).toEqual(new Map());
 });
@@ -469,7 +574,7 @@ test("a canvas given as a picture is named by the alternative text of its img, a
   );
   expect(canvas.getAttribute("aria-label")).toBe("A blank canvas");
   expect(canvas.getAttribute("aria-describedby")).toBe("prompt keys");
-  expect(component.shadowRoot?.querySelector("#keys")?.textContent).toBe(
+  expect(component.shadowRoot?.querySelector("#keys")?.textContent.trim()).toBe(
     ENGLISH.strings.drawing.keys,
   );
 });
@@ -534,4 +639,17 @@ test("the image of a canvas that did not load is asked for again at the host's w
     })
     .toBeGreaterThan(1);
   expect(canvas.getAttribute("aria-disabled")).toBe("true");
+});
+
+/** player/rendering#Drawing under a policy of the page */
+test("a drawing shows on a page whose content security policy allows images of its own origin alone", async () => {
+  // It stays in force, so this test is the file's last.
+  const policy = document.createElement("meta");
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = "img-src 'self'";
+  document.head.append(policy);
+  const { item, canvas } = await placeCanvas(canvasOf("canvas.png"));
+  answerFiles(item, pointAtCentre);
+  item.responses = heldDrawing();
+  await expect.poll(() => isDrawnAtCentre(canvas)).toBe(true);
 });

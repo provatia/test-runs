@@ -27,12 +27,12 @@ function declaredSize(image: HTMLImageElement): ImageSize | undefined {
 }
 
 /**
- * Gives each image `component` holds a file of the size it declares, or,
- * for one that declares none, of the size `naturalSizes` gives the path of
- * its URL, and resolves once each has loaded and decoded and the component
- * has updated; throws where it holds no image. A content image's URL names a kernel no test serves, and an
- * image that fails to load shows its alternative text, which resizes its
- * box while a test points into it.
+ * Gives each image `component` holds a file of the size it declares, or, for
+ * one that declares none, of the size `naturalSizes` gives the path of its URL,
+ * and resolves once each has loaded and decoded and the component has updated;
+ * throws where it holds no image. A content image's URL names a kernel no test
+ * serves, and an image that fails to load shows its alternative text, which
+ * resizes its box while a test points into it.
  */
 export async function standInImages(
   component: HTMLElement & { readonly updateComplete: Promise<unknown> },

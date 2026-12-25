@@ -1,7 +1,7 @@
 //! What a caller supplies when it creates a test session beside the content
 //! and the time: the seed, the context, additional testing time, and the
-//! exposure of the items; and the context as a session holds it (QTI 3.0.1
-//! information model, sections 2.2.2.1, 5.34, and 5.129).
+//! schedule of test parts; and the context as a session holds it (QTI 3.0.1
+//! information model, sections 2.2.2.1 and 5.34).
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -29,68 +29,23 @@ pub struct TestSetup {
     /// test part, section, or item reference by its identifier, in place of
     /// `additional_time`, which applies to every other unit.
     pub unit_additional_time: BTreeMap<Identifier, Duration>,
-    /// How often earlier sessions drew each item, which each selection
-    /// without replacement draws within, or `None` to draw without a limit.
-    pub exposure: Option<Exposure>,
     /// When each test part named opens and closes, which the session enters
     /// no earlier than its opening and leaves at its close, later by the
     /// time added and granted to it; empty for no schedule.
     pub part_schedule: BTreeMap<Identifier, PartWindow>,
 }
 
-/// How many earlier sessions of a delivery drew each item, and the share of
-/// sessions that may draw one. A selection without replacement draws first
-/// among the members fewer earlier sessions drew than that share of every
-/// session, the new one included, rounded up, and then among those fewest
-/// drew; a required member is selected whatever its count, and a section
-/// counts as its item drawn most. Interpretation INT-099 of the conformance
-/// suite.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Exposure {
-    /// The share of sessions that may draw an item.
-    pub limit: ExposureLimit,
-    /// The number of earlier sessions.
-    pub sessions: u64,
-    /// How many earlier sessions drew the item of each item reference; one
-    /// not named drew none.
-    pub drawn: BTreeMap<Identifier, u64>,
-}
-
-impl Exposure {
-    /// The number of earlier sessions below which an item is within the
-    /// limit: the limit's share of every session, the new one included,
-    /// rounded up.
-    pub(crate) fn sessions_allowed(&self) -> u64 {
-        let sessions = u128::from(self.sessions).saturating_add(1);
-        let share = sessions
-            .saturating_mul(u128::from(self.limit.0))
-            .div_ceil(100);
-        u64::try_from(share).unwrap_or(u64::MAX)
-    }
-}
-
-/// A share of sessions from 1 to 99 per cent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ExposureLimit(u8);
-
-impl ExposureLimit {
-    /// The least share.
-    pub const MIN_PERCENT: u8 = 1;
-    /// The greatest share.
-    pub const MAX_PERCENT: u8 = 99;
-
-    /// The limit of `percent` per cent, or `None` outside 1 to 99.
+impl TestSetup {
+    /// The setup that supplies `seed` alone.
     #[must_use]
-    pub fn new(percent: u8) -> Option<Self> {
-        (Self::MIN_PERCENT..=Self::MAX_PERCENT)
-            .contains(&percent)
-            .then_some(Self(percent))
-    }
-
-    /// The share, in per cent.
-    #[must_use]
-    pub fn percent(self) -> u8 {
-        self.0
+    pub fn new(seed: u64) -> Self {
+        Self {
+            seed,
+            context: Context::default(),
+            additional_time: None,
+            unit_additional_time: BTreeMap::new(),
+            part_schedule: BTreeMap::new(),
+        }
     }
 }
 
@@ -154,26 +109,17 @@ impl SessionContext {
         }))
     }
 
-    /// The context variables `item` declares with their values, the values
-    /// supplied replacing their defaults.
+    /// The values supplied for the context variables `item` declares.
     pub(super) fn item_values(
         context: Option<&Self>,
         item: &ItemContent,
     ) -> BTreeMap<Identifier, VariableValue> {
-        let mut values = item.context_defaults();
-        if let Some(context) = context {
-            for (identifier, value) in &mut values {
-                if let Some(supplied) = context.values.get(identifier) {
-                    value.clone_from(supplied);
-                }
-            }
-        }
-        values
+        context.map_or_default(|context| item.context_values(&context.values))
     }
 
     /// Checks the context, restored, against `content`: `QTI_CONTEXT` is
     /// NULL or a record of its fields, and each value is of a context
-    /// variable the test or an item of `content` declares, with the
+    /// variable the test or an item delivered with it declares, with the
     /// cardinality and base type of each declaration.
     pub(super) fn check(&self, content: &TestContent) -> Result<(), RestoreError> {
         if !is_qti_context(&self.qti_context) {
@@ -195,7 +141,9 @@ impl SessionContext {
 }
 
 /// The cardinality and base type of each declaration of the context
-/// variable `identifier` by the test or an item of `content`.
+/// variable `identifier` by the test or an item of `content` as delivered,
+/// for which its values were supplied, whatever a version that corrects the
+/// item declares.
 fn declarations(
     content: &TestContent,
     identifier: &Identifier,
@@ -205,8 +153,8 @@ fn declarations(
         .context_declaration(identifier)
         .map(|declaration| (declaration.cardinality, declaration.base_type));
     let items = content.places().iter().filter_map(|place| {
-        place
-            .item
+        content
+            .delivered_item(&place.key.reference)?
             .context_declaration(identifier)
             .map(|declaration| (declaration.cardinality, declaration.base_type))
     });

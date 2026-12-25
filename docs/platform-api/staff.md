@@ -9,8 +9,8 @@ A staff member sets a password and enrols in two-step verification through a sig
 | Request | Does |
 |---|---|
 | `POST /v1/sign-in-link/password` | Sets the password, `password`, that the rules of [passwords](#passwords) allow |
-| `POST /v1/sign-in-link/enrollment` | Once a password is set, generates a two-step verification key of 160 bits, which replaces any the link disclosed before, and discloses it as `secret`, in Base32 without padding, and `key_uri`, the `otpauth://totp/` URI an authenticator app reads from a QR code (Google Authenticator, "Key Uri Format") |
-| `POST /v1/sign-in-link/enrollment/confirmation` | Completes the enrolment when `code` is the code of 6 digits the key gives for the current time step of 30 seconds or the one before, by HMAC-SHA-1 (RFC 6238); the key becomes the staff member's, and the link is used up |
+| `POST /v1/sign-in-link/enrollment` | Once a password is set, generates a two-step verification key of 160 bits, which replaces any the link disclosed before, and discloses it as `secret`, in Base32 without padding, and `key_uri`, the `otpauth://totp/` URI an authenticator app reads from a QR code (Google Authenticator, "Key Uri Format"), beside the `organization_name` and the staff member's `roles` |
+| `POST /v1/sign-in-link/enrollment/confirmation` | Completes the enrolment when `code` is the code of 6 digits the key gives for the current time step of 30 seconds or the one before, by HMAC-SHA-1 (RFC 6238); the key becomes the staff member's, the link is used up, and a staff session starts as at a [sign-in](#sign-in), but for a deactivated staff member |
 
 The [walk-through](README.md#enrol-and-sign-in) makes the three requests. A password that is [too common](#passwords) is refused with 422 and `password_too_common`; an enrolment before the password is refused with 409 and `password_not_set`, a confirmation before the enrolment with 409 and `enrollment_not_started`, and a request with a link that is unknown, expired, or used up, as the walk-through's is now, with 401 and `unauthenticated`:
 

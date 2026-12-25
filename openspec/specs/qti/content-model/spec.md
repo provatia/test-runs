@@ -22,7 +22,7 @@ The library SHALL read every item, test, section, and stimulus document that con
 - **THEN** the library produces a model of the test and reports no violation
 
 ### Requirement: Located diagnostics
-The library SHALL reject a document that violates the QTI 3.0.1 XSD or a rule of this spec and SHALL report every violation found, each with the line and column where it occurs and the constraint it violates, up to 100 violations, the number a problem document of the kernel lists (`specs/services/api-conventions` "Capped problem lists"): beyond that it SHALL report the first 100 and the number of the others.
+The library SHALL reject a document that violates a rule of this spec or the QTI 3.0.1 XSD, but for what "What reading leaves to a validator" names, and SHALL report every violation found, each with the line and column where it occurs and the constraint it violates, up to 100 violations, the number a problem document of the kernel lists (`specs/services/api-conventions` "Capped problem lists"): beyond that it SHALL report the first 100 and the number of the others.
 
 #### Scenario: Two violations in one document
 - **WHEN** a document has an unknown attribute on line 4 and lacks a required element on line 12
@@ -31,6 +31,36 @@ The library SHALL reject a document that violates the QTI 3.0.1 XSD or a rule of
 #### Scenario: More than a hundred violations
 - **WHEN** a document with 150 elements that each carry an unknown attribute is read
 - **THEN** the library rejects the document, reports the first 100 violations with their locations, and states that 50 more were found
+
+### Requirement: Document of QTI 2
+The library SHALL refuse a document whose root element is in a namespace of QTI 2, such as `http://www.imsglobal.org/xsd/imsqti_v2p1`, by naming that version.
+
+#### Scenario: Item of QTI 2.1
+- **WHEN** a document whose root is `assessmentItem` in the namespace `http://www.imsglobal.org/xsd/imsqti_v2p1` is read as an item
+- **THEN** the library refuses it, and says that it is QTI 2.1 and has to be converted to QTI 3
+
+### Requirement: What reading leaves to a validator
+The library SHALL read, and write back as read, four things that the QTI 3.0.1 XSD refuses: what a vendor adds to `qti-selection`, `qti-ordering`, or `qti-companion-materials-info` in a namespace whose schema is not at hand; an `xs:anyURI` that is not a URI, which a browser may load; a prefix that no declaration binds in the `role` of an SSML element, which nothing here reads; and a name of letters that XML 1.0 admits since its fifth edition, such as those of Javanese.
+
+#### Scenario: Vendor's attribute that no schema declares
+- **WHEN** a test holds `<qti-selection select="1" xmlns:v="urn:example:vendor" v:seed="4"/>`
+- **THEN** the library reads the test and writes the attribute back
+
+#### Scenario: Vendor's element that no schema declares
+- **WHEN** the `qti-companion-materials-info` of an item ends in `<v:notes xmlns:v="urn:example:vendor"/>`
+- **THEN** the library reads the item and writes the element back
+
+#### Scenario: Address that is not a URI
+- **WHEN** an item holds `<a href="planets/100%.html">`
+- **THEN** the library reads the item and writes the address back
+
+#### Scenario: Prefix of a role that nothing declares
+- **WHEN** an item holds SSML's `<token role="pos:noun">`, with no declaration of the prefix `pos`
+- **THEN** the library reads the item and writes the role back
+
+#### Scenario: Name of letters that XML admits since its fifth edition
+- **WHEN** an item holds `<p id="ꦗꦮ">`
+- **THEN** the library reads the item and writes the ID back
 
 ### Requirement: Values quoted in a diagnostic
 The library SHALL cut a value of a document that a diagnostic quotes, such as an attribute value, a text, a pattern, an entity name, or an ID, to its first 1,024 bytes, the longest path in a package, and mark it `…`, so that a report stays small whatever the document holds.
@@ -84,6 +114,13 @@ The library SHALL reject an identifier of more than 1,024 bytes in UTF-8, which 
 #### Scenario: Title too long
 - **WHEN** a test, a section, an item, or a stimulus has a `title` of 1,025 characters
 - **THEN** the library rejects the document with a located diagnostic
+
+### Requirement: Values the XSD admits and no delivery can use
+The library SHALL reject four values that the QTI 3.0.1 XSD admits, as the interpretation record states: an integer below -2<sup>63</sup> or above 2<sup>63</sup> - 1, or for an `xs:nonNegativeInteger` above 2<sup>64</sup> - 1 (INT-086); a length of `coords` above 2147483647 (INT-088); a `step` of a slider of 0 (INT-089); and a media type that holds a space or a control character (INT-094).
+
+#### Scenario: Values no delivery can use
+- **WHEN** an item holds a stylesheet of type `text/ css`, a hotspot choice of `coords` `1,2,2147483648`, a slider of `step` `0`, and `<qti-random-integer min="0" max="9223372036854775808"/>`
+- **THEN** the library rejects the item and identifies the four attributes
 
 ### Requirement: Depth of sections across documents
 The library SHALL reject a test read with its section documents whose sections, counted through the documents it includes, nest deeper than 100.
@@ -328,7 +365,7 @@ The library SHALL reject an order, graphic order, or position object interaction
 - **THEN** the library rejects the item with a located diagnostic at the interaction
 
 ### Requirement: Number of texts to enter
-The library SHALL reject an extended text interaction bound to a response variable of multiple or ordered cardinality that has no `max-strings`, one whose `min-strings` is more than its `max-strings`, and one bound to a variable of single cardinality whose `min-strings` is more than 1 (QTI 3.0.1 information model, Tables 5.48.6 and 5.48.7: "The max-strings characteristic is required when the interaction is bound to a response variable that is a container").
+The library SHALL reject an extended text interaction bound to a response variable of multiple or ordered cardinality that has no `max-strings`, one whose `min-strings` is more than its `max-strings`, and one bound to a variable of single or record cardinality, which holds one string, whose `min-strings` is more than 1 (QTI 3.0.1 information model, Tables 5.48.6 and 5.48.7: "The max-strings characteristic is required when the interaction is bound to a response variable that is a container").
 
 #### Scenario: Several texts without a maximum
 - **WHEN** a `qti-extended-text-interaction` without `max-strings` is bound to a response variable of multiple cardinality
@@ -385,12 +422,15 @@ The library SHALL reject a test with a branch rule that targets an item referenc
 - **WHEN** a linear test part holds a section that selects 3 of its item references with replacement, and a branch rule in an earlier section targets one of those item references
 - **THEN** the library rejects the test and identifies the branch rule
 
-### Requirement: Content a delivery runs
-The library SHALL reject, with located diagnostics: an adaptive section nested in a section or holding one (CAT 1.0 implementation guide, section 2.3); an item-subset expression, or a duration of a test, part, or section, outside outcome processing; an area in percentages no graphic interaction's image anchors; and, in a test read with its items, an item variable its item does not declare as the expression needs, or a template default naming no template variable.
+### Requirement: Adaptive section beside sections
+The library SHALL reject an adaptive section that stands in a section or holds one (CAT 1.0 implementation guide, section 2.3).
 
 #### Scenario: Adaptive section nested in a section
 - **WHEN** a test part holds a section that holds an adaptive section, and an adaptive section that holds a section
 - **THEN** the library rejects the test and identifies both adaptive sections
+
+### Requirement: Results a test reads
+The library SHALL reject, in a test but outside its outcome processing, an expression over a subset of the items, such as `qti-number-correct`, and the duration of the test, a part, or a section (INT-090).
 
 #### Scenario: Item subset outside outcome processing
 - **WHEN** a test's pre-condition holds `qti-number-correct`, a branch rule `qti-test-variables`, and a template default `qti-number-selected`
@@ -400,6 +440,9 @@ The library SHALL reject, with located diagnostics: an adaptive section nested i
 - **WHEN** a test's pre-condition reads `duration` and a branch rule `S.duration`, and its outcome processing reads both durations
 - **THEN** the library rejects the test and identifies the pre-condition's and the branch rule's reads, and only those
 
+### Requirement: Area in percentages
+The library SHALL reject an area in percentages, of a `qti-inside` or of an area mapping, where no image of a graphic interaction gives the length they are percentages of.
+
 #### Scenario: Area in percentages of no graphic interaction
 - **WHEN** an item's response processing tests with `qti-inside` in percentages, and maps an area mapping in percentages, of a response variable bound to no graphic interaction
 - **THEN** the library rejects the item and identifies the `qti-inside` and the `qti-map-response-point`
@@ -407,6 +450,9 @@ The library SHALL reject, with located diagnostics: an adaptive section nested i
 #### Scenario: Percentages in a test
 - **WHEN** a test's outcome processing holds a `qti-inside` in percentages and maps an item's area mapping in percentages
 - **THEN** the library rejects the test and identifies the `qti-inside` and the `qti-map-response-point`
+
+### Requirement: Item variable that a test names
+The library SHALL reject, in a test read with its items, an item variable that its item does not declare as the expression needs, and a template default that names no template variable of its item.
 
 #### Scenario: Item variable a test reads
 - **WHEN** a test read with its item reads `I.NOPE`, which the item does not declare, the `duration` of the item, which is not time-dependent, and maps a response that declares no mapping, and a template default sets `SCORE`, an outcome variable

@@ -25,13 +25,13 @@ use std::time::Duration;
 use provatia_kernel_client::{
     AttemptId, Client, Event, EventPosition, EventQuery, EventType, EventWait, RequestError,
 };
-use provatia_service::transactions::{LONGEST_SILENCE, unless_silent};
-use provatia_service::{log, within};
+use provatia_service::log;
+use provatia_service::transactions::unless_server_gone;
 use serde_json::json;
 use sqlx::PgPool;
 use thiserror::Error;
 use tokio::sync::watch;
-use tokio::task::{self, JoinHandle, JoinSet};
+use tokio::task::{self, JoinSet};
 
 use self::publisher::publish_pending;
 use self::queue::ResultRevision;
@@ -71,48 +71,44 @@ const FOLLOWED_EVENT_TYPES: [EventType; 4] = [
 /// The attempts asked for at once. Chosen, not measured.
 const ATTEMPTS_AT_ONCE: usize = 8;
 
-/// Starts following the event log of every registered learning platform,
+/// Follows the event log of every registered learning platform until aborted,
 /// and of each one registered later, and deletes, each time it looks for
-/// them, the logins and deep linking sessions that expired, which a
+/// them, the logins, choices, and deep linking sessions that expired, which a
 /// learning platform that sends no further request would otherwise leave.
-/// Aborting the returned task stops every follower.
-#[must_use]
-pub fn spawn(state: ToolState) -> JoinHandle<()> {
-    tokio::spawn(async move {
-        let mut followers = JoinSet::new();
-        let mut followed: HashMap<task::Id, RegistrationId> = HashMap::new();
-        loop {
-            while let Some(ended) = followers.try_join_next_with_id() {
-                let id = match ended {
-                    Ok((id, ())) => id,
-                    Err(error) => {
-                        log::error(
-                            "a follower of an event log failed",
-                            [("error", json!(log::chain(&error)))],
-                        );
-                        error.id()
-                    }
-                };
-                followed.remove(&id);
-            }
-            match within(LONGEST_SILENCE, registrations::list(&state.pool)).await {
-                Ok(ids) => {
-                    for registration_id in ids {
-                        if !followed.values().any(|other| *other == registration_id) {
-                            let task = followers.spawn(follow(state.clone(), registration_id));
-                            followed.insert(task.id(), registration_id);
-                        }
+pub async fn follow_each(state: ToolState) {
+    let mut followers = JoinSet::new();
+    let mut followed: HashMap<task::Id, RegistrationId> = HashMap::new();
+    loop {
+        while let Some(ended) = followers.try_join_next_with_id() {
+            let id = match ended {
+                Ok((id, ())) => id,
+                Err(error) => {
+                    log::error(
+                        "a follower of an event log failed",
+                        [("error", json!(log::chain(&error)))],
+                    );
+                    error.id()
+                }
+            };
+            followed.remove(&id);
+        }
+        match unless_server_gone(registrations::list(&state.pool)).await {
+            Ok(ids) => {
+                for registration_id in ids {
+                    if !followed.values().any(|other| *other == registration_id) {
+                        let task = followers.spawn(follow(state.clone(), registration_id));
+                        followed.insert(task.id(), registration_id);
                     }
                 }
-                Err(error) => log::error(
-                    "the registered learning platforms cannot be read",
-                    [("error", json!(log::chain(&error)))],
-                ),
             }
-            delete_expired(&state).await;
-            tokio::time::sleep(DISCOVERY_INTERVAL).await;
+            Err(error) => log::error(
+                "the registered learning platforms cannot be read",
+                [("error", json!(log::chain(&error)))],
+            ),
         }
-    })
+        delete_expired(&state).await;
+        tokio::time::sleep(DISCOVERY_INTERVAL).await;
+    }
 }
 
 /// Follows the event log of the tenant of `registration_id`'s learning
@@ -127,20 +123,20 @@ pub async fn follow(state: ToolState, registration_id: RegistrationId) {
         // other hears nothing.
         let mut halves = JoinSet::new();
         let (following, publishing) = (state.clone(), state.clone());
-        halves.spawn(async move {
-            let events = follow_events(&following, registration_id, &registration);
-            unless_silent(LONGEST_SILENCE, events).await
-        });
-        halves.spawn(async move {
-            let scores = publish_scores(&publishing, registration_id, read);
-            unless_silent(LONGEST_SILENCE, scores).await
-        });
+        halves.spawn(unless_server_gone(async move {
+            follow_events(&following, registration_id, &registration).await;
+            Ok::<_, sqlx::Error>(())
+        }));
+        halves.spawn(unless_server_gone(async move {
+            publish_scores(&publishing, registration_id, read).await;
+            Ok(())
+        }));
         match halves.join_next().await {
-            Some(Ok(None)) => log::warning(
+            Some(Ok(Err(_))) => log::warning(
                 "the database server does not answer, and the following of an event log begins anew",
                 [("registration", json!(registration_id.0))],
             ),
-            Some(Ok(Some(()))) | None => return,
+            Some(Ok(Ok(()))) | None => return,
             // Neither is cancelled before this ends.
             Some(Err(error)) => resume_unwind(error.into_panic()),
         }
@@ -393,7 +389,7 @@ async fn delete_expired(state: &ToolState) {
         choices::delete_expired(&state.pool).await?;
         sessions::delete_expired(&state.pool).await
     };
-    if let Err(error) = within(LONGEST_SILENCE, expired).await {
+    if let Err(error) = unless_server_gone(expired).await {
         log::error(
             "what has expired cannot be deleted",
             [("error", json!(log::chain(&error)))],
@@ -450,6 +446,7 @@ mod tests {
         .expect("an event")
     }
 
+    /// lti/personal-data#Candidate without attempts erased
     #[test]
     fn an_erasure_of_no_attempt_asks_for_nothing_to_be_deleted() {
         let erasure = event(

@@ -1,5 +1,5 @@
 {
-  "title": "In a nonlinear test part a true branch rule on an item is ignored, and the next item follows it",
+  "title": "In a nonlinear test part a true branch rule on an item and one on a section are ignored, and the next item follows each",
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -21,28 +21,18 @@
   },
   "steps": [
     {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2026-01-05T09:00:10Z",
       "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
           }
         }
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
       }
     },
     {
@@ -55,7 +45,7 @@
         "test": {
           "position": {
             "testPart": "P1",
-            "item": "I2"
+            "item": "I3"
           }
         }
       }

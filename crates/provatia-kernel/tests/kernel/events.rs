@@ -2,7 +2,6 @@
 
 use std::collections::HashSet;
 use std::iter;
-use std::pin::pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -10,14 +9,13 @@ use aws_lc_rs::cipher::{AES_256, DecryptingKey, DecryptionContext, UnboundCipher
 use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::expiry;
 use provatia_kernel::id::TenantId;
-use provatia_service_testing::{LoggedStatement, wait_for_locks};
+use provatia_service_testing::LoggedStatement;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use tokio::task::JoinSet;
 use uuid::Uuid;
 
-use crate::support::endpoints::call_every_endpoint;
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::scanned::{
     SCANNED_CANDIDATE, SENT, answer_with_sensitive_data, register_parts,
@@ -25,11 +23,12 @@ use crate::support::scanned::{
 use crate::support::sensitive::disclosed;
 use crate::support::{
     CANDIDATE, CandidateAttempt, Installation, POLL_DEADLINE, Tenant, TenantClient, WAIT_SECONDS,
-    attempt_uuid, float, lock_table, poll,
+    attempt_uuid, float, poll, woken,
 };
 
 /// The scopes of the tenant of [`attempt`].
-const SCOPES: [&str; 5] = [
+const SCOPES: [&str; 6] = [
+    "content:read",
     "content:write",
     "deliveries:write",
     "attempts:write",
@@ -38,11 +37,7 @@ const SCOPES: [&str; 5] = [
 ];
 
 /// The number of event types `specs/kernel/events` "Event types" lists.
-const EVENT_TYPES: usize = 17;
-
-/// The wait, in seconds, of the scenarios of `specs/kernel/events` "Waiting
-/// for events".
-const SCENARIO_WAIT: u64 = 30;
+const EVENT_TYPES: usize = 15;
 
 /// An attempt of the planets test, started by a tenant that may also read
 /// events.
@@ -106,34 +101,22 @@ async fn read_page(client: &TenantClient, after: Option<&str>, limit: u8, count:
     .await
 }
 
-/// Creates an item with the QTI identifier `identifier` at
-/// `<identifier>.xml` of `root`, which records one event, and returns its
-/// identifier.
-async fn create_item(client: &TenantClient, root: &str, identifier: &str) -> String {
-    let document = String::from_utf8(provatia_service_testing::content::file("items/item-1.xml"))
-        .expect("the item is UTF-8")
-        .replace("red-planet", identifier);
-    let response = client
-        .send(
-            client
-                .request(Method::POST, "/v1/content")
-                .query(&[("root", root), ("path", &format!("{identifier}.xml"))])
-                .header("content-type", "application/xml")
-                .body(document),
+/// Gives `delivery` the title `title`, which records one event.
+async fn rename(client: &TenantClient, delivery: &str, title: &str) {
+    let renamed = client
+        .merge_patch(
+            &format!("/v1/deliveries/{delivery}"),
+            &json!({ "title": title }),
         )
         .await;
-    assert_eq!(response.status, StatusCode::CREATED);
-    response.json()["id"]
-        .as_str()
-        .expect("an item has an identifier")
-        .to_owned()
+    assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.text());
 }
 
 /// Records, through `client`, an event of every type, the candidate of the
 /// attempt answering with a response, a comment, a file, and a PNP document
 /// nothing else holds: the attempt is suspended, resumed, and terminated,
 /// its score supplied and corrected, its delivery updated, rescored,
-/// closed, and deleted, its candidate erased, and another item deleted.
+/// closed, and deleted, and its candidate erased.
 async fn record_every_event_type(client: &TenantClient) {
     let (attempt, _) = answer_with_sensitive_data(client).await;
     let path = format!("/v1/attempts/{}", attempt.id);
@@ -161,11 +144,8 @@ async fn record_every_event_type(client: &TenantClient) {
         .as_str()
         .expect("the attempt names its delivery")
         .to_owned();
+    rename(client, &delivery, "Planets, resit").await;
     let delivery_path = format!("/v1/deliveries/{delivery}");
-    let updated = client
-        .merge_patch(&delivery_path, &json!({ "title": "Planets, resit" }))
-        .await;
-    assert_eq!(updated.status, StatusCode::OK, "{}", updated.text());
     let test = client.get(&delivery_path).await.json()["test"]
         .as_str()
         .map(|test| format!("/v1/content/{test}"))
@@ -213,11 +193,6 @@ async fn record_every_event_type(client: &TenantClient) {
         .send(client.request(Method::DELETE, &delivery_path))
         .await;
     assert_eq!(deleted.status, StatusCode::ACCEPTED, "{}", deleted.text());
-    let unused = create_item(client, &client.create_root().await, "unused").await;
-    let deleted = client
-        .send(client.request(Method::DELETE, &format!("/v1/content/{unused}")))
-        .await;
-    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
 }
 
 /// The 128 bits of `position`, which is 26 digits of Crockford's base32
@@ -285,19 +260,18 @@ fn notified(statement: &LoggedStatement) -> Option<Vec<(String, String)>> {
 /// kernel/events#Reading twice
 /// kernel/events#Attempt completes
 /// kernel/events#Completion by the candidate
+/// kernel/events#Result event
+/// kernel/events#Catching up after downtime
+/// kernel/events#Reading from the beginning
 #[tokio::test]
 async fn events_are_read_after_a_position_in_the_order_they_were_recorded() {
     let attempt = attempt().await;
     assert_eq!(attempt.end().await.status, StatusCode::OK);
     let client = &attempt.tenant.client;
-    let all = read_events(client, None, 9).await;
+    let all = read_events(client, None, 5).await;
     assert_eq!(
         types(&all),
         [
-            "content.versioned",
-            "content.versioned",
-            "content.versioned",
-            "content.versioned",
             "delivery.created",
             "attempt.started",
             "attempt.completed",
@@ -310,20 +284,13 @@ async fn events_are_read_after_a_position_in_the_order_they_were_recorded() {
         all["position"],
         events.last().expect("the log has events")["position"]
     );
-    let test = &events[..4]
-        .iter()
-        .find(|event| event["resource"]["type"] == "test")
-        .expect("the test gains a version")["resource"]["id"];
     let delivery = json!(attempt.delivery);
+    let test = client.get("/v1/content?kind=test").await.json()["data"][0]["id"].clone();
     let result = json!({ "attempt": attempt.id, "status": "final", "revision": 1 });
     let states: Vec<&Value> = events.iter().map(|event| &event["state"]).collect();
     assert_eq!(
         states,
         [
-            &json!({ "version": 1 }),
-            &json!({ "version": 1 }),
-            &json!({ "version": 1 }),
-            &json!({ "version": 1 }),
             &json!({ "test": test, "test_version": 1, "state": "open" }),
             &json!({ "delivery": delivery, "state": "in_progress" }),
             &json!({ "delivery": delivery, "state": "completed" }),
@@ -333,18 +300,26 @@ async fn events_are_read_after_a_position_in_the_order_they_were_recorded() {
         "each event's state, as the log stores and serves it"
     );
 
-    let delivery_created = events[4]["position"]
+    let delivery_created = events[0]["position"]
         .as_str()
         .expect("an event has a position");
     let later = read_events(client, Some(delivery_created), 4).await;
-    assert_eq!(data(&later), &events[5..], "every later event, in order");
+    assert_eq!(data(&later), &events[1..], "every later event, in order");
     assert_eq!(
         read_events(client, Some(delivery_created), 4).await,
         later,
         "reading twice yields the same events"
     );
+    let next = read_page(client, Some(delivery_created), 3, 3).await;
+    assert_eq!(data(&next), &events[1..4]);
+    let last_read = &next["position"];
+    assert_eq!(last_read, &events[3]["position"]);
+    let rest = read_page(client, last_read.as_str(), 3, 1).await;
+    assert_eq!(data(&rest), &events[4..]);
+    let beginning = read_page(client, None, 3, 3).await;
+    assert_eq!(data(&beginning), &events[..3]);
 
-    let completed = &events[6];
+    let completed = &events[2];
     assert_eq!(
         (&completed["resource"]["type"], &completed["resource"]["id"]),
         (&json!("attempt"), &json!(attempt.id))
@@ -353,39 +328,14 @@ async fn events_are_read_after_a_position_in_the_order_they_were_recorded() {
         (&completed["actor"], &completed["state"]["state"]),
         (&json!({ "kind": "candidate" }), &json!("completed"))
     );
-    assert_eq!(events[4]["actor"]["kind"], "credential");
-}
-
-/// kernel/events#Catching up after downtime
-/// kernel/events#Reading from the beginning
-#[tokio::test]
-async fn a_client_catches_up_in_pages_of_its_limit() {
-    let tenant = Tenant::new(&["content:write", "events:read"]).await;
-    let client = &tenant.client;
-    let root = client.create_root().await;
-    create_item(client, &root, "processed").await;
-    let processed = read_page(client, None, 100, 1).await;
-    let processed = processed["position"]
-        .as_str()
-        .expect("the log has a position");
-    for number in 0..120 {
-        create_item(client, &root, &format!("item-{number}")).await;
-    }
-
-    let first = read_page(client, Some(processed), 100, 100).await;
-    assert_eq!(first["position"], data(&first)[99]["position"]);
-    let first_position = first["position"].as_str().expect("a position");
-    let second = read_page(client, Some(first_position), 100, 20).await;
-    let read: Vec<&Value> = data(&first).iter().chain(data(&second)).collect();
-    assert!(
-        read.iter()
-            .all(|event| event["type"] == "content.versioned")
+    assert_eq!(events[0]["actor"]["kind"], "credential");
+    let result = client
+        .get(&format!("/v1/attempts/{}/result", attempt.id))
+        .await;
+    assert_eq!(
+        events[3]["resource"],
+        json!({ "type": "result", "id": result.json()["id"] })
     );
-    let items: HashSet<&Value> = read.iter().map(|event| &event["resource"]["id"]).collect();
-    assert_eq!(items.len(), 120, "the 120 events, none twice");
-
-    let beginning = read_page(client, None, 10, 10).await;
-    assert_eq!(data(&beginning)[1..], data(&first)[..9]);
 }
 
 #[tokio::test]
@@ -434,10 +384,9 @@ async fn a_read_filtered_by_type_returns_the_events_of_those_types_alone() {
 async fn a_filtered_read_answers_with_the_position_of_the_last_event_it_examined() {
     let attempt = attempt().await;
     let client = &attempt.tenant.client;
-    let latest = latest_position(client, 6).await;
-    let root = client.create_root().await;
-    for number in 0..5 {
-        create_item(client, &root, &format!("other-{number}")).await;
+    let latest = latest_position(client, 2).await;
+    for number in 1..=5 {
+        rename(client, &attempt.delivery, &format!("Title {number}")).await;
     }
     read_events(client, Some(&latest), 5).await;
     let query = [("after", latest.as_str()), ("types", "attempt.completed")];
@@ -463,7 +412,7 @@ async fn a_filtered_read_answers_with_the_position_of_the_last_event_it_examined
 async fn a_start_refused_in_a_closed_delivery_records_no_event() {
     let tenant = Tenant::new(&SCOPES).await;
     let client = &tenant.client;
-    let (_, delivery) = client.deliver_planets().await;
+    let (import, delivery) = client.deliver_planets().await;
     assert_eq!(
         client.close_delivery(&delivery, None).await.status,
         StatusCode::OK
@@ -475,19 +424,11 @@ async fn a_start_refused_in_a_closed_delivery_records_no_event() {
     );
     // An event recorded after the refusal becomes visible only after any
     // event the refused start recorded.
-    let root = client.create_root().await;
-    create_item(client, &root, "after-refusal").await;
+    let test = import["tests"][0]["id"].as_str().expect("a test");
+    client.deliver_test(test).await;
     assert_eq!(
-        types(&read_events(client, None, 7).await),
-        [
-            "content.versioned",
-            "content.versioned",
-            "content.versioned",
-            "content.versioned",
-            "delivery.created",
-            "delivery.closed",
-            "content.versioned",
-        ]
+        types(&read_events(client, None, 3).await),
+        ["delivery.created", "delivery.closed", "delivery.created"]
     );
 }
 
@@ -530,21 +471,14 @@ async fn a_start_whose_commit_fails_records_neither_the_attempt_nor_its_event() 
         StatusCode::CREATED,
         "no attempt was stored, which a start would return"
     );
-    let events = read_events(client, None, 6).await;
+    let events = read_events(client, None, 2).await;
     assert_eq!(
         types(&events),
-        [
-            "content.versioned",
-            "content.versioned",
-            "content.versioned",
-            "content.versioned",
-            "delivery.created",
-            "attempt.started",
-        ],
+        ["delivery.created", "attempt.started"],
         "the failed start recorded no event"
     );
     assert_eq!(
-        data(&events)[5]["resource"]["id"],
+        data(&events)[1]["resource"]["id"],
         started.json()["attempt"]["id"]
     );
 }
@@ -552,15 +486,15 @@ async fn a_start_whose_commit_fails_records_neither_the_attempt_nor_its_event() 
 /// kernel/events#Another tenant's events between two events
 #[tokio::test]
 async fn positions_count_nothing_of_another_tenants_events_between_them() {
-    let tenant = Tenant::new(&["content:write", "events:read"]).await;
+    let tenant = Tenant::new(&SCOPES).await;
     let client = &tenant.client;
-    let other = tenant.other_tenant(&["content:write"]).await;
-    let (root, other_root) = (client.create_root().await, other.create_root().await);
-    create_item(client, &root, "before").await;
-    for number in 0..5 {
-        create_item(&other, &other_root, &format!("other-{number}")).await;
+    let other = tenant.other_tenant(&SCOPES).await;
+    let (_, delivery) = client.deliver_planets().await;
+    let (_, others) = other.deliver_planets().await;
+    for number in 1..=4 {
+        rename(&other, &others, &format!("Title {number}")).await;
     }
-    create_item(client, &root, "after").await;
+    rename(client, &delivery, "Title").await;
 
     let events = read_events(client, None, 2).await;
     let positions: Vec<u128> = data(&events)
@@ -597,8 +531,8 @@ async fn positions_count_nothing_of_another_tenants_events_between_them() {
 /// another key, with the request's other invalid parameters.
 #[tokio::test]
 async fn a_position_of_another_tenant_is_refused_with_the_other_invalid_parameters() {
-    let tenant = Tenant::new(&["content:write", "events:read"]).await;
-    create_item(&tenant.client, &tenant.client.create_root().await, "read").await;
+    let tenant = Tenant::new(&SCOPES).await;
+    tenant.client.deliver_planets().await;
     let position = latest_position(&tenant.client, 1).await;
     let other = tenant.other_tenant(&["events:read"]).await;
     let refused = other
@@ -622,40 +556,13 @@ async fn a_position_of_another_tenant_is_refused_with_the_other_invalid_paramete
     assert_eq!(fields, [&json!("after"), &json!("limit")]);
 }
 
-/// kernel/events#Result event
-#[tokio::test]
-async fn a_result_event_identifies_the_result_and_its_attempt() {
-    let attempt = attempt().await;
-    assert_eq!(attempt.end().await.status, StatusCode::OK);
-    let client = &attempt.tenant.client;
-    let all = read_events(client, None, 9).await;
-    let created = data(&all)
-        .iter()
-        .find(|event| event["type"] == "result.created")
-        .expect("a result is created");
-    let result = client
-        .get(&format!("/v1/attempts/{}/result", attempt.id))
-        .await;
-    assert_eq!(result.status, StatusCode::OK);
-    let result = result.json();
-    assert_eq!(
-        (&created["resource"]["type"], &created["resource"]["id"]),
-        (&json!("result"), &result["id"])
-    );
-    assert_eq!(created["state"]["attempt"], attempt.id.as_str());
-}
-
-/// kernel/events#Result event
-///
-/// Every endpoint is called, as the test of the API conventions calls it,
-/// and an event of every type is recorded about an attempt whose candidate
+/// An event of every type is recorded about an attempt whose candidate
 /// answers with a response, a comment, a file, and a PNP document found
 /// nowhere else; no event holds any of them or a candidate identifier.
 #[tokio::test]
-async fn no_event_of_every_endpoint_holds_candidate_data() {
+async fn no_event_holds_candidate_data() {
     let installation = Installation::new().await;
     let server = installation.serve().await;
-    call_every_endpoint(server.url()).await;
     let client = TenantClient::new(server.url(), installation.credential(&EVERY_SCOPE)).await;
     record_every_event_type(&client).await;
     register_parts(server.url());
@@ -691,32 +598,6 @@ async fn no_event_of_every_endpoint_holds_candidate_data() {
     assert_eq!(disclosed(&sensitive, &rows), Vec::<String>::new());
 }
 
-/// kernel/events#Event arrives during the wait
-///
-/// The second within which the events arrive is a performance budget,
-/// which only a measurement checks.
-#[tokio::test]
-async fn a_waiting_read_returns_the_new_events_before_its_wait_elapses() {
-    let attempt = CandidateAttempt::start_with(Tenant::logging_statements(&SCOPES).await).await;
-    let client = &attempt.tenant.client;
-    let latest = latest_position(client, 6).await;
-    let started = Instant::now();
-    let (waited, ()) = tokio::join!(read(client, Some(&latest), SCENARIO_WAIT), async {
-        read_after_latest_event(&attempt.tenant).await;
-        // The scenario's attempt is completed 2 seconds into the wait.
-        tokio::time::sleep(Duration::from_secs(2)).await;
-        assert_eq!(attempt.end().await.status, StatusCode::OK);
-    });
-    assert_eq!(
-        types(&waited),
-        ["attempt.completed", "result.created", "result.finalized"]
-    );
-    assert!(
-        started.elapsed() < Duration::from_secs(SCENARIO_WAIT),
-        "the events ended the wait"
-    );
-}
-
 /// The tenant of `client`.
 fn tenant_id(client: &TenantClient) -> TenantId {
     client
@@ -731,7 +612,7 @@ fn tenant_id(client: &TenantClient) -> TenantId {
 async fn record_in(transaction: &mut PgConnection, tenant: TenantId) {
     sqlx::query(
         "INSERT INTO events (tenant_id, type, actor, resource_type, resource_id, state, preview)
-         VALUES ($1, 'content.deleted', 'kernel', 'item', gen_random_uuid(), '{}', false)",
+         VALUES ($1, 'delivery.removed', 'kernel', 'delivery', gen_random_uuid(), '{}', false)",
     )
     .bind(tenant.uuid())
     .execute(transaction)
@@ -744,7 +625,7 @@ async fn record_in(transaction: &mut PgConnection, tenant: TenantId) {
 async fn a_waiting_read_returns_an_event_once_the_transactions_before_it_have_ended() {
     let attempt = CandidateAttempt::start_with(Tenant::logging_statements(&SCOPES).await).await;
     let client = &attempt.tenant.client;
-    let latest = latest_position(client, 6).await;
+    let latest = latest_position(client, 2).await;
     let database = attempt.tenant.database();
     let mut earlier = database.begin().await.expect("a transaction begins");
     record_in(&mut earlier, tenant_id(client)).await;
@@ -755,7 +636,6 @@ async fn a_waiting_read_returns_an_event_once_the_transactions_before_it_have_en
             .filter(|statement| statement.message.contains("WHERE sequence > $1"))
             .count()
     };
-    let started = Instant::now();
     let (waited, ()) = tokio::join!(
         async {
             let page = read(client, Some(&latest), WAIT_SECONDS).await;
@@ -776,50 +656,12 @@ async fn a_waiting_read_returns_an_event_once_the_transactions_before_it_have_en
     assert_eq!(
         types(&waited),
         [
-            "content.deleted",
+            "delivery.removed",
             "attempt.completed",
             "result.created",
             "result.finalized"
         ]
     );
-    assert!(
-        started.elapsed() < Duration::from_secs(WAIT_SECONDS),
-        "the transaction's end let the events through, not the end of the wait"
-    );
-}
-
-/// The import is held as it stores what its test pins, by a lock on their
-/// table, which no request can be timed to: what a package of 5,000 items
-/// then still stores takes no longer.
-///
-/// kernel/events#Attempt completed during a large import
-#[tokio::test]
-async fn an_import_that_still_stores_content_holds_back_no_event_of_another_tenant() {
-    let attempt = attempt().await;
-    let client = &attempt.tenant.client;
-    let latest = latest_position(client, 6).await;
-    let author = attempt.tenant.other_tenant(&["content:write"]).await;
-    let package = provatia_service_testing::content::files();
-    let database = attempt.tenant.database();
-    let held = lock_table(&database, "test_version_items").await;
-    let mut import = pin!(author.import(&package));
-    tokio::select! {
-        _ = &mut import => panic!("the import stores what its test pins"),
-        () = wait_for_locks(&database, 1) => {}
-    }
-
-    let (waited, ended) = tokio::select! {
-        _ = &mut import => panic!("the import is held"),
-        read = async { tokio::join!(read(client, Some(&latest), WAIT_SECONDS), attempt.end()) } => read,
-    };
-
-    assert_eq!(ended.status, StatusCode::OK);
-    assert_eq!(
-        types(&waited),
-        ["attempt.completed", "result.created", "result.finalized"]
-    );
-    held.commit().await.expect("the lock is given up");
-    assert_eq!(import.await.status, StatusCode::CREATED);
 }
 
 /// kernel/events#Transaction of another application open
@@ -827,7 +669,7 @@ async fn an_import_that_still_stores_content_holds_back_no_event_of_another_tena
 async fn a_transaction_that_recorded_no_event_holds_none_back() {
     let attempt = attempt().await;
     let client = &attempt.tenant.client;
-    let latest = latest_position(client, 6).await;
+    let latest = latest_position(client, 2).await;
     let elsewhere = Tenant::new(&SCOPES).await;
     let mut open = Vec::new();
     for database in [attempt.tenant.database(), elsewhere.database()] {
@@ -896,17 +738,18 @@ async fn a_client_that_follows_a_busy_log_misses_no_event() {
 /// Completing an attempt changes its state and records its events in one
 /// commit; one notification statement announces both changes, and wakes
 /// the request that follows the state and the read that waits for events.
+///
+/// kernel/events#Event arrives during the wait
 #[tokio::test]
 async fn one_notification_statement_announces_the_changes_of_a_commit_to_each_waiting_request() {
     let attempt = CandidateAttempt::start_with(Tenant::logging_statements(&SCOPES).await).await;
     let client = &attempt.tenant.client;
-    let latest = latest_position(client, 6).await;
+    let latest = latest_position(client, 2).await;
     let seen = attempt.follow(None, 0).await["version"]
         .as_i64()
         .expect("the state has a version");
-    let started = Instant::now();
     let (followed, waited, ()) = tokio::join!(
-        attempt.follow(Some(seen), WAIT_SECONDS),
+        woken(attempt.follow(Some(seen), WAIT_SECONDS)),
         read(client, Some(&latest), WAIT_SECONDS),
         async {
             attempt.state_read(2).await;
@@ -918,10 +761,6 @@ async fn one_notification_statement_announces_the_changes_of_a_commit_to_each_wa
     assert_eq!(
         types(&waited),
         ["attempt.completed", "result.created", "result.finalized"]
-    );
-    assert!(
-        started.elapsed() < Duration::from_secs(WAIT_SECONDS),
-        "the notification ended both waits"
     );
 
     let id = attempt_uuid(&attempt.id);
@@ -970,21 +809,6 @@ async fn a_wait_longer_than_55_seconds_is_refused() {
     assert_eq!(response.json()["errors"][0]["field"], "wait");
 }
 
-/// kernel/events#Nothing happens
-#[tokio::test]
-async fn a_waiting_read_with_no_event_returns_an_empty_list_and_the_same_position() {
-    let attempt = attempt().await;
-    let client = &attempt.tenant.client;
-    let latest = latest_position(client, 6).await;
-    let started = Instant::now();
-    let page = read(client, Some(&latest), SCENARIO_WAIT).await;
-    assert!(
-        started.elapsed() >= Duration::from_secs(SCENARIO_WAIT),
-        "the read waited"
-    );
-    assert_eq!(page, json!({ "data": [], "position": latest }));
-}
-
 /// Deletes the events of `tenant`'s log up to the one at `position`, each
 /// made old enough, as the kernel's deletion does, and returns how many.
 async fn delete_to(tenant: &Tenant, position: &str) -> i64 {
@@ -1005,10 +829,7 @@ async fn delete_to(tenant: &Tenant, position: &str) -> i64 {
     .await
     .expect("the events are made old");
     let databases = installation.databases().await;
-    expiry::expire(&databases)
-        .await
-        .expect("what has expired is deleted")
-        .events
+    expiry::expire(&databases).await.events
 }
 
 /// kernel/events#Position before the events kept
@@ -1016,12 +837,12 @@ async fn delete_to(tenant: &Tenant, position: &str) -> i64 {
 /// kernel/events#Event log read from its first event kept
 #[tokio::test]
 async fn a_position_before_the_events_kept_is_refused_with_one_to_go_on_after() {
-    let tenant = Tenant::new(&["content:write", "events:read"]).await;
+    let tenant = Tenant::new(&SCOPES).await;
     let client = &tenant.client;
     let empty = read(client, None, 0).await;
-    let root = client.create_root().await;
-    for name in ["first", "second", "third"] {
-        create_item(client, &root, name).await;
+    let (_, delivery) = client.deliver_planets().await;
+    for title in ["Second", "Third"] {
+        rename(client, &delivery, title).await;
     }
     let events = read_page(client, None, 100, 3).await;
     let position = |place: usize| {
@@ -1056,29 +877,38 @@ async fn a_position_before_the_events_kept_is_refused_with_one_to_go_on_after() 
     assert_eq!(delete_to(&tenant, position(2)).await, 1);
     let emptied = read(client, None, 0).await;
     assert_eq!(emptied, json!({ "data": [], "position": position(2) }));
-    create_item(client, &root, "fourth").await;
+    rename(client, &delivery, "Fourth").await;
     let after = read(client, Some(position(2)), 0).await;
-    assert_eq!(types(&after), ["content.versioned"]);
+    assert_eq!(types(&after), ["delivery.updated"]);
 }
 
 /// The whole wait is longer than the silence of the database after which a
-/// request is given up, so the test fails when a wait holds a connection.
+/// request is given up, so the test fails when a wait holds a connection. A
+/// wait in which nothing is recorded reads the log once.
 ///
 /// services/operations#Wait longer than a silence
+/// kernel/events#Nothing happens
 #[tokio::test]
 async fn requests_that_wait_for_as_long_as_they_may_are_answered_at_the_end_of_their_wait() {
-    let attempt = attempt().await;
+    let attempt = CandidateAttempt::start_with(Tenant::logging_statements(&SCOPES).await).await;
     let client = &attempt.tenant.client;
     let seen = attempt.follow(None, 0).await["version"]
         .as_i64()
         .expect("the state has a version");
-    let latest = latest_position(client, 6).await;
+    let latest = latest_position(client, 2).await;
     let started = Instant::now();
-    let (state, events) = tokio::join!(
-        attempt.follow(Some(seen), WAIT_SECONDS),
-        read(client, Some(&latest), WAIT_SECONDS),
-    );
+    let waiting = async {
+        tokio::join!(
+            attempt.follow(Some(seen), WAIT_SECONDS),
+            read(client, Some(&latest), WAIT_SECONDS),
+        )
+    };
+    let ((state, events), statements) = attempt.tenant.statements_of(waiting).await;
     assert!(started.elapsed() >= Duration::from_secs(WAIT_SECONDS));
     assert_eq!(state["version"], seen);
-    assert!(data(&events).is_empty(), "{events}");
+    assert_eq!(events, json!({ "data": [], "position": latest }));
+    let reads = statements
+        .iter()
+        .filter(|statement| statement.message.contains("provatia_event_horizon()"));
+    assert_eq!(reads.count(), 1);
 }

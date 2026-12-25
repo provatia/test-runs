@@ -29,7 +29,15 @@ const REFUSED = {
   state: "closed",
   entries: 30,
   entries_unreleased: 30,
-  cohort_scores: [{ method: "irt_score", target: "SCORE" }],
+  cohort_scores: [
+    {
+      method: "standardised",
+      target: "SCORE_STD",
+      source: "SCORE",
+      mean: 500,
+      standard_deviation: 100,
+    },
+  ],
   cohort_scores_refused: "score_out_of_range",
   cohort_scoring: {
     computing: false,
@@ -38,7 +46,9 @@ const REFUSED = {
       refusal: { code: "score_out_of_range" },
     },
   },
-  replacements: [{ item: "itm_1", qti_identifier: "red", version: 2 }],
+  replacements: [
+    { item: "itm_1", title: "Red planet", qti_identifier: "red", version: 2 },
+  ],
 };
 
 /** What `screen` shows once it says `said`, its filled buttons and links. */

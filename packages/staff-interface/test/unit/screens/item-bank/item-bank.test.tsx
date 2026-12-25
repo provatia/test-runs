@@ -53,6 +53,31 @@ test("a preview that no option would mend is offered again, and asks for no opti
     .toHaveLength(2);
 });
 
+/** platform/staff-interface/questions#Preview of content that declares no context */
+test.for([
+  ["no context variable", false],
+  ["a context variable", true],
+] as const)(
+  "a preview of content that declares %s offers what it can be given",
+  async ([, declaresContext]) => {
+    answerRequests((path) =>
+      path.endsWith("/description")
+        ? { title: "Mars", declares_context: declaresContext }
+        : { id: "prv_1", kernel_url: window.location.origin },
+    );
+    const { host } = showScreen(<PreviewScreen id="tst_1" version={1} />);
+    await expect.poll(() => host.querySelector(".staff-player")).not.toBeNull();
+    expect(
+      [...host.querySelectorAll(".staff-actions button")].map(
+        ({ textContent }) => textContent,
+      ),
+    ).toEqual([
+      ITEM_BANK.itemBank.previewAgain,
+      ...(declaresContext ? [ITEM_BANK.itemBank.previewOptions] : []),
+    ]);
+  },
+);
+
 test("a page that holds only what a preview made leads back to the one before", async () => {
   answerRequests((path) =>
     path.includes("cursor=")
@@ -172,7 +197,19 @@ test.for([true, false])(
               },
             ],
           }
-        : { data: [{ id: "exm_1", title: "Planets, June" }] },
+        : {
+            data: [
+              {
+                id: "exm_1",
+                title: "Planets, June",
+                state: "closed",
+                opens_at: "2026-06-01T01:00:00Z",
+                versions: [1],
+                started: 5,
+                released: 0,
+              },
+            ],
+          },
     );
     const { host } = showScreen(
       <WhereUsed
@@ -196,9 +233,7 @@ test.for([true, false])(
       host.querySelector(`a[href="${address}"]`) !== null;
     await expect.poll(() => leadsTo("/item-bank/tst_1/revision")).toBe(true);
     await drawn();
-    expect(leadsTo("/examinations/exm_1/results/rescoring?item=itm_1")).toBe(
-      mayRescore,
-    );
+    expect(leadsTo("/examinations/exm_1/results/rescoring")).toBe(mayRescore);
   },
 );
 
@@ -264,6 +299,7 @@ test.for([true, false])(
       path.endsWith("/description")
         ? {
             title: "Planets",
+            companion_materials: [],
             question_kinds: ["choice"],
             outcomes: [],
             misfit_rules: [],
@@ -273,7 +309,7 @@ test.for([true, false])(
           }
         : path.startsWith("/v1/questions/")
           ? notEditable("qti-custom-operator is nothing a question holds")
-          : path.endsWith("/references")
+          : /\/(references|examinations)$/.test(path)
             ? { data: [] }
             : {
                 id: "itm_1",
@@ -295,6 +331,10 @@ test.for([true, false])(
         ({ textContent }) => textContent === ITEM_BANK.itemBank.preview,
       ),
     ).toBe(!isOfAnother);
+    // Nor does the page say at once that it cannot be run and that it works.
+    expect(host.textContent.includes(ITEM_BANK.notChanged.works)).toBe(
+      !isOfAnother,
+    );
   },
 );
 
@@ -376,6 +416,7 @@ test.for([
               question_kinds: [],
               outcomes: [],
               vendor_extensions: [],
+              companion_materials: [],
               misfit_rules: [],
             }
           : path.startsWith("/v1/passages/")

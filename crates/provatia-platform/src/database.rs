@@ -8,35 +8,14 @@
 //! what a request that names no organisation looks up and no
 //! organisation's data.
 
-use std::time::Duration;
-
+use provatia_service::ServiceDatabase;
 use provatia_service::notifications::Outbox;
-use provatia_service::transactions::{LONGEST_SILENCE, Transaction};
-use provatia_service::{ServiceDatabase, within};
+use provatia_service::transactions::Transaction;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 
 use crate::configuration::SECRET_KEYS;
 use crate::id::OrganizationId;
 use crate::notifications::Subject;
-
-/// How long work that no request triggers waits for the database before it
-/// fails, to be repeated: for each transaction of the follower, and for all
-/// that is due of a queued row. A server that is gone is given up on as a
-/// request gives up on it, within the claim on a queued row, so that the row
-/// is still the worker's to hold back.
-pub const BACKGROUND_TIMEOUT: Duration = LONGEST_SILENCE;
-
-/// The result of `operation`, work that no request triggers, or a failure of
-/// the database unless it completes within [`BACKGROUND_TIMEOUT`].
-///
-/// # Errors
-///
-/// Returns the operation's error, or the timeout.
-pub async fn in_background<T, E: From<sqlx::Error>>(
-    operation: impl Future<Output = Result<T, E>>,
-) -> Result<T, E> {
-    within(BACKGROUND_TIMEOUT, async { Ok(operation.await) }).await?
-}
 
 /// The assessment platform's database, as this release holds it.
 pub static DATABASE: ServiceDatabase = ServiceDatabase {

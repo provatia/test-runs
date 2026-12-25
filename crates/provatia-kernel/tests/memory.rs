@@ -15,7 +15,9 @@ use serde_json::{Value, json};
 use crate::support::adaptive::{
     adaptive_package, adaptive_section, adaptive_tenant, delivery_request,
 };
-use crate::support::documents::{ESSAY, essay_of_texts, essays, item, item_ref, test};
+use crate::support::documents::{
+    ESSAY, ITEM_TYPE, essay_of_texts, essays, item, item_ref, package, test,
+};
 use crate::support::{CandidateAttempt, Tenant};
 
 #[path = "kernel/support/mod.rs"]
@@ -38,6 +40,8 @@ const SECTION_FILES: [(&str, &str); 3] = [
 /// kernel/content-repository#Package of large assets
 /// kernel/candidate-session#End of an attempt of long responses
 /// kernel/adaptive-delivery#Adaptive deliveries created at once
+/// kernel/content-repository#Items of many imports
+/// kernel/content-repository#Metadata that takes too much memory
 #[tokio::test(flavor = "multi_thread")]
 async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
@@ -136,6 +140,50 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
 
     ends_of_long_responses_take_no_more().await;
     adaptive_deliveries_created_at_once_take_no_more().await;
+    exports_of_many_imports_take_no_more().await;
+}
+
+/// Exports an item of each of 24 imports, whose manifests describe another
+/// item in 4 MB, and then those others.
+async fn exports_of_many_imports_take_no_more() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let metadata = format!(
+        r#"<metadata><lom xmlns="http://ltsc.ieee.org/xsd/LOM"><a>{}</a></lom></metadata>"#,
+        "a".repeat(4_000_000)
+    );
+    let (mut described, mut plain) = (Vec::new(), Vec::new());
+    for import in 0..24 {
+        let names = [format!("described-{import}"), format!("plain-{import}")];
+        let resources =
+            names.map(|name| (ITEM_TYPE, format!("{name}.xml"), item(&name, "Mars", None)));
+        let mut files = package(&resources);
+        let (_, manifest) = &mut files[0];
+        let start = format!(r#"href="described-{import}.xml">"#);
+        let text = String::from_utf8_lossy(manifest);
+        *manifest = text
+            .replacen(&start, &format!("{start}{metadata}"), 1)
+            .into_bytes();
+        let archive = provatia_service_testing::content::archive(&files);
+        let import = client.import_archive(archive).await;
+        assert_eq!(import.status, StatusCode::CREATED, "{}", import.text());
+        let import = import.json();
+        let version = |place: usize| json!({ "item": import["items"][place]["id"], "version": 1 });
+        described.push(version(0));
+        plain.push(version(1));
+    }
+    for (items, status, most) in [
+        (plain, StatusCode::OK, 48),
+        (described, StatusCode::UNPROCESSABLE_ENTITY, 160),
+    ] {
+        let peak = peak_of(async {
+            let body = json!({ "items": items });
+            let export = client.post_json("/v1/exports", &body, None).await;
+            assert_eq!(export.status, status, "{}", export.text());
+        })
+        .await;
+        assert!(peak < most * MIB, "an export took {} MiB", peak / MIB);
+    }
 }
 
 /// The ends of attempts whose responses are nearly as long as they may be:

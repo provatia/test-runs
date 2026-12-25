@@ -14,6 +14,12 @@ const HOST_FONT_FAMILY = "host-sans";
  */
 const RELATIVE_SIZES = "h1, h2, h3, h4, h5, h6, small, sub, sup, rt, math *";
 
+/**
+ * The samples that "Display" offers the candidate, each in the colours or the
+ * size it is of.
+ */
+const SAMPLES = "[data-colors], [data-size]";
+
 /** The font of formulas, which no brand's font can stand in for. */
 const FORMULA_FONT_FAMILY = '"Provatia Formulas", math';
 
@@ -24,7 +30,7 @@ const FORMULA_FONT_FAMILY = '"Provatia Formulas", math';
  * token with values of its own, on the root and on every element that
  * names a variant, and no component token. Every colour, font family, and
  * font size each story then paints is one of the host's, but for the font of
- * a formula.
+ * a formula and the samples of "Display".
  */
 for (const { id } of STORIES) {
   test(`${id} takes every colour and font from the semantic tokens`, async ({
@@ -35,7 +41,7 @@ for (const { id } of STORIES) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await showStory(page, id, "light");
     const foreign = await page.evaluate(
-      ({ fontFamily, formulaFontFamily, relativeSizes }) => {
+      ({ fontFamily, formulaFontFamily, relativeSizes, samples }) => {
         const root = [...document.styleSheets]
           .flatMap((sheet) => [...sheet.cssRules])
           .find(
@@ -80,6 +86,9 @@ for (const { id } of STORIES) {
         };
         const visit = (scope: ParentNode) => {
           for (const element of scope.querySelectorAll("*")) {
+            if (element.matches(samples)) {
+              continue;
+            }
             const computed = getComputedStyle(element);
             // A field paints its value, which no text node holds.
             const hasText =
@@ -135,6 +144,7 @@ for (const { id } of STORIES) {
         fontFamily: HOST_FONT_FAMILY,
         formulaFontFamily: FORMULA_FONT_FAMILY,
         relativeSizes: RELATIVE_SIZES,
+        samples: SAMPLES,
       },
     );
     expect(foreign).toEqual([]);

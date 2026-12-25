@@ -9,15 +9,15 @@ import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import { Drafts } from "../src/forms/draft-store.tsx";
+import { Drafts, keepDraftsOf } from "../src/forms/draft-store.tsx";
 import { ENGLISH } from "../src/locales/english.ts";
 import { LocaleContext } from "../src/locales/localization.tsx";
 import {
   accessNeedsStrings,
   candidatesStrings,
-  csvImportStrings,
   examinationsStrings,
   itemBankStrings,
+  listEntryStrings,
   newTestStrings,
   settingsStrings,
 } from "../src/locales/part-strings.ts";
@@ -26,7 +26,7 @@ import {
 await itemBankStrings.load("en");
 await newTestStrings.load("en");
 await candidatesStrings.load("en");
-await csvImportStrings.load("en");
+await listEntryStrings.load("en");
 await examinationsStrings.load("en");
 await settingsStrings.load("en");
 await accessNeedsStrings.load("en");
@@ -51,7 +51,9 @@ export function showScreen(content: ReactNode, owner = "stf_ani"): Shown {
     root.unmount();
     host.remove();
     localStorage.clear();
+    window.history.replaceState(null, "");
   });
+  keepDraftsOf(owner);
   const show = (shown: ReactNode) => {
     flushSync(() => {
       root.render(
@@ -93,13 +95,32 @@ export async function moveCursor(
   await drawn();
 }
 
+/** The names under which the browser keeps drafts. */
+export function keptDrafts(): readonly string[] {
+  return Object.keys(localStorage).filter((name) =>
+    name.startsWith("provatia-draft"),
+  );
+}
+
+/** The storage of the browser as another tab holds it. */
+export function otherTab(): Storage {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  onTestFinished(() => frame.remove());
+  const { contentWindow: tab } = frame;
+  if (tab === null) {
+    throw new Error("the frame has no page");
+  }
+  return tab.localStorage;
+}
+
 /**
  * Answers each request of the page with what `answer` gives for its path, its
- * body, and its idempotency key, a response or what one holds, until the test
+ * body, and its headers, a response or what one holds, until the test
  * finishes; the returned function lists the paths asked for.
  */
 export function answerRequests(
-  answer: (path: string, body?: string, key?: string | null) => unknown,
+  answer: (path: string, body: string | undefined, headers: Headers) => unknown,
 ): () => readonly string[] {
   const paths: string[] = [];
   const fetching = vi
@@ -111,14 +132,32 @@ export function answerRequests(
       );
       paths.push(`${pathname}${search}`);
       const body = typeof init?.body === "string" ? init.body : undefined;
-      const key = new Headers(init?.headers).get("idempotency-key");
-      const answered = answer(`${pathname}${search}`, body, key);
+      const headers = new Headers(init?.headers);
+      const answered = answer(`${pathname}${search}`, body, headers);
       return Promise.resolve(answered).then((given) =>
         given instanceof Response ? given : Response.json(given),
       );
     });
   onTestFinished(() => fetching.mockRestore());
   return () => paths;
+}
+
+/** A refusal by the API with `status` and `code`, which names `fields`. */
+export function refused(
+  status: number,
+  code: string,
+  fields: readonly string[] = [],
+): Response {
+  const detail = "refused";
+  return Response.json(
+    {
+      status,
+      code,
+      detail,
+      errors: fields.map((field) => ({ field, detail })),
+    },
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  );
 }
 
 /**
@@ -130,15 +169,7 @@ export function refuseRequests(
   isRefused: (path: string) => boolean,
 ): () => readonly string[] {
   return answerRequests((path) =>
-    isRefused(path)
-      ? Response.json(
-          { status: 503, code: "temporarily_unavailable", detail: "busy" },
-          {
-            status: 503,
-            headers: { "Content-Type": "application/problem+json" },
-          },
-        )
-      : { data: [] },
+    isRefused(path) ? refused(503, "temporarily_unavailable") : { data: [] },
   );
 }
 
@@ -198,10 +229,15 @@ export async function shownButton(
   return buttonOf(host, name);
 }
 
-/** Presses `button` as a pointer does, which counts its clicks. */
+/** Presses `button` as a mouse does, which counts its clicks. */
 export function press(button: HTMLElement): void {
   button.dispatchEvent(
-    new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
+    new PointerEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+      pointerType: "mouse",
+    }),
   );
 }
 
@@ -247,6 +283,22 @@ export async function chooseFile(
   chooser.files = chosen.files;
   chooser.dispatchEvent(new Event("change", { bubbles: true }));
   await expect.poll(() => form?.textContent).toContain(name);
+}
+
+/** Chooses the list `content`, a file named `name`, where `host` takes one. */
+export function giveList(
+  host: HTMLElement,
+  content: BlobPart,
+  name: string,
+): void {
+  const chooser = host.querySelector<HTMLInputElement>("[type=file]");
+  if (chooser === null) {
+    throw new Error("the screen takes no file");
+  }
+  const chosen = new DataTransfer();
+  chosen.items.add(new File([content], name));
+  chooser.files = chosen.files;
+  chooser.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 /** An answer that a test gives when it chooses to. */

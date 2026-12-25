@@ -1,8 +1,4 @@
-import {
-  type FileId,
-  type QtiValue,
-  UNKNOWN_MEDIA_TYPE,
-} from "@provatia/kernel-client";
+import { type QtiValue, UNKNOWN_MEDIA_TYPE } from "@provatia/kernel-client";
 
 /**
  * Bytes converted to and from text in one call, a bound that keeps the
@@ -35,7 +31,7 @@ function decoded(text: string): Uint8Array<ArrayBuffer> | undefined {
 }
 
 /** The bytes of `file` in base64. */
-export async function base64(file: Blob): Promise<string> {
+async function base64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const chunks: string[] = [];
   for (let start = 0; start < bytes.length; start += CONVERSION_CHUNK_BYTES) {
@@ -50,12 +46,25 @@ export async function base64(file: Blob): Promise<string> {
 
 /** The members of the file `value` holds, if it holds a single file. */
 function fileOf(
-  value: QtiValue,
+  value: QtiValue | undefined,
 ): Readonly<Record<string, unknown>> | undefined {
-  const file = "base" in value ? value.base?.["file"] : undefined;
+  const file = value && "base" in value ? value.base?.["file"] : undefined;
   return typeof file === "object" && file !== null
     ? (file as Record<string, unknown>)
     : undefined;
+}
+
+/**
+ * The member `name` of the file `value` holds, if it holds a single file with
+ * one: its media type, its bytes in base64, its name, or the identifier by
+ * which the kernel keeps it.
+ */
+export function fileMember(
+  value: QtiValue | undefined,
+  name: "mime" | "data" | "name" | "id",
+): string | undefined {
+  const member = fileOf(value)?.[name];
+  return typeof member === "string" ? member : undefined;
 }
 
 /**
@@ -83,35 +92,15 @@ export async function fileValue(file: Blob, name?: string): Promise<QtiValue> {
  * the kernel takes as an upload rather than in a save.
  */
 export function givenFile(value: QtiValue): GivenFile | undefined {
-  const { name, mime, data } = fileOf(value) ?? {};
-  const bytes = typeof data === "string" ? decoded(data) : undefined;
-  return typeof mime !== "string" || bytes === undefined
+  const mime = fileMember(value, "mime");
+  const data = fileMember(value, "data");
+  const bytes = data === undefined ? undefined : decoded(data);
+  return mime === undefined || bytes === undefined
     ? undefined
     : {
-        name: typeof name === "string" ? name : undefined,
+        name: fileMember(value, "name"),
         file: new Blob([bytes], { type: mime }),
       };
-}
-
-/** The bytes in base64 of the file `value` holds, if it holds them. */
-export function fileData(value: QtiValue): string | undefined {
-  const { data } = fileOf(value) ?? {};
-  return typeof data === "string" ? data : undefined;
-}
-
-/** The candidate file `value` names by its `id`, if it names one. */
-export function fileIdentifier(value: QtiValue): FileId | undefined {
-  const { id } = fileOf(value) ?? {};
-  // A file identifier names a file of one kind, which the kernel gives.
-  return typeof id === "string" ? (id as FileId) : undefined;
-}
-
-/**
- * The candidate file `value` refers to by its `id` without holding its
- * bytes, as the kernel records a file response, if it is one.
- */
-export function fileReference(value: QtiValue): FileId | undefined {
-  return fileData(value) === undefined ? fileIdentifier(value) : undefined;
 }
 
 /**

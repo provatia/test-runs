@@ -14,7 +14,12 @@ import { INDONESIAN } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
 
 import { AttemptLoadedEvent } from "../../src/index.ts";
-import { interceptRequests, openPlayer, textOf } from "./placed-player.ts";
+import {
+  interceptRequests,
+  isForItem,
+  openPlayer,
+  textOf,
+} from "./placed-player.ts";
 import { englishOnly, shownTexts } from "./words.ts";
 
 test("the question of a PNP document that asks for Indonesian is shown in its words from its first update, and none in English", async () => {
@@ -22,21 +27,18 @@ test("the question of a PNP document that asks for Indonesian is shown in its wo
   // that the attempt is still opening, before it knows the candidate's
   // language, which it tells after a second.
   const page: { player?: HTMLElement } = {};
-  interceptRequests(
-    ({ method, url }) => method === "GET" && url.endsWith("/item"),
-    async (send) => {
-      await expect
-        .poll(
-          () =>
-            page.player === undefined
-              ? undefined
-              : findThroughShadowRoots(page.player, '[role="status"].state'),
-          { timeout: MAX_WAIT_MILLISECONDS },
-        )
-        .toBeDefined();
-      return send();
-    },
-  );
+  interceptRequests(isForItem, async (send) => {
+    await expect
+      .poll(
+        () =>
+          page.player === undefined
+            ? undefined
+            : findThroughShadowRoots(page.player, '[role="status"].state'),
+        { timeout: MAX_WAIT_MILLISECONDS },
+      )
+      .toBeDefined();
+    return send();
+  });
   const shown = await openPlayer(PLANETS, {
     pnpDocument: pnpDocument('<language-of-interface xml:lang="id"/>'),
   });

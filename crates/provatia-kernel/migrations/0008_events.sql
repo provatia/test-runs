@@ -13,18 +13,16 @@ CREATE TABLE events (
     tenant_id     uuid        NOT NULL REFERENCES tenants (tenant_id),
     sequence      bigint      GENERATED ALWAYS AS IDENTITY,
     type          text        NOT NULL CHECK (type IN (
-                                  'content.versioned', 'content.deleted', 'delivery.created',
-                                  'delivery.updated', 'delivery.closed', 'delivery.rescored', 'delivery.deleted',
-                                  'delivery.removed', 'attempt.started', 'attempt.suspended',
-                                  'attempt.resumed', 'attempt.completed', 'candidate.erased',
-                                  'candidate.removed', 'result.created', 'result.revised',
-                                  'result.finalized')),
+                                  'delivery.created', 'delivery.updated', 'delivery.closed',
+                                  'delivery.rescored', 'delivery.deleted', 'delivery.removed',
+                                  'attempt.started', 'attempt.suspended', 'attempt.resumed',
+                                  'attempt.completed', 'candidate.erased', 'candidate.removed',
+                                  'result.created', 'result.revised', 'result.finalized')),
     occurred_at   timestamptz NOT NULL DEFAULT now(),
     actor         text        NOT NULL CHECK (actor IN ('credential', 'candidate', 'kernel')),
     credential_id uuid,
     resource_type text        NOT NULL CHECK (resource_type IN (
-                                  'item', 'test', 'section', 'stimulus', 'delivery', 'attempt', 'result',
-                                  'candidate')),
+                                  'delivery', 'attempt', 'result', 'candidate')),
     -- The resource's identifier; a candidate has none the kernel keeps.
     resource_id   uuid        CHECK ((resource_type = 'candidate') = (resource_id IS NULL)),
     state         jsonb       NOT NULL,
@@ -86,8 +84,8 @@ CREATE FUNCTION provatia_event_horizon() RETURNS bigint
         END
     $$;
 
--- The position of the last event each API credential read, after which
--- the events recorded are the lag of the client that follows the log.
+-- The position of the last event each API credential read. The age of the
+-- first event after it is the lag of the client that follows the log.
 CREATE TABLE event_reads (
     tenant_id     uuid   NOT NULL,
     credential_id uuid   NOT NULL,

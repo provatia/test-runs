@@ -2,9 +2,6 @@ import type { FirstStrings } from "../locale.ts";
 
 /** The Indonesian strings of the pages that the first load shows. */
 export const INDONESIAN: FirstStrings = {
-  product: "Provatia",
-  language: "Bahasa",
-  languages: { en: "English", id: "Bahasa Indonesia" },
   reading: "Sedang dimuat. Jika lama, periksa jaringan Anda.",
   entry: {
     title: "Masuk ke ujian",
@@ -17,14 +14,16 @@ export const INDONESIAN: FirstStrings = {
       `Kodenya terdiri dari 12 huruf dan angka. Kurang ${String(missing)} lagi.`,
     unknownCode:
       "Kode ini tidak dikenal. Periksa lagi, atau tanya pemberi kode ini.",
-    notOpen: (time) =>
-      `Ujian ini dibuka pada ${time}. Masukkan kodenya lagi saat itu.`,
+    notOpen: (time, room) =>
+      `Giliran Anda mulai ${time}${room ? `, di ruang ${room}` : ""}. Masukkan kodenya lagi saat itu.`,
     moved: (time) =>
       `Kode ini tidak dipakai lagi, karena Anda dipindahkan ke ujian lain. Minta kode barunya kepada pemberi kode ini. Ujiannya dibuka pada ${time}:`,
     withdrawn:
-      "Anda dikeluarkan dari ujian ini. Jika Anda tidak tahu alasannya, tanya pemberi kode Anda.",
+      "Anda tidak lagi terdaftar di ujian ini. Jika Anda tidak tahu alasannya, tanya pemberi kode Anda.",
     noAttemptLeft:
       "Anda sudah mengerjakan ujian ini, dan jawaban Anda tersimpan. Jika hasilnya nanti dirilis untuk Anda, kode yang sama menampilkannya.",
+    terminated:
+      "Ujian Anda dihentikan, dan jawaban Anda tersimpan. Anda tidak punya kesempatan lagi. Jika Anda tidak tahu alasannya, tanya pemberi kode Anda.",
     unavailable:
       "Kode ini belum bisa diperiksa. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda. Kode Anda masih ada di sini.",
     expired:

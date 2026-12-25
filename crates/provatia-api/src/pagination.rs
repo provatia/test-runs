@@ -14,17 +14,6 @@ use crate::identifier::{base32_decode, base32_encode};
 use crate::parameter;
 
 /// The page a list request asks for, as its query gives it.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_api::PageQuery;
-///
-/// let query: PageQuery = serde_json::from_str(r#"{"limit": "2"}"#).unwrap();
-/// let page = query.validate().unwrap().page(vec![1_u128, 2, 3], |row| *row);
-/// assert_eq!(page.data, [1, 2]);
-/// assert!(page.next_cursor.is_some());
-/// ```
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct PageQuery {

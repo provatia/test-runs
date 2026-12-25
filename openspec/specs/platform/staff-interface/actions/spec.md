@@ -7,7 +7,7 @@ Defines how the staff interface takes what a staff member presses and enters: wh
 ## Requirements
 
 ### Requirement: What is said is so
-The staff interface SHALL say that something was done only once the assessment platform has answered that it was, and SHALL give a reason only where the answer gives it. Each press of a row's control SHALL be carried out or be seen not to be, also while an earlier one awaits its answer. An answer that comes once the staff member has gone to another screen SHALL leave them there.
+The staff interface SHALL say that something was done only once the assessment platform has answered that it was, and SHALL give a reason only where the answer gives it. What it says of a link or a secret, such as that it is copied, SHALL hold of the one it shows. Each press of a row's control SHALL be carried out or be seen not to be, also while an earlier one awaits its answer. An answer that comes once the staff member has gone to another screen SHALL leave them there.
 
 #### Scenario: Refused once let in
 - **WHEN** an invigilator refuses a candidate who was admitted since the screen was read, by a colleague or in another tab
@@ -16,6 +16,10 @@ The staff interface SHALL say that something was done only once the assessment p
 #### Scenario: Connection lost after a mark
 - **WHEN** a marker's mark is recorded, and the request for the next response gets no answer
 - **THEN** the interface says that the mark is recorded, and does not say that nothing more is to be marked
+
+#### Scenario: Another link in the place of one copied
+- **WHEN** an administrator copies the reset link of a staff member, and then resets their sign-in again
+- **THEN** the interface shows the second link, and does not say that it is copied
 
 #### Scenario: Answer that comes late
 - **WHEN** a staff member creates a group, the answer takes long, and they go to the candidates meanwhile
@@ -32,6 +36,10 @@ What a staff member entered and has not sent of a test, of an examination or its
 - **WHEN** a marker leaves a response with a comment half written, by the browser's back button, and returns to it
 - **THEN** the mark and the comment are there, in view
 
+#### Scenario: Time half entered
+- **WHEN** an invigilator enters the day 31 alone as the time of an incident, leaves the screen, returns to it, and records the incident
+- **THEN** the 31 is where it was entered, and the incident is refused beside the time
+
 #### Scenario: Signing out with something half entered
 - **WHEN** an administrator who has chosen the test of a new examination, and not created it, chooses to sign out
 - **THEN** the interface says that something is not saved, and signs out only once that is confirmed
@@ -46,6 +54,10 @@ What a staff member entered and has not sent of a new question, a new passage, a
 #### Scenario: Another staff member at the same computer
 - **WHEN** a marker closes the browser with a comment half written, and another marker signs in there
 - **THEN** the interface shows them nothing of it, and the browser holds it no longer
+
+#### Scenario: Typed on after signing out in another tab
+- **WHEN** a marker signs out in one tab, and what another tab sends of a comment is refused after that
+- **THEN** the browser holds nothing of the comment
 
 #### Scenario: Question half written
 - **WHEN** an author's browser is killed while the third option of a new question is being typed, and they choose to write a question again in it
@@ -62,8 +74,12 @@ What is entered in one tab SHALL NOT be written over or deleted by another. The 
 - **WHEN** an author writes a new question in one tab and another in a second, and saves the first
 - **THEN** the second question is still in its tab, and the browser asks before that tab is closed
 
+#### Scenario: Question begun in a tab that was open before
+- **WHEN** two tabs show an empty new question, and an author writes one in the first and then one in the second
+- **THEN** the browser keeps the first, and asks before the second tab is closed
+
 ### Requirement: What is saved is what was entered
-While a question, a passage, a question set, a test, pasted questions, the settings or cohort scores of an examination, a mark, a correction, or a score for a CAT engine are being saved, their fields SHALL take no entry, and what was entered SHALL be there again where the saving is refused. The interface SHALL NOT save or preview a question or a passage while a file chosen for it is still being stored.
+While a question, a passage, a question set, a test, pasted questions, the settings of an examination, a mark, a correction, or a score for a CAT engine are being saved, their fields SHALL take no entry, and what was entered SHALL be there again where the saving is refused. The interface SHALL NOT save or preview a question or a passage while a file chosen for it is still being stored.
 
 #### Scenario: Typing while a question is saved
 - **WHEN** an author saves a question over a slow network, and goes on typing in its explanation before the answer comes
@@ -89,12 +105,23 @@ While a question, a passage, a question set, a test, pasted questions, the setti
 - **WHEN** an author chooses a picture for the text of a question, and writes an option before the picture is stored
 - **THEN** the picture comes into the text, and what the author types goes on into the option
 
+### Requirement: Characters that no request holds
+Some programs copy a text with half of one of its characters, or with U+0000, which the API takes in no request ("Null characters" of `specs/services/api-conventions`). The interface SHALL send U+FFFD in the place of each, so that the rest of what was entered is saved.
+
+#### Scenario: Title cut within a character
+- **WHEN** an author pastes as the title of a passage a text whose last character another program has cut in half, and saves the passage
+- **THEN** the passage is saved, and U+FFFD stands at the end of its title
+
 ### Requirement: Saved once though the answer is lost
 Where the answer to the saving of a question, a passage, a question set, a test, or a new examination is lost, the interface SHALL keep with what was entered what it sent, for as long and in the same place, and within the kernel's idempotency window SHALL first learn at the next press what became of it. What it stored SHALL then be changed, and not stored a second time.
 
 #### Scenario: Answer to a save lost, and the page opened again
 - **WHEN** a new question is stored, its answer is lost, and the author closes the browser, opens the question again, corrects an option, and saves it
 - **THEN** the item bank holds one question, whose latest version has the option corrected
+
+#### Scenario: Staff session ended after the answer was lost
+- **WHEN** a new question is stored, its answer is lost, and the author's staff session has ended by the time they save it again, which they do once more after signing in
+- **THEN** the item bank holds one question
 
 #### Scenario: Examination created, and the answer lost
 - **WHEN** a new examination is created, its answer is lost, and the staff member corrects its title and presses the button again
@@ -165,15 +192,33 @@ When the API refuses a request, the staff interface SHALL keep what the staff me
 - **WHEN** an invigilator assigned to one room enters a group that holds a candidate of another, on the screen of an examination's candidates or as the examination is created
 - **THEN** the interface says that nobody of the group is entered, since some of its candidates are in rooms the invigilator is not assigned to, and to ask an administrator to enter it
 
+#### Scenario: Candidate already in the other examination
+- **WHEN** an invigilator who reads the interface in Indonesian moves a candidate to an examination that holds them already, or one whom a colleague has moved
+- **THEN** the interface says which of the two it is, in Indonesian, and moves nobody
+
 #### Scenario: Refused package
 - **WHEN** an author imports a package the kernel refuses with 3 diagnostics
 - **THEN** the interface lists the 3 diagnostics, each with its file, line, and column
+
+### Requirement: Lists entered from a file
+A screen that takes a list from a file SHALL give an empty one, a workbook whose headings are in the language of the interface, and SHALL take it back filled in, as a workbook or as UTF-8 text whose values commas, semicolons, or tabs part. It SHALL know each column by its heading in either language or by the API's name of it, whatever its case, the spaces around it, and its place, and SHALL say how many rows it would enter before it enters any.
+
+#### Scenario: List saved by a spreadsheet in Indonesian
+- **WHEN** an invigilator saves a list of 3 candidates from Excel in Indonesian as CSV, which semicolons part, under the headings "Grup", "nomor", and "NAMA", and chooses it in the interface in English
+- **THEN** the interface says that it would enter 3 candidates, and enters them once that is pressed
+
+### Requirement: Faults of a list
+The staff interface SHALL refuse a list with a fault whole, and SHALL show each fault, whether it or the assessment platform found it, by the number the spreadsheet gives the row, the heading of the column, what stands there, and what may stand there, in the language of the interface, beside the control that takes the corrected file.
+
+#### Scenario: Faults of three rows
+- **WHEN** an invigilator enters a list of 200 candidates, of which row 15 has a number that starts with `=`, row 88 no name, and row 204 the number of row 187
+- **THEN** the interface says that 3 rows are to be corrected and nothing is entered yet, and shows for row 88 the heading "Name", nothing, and "1 to 200 characters", and for row 204 its number, and that it stands in row 187 too
 
 ### Requirement: Refusal in a list
 When a press in a row of a list is refused, the staff interface SHALL say why where the staff member sees it without scrolling, however long the list is, and SHALL leave the list where it was scrolled to.
 
 #### Scenario: Row far down a list
-- **WHEN** an invigilator withdraws the 60th candidate of an examination while the connection is lost
+- **WHEN** an invigilator removes the 60th candidate of a group while the connection is lost
 - **THEN** the screen says that there is no connection, in view of the button pressed
 
 ### Requirement: Actions that cannot be undone are confirmed
@@ -182,6 +227,10 @@ Before it terminates an attempt, closes an examination, releases results, erases
 #### Scenario: Releasing results
 - **WHEN** an administrator chooses to release the results of an examination with 29 final results and 1 awaiting marking
 - **THEN** the interface states that 29 results will be released, that 1 will not, and that they cannot be taken back, and releases only when the administrator confirms
+
+#### Scenario: Deleting an examination with score reports
+- **WHEN** an administrator chooses to delete a closed examination of whose results 28 are issued as score reports
+- **THEN** the interface says that whoever checks one of the 28 by its number no longer finds it, and deletes the examination only when the administrator confirms
 
 #### Scenario: Removing the name of someone who left
 - **WHEN** an administrator chooses to remove the name and the address of the deactivated staff member "Budi Santoso"
@@ -204,18 +253,26 @@ The staff interface SHALL carry out an action that another operation of the API 
 
 #### Scenario: Candidate taken off a draft by mistake
 - **WHEN** an invigilator removes a candidate from a draft, and then takes it back with the control the interface offers
-- **THEN** the candidate is entered again, in the same room, with the same additional time and context
+- **THEN** the candidate is entered again, in the same room, with the same additional time, parts, and scores from elsewhere
 
 #### Scenario: Second press of two
 - **WHEN** an invigilator taps twice on the button that removes the first of 3 candidates from a draft
 - **THEN** that candidate is removed, and the one whose row comes in its place is not
 
 ### Requirement: Offer to take back gives way
-The notice that offers to take an action back SHALL go after 6 seconds, and sooner once the next action has an answer of its own on the screen, so that no two answers stand at once.
+The notice that offers to take an action back SHALL go after 6 seconds, and sooner once the next action has an answer of its own on the screen, so that no two answers stand at once. It SHALL offer nothing more once another action is sent, or once its screen is left, also where the staff member comes back to that.
 
 #### Scenario: Refusal after a removal
 - **WHEN** an author removes a question from a test and presses "Create test" 2 seconds later, while the test lacks a title
 - **THEN** the notice is gone, and the refusal beside the title is seen whole on a screen 320 CSS pixels wide
+
+#### Scenario: More time given to a paused candidate
+- **WHEN** an invigilator pauses a candidate, and gives them 5 minutes more while the notice offers to take the pause back
+- **THEN** the notice offers it no longer while the 5 minutes are sent, and the candidate is resumed by the control of the screen
+
+#### Scenario: Group come back to
+- **WHEN** a staff member takes a member out of a group, opens another screen, and is back 3 seconds later
+- **THEN** the notice still says who was taken out, and offers nothing
 
 ### Requirement: Confirmation where it is asked for
 When the assessment platform asks who a staff member is ("Confirming who one is" of `specs/platform/sign-in`), the staff interface SHALL ask for their password and code over the page they are on, naming what they are about to do, SHALL keep everything they entered, and SHALL carry the action out once they confirm. Leaving the question SHALL do nothing else.
@@ -277,3 +334,10 @@ Where a second press could do what has no way back, or answer what nobody has re
 #### Scenario: Control reached by the Tab key
 - **WHEN** a staff member presses the Tab key as a dialog opens, and Enter at once
 - **THEN** the control that the Tab key reached is pressed
+
+### Requirement: The second click of a double click
+Where the staff interface has itself moved the focus, as to a dialog or back from one, it SHALL leave out the next click if the browser counts it as the second of a double click, and a tap within 0.5 seconds of the first at the same place. What has come to stand under the pointer is not what the staff member pressed.
+
+#### Scenario: Dialog closed by a double click
+- **WHEN** a staff member double-clicks the answer of a dialog that lies over a control of the page
+- **THEN** the dialog is answered once and closed, and the control beneath it is not pressed

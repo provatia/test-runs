@@ -45,8 +45,8 @@ const UNRELATED_FILES: Readonly<
 const ROOTS: readonly (readonly [string, URL])[] = [
   [ASSETS_PATH, new URL("../../../../content/portable/", import.meta.url)],
   [
-    FIXTURES_PATH,
-    new URL("../../../../conformance/fixtures/", import.meta.url),
+    `${FIXTURES_PATH}rendering/`,
+    new URL("../../../../conformance/fixtures/rendering/", import.meta.url),
   ],
 ];
 

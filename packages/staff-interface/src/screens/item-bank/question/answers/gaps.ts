@@ -1,23 +1,30 @@
 /** Gaps in a text, filled from a list in each, from one bank, or by typing. */
-import { isBlank, markupOf, placesOf, wordsOf } from "../words.ts";
+import {
+  isBlank,
+  markupOf,
+  placesOf,
+  playsAfterPlace,
+  wordsOf,
+} from "../words.ts";
 import {
   type Asked,
   type DraftGap,
   type DraftGaps,
   type Fault,
   inOrder,
+  lineFaults,
   lineOf,
+  MAX_PLACES,
   type Place,
   pointsForOf,
   type Stated,
-  undescribed,
   withDrawn,
   withOption,
   written,
 } from "./asked.ts";
 import { bankFaults, bankMember, bankOf, isInBank, withText } from "./bank.ts";
 import { drawnName } from "./names.ts";
-import { acceptedFaults, acceptedMembers } from "./typed.ts";
+import { acceptedFaults, acceptedMembers, acceptedOnce } from "./typed.ts";
 
 /** The characters for which a gap shows dashes, at most. */
 const MAX_DASHES = 20;
@@ -173,7 +180,7 @@ export function gapFaults(
                 } as const,
               ]
             : []),
-        ...undescribed(choices, "choice", at),
+        ...lineFaults(choices, "choice", at),
       ];
     }
     case "from_bank":
@@ -199,6 +206,12 @@ export function gapsFaults(
   return [
     ...(places.length === 0
       ? [{ kind: "gaps", at: place("text") } as const]
+      : []),
+    ...(places.length > MAX_PLACES
+      ? [{ kind: "crowded", at: place("text") } as const]
+      : []),
+    ...(gaps.filled === "from_bank" && playsAfterPlace(text)
+      ? [{ kind: "playedLate", at: place("text") } as const]
       : []),
     ...(gaps.filled === "from_bank" && places.length > 0
       ? bankFaults(gaps.bank, place)
@@ -282,7 +295,7 @@ export function gapsOf(question: Stated<"gaps">): Partial<Asked> {
         const [first = ""] = accepted;
         gaps = add(gaps, id, markupOf(first), {
           answer,
-          accepted,
+          accepted: acceptedOnce(accepted),
           ...(gaps.hasDashes && width !== undefined
             ? { dashes: { count: width, for: first } }
             : { width }),

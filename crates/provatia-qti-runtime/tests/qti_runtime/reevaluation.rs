@@ -146,6 +146,59 @@ fn re_evaluation_scores_an_answer_by_the_values_the_candidate_received() {
     }
 }
 
+/// qti/item-processing#Version after one that renames a draw
+#[test]
+fn a_re_evaluation_reads_a_value_drawn_that_the_version_before_does_not_hold() {
+    let doubling = |item: &str| {
+        item.replace(
+            "<qti-template-processing>",
+            r#"<qti-template-declaration identifier="DOUBLE" cardinality="single" base-type="integer"/>
+            <qti-template-processing>"#,
+        )
+        .replace(
+            r#"<qti-set-template-value identifier="SUM">"#,
+            r#"<qti-set-template-value identifier="DOUBLE">
+              <qti-sum><qti-variable identifier="A"/><qti-variable identifier="A"/></qti-sum>
+            </qti-set-template-value>
+            <qti-set-template-value identifier="SUM">"#,
+        )
+        .replace(
+            r#"<qti-printed-variable identifier="A"/>"#,
+            r#"<qti-printed-variable identifier="DOUBLE"/>"#,
+        )
+    };
+    let delivered = sum(|item| doubling(&mistaken(item)));
+    let renamed = |item: &str| doubling(item).replace(r#""A""#, r#""HALF""#);
+    let reused = |item: &str| {
+        renamed(item).replace(
+            "<qti-template-processing>",
+            r#"<qti-template-declaration identifier="A" cardinality="single" base-type="integer"/>
+            <qti-template-processing>"#,
+        )
+    };
+    let between = [sum(renamed), sum(reused)];
+    let last = sum(|item| wider(&doubling(item)));
+    for (seed, version) in SEEDS.flat_map(|seed| between.iter().map(move |version| (seed, version)))
+    {
+        let mut session = summed(&delivered, seed);
+        let received = integers(&session, ["A", "B"]);
+        session
+            .reevaluate(&delivered, &delivered, version)
+            .unwrap_or_else(|error| panic!("seed {seed}: {error}"));
+        let mut session =
+            ItemSession::restore(version, &session.save()).expect("the session restores");
+        session
+            .reevaluate(version, &delivered, &last)
+            .unwrap_or_else(|error| panic!("seed {seed}: {error}"));
+        assert_eq!(integers(&session, ["A", "B"]), received, "seed {seed}");
+        assert_eq!(
+            variable(&session, "SCORE"),
+            Some(VariableValue::Single(Single::Float(1.0))),
+            "seed {seed}"
+        );
+    }
+}
+
 /// The value a corrected rule gives a variable is not taken for a draw that
 /// came out otherwise, though the variable first held one.
 #[test]
@@ -227,11 +280,14 @@ fn re_evaluation_against_a_version_whose_draw_the_session_does_not_hold_is_rejec
 }
 
 /// An item whose template processing sets `NUMBER` to `number` and `WORD` to
-/// `word` and runs `rules` after, with `body` in its item body, and `feedback`
-/// after that.
+/// `word` and runs `rules` after, whose context variable `PLANETS` is `number`
+/// by default, with `body` in its item body, and `feedback` after that.
 fn templated((number, word): (i64, &str), [rules, body, feedback]: [&str; 3]) -> ItemContent {
     support::item_from(&format!(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:m="http://www.w3.org/1998/Math/MathML" identifier="orbit" title="Orbit" time-dependent="false">
+             <qti-context-declaration identifier="PLANETS" cardinality="single" base-type="integer">
+               <qti-default-value><qti-value>{number}</qti-value></qti-default-value>
+             </qti-context-declaration>
              <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
              <qti-response-declaration identifier="TEXT" cardinality="single" base-type="integer"/>
              <qti-outcome-declaration identifier="SCENE" cardinality="single" base-type="identifier"/>
@@ -251,17 +307,20 @@ fn templated((number, word): (i64, &str), [rules, body, feedback]: [&str; 3]) ->
     ))
 }
 
-/// The outcome of a re-evaluation of a session of `parts`, whose template
-/// variables are 1 and `one`, against the same item with 2 and `two`, once
-/// an attempt has begun and ended.
+/// The outcome of a re-evaluation of a session of `parts`, whose variables
+/// are 1 and `one`, against the same item with 2 and `two`, once an attempt
+/// has begun and ended.
 fn renumbered(parts: [&str; 3]) -> Result<(), ItemInputError> {
-    let (delivered, version) = (templated((1, "one"), parts), templated((2, "two"), parts));
-    let mut session = ItemSession::new(&delivered, 1);
-    session
-        .begin(&delivered, at(0))
-        .expect("the attempt begins");
-    session.submit(&delivered, at(0)).expect("the attempt ends");
-    session.reevaluate(&delivered, &delivered, &version)
+    reevaluated(&templated((1, "one"), parts), &templated((2, "two"), parts))
+}
+
+/// The outcome of a re-evaluation against `version` of a session of
+/// `delivered`, once an attempt has begun and ended.
+fn reevaluated(delivered: &ItemContent, version: &ItemContent) -> Result<(), ItemInputError> {
+    let mut session = ItemSession::new(delivered, 1);
+    session.begin(delivered, at(0)).expect("the attempt begins");
+    session.submit(delivered, at(0)).expect("the attempt ends");
+    session.reevaluate(delivered, delivered, version)
 }
 
 /// qti/item-processing#Version that shows other values
@@ -306,6 +365,11 @@ fn re_evaluation_against_a_version_that_shows_the_candidate_otherwise_is_rejecte
             "",
         ],
         [
+            "",
+            r#"<qti-portable-custom-interaction response-identifier="RESPONSE" module="dial" custom-interaction-type-identifier="urn:example:dial"><qti-interaction-markup><div/></qti-interaction-markup><qti-context-variable identifier="PLANETS"/></qti-portable-custom-interaction>"#,
+            "",
+        ],
+        [
             r#"<qti-set-default-value identifier="TEXT"><qti-variable identifier="NUMBER"/></qti-set-default-value>"#,
             text,
             "",
@@ -322,6 +386,23 @@ fn re_evaluation_against_a_version_that_shows_the_candidate_otherwise_is_rejecte
             "{parts:?}"
         );
     }
+}
+
+/// qti/item-processing#Version that sets no default response
+#[test]
+fn a_field_that_a_rule_leaves_empty_shows_the_same_as_one_without_a_rule() {
+    let field = r#"<p><qti-text-entry-interaction response-identifier="TEXT"/></p>"#;
+    let emptied = templated(
+        (1, "one"),
+        [
+            r#"<qti-set-default-value identifier="TEXT"><qti-null/></qti-set-default-value>"#,
+            field,
+            "",
+        ],
+    );
+    let without = templated((1, "one"), ["", field, ""]);
+    assert_eq!(reevaluated(&emptied, &without), Ok(()));
+    assert_eq!(reevaluated(&without, &emptied), Ok(()));
 }
 
 /// qti/item-processing#Version that corrects what was not shown
@@ -542,6 +623,38 @@ fn re_evaluation_of_several_attempts_against_an_adaptive_version_is_rejected() {
     );
 }
 
+/// qti/item-processing#Adaptive item with a hint taken
+#[test]
+fn re_evaluation_after_an_attempt_not_counted_against_an_adaptive_version_is_rejected() {
+    let item = support::item_with("end-attempt/response-variables", |item| {
+        item.replace(r#"title="Hint""#, r#"title="Hint" count-attempt="false""#)
+            .replace(
+                r#""ENDED_AS"><qti-base-value base-type="identifier">Default<"#,
+                r#""completionStatus"><qti-base-value base-type="identifier">completed<"#,
+            )
+    });
+    let mut session = ItemSession::new(&item, 1);
+    session.begin(&item, at(0)).expect("the attempt begins");
+    session
+        .end_attempt(&item, at(0), &Identifier::from_static("HINT"))
+        .expect("the hint is given");
+    session
+        .respond(
+            &item,
+            BTreeMap::from([(
+                Identifier::from_static("RESPONSE"),
+                VariableValue::Single(Single::String("Mars".to_owned())),
+            )]),
+        )
+        .expect("the answer is recorded");
+    session.submit(&item, at(0)).expect("the attempt ends");
+    assert_eq!(session.num_attempts(), 1);
+    assert_eq!(
+        session.reevaluate(&item, &item, &item),
+        Err(ItemInputError::EarlierAttempts)
+    );
+}
+
 #[test]
 fn re_evaluation_keeps_what_the_session_was_set_up_with_and_the_version_declares() {
     let version = |declarations: &str| {
@@ -633,11 +746,8 @@ fn re_evaluation_keeps_the_outcome_of_an_engine_only_when_the_version_declares_i
         .end_test(&content, at(1_000))
         .expect("the test ends");
     let declared = r#"base-type="float" external-scored="externalMachine""#;
-    let authored = content
-        .item(&q1.reference)
-        .expect("the test has Q1")
-        .item()
-        .to_xml();
+    let delivered = content.item(&q1.reference).expect("the test has Q1");
+    let authored = delivered.item().to_xml();
     assert!(authored.contains(declared), "{authored}");
     for (now, kept) in [
         (declared, Some(engine)),
@@ -648,13 +758,12 @@ fn re_evaluation_keeps_the_outcome_of_an_engine_only_when_the_version_declares_i
         ),
     ] {
         let version = support::item_from(&authored.replace(declared, now));
-        let mut session = session.clone();
-        session
-            .reevaluate(&content, at(2_000), &q1, &version)
-            .expect("the version declares the same responses");
-        let item = session
+        let mut item = session
             .item_session(&content, &q1)
-            .expect("the test has Q1");
+            .expect("the test has Q1")
+            .into_owned();
+        item.reevaluate(delivered, delivered, &version)
+            .expect("the version declares the same responses");
         let engine_outcomes: Vec<_> = item.engine_outcomes().map(|(_, value)| value).collect();
         assert_eq!(engine_outcomes, Vec::from_iter(&kept), "{now}");
     }

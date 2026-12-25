@@ -2,8 +2,8 @@
 
 use provatia_qti::pnp::{
     AdditionalTime, EnvironmentDetail, LanguageSupport, Magnification, MagnificationScope,
-    PnpDocument, PnpEntry, ReadingType, SetMember, Spoken, SpokenSetting, Support, SupportName,
-    TextAppearance, TextAppearanceSetting,
+    NamedSupport, PnpDocument, PnpEntry, ReadingType, SetMember, Spoken, SpokenSetting, Support,
+    SupportName, TextAppearance, TextAppearanceSetting,
 };
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -13,6 +13,10 @@ use super::{AccessNeeds, MoreTime, Need, SupportNeed};
 /// The size of text, in points, for which a `font-size` without a value
 /// stands.
 const DEFAULT_FONT_SIZE: f64 = 12.0;
+
+/// The least `font-size` that is in points: one below it is a multiple of
+/// the default (interpretation INT-103 of the conformance suite).
+const LEAST_POINTS: f64 = 6.0;
 
 /// What a PNP document states besides access needs, which the platform
 /// keeps in it.
@@ -44,14 +48,10 @@ impl AccessNeeds {
     /// The access needs `document` states.
     pub(crate) fn read(document: &PnpDocument) -> Self {
         let named = document.named_supports();
-        let needs = |members: &[&SetMember]| -> Vec<SupportNeed> {
+        let needs = |supports: &[NamedSupport<'_>]| -> Vec<SupportNeed> {
             Need::ALL
                 .into_iter()
-                .filter(|need| {
-                    members
-                        .iter()
-                        .any(|member| is_named(member, need.support_name()))
-                })
+                .filter(|need| supports.contains(&NamedSupport::Defined(need.support_name())))
                 .filter_map(|need| stated(document, need))
                 .collect()
         };
@@ -103,12 +103,23 @@ impl OtherNeeds {
             }
         }
         let named = document.named_supports();
-        for member in named.active.iter().chain(&named.offered) {
-            let is_read = Need::ALL
+        // The time and the languages are needs, whatever set names them.
+        let read = [
+            SupportName::AdditionalTestingTime,
+            SupportName::Language(LanguageSupport::LanguageOfInterface),
+        ]
+        .into_iter()
+        .chain(
+            Need::ALL
                 .into_iter()
-                .any(|need| is_named(member, need.support_name()) && needs.states(need));
-            if !is_read && !is_named(member, SupportName::AdditionalTestingTime) {
-                others.note(member.to_string());
+                .filter(|need| needs.states(*need))
+                .map(Need::support_name),
+        )
+        .map(NamedSupport::Defined)
+        .collect::<Vec<_>>();
+        for support in named.active.iter().chain(&named.offered) {
+            if !read.contains(support) {
+                others.note(support.to_string());
             }
         }
         others.prohibited = named.prohibited.iter().map(ToString::to_string).collect();
@@ -172,11 +183,6 @@ impl OtherNeeds {
             self.note(format!("{}/{setting}", name.token()));
         }
     }
-}
-
-/// Whether `member` names `support`.
-pub(super) fn is_named(member: &SetMember, support: SupportName) -> bool {
-    matches!(member, SetMember::Support(name) if *name == support)
 }
 
 /// The additional testing time `document` gives.
@@ -246,7 +252,27 @@ fn stated(document: &PnpDocument, need: Need) -> Option<SupportNeed> {
     }
 }
 
-/// The size of text `appearance` gives, unless nothing could be read at it.
+/// The size, in points, of text whose `font-size` is `size`, to a
+/// thousandth, as binary arithmetic makes the last digits inexact.
+fn points(size: f64) -> f64 {
+    if size < LEAST_POINTS {
+        (size * DEFAULT_FONT_SIZE * 1000.0).round() / 1000.0
+    } else {
+        size
+    }
+}
+
+/// The `font-size` that shows text at `points`.
+pub(super) fn font_size_of(points: f64) -> f64 {
+    if points < LEAST_POINTS {
+        points / DEFAULT_FONT_SIZE
+    } else {
+        points
+    }
+}
+
+/// The size of text `appearance` gives, in points, unless nothing could be
+/// read at it.
 fn font_size(appearance: &TextAppearance) -> Option<f64> {
     appearance
         .settings
@@ -254,7 +280,7 @@ fn font_size(appearance: &TextAppearance) -> Option<f64> {
         .find_map(|setting| match setting {
             TextAppearanceSetting::FontSize(size) => Some(
                 size.as_ref()
-                    .map_or(DEFAULT_FONT_SIZE, |size| *size.value()),
+                    .map_or(DEFAULT_FONT_SIZE, |size| points(*size.value())),
             ),
             _ => None,
         })

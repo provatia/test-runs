@@ -16,7 +16,14 @@ import {
 import { tableNodes } from "prosemirror-tables";
 
 import { drawnFormula } from "../formula/mathml.ts";
-import { markupIn, NAMED_BY, type PlaceKind, rootOf, XHTML } from "../words.ts";
+import {
+  IN_LINES,
+  markupIn,
+  NAMED_BY,
+  type PlaceKind,
+  rootOf,
+  XHTML,
+} from "../words.ts";
 
 /** The CSS weight from which a text of another program counts as bold. */
 const BOLD_FROM = 600;
@@ -246,10 +253,6 @@ const WRITTEN: Readonly<Record<string, readonly string[]>> = {
 
 /** The elements that hold blocks. */
 const HOLDERS_OF_BLOCKS = "div, li, td, th";
-
-/** The elements that stand in a line. */
-const IN_LINES =
-  "span, a, abbr, bdi, bdo, br, cite, code, dfn, em, i, b, kbd, label, q, ruby, samp, small, strong, sub, sup, var, img, math, qti-printed-variable";
 
 /** The kind of node that holds `element`, which the editor does not write. */
 function keptAs(element: Element): "media" | "kept_block" | "kept_words" {

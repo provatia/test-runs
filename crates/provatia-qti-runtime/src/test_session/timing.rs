@@ -143,9 +143,25 @@ impl TestSession {
     /// unit with no maximum time and for an identifier that names none.
     #[must_use]
     pub fn maximum_time(&self, content: &TestContent, scope: &Identifier) -> Option<Duration> {
-        let holder = (*scope != content.test().identifier).then_some(scope);
-        self.limits_of(content, holder)
-            .and_then(|limits| limits.maximum)
+        let holder = if *scope == content.test().identifier {
+            None
+        } else {
+            Some(content.unit(scope)?)
+        };
+        self.maximum_of(content, holder)
+    }
+
+    /// The maximum time of the test part, section, or item reference
+    /// `holder`, or of the test where it is `None`: the least of the one it
+    /// declares and the time it stays open as a scheduled test part.
+    fn maximum_of(&self, content: &TestContent, holder: Option<&Identifier>) -> Option<Duration> {
+        let declared = self
+            .limits_of(content, holder)
+            .and_then(|limits| limits.maximum);
+        declared
+            .into_iter()
+            .chain(holder.and_then(|part| self.open_time(content, part)))
+            .min()
     }
 
     /// Ends each timed unit the item at `position` belongs to whose time
@@ -166,7 +182,7 @@ impl TestSession {
                 limits.late_submission
                     && limits
                         .maximum
-                        .is_some_and(|maximum| self.spent(content, &unit, at) >= maximum)
+                        .is_some_and(|maximum| self.spent(&unit, at) >= maximum)
             });
             let open = match &unit {
                 Unit::Group(group) => {
@@ -190,7 +206,6 @@ impl TestSession {
         at: Timestamp,
         moved: &TestSession,
     ) -> Result<(), TestInputError> {
-        let closed = moved.phase == Phase::Closed;
         let mut groups = vec![self.test_part.clone()];
         if content.linear(&self.test_part) {
             groups.extend(self.current_sections(content));
@@ -200,11 +215,11 @@ impl TestSession {
             .filter(|group| {
                 let inside =
                     *group == moved.test_part || moved.current_sections(content).contains(group);
-                closed || !inside
+                moved.has_left_part() || !inside
             })
             .map(Unit::Group)
             .collect();
-        left.extend(closed.then_some(Unit::Test));
+        left.extend((moved.phase == Phase::Closed).then_some(Unit::Test));
         self.require_minimum(content, at, &left)
     }
 
@@ -221,7 +236,11 @@ impl TestSession {
             .iter()
             .filter_map(|unit| {
                 let minimum = self.limits(content, unit)?.minimum?;
-                Some(minimum.saturating_sub(self.spent(content, unit, at)))
+                let spent = match unit {
+                    Unit::Item(_) => self.time_at_item(at),
+                    _ => self.spent(unit, at),
+                };
+                Some(minimum.saturating_sub(spent))
             })
             .max()
             .unwrap_or_default();
@@ -229,6 +248,19 @@ impl TestSession {
             Ok(())
         } else {
             Err(TestInputError::MinimumTime(wait))
+        }
+    }
+
+    /// The time the candidate has been at the current item by `at`, since its
+    /// first attempt began. Its session's duration, which its maximum time
+    /// limits, grows no more once the session has closed.
+    fn time_at_item(&self, at: Timestamp) -> Duration {
+        let instance = self.items.get(&self.position);
+        let session = instance.and_then(|instance| instance.session.as_ref());
+        if session.is_some_and(|session| session.num_attempts() > 0) {
+            self.spent(&Unit::Test, at).saturating_sub(self.item_begun)
+        } else {
+            Duration::ZERO
         }
     }
 
@@ -299,7 +331,9 @@ impl TestSession {
 
     /// Extends the maximum time of the test, the test part, the section, or
     /// the item reference whose identifier is `scope` by `time`, on top of
-    /// the additional testing time the session was created with.
+    /// the additional testing time the session was created with. Time
+    /// granted to the test also moves the close of the scheduled test part
+    /// the candidate is in.
     ///
     /// # Errors
     ///
@@ -333,30 +367,23 @@ impl TestSession {
     ) -> Result<(), TestInputError> {
         let holder = if *scope == content.test().identifier {
             None
-        } else if content.has_test_part(scope)
-            || content.has_section(scope)
-            || content.place(scope).is_some()
-        {
-            Some(scope)
         } else {
-            return Err(TestInputError::UnknownScope(scope.clone()));
+            let unit = content.unit(scope);
+            Some(unit.ok_or_else(|| TestInputError::UnknownScope(scope.clone()))?)
         };
-        if self
-            .limits_of(content, holder)
-            .and_then(|limits| limits.maximum)
-            .is_none()
-        {
+        if self.maximum_of(content, holder).is_none() {
             return Err(TestInputError::NoMaximum(scope.clone()));
         }
         if holder.is_some_and(|holder| !self.holds_time(content, holder)) {
             return Err(TestInputError::UnitEnded(scope.clone()));
         }
-        match holder {
-            None => self.test_granted = self.test_granted.saturating_add(time),
-            Some(holder) => {
-                let granted = self.granted.entry(holder.clone()).or_default();
-                *granted = granted.saturating_add(time);
-            }
+        let granted = match holder {
+            None => &mut self.test_granted,
+            Some(holder) => self.granted.entry(holder.clone()).or_default(),
+        };
+        *granted = granted.saturating_add(time);
+        if holder.is_none_or(|holder| *holder == self.test_part) {
+            self.closes_in = self.closes_in.map(|left| left.saturating_add(time));
         }
         Ok(())
     }
@@ -373,6 +400,8 @@ impl TestSession {
                 && (adaptive.section == *holder || adaptive.test_part == *holder)
         });
         let goes_back = !content.linear(&self.test_part);
+        let next = self.opening.as_ref().map(|(position, _)| *position);
+        let next = next.unwrap_or(self.position);
         awaits_items
             || (0..self.plan.len()).any(|position| {
                 self.place_at(content, position).is_some_and(|place| {
@@ -380,7 +409,7 @@ impl TestSession {
                         || place.sections.contains(holder)
                         || self.is_open_instance(position, holder);
                     let reachable =
-                        position >= self.position || goes_back && place.test_part == self.test_part;
+                        position >= next || goes_back && place.test_part == self.test_part;
                     holds && reachable && !self.has_ended(place)
                 })
             })
@@ -400,14 +429,16 @@ impl TestSession {
 }
 
 impl<P: Plan> TestSession<P> {
-    /// The moment at which the maximum time of a timed unit of the session
-    /// next elapses, as its additional and granted time extend it: the
-    /// test's, the current test part's, or a section's while the session's
-    /// clock runs, or an item's while its attempt is open. `None` when no
-    /// maximum time runs, as while the session is suspended or awaits a
-    /// stage. A unit that allows late submission stays open when its maximum
-    /// elapses, and is left out. A moment earlier than an input's has passed,
-    /// and the input, or [`TestSession::end_elapsed`], ends its unit.
+    /// The next moment at which time alone changes the session: at which the
+    /// maximum time of a timed unit elapses, as its additional and granted
+    /// time extend it, the test's, the current test part's, or a section's
+    /// while the session's clock runs, or an item's while its attempt is
+    /// open; at which a scheduled test part closes; or at which the one the
+    /// session awaits opens. `None` where there is none, as while the
+    /// session is suspended. A unit that allows late submission stays open
+    /// when its maximum elapses, and is left out. A moment earlier than an
+    /// input's has passed, and the input, or [`TestSession::end_elapsed`],
+    /// makes the change.
     #[must_use]
     pub fn next_expiry(&self, content: &TestContent) -> Option<Timestamp> {
         if self.phase == Phase::Closed {
@@ -430,10 +461,20 @@ impl<P: Plan> TestSession<P> {
         // The units ended are the caller's to report, through
         // `end_elapsed`, which runs first.
         let _ended = P::end_elapsed_units(self, content, at)?;
-        let counted = (self.clock, self.test_duration, self.durations.clone());
+        let counted = (
+            self.clock,
+            self.closes_in,
+            self.test_duration,
+            self.durations.clone(),
+        );
         self.settle(content, at);
         input(self).inspect_err(|_| {
-            (self.clock, self.test_duration, self.durations) = counted;
+            (
+                self.clock,
+                self.closes_in,
+                self.test_duration,
+                self.durations,
+            ) = counted;
         })
     }
 
@@ -471,10 +512,15 @@ impl<P: Plan> TestSession<P> {
                      identifier: Identifier,
                      title: Option<&'c str>,
                      visible: bool| {
-            let remaining = self
-                .limits(content, &unit)
+            let limits = self.limits(content, &unit);
+            let declared = limits
                 .and_then(|limits| limits.maximum)
-                .map(|maximum| maximum.saturating_sub(self.spent(content, &unit, at)));
+                .map(|maximum| maximum.saturating_sub(self.spent(&unit, at)));
+            let closes = self
+                .closes_in
+                .filter(|_| kind == TimedUnitKind::TestPart)
+                .map(|left| left.saturating_sub(self.since_clock(at)));
+            let remaining = declared.into_iter().chain(closes).min();
             TimedUnit {
                 kind,
                 identifier,
@@ -490,7 +536,7 @@ impl<P: Plan> TestSession<P> {
             Some(&test.title),
             true,
         )];
-        if self.phase == Phase::Closed || self.opening.is_some() {
+        if self.has_left_part() {
             return units;
         }
         let part_title = test
@@ -533,16 +579,14 @@ impl<P: Plan> TestSession<P> {
     /// Adds the time from the clock to `at` to the test, the current part,
     /// and the sections that hold the current item, and sets the clock to
     /// `at`, or stops it once the test has ended. While the session awaits a
-    /// stage, the clock runs in a scheduled test part only, and its time is
-    /// the part's alone.
+    /// stage, only the close of a scheduled test part comes nearer.
     pub(super) fn settle(&mut self, content: &TestContent, at: Timestamp) {
         let Some(clock) = self.clock else {
             return;
         };
         let passed = at.since(clock);
+        self.closes_in = self.closes_in.map(|left| left.saturating_sub(passed));
         if self.phase.awaiting().is_some() {
-            let spent = self.durations.entry(self.test_part.clone()).or_default();
-            *spent = spent.saturating_add(passed);
             self.clock = Some(at);
             return;
         }
@@ -558,8 +602,8 @@ impl<P: Plan> TestSession<P> {
         self.clock = (self.phase != Phase::Closed).then_some(at);
     }
 
-    /// The first moment, by `at`, at which the maximum time of a timed unit
-    /// the session runs elapses, with that unit.
+    /// The first of the moments of [`next_expiry_of`](Self::next_expiry_of),
+    /// if it is by `at`.
     pub(super) fn first_expiry(
         &self,
         content: &TestContent,
@@ -570,47 +614,48 @@ impl<P: Plan> TestSession<P> {
     }
 
     /// The first moment at which the maximum time of a timed unit the
-    /// session runs elapses, with that unit: the test, the current part and
-    /// the sections that hold the current item while the clock runs, and
-    /// every item whose attempt is open; a unit that allows late submission
-    /// stays open when its maximum elapses, and is left out.
+    /// session runs elapses, or its scheduled test part closes, with that
+    /// unit, or at which the scheduled test part it awaits opens: the test,
+    /// the current part and the sections that hold the current item while
+    /// the clock runs, and every item whose attempt is open; a unit that
+    /// allows late submission stays open when its maximum elapses, and is
+    /// left out.
     fn next_expiry_of(&self, content: &TestContent) -> Option<(Timestamp, Unit)> {
-        let mut running = Vec::new();
-        if let (Some(clock), Some(_)) = (self.clock, self.phase.awaiting()) {
-            running.push((clock, Unit::Group(self.test_part.clone())));
-        } else if let Some(clock) = self.clock {
-            running.push((clock, Unit::Test));
-            running.push((clock, Unit::Group(self.test_part.clone())));
-            running.extend(
-                self.current_sections(content)
-                    .into_iter()
-                    .filter(|section| !self.ended.contains(section))
-                    .map(|section| (clock, Unit::Group(section))),
-            );
-        }
-        for (&position, instance) in &self.items {
-            let since = instance
-                .session
-                .as_ref()
-                .and_then(ItemSession::interacting_since);
-            if let Some(since) = since {
-                running.push((since, Unit::Item(position)));
+        let elapses = |since: Timestamp, unit: Unit| {
+            let limits = self.limits(content, &unit)?;
+            let maximum = limits.maximum.filter(|_| !limits.late_submission)?;
+            let left = maximum.saturating_sub(self.spent(&unit, since));
+            Some((since.after(left), unit))
+        };
+        let part = || Unit::Group(self.test_part.clone());
+        let mut ends = Vec::new();
+        if let Some(clock) = self.clock {
+            let closes = self.closes_in.map(|left| (clock.after(left), part()));
+            if self.phase.awaiting().is_some() {
+                ends.extend(closes);
+            } else {
+                ends.extend(elapses(clock, Unit::Test));
+                ends.extend(closes);
+                ends.extend(elapses(clock, part()));
+                let sections = self.current_sections(content).into_iter();
+                ends.extend(
+                    sections
+                        .filter(|section| !self.ended.contains(section))
+                        .filter_map(|section| elapses(clock, Unit::Group(section))),
+                );
             }
         }
-        running
-            .into_iter()
-            .filter_map(|(since, unit)| {
-                let limits = self.limits(content, &unit)?;
-                let maximum = limits.maximum.filter(|_| !limits.late_submission)?;
-                let left = maximum.saturating_sub(self.spent(content, &unit, since));
-                Some((since.after(left), unit))
-            })
-            .chain(self.opening_moment().map(|opens| (opens, Unit::Opening)))
-            .min_by_key(|(moment, _)| *moment)
+        for (&position, instance) in &self.items {
+            let session = instance.session.as_ref();
+            let since = session.and_then(ItemSession::interacting_since);
+            ends.extend(since.and_then(|since| elapses(since, Unit::Item(position))));
+        }
+        ends.extend(self.opening_moment().map(|opens| (opens, Unit::Opening)));
+        ends.into_iter().min_by_key(|(moment, _)| *moment)
     }
 
     /// The time limits of `unit`.
-    fn limits(&self, content: &TestContent, unit: &Unit) -> Option<Limits> {
+    pub(super) fn limits(&self, content: &TestContent, unit: &Unit) -> Option<Limits> {
         match unit {
             Unit::Test => self.limits_of(content, None),
             Unit::Group(group) => self.limits_of(content, Some(group)),
@@ -622,79 +667,67 @@ impl<P: Plan> TestSession<P> {
         }
     }
 
-    /// The time limits of the test part, section, or item reference
-    /// `holder`, or of the test where it is `None`, their maximum adjusted
-    /// by the time added to the unit, or else by the session's additional
-    /// testing time, and extended by the time granted to it. A scheduled
-    /// test part closes when its scheduled time has passed too, whatever
-    /// its declared limits allow.
+    /// The time limits the test part, section, or item reference `holder`
+    /// declares, or the test where it is `None`, their maximum extended by
+    /// the time added and granted to the unit.
     fn limits_of(&self, content: &TestContent, holder: Option<&Identifier>) -> Option<Limits> {
-        let (declared, granted) = match holder {
-            None => (content.test_time_limits(), self.test_granted),
-            Some(holder) => (
-                content.time_limits(holder),
-                self.granted.get(holder).copied().unwrap_or_default(),
-            ),
-        };
-        let unit = holder.unwrap_or(&content.test().identifier);
-        let added = self.unit_additional_time.get(unit).copied();
-        let scheduled = holder.is_some_and(|part| self.schedule.contains_key(part));
-        let mut limits = match (declared, scheduled) {
-            (Some(limits), _) => limits,
-            (None, true) => Limits {
-                minimum: None,
-                maximum: None,
-                late_submission: false,
-            },
-            (None, false) => return None,
-        };
-        let declared_maximum =
-            limits
-                .maximum
-                .and_then(|maximum| match (added, self.additional_time) {
-                    (Some(added), _) => Some(maximum.saturating_add(added)),
-                    (None, Some(additional)) => additional.adjust(maximum),
-                    (None, None) => Some(maximum),
-                });
-        let scheduled_maximum = holder.and_then(|part| self.scheduled_time(part, added));
-        let maximum = match (declared_maximum, scheduled_maximum) {
-            (Some(declared), Some(scheduled)) => Some(declared.min(scheduled)),
-            (declared, scheduled) => declared.or(scheduled),
-        };
-        limits.maximum = maximum.map(|maximum| maximum.saturating_add(granted));
-        limits.late_submission &= !scheduled;
+        let mut limits = match holder {
+            None => content.test_time_limits(),
+            Some(holder) => content.time_limits(holder),
+        }?;
+        limits.maximum = limits
+            .maximum
+            .and_then(|maximum| self.extended(content, holder, maximum));
         Some(limits)
     }
 
-    /// The time spent in `unit` by `at`: an item's duration, and the time
-    /// the clock has run with the candidate in the test, a test part, or a
-    /// section.
-    fn spent(&self, content: &TestContent, unit: &Unit, at: Timestamp) -> Duration {
-        let running = |inside: bool| match self.clock {
-            Some(clock) if inside => at.since(clock),
-            _ => Duration::ZERO,
+    /// `time`, the maximum time of the test part, section, or item reference
+    /// `holder`, or of the test where it is `None`, extended by the time
+    /// added to the unit, or else by the session's additional testing time,
+    /// and by the time granted to it. `None` where the session's additional
+    /// time is unlimited.
+    pub(super) fn extended(
+        &self,
+        content: &TestContent,
+        holder: Option<&Identifier>,
+        time: Duration,
+    ) -> Option<Duration> {
+        let unit = holder.unwrap_or(&content.test().identifier);
+        let adjusted = match (self.unit_additional_time.get(unit), self.additional_time) {
+            (Some(added), _) => time.saturating_add(*added),
+            (None, Some(additional)) => additional.adjust(time)?,
+            (None, None) => time,
         };
-        // While the session awaits a stage, the clock runs for a scheduled
-        // test part alone.
-        let awaiting = self.phase.awaiting().is_some();
-        match unit {
-            Unit::Test => self.test_duration.saturating_add(running(!awaiting)),
-            Unit::Group(group) => {
-                let inside = self.phase != Phase::Closed
-                    && (*group == self.test_part
-                        || !awaiting && self.current_sections(content).contains(group));
-                self.durations
-                    .get(group)
-                    .copied()
-                    .unwrap_or_default()
-                    .saturating_add(running(inside))
+        let granted = match holder {
+            None => self.test_granted,
+            Some(holder) => self.granted.get(holder).copied().unwrap_or_default(),
+        };
+        Some(adjusted.saturating_add(granted))
+    }
+
+    /// The time from the clock to `at`, none while the clock stands.
+    fn since_clock(&self, at: Timestamp) -> Duration {
+        self.clock.map_or(Duration::ZERO, |clock| at.since(clock))
+    }
+
+    /// The time spent in `unit`, which holds the candidate, by `at`: an
+    /// item's duration, and the time the clock has run with the candidate in
+    /// the test, a test part, or a section, which is not spent while the
+    /// session awaits a stage.
+    fn spent(&self, unit: &Unit, at: Timestamp) -> Duration {
+        let counted = match unit {
+            Unit::Test => self.test_duration,
+            Unit::Group(group) => self.durations.get(group).copied().unwrap_or_default(),
+            Unit::Item(position) => {
+                let session = self.items.get(position);
+                let session = session.and_then(|instance| instance.session.as_ref());
+                return session.map_or(Duration::ZERO, |session| session.elapsed(at));
             }
-            Unit::Item(position) => self
-                .items
-                .get(position)
-                .and_then(|instance| instance.session.as_ref())
-                .map_or(Duration::ZERO, |session| session.elapsed(at)),
-            Unit::Opening => Duration::ZERO,
+            Unit::Opening => return Duration::ZERO,
+        };
+        if self.phase.awaiting().is_some() {
+            return counted;
         }
+        counted.saturating_add(self.since_clock(at))
     }
 }

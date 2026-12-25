@@ -89,8 +89,8 @@ pub(crate) struct SubmittedItem {
     /// only where the effective `show-feedback` is true or the item is
     /// adaptive and its effective `allow-review` true.
     markup: String,
-    /// The test feedback with access `during` that the test's outcomes make
-    /// visible after the submission, as the item view's `test_feedback` is.
+    /// The test feedback that the test's outcomes make visible after the
+    /// submission, as the item view's `test_feedback` is.
     test_feedback: Vec<String>,
     /// How many seconds after this response the asset URLs in the markup and
     /// the test feedback remain valid, as in the item view.
@@ -170,7 +170,8 @@ pub(crate) async fn submit(
         CardDocument::Item,
         presented_item(&attempt, &item, &stored.location, &grant)?,
     );
-    let test_feedback = visible_test_feedback(&attempt, &grant, &mut catalogs);
+    let test_feedback =
+        visible_test_feedback(&mut transaction, (&attempt, index), &grant, &mut catalogs).await?;
     let (content_item, session) = attempt.item(&item)?;
     // A submission made, now or before, gave the item session its row.
     let revision = attempt.revision(index).ok_or_else(|| {
@@ -187,7 +188,7 @@ pub(crate) async fn submit(
         item: item.to_string(),
         markup,
         test_feedback,
-        asset_urls_valid_seconds: grant.seconds_valid(&asset_urls, attempt.record.now),
+        asset_urls_valid_seconds: grant.valid_seconds,
     };
     transaction.commit().await?;
     Ok(Json(submitted))

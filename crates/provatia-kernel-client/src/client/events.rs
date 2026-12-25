@@ -11,19 +11,7 @@ use super::{Client, HttpClient, joined};
 use crate::error::RequestError;
 use crate::identifiers::{AttemptId, DeliveryId, ErasureId, EventPosition, ResourceId};
 
-/// The largest page of the event log the API serves, which the client asks
-/// for.
-const EVENTS_A_PAGE: u8 = 100;
-
 /// The type of an event, which a read of the log asks for.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_kernel_client::EventType;
-///
-/// assert_eq!(EventType::ResultFinalized.to_string(), "result.finalized");
-/// ```
 #[derive(Debug, Serialize)]
 pub enum EventType {
     /// An attempt was completed: by the candidate, by a client that
@@ -50,7 +38,8 @@ pub enum EventType {
     ResultCreated,
     /// A result gained a revision that leaves it awaiting a score, or that
     /// changes it once final: a score supplied while another is still
-    /// missing, a score corrected, or outcomes a rescoring changed.
+    /// missing, a score corrected, or other versions that a rescoring scored
+    /// it with.
     #[serde(rename = "result.revised")]
     ResultRevised,
     /// A result became final.
@@ -137,34 +126,13 @@ pub struct EventPage {
 }
 
 /// How long a read of the event log waits for an event when none follows
-/// its position: whole seconds from 0, which does not wait, to 55, the
-/// longest the API allows.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_kernel_client::EventWait;
-///
-/// assert_eq!(EventWait::from_seconds(56), None);
-/// assert_eq!(EventWait::MAX, EventWait::from_seconds(55).expect("a wait"));
-/// assert_eq!(EventWait::default(), EventWait::from_seconds(0).expect("a wait"));
-/// ```
+/// its position, in seconds: by default not at all.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct EventWait(u8);
 
 impl EventWait {
     /// Maximum wait the API allows, 55 seconds.
     pub const MAX: Self = Self(55);
-
-    /// A wait of `seconds`, or `None` beyond [`EventWait::MAX`].
-    #[must_use]
-    pub const fn from_seconds(seconds: u8) -> Option<Self> {
-        if seconds <= Self::MAX.0 {
-            Some(Self(seconds))
-        } else {
-            None
-        }
-    }
 
     /// The wait, in whole seconds.
     fn as_duration(self) -> Duration {
@@ -198,7 +166,6 @@ impl Client {
     /// The request of [`Client::read_events`].
     fn events_request(&self, query: &EventQuery<'_>) -> RequestBuilder {
         self.get(&["events"])
-            .query(&[("limit", EVENTS_A_PAGE)])
             .query(query)
             .timeout(query.wait.as_duration() + HttpClient::REQUEST_TIMEOUT)
     }

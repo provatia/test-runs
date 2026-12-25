@@ -221,6 +221,27 @@ async fn a_candidate_is_erased_as_their_entry_is_moved() {
     assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
 }
 
+/// A candidate is erased as a list of the examination's candidates gives their
+/// entry a room.
+#[tokio::test]
+async fn a_list_names_a_candidate_as_they_are_erased() {
+    let published = Published::by_administrator((&content::files(), 1), &open_window()).await;
+    let reference = published.entries().await[0]["reference"].clone();
+    let list = json!({ "candidates": [{ "reference": reference, "room": "Lab 1" }] });
+    let path = format!("/v1/examinations/{}/entries/import", published.examination);
+    let mut erasing = impatient(&published).await;
+    run(&mut erasing, "SELECT FROM entries FOR UPDATE").await;
+
+    let import = published.instance.post(&path, &published.session, &list);
+    let (listed, ()) = tokio::join!(import, async {
+        wait_for_locks(&published.instance.database.pool, 1).await;
+        run(&mut erasing, "SELECT FROM candidate_records FOR UPDATE").await;
+        erasing.commit().await.expect("the erasure commits");
+    });
+
+    assert_eq!(listed.status(), StatusCode::OK, "{}", listed.text());
+}
+
 /// The examination of one written essay, which one marker marks, with cohort
 /// scores, for which a close, an erasure, and a mark lock the examination.
 async fn essay_of_a_cohort() -> Published {

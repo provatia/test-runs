@@ -21,11 +21,14 @@ test.each([
 
 const TOKENS = new Set(["--provatia-semantic-color-text"]);
 
-/** A stylesheet and a module, each with `declaration` on its second line. */
+/** A stylesheet and a module, each with `declaration` on its third line. */
 function styled(declaration: string) {
   return [
-    { path: "a.css", text: `.a {\n${declaration}; }` },
-    { path: "a.ts", text: `const A = css\`:host {\n${declaration}; }\`;` },
+    { path: "a.css", text: `.a {\n\n${declaration}; }` },
+    {
+      path: "a.ts",
+      text: `const A = css\`\n\`, B = css\`:host {\n${declaration}; }\`;`,
+    },
   ];
 }
 
@@ -62,9 +65,20 @@ test.each([
 ])("a component does not hold the style %s", (declaration) => {
   for (const file of styled(declaration)) {
     expect(styleFindings(file, TOKENS)).toMatchObject([
-      { place: `${file.path}:2` },
+      { place: `${file.path}:3` },
     ]);
   }
+});
+
+/** player/design-system#Component styles */
+test("the frame of a portable custom interaction alone is as high as the viewport", () => {
+  const styles = (path: string) =>
+    styleFindings(
+      { path, text: "const A = css`iframe { height: 100vh; }`;" },
+      TOKENS,
+    );
+  expect(styles("src/portable-custom-interaction.ts")).toEqual([]);
+  expect(styles("src/a.ts")).toHaveLength(1);
 });
 
 test.each([

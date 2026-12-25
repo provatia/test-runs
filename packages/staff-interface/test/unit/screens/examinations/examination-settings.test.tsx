@@ -8,7 +8,10 @@ import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/en
 import { ChangeExamination } from "../../../../src/screens/examinations/change.tsx";
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
 import { FixedByPublication } from "../../../../src/screens/examinations/settings/fixed.tsx";
-import { outcomeName } from "../../../../src/screens/examinations/settings/rank.tsx";
+import {
+  labelledOutcomes,
+  outcomeName,
+} from "../../../../src/screens/examinations/settings/rank.tsx";
 import {
   creationOf,
   likenessOf,
@@ -35,7 +38,9 @@ const SIMAK: Test = {
     { identifier: "math", title: "Matematika Dasar", sections: [] },
     { identifier: "english", title: "Bahasa Inggris", sections: [] },
   ],
-  declares_context_variables: false,
+  timed_units: [],
+  candidate_needs: { parts: [], scores: [] },
+  device_check: "none",
 };
 
 /**
@@ -170,6 +175,63 @@ test("a new examination takes nothing while it is created and its group is enter
   expect(title.closest("[inert]")).toBeNull();
 });
 
+/** platform/staff-interface/examinations#Room left out by an earlier end */
+test("a time that leaves out one of a room is refused at its field, with the room's name", async () => {
+  answerRequests((path, body) =>
+    path.startsWith("/v1/tests/tst_1")
+      ? SIMAK
+      : body === undefined
+        ? {
+            ...DRAFT,
+            id: "exm_rooms",
+            room_hours: [
+              {
+                room: "Bandung 2",
+                opens_at: "2027-01-11T09:00:00Z",
+                closes_at: "2027-01-11T09:30:00Z",
+              },
+            ],
+          }
+        : Response.json(
+            {
+              type: "about:blank",
+              title: "",
+              status: 422,
+              code: "invalid_request",
+              detail: "",
+              errors: [
+                {
+                  field: "/room_hours/0/closes_at",
+                  detail: "must not be after the examination's closes_at",
+                },
+              ],
+            },
+            {
+              status: 422,
+              headers: { "Content-Type": "application/problem+json" },
+            },
+          ),
+  );
+  const { host } = showScreen(
+    <ChangeExamination id="exm_rooms" scopes={["examinations:write"]} />,
+  );
+  await expect.poll(() => host.querySelector("form") === null).toBe(false);
+  const { title, submit } = formOf(host);
+  await userEvent.fill(title, "Mars, shorter");
+  press(submit);
+
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll("fieldset")].flatMap((field) =>
+        field.textContent.includes(WORDS.roomOutside("Bandung 2"))
+          ? [field.querySelector("legend")?.textContent]
+          : [],
+      ),
+    )
+    .toEqual([WORDS.closesAt]);
+  expect(host.textContent).not.toContain("must not be after");
+});
+
 /** platform/staff-interface/actions#Settings changed by two people */
 test("the time a colleague gave meanwhile is shown once the settings are refused for it", async () => {
   let isChanged = false;
@@ -295,7 +357,7 @@ test("settings changed again after a lost answer are said to be changed meanwhil
 /** platform/staff-interface/actions#Examination created, and the answer lost */
 test("an examination whose creation was not answered is changed, and not created twice, though its change is not answered either", async () => {
   const sent: (readonly [string, string, string | null | undefined])[] = [];
-  answerRequests((path, body, key) => {
+  answerRequests((path, body, headers) => {
     if (body === undefined) {
       return path.startsWith("/v1/tests/tst_2")
         ? { ...SIMAK, id: "tst_2" }
@@ -306,7 +368,7 @@ test("an examination whose creation was not answered is changed, and not created
             )
           : { data: [] };
     }
-    sent.push([path, body, key]);
+    sent.push([path, body, headers.get("idempotency-key")]);
     return sent.length % 2 === 1
       ? Promise.reject(new TypeError("Failed to fetch"))
       : { ...DRAFT, id: "exm_new", title: "SIMAK UI" };
@@ -433,9 +495,39 @@ test("an author who is an invigilator has solutions shown as each attempt ends, 
   expect(text).toContain(
     `${WORDS.released}${WORDS.releasedWhen.by_staff}${WORDS.releasedForPractice}`,
   );
-  expect(text).toContain(
-    `${WORDS.solutionsShown}${WORDS.solutionsWhen.at_close}${WORDS.releasedForPractice}`,
-  );
+  expect(text).not.toContain(WORDS.solutionsShown);
+});
+
+/**
+ * platform/staff-interface/results#Practice test with explanations at once
+ * platform/staff-interface/results#Release given back to staff
+ */
+test("the solutions are offered with a result seen at once alone, with who may learn them, and change by which attempt candidates are ranked", async () => {
+  const host = await settingsShown(["examinations:write", "results:release"], {
+    ...DRAFT,
+    // What is not saved here stays in the browser by the identifier.
+    id: "exm_3",
+    attempt_limit: 3,
+    results_released: "by_staff",
+    solutions_shown: "at_close",
+    rank: { outcomes: ["SCORE"], shown_to_candidates: true },
+  });
+  const { first, last } = WORDS.rankedByAttempt;
+  expect(host.textContent).not.toContain(WORDS.solutionsShown);
+  expect(host.textContent).toContain(last);
+  expect(host.textContent).not.toContain(WORDS.rankSeenAtOnce);
+
+  await pick(host, WORDS.releasedWhen.at_completion);
+  expect(host.textContent).not.toContain(WORDS.solutionsTold);
+  expect(host.textContent).toContain(`${last} ${WORDS.rankSeenAtOnce}`);
+
+  await pick(host, WORDS.solutionsWhen.at_completion);
+  expect(host.textContent).toContain(WORDS.solutionsTold);
+  expect(host.textContent).toContain(`${first} ${WORDS.rankSeenAtOnce}`);
+
+  await pick(host, WORDS.releasedWhen.by_staff);
+  await pick(host, WORDS.releasedWhen.at_completion);
+  expect(host.textContent).not.toContain(WORDS.solutionsTold);
 });
 
 test("who may neither release results nor read the content adds no solutions to a published practice examination", async () => {
@@ -545,18 +637,43 @@ test("an outcome of the rank is named by its label, with its identifier where tw
   ).toEqual(["Total score", "Mathematics (MATH_1)", "SCORE", "GONE"]);
 });
 
+/** platform/staff-interface/examinations#Scores that candidates do not read */
+test("a score without a label is named by the section or the part it is of", () => {
+  const outcome = { cardinality: "single", base_type: "float" } as const;
+  const declared = labelledOutcomes({
+    ...SIMAK,
+    outcomes: [
+      { ...outcome, identifier: "SCORE" },
+      { ...outcome, identifier: "P1" },
+      { ...outcome, identifier: "S1" },
+      { ...outcome, identifier: "S2", label: "Listening score" },
+    ],
+    parts: [
+      {
+        identifier: "P1",
+        title: "English",
+        sections: [
+          { identifier: "S1", title: "Reading" },
+          { identifier: "S2", title: "Listening" },
+        ],
+      },
+    ],
+  });
+  expect(
+    declared.map(({ identifier }) => outcomeName(identifier, declared)),
+  ).toEqual(["SCORE", "English", "Reading", "Listening score"]);
+});
+
 test("the settings stand in groups in the order in which they act on a candidate", async () => {
-  const host = await settingsShown(
-    ["examinations:write", "results:release", "content:read"],
-    DRAFT,
-    { ...SIMAK, declares_context_variables: true },
-  );
+  const host = await settingsShown([
+    "examinations:write",
+    "results:release",
+    "content:read",
+  ]);
   expect(groups(host)).toEqual([
     WORDS.safeExamBrowser,
     WORDS.admissionGroup,
     WORDS.questionScreen,
-    WORDS.forms,
-    WORDS.context,
     WORDS.marking,
     WORDS.results,
     WORDS.cohortScores,
@@ -564,36 +681,20 @@ test("the settings stand in groups in the order in which they act on a candidate
   ]);
 });
 
-/** platform/staff-interface/examinations#Test without context variables */
-/** platform/staff-interface/examinations#Context variables in the next version alone */
-test("the settings speak of what questions read once a version is chosen that declares context variables", async () => {
-  answerRequests((path) =>
-    path.startsWith("/v1/tests/tst_1")
-      ? {
-          ...SIMAK,
-          version: 2,
-          declares_context_variables: path !== "/v1/tests/tst_1?version=1",
-        }
-      : DRAFT,
+/** Whether `host` offers a time for each part, which the test may not have. */
+function offersSchedule(host: HTMLElement): boolean {
+  return [...host.querySelectorAll<HTMLInputElement>("input")].some(
+    (field) =>
+      field.closest("label")?.textContent === WORDS.scheduled &&
+      !field.disabled,
   );
-  const { host } = showScreen(
-    <ChangeExamination id="exm_1" scopes={["examinations:write"]} />,
-  );
-  const version = () => versionOf(host);
-  await expect.poll(version).toBeDefined();
-  expect(groups(host)).not.toContain(WORDS.context);
-
-  await userEvent.selectOptions(version() ?? host, "2");
-  await expect.poll(() => groups(host)).toContain(WORDS.context);
-  await userEvent.selectOptions(version() ?? host, "1");
-  await expect.poll(() => groups(host)).not.toContain(WORDS.context);
-});
+}
 
 test("another version of the test leaves the settings as they stand until it is read", async () => {
   const first = heldAnswer();
   const reads = answerRequests((path) =>
     path === "/v1/tests/tst_1"
-      ? { ...SIMAK, version: 2, declares_context_variables: true }
+      ? { ...SIMAK, version: 2 }
       : path.startsWith("/v1/tests/")
         ? first.answer
         : { data: [] },
@@ -608,10 +709,10 @@ test("another version of the test leaves the settings as they stand until it is 
   await userEvent.selectOptions(versionOf(host) ?? host, "1");
   await expect.poll(reads).toContain("/v1/tests/tst_1?version=1");
   await drawn();
-  expect(groups(host)).toContain(WORDS.context);
+  expect(offersSchedule(host)).toBe(true);
 
-  await first.give({ ...SIMAK, version: 2 });
-  await expect.poll(() => groups(host)).not.toContain(WORDS.context);
+  await first.give({ ...SIMAK, version: 2, parts: [] });
+  await expect.poll(() => offersSchedule(host)).toBe(false);
 });
 
 /** platform/staff-interface/examinations#Settings shown whole */
@@ -649,9 +750,9 @@ test.for([
       .toContain(ENGLISH.fetching);
     expect(host.querySelector("form")).toBeNull();
 
-    await outline.give({ ...SIMAK, declares_context_variables: true });
+    await outline.give(SIMAK);
     await expect.poll(() => host.querySelector("form")).not.toBeNull();
-    expect(groups(host)).toContain(WORDS.context);
+    expect(offersSchedule(host)).toBe(true);
     await expect.poll(() => host.textContent).not.toContain(ENGLISH.fetching);
   },
 );
@@ -685,7 +786,6 @@ test("the settings of a test that cannot be read say so where the scores to rank
       (group) => group.querySelector("legend")?.textContent === WORDS.rank,
     );
   expect(rank()?.textContent).toContain(ENGLISH.problems.kernel_unavailable);
-  expect(groups(host)).toContain(WORDS.context);
 
   isAway = false;
   press(buttonOf(host, ENGLISH.retry));
@@ -694,18 +794,6 @@ test("the settings of a test that cannot be read say so where the scores to rank
     ENGLISH.problems.kernel_unavailable,
   );
   expect(host.querySelector("form")).toBe(form);
-});
-
-/** platform/staff-interface/examinations#Value of a test that declares none any more */
-test("a value held for a test that declares no context variable is taken out in the settings, whose fields then stay", async () => {
-  const host = await settingsShown(["examinations:write"], {
-    ...DRAFT,
-    context_values: { COHORT: { base: { string: "B2" } } },
-  });
-  press(buttonOf(host, ENGLISH.context.removeVariable("COHORT")));
-  await drawn();
-  expect(host.querySelector('input[value="COHORT"]')).toBeNull();
-  expect(groups(host)).toContain(WORDS.context);
 });
 
 test("a closed examination says which supports every candidate may turn on, and that they stay", async () => {
@@ -920,7 +1008,7 @@ test("before its publication, a draft names each setting that then stays, and wh
     "How often each may take it: 1",
     "Who lets candidates in: Their code alone, as they enter it",
     "Candidates see their result: As soon as they end",
-    "Candidates see the solutions and explanations: As soon as their result is released",
+    "Candidates see the solutions and explanations: With their result",
     "Who marks each response: One marker",
   ]);
   expect(host.querySelector("a")?.getAttribute("href")).toBe(
@@ -940,14 +1028,12 @@ test("before its publication, a draft names each setting that then stays, and wh
         end_waits_for_answers: true,
         answers_final_when_chosen: true,
         time_warning_minutes: 10,
-        exposure_limit_percent: 30,
-        linking_items: ["q-1", "q-2"],
         marking: { markers: 2, tolerance: 1, resolution: "mean" },
       }}
     />,
   );
   // The title of the test is absent where the kernel did not answer with it.
-  expect(lines()).toHaveLength(16);
+  expect(lines()).toHaveLength(14);
 });
 
 /** platform/staff-interface/examinations#Make-up examination after a wrong setting */

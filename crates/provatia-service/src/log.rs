@@ -32,16 +32,20 @@ pub fn error(message: &str, fields: impl IntoIterator<Item = (&'static str, Valu
     write(Level::Error, message, fields);
 }
 
-/// `error` followed by its `source()` chain, joined by `: `. An error's
-/// `Display` leaves out its cause; use this to put an error in a record's
-/// message or field.
+/// `error` followed by its `source()` chain, joined by `: `, to put an error
+/// in a record's message or field. The `Display` of an error of this
+/// repository leaves out its cause; where that of a library ends with it, the
+/// cause is not written again.
 #[must_use]
 pub fn chain(error: &dyn Error) -> String {
     let mut text = error.to_string();
     let mut cause = error.source();
     while let Some(error) = cause {
-        text.push_str(": ");
-        text.push_str(&error.to_string());
+        let words = error.to_string();
+        if !text.ends_with(&words) {
+            text.push_str(": ");
+            text.push_str(&words);
+        }
         cause = error.source();
     }
     text
@@ -170,8 +174,22 @@ pub mod capture {
 mod tests {
     use super::*;
 
+    use std::io;
+
     use opentelemetry::trace::{SpanContext, SpanId, TraceFlags, TraceId, TraceState};
     use serde_json::json;
+
+    #[test]
+    fn each_cause_of_an_error_is_written_once() {
+        #[derive(Debug, thiserror::Error)]
+        #[error("cannot connect")]
+        struct Unreachable(#[source] sqlx::Error);
+        let refused = sqlx::Error::Io(io::ErrorKind::ConnectionRefused.into());
+        assert_eq!(
+            chain(&Unreachable(refused)),
+            "cannot connect: error communicating with database: connection refused"
+        );
+    }
 
     #[test]
     fn a_record_holds_its_time_level_message_and_fields() {

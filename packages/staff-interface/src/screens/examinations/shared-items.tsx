@@ -1,8 +1,8 @@
 /**
- * The other examinations that can show questions of a draft that it does not
- * share on purpose, each with how many, which its page and the confirmation of
- * its publication name (`specs/platform/staff-interface/examinations` "Shared
- * items before the publication").
+ * The other examinations that can show questions of a draft, which its page
+ * and the confirmation of its publication name
+ * (`specs/platform/staff-interface/examinations` "Shared items before the
+ * publication").
  */
 import type { ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -24,14 +24,17 @@ export function SharedItems({
     <div className="staff-said-of-list">
       <p>{words.sharedConsequences}</p>
       <ul className="staff-list" aria-label={words.sharedItems}>
-        {shared.map(({ examination, title, items, qti_identifiers: names }) => (
+        {shared.map(({ examination, title, same_test, items, titles }) => (
           <li key={examination}>
-            {words.sharedWith(title, items)}
-            {/* What "Questions shared on purpose" of the settings takes. */}
-            {names === undefined ? null : (
+            {same_test
+              ? words.sameTestAs(title)
+              : words.sharedWith(title, items)}
+            {same_test || titles === undefined ? null : (
               <>
                 {": "}
-                <code>{names.join(" ")}</code>
+                {/* The questions may be of any language. */}
+                <span lang="">{titles.join("; ")}</span>
+                {titles.length < items ? "; …" : null}
               </>
             )}
           </li>

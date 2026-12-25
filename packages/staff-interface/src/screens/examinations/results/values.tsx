@@ -7,8 +7,12 @@ import type { QtiValue } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { FileButton } from "../../../forms/file-button.tsx";
+import type { Language } from "../../../locales/locale.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { examinationsStrings } from "../../../locales/part-strings.ts";
+import {
+  type ExaminationsStrings,
+  examinationsStrings,
+} from "../../../locales/part-strings.ts";
 import { UnscannedFiles } from "../unscanned-files.tsx";
 
 /** Values by the identifier of the variable that holds each. */
@@ -48,6 +52,48 @@ function singlesOf(value: QtiValue): readonly unknown[] {
     : Object.values(value.list ?? {}).flat();
 }
 
+/** The words for a truth value. */
+type Truth = Pick<ExaminationsStrings["results"], "no" | "yes">;
+
+/** The single value `held`, with a number as `language` writes it. */
+function shownSingle(held: unknown, language: Language, words: Truth): string {
+  return typeof held === "number"
+    ? new Intl.NumberFormat(language).format(held)
+    : typeof held === "boolean"
+      ? words[held ? "yes" : "no"]
+      : textOf(held);
+}
+
+/** The values of `value` in one line, or `undefined` for NULL. */
+export function shownValue(
+  value: QtiValue | undefined,
+  language: Language,
+  words: Truth,
+): string | undefined {
+  const singles = value === undefined ? [] : singlesOf(value);
+  return singles.length === 0
+    ? undefined
+    : singles.map((held) => shownSingle(held, language, words)).join(", ");
+}
+
+/**
+ * The text or the number that `value` holds as it was typed, or `undefined`
+ * for any other value.
+ */
+export function shownText(
+  value: QtiValue | undefined,
+  language: Language,
+): string | undefined {
+  const base = value !== undefined && "base" in value ? value.base : undefined;
+  const typed = members(base);
+  const held = typed["string"] ?? typed["integer"] ?? typed["float"];
+  return typeof held === "number"
+    ? new Intl.NumberFormat(language).format(held)
+    : typeof held === "string"
+      ? held
+      : undefined;
+}
+
 /** Whether the single value `held` is a file the kernel holds. */
 function isFile(held: unknown): held is HeldFile {
   const { id, name } = members(held);
@@ -62,20 +108,16 @@ function Single({
   readonly attempt: string;
   readonly held: unknown;
 }): ReactNode {
-  const areaStrings = examinationsStrings.useStrings();
+  const words = examinationsStrings.useStrings().results;
   const language = useLanguage();
   return isFile(held) ? (
     <FileButton
-      label={areaStrings.results.saveFile(held.name)}
+      label={words.saveFile(held.name)}
       path={`/v1/attempts/${attempt}/files/${held.id}`}
       name={held.name}
     />
   ) : (
-    <span className="staff-written">
-      {typeof held === "number"
-        ? new Intl.NumberFormat(language).format(held)
-        : textOf(held)}
-    </span>
+    <span className="staff-written">{shownSingle(held, language, words)}</span>
   );
 }
 

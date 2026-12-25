@@ -20,15 +20,7 @@ import { messagePage } from "../pages.ts";
 import type { EnteredView, ReportView, View } from "../views.ts";
 import { BEFORE_START_STYLES, startPage, waitingPage } from "./before-start.ts";
 import { END_STYLES, endPage } from "./end-page.ts";
-import {
-  choose,
-  complete,
-  openReport,
-  retake,
-  review,
-  showResults,
-  startAttempt,
-} from "./flow.ts";
+import * as steps from "./flow.ts";
 import {
   attemptPage,
   PLAYER_STYLES,
@@ -79,6 +71,9 @@ interface Holder {
 
 /** The pages of a candidate whose code is accepted. */
 export class EnteredPages {
+  /** The steps that lead to these pages. */
+  readonly steps = steps;
+
   readonly #holder: Holder;
 
   /** The player, once it has loaded. */
@@ -130,13 +125,15 @@ export class EnteredPages {
   }
 
   /**
-   * Drops the highlights, the notes, and the answers this device holds of an
-   * attempt that continues on another (specs/player/attempt-controller
-   * "Highlights and notes leave the device" and "Responses leave a browser
-   * the attempt has left"). A highlight the device cannot remove is removed
-   * with the next attempt opened here.
+   * Drops the highlights, the notes, the answers, the flags, and the supports
+   * this device holds of an attempt that continues on another
+   * (specs/player/attempt-controller "Highlights and notes leave the device" and
+   * "Responses leave a browser the attempt has left", specs/player/shell
+   * "Flagged questions"). A highlight the device cannot remove is removed with
+   * the next attempt opened here.
    */
   forget(): void {
+    this.#player?.forgetFlagsAndSupports();
     void this.#player?.forgetHighlights().catch(() => undefined);
     void this.#player?.forgetHeldResponses().catch(() => undefined);
   }
@@ -146,13 +143,11 @@ export class EnteredPages {
     forgetVolume();
   }
 
-  /** The title of the page `view`, with who holds the examination. */
+  /** The title of the page `view`. */
   title(view: EnteredView, { language, strings }: Locale): string {
-    const title =
-      view.page === "report"
-        ? (this.#report?.reportTitle(language) ?? "")
-        : titleOf(strings, view);
-    return `${title} – ${this.#organization ?? strings.product}`;
+    return view.page === "report"
+      ? (this.#report?.reportTitle(language) ?? "")
+      : titleOf(strings, view);
   }
 
   /** The page `view`, in `locale`. */
@@ -164,10 +159,10 @@ export class EnteredPages {
     const { strings } = locale;
     const actions: ResultActions = {
       onReview: (attempt) => {
-        void review(way, attempt);
+        void steps.review(way, attempt);
       },
       onReport: (number) => {
-        void openReport(way, number);
+        void steps.openReport(way, number);
       },
     };
     switch (view.page) {
@@ -179,7 +174,7 @@ export class EnteredPages {
             locale,
             view,
             (startCode) => {
-              void startAttempt(way, startCode);
+              void steps.startAttempt(way, startCode);
             },
             actions,
             this.#playerLocales.get(locale.language),
@@ -189,7 +184,7 @@ export class EnteredPages {
         return attemptPage(
           strings.attempt,
           this.#playerOf(locale, view.access, () => {
-            void retake(way);
+            void steps.retake(way);
           }),
         );
       case "serviceSuspended": {
@@ -211,7 +206,7 @@ export class EnteredPages {
             {
               onReview: actions.onReview,
               onChoose: (chosen) => {
-                void choose(way, chosen);
+                void steps.choose(way, chosen);
               },
             },
             this.#organization,
@@ -225,10 +220,10 @@ export class EnteredPages {
         return reviewPage(
           strings.review,
           this.#playerOf(locale, view.access, () => {
-            void review(way, view.access.attempt);
+            void steps.review(way, view.access.attempt);
           }),
           () => {
-            void showResults(way);
+            void steps.showResults(way);
           },
         );
       case "report":
@@ -238,7 +233,7 @@ export class EnteredPages {
             view,
             strings.review.toResult,
             () => {
-              void showResults(way);
+              void steps.showResults(way);
             },
           )}
         </main>`;
@@ -304,7 +299,7 @@ export class EnteredPages {
       ? nothing
       : playerOf(player, strings, access, {
           onCompleted: (change, allSaved) => {
-            void complete(this.#holder.way, change, allSaved);
+            void steps.complete(this.#holder.way, change, allSaved);
           },
           onRefused,
         });

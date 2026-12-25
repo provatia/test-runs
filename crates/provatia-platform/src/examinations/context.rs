@@ -134,6 +134,11 @@ impl ContextValues {
         Self(values)
     }
 
+    /// Drops the value of each variable that is not `kept`.
+    pub(crate) fn retain(&mut self, kept: impl Fn(&str) -> bool) {
+        self.0.retain(|variable, _| kept(variable));
+    }
+
     /// Whether no variable has a value.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()

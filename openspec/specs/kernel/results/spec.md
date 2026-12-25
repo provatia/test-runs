@@ -114,11 +114,30 @@ The kernel SHALL return the current revision of an attempt's result, and SHALL l
 - **THEN** two results are returned
 
 ### Requirement: Content for scorers and other roles
-The kernel SHALL return to a client any item of a result in a requested QTI view other than `candidate`, with the candidate's response and the values of that attempt's template variables.
+The kernel SHALL return to a client any item of a result in a requested QTI view, as the attempt presented it, its choices in their order and the values drawn for it in their places, with the candidate's response. In the view `candidate` it SHALL be without its feedback.
 
 #### Scenario: Scoring an essay
 - **WHEN** a client requests the `scorer` view of an extended text item in a result
 - **THEN** the kernel returns the item with its scorer rubric, the candidate's text, and the outcome awaiting a score
+
+#### Scenario: Scoring a question drawn from a template
+- **WHEN** a client requests the `scorer` view of an item that asks for the planet a drawn distance away among shuffled choices, and whose scorer rubric names that distance
+- **THEN** the question and the rubric hold the distance the candidate read, and the choices stand in the order the candidate saw
+
+#### Scenario: Question as the candidate saw it
+- **WHEN** a client requests the `candidate` view of an item whose choices the attempt shuffled
+- **THEN** the kernel returns the item with its choices in the order the candidate saw, and without its correct response
+
+### Requirement: Answers of an attempt
+The kernel SHALL return to a client each item a completed attempt was given, in the order of their numbers, whether the candidate opened it, the greatest score it declares, and, of one opened with a declared correct response, that response, whether the answer was right, and the labels of the choices chosen and of the right ones as the candidate saw them. An answer is right when its score is the greatest declared or, where none is, when it matches. An item a rule passed over SHALL be left out.
+
+#### Scenario: Wrong choice and a question never opened
+- **WHEN** a candidate chooses the choice shown as A of the first of three questions, whose right choice is shown as B and which is worth 1 point, and the attempt ends before they open the others
+- **THEN** the first is opened and not right, with the label A chosen and B right, and the others are not opened, each with the greatest score it declares
+
+#### Scenario: Another spelling that earns every point
+- **WHEN** a candidate answers `mars` to a question whose correct response is `Mars` and whose scoring gives `mars` its greatest score
+- **THEN** the answer is right
 
 ### Requirement: External scoring
 The kernel SHALL accept from a client, in one request, the values one scorer, named by an opaque identifier, gives 1 to 100 outcomes of a result, each of an item or of the test, declared `human` or `externalMachine`, and named once. It SHALL refuse a value for any other outcome, one that does not match the outcome's base type, a float that is not finite (`NaN`, `INF`, `-INF`), and one outside its declared minimum and maximum.
@@ -156,7 +175,7 @@ The kernel SHALL accept from a client, in one request, the values one scorer, na
 - **THEN** the kernel refuses the request, naming the second
 
 ### Requirement: Scores taken together
-The kernel SHALL take the scores of a request all or none. Taken, they SHALL create one result revision, which names each of them and their scorer, with recomputed test outcomes, and record the one event "Result status" shows. Where it refuses one, it SHALL name each it refuses and leave the result unchanged. A request repeated with its idempotency key SHALL add no revision.
+The kernel SHALL take the scores of a request all or none. Taken, they SHALL create one result revision, which names each of them, their scorer, and the explanation the request may give, with recomputed test outcomes, and record the one event "Result status" shows. Where it refuses one, it SHALL name each it refuses and leave the result unchanged. A request repeated with its idempotency key SHALL add no revision.
 
 #### Scenario: Two scores in one request
 - **WHEN** a client supplies 541.29 for `PU_STD` and 612.40 for `PK_STD`, the two outcomes a result awaits, in one request
@@ -169,6 +188,10 @@ The kernel SHALL take the scores of a request all or none. Taken, they SHALL cre
 #### Scenario: Correction beside a first score
 - **WHEN** a client supplies 550 for `PU_STD`, which holds 541.29, and 612.40 for `PK_STD`, which awaits its score, in one request
 - **THEN** the result gains one revision, with the reason `external_score_corrected`
+
+#### Scenario: Score explained
+- **WHEN** a client supplies 450 for the test outcome `PU_STD`, which holds 350, with the explanation `Typed wrong: the announcement says 450`
+- **THEN** the revision names 450, the scorer, and that explanation
 
 #### Scenario: Scores sent twice
 - **WHEN** a client sends a request of two scores again with its idempotency key
@@ -186,11 +209,18 @@ The transition of "Result status" from `pending_external_scoring` to `final` SHA
 - **THEN** a new revision is created, the result stays `final`, and one `result.revised` event is recorded
 
 ### Requirement: Rescoring a delivery
-The kernel SHALL rescore a delivery with a replacement item that `specs/qti/item-processing` "Re-evaluation against another version" accepts, keeps the identifier, cardinality, base type, and `external-scored` of its externally scored outcomes, and binds a portable custom interaction to each response the delivered version binds one to, and SHALL refuse any other. In the background, it SHALL re-evaluate the item and the test in every completed attempt, revising each result this changes.
+The kernel SHALL rescore a delivery with a replacement item in the background: it SHALL re-evaluate the item and the test in every completed attempt, revising each result that holds the item.
 
 #### Scenario: Wrong answer key corrected
 - **WHEN** a delivery is rescored with an item version whose correct response differs
-- **THEN** every completed attempt whose score for that item changes gains a new result revision, and attempts whose score is unchanged gain none
+- **THEN** every completed attempt that was given the item gains a result revision that names the new version, with the same score where the correction does not change it
+
+#### Scenario: Question a candidate never reached
+- **WHEN** an attempt ended before the candidate reached an item, and its delivery is rescored with a version of that item
+- **THEN** its result gains no revision
+
+### Requirement: Replacement items
+The kernel SHALL accept a replacement item that `specs/qti/item-processing` "Re-evaluation against another version" and `specs/qti/test-processing` "Outcomes of a re-evaluated item" accept, that keeps the identifier, cardinality, base type, and `external-scored` of its externally scored outcomes, and that binds a portable custom interaction to each response the delivered version binds one to. It SHALL refuse any other, naming the variable it declares otherwise or lacks.
 
 #### Scenario: Incompatible replacement
 - **WHEN** a delivery is rescored with an item version that declares a different response variable
@@ -203,6 +233,77 @@ The kernel SHALL rescore a delivery with a replacement item that `specs/qti/item
 #### Scenario: Replacement that changes external scoring
 - **WHEN** a delivery is rescored with an item version that declares as externally scored an outcome whose value the delivered version's response processing sets
 - **THEN** the kernel refuses and no result changes
+
+#### Scenario: Replacement that lacks the score
+- **WHEN** a delivery is rescored with an item version that declares the outcome `POINTS` in place of the `SCORE` that the test sums
+- **THEN** the kernel refuses, naming the item reference and `SCORE`, and no result changes
+
+### Requirement: Points that a test counts
+Where the test that scores a delivery declares a `normal-maximum` for an outcome, which may sum those of its items, the kernel SHALL refuse to rescore the delivery with an item version alone whose `normal-maximum` is another than that of the one that scores the item, and SHALL take it with a version of the test that pins it. It SHALL refuse a version of the test that pins an earlier version of an item, with another `normal-maximum`.
+
+#### Scenario: Question worth other points
+- **WHEN** a delivery of a test out of 100 with three questions, the first worth 3 points and the others 1, is rescored with a version of the first worth 1 point, and then with the version of the test that pins it
+- **THEN** the kernel refuses the first, naming the points, and after the second an attempt with every answer right has 100 as before, and one with only the first wrong has two thirds of 100 and no longer 40
+
+#### Scenario: Corrected test that counts other points
+- **WHEN** that delivery is then rescored with the version of its test that it delivers, which pins the question worth 3 points
+- **THEN** the kernel refuses, naming the question
+
+### Requirement: Corrected scoring of a test
+The kernel SHALL rescore a delivery with a version of its own test whose scoring alone differs from the delivered version's: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references. In the background, it SHALL evaluate the test again in every completed attempt, whose result names the version that scored it.
+
+#### Scenario: Wrong conversion table corrected
+- **WHEN** a delivery whose test converts 2 raw points to 50 and passes at 60 is rescored with a version that converts them to 57 and passes at 55
+- **THEN** the result of an attempt with 2 raw points gains a revision with 57 and passed, and names the version that scored it
+
+#### Scenario: Result the correction does not change
+- **WHEN** the corrected table gives the points of an attempt the same score
+- **THEN** its result gains a revision with that score, which names the version that scored it
+
+#### Scenario: Item and test corrected
+- **WHEN** a delivery is rescored with a version of its test, and then with a version of one of its items
+- **THEN** each completed attempt has the outcomes that the corrected item and the corrected scoring give together
+
+### Requirement: Items that a corrected test replaces
+A rescoring with a version of the test SHALL replace each item of which it pins a later version with another document than the one that scores the item, in the one revision each result gains.
+
+#### Scenario: Corrected test that pins later items
+- **WHEN** a delivery is rescored with a version of its test that pins version 2 of an item, of which the delivery delivers version 1
+- **THEN** each completed attempt gains one revision, scored by version 2 of the item and by the version of the test, and the delivery lists version 2 of the item among its replacements and one rescoring accepted
+
+### Requirement: Corrected test that differs in more than its scoring
+The kernel SHALL refuse with 422 to rescore a delivery with a version of its test that differs from the version delivered in anything else a candidate is shown, given, or timed by, that lacks an outcome the version delivered declares, that declares one with another cardinality, base type, or `external-scored`, that gives an externally scored outcome another range, or that declares a further externally scored one. It SHALL name each difference and where it is.
+
+#### Scenario: Corrected test with other questions
+- **WHEN** a delivery is rescored with a version of its test whose section "Listening" names another item, and whose section "Reading" has another time limit
+- **THEN** the kernel refuses, naming the questions of "Listening" and the time limit of "Reading", and no result changes
+
+#### Scenario: Outcome gone
+- **WHEN** a delivery is rescored with a version of its test that no longer declares the outcome `LISTENING`
+- **THEN** the kernel refuses, naming `LISTENING`
+
+### Requirement: Corrected content of a delivery
+The kernel SHALL list, for a delivery, each item whose latest version is later than the one that scores it there and has another document, and its test where the scoring of its latest version, or the points of an item it pins, differ from those in force, the latest stored first, each with that version, its title, when it was stored, and what a rescoring would be refused for. The test SHALL name each conversion table, pass mark, and weight that changed, and the items it replaces.
+
+#### Scenario: Package imported again
+- **WHEN** a package of 40 questions is imported again with one corrected key and a corrected conversion table
+- **THEN** the corrected content of a delivery of its test is that question and the test, which names its conversion table
+
+#### Scenario: Correction that a rescoring took
+- **WHEN** the delivery is rescored with that version of the test, which pins that of the question
+- **THEN** its corrected content is empty
+
+#### Scenario: Test with other questions and the same scoring
+- **WHEN** the latest version of the test has another question in the place of one, and the same scoring
+- **THEN** the test is not listed
+
+#### Scenario: Question with another response
+- **WHEN** the latest version of a question the delivery delivers declares another response variable
+- **THEN** the question is listed with that difference
+
+#### Scenario: Question without its score
+- **WHEN** the latest version of a question declares the outcome `POINTS` in place of `SCORE`
+- **THEN** the question is listed as lacking the outcome `SCORE`
 
 ### Requirement: Items a rescoring leaves out
 The kernel SHALL leave an item out of the rescoring of an attempt with a session of it that item processing cannot re-evaluate against the replacement (`specs/qti/item-processing` "Re-evaluation of several adaptive attempts" and "Re-evaluation keeps what the candidate was shown"). The item SHALL keep the outcomes it had, and the result SHALL name that version and the reason, in a revision of its own where nothing else changes. An attempt open during the rescoring SHALL complete so too.
@@ -230,7 +331,7 @@ The kernel SHALL refuse to rescore a delivery with an item version that refers t
 - **THEN** the kernel refuses, naming the version, and no result changes
 
 ### Requirement: Rescoring progress and replacements
-A delivery SHALL report the progress of its rescoring until it ends, and SHALL list the item versions its rescorings put in the place of those its test version pins, and the item version of each rescoring the kernel accepted, in the order they were accepted, so that a client whose request was not answered learns whether it took effect. An attempt whose stored state cannot be re-evaluated SHALL be skipped and counted in the progress, and the rescoring SHALL still end.
+A delivery SHALL report the progress of its rescoring until it ends, and SHALL list the item versions its rescorings put in the place of those its test version pins, the version of its test whose scoring one put in place, and each rescoring accepted, in the order they were accepted, so that a client whose request was not answered learns whether it took effect. An attempt whose stored state cannot be re-evaluated SHALL be skipped and counted in the progress, and the rescoring SHALL still end.
 
 #### Scenario: Progress during rescoring
 - **WHEN** a client retrieves a delivery while it is being rescored
@@ -248,12 +349,24 @@ A delivery SHALL report the progress of its rescoring until it ends, and SHALL l
 - **WHEN** a client retrieves a delivery rescored with version 2 and then with version 3 of one of its items
 - **THEN** the delivery lists version 3 of that item among its replacements, and version 2 and then version 3 among the rescorings accepted
 
+#### Scenario: Corrected scoring listed
+- **WHEN** a client retrieves a delivery of version 1 of a test, rescored with version 3 of the test
+- **THEN** the delivery names version 1 as the test it delivers and version 3 as the one that scores it, and lists that rescoring among those accepted
+
+#### Scenario: Answers lost of both kinds
+- **WHEN** the kernel accepts a rescoring with version 2 of the test and then one with version 2 of an item, and neither client receives the answer
+- **THEN** the delivery lists the rescoring with version 2 of the test and then that with version 2 of the item, so that each client finds its own
+
 ### Requirement: Rescoring does not alter what was presented
 Rescoring SHALL change outcomes only, and SHALL NOT change which items an attempt presented, their order, or the path taken through pre-conditions, branch rules, and adaptive sections. An item of a rescored attempt SHALL be shown in a role's view ("Content for scorers and other roles") and in the candidate's review (`specs/kernel/review`) as the candidate saw it, with the asset locations of the version the attempt was delivered, and the outcomes of its re-evaluation.
 
 #### Scenario: Branch already taken
 - **WHEN** an attempt branched past a section because of an item's original score, and rescoring changes that score
 - **THEN** the attempt's result reflects the new score and still contains only the items the candidate was presented
+
+#### Scenario: Route of a corrected test
+- **WHEN** an attempt took the easier second stage by a weight that a version of the test corrects, and the delivery is rescored with that version
+- **THEN** its result has the corrected score and the items of the easier stage
 
 #### Scenario: Rescored item viewed
 - **WHEN** a scorer retrieves, or the candidate reviews, an item of an attempt rescored with a reworded replacement stored at another path
@@ -268,7 +381,7 @@ Rescoring SHALL change outcomes only, and SHALL NOT change which items an attemp
 - **THEN** the result gives the values the candidate received and the score of the new correct response, and the review shows the item as the candidate saw it
 
 ### Requirement: Attempts open or started after rescoring
-An attempt that is open when a delivery is rescored SHALL continue to be presented the item version it started with and SHALL be evaluated against the replacement when it completes. An attempt started after rescoring SHALL be presented and scored with the replacement.
+An attempt that is open when a delivery is rescored SHALL continue to be presented the item version it started with, and to run with the scoring it started with, and SHALL be evaluated against the replacement, or with the corrected scoring, when it completes. An attempt started after rescoring SHALL be presented and scored with the replacement, and scored with the corrected scoring.
 
 #### Scenario: Attempt open during rescoring
 - **WHEN** a delivery is rescored while an attempt that has already answered the item is open
@@ -277,6 +390,10 @@ An attempt that is open when a delivery is rescored SHALL continue to be present
 #### Scenario: Attempt started afterwards
 - **WHEN** an attempt is started after a delivery was rescored
 - **THEN** the attempt is presented and scored with the replacement version
+
+#### Scenario: Attempt open while the test is corrected
+- **WHEN** a delivery is rescored with a version of its test while an attempt is open, and another starts afterwards
+- **THEN** the first keeps the scoring it started with until it completes, and is then evaluated with the corrected one; the second runs with the corrected scoring, and is shown what the first was
 
 ### Requirement: Test outcome settled with no value
 The kernel SHALL accept from a client NULL for a test outcome declared `human` or `externalMachine`, which settles it with no value, and SHALL refuse NULL for an item's outcome.

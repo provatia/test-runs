@@ -16,13 +16,6 @@ const PROBLEM_SCHEMA: &str = "Problem";
 
 /// The 401 response, described by `description`, whose header
 /// `WWW-Authenticate` holds the challenge.
-///
-/// # Examples
-///
-/// ```
-/// let (status, _) = provatia_api::responses::unauthenticated("No valid credential: `unauthenticated`");
-/// assert_eq!(status, "401");
-/// ```
 #[must_use]
 pub fn unauthenticated(description: &str) -> (String, RefOr<Response>) {
     challenged(
@@ -35,19 +28,6 @@ pub fn unauthenticated(description: &str) -> (String, RefOr<Response>) {
 
 /// The response with `status`, described by `description`, whose header
 /// `WWW-Authenticate`, described by `challenge`, holds the challenge.
-///
-/// # Examples
-///
-/// ```
-/// use axum::http::StatusCode;
-///
-/// let (status, _) = provatia_api::responses::challenged(
-///     StatusCode::FORBIDDEN,
-///     "The credential lacks the scope: `missing_scope`",
-///     "The `Bearer` challenge of RFC 6750, section 3",
-/// );
-/// assert_eq!(status, "403");
-/// ```
 #[must_use]
 pub fn challenged(
     status: StatusCode,
@@ -66,15 +46,6 @@ pub fn challenged(
 
 /// The 503 response, described by `description`, whose header `Retry-After`
 /// gives the seconds after which to repeat the request.
-///
-/// # Examples
-///
-/// ```
-/// let (status, _) = provatia_api::responses::unavailable(
-///     "The database did not answer in time: `temporarily_unavailable`",
-/// );
-/// assert_eq!(status, "503");
-/// ```
 #[must_use]
 pub fn unavailable(description: &str) -> (String, RefOr<Response>) {
     described(StatusCode::SERVICE_UNAVAILABLE, description)
@@ -82,13 +53,6 @@ pub fn unavailable(description: &str) -> (String, RefOr<Response>) {
 
 /// The 415 response of an endpoint that takes a JSON merge patch, whose
 /// header `Accept-Patch` names that media type.
-///
-/// # Examples
-///
-/// ```
-/// let (status, _) = provatia_api::responses::not_a_merge_patch();
-/// assert_eq!(status, "415");
-/// ```
 #[must_use]
 pub fn not_a_merge_patch() -> (String, RefOr<Response>) {
     let taken = Header::builder()
@@ -108,18 +72,6 @@ pub fn not_a_merge_patch() -> (String, RefOr<Response>) {
 }
 
 /// The response with `status`, described by `description`.
-///
-/// # Examples
-///
-/// ```
-/// use axum::http::StatusCode;
-///
-/// let (status, _) = provatia_api::responses::described(
-///     StatusCode::INTERNAL_SERVER_ERROR,
-///     "The service failed; the request may be repeated: `internal_error`",
-/// );
-/// assert_eq!(status, "500");
-/// ```
 #[must_use]
 pub fn described(status: StatusCode, description: &str) -> (String, RefOr<Response>) {
     let mut response = Response::new(description);

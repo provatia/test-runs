@@ -105,7 +105,7 @@ test("the image is named by its alternative text, and described by its prompt an
   expect(surface.getAttribute("aria-label")).toBe("A map of Mars");
   expect(surface.getAttribute("aria-describedby")).toBe("prompt keys");
   const keys = component.shadowRoot?.querySelector("#keys");
-  expect(keys?.textContent).toBe(ENGLISH.strings.point.keys);
+  expect(keys?.textContent.trim()).toBe(ENGLISH.strings.point.keys);
   expect(keys?.getAttribute("lang")).toBe("en");
 });
 
@@ -135,14 +135,38 @@ test("read-only, the image refuses a point marked or removed with the pointer, t
   expect(reported).toEqual(new Map());
 });
 
-test("once max-choices points are marked, a further point is refused with the message of the maximum", async () => {
-  const { component, surface, reported } = await placeImage(
-    crater("multiple", 1),
-  );
+/** player/rendering#Point marked by a double click */
+test("a double click marks its point once", async () => {
+  const { surface, reported } = await placeImage(crater("multiple", 3));
+  await userEvent.dblClick(surface, { position: { x: 60, y: 40 } });
+  expect(reported.get("RESPONSE")).toEqual({ list: { point: [[60, 40]] } });
+});
+
+/** player/rendering#One choice replaced */
+test("one point of a response that may hold several is replaced by the next", async () => {
+  const { surface, reported } = await placeImage(crater("multiple", 1));
   surface.focus();
   await userEvent.keyboard("{Enter}{Shift>}{ArrowRight}{/Shift}{Enter}");
   expect(reported.get("RESPONSE")).toEqual({
-    list: { point: [[200, 150]] },
+    list: { point: [[210, 150]] },
+  });
+});
+
+test("once max-choices points are marked, a further point is refused with the message of the maximum", async () => {
+  const { component, surface, reported } = await placeImage(
+    crater("multiple", 2),
+  );
+  surface.focus();
+  await userEvent.keyboard(
+    "{Enter}{Shift>}{ArrowRight}{/Shift}{Enter}{Shift>}{ArrowRight}{/Shift}{Enter}",
+  );
+  expect(reported.get("RESPONSE")).toEqual({
+    list: {
+      point: [
+        [200, 150],
+        [210, 150],
+      ],
+    },
   });
   await component.updateComplete;
   expect(component.querySelector('[slot="messages"]')?.textContent).toBe(
@@ -181,9 +205,9 @@ test("a point the keyboard places at the edge of an image whose height is no who
   await standInImages(component, { "/map.svg": { width: 300, height: 200 } });
   partOf(component, ".surface", "surface").focus();
   await userEvent.keyboard(
-    `{Shift>}${"{ArrowDown}".repeat(14)}{/Shift}{Enter}`,
+    `{Shift>}${"{ArrowDown}".repeat(14)}${"{ArrowLeft}".repeat(21)}{/Shift}{Enter}`,
   );
-  expect(reported.get("RESPONSE")).toEqual({ base: { point: [200, 266] } });
+  expect(reported.get("RESPONSE")).toEqual({ base: { point: [0, 266] } });
 });
 
 test("an arrow key pressed as a shortcut of the browser moves no cursor and is left to the browser", async () => {

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+  repeatedReferences,
   repeatedScenarios,
   scenariosOf,
   unknownDecisions,
@@ -21,7 +22,8 @@ test("a requirement of the main specs that an active change modifies or removes 
   const delta = [
     "## ADDED Requirements",
     "### Requirement: Start",
-    "#### Scenario: Started",
+    // The title of a requirement of the main spec, which stays.
+    "#### Scenario: Refusal",
     "## MODIFIED Requirements",
     "### Requirement: Admission",
     "#### Scenario: Admitted with no attempt",
@@ -38,7 +40,7 @@ test("a requirement of the main specs that an active change modifies or removes 
         [],
       ),
     ].toSorted(),
-  ).toEqual(["a/b#Admitted with no attempt", "a/b#Refused", "a/b#Started"]);
+  ).toEqual(["a/b#Admitted with no attempt", "a/b#Refusal", "a/b#Refused"]);
 });
 
 /** The scenarios asked of a change whose tasks are `tasks`. */
@@ -53,7 +55,10 @@ function askedOf(...tasks: string[]): string[] {
   ].join("\n");
   return [
     ...scenariosOf(
-      [{ path: "openspec/changes/c/specs/a/b/spec.md", text }],
+      [
+        { path: "openspec/changes/c/specs/a/b/spec.md", text },
+        { path: "openspec/specs/a/b/spec.md", text: "### Requirement: Past" },
+      ],
       [{ path: "openspec/changes/c/tasks.md", text: tasks.join("\n") }],
     ),
   ];
@@ -61,7 +66,7 @@ function askedOf(...tasks: string[]): string[] {
 
 test("a scenario is asked for once a task that quotes it is ticked", () => {
   const start = '1.1 Start; verify `a/b` "Start", and `pnpm check`';
-  const end = '1.2 End; verify `a/b` "End"';
+  const end = '1.2 End; verify `a/b`, by `pnpm check`, "End"';
   expect(askedOf(`- [ ] ${start}`, `- [ ] ${end}`)).toEqual([]);
   expect(askedOf(`- [x] ${start}`, `- [ ] ${end}`)).toEqual([
     "a/b#Started",
@@ -112,6 +117,19 @@ test("a reference that names no scenario or requirement of its spec is found", (
       message: "a/b#Late saves names no scenario or requirement",
     },
   ]);
+});
+
+test("a comment that names a scenario twice is found, and two comments are not", () => {
+  const found = (text: string) =>
+    repeatedReferences([{ path: "c.rs", text }]).map(({ place }) => place);
+  const once = "/// a/b#Late save\n/// a/b#Late saves\nfn one() {}\n";
+  expect(found(`${once}/// a/b#Late save\nfn two() {}`)).toEqual([]);
+  expect(found(`fn a() {}\n${once.replace("saves", "save")}`)).toEqual([
+    "c.rs:2",
+  ]);
+  expect(found("/**\n * a/b#Late save\n * It.\n * a/b#Late save\n */")).toEqual(
+    ["c.rs:2"],
+  );
 });
 
 test("a quoted title that its spec lacks is found, wherever a line ends", () => {

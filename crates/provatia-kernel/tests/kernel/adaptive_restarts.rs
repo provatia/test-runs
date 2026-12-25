@@ -101,8 +101,8 @@ async fn a_claim_takes_one_call_however_many_are_due() {
     }
     let claimed: i64 = sqlx::query_scalar(
         "SELECT count(*)
-         FROM provatia_claim_cat_engine_call(
-                  $1 + interval '2 hours', interval '60 seconds', '{}')",
+         FROM provatia_claim_cat_engine_calls(
+                  $1 + interval '2 hours', interval '60 seconds', array_fill('another'::text, ARRAY[63]))",
     )
     .bind(OffsetDateTime::now_utc())
     .fetch_one(&database)

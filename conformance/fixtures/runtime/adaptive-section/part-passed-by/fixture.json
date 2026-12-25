@@ -1,0 +1,151 @@
+{
+  "title": "A test part that its pre-condition passed over is not entered after a later one, though the pre-condition would hold by then: no stage is asked for of its adaptive section, and the test ends",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.159.7 \"qti-pre-condition\" Attribute Description",
+      "quote": "An optional set of conditions evaluated during the test, that determine if this part is to be skipped."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.3.1 Pre-conditions",
+      "quote": "A primary consideration has been to limit the complexity of supporting delivery engines while still enabling some items (or whole sections and test parts) to be skipped depending on the candidate's responses to items presented earlier in the test."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "variables": {
+            "TOTAL": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "stage",
+        "section": "S3",
+        "items": ["q2"]
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P3",
+            "item": "q2"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "TOTAL": {
+              "base": {
+                "float": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "stage",
+        "section": "S3",
+        "items": []
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "presented": ["I1", "q2"]
+        }
+      }
+    }
+  ]
+}

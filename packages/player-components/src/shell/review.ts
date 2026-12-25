@@ -1,4 +1,5 @@
 import type { AttemptReview } from "@provatia/kernel-client";
+import { NOTICE } from "@provatia/tokens/parts/notice";
 import { css, nothing } from "lit";
 
 import {
@@ -16,15 +17,19 @@ import { LaterElement } from "./later-element.js";
  * candidate's responses and the inline and modal feedback the kernel shows
  * with them, and, where the kernel returns solutions, the item again with
  * its correct responses, the item's `SCORE`, and, last, the feedback blocks
- * the kernel shows, under the heading of its explanation. A question the candidate did not open, or
- * that the review may not show, is named as such. Under a review policy that
- * lets the candidate review no item, it shows the test feedback alone. A portable custom interaction is constructed with the
- * status `review` and the state it last reported, and beside the correct
- * responses with the status `solution`, bound to its correct response.
- * Each item and the test feedback are shown with the supports turned on
- * for the candidate and the catalog cards the kernel returns with them,
- * as during the attempt. What shows the review loads with the first one
- * shown, and its `updateComplete` settles once the review is shown.
+ * the kernel shows, under the heading of its explanation. A question the
+ * candidate did not open, or that the review may not show, is named as such,
+ * and so is a score that is still awaited, of which a notice tells first.
+ * Under a review policy that lets the candidate review no item, it shows the
+ * test feedback alone.
+ *
+ * A portable custom interaction is constructed with the status `review` and
+ * the state it last reported, and beside the correct responses with the status
+ * `solution`, bound to its correct response. Each item and the test feedback
+ * are shown with the supports turned on for the candidate and the catalog cards
+ * the kernel returns with them, as during the attempt. What shows the review
+ * loads with the first one shown, and its `updateComplete` settles once the
+ * review is shown.
  *
  * @example
  * ```ts
@@ -48,55 +53,62 @@ export class ProvatiaReview extends LaterElement {
     registry: { attribute: false },
   };
 
-  static override styles = css`
-    :host {
-      display: block;
-      color: var(--provatia-semantic-color-text-default);
-      font-family: var(--provatia-semantic-font-family-body);
-      font-size: var(--provatia-semantic-font-size-body);
-      line-height: var(--provatia-semantic-font-line-height-body);
-    }
-    [part="review"],
-    [part="item"] {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--provatia-semantic-space-gap-large);
-    }
-    ol {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    [part="item"] {
-      padding-block: var(--provatia-semantic-space-gap-section);
-    }
-    li:not(:first-child) [part="item"] {
-      border-block-start: var(--provatia-semantic-size-border-default) solid
-        var(--provatia-semantic-color-border-subtle);
-    }
-    li:first-child [part="item"] {
-      padding-block-start: 0;
-    }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--provatia-semantic-space-gap-small)
-        var(--provatia-semantic-space-gap-medium);
-    }
-    h2,
-    h3,
-    p {
-      margin: 0;
-      font-size: var(--provatia-semantic-font-size-body);
-      font-weight: var(--provatia-semantic-font-weight-strong);
-    }
-    h3,
-    [part="reason"] {
-      color: var(--provatia-semantic-color-text-muted);
-    }
-  `;
+  static override styles = [
+    NOTICE,
+    css`
+      :host {
+        display: block;
+        color: var(--provatia-semantic-color-text-default);
+        font-family: var(--provatia-semantic-font-family-body);
+        font-size: var(--provatia-semantic-font-size-body);
+        line-height: var(--provatia-semantic-font-line-height-body);
+      }
+      [part="review"],
+      [part="item"] {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--provatia-semantic-space-gap-large);
+      }
+      ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      [part="item"] {
+        padding-block: var(--provatia-semantic-space-gap-section);
+      }
+      li:not(:first-child) [part="item"] {
+        border-block-start: var(--provatia-semantic-size-border-default) solid
+          var(--provatia-semantic-color-border-subtle);
+      }
+      li:first-child [part="item"] {
+        padding-block-start: 0;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--provatia-semantic-space-gap-small)
+          var(--provatia-semantic-space-gap-medium);
+      }
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h2,
+      h3,
+      header p {
+        font-size: var(--provatia-semantic-font-size-body);
+        font-weight: var(--provatia-semantic-font-weight-strong);
+      }
+      h3,
+      [part="reason"] {
+        color: var(--provatia-semantic-color-text-muted);
+      }
+    `,
+  ];
 
   /** What the kernel returns for the review of the completed attempt. */
   declare review: AttemptReview | undefined;
@@ -145,9 +157,13 @@ export class ProvatiaReview extends LaterElement {
           this.#content = content;
           this.requestUpdate();
         },
-        // Until it loads, nothing is shown; the next update asks again.
+        // Nothing is shown until it loads: the next update asks for it again,
+        // which is no later than the network's return.
         () => {
           this.#loading = undefined;
+          window.addEventListener("online", () => this.requestUpdate(), {
+            once: true,
+          });
         },
       );
     }

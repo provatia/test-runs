@@ -13,8 +13,8 @@ import {
   placeOf,
   read,
   report,
-  type TrackedFile,
-  trackedFiles,
+  type RepositoryFile,
+  repositoryFiles,
 } from "./lib/workspace.ts";
 
 /** A name of an image or an action, which is the first group. */
@@ -28,7 +28,7 @@ const REFERENCE =
 const FIXED = /@sha256:[0-9a-f]{64}$|@[0-9a-f]{40}$|^\.\/|^provatia-|^scratch$/;
 
 /** The references of `file` that are not fixed. */
-export function pinFindings(file: TrackedFile): Finding[] {
+export function pinFindings(file: RepositoryFile): Finding[] {
   const stages = new Set(
     Array.from(file.text.matchAll(/^FROM .+ AS (\S+)/gm), ([, name]) => name),
   );
@@ -51,7 +51,7 @@ const IMAGE_FILES = {
  * their names or by the directories of `settings`, its configuration.
  */
 export function unreadFiles(
-  files: readonly TrackedFile[],
+  files: readonly RepositoryFile[],
   settings: string,
 ): Finding[] {
   const read = Object.entries(IMAGE_FILES).map(([ecosystem, name]) => {
@@ -78,7 +78,7 @@ export function unreadFiles(
 }
 
 if (import.meta.main) {
-  const files = trackedFiles(/\.ya?ml$|(?:^|\/)Dockerfile$/);
+  const files = repositoryFiles(/\.ya?ml$|(?:^|\/)Dockerfile$/);
   report([
     ...files.flatMap(pinFindings),
     ...unreadFiles(files, read(".github/dependabot.yml")),

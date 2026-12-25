@@ -67,11 +67,20 @@ export const Selected: Story = {
   },
 };
 
-/** The one pair allowed is made, so no hotspot can be pressed. */
+/** The two pairs allowed are made, so no hotspot can be pressed. */
 export const Disabled: Story = {
   args: {
-    maxAssociations: 1,
-    responses: { RESPONSE: { list: { pair: [["H1", "H3"]] } } },
+    maxAssociations: 2,
+    responses: {
+      RESPONSE: {
+        list: {
+          pair: [
+            ["H1", "H2"],
+            ["H2", "H3"],
+          ],
+        },
+      },
+    },
   },
 };
 

@@ -7,6 +7,7 @@ import type { Question } from "@provatia/platform-client";
 import { isPoints, pointsOf } from "../answers/asked.ts";
 import { titleFor } from "../answers/texts.ts";
 import { RESPONSE } from "../shown.tsx";
+import { wholeText } from "../words.ts";
 
 /**
  * What stands in a text for its picture of a number, such as `[picture 2]`, in
@@ -64,10 +65,10 @@ export function isAnswered(question: PlainQuestion): boolean {
   return isEssay(question) || question.right !== undefined;
 }
 
-/** `text` as markup shows it, without the control characters XML has none of. */
+/** `text` as markup shows it, in one line. */
 function escaped(text: string): string {
-  return text
-    .replaceAll(/[^\P{Cc}\t]/gu, "")
+  return wholeText(text)
+    .replaceAll("\n", " ")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")

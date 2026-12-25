@@ -1,7 +1,11 @@
 {
-  "title": "Outcome processing counts the items of a section or a category that are correct, incorrect, presented, responded to, and selected, within a fragment, chooses the else-if branch of a condition, and runs no rule after qti-exit-test",
+  "title": "Outcome processing counts the items of a section, of a category, and of all but a category that are correct, incorrect, presented, responded to, and selected",
   "features": ["T-9", "S-7"],
   "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-9 Outcomes Processing for Test"
+    },
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.11.2.1 Number Correct Expression",
@@ -31,11 +35,6 @@
       "document": "QTI 3.0.1 information model",
       "section": "7.27 Number Class Description",
       "quote": "This is the data-type used in some of the functions that are used in Outcome Processing only and which provide summative information."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "6.32.5 \"qti-exit-test\" Attribute Description",
-      "quote": "The exit outcome rule terminates outcomes processing immediately (for this invocation)."
     }
   ],
   "scenarios": ["qti/test-processing#Aggregation over a section"],
@@ -76,9 +75,7 @@
       "at": "2026-01-05T09:00:20Z",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "I2"
-        }
+        "target": "next"
       }
     },
     {
@@ -110,12 +107,87 @@
       "at": "2026-01-05T09:00:40Z",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "I3"
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
         }
       }
     },
     {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:20Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:30Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:35Z",
       "input": {
         "type": "endTest"
       },
@@ -135,83 +207,72 @@
             },
             "CORRECT_OTHER": {
               "base": {
-                "integer": 0
+                "integer": 1
               }
             },
-            "INCORRECT": {
+            "INCORRECT_S1": {
               "base": {
-                "integer": 1
+                "integer": 2
               }
             },
             "INCORRECT_HARD": {
               "base": {
-                "integer": 0
+                "integer": 1
               }
             },
             "INCORRECT_OTHER": {
               "base": {
-                "integer": 1
-              }
-            },
-            "PRESENTED": {
-              "base": {
                 "integer": 2
               }
             },
-            "PRESENTED_EASY": {
+            "PRESENTED_S1": {
               "base": {
-                "integer": 0
+                "integer": 3
+              }
+            },
+            "PRESENTED_HARD": {
+              "base": {
+                "integer": 2
               }
             },
             "PRESENTED_OTHER": {
               "base": {
-                "integer": 2
+                "integer": 3
               }
             },
-            "RESPONDED": {
+            "RESPONDED_S1": {
               "base": {
                 "integer": 2
               }
             },
             "RESPONDED_HARD": {
               "base": {
-                "integer": 1
+                "integer": 2
               }
             },
             "RESPONDED_OTHER": {
               "base": {
-                "integer": 1
+                "integer": 2
               }
             },
-            "SELECTED": {
+            "SELECTED_S1": {
               "base": {
-                "integer": 1
+                "integer": 3
               }
             },
             "SELECTED_HARD": {
               "base": {
-                "integer": 1
+                "integer": 2
               }
             },
             "SELECTED_OTHER": {
               "base": {
-                "integer": 2
-              }
-            },
-            "GRADE": {
-              "base": {
-                "identifier": "middle"
-              }
-            },
-            "AFTER": {
-              "base": {
-                "boolean": false
+                "integer": 4
               }
             }
           }
         }
-      },
-      "at": "2026-01-05T09:00:45Z"
+      }
     }
   ]
 }

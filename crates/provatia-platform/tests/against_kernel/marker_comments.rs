@@ -1,6 +1,6 @@
 //! The comments of markers that candidates read with their released results,
-//! in an examination that shows them: that of the mark which settled each
-//! response, where its marker was told that the candidate may read it.
+//! in an examination that shows them: the last of the marks that made each
+//! score, where its marker was told that the candidate may read it.
 
 use std::time::Duration;
 
@@ -156,6 +156,25 @@ async fn a_candidate_reads_the_comment_of_the_adjudicator_alone() {
     let taken = held(&take_adjudication(&published, &third).await);
     assert_eq!(taken["comment_shown"], true);
     mark(&published, &third, &taken, (4.0, COMMENT)).await;
+    released(&published).await;
+
+    let expected = json!([{ "number": 3, "comment": COMMENT, "score_corrected": false }]);
+    assert_eq!(comments_read(&published).await, [expected]);
+}
+
+/// platform/results-release#Comment of the first marker alone
+#[tokio::test]
+async fn a_candidate_reads_the_comment_of_the_first_marker_where_the_second_wrote_none() {
+    let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
+    show_comments(&published).await;
+    let taken = held(&published.take(&first).await);
+    mark(&published, &first, &taken, (4.0, COMMENT)).await;
+    let taken = held(&published.take(&second).await);
+    let response = taken["id"].as_str().expect("an identifier");
+    let recorded = published
+        .mark(&second, response, &json!({ "SCORE": 4 }))
+        .await;
+    assert_eq!(recorded.status(), StatusCode::CREATED);
     released(&published).await;
 
     let expected = json!([{ "number": 3, "comment": COMMENT, "score_corrected": false }]);

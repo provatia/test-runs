@@ -25,12 +25,13 @@ use crate::api::kernel;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::{directory_transaction, organization_transaction};
 use crate::examinations::entries::AdmittedAttempt;
-use crate::examinations::offered_test::described;
+use crate::examinations::offered_test::described_scoring;
 use crate::examinations::{self, Examination, ExaminationState};
 use crate::id::{ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
 use crate::results;
 use crate::results::candidate::{MAX_OUTCOMES_READ, outcomes_for_candidates};
+use crate::results::ranks::DecidingAttempt;
 use crate::state::ApiState;
 
 /// The rows of a page of a board.
@@ -142,9 +143,10 @@ pub(crate) struct BoardQuery {
 }
 
 /// The attempt a row of the board shows of each released entry that is not
-/// withdrawn: its last completed attempt whose result is not cancelled and,
-/// where `choosing` holds, whose candidate has chosen to keep it
-/// (`specs/platform/score-board` "What the board shows"). An entry with none
+/// withdrawn: the last, or the first where that is `deciding`, of its
+/// completed attempts whose result is not cancelled and, where `choosing`
+/// holds, whose candidate has chosen to keep it (`specs/platform/score-board`
+/// "What the board shows" and "Row by the first attempt"). An entry with none
 /// has no row, nor has one whose attempt was terminated ("No row of a
 /// terminated attempt"), cancelled or not.
 macro_rules! shown_attempt {
@@ -160,7 +162,8 @@ macro_rules! shown_attempt {
                    AND (ended.terminated
                         OR (attempt.chosen IS DISTINCT FROM 'cancelled'
                             AND (attempt.chosen IS NOT NULL OR NOT $2)))
-                 ORDER BY attempt.started_at DESC LIMIT 1) AS shown
+                 ORDER BY CASE WHEN $3 THEN attempt.started_at END, attempt.started_at DESC
+                 LIMIT 1) AS shown
              WHERE entry.examination_id = $1 AND entry.released_at IS NOT NULL
                AND entry.state <> 'withdrawn' AND NOT shown.terminated"
         )
@@ -170,10 +173,10 @@ macro_rules! shown_attempt {
 /// The rows of the page `page` of the board of `examination`, each the
 /// number of an entry and the attempt it shows, the rows of every page, and
 /// how many of those await a mark; `choosing` holds while its candidates may
-/// still keep or cancel a result.
+/// still keep or cancel a result, and `deciding` is the attempt it shows.
 async fn list_rows(
     transaction: &mut PgConnection,
-    (examination, choosing): (ExaminationId, bool),
+    (examination, choosing, deciding): (ExaminationId, bool, DecidingAttempt),
     page: i64,
 ) -> Result<(Vec<(i32, AttemptId)>, i64, i64), sqlx::Error> {
     let (counted, awaiting): (i64, i64) = sqlx::query_as(concat!(
@@ -182,15 +185,17 @@ async fn list_rows(
     ))
     .bind(examination)
     .bind(choosing)
+    .bind(deciding == DecidingAttempt::First)
     .fetch_one(&mut *transaction)
     .await?;
     let rows: Vec<(i32, String)> = sqlx::query_as(concat!(
         "SELECT entry.number, shown.attempt_id FROM entries AS entry ",
         shown_attempt!(),
-        " ORDER BY shown.awaits_mark, entry.number LIMIT $3 OFFSET $4"
+        " ORDER BY shown.awaits_mark, entry.number LIMIT $4 OFFSET $5"
     ))
     .bind(examination)
     .bind(choosing)
+    .bind(deciding == DecidingAttempt::First)
     .bind(ROWS_A_PAGE)
     .bind((page - 1) * ROWS_A_PAGE)
     .fetch_all(transaction)
@@ -239,8 +244,9 @@ async fn read_board(
     // Until the close a candidate may keep or cancel a result; at the
     // close each one not chosen is kept.
     let choosing = found.settings.candidates_may_cancel && found.state != ExaminationState::Closed;
+    let deciding = DecidingAttempt::of(found.settings.solutions_shown);
     let (rows, counted, awaiting_marking) =
-        list_rows(&mut transaction, (examination, choosing), page).await?;
+        list_rows(&mut transaction, (examination, choosing, deciding), page).await?;
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let admitted: Vec<AdmittedAttempt> = rows
@@ -255,7 +261,7 @@ async fn read_board(
         })
         .collect();
     let (description, mut held) = tokio::try_join!(
-        described(state, &client, organization, &found),
+        described_scoring(state, &client, organization, &found),
         results::read(&client, &found, admitted.iter()),
     )
     .map_err(|error| kernel::failure(&error))?;

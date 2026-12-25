@@ -10,21 +10,21 @@ The asset URLs from which a candidate's browser loads a delivery's images, media
 
 `<root>` and `<path>` are the asset's root and its path within that root, which for an imported package is its path in the package. Because the URL keeps that structure, a relative reference from one asset to another, such as `url("../images/starfield.png")` in a stylesheet, resolves to the other asset's URL. A module is served as any other asset, in the media type `text/javascript` its extension `.js` gives, so the modules a portable custom interaction loads come from the delivery's assets on the kernel's origin (design decision "Portable custom interactions run in a sandboxed frame"); the item view names each module's URLs ([Candidate](candidate.md#portable-custom-interactions)).
 
-The grant, `<tenant>.<delivery>.<window>.<signature>`, gives access to the assets of its delivery only: those in the roots of the delivery's test version, of the item versions it pins, and of the versions its rescorings replace them with. The window is the number of whole validity windows since the Unix epoch, each as long as `PROVATIA_ASSET_URL_WINDOW` sets ([Configuration](../installing.md#configuration)). The signature is the HMAC-SHA256 of the rest, in hexadecimal, under a key the kernel generates for each tenant and keeps in the tenant's database.
+The grant, `<tenant>.<delivery>.<hour>.<signature>`, gives access to the assets of its delivery only: those in the roots of the delivery's test version, of the item versions it pins, and of the versions its rescorings replace them with. The hour is the number of whole hours from the Unix epoch to its issue. The signature is the HMAC-SHA256 of the rest, in hexadecimal, under a key the kernel generates for each tenant and keeps in the tenant's database.
 
 ## Validity and caching
 
-| Window | Grant |
+| Hour | Grant |
 |---|---|
-| The one before its own | Accepted, so kernel instances whose clocks straddle a window boundary accept each other's grants |
-| Its own, and the next | Valid, so an item always carries URLs that stay valid for more than one whole window |
+| The one before its own | Accepted, so kernel instances whose clocks straddle the end of an hour accept each other's grants |
+| Its own, and the next | Valid, so an item carries URLs that stay valid for one hour to two |
 | Any later | Refused with `403` and `grant_expired`; retrieving the item again gives a valid URL |
 
 An asset URL of a suspended tenant is refused with `403` and `tenant_suspended` within its validity too, as a request with the tenant's API credential is ([Operator endpoints](operator.md#suspending-and-reinstating-a-tenant)).
 
 An item view states in `asset_urls_valid_seconds` how many seconds after the response its URLs remain valid, so no clock of the candidate's device is compared with the kernel's; the player retrieves the item on screen again before they expire ([`@provatia/attempt-controller`](../../packages/attempt-controller/README.md#how-it-works)).
 
-Every candidate of a delivery receives the same URL within a window, and a response is marked `Cache-Control: public, max-age=<seconds until the grant expires>, immutable`, so a content delivery network in front of the kernel serves repeated requests. A grant whose signature does not verify, and a path the delivery does not reach, are answered as not found.
+Every candidate of a delivery receives the same URL within an hour, and a response is marked `Cache-Control: public, max-age=<seconds until the grant expires>, immutable`, so a content delivery network in front of the kernel serves repeated requests. A grant whose signature does not verify, and a path the delivery does not reach, are answered as not found.
 
 ## Byte ranges
 

@@ -16,28 +16,19 @@
   <qti-test-part identifier="SKD" title="Seleksi Kompetensi Dasar" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="6000"/>
-    <qti-assessment-section identifier="TWK" title="Tes Wawasan Kebangsaan" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="TIU" title="Tes Intelegensia Umum" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="TKP" title="Tes Karakteristik Pribadi" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="TWK" title="Tes Wawasan Kebangsaan" visible="true"/>
+    <qti-assessment-section identifier="TIU" title="Tes Intelegensia Umum" visible="true"/>
+    <qti-assessment-section identifier="TKP" title="Tes Karakteristik Pribadi" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="SL" title="Seleksi Lanjutan" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2700"/>
-    <qti-assessment-section identifier="VERBAL" title="Tes Verbal" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="NUMERIK" title="Tes Numerik" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="FIGURAL" title="Tes Figural" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true">
-    </qti-assessment-section>
-    <qti-assessment-section identifier="PSIKOLOGI" title="Tes Psikologi" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="VERBAL" title="Tes Verbal" visible="true"/>
+    <qti-assessment-section identifier="NUMERIK" title="Tes Numerik" visible="true"/>
+    <qti-assessment-section identifier="FIGURAL" title="Tes Figural" visible="true"/>
+    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true"/>
+    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true"/>
+    <qti-assessment-section identifier="PSIKOLOGI" title="Tes Psikologi" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="TWK">

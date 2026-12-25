@@ -5,46 +5,12 @@
 use std::collections::BTreeMap;
 
 use provatia_kernel::configuration::DatabaseName;
-use reqwest::{Method, StatusCode};
-use serde_json::{Value, json};
+use reqwest::StatusCode;
+use serde_json::json;
 
+use crate::support::endpoints::{Operation, operations};
 use crate::support::operations::{EVERY_SCOPE, Kind, OPERATIONS};
 use crate::support::{Api, Installation};
-
-/// The method and path of each operation of `description` that takes an
-/// API credential, by its `operationId`.
-fn management_operations(description: &Value) -> BTreeMap<String, (Method, String)> {
-    let mut operations = BTreeMap::new();
-    for (path, item) in description["paths"]
-        .as_object()
-        .expect("the description has paths")
-    {
-        for (method, operation) in item.as_object().expect("a path item is an object") {
-            let takes_api_credential =
-                operation["security"]
-                    .as_array()
-                    .is_some_and(|requirements| {
-                        requirements
-                            .iter()
-                            .any(|requirement| requirement.get("api_credential").is_some())
-                    });
-            if takes_api_credential {
-                operations.insert(
-                    operation["operationId"]
-                        .as_str()
-                        .expect("an operation has an operationId")
-                        .to_owned(),
-                    (
-                        Method::from_bytes(method.to_ascii_uppercase().as_bytes())
-                            .expect("a method"),
-                        path.clone(),
-                    ),
-                );
-            }
-        }
-    }
-    operations
-}
 
 /// `path` with each parameter replaced by a value that names no resource.
 fn without_parameters(path: &str) -> String {
@@ -74,7 +40,7 @@ async fn every_management_operation_is_refused_with_every_scope_but_its_own() {
         .collect();
     let server = installation.serve().await;
     let api = Api::new(server.url()).await;
-    let operations = management_operations(api.description());
+    let operations = operations(api.description());
     for (operation, required) in OPERATIONS
         .iter()
         .filter_map(|operation| match operation.kind {
@@ -82,7 +48,7 @@ async fn every_management_operation_is_refused_with_every_scope_but_its_own() {
             _ => None,
         })
     {
-        let (method, path) = &operations[operation];
+        let Operation { method, path, .. } = &operations[operation];
         for (scope, credential) in &credentials {
             let response = api
                 .send(

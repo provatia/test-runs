@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { test } from "@playwright/test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import { closeExamination, releaseOthers } from "../../steps/staff.ts";
@@ -7,20 +7,15 @@ import {
   endPartOrTest,
   estimate,
   expectPlace,
-  expectSaved,
   newPage,
-  open,
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { startCodeRun } from "../steps/delivery.ts";
-import {
-  answerStatements,
-  detailsRun,
-  expectOptions,
-} from "../steps/question-screen.ts";
-import { scoresReadRun } from "../steps/results.ts";
+import { deliveryRuns } from "../steps/delivery.ts";
+import { detailsRun } from "../steps/question-screen.ts";
+import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
+import { practiceRuns, roomRuns } from "./tka.ts";
 
 test.use({ timezoneId: TIME_ZONE });
 
@@ -45,22 +40,7 @@ test("a candidate of TKA at SD/MI or SMP/MTs practises, takes the two subjects a
   await enterCode(ani, codeOf(ANI));
   await detailsRun(runs, ani, [ANI.name]);
 
-  // The practice asks one question of each kind.
-  await expectPlace(ani, 1, 3);
-  await runs.run("three kinds of question", async () => {
-    await expectOptions(ani, "ABCD");
-    await answer(ani, "A");
-    await open(ani, 2, 3);
-    for (const label of "BC") {
-      await ani.getByRole("checkbox", { name: `Pernyataan ${label}` }).click();
-    }
-    await expect(ani.getByRole("checkbox", { checked: true })).toHaveCount(2);
-    await expectSaved(ani);
-    await open(ani, 3, 3);
-    await answerStatements(ani, ["Benar", "Salah", "Benar"]);
-    await expectSaved(ani);
-  });
-  await endPartOrTest(ani);
+  await practiceRuns(runs, ani, "ABCD");
 
   // Matematika, 1 point, its survey, Bahasa Indonesia, and its survey,
   // each numbered on from the questions before it.
@@ -79,12 +59,11 @@ test("a candidate of TKA at SD/MI or SMP/MTs practises, takes the two subjects a
     await endPartOrTest(ani);
   }
   await expectPage(ani, "Done. All your answers are saved.");
-  const scoresAtEnd = await ani.locator(".score").count();
+  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    expect(scoresAtEnd, "scores shown on the end page").toBe(0);
     await expectResult(ani, codeOf(ANI), "3.33 of 100");
   });
   // A score of each subject from 0 to 100, and none of the whole test: 1
@@ -98,14 +77,21 @@ test("a candidate of TKA at SD/MI or SMP/MTs practises, takes the two subjects a
       [estimate("Bahasa Indonesia dan Literasi Membaca"), "0 of 100"],
     ],
   );
+  await reportRuns(
+    runs,
+    browser,
+    { page: ani, code: codeOf(ANI), candidate: ANI.name },
+    ["report verified by code", "report looked up by number"],
+  );
+  await deliveryRuns(runs, administrator, id, ["report of the examination"]);
   runs.write();
 });
 
-test("a candidate of TKA at SD/MI or SMP/MTs starts with the code released for the examination", async ({
+test("the staff of TKA at SD/MI or SMP/MTs admit its candidates, release the start code, and see who waits, as the rules of its owner ask", async ({
   browser,
 }) => {
   const runs = new Runs("tka-sd-smp");
-  await startCodeRun(runs, browser, {
+  await roomRuns(runs, browser, {
     programme: "tka-sd-smp",
     test: "TKA SD/MI and SMP/MTs",
   });

@@ -59,7 +59,7 @@ pub fn quotient(dividend: f64, divisor: f64) -> f64 {
 /// `value`, the result of an operation that floats round, such as a root, or
 /// the decimal of at most 12 significant digits that its first 15, rounded,
 /// come to: 0.49999999999999994 is 0.5, while 0.3333333333333333 and any whole
-/// number stay.
+/// number stay. A zero loses its sign, which would print 0 times -1 / 3 as -0.
 #[must_use]
 pub fn settled(value: f64) -> f64 {
     let rounded = format!("{value:.*e}", FLOAT_DIGITS - 1);
@@ -70,7 +70,7 @@ pub fn settled(value: f64) -> f64 {
     if value.is_finite() && value.fract() != 0.0 && digits <= DIGITS {
         rounded.parse().unwrap_or(value)
     } else {
-        value
+        value + 0.0
     }
 }
 
@@ -136,29 +136,16 @@ fn exact_product(values: &[f64]) -> Option<f64> {
 /// The quotient of the decimals of two numbers, or `None` when one has too
 /// many digits, or the divisor is 0.
 fn exact_quotient(dividend: f64, divisor: f64) -> Option<f64> {
-    // More digits than the nearest float depends on, with a last one that
-    // tells a quotient that goes on from one that ends there.
-    const SHIFT: i32 = 22;
+    // 12 digits raised by 26 places fit an `i128`. Divided by 12 digits they
+    // give at least 15, and what remains gives 26 more: together more than
+    // the nearest float depends on.
+    const RAISE: i128 = 10_i128.pow(26);
     let (dividend, divisor) = (Decimal::of(dividend)?, Decimal::of(divisor)?);
-    let mut raised = dividend.digits;
-    let mut scale = dividend.scale - divisor.scale - SHIFT;
-    while raised != 0 && raised.abs() < 10_i128.pow(14) {
-        raised *= 10;
-        scale -= 1;
-    }
-    let raised = raised.checked_mul(10_i128.pow(SHIFT.unsigned_abs()))?;
-    let whole = raised.checked_div(divisor.digits)?;
-    let remains = raised % divisor.digits != 0;
-    let last = if remains {
-        raised.signum() * divisor.digits.signum()
-    } else {
-        0
-    };
-    Decimal {
-        digits: whole.checked_mul(10)?.checked_add(last)?,
-        scale: scale - 1,
-    }
-    .nearest()
+    let raised = dividend.digits * RAISE;
+    let first = raised.checked_div(divisor.digits)?;
+    let rest = raised % divisor.digits * RAISE / divisor.digits;
+    let scale = dividend.scale - divisor.scale - 2 * 26;
+    format!("{first}{:026}e{scale}", rest.abs()).parse().ok()
 }
 
 /// The decimals of `values`, or `None` when one has too many digits.
@@ -249,6 +236,15 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_number_of_twelve_digits_is_a_decimal_and_one_of_thirteen_a_result() {
+        assert!(is(sum(&[0.648_013_645_773, 0.7]), 1_348_013_645_773, -12));
+        // The nearest float to the sum of the decimals is another one.
+        let (result, decimal) = (0.124_920_000_120_2, 0.1);
+        assert_eq!(sum(&[result, decimal]), result + decimal);
+        assert_ne!(sum(&[result, decimal]), 0.224_920_000_120_2);
+    }
+
     /// 1 / 51 is a float of 15 digits, and so is 11 / 144.
     #[test]
     fn a_quotient_of_fifteen_digits_is_not_taken_for_a_decimal_as_written() {
@@ -271,16 +267,22 @@ mod tests {
 
     #[test]
     fn a_quotient_is_the_float_nearest_to_that_of_the_decimals() {
-        for (dividend, divisor, tenfold) in
-            [(1, 3, (0.1, 0.3)), (2, 7, (0.2, 0.7)), (7, 9, (0.7, 0.9))]
-        {
+        for (dividend, divisor, tenths) in [
+            (1.0, 3.0, (0.1, 0.3)),
+            (2.0, 7.0, (0.2, 0.7)),
+            (7.0, 9.0, (0.7, 0.9)),
+            // Cut after 26 digits, this one would be rounded down.
+            (
+                783_910_767_874.0,
+                999_999_999_987.0,
+                (78_391_076_787.4, 99_999_999_998.7),
+            ),
+        ] {
             // Of two whole numbers a float gives the nearest quotient.
-            let nearest = f64::from(dividend) / f64::from(divisor);
-            assert_eq!(quotient(tenfold.0, tenfold.1).to_bits(), nearest.to_bits());
-            assert_eq!(
-                quotient(-tenfold.0, tenfold.1).to_bits(),
-                (-nearest).to_bits()
-            );
+            let nearest: f64 = dividend / divisor;
+            let (dividend, divisor) = tenths;
+            assert_eq!(quotient(dividend, divisor).to_bits(), nearest.to_bits());
+            assert_eq!(quotient(-dividend, divisor).to_bits(), (-nearest).to_bits());
         }
         assert_eq!(quotient(1e-10, 999_999_999_999.0), 1.000_000_000_001e-22);
         assert_eq!(quotient(1.0, 0.0), f64::INFINITY);
@@ -313,6 +315,7 @@ mod tests {
         assert_eq!(sum(&[]).to_bits(), 0.0_f64.to_bits(), "0, and not -0");
         assert_eq!(product(&[]), 1.0);
         assert_eq!(product(&[0.0, -2.0]).to_bits(), 0.0_f64.to_bits());
+        assert_eq!(product(&[0.0, -1.0 / 3.0]).to_bits(), 0.0_f64.to_bits());
         assert_eq!(sum(&[1e300, 1e-300]), 1e300);
         assert_eq!(sum(&[1e300, 0.0]), 1e300);
         assert_eq!(sum(&[f64::MAX, f64::MAX]), f64::INFINITY);

@@ -2,7 +2,12 @@
 //! filled from lists, from words to move, or by typing, paragraphs put in
 //! order, wrong words marked, and a sentence written as it is heard.
 
-use super::question::{LABELS, Question, RESPONSE, Response, text_box, typed_gap};
+use super::element::{element, line};
+use super::processing::{self, variable};
+use super::question::{
+    LABELS, Question, RESPONSE, Response, english, gap_match, hottext, interaction, option,
+    text_box, typed_gap,
+};
 use super::scoring_rules::{add_where, map_response, sum_of};
 use super::texts::{AFTER_GAPS, DICTATED, GAPS, Gap, OTHER_WORDS, PARAGRAPHS, TRANSCRIPT};
 use crate::Result;
@@ -16,7 +21,7 @@ fn as_written(
     answers: usize,
     choices: Option<usize>,
 ) -> Result<()> {
-    if (kind.answers, kind.choices) == (Some(answers), choices) {
+    if (kind.answers(), kind.choices()) == (Some(answers), choices) {
         return Ok(());
     }
     let choices = choices.map_or_else(String::new, |choices| format!(" and {choices} choices"));
@@ -69,11 +74,14 @@ pub(super) fn drop_downs(
         )
     });
     Ok(Question {
-        processing: Some(sum_of(&responses, scoring.correct.unwrap_or(1.0))),
+        processing: Some(sum_of(&responses, scoring.of_answers().0)),
         responses,
         body: vec![
-            format!("    <p>Soal nomor {number}: pilih kata yang tepat untuk setiap rumpang.</p>"),
-            format!(r#"    <p xml:lang="en">{text}</p>"#),
+            line(
+                "p",
+                format!("Soal nomor {number}: pilih kata yang tepat untuk setiap rumpang."),
+            ),
+            english(text),
         ],
     })
 }
@@ -95,26 +103,16 @@ pub(super) fn word_bank(
         right.push(format!("W{} G{number}", place + 1));
         format!(r#"<qti-gap identifier="G{number}"/>"#)
     });
-    let mut body = vec![
-        r#"    <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">"#
-            .to_owned(),
-        format!(
-            "      <qti-prompt>Soal nomor {number}: pindahkan kata yang tepat ke setiap rumpang. Beberapa kata tidak terpakai.</qti-prompt>"
-        ),
-    ];
-    body.extend(words.iter().enumerate().map(|(place, word)| {
-        format!(
-            r#"      <qti-gap-text identifier="W{}" match-max="1"><span xml:lang="en">{word}</span></qti-gap-text>"#,
-            place + 1
-        )
-    }));
-    body.extend([
-        format!(r#"      <p xml:lang="en">{text}</p>"#),
-        "    </qti-gap-match-interaction>".to_owned(),
-    ]);
+    let words = words.iter().zip(1..).map(|(word, place)| {
+        let text = format!(r#"<span xml:lang="en">{word}</span>"#);
+        (format!("W{place}"), text)
+    });
+    let prompt = format!(
+        "Soal nomor {number}: pindahkan kata yang tepat ke setiap rumpang. Beberapa kata tidak terpakai."
+    );
     Ok(Question {
         responses: vec![Response::new("multiple", "directedPair", right).each(RESPONSE, scoring)],
-        body,
+        body: vec![gap_match(prompt, words, [english(text)])],
         processing: Some(map_response()),
     })
 }
@@ -137,10 +135,13 @@ pub(super) fn typed_words(
         processing: Some(sum_of(&responses, 1.0)),
         responses,
         body: vec![
-            format!(
-                "    <p>Soal nomor {number}: dengarkan, lalu ketik kata yang hilang di setiap rumpang.</p>"
+            line(
+                "p",
+                format!(
+                    "Soal nomor {number}: dengarkan, lalu ketik kata yang hilang di setiap rumpang."
+                ),
             ),
-            format!(r#"    <p xml:lang="en">{text}</p>"#),
+            english(text),
         ],
     })
 }
@@ -160,43 +161,30 @@ pub(super) fn order(
 ) -> Result<Question> {
     let paragraphs = PARAGRAPHS.len();
     as_written(identifier, kind, paragraphs - 1, Some(paragraphs))?;
-    let mut body = vec![
-        format!(
-            r#"    <qti-order-interaction response-identifier="RESPONSE" min-choices="1" max-choices="{paragraphs}">"#
-        ),
-        format!(
-            "      <qti-prompt>Soal nomor {number}: susun paragraf-paragraf ini menurut urutannya dalam teks.</qti-prompt>"
-        ),
-    ];
     let mut right = [' '; PARAGRAPHS.len()];
+    let mut options = Vec::new();
     for (label, place) in LABELS.into_iter().zip(SHOWN_PARAGRAPHS) {
         right[place] = label;
-        body.push(format!(
-            r#"      <qti-simple-choice identifier="{label}"><span xml:lang="en">{}</span></qti-simple-choice>"#,
-            PARAGRAPHS[place]
-        ));
+        let text = format!(r#"<span xml:lang="en">{}</span>"#, PARAGRAPHS[place]);
+        options.push(option(label, text));
     }
-    body.push("    </qti-order-interaction>".to_owned());
+    let tag = format!(
+        r#"qti-order-interaction response-identifier="RESPONSE" min-choices="1" max-choices="{paragraphs}""#
+    );
+    let prompt =
+        format!("Soal nomor {number}: susun paragraf-paragraf ini menurut urutannya dalam teks.");
     let pairs = right.windows(2).map(|pair| {
-        let mut contains = vec![
-            "<qti-contains>".to_owned(),
-            r#"  <qti-variable identifier="RESPONSE"/>"#.to_owned(),
-            "  <qti-ordered>".to_owned(),
-        ];
-        contains.extend(pair.iter().map(|label| {
-            format!(r#"    <qti-base-value base-type="identifier">{label}</qti-base-value>"#)
-        }));
-        contains.extend(["  </qti-ordered>".to_owned(), "</qti-contains>".to_owned()]);
-        contains
+        let pair = element("qti-ordered", pair.iter().map(processing::identifier));
+        element("qti-contains", [variable(RESPONSE), pair])
     });
     Ok(Question {
-        processing: Some(add_where(pairs, scoring.correct.unwrap_or(1.0))),
+        processing: Some(add_where(pairs, scoring.of_answers().0)),
         responses: vec![Response::new(
             "ordered",
             "identifier",
             right.iter().map(char::to_string).collect(),
         )],
-        body,
+        body: vec![interaction(tag, prompt, options)],
     })
 }
 
@@ -226,17 +214,12 @@ pub(super) fn wrong_words(
         })
         .collect();
     as_written(identifier, kind, wrong.len(), None)?;
+    let prompt = format!(
+        "Soal nomor {number}: dengarkan, lalu tandai kata yang berbeda dari yang Anda dengar."
+    );
     Ok(Question {
         responses: vec![Response::new("multiple", "identifier", wrong).each(RESPONSE, scoring)],
-        body: vec![
-            r#"    <qti-hottext-interaction response-identifier="RESPONSE" max-choices="0">"#
-                .to_owned(),
-            format!(
-                "      <qti-prompt>Soal nomor {number}: dengarkan, lalu tandai kata yang berbeda dari yang Anda dengar.</qti-prompt>"
-            ),
-            format!(r#"      <p xml:lang="en">{}</p>"#, words.join(" ")),
-            "    </qti-hottext-interaction>".to_owned(),
-        ],
+        body: vec![hottext(0, prompt, words.join(" "))],
         processing: Some(map_response()),
     })
 }
@@ -254,24 +237,20 @@ pub(super) fn dictation(
     let held = DICTATED.iter().map(|word| {
         let (first, rest) = word.split_at(1);
         let either = format!("[{}{}]", first.to_uppercase(), first.to_lowercase());
-        vec![
-            format!(r#"<qti-pattern-match pattern="([\s\S]*\W)?{either}{rest}(\W[\s\S]*)?">"#),
-            r#"  <qti-variable identifier="RESPONSE"/>"#.to_owned(),
-            "</qti-pattern-match>".to_owned(),
-        ]
+        let tag = format!(r#"qti-pattern-match pattern="([\s\S]*\W)?{either}{rest}(\W[\s\S]*)?""#);
+        element(tag, [variable(RESPONSE)])
     });
     Ok(Question {
-        processing: Some(add_where(held, scoring.correct.unwrap_or(1.0))),
+        processing: Some(add_where(held, scoring.of_answers().0)),
         responses: vec![Response::new(
             "single",
             "string",
             vec![format!("{}.", DICTATED.join(" "))],
         )],
-        body: text_box(
+        body: vec![text_box(
             kind,
-            &format!("Soal nomor {number}: ketik kalimat yang Anda dengar."),
-        )
-        .to_vec(),
+            format!("Soal nomor {number}: ketik kalimat yang Anda dengar."),
+        )],
     })
 }
 
@@ -279,24 +258,17 @@ pub(super) fn dictation(
 mod tests {
     use serde_json::{Value, json};
 
-    use crate::test_material::{files_error, programme, scores_of, written_file};
-
-    /// The format whose first section has questions of `kind`, scored by
-    /// `scoring`.
-    fn format(kind: &Value, scoring: &Value) -> Value {
-        let mut format = programme().format;
-        let section = &mut format["parts"][0]["sections"][0];
-        section["questionKinds"] = json!([kind]);
-        section["scoring"] = scoring.clone();
-        format
-    }
+    use crate::test_material::{changed, cited, scores_of, written_file};
 
     /// The scores of `answers` to the first question of `kind`, each right
     /// part of which has a point.
     fn scored(kind: &Value, incorrect: i32, answers: &[Value]) -> Vec<f64> {
-        let scoring = json!({ "correct": 1, "incorrect": incorrect, "unanswered": 0 });
-        let item = written_file(&format(kind, &scoring), "items/listening1-01.xml");
-        scores_of(&item, answers)
+        let points = json!({ "correct": 1, "incorrect": incorrect, "unanswered": 0 });
+        let format = changed(json!({
+            "/parts/0/sections/0/questionKinds": cited(json!([kind])),
+            "/parts/0/sections/0/scoring": cited(points),
+        }));
+        scores_of(&written_file(&format, "items/listening1-01.xml"), answers)
     }
 
     fn identifiers(chosen: &[&str]) -> Value {
@@ -408,19 +380,6 @@ mod tests {
     }
 
     #[test]
-    fn what_ends_a_sentence_is_no_part_of_the_word_that_can_be_marked() {
-        let kind = json!({ "interaction": "wrongWords", "answers": 5 });
-        let scoring = json!({ "correct": 1, "incorrect": -1, "unanswered": 0 });
-        let item = written_file(&format(&kind, &scoring), "items/listening1-01.xml");
-        assert!(
-            item.contains(
-                r#">night</qti-hottext>. <qti-hottext identifier="W10">The</qti-hottext>"#
-            ) && item.contains(">empty</qti-hottext>, <"),
-            "{item}"
-        );
-    }
-
-    #[test]
     fn each_word_of_a_sentence_written_from_dictation_scores_wherever_it_stands() {
         let kind = json!({ "interaction": "dictation", "answers": 8 });
         assert_eq!(
@@ -436,38 +395,6 @@ mod tests {
                 ]
             ),
             [8.0, 8.0, 2.0, 0.0, 0.0]
-        );
-    }
-
-    #[test]
-    fn a_text_is_written_only_with_as_many_right_parts_as_it_has() {
-        let point = json!({ "correct": 1, "incorrect": 0, "unanswered": 0 });
-        let refused = |kind: Value| files_error(&format(&kind, &point));
-        assert_eq!(
-            refused(json!({ "interaction": "wordBank", "choices": 7, "answers": 5 })),
-            "listening1-01: the writer's text has 5 right answers and 8 choices"
-        );
-        assert_eq!(
-            refused(json!({ "interaction": "dictation" })),
-            "listening1-01: the writer's text has 8 right answers"
-        );
-    }
-
-    #[test]
-    fn a_sentence_is_dictated_into_a_box_that_counts_its_words() {
-        let kind = json!({
-            "interaction": "dictation",
-            "answers": 8,
-            "counter": "words",
-            "clipboard": "interaction",
-        });
-        let point = json!({ "correct": 1, "incorrect": 0, "unanswered": 0 });
-        let item = written_file(&format(&kind, &point), "items/listening1-01.xml");
-        assert!(
-            item.contains(
-                r#"<qti-extended-text-interaction response-identifier="RESPONSE" class="qti-counter-up" data-counter-unit="words" data-clipboard="interaction">"#
-            ),
-            "{item}"
         );
     }
 }

@@ -36,10 +36,12 @@ import {
   responsesOf,
 } from "./fixtures.ts";
 import {
+  defaultDimensions,
+  type Dimensions,
   expectHidden,
   expectShown,
+  isRelative,
   mediaSettled,
-  unmagnifiedSizes,
 } from "./observations.ts";
 import { activatePage, show, type Shown } from "./shown.ts";
 
@@ -143,24 +145,21 @@ function checked(
 }
 
 /**
- * The size at which the player shows the element of each observation of
- * `fixture` that states `magnified`, when the fixture's item is shown
- * without its PNP document.
+ * The dimensions at which the player shows the element of each relative
+ * observation of `fixture` without the fixture's PNP document.
  */
-async function unmagnified(
+async function shownByDefault(
   fixture: RenderingFixture,
   shown: Presentation,
-): Promise<Map<Observation, number>> {
+): Promise<Map<Observation, Dimensions>> {
   const observations = fixture.expect.shown ?? [];
-  if (
-    observations.every((observation) => observation.magnified === undefined)
-  ) {
+  if (!observations.some(isRelative)) {
     return new Map();
   }
   const { page } = await show(fixture, shown, responsesOf(fixture), false);
   try {
     await mediaSettled();
-    return unmagnifiedSizes(observations);
+    return defaultDimensions(observations);
   } finally {
     page.remove();
   }
@@ -217,7 +216,7 @@ async function run(
     await resizeViewport(fixture.viewportWidth, DEFAULT_VIEWPORT.height);
   }
   await activatePage();
-  const sizes = await unmagnified(fixture, shown);
+  const defaults = await shownByDefault(fixture, shown);
   const recorded = responsesOf(fixture);
   const player = await show(fixture, shown, recorded, true);
   const { page } = player;
@@ -231,7 +230,9 @@ async function run(
     }
   });
   page.addEventListener(ResponseChangedEvent.type, (event) => {
-    recorded.set(event.identifier, event.value);
+    if (event.value !== undefined) {
+      recorded.set(event.identifier, event.value);
+    }
   });
   // A media interaction's response is the plays it counts, which it
   // reports as plays.
@@ -282,7 +283,7 @@ async function run(
     }
     await mediaSettled();
     for (const observation of fixture.expect.shown ?? []) {
-      expectShown(item, observation, shown.base, sizes);
+      expectShown(item, observation, shown.base, defaults);
     }
     for (const observation of fixture.expect.hidden ?? []) {
       expectHidden(item, observation, shown.base);

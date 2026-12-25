@@ -14,7 +14,8 @@ import {
 } from "@provatia/platform-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { readEvery, request } from "../../../api/api.ts";
+import { request } from "../../../api/api.ts";
+import { readEvery } from "../../../api/lists.ts";
 import { useRead } from "../../../api/reads.tsx";
 import type { Refusal } from "../../../api/refusal.tsx";
 
@@ -33,6 +34,7 @@ export type EntryStanding =
   | "writing"
   | "not_started"
   | "absent"
+  | "refused"
   | "completed"
   | "withdrawn";
 
@@ -173,7 +175,7 @@ export function areAllPaused(counts: ObservationCounts): boolean {
 }
 
 /** Those of the examination `id`, in `room` if given, that stand so. */
-function standingPath(
+export function standingPath(
   id: string,
   standing: EntryStanding,
   room: string | undefined,
@@ -252,10 +254,4 @@ export function nameOf(entry: Entry | ObservedEntry): string {
 /** What `entry` is known by beside its name. */
 export function referenceOf(entry: ObservedEntry): string {
   return entry.reference ?? entry.candidate_record;
-}
-
-/** The time left in the whole test of `entry`, if it has a limit. */
-export function secondsLeft(entry: ObservedEntry): number | undefined {
-  // The units are given from the whole test to its parts.
-  return entry.attempt?.remaining_times[0]?.seconds;
 }

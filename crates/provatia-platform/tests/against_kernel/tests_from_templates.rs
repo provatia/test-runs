@@ -556,7 +556,8 @@ async fn a_test_keeps_the_version_named_and_its_template_until_deleted_and_has_n
 
 /// platform/test-templates#Seven standardised scores
 /// platform/test-templates#Another test for a draft
-/// platform/test-templates#Outcome that nothing scores any more
+/// platform/test-templates#Outcome that no cohort score sets any more
+/// platform/access#Score that a cohort score of the template sets
 #[tokio::test]
 async fn a_coordinators_examination_holds_the_cohort_scores_of_its_tests_template_and_is_published()
 {
@@ -611,9 +612,17 @@ async fn a_coordinators_examination_holds_the_cohort_scores_of_its_tests_templat
     let files = cohort_package(PU_STD);
     let imported: Value = import_package(&instance, &author, &files).await.json();
     assert_eq!(give(&imported["content"][0]).await, Value::Null);
-    let refused = publish(&instance, &coordinator, &draft).await;
-    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(refused.text().contains("PU_STD"), "{}", refused.text());
+    let needed = async |path: String| {
+        let needs = &instance.read(&path, &coordinator).await["candidate_needs"]["scores"];
+        let scores = needs.as_array().expect("the scores it needs").iter();
+        scores
+            .map(|score| score["identifier"].clone())
+            .collect::<Vec<_>>()
+    };
+    let of_draft = needed(format!("/v1/examinations/{draft}")).await;
+    assert_eq!(of_draft, [json!("PU_STD")]);
+    let seven = made_of[0]["id"].as_str().expect("a test");
+    assert_eq!(needed(format!("/v1/tests/{seven}")).await, [] as [Value; 0]);
 
     give(&made_of[0]).await;
     let published = publish(&instance, &coordinator, &draft).await;

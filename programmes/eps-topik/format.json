@@ -45,7 +45,6 @@
         "at": "title"
       }
     ],
-    "demands": [],
     "note": "The demonstration still says 50 questions in 70 minutes; HRD Korea's pages give 40 in 50, and KP2MI's sessions 50 minutes of test (KP1, item 5), which the sheet follows."
   },
   "total": {
@@ -73,7 +72,7 @@
     }
   },
   "rank": {
-    "order": ["total"],
+    "order": ["SCORE"],
     "cites": [
       {
         "document": "HKW",
@@ -99,7 +98,6 @@
           "quote": "Scores above the lowest score per industry, Successful candidate determined in the order of merit within selecting (anticipating) number of people."
         }
       ],
-      "demands": [],
       "note": "HKE ends on \"All test is done.\", without a score, so staff release the total."
     },
     {
@@ -116,8 +114,7 @@
           "at": "item 12",
           "quote": "Memenuhi nilai minimal lulus ujian EPS TOPIK bukan menjadi jaminan lolos ke tahap ujian berikutnya (Skill Test)."
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "What the result sheet gives beside the total",
@@ -129,8 +126,7 @@
           "at": "form",
           "quote": "For reissuance of Test Certificate(Result sheet),filling the following items and confirm yourself."
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "parts": [
@@ -160,8 +156,7 @@
                 "at": "Reading section",
                 "quote": "Number of question 20 questions"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionKinds": [
             {
@@ -253,8 +248,7 @@
                   "document": "HKE",
                   "at": "screen 6, questions 1 to 3"
                 }
-              ],
-              "demands": []
+              ]
             },
             {
               "questions": [2, 2],
@@ -267,7 +261,6 @@
                   "at": "screen 6, questions 4 and 5"
                 }
               ],
-              "demands": [],
               "note": "The demonstration prints the text again with the second question."
             }
           ],
@@ -336,8 +329,7 @@
                 "at": "Listening section",
                 "quote": "Number of question 20 questions"
               }
-            ],
-            "demands": []
+            ]
           },
           "questionMinimumTime": {
             "seconds": 20,

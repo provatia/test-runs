@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use provatia_kernel::configuration::{self, DatabaseName};
 use provatia_service::{SHUTDOWN, TERMINATION_PERIOD};
-use provatia_service_testing::StatementLog;
+use provatia_service_testing::{StatementLog, stops_while_it_starts};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
@@ -17,6 +17,14 @@ use crate::support::{
     CANDIDATE, CandidateAttempt, Installation, SCOPES, TenantClient, WAIT_SECONDS, choice,
     lock_table, reads_attempt_state, server_process, waiting_for,
 };
+
+/// services/operations#Termination while it starts
+#[tokio::test]
+async fn a_kernel_told_to_stop_while_it_starts_ends_at_once() {
+    let installation = Installation::new().await;
+    let mut serve = installation.command(&["serve"]);
+    stops_while_it_starts(&mut serve, configuration::DATABASE_URL);
+}
 
 /// services/operations#Termination during a save
 #[tokio::test(flavor = "multi_thread")]

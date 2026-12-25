@@ -9,6 +9,7 @@
 use provatia_qti::{AssessmentItem, Identifier};
 
 use super::{AssetReference, PackagedItem, PackagedStimulus};
+use crate::manifest::Manifest;
 use crate::path::PackagePath;
 
 /// The bytes that an element or an attribute of a QTI document takes while
@@ -120,6 +121,16 @@ impl Memory {
 #[must_use]
 pub fn reading_bytes(text: &str) -> u64 {
     reading(text, DOCUMENT_NODE)
+}
+
+impl Manifest {
+    /// The bytes of memory that reading the manifest takes, at most, as
+    /// [`Limits::document_memory_bytes`](crate::Limits) counts them, for a
+    /// caller that keeps resources of several manifests to build one package.
+    #[must_use]
+    pub fn reading_bytes(&self) -> u64 {
+        reading(&self.to_xml(), MANIFEST_NODE)
+    }
 }
 
 /// The bytes that reading `text` takes, each of whose elements and

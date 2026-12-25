@@ -18,7 +18,7 @@
       <qti-simple-choice identifier="Mars">Mars</qti-simple-choice>
     </qti-choice-interaction>
     <qti-order-interaction response-identifier="ORDER" shuffle="true">
-      <qti-prompt>Order the gas giants from the Sun outwards.</qti-prompt>
+      <qti-prompt>Order the giant planets from the Sun outwards.</qti-prompt>
       <qti-simple-choice identifier="Jupiter" fixed="true">Jupiter</qti-simple-choice>
       <qti-simple-choice identifier="Saturn">Saturn</qti-simple-choice>
       <qti-simple-choice identifier="Uranus">Uranus</qti-simple-choice>
@@ -62,7 +62,7 @@
       <qti-gap-text identifier="Inner" match-max="1">inner</qti-gap-text>
       <qti-gap-text identifier="Outer" match-max="1">outer</qti-gap-text>
       <qti-gap-text identifier="Dwarf" match-max="1">dwarf</qti-gap-text>
-      <p>The rocky planets are the <qti-gap identifier="G1"/> planets, and the gas giants the <qti-gap identifier="G2"/> planets.</p>
+      <p>The rocky planets are the <qti-gap identifier="G1"/> planets, and the giant planets the <qti-gap identifier="G2"/> planets.</p>
     </qti-gap-match-interaction>
     <p>Pluto is classed as a
       <qti-inline-choice-interaction response-identifier="INLINE" shuffle="true">

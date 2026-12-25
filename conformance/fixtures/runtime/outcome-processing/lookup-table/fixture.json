@@ -1,0 +1,164 @@
+{
+  "title": "Outcome processing looks up a scaled score and a grade in the interpolation tables that the outcomes of the test declare, and takes the default of a table where no entry matches",
+  "features": ["T-9"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.87 \"LookupOutcomeValue\" Class Description",
+      "quote": "The lookupOutcomeValue rule sets the value of an outcome variable to the value obtained by looking up the value of the associated expression in the lookupTable associated with the outcome's declaration."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.78 \"InterpolationTable\" Class Description",
+      "quote": "An interpolationTable transforms a source float (or integer) by finding the first interpolationTableEntry with a sourceValue that is less than or equal to (subject to includeBoundary) the source value. For example, an interpolation table can be used to map a raw numeric score onto an identifier representing a grade. It may also be used to implement numeric transformations such as those from a simple raw score to a value on a calibrated scale."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "RAW": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "SCALED": {
+              "base": {
+                "float": 100
+              }
+            },
+            "GRADE": {
+              "base": {
+                "identifier": "E"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "RAW": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "SCALED": {
+              "base": {
+                "float": 125
+              }
+            },
+            "GRADE": {
+              "base": {
+                "identifier": "C"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "RAW": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "SCALED": {
+              "base": {
+                "float": 140.5
+              }
+            },
+            "GRADE": {
+              "base": {
+                "identifier": "A"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

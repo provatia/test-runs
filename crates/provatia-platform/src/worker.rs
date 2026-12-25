@@ -3,7 +3,7 @@
 //! carries it out. It processes `MAX_ROWS_AT_ONCE` rows at once, and keeps a
 //! place among them for the kinds that wait for no long work. Each kind's
 //! processing is written to be repeated, and to be cut off
-//! `BACKGROUND_TIMEOUT` after its row was claimed: what it had done by then
+//! `PROCESSING_TIMEOUT` after its row was claimed: what it had done by then
 //! stays done. A row whose processing fails, or is cut off, is held back; so
 //! is one whose organisation is suspended in the kernel, which is no failure
 //! to report.
@@ -13,15 +13,17 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use provatia_service::log;
+use provatia_service::transactions::unless_server_gone;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
-use tokio::task::{AbortHandle, JoinSet};
+use tokio::task::JoinSet;
 
 use crate::candidates::{erasures, photos};
 use crate::cohort_scoring;
 use crate::content::{self, previews};
-use crate::database::{BACKGROUND_TIMEOUT, Database, directory_transaction, in_background};
+use crate::database::{Database, directory_transaction};
+use crate::examinations::entries::given_scores;
 use crate::examinations::kernel_requests::{self, Asked};
 use crate::examinations::{changes, closing, deletion, publication};
 use crate::expiry;
@@ -29,7 +31,7 @@ use crate::invigilation::interventions;
 use crate::kernel::{Kernel, Tenant, TenantError};
 use crate::marking::{corrections, marks, settlements};
 use crate::metrics;
-use crate::queue::{self, Claim, Kind};
+use crate::queue::{self, Claim, Kind, PROCESSING_TIMEOUT};
 use crate::records::unconfirmed;
 use crate::results::{choices, ranks, rescorings};
 use crate::score_reports;
@@ -85,6 +87,7 @@ const fn interval(kind: Kind) -> time::Duration {
         | Kind::Corrections
         | Kind::Publications
         | Kind::UnconfirmedRecords
+        | Kind::GivenScores
         | Kind::CohortScores
         | Kind::Releases
         | Kind::Reports
@@ -92,18 +95,18 @@ const fn interval(kind: Kind) -> time::Duration {
     }
 }
 
-/// When the first of the work `kind` that is left to the organisation
+/// When the first of the work of `claim` that is left to the organisation
 /// `transaction` acts for is due, or `None` when none is.
 async fn load_due(
     transaction: &mut PgConnection,
-    kind: Kind,
+    claim: &Claim,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
-    match kind {
+    match claim.kind {
         Kind::ExpiredRecords => expiry::load_due(transaction).await.map(Some),
         Kind::Previews => previews::load_due(transaction).await,
         Kind::Erasures => erasures::load_due(transaction).await,
         Kind::ContentDeletions => content::deletion::load_due(transaction).await,
-        Kind::Closes => closing::load_due(transaction).await,
+        Kind::Closes => closing::load_due(transaction, claim.began_at()).await,
         Kind::Deletions => deletion::load_due(transaction).await,
         Kind::Ends => kernel_requests::load_due(transaction, Asked::End).await,
         Kind::Interventions => interventions::load_due(transaction).await,
@@ -112,6 +115,7 @@ async fn load_due(
         Kind::Corrections => corrections::load_due(transaction).await,
         Kind::Publications => publication::load_due(transaction).await,
         Kind::UnconfirmedRecords => unconfirmed::load_due(transaction).await,
+        Kind::GivenScores => given_scores::load_due(transaction).await,
         Kind::CohortScores => cohort_scoring::load_due(transaction).await,
         Kind::Releases => choices::load_due(transaction).await,
         Kind::Reports => score_reports::load_due(transaction).await,
@@ -120,28 +124,10 @@ async fn load_due(
     }
 }
 
-/// The worker of an instance, which processes due rows until it is dropped.
-#[derive(Debug)]
-pub struct Worker(AbortHandle);
-
-impl Worker {
-    /// Starts processing the due rows of the queue on `database`, whose
-    /// organisations' tenants `kernel` holds.
-    #[must_use]
-    pub fn start(database: Database, kernel: Kernel) -> Self {
-        Self(tokio::spawn(process_due(database, kernel)).abort_handle())
-    }
-}
-
-impl Drop for Worker {
-    fn drop(&mut self) {
-        self.0.abort();
-    }
-}
-
-/// Processes the due rows of the queue on `database`, up to
-/// [`MAX_ROWS_AT_ONCE`] at once, until aborted, which aborts each.
-async fn process_due(database: Database, kernel: Kernel) {
+/// Processes the due rows of the queue on `database`, whose organisations'
+/// tenants `kernel` holds, up to [`MAX_ROWS_AT_ONCE`] at once, until aborted,
+/// which aborts each.
+pub async fn process_due(database: Database, kernel: Kernel) {
     let mut processing = JoinSet::new();
     loop {
         if processing.len() == MAX_ROWS_AT_ONCE {
@@ -150,7 +136,7 @@ async fn process_due(database: Database, kernel: Kernel) {
             let _ = processing.join_next().await;
         }
         let prompt = processing.len() >= MAX_ROWS_OF_ANY_KIND;
-        match in_background(claim(database.pool(), prompt)).await {
+        match unless_server_gone(claim(database.pool(), prompt)).await {
             Ok(Some(claim)) => {
                 let tenant = Tenant::new(database.clone(), kernel.clone(), claim.organization);
                 processing.spawn(async move { process(&tenant, &claim).await });
@@ -184,7 +170,7 @@ async fn claim(pool: &PgPool, prompt: bool) -> Result<Option<Claim>, sqlx::Error
 /// of its work is left, or holds it back when its processing fails, which is
 /// logged and counted, or when the kernel refuses it since the organisation is
 /// suspended, which is neither. A panic is such a failure, and so is
-/// processing that has not ended [`BACKGROUND_TIMEOUT`] after the row was
+/// processing that has not ended [`PROCESSING_TIMEOUT`] after the row was
 /// claimed, so that it ends within the lease, and no row keeps another from
 /// its processing for longer.
 async fn process(tenant: &Tenant, claim: &Claim) {
@@ -199,21 +185,21 @@ async fn process(tenant: &Tenant, claim: &Claim) {
         Ok(Err(_)) => Err(Some("the processing ended in a panic".to_owned())),
         Err(_) => Err(Some(format!(
             "the processing did not end within {} s of the claim",
-            BACKGROUND_TIMEOUT.as_secs()
+            PROCESSING_TIMEOUT.as_secs()
         ))),
     };
     let finished = match failure {
         Ok(()) => {
             // Again at the interval of its kind at the earliest.
             let load_due = async |transaction: &mut PgConnection| {
-                let due_at = load_due(transaction, claim.kind).await?;
+                let due_at = load_due(transaction, claim).await?;
                 let earliest = OffsetDateTime::now_utc() + interval(claim.kind);
                 Ok(due_at.map(|due_at| due_at.max(earliest)))
             };
-            in_background(queue::update_finished(pool, claim, load_due)).await
+            unless_server_gone(queue::update_finished(pool, claim, load_due)).await
         }
         // The follower logs that the organisation is suspended.
-        Err(None) => in_background(queue::update_failure(pool, claim)).await,
+        Err(None) => unless_server_gone(queue::update_failure(pool, claim)).await,
         Err(Some(cause)) => {
             metrics::record_queue_failure(claim.kind.name());
             log::warning(
@@ -224,7 +210,7 @@ async fn process(tenant: &Tenant, claim: &Claim) {
                     ("error", json!(cause)),
                 ],
             );
-            in_background(queue::update_failure(pool, claim)).await
+            unless_server_gone(queue::update_failure(pool, claim)).await
         }
     };
     if let Err(error) = finished {
@@ -253,6 +239,7 @@ async fn carry_out(tenant: &Tenant, kind: Kind) -> Result<(), TenantError> {
         Kind::Corrections => corrections::settle_each(tenant).await,
         Kind::Publications => publication::remove_due(tenant).await,
         Kind::UnconfirmedRecords => Ok(unconfirmed::settle_each(pool, organization).await?),
+        Kind::GivenScores => given_scores::send_due(tenant).await,
         Kind::CohortScores => cohort_scoring::compute_due(tenant).await,
         Kind::Releases => choices::release_at_close(tenant).await,
         Kind::Reports => score_reports::settle_each(tenant).await,

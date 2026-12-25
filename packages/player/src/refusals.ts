@@ -3,16 +3,16 @@
  * where the candidate goes on, and which the host is told of.
  */
 import {
-  NoItemOnScreenError,
-  OtherItemOnScreenError,
+  ControllerClosedError,
+  ItemNotOnScreenError,
   ProblemError,
 } from "@provatia/attempt-controller";
 
-/** Whether `error` refuses a play or a comment of an item no longer shown. */
+/** Whether `error` refuses a play or a comment of what is no longer shown. */
 export function isLateInput(error: unknown): boolean {
   return (
-    error instanceof OtherItemOnScreenError ||
-    error instanceof NoItemOnScreenError
+    error instanceof ItemNotOnScreenError ||
+    error instanceof ControllerClosedError
   );
 }
 

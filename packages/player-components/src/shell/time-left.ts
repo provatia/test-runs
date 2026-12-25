@@ -41,3 +41,46 @@ export function isWithinWarning(
 export function unitName(unit: RemainingTime): string {
   return unit.title ?? unit.identifier;
 }
+
+/** A time left that ends something: a part of the test, or all of it. */
+export interface Limit {
+  /**
+   * The identifier of the part, as two may have one title, or `undefined` for
+   * the whole test.
+   */
+  readonly identifier: string | undefined;
+  /** The name of the part, or `undefined` for the whole test. */
+  readonly name: string | undefined;
+  readonly seconds: number;
+}
+
+/**
+ * The times left that matter to the candidate. The attempt ends with the
+ * test's time or with its delivery, whichever is first, so that the later of
+ * the two never comes; and neither does that of a part that lasts longer than
+ * what holds it. Those of the parts come first, the innermost before the
+ * others, and that of the whole test last.
+ */
+export function limitsShown(
+  timers: readonly RemainingTime[],
+  deliveryEnd: number | undefined,
+): Limit[] {
+  const whole = Math.min(
+    deliveryEnd ?? Infinity,
+    ...timers.filter(({ unit }) => unit === "test").map((test) => test.seconds),
+  );
+  const limits: Limit[] =
+    whole === Infinity
+      ? []
+      : [{ identifier: undefined, name: undefined, seconds: whole }];
+  for (const timer of timers) {
+    if (
+      timer.unit !== "test" &&
+      timer.seconds < (limits[0]?.seconds ?? Infinity)
+    ) {
+      const { identifier, seconds } = timer;
+      limits.unshift({ identifier, name: unitName(timer), seconds });
+    }
+  }
+  return limits;
+}

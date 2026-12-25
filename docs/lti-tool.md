@@ -34,9 +34,12 @@ The tool takes resource link launches and deep linking requests of LTI 1.3, and 
 
 ## Learning platforms
 
+Once the installation [has the tool](installing.md#the-lti-tool), its operator registers each learning platform:
+
 ```sh
-installation run --rm --no-deps --no-TTY lti-tool platform register --issuer https://platform.example \
-  --client-id provatia-tool --deployment-id deployment-1 --key-set-url https://platform.example/jwks \
+installation/installation.sh compose run --rm --no-deps --no-TTY lti-tool platform register \
+  --issuer https://platform.example --client-id provatia-tool --deployment-id deployment-1 \
+  --key-set-url https://platform.example/jwks \
   --authorization-url https://platform.example/authorize --token-url https://platform.example/token < credential.txt
 ```
 
@@ -55,11 +58,12 @@ The administrator in turn registers the tool with the values of `GET /configurat
 { "initiate_login_uri": "https://lti.example/login", "redirect_uris": ["https://lti.example/launch"], "target_link_uri": "https://lti.example/launch", "jwks_uri": "https://lti.example/jwks" }
 ```
 
-Every other command names a registration by `--issuer`, and by `--client-id` when the issuer has several.
+A command on one registration names it by `--issuer`, and by `--client-id` when the issuer has several.
 
 | Command | Effect |
 |---|---|
-| `platform update` | Replaces each value given and keeps the others. A deployment left out goes with its links. `--api-credential` reads a new credential, issued with `--even-if-another-starts-attempts` while the old one is valid, and checks its scopes as `register` does. It must be of the same tenant, since the links, the attempts, and the position in the event log are. It applies to the next launch, and within about a minute and a half to the scores |
+| `platform list` | Prints each registration as a JSON object on a line: the values above, its `tenant`, and its `deployments`, each with the number of `links` bound in it. It prints nothing of the API credential |
+| `platform update` | Replaces each value given and keeps the others. A deployment left out goes with its links, and the command prints how many; `platform list` says before which there are. `--api-credential` reads a new credential, issued with `--even-if-another-starts-attempts` while the old one is valid, and checks its scopes as `register` does. It must be of the same tenant, since the links, the attempts, and the position in the event log are. It applies to the next launch, and within about a minute and a half to the scores |
 | `platform remove` | Deletes everything the tool stores of the learning platform; scores that wait are never published. The kernel keeps its deliveries, attempts, and results, and the credential until `provatia-kernel credential revoke` |
 
 ### An organisation that has the assessment platform too
@@ -67,12 +71,12 @@ Every other command names a registration by `--issuer`, and by `--client-id` whe
 The tool shows teachers every test and open delivery of its tenant, and starts an attempt for each learner they send, with no access code and no invigilator. So the tests of courses stand in a tenant of their own, beside the one that holds the examinations. The operator creates it, with a credential for the tool and one to store tests with:
 
 ```sh
-courses=$(installation run --rm --no-deps kernel tenant create --name "Example School, courses")
-installation run --rm --no-deps kernel credential issue --tenant "$courses" --scope content:read \
-  --scope deliveries:read --scope deliveries:write --scope attempts:read --scope attempts:write \
-  --scope events:read --scope results:read > credential.txt
-installation run --rm --no-deps kernel credential issue --tenant "$courses" --scope content:read \
-  --scope content:write --scope deliveries:read --scope deliveries:write > courses.txt
+courses=$(installation/installation.sh compose run --rm --no-deps kernel tenant create --name "Example School, courses")
+installation/installation.sh compose run --rm --no-deps kernel credential issue --tenant "$courses" \
+  --scope content:read --scope deliveries:read --scope deliveries:write --scope attempts:read \
+  --scope attempts:write --scope events:read --scope results:read > credential.txt
+installation/installation.sh compose run --rm --no-deps kernel credential issue --tenant "$courses" \
+  --scope content:read --scope content:write --scope deliveries:read --scope deliveries:write > courses.txt
 ```
 
 Then, for each test that courses are to have:
@@ -85,7 +89,7 @@ Then, for each test that courses are to have:
      --header "Content-Type: application/zip" --data-binary @test.zip
    ```
 
-3. After a correction, both do the same again, which stores a next version of the test and of each of its questions, for whoever chooses the test from then on. `GET /v1/deliveries?test=<test>` lists the deliveries made before: one [rescoring](kernel-api/deliveries.md#rescoring-a-delivery) of each, for each question that was corrected, brings the new scores to the gradebooks.
+3. After a correction, both do the same again, which stores a next version of the test and of each of its questions, for whoever chooses the test from then on. `GET /v1/deliveries?test=<test>` lists the deliveries made before: one [rescoring](kernel-api/deliveries.md#rescoring-a-delivery) of each with that version of the test brings the new scores to the gradebooks.
 
 ### Moodle
 
@@ -178,7 +182,7 @@ sequenceDiagram
 
 A learner has 10 minutes to choose, and one choice starts one attempt, however often it is sent. Its page posts to an address that holds a secret and that no `GET` answers, so the history of a shared computer opens nobody's answers.
 
-Attempts are counted in the delivery, through whichever link they were launched. The kernel knows the learner by the SHA-256 digest of the issuer and the subject claim, which reveals neither.
+Attempts are counted in the delivery, through whichever link they were launched. The kernel knows the learner by the SHA-256 digest of the issuer and the subject claim, which holds neither.
 
 **Where the state is kept.** A cookie holds it, over HTTPS named with `__Host-`, so that no other host of the domain can set it, and `SameSite=None; Secure; Partitioned`. A browser may refuse a framed tool's cookies, so a learning platform that names a frame in `lti_storage_target`, as Canvas does, keeps the state in that frame's postMessage storage as well. A launch without the cookie then shows a page of the tool that reads the state back and posts the launch a second time, which the tool takes from its own origin alone: a browser sends `Origin` with every `POST`, and no page can set it. The tool keeps the frame's name with the login, and refuses a name of more than 255 bytes.
 
@@ -187,13 +191,13 @@ Attempts are counted in the delivery, through whichever link they were launched.
 | A launch is refused with | When |
 |---|---|
 | 400 | The login names no client identifier, and the issuer has several registrations; or a deep linking request accepts no resource link |
-| 400, or 422 when posted | The parameters of a login or a launch cannot be read, such as the name of a storage frame of more than 255 bytes. The answer is plain text |
+| 400, or 422 when posted | The parameters of a login or a launch cannot be read, such as the name of a storage frame of more than 255 bytes; or, with 400 always, anything of the request holds the character U+0000. The answer is plain text |
 | 401 | The browser does not hold the state, no login waits for it, or the ID token is not valid. The page says no more; the log says why |
 | 403 | The learning platform is not registered, the learner is anonymous, or a learner opens the picker |
 | 404 | The link is bound to no delivery, names a choice of the picker that the tool does not hold, or leads to a delivery that the kernel does not hold; or a learner chose more than 10 minutes after the launch |
 | 409 | The launch would start an attempt in a delivery that is closed |
 | 500 | The tool failed otherwise. The log says why |
-| 502 | The learning platform's key set, or the kernel, cannot be reached, and launching again may succeed; or the kernel refuses the registration's API credential, or its tenant is suspended, and the page says to tell the administrator |
+| 502 | The learning platform's key set, or the kernel, cannot be reached, or the kernel stays overloaded for 30 s, and launching again may succeed; or the kernel refuses the registration's API credential, or its tenant is suspended, and the page says to tell the administrator |
 | 503 | 100,000 logins of the learning platform wait, or the tool's database does not answer. Launching again may succeed |
 
 The page that runs the player holds a token, which is [valid for 12 hours](kernel-api/conventions.md#secrets-and-scopes). A learner who comes back to it later reads, in the player's place, to launch again: the browser keeps the answers it could not send, and the player of the next launch sends them. Nothing stores the page, and its content security policy lets it reach the tool and the kernel alone, with what [portable custom interactions](player.md#portable-custom-interactions) need.
@@ -225,8 +229,8 @@ sequenceDiagram
 - The result of an attempt may be read before the launch that started it has recorded it, or the launch may never do so, as when the tool stops. The launch is stored before the kernel is asked for an attempt, so the read that finds a result of an attempt not recorded asks the kernel for its candidate, and records it as the launch would. A launch cut off is settled an hour after it began, longer than any can run: the tool asks the kernel once for the learner's attempts in the delivery, records those not recorded, and deletes the launch.
 - A test placed twice, or an activity deleted and added again with the same delivery, shows a learner the same attempt. Its score reaches the new column of the gradebook once the learner has launched the new link, within about a minute, and a mark corrected later reaches every column. A column whose learner has not launched its link stays empty.
 - Of a learner's attempts through one link, the gradebook holds the score of the one started last that has a result, as a score sent replaces the one before. A rescoring that changes an earlier attempt sends nothing for it.
-- Each line item of an attempt keeps the last revision whose score was added, so that launching links in turn sends nothing again. A launch that gives an attempt another line item asks the kernel for the result, whose event was read before.
-- Two registrations of one tenant share a learner's attempts, and a launch through one takes over an attempt of the other, with the line item it names.
+- Each line item of an attempt keeps the last revision whose score was added, so that launching links in turn sends nothing again. A launch that gives a line item to an attempt it did not start itself asks the kernel for the result, whose event may have been read before.
+- Two registrations of one tenant share a learner's attempts, and a launch through one takes over an attempt of the other, with the line item it names. Removing one leaves the other each attempt that it publishes a score of.
 - An access token is asked for the deployment of the attempt's last launch with the line item, which the client assertion names, since a learning platform may require it (LTI Core 1.3, section 6.2.1).
 - The tool keeps the subject claim of an attempt until the kernel erases its candidate or the registration is removed, that of a launch without an attempt for about an hour, and no name or address.
 
@@ -247,7 +251,7 @@ Every row of a learning platform's data carries its registration, and every tran
 | Role | Reads and writes |
 |---|---|
 | `provatia_lti_registration` | The rows of the registration that the setting `provatia_lti.registration` names, which row-level security compares, and the attempts of its tenant with their line items, since two registrations of one tenant share a learner's attempts; without the setting, none |
-| `provatia_lti_directory` | What is looked up before a registration is known: a registration by its issuer, without its endpoints or API credential, and the list of them, to which it adds a new one; a login by its state, a deep linking session by its identifier, the expired logins and sessions, the signing keys, and the count of the scores waiting |
+| `provatia_lti_directory` | What is looked up before a registration is known: a registration by its issuer, without its endpoints or API credential, and the list of them, to which it adds a new one; a login by its state, a deep linking session and a learner's choice by their identifiers, each of the three to delete once it has expired, the signing keys, the identifier of the key they are sealed under, and the count of the scores waiting |
 
 Roles belong to the PostgreSQL cluster, so the tool's databases on one cluster share them.
 
@@ -283,13 +287,13 @@ A learning platform may keep the key set for 30 s, so it has the new key before 
 | Work | Statements | Requests |
 |---|---|---|
 | A login | Constant. One counts the logins that wait for the learning platform, at most 100,000 entries of an index, so that a flood fills no table: they take at most 60 MB, with the name of a storage frame of 255 bytes each | None |
-| A launch | Constant | The learner's attempts in the delivery, 100 a page, and one more |
+| A launch | Constant | The learner's attempts in the delivery, 100 a page, and at most 4 more |
 | A read of up to 100 events | Constant | 1; while a launch is under way, or for an hour after one was cut off, 1 for each attempt not recorded, and the attempts of each learner found |
 | A score | Constant | The result and the score, and for each delivery 2 more |
 | A learning platform with nothing to do | 5 each 55 seconds, on each instance, since each tenant has a log of its own | 1 waiting read |
 | A learning platform that does not answer | Constant for each wait, of which the first marks every score that waits | Those of one score for each wait |
 | A round of publication | Constant, but for the statement after it that reads when the next score may be tried: it reads every score of the learning platform that waits, 129 buffers for 10,000, since an index of that time would be written again at each claim | None |
-| The gauges | 1 each 5 seconds, which reads the scores that wait | None |
+| The gauges, where a collector is set | 1 each 5 seconds, which reads the scores that wait | None |
 
 ## Sources
 

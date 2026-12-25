@@ -3,7 +3,6 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
-import { ENGLISH } from "../../../src/locales/index.ts";
 import { partOf } from "../../placed-item.ts";
 import { placeHotspots } from "../../stand-in-images.ts";
 
@@ -71,22 +70,34 @@ test("read-only, the hotspots and the control of a pair refuse the pointer, touc
   expect(reported).toEqual(new Map());
 });
 
-test("a hotspot that takes part in match-max pairs, or once max-associations are made, refuses activation, with the message of the maximum once they are", async () => {
+test("a hotspot that takes part in match-max pairs refuses activation by the label of its partner", async () => {
   const { component, hotspot, reported } = await placeHotspots(
-    planets(1),
+    planets(0),
     "provatia-graphic-associate-interaction",
   );
   await userEvent.click(hotspot("H2"));
   await userEvent.click(hotspot("H3"));
   await component.updateComplete;
-  expect(hotspot("H1").getAttribute("aria-disabled")).toBe("true");
-  hotspot("H1").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  expect(hotspot("H3").getAttribute("aria-disabled")).toBe("true");
+  hotspot("H3").dispatchEvent(new MouseEvent("click", { bubbles: true }));
   await component.updateComplete;
-  expect(hotspot("H1").getAttribute("aria-pressed")).toBe("false");
+  expect(hotspot("H3").getAttribute("aria-pressed")).toBe("false");
   expect(reported.get("RESPONSE")).toEqual({
     list: { pair: [["H2", "H3"]] },
   });
   expect(component.querySelector('[slot="messages"]')?.textContent).toBe(
-    ENGLISH.strings.constraints.max_associations,
+    "The choice “Mars” is already matched with “Earth”.",
   );
+});
+
+/** player/rendering#One pair replaced */
+test("where the interaction takes one pair in all, the next replaces it", async () => {
+  const { hotspot, reported } = await placeHotspots(
+    planets(1),
+    "provatia-graphic-associate-interaction",
+  );
+  for (const identifier of ["H1", "H2", "H3", "H1"]) {
+    await userEvent.click(hotspot(identifier));
+  }
+  expect(reported.get("RESPONSE")).toEqual({ list: { pair: [["H3", "H1"]] } });
 });

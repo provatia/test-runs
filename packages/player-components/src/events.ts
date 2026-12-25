@@ -4,9 +4,14 @@
  * the example of {@link ResponseChangedEvent} does.
  */
 import type { Move } from "@provatia/attempt-controller";
-import type { ItemKey, QtiValue, ResponseId } from "@provatia/kernel-client";
+import type {
+  FileId,
+  ItemKey,
+  QtiValue,
+  ResponseId,
+} from "@provatia/kernel-client";
 
-import type { AppliedSupport } from "./accessibility/active-supports.js";
+import type { ToggledSupport } from "./accessibility/toggled-supports.js";
 
 /**
  * A response the candidate gave through an interaction: dispatched by the
@@ -32,8 +37,13 @@ export class ResponseChangedEvent extends Event {
   /** The identifier of the response the interaction is bound to. */
   readonly identifier: ResponseId;
 
-  /** The response, in the JSON binding of QTI values. */
-  readonly value: QtiValue;
+  /**
+   * The response, in the JSON binding of QTI values, or `undefined` where a
+   * portable custom interaction reported its state alone, as the one it
+   * starts in: the response is then the one before, and a default of the
+   * content is no answer of the candidate's.
+   */
+  readonly value: QtiValue | undefined;
 
   /**
    * The state a portable custom interaction reported with the response,
@@ -49,7 +59,11 @@ export class ResponseChangedEvent extends Event {
    */
   item: ItemKey | undefined;
 
-  constructor(identifier: ResponseId, value: QtiValue, state?: string) {
+  constructor(
+    identifier: ResponseId,
+    value: QtiValue | undefined,
+    state?: string,
+  ) {
     super(ResponseChangedEvent.type, { bubbles: true, composed: true });
     this.identifier = identifier;
     this.value = value;
@@ -112,6 +126,44 @@ export class MediaPlayedEvent extends Event {
     this.identifier = identifier;
     this.plays = plays;
     this.item = undefined;
+  }
+}
+
+/**
+ * A component shows a file that a response names by its `id` alone, as the
+ * kernel gives one, and asks for its bytes: dispatched by the drawing
+ * interaction, it bubbles out of the item renderer to the host, whose listener
+ * sets {@link RetrieveFileEvent.bytes}. Where none does, or the promise
+ * rejects, the interaction says that the drawing could not be loaded, and
+ * asks again as the candidate does.
+ *
+ * @example
+ * ```ts
+ * import { CandidateClient } from "@provatia/kernel-client";
+ * import { RetrieveFileEvent } from "@provatia/player-components";
+ *
+ * const client = await CandidateClient.connect({
+ *   baseUrl: "https://kernel.example",
+ *   candidateSessionToken: "ten_06hzp1s2bq4m9c7xk3d5r8tvwa_<64 hexadecimal digits>",
+ * });
+ * const item = document.createElement("provatia-item");
+ * item.addEventListener(RetrieveFileEvent.type, (event) => {
+ *   event.bytes = client.file(event.file);
+ * });
+ * ```
+ */
+export class RetrieveFileEvent extends Event {
+  static readonly type = "provatia-retrieve-file";
+
+  /** The identifier of the file. */
+  readonly file: FileId;
+
+  /** The bytes of the file, which the host sets as the event reaches it. */
+  bytes: Promise<Blob> | undefined;
+
+  constructor(file: FileId) {
+    super(RetrieveFileEvent.type, { bubbles: true, composed: true });
+    this.file = file;
   }
 }
 
@@ -226,12 +278,12 @@ export class ToggleSupportEvent extends Event {
   static readonly type = "provatia-toggle-support";
 
   /** The support, by the name of its element in a PNP document. */
-  readonly support: AppliedSupport;
+  readonly support: ToggledSupport;
 
   /** Whether the candidate asks for the support on, or else off. */
   readonly isOn: boolean;
 
-  constructor(support: AppliedSupport, isOn: boolean) {
+  constructor(support: ToggledSupport, isOn: boolean) {
     super(ToggleSupportEvent.type, { bubbles: true, composed: true });
     this.support = support;
     this.isOn = isOn;
@@ -285,6 +337,7 @@ declare global {
     "provatia-response-delayed": ResponseDelayedEvent;
     "provatia-response-kept": ResponseKeptEvent;
     "provatia-media-played": MediaPlayedEvent;
+    "provatia-retrieve-file": RetrieveFileEvent;
     "provatia-navigate": NavigateEvent;
     "provatia-check-answers": CheckAnswersEvent;
     "provatia-flag-item": FlagItemEvent;

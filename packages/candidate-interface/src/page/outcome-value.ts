@@ -5,13 +5,14 @@
 import { numberOf } from "@provatia/kernel-client";
 import type { QtiValue } from "@provatia/platform-client";
 
-import type { Language, Strings } from "../locales/locale.ts";
+import type { Language } from "../locales/locale.ts";
+import type { SCORE_STRINGS } from "../locales/score.ts";
 
 /** The text of the single value `value` holds, in `language`. */
 export function shownValue(
   value: QtiValue,
   language: Language,
-  strings: Pick<Strings["result"], "no" | "yes">,
+  strings: (typeof SCORE_STRINGS)[Language],
 ): string {
   const number = numberOf(value);
   if (number !== undefined) {

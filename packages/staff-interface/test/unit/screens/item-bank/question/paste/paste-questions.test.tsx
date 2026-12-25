@@ -21,9 +21,11 @@ import {
   answerRequests,
   buttonOf,
   drawn,
+  keptDrafts,
   press,
   showScreen,
 } from "../../../../../support.tsx";
+import { CIVIL_SERVICE } from "../../../../../test-templates.ts";
 
 await questionStrings.load("en");
 await questionStrings.load("id");
@@ -134,6 +136,7 @@ function bank(
   const stored = new Map<string, unknown>();
   const filed: unknown[] = [];
   const pictures: string[] = [];
+  const changes: (readonly [string, unknown])[] = [];
   let count = 0;
   answerRequests((path, body) => {
     if (path.startsWith("/v1/question-files")) {
@@ -164,6 +167,9 @@ function bank(
     if (path === "/v1/topics") {
       return { data: [] };
     }
+    if (path === `/v1/test-templates/${CIVIL_SERVICE.id}`) {
+      return CIVIL_SERVICE;
+    }
     if (path === "/v1/passages/stm_1") {
       return {
         id: "stm_1",
@@ -177,11 +183,20 @@ function bank(
       filed.push(...(body === undefined ? [] : [JSON.parse(body) as unknown]));
       return {};
     }
-    expect(path).toBe("/v1/questions");
     count += 1;
     if (fails(count)) {
       throw new TypeError("the network is gone");
     }
+    const [, item] = /^\/v1\/questions\/(itm_\d+)\/versions$/.exec(path) ?? [];
+    if (item !== undefined) {
+      const changed = JSON.parse(body ?? "") as { readonly version: number };
+      changes.push([item, changed]);
+      return Response.json(
+        { id: item, version: changed.version + 1, question: {} },
+        { status: 201 },
+      );
+    }
+    expect(path).toBe("/v1/questions");
     const text = body ?? "";
     stored.set(text, JSON.parse(text));
     return Response.json(
@@ -189,7 +204,7 @@ function bank(
       { status: 201 },
     );
   });
-  return { stored, filed, pictures, count: () => count };
+  return { stored, filed, pictures, changes, count: () => count };
 }
 
 const THREE = [
@@ -243,7 +258,7 @@ test("three questions are shown as they were read, and saved once the right opti
     ),
   ).toEqual(["/item-bank/itm_1", "/item-bank/itm_2", "/item-bank/itm_3"]);
   // The page forgets the draft once it has shown what was saved.
-  await expect.poll(() => Object.keys(localStorage)).toEqual([]);
+  await expect.poll(keptDrafts).toEqual([]);
 });
 
 /**
@@ -291,6 +306,44 @@ test("a question is shown as candidates will see it once its row is opened, with
     { look: { labels: "capital_letters" } },
     { look: { labels: "small_letters" } },
   ]);
+});
+
+test("a question of signs alone is saved under them", async () => {
+  const { stored } = bank();
+  const { host, field } = open();
+  paste(
+    field,
+    "1. \u25cb \u25a1 \u25cb \u2026\nA. \u25cb\nB. \u25a1\nAnswer: B",
+  );
+  await expect.poll(() => rowsOf(host)).toHaveLength(1);
+  press(buttonOf(host, words.save(1)));
+  await expect.poll(() => host.textContent).toContain(words.done(1));
+  expect([...stored.values()]).toMatchObject([
+    { title: "\u25cb \u25a1 \u25cb \u2026" },
+  ]);
+});
+
+test("a question chosen for a section gives what its best option does, written with a comma", async () => {
+  bank();
+  window.history.replaceState(
+    null,
+    "",
+    `?template=${CIVIL_SERVICE.id}&section=TKP`,
+  );
+  onTestFinished(() => {
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+  const { host } = showScreen(pageIn("en"));
+  await expect.poll(() => host.querySelector("textarea")).not.toBeNull();
+  const [field] = host.querySelectorAll("textarea");
+  if (field !== undefined) {
+    paste(field, "1. Which is red?\nA. Venus\nB. Mars\nAnswer: A1 B2,5");
+  }
+  await expect.poll(() => rowsOf(host)).toHaveLength(1);
+  press(buttonOf(host, words.save(1)));
+  await expect.poll(() => host.textContent).toContain(words.done(1));
+  const kept = keptDrafts().map((name) => localStorage.getItem(name) ?? "");
+  expect(kept.find((draft) => draft.includes("TKP"))).toContain('"points":2.5');
 });
 
 /** platform/staff-interface/questions#Question that stands twice */
@@ -396,6 +449,28 @@ test("saving again after the network failed, in a browser that was killed, repea
   expect(count()).toBe(101);
 });
 
+/** platform/staff-interface/questions#Key corrected after a part was saved */
+test("a question that was changed after it was saved is saved again as its next version", async () => {
+  const { stored, changes } = bank((sent) => sent === 3);
+  const { host, field } = open();
+  paste(field, `${THREE}\nAnswer: A`);
+  await expect.poll(() => rowsOf(host)).toHaveLength(3);
+  press(buttonOf(host, words.save(3)));
+  await expect.poll(() => host.textContent).toContain(words.keptOf(2, 3));
+  expect(rowsOf(host)[1]?.[1]).toContain(words.isSaved);
+
+  await userEvent.fill(
+    field,
+    `${THREE}\nAnswer: A`.replace("Saturn\nAnswer: B", "Saturn\nAnswer: A"),
+  );
+  await expect.poll(() => host.textContent).toContain(words.keptOf(1, 3));
+  expect(rowsOf(host)[1]?.[1]).toBe(words.isRight("A"));
+  press(buttonOf(host, words.saveOthers(2)));
+  await expect.poll(() => host.textContent).toContain(words.done(3));
+  expect(stored.size).toBe(3);
+  expect(changes).toMatchObject([["itm_2", { right: "A", version: 1 }]]);
+});
+
 test("what a paste leaves out stands in the text, and beside its question", async () => {
   const { host, field } = open();
   paste(
@@ -484,6 +559,48 @@ test("a picture that comes with a question is stored, shown in its place, and sa
   expect([...stored.values()][2]).not.toHaveProperty("root");
 });
 
+test("a question of pictures that only decorate is not saved, since nothing names it", async () => {
+  const { stored } = bank();
+  const { host, field } = open();
+  paste(
+    field,
+    "1. \nA. \nB. \nAnswer: B",
+    `<p>1. </p>${pictured()}<p>A. ${pictured()}</p><p>B. ${pictured()}</p><p>Answer: B</p>`,
+  );
+  await expect.poll(() => rowsOf(host)).toHaveLength(1);
+  const [row] = [...host.querySelectorAll("details")].slice(-1);
+  const decorating = () => [
+    ...(row?.querySelectorAll<HTMLInputElement>("input[type=checkbox]") ?? []),
+  ];
+  await expect.poll(decorating).toHaveLength(3);
+  for (const decorates of decorating()) {
+    decorates.click();
+    await drawn();
+  }
+  expect(decorating().every(({ checked }) => checked)).toBe(true);
+  expect(rowsOf(host)[0]?.[1]).toContain(words.isUndescribed);
+  press(buttonOf(host, words.save(1)));
+  await drawn();
+  expect(stored.size).toBe(0);
+});
+
+test("a document pasted over what was written stands there as it says, and one undoing takes it back", async () => {
+  bank();
+  const { field } = open();
+  await userEvent.fill(field, "1. Old?");
+  field.select();
+  paste(
+    field,
+    "1. Is 2 < 3 &amp; 4 > 3?\nA. Yes,  it is",
+    `<p>1. Is 2 &lt; 3 &amp;amp; 4 &gt; 3?</p>${pictured()}<p>A. Yes, it is</p>`,
+  );
+  expect(field.value).toBe(
+    "1. Is 2 < 3 &amp; 4 > 3?\n[picture 1]\nA. Yes,  it is",
+  );
+  await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+  expect(field.value).toBe("1. Old?");
+});
+
 /** platform/staff-interface/questions#Picture pasted on its own */
 test("a picture pasted on its own stands where the cursor is, and one beside the words of a spreadsheet is none", async () => {
   bank();
@@ -500,7 +617,13 @@ test("a picture pasted on its own stands where the cursor is, and one beside the
   field.setSelectionRange(field.value.length, field.value.length);
   paste(field, "image.png", "", picture);
   await expect.poll(() => field.value).toMatch(/B\[picture 2\]$/);
-  // Neither is on its way when the next test begins.
+  // The browser would leave the page for a file that is dropped.
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(picture);
+  const dropped = { dataTransfer, bubbles: true, cancelable: true };
+  expect(field.dispatchEvent(new DragEvent("drop", dropped))).toBe(false);
+  await expect.poll(() => field.value).toMatch(/B\[picture 2\]\[picture 3\]$/);
+  // None is on its way when the next test begins.
   await expect
     .poll(() => (buttonOf(host, words.save(1)) as HTMLButtonElement).disabled)
     .toBe(false);
@@ -652,7 +775,7 @@ test("a question saved without its picture stays in the list, in a browser opene
   expect(lossesOf(later)).toEqual([]);
   expect(document.activeElement?.localName).toBe("h1");
   expect(lossesOf(open().host)).toEqual([]);
-  expect(Object.keys(localStorage)).toEqual([]);
+  expect(keptDrafts()).toEqual([]);
 });
 
 test("a question saved without its picture is in the list though the saving after it failed", async () => {

@@ -46,29 +46,53 @@ For every construct that reaches the candidate, the suite SHALL provide a fixtur
 - **WHEN** a driver performs the associations a match rendering fixture prescribes
 - **THEN** the response recorded equals the response the fixture expects
 
-### Requirement: Coverage matrix
-The suite SHALL include a matrix listing every element and attribute the QTI 3.0.1 XSD declares. Each entry SHALL name the fixtures that exercise it or be marked as having no behaviour of its own, with the reason. The coverage check SHALL fail for any other entry except the entries of `qti-custom-interaction` and `qti-custom-operator` and of their attributes.
+### Requirement: Every element and attribute covered
+Each element and attribute the QTI 3.0.1 XSD admits in a document SHALL stand in a document of a fixture, or the suite SHALL record why no fixture shows it: it has no behaviour of its own, a vendor gives its behaviour, or it is a hint that the player leaves out. The suite's check SHALL fail for any other, for a record that no element or attribute needs, and for a document that no fixture names, and name it.
 
 #### Scenario: Element without a fixture
-- **WHEN** an element of the XSD has no fixture and no recorded reason
-- **THEN** the coverage check fails and names the element
+- **WHEN** no document of a fixture holds an element of the XSD, and the suite records no reason for it
+- **THEN** the suite's check fails and names the element
 
-### Requirement: Certification guide identifiers
-Where the QTI 3 Conformance Certification Guide assigns a feature identifier to a behaviour, the fixture SHALL carry that identifier.
+#### Scenario: Reason that nothing needs
+- **WHEN** the suite records a reason for an attribute that a document of a fixture holds, or that the XSD does not declare
+- **THEN** the suite's check fails and names the attribute
 
-#### Scenario: Fixture of an identified feature
-- **WHEN** a fixture exercises the behaviour the guide identifies as `Q-2`
-- **THEN** the fixture carries the identifier `Q-2`
+#### Scenario: Document that its fixture names nowhere
+- **WHEN** the directory of a runtime fixture holds an item that neither the fixture's file nor another of its documents names
+- **THEN** the suite's check fails and names the item, which no implementation reads
 
-### Requirement: Feature A-11 shown
-The suite SHALL hold a rendering fixture of a candidate whose PNP document gives `breaks` as true, who pauses the assessment and returns by the controls of the player under test, and a runtime fixture of the same pause, both of feature A-11.
+### Requirement: Certification guide features
+A fixture SHALL list the features of the QTI 3 Conformance Certification Guide whose behaviour it shows, by the guide's identifiers. The suite's check SHALL fail for a listed feature that a document can use and none of the fixture's does, for a feature that one of them uses and the level of the listed ones does not require, and for one that the guide requires at a level or for Elevated Accessibility and no fixture lists.
+
+#### Scenario: Feature that no document uses
+- **WHEN** a fixture lists `T-2`, time limits of the test, and the only time limits of its documents are those of a test part
+- **THEN** the suite's check fails, naming the fixture and `T-2`
+
+#### Scenario: Document beyond the level of its fixture
+- **WHEN** a fixture lists features that the guide requires at the Basic level alone, and its test shuffles a section, `S-4`, which the guide requires at the Advanced level
+- **THEN** the suite's check fails and names the test and `S-4`, for which an implementation of the Basic level would fail the fixture
+
+#### Scenario: Required feature without a fixture
+- **WHEN** no fixture lists `A-11`, which the guide requires for Elevated Accessibility
+- **THEN** the suite's check fails and names `A-11`
 
 #### Scenario: Break shown by a player
-- **WHEN** the rendering fixtures run against a player in which a candidate granted breaks finds no control to pause
-- **THEN** the fixture of A-11 fails, and the report counts the failure for A-11, Elevated Accessibility
+- **WHEN** the rendering fixtures run against a player in which a candidate whose PNP document gives `breaks` as true finds no control to pause
+- **THEN** the fixture of `A-11` fails, and the report counts the failure for `A-11`, Elevated Accessibility
+
+### Requirement: Verdict on each fixture
+The suite's runner SHALL report each runtime fixture as passed, as failed with the step and the first mismatch, or as pending when the implementation declines to run it, and SHALL succeed only when every one passed. An adapter that ends, or gives no answer in time, SHALL end the run, which names the fixture and the step.
+
+#### Scenario: Fixture the implementation declines
+- **WHEN** an implementation answers the opening of a fixture with `pending` and the reason that choice interactions are not supported
+- **THEN** the runner reports the fixture as pending with that reason, and does not succeed
+
+#### Scenario: Adapter that ends
+- **WHEN** an adapter ends at the second input of a fixture
+- **THEN** the run ends without success and names the fixture and that step
 
 ### Requirement: Conformance report
-The suite's runner SHALL report each runtime fixture as passed, as failed with the step and the first mismatch, or as pending when the implementation declines to run it. It SHALL also report the results of a run by feature identifier of the QTI 3 Conformance Certification Guide, by the guide's Basic and Advanced levels, and for the features the guide treats as elective, and SHALL name, for a feature that no fixture of the report carries, the kinds of fixture that do.
+The report of a run SHALL give the results by feature identifier of the QTI 3 Conformance Certification Guide, by the guide's Basic and Advanced levels, and for the features the guide treats as elective, and SHALL name, for a feature that no fixture of the run carries, the kinds of fixture that do.
 
 #### Scenario: Report by identifier
 - **WHEN** the suite is run against an implementation that passes two of the three fixtures carrying `Q-2` and fails the third
@@ -88,3 +112,7 @@ Where a public document is ambiguous, silent, or inconsistent with another, the 
 #### Scenario: Fixture depending on a recorded reading
 - **WHEN** a fixture scores an item whose response processing names the `match_correct` template by a location without the `.xml` extension, which entry INT-001 of the interpretation record reads as the template
 - **THEN** the fixture refers to INT-001, which states the reading and why it was chosen
+
+#### Scenario: Choices of two interactions with one identifier
+- **WHEN** an item of a fixture gives the identifier `Venus` to a hottext and to a choice of its order interaction, and the fixture does not refer to INT-016, which reads the identifiers of choices as unique within their interaction alone
+- **THEN** the suite's check fails and names the item and `Venus`, for which an implementation that reads them as unique in the item would refuse the fixture

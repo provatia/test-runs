@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type FileChooser, type Page } from "@playwright/test";
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { reach } from "@provatia/platform-testing/screen-check";
 
@@ -41,15 +41,16 @@ function csv(...rows: readonly string[]) {
   );
 }
 
-/** Imports `file` on the screen of the import, in English. */
-async function importFile(
+/** Enters the list `file` of `count` candidates, in English. */
+async function enterList(
   page: Page,
   file: ReturnType<typeof csv>,
+  count: number,
 ): Promise<void> {
   await page.goto("/candidates/import");
   await page.locator("input[type=file]").setInputFiles(file);
   await page
-    .getByRole("button", { name: "Import", exact: true })
+    .getByRole("button", { name: CANDIDATES.import(count), exact: true })
     .press("Enter");
 }
 
@@ -240,6 +241,10 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await check();
 
       await press(strings.more);
+      const copied = page.waitForEvent("download");
+      await press(words.copy);
+      expect((await copied).suggestedFilename()).toBe(`${mark}-9.zip`);
+      await press(strings.more);
       await press(words.erase);
       await expect(page.getByRole("alertdialog")).toHaveAccessibleName(
         words.eraseTitle(corrected, `${mark}-9`),
@@ -247,54 +252,60 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await confirm(words.erase);
       await expect(heading).toHaveText(strings.areas.candidates);
       await expectSaid(words.isErased(corrected));
-      await type(words.startsWith, mark);
-      await expect(page.getByText(words.noMatch)).toBeVisible();
+      await expect(main.getByRole("link", { name: corrected })).toHaveCount(0);
     });
 
-    test("a file is imported, and the faults of another listed, with the keyboard alone, passing the screen check", async ({
+    test("an empty list is downloaded, one with faults refused, and the corrected one entered, with the keyboard alone, passing the screen check", async ({
       page,
     }) => {
-      const words = strings.candidates;
+      const { candidates: words, listEntry } = strings;
       const mark = uniqueMark();
-      await page.goto("/candidates/import");
-      const submit = page.getByRole("button", {
-        name: strings.files.import,
-        exact: true,
-      });
-      const choose = page.getByRole("button", {
-        name: strings.files.choose,
-      });
-      const example = (
-        (await page.locator(".staff-document").textContent()) ?? ""
-      ).trim();
-      const data = [
-        ...Object.values(DATA),
-        example,
-        "candidates.csv",
-        /^(name|reference)$/,
-        /^must have 1 to 200 characters$|^is the reference of row 1 too$/,
-      ];
-      /** Chooses `file` in the file chooser the button opens, and sends it. */
-      const send = async (file: ReturnType<typeof csv>) => {
-        await reach(page, choose);
+      const heading = page.getByRole("heading", { level: 1 });
+      const data = [...Object.values(DATA), `${mark}-1`];
+      /** Chooses `file` in the file chooser that the button `name` opens. */
+      const choose = async (
+        name: string,
+        file: Parameters<FileChooser["setFiles"]>[0],
+      ) => {
+        await reach(page, page.getByRole("button", { name, exact: true }));
         const chooser = page.waitForEvent("filechooser");
         await page.keyboard.press("Enter");
         await (await chooser).setFiles(file);
-        await reach(page, submit);
-        await page.keyboard.press("Enter");
       };
-      await send(csv(`${mark}-1,,`, `${mark}-1,Dian,`));
-      const faults = page
-        .getByRole("table", { name: strings.csvImport.faults })
-        .getByRole("row");
-      await expect(faults).toHaveCount(3);
-      await expect(faults.nth(1)).toContainText("name");
-      await expect(faults.nth(2)).toContainText("reference");
+      await page.goto("/candidates/import");
+      await reach(
+        page,
+        page.getByRole("button", { name: listEntry.downloadEmpty }),
+      );
+      const saved = page.waitForEvent("download");
+      await page.keyboard.press("Enter");
+      const empty = await saved;
+      expect(empty.suggestedFilename()).toBe(`${words.fileName}.xlsx`);
+      await choose(listEntry.enter, await empty.path());
+      await expect(page.getByText(listEntry.noRows)).toBeVisible();
       await checkScreen(page, strings, data);
 
-      await send(csv(`${mark}-1,Dian ${mark},`, `${mark}-2,"Eka, ${mark}",`));
-      await expect(page.getByText(words.imported.created(2))).toBeVisible();
+      await choose(listEntry.enter, csv(`${mark}-1,,`, `${mark}-1,Dian,`));
+      await expect(heading).toHaveText(listEntry.toCorrect(2));
+      await expect(heading).toBeFocused();
+      const faults = page.getByRole("table").getByRole("row");
+      await expect(faults).toHaveCount(3);
+      await expect(faults.nth(1)).toContainText(listEntry.rules.name);
+      await expect(faults.nth(2)).toContainText(listEntry.alsoAt(2));
       await checkScreen(page, strings, data);
+
+      await choose(
+        listEntry.chooseCorrected,
+        csv(`${mark}-1,Dian ${mark},`, `${mark}-2,"Eka, ${mark}",`),
+      );
+      await expect(heading).toHaveText(words.toImport(2));
+      await checkScreen(page, strings, data);
+      await reach(page, page.getByRole("button", { name: words.import(2) }));
+      await page.keyboard.press("Enter");
+      await expect(heading).toHaveText(strings.areas.candidates);
+      await expect(page.locator(".staff-toast")).toContainText(
+        words.imported.created(2),
+      );
     });
   });
 }
@@ -304,18 +315,10 @@ test("a reference in use is refused, and a PNP document that breaks the profile 
 }) => {
   const words = CANDIDATES;
   const mark = uniqueMark();
-  // A file without the three columns is refused as a whole, which the API's
-  // own words say.
-  await importFile(
-    page,
-    textFile("candidates.csv", "text/csv", "reference;name;groups\n"),
+  await enterList(page, csv(`${mark}-1,Dian ${mark},Year 12 ${mark}`), 1);
+  await expect(page.locator(".staff-toast")).toContainText(
+    words.imported.created(1),
   );
-  await expect(page.getByRole("alert")).toContainText(
-    "the first line of the file must be reference,name,groups",
-  );
-
-  await importFile(page, csv(`${mark}-1,Dian ${mark},Year 12 ${mark}`));
-  await expect(page.getByText(words.imported.created(1))).toBeVisible();
 
   await page.goto("/candidates/new");
   await page.getByRole("textbox", { name: "Name" }).fill("Eka Putri");

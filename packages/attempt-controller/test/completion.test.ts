@@ -5,7 +5,7 @@ import { memoryStore } from "../src/index.ts";
 import { pass } from "./clock.ts";
 import { storeForEnvironment } from "./environment.ts";
 import { firstSnapshot } from "./first-snapshot.ts";
-import { CHOICE_B } from "./given-responses.ts";
+import { CHOICE_B, CHOICE_C } from "./given-responses.ts";
 import { takeWholePauses } from "./retries.ts";
 import {
   FIRST_ITEM,
@@ -88,6 +88,41 @@ test("a save held for an attempt opened once it is completed is sent, and the ke
     expect(kernel.received.map((save) => save.responses)).toEqual([
       { RESPONSE: CHOICE_B },
     ]);
+  } finally {
+    second.close();
+  }
+});
+
+/** player/attempt-controller#Held responses of a completed attempt without a session */
+test("no version of an answer held for a completed attempt outlasts the candidate session", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("completed-without-session");
+  const first = await kernel.open(store);
+  kernel.online = false;
+  first.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+  first.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+  await firstSnapshot(first, ({ saves }) => saves[RESPONSE] === "held");
+  first.close();
+
+  kernel.online = true;
+  kernel.completed = true;
+  const problem = {
+    ...NOT_IN_PROGRESS,
+    status: 401,
+    code: "unauthenticated",
+  } as const;
+  kernel.refusal = problem;
+  const second = await kernel.open(store);
+  try {
+    const { failure } = await firstSnapshot(
+      second,
+      ({ isHolding }) => !isHolding,
+    );
+    expect(failure).toMatchObject({ problem });
+    expect(kernel.received).toMatchObject([
+      { responses: { [RESPONSE]: CHOICE_C } },
+    ]);
+    expect((await store.list(second.snapshot.attempt)).saves).toEqual([]);
   } finally {
     second.close();
   }

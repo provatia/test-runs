@@ -13,7 +13,7 @@ pub mod sessions;
 pub(crate) mod sign_in;
 pub mod totp;
 
-use provatia_api::text::{TextError, bounded};
+use provatia_api::text::{TextError, bounded, trimmed};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::slice;
@@ -61,7 +61,7 @@ impl FromStr for EmailAddress {
     type Err = EmailAddressError;
 
     fn from_str(address: &str) -> Result<Self, Self::Err> {
-        let address = composed(address);
+        let address = composed(trimmed(address));
         let parts = address.rsplit_once('@');
         let formed = parts.is_some_and(|(local, domain)| !local.is_empty() && !domain.is_empty())
             && address.chars().count() <= MAX_EMAIL_ADDRESS_CHARACTERS
@@ -90,7 +90,7 @@ pub struct EmailAddressError;
 pub struct DisplayName(String);
 
 impl DisplayName {
-    /// The name as given.
+    /// The name's text.
     pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
@@ -703,7 +703,10 @@ mod tests {
     /// platform/staff#Email address of 255 characters
     #[test]
     fn an_email_address_has_a_local_part_and_a_domain_and_no_space_or_control_character() {
-        assert!("rina@example.org".parse::<EmailAddress>().is_ok());
+        for written in ["rina@example.org", " rina@example.org\u{200B}"] {
+            let read = written.parse::<EmailAddress>().map(|address| address.0);
+            assert_eq!(read, Ok("rina@example.org".to_owned()));
+        }
         for refused in [
             "rina",
             "@example.org",

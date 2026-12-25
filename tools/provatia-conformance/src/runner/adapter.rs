@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn an_adapter_that_does_not_answer_in_time_ends_the_run() {
-        let mut adapter = shell("read -r line; sleep 60", Duration::from_millis(200));
+        let mut adapter = shell("read -r line; exec sleep 60", Duration::from_millis(200));
         assert_eq!(
             adapter
                 .exchange(&json!({}))

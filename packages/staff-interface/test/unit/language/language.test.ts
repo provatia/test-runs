@@ -4,14 +4,7 @@ import { expect, test } from "vitest";
 import { loadLocale, shownLanguage } from "../../../src/language/language.ts";
 import { ENGLISH as CANDIDATES } from "../../../src/locales/candidates/english.ts";
 import { INDONESIAN as CANDIDATES_IN_INDONESIAN } from "../../../src/locales/candidates/indonesian.ts";
-import { ENGLISH } from "../../../src/locales/english.ts";
-import { ENGLISH as EXAMINATIONS } from "../../../src/locales/examinations/english.ts";
-import { INDONESIAN as EXAMINATIONS_IN_INDONESIAN } from "../../../src/locales/examinations/indonesian.ts";
-import { INDONESIAN } from "../../../src/locales/indonesian.ts";
-import { ENGLISH as ITEM_BANK } from "../../../src/locales/item-bank/english.ts";
-import { INDONESIAN as ITEM_BANK_IN_INDONESIAN } from "../../../src/locales/item-bank/indonesian.ts";
-import { ENGLISH as SETTINGS } from "../../../src/locales/settings/english.ts";
-import { INDONESIAN as SETTINGS_IN_INDONESIAN } from "../../../src/locales/settings/indonesian.ts";
+import { ALL_ENGLISH, ALL_INDONESIAN } from "../../strings.ts";
 
 test("a staff member's choice is shown whatever the browser prefers", () => {
   expect(shownLanguage("id", ["en-GB", "en"])).toBe("id");
@@ -36,13 +29,7 @@ test("the locale loaded for a language is that language's", async () => {
 
 test("in Indonesian, a score is skor and a mark is nilai", () => {
   const nilai = /\b(?:di|me|pe)?nilai/i;
-  const strays = [
-    ...pairs(ENGLISH, INDONESIAN),
-    ...pairs(CANDIDATES, CANDIDATES_IN_INDONESIAN),
-    ...pairs(EXAMINATIONS, EXAMINATIONS_IN_INDONESIAN),
-    ...pairs(ITEM_BANK, ITEM_BANK_IN_INDONESIAN),
-    ...pairs(SETTINGS, SETTINGS_IN_INDONESIAN),
-  ].filter(
+  const strays = pairs(ALL_ENGLISH, ALL_INDONESIAN).filter(
     ([english, indonesian]) =>
       (/\bscores?\b/i.test(english) &&
         nilai.test(indonesian) &&

@@ -6,10 +6,10 @@
  */
 
 /**
- * Timeout of a request, in milliseconds: without the kernel's complete
- * answer by then, it rejects with a `DOMException` named `TimeoutError`.
+ * Timeout of a request, in milliseconds: once nothing of the answer has
+ * arrived for so long, it rejects with a `DOMException` named `TimeoutError`.
  * The kernel's budgets are below a second; the rest allows for a slow
- * connection carrying an item's markup.
+ * connection.
  */
 export const REQUEST_TIMEOUT_MILLISECONDS = 30_000;
 

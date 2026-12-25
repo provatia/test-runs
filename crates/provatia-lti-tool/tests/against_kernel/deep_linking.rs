@@ -59,8 +59,9 @@ async fn a_delivery_created_from_a_test_is_returned_as_a_link_learners_launch() 
     assert_eq!(delivery.review_policy, ReviewPolicy::Responses);
 }
 
-/// A document of a test of the item at `item.xml`, both named `name`, and the
-/// item, whose `SCORE` a person gives when `scorer` says so.
+/// A document of a test of the item at `item.xml`, both named `name`, with a
+/// maximum score, and the item, whose `SCORE` a person gives when `scorer`
+/// says so.
 fn essay_documents(name: &str, scorer: &str) -> [String; 2] {
     let named = format!(
         r#"xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="{name}" title="{name}""#
@@ -70,7 +71,7 @@ fn essay_documents(name: &str, scorer: &str) -> [String; 2] {
             r#"<qti-assessment-item {named} time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"{scorer}/><qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body></qti-assessment-item>"#
         ),
         format!(
-            r#"<qti-assessment-test {named}><qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S1" title="Essays" visible="true"><qti-assessment-item-ref identifier="I1" href="item.xml"/></qti-assessment-section></qti-test-part></qti-assessment-test>"#
+            r#"<qti-assessment-test {named}><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="5"/><qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S1" title="Essays" visible="true"><qti-assessment-item-ref identifier="I1" href="item.xml"/></qti-assessment-section></qti-test-part></qti-assessment-test>"#
         ),
     ]
 }

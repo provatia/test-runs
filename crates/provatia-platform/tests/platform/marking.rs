@@ -97,6 +97,48 @@ async fn essays(
     created
 }
 
+/// Gives each of `responses` a mark of the staff member `marker`, named by
+/// their identifier. A mark is recorded once a kernel, which this suite runs
+/// without, gives the item.
+async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMarkId]) {
+    let values: OutcomeValues = [(
+        "SCORE".to_owned(),
+        QtiValue(json!({ "base": { "float": 4.0 } })),
+    )]
+    .into();
+    let (mut transaction, organization) = transaction_of_the_organization(instance).await;
+    for response in responses {
+        marks::insert(
+            &mut transaction,
+            organization,
+            &NewMark {
+                response: *response,
+                marker: StaffActor::StaffMember(marker.parse().expect("an identifier")),
+                values: &values,
+                comment: None,
+                comment_shown: false,
+                pending: false,
+            },
+        )
+        .await
+        .expect("the mark");
+    }
+    transaction.commit().await.expect("the marks stored");
+}
+
+/// The counts of the responses of an item as a marker reads them: those they
+/// can give a first mark, a second, and an adjudication, those that await
+/// another, and those settled.
+fn counts([first, second, adjudication, others, settled]: [u32; 5]) -> Value {
+    json!({
+        "awaiting_first_mark": first,
+        "awaiting_second_mark": second,
+        "awaiting_adjudication": adjudication,
+        "awaiting_others": others,
+        "settled": settled,
+    })
+}
+
 /// platform/marking#Two markers without a resolution
 #[tokio::test]
 async fn marking_settings_that_do_not_go_together_are_refused_naming_each_member() {
@@ -176,15 +218,51 @@ async fn a_marker_lists_the_examinations_that_have_a_response_to_mark() {
     let listed = to_mark["data"].as_array().expect("the list");
     assert_eq!(listed.len(), 1, "{to_mark}");
     assert_eq!(listed[0]["title"], "Planets, January");
-    assert_eq!(
-        listed[0]["responses"],
-        json!({
-            "awaiting_first_mark": 18,
-            "awaiting_second_mark": 0,
-            "awaiting_adjudication": 0,
-            "settled": 0,
-        })
-    );
+    assert_eq!(listed[0]["responses"], counts([18, 0, 0, 0, 0]));
+}
+
+/// platform/marking#Everything marked by this marker
+/// platform/marking#Counts of each marker
+#[tokio::test]
+async fn a_marker_is_counted_the_responses_that_they_have_not_marked() {
+    let (instance, organization, examination, entered) = published_entries(KERNEL, 1).await;
+    let mut sessions = Vec::new();
+    for marker in ["ani@example.org", "budi@example.org", "citra@example.org"] {
+        sessions.push(
+            instance
+                .staff_session(organization, marker, &[Role::Marker])
+                .await,
+        );
+    }
+    let [ani, budi, citra] = sessions.try_into().expect("three markers");
+    let to_mark = async |session| {
+        let listed = instance.read("/v1/examinations-to-mark", session).await;
+        listed["data"].as_array().expect("the list").clone()
+    };
+    let progress = async |session| {
+        let path = format!("/v1/examinations/{examination}/marking-progress");
+        instance.read(&path, session).await["items"][0]["responses"].clone()
+    };
+    let responses = essays(&instance, entered[0].0, 4, &["awaiting_second"; 4]).await;
+
+    let first = staff_member_id(&instance, "ani@example.org").await;
+    give_marks(&instance, &first, &responses).await;
+    assert_eq!(to_mark(&ani).await, Vec::<Value>::new());
+    let of_budi = to_mark(&budi).await;
+    assert_eq!(of_budi.len(), 1, "{of_budi:?}");
+    assert_eq!(of_budi[0]["responses"], counts([0, 4, 0, 0, 0]));
+
+    let second = staff_member_id(&instance, "budi@example.org").await;
+    give_marks(&instance, &second, &responses[..1]).await;
+    // The two marks lie too far apart.
+    sqlx::query("UPDATE responses SET state = 'awaiting_adjudication' WHERE response_id = $1")
+        .bind(responses[0].uuid())
+        .execute(&instance.database.pool)
+        .await
+        .expect("the state changed");
+    assert_eq!(progress(&ani).await, counts([0, 0, 0, 4, 0]));
+    assert_eq!(progress(&budi).await, counts([0, 3, 0, 1, 0]));
+    assert_eq!(progress(&citra).await, counts([0, 3, 1, 0, 0]));
 }
 
 /// platform/marking#Marking half done
@@ -219,21 +297,16 @@ async fn the_progress_of_an_item_counts_its_responses_by_where_they_stand() {
         .expect("the responses settled");
     let once_settled = instance.read("/v1/examinations-to-mark", &marker).await;
 
-    let counts = |first: u32, second: u32, adjudication: u32, settled: u32| {
+    let progress = |responses| {
         json!({ "title": "Planets, January", "items": [{
             "item": "ESSAY",
             "number": 3,
             "title": "Red planet, essay",
-            "responses": {
-                "awaiting_first_mark": first,
-                "awaiting_second_mark": second,
-                "awaiting_adjudication": adjudication,
-                "settled": settled,
-            },
+            "responses": responses,
         }] })
     };
-    assert_eq!(half_done, counts(18, 0, 0, 12));
-    assert_eq!(of_two_markers, counts(0, 8, 10, 12));
+    assert_eq!(half_done, progress(counts([18, 0, 0, 0, 12])));
+    assert_eq!(of_two_markers, progress(counts([0, 8, 10, 0, 12])));
     assert_eq!(once_settled, json!({ "data": [] }));
 }
 
@@ -342,29 +415,7 @@ async fn each_mark_of_a_deactivated_marker_still_names_them() {
         .await;
     let ani = staff_member_id(&instance, "ani@example.org").await;
     let responses = essays(&instance, entered[0].0, 40, &["settled"; 40]).await;
-    let values: OutcomeValues = [(
-        "SCORE".to_owned(),
-        QtiValue(json!({ "base": { "float": 4.0 } })),
-    )]
-    .into();
-    let (mut transaction, organization) = transaction_of_the_organization(&instance).await;
-    for response in &responses {
-        marks::insert(
-            &mut transaction,
-            organization,
-            &NewMark {
-                response: *response,
-                marker: StaffActor::StaffMember(ani.parse().expect("an identifier")),
-                values: &values,
-                comment: None,
-                comment_shown: false,
-                pending: false,
-            },
-        )
-        .await
-        .expect("the mark");
-    }
-    transaction.commit().await.expect("the marks stored");
+    give_marks(&instance, &ani, &responses).await;
 
     let deactivated = instance
         .post(

@@ -35,6 +35,8 @@ pub(crate) struct Enrolled {
     pub(crate) email_address: String,
     /// Their two-step verification secret.
     pub(crate) totp_secret: TotpSecret,
+    /// The staff session that their enrolment started.
+    pub(crate) session: String,
 }
 
 impl Enrolled {
@@ -123,6 +125,7 @@ impl Instance {
         Enrolled {
             email_address: email_address.to_owned(),
             totp_secret,
+            session: session_of(&confirmed),
         }
     }
 
@@ -131,8 +134,7 @@ impl Instance {
     ///
     /// # Panics
     ///
-    /// Panics if a step of the invitation, the enrolment, or the sign-in
-    /// fails.
+    /// Panics if a step of the invitation or the enrolment fails.
     pub(crate) async fn staff_session(
         &self,
         organization: OrganizationId,
@@ -140,8 +142,7 @@ impl Instance {
         roles: &[Role],
     ) -> String {
         let secret = self.invite(organization, email_address, roles).await;
-        let enrolled = self.enroll(&secret, email_address).await;
-        self.signed_in(&enrolled).await
+        self.enroll(&secret, email_address).await.session
     }
 
     /// The answer to a request with the sign-in link `secret` to the

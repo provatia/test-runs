@@ -6,6 +6,7 @@
   <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
     <qti-assessment-section identifier="S1" title="Red planet" visible="true">
       <qti-assessment-item-ref identifier="I1" href="item.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="item.xml"/>
     </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>

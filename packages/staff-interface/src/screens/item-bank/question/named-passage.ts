@@ -27,7 +27,7 @@ export function useNamedPassage(): NamedPassage {
   const words = questionStrings.useStrings();
   const passage = useQuery().get("passage") ?? undefined;
   const { value: about, refusal } = useLoaded<StoredPassage>(
-    passage && `/v1/passages/${passage}`,
+    passage && `/v1/passages/${encodeURIComponent(passage)}`,
   );
   return {
     passage,

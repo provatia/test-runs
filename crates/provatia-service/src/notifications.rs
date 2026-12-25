@@ -8,15 +8,15 @@
 //! transactions that notify, so notifying in each change's own transaction
 //! would make every change wait for the others' commits.
 //!
-//! Each instance keeps a [`Listener`] per database, whose connection lies
-//! outside the pool the requests use, and wakes the requests waiting for
-//! the subjects notified; a waiting request holds no database connection.
-//! A listener starts only once its connection listens, and when the
-//! connection is lost, or stops answering, it wakes every request waiting on
-//! that database once a new one listens: a change notified in between was
-//! missed, and each request reads its state again. The tables stay the
-//! source of truth: a notification lost before it is sent delays a response
-//! until its wait elapses, and loses nothing.
+//! Each instance [listens](listen) on every database, on a connection outside
+//! the pool the requests use, and wakes the requests waiting for the subjects
+//! notified; a waiting request holds no database connection. It serves only
+//! once that connection listens, and when the connection is lost, or stops
+//! answering, it wakes every request waiting on that database once a new one
+//! listens: a change notified in between was missed, and each request reads
+//! its state again. The tables stay the source of truth: a notification lost
+//! before it is sent delays a response until its wait elapses, and loses
+//! nothing.
 
 use std::collections::{BTreeSet, HashMap};
 use std::convert::Infallible;
@@ -32,10 +32,9 @@ use sqlx::postgres::{PgConnectOptions, PgListener};
 use sqlx::{Connection, PgConnection, PgPool};
 use tokio::sync::futures::Notified;
 use tokio::sync::{Notify, mpsc, oneshot};
-use tokio::task::AbortHandle;
 
 use crate::database::{DATABASE_CONNECT_TIMEOUT, pool_options, within};
-use crate::log;
+use crate::{Background, log};
 
 /// How long an outbox gathers notifications before it sends them.
 const BATCH_GATHERING: Duration = Duration::from_millis(5);
@@ -184,35 +183,22 @@ impl<S: Subject> Drop for Waiter<'_, S> {
     }
 }
 
-/// The task that listens on one database and wakes the requests waiting
-/// for the changes notified there. It stops when dropped.
-#[derive(Debug)]
-pub struct Listener(AbortHandle);
-
-impl Listener {
-    /// Listens on `channels` of `pool`'s database, waking the waiters of
-    /// `waiting`, and returns once its connection listens, so that every
-    /// change notified after it returns wakes its waiters.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error when the listening connection cannot be
-    /// opened or cannot listen.
-    pub async fn start<S: Subject>(
-        pool: &PgPool,
-        channels: &'static [&'static str],
-        waiting: Arc<Waiting<S>>,
-    ) -> Result<Self, sqlx::Error> {
-        let connection = listen(pool, channels).await?;
-        let task = tokio::spawn(keep_listening(pool.clone(), channels, connection, waiting));
-        Ok(Self(task.abort_handle()))
-    }
-}
-
-impl Drop for Listener {
-    fn drop(&mut self) {
-        self.0.abort();
-    }
+/// Listens on `channels` of `pool`'s database, waking the waiters of
+/// `waiting`, and returns once its connection listens, so that every change
+/// notified after it returns wakes its waiters.
+///
+/// # Errors
+///
+/// Returns the database's error when the listening connection cannot be
+/// opened or cannot listen.
+pub async fn listen<S: Subject>(
+    pool: &PgPool,
+    channels: &'static [&'static str],
+    waiting: Arc<Waiting<S>>,
+) -> Result<Background, sqlx::Error> {
+    let connection = open_listener(pool, channels).await?;
+    let listening = keep_listening(pool.clone(), channels, connection, waiting);
+    Ok(Background::start(listening))
 }
 
 /// The notifications of the changes committed on one database, sent in
@@ -289,7 +275,7 @@ struct Probing {
 /// every connection of `pool` stays free for requests. A lost connection is
 /// replaced by the statement that follows its loss, as [`wake_waiters`]
 /// describes, so that the time a replacement takes is bounded.
-async fn listen(
+async fn open_listener(
     pool: &PgPool,
     channels: &'static [&'static str],
 ) -> Result<PgListener, sqlx::Error> {
@@ -319,7 +305,7 @@ async fn keep_listening<S: Subject>(
         log_listening_failure(&error);
         connection = loop {
             tokio::time::sleep(RECONNECTION_DELAY).await;
-            match listen(&pool, channels).await {
+            match open_listener(&pool, channels).await {
                 Ok(replacement) => break replacement,
                 Err(error) => log_listening_failure(&error),
             }
@@ -482,12 +468,12 @@ async fn connect_alone(options: &PgConnectOptions) -> Result<PgConnection, sqlx:
 #[cfg(test)]
 mod tests {
     use std::io;
-    use std::str::FromStr;
     use std::time::Instant;
 
-    use provatia_service_testing::FreezingProxy;
+    use provatia_service_testing::{FreezingProxy, server_url};
 
     use super::*;
+    use crate::connect_options;
 
     /// What the tests wait for: a record of a number, or a log, the one
     /// subject of its channel.
@@ -535,31 +521,8 @@ mod tests {
     /// The longest a test waits for the listener to probe or to fail.
     const DEADLINE: Duration = Duration::from_secs(10);
 
-    /// The options of a connection to the database of the server the tests
-    /// use, which `PROVATIA_TEST_DATABASE_URL` names. Listening and
-    /// notifying need no tables, so the tests share that database.
-    fn server_options() -> PgConnectOptions {
-        let url = std::env::var("PROVATIA_TEST_DATABASE_URL")
-            .expect("PROVATIA_TEST_DATABASE_URL names the tests' database server");
-        PgConnectOptions::from_str(&url).expect("a PostgreSQL URL")
-    }
-
-    /// The options of a connection to the server through `proxy`.
-    fn options_through(proxy: &FreezingProxy) -> PgConnectOptions {
-        server_options()
-            .host("127.0.0.1")
-            .port(proxy.address().port())
-    }
-
-    /// A pool of connections to the server through `proxy`.
-    fn pool_through(proxy: &FreezingProxy) -> PgPool {
-        pool_options().connect_lazy_with(options_through(proxy))
-    }
-
-    /// The host and port of the server.
-    fn server() -> (String, u16) {
-        let options = server_options();
-        (options.get_host().to_owned(), options.get_port())
+    fn options(url: &str) -> PgConnectOptions {
+        connect_options(url).expect("a PostgreSQL URL")
     }
 
     fn record(number: u32) -> Change {
@@ -619,8 +582,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_listening_connection_that_stops_answering_fails_its_probe() {
-        let proxy = FreezingProxy::start(server()).await;
-        let mut connection = listen(&pool_through(&proxy), CHANNELS)
+        let (proxy, url) = FreezingProxy::before(&server_url()).await;
+        let pool = pool_options().connect_lazy_with(options(&url));
+        let mut connection = open_listener(&pool, CHANNELS)
             .await
             .expect("the connection listens through the proxy");
         proxy.freeze();
@@ -646,24 +610,25 @@ mod tests {
     /// and one whose server is gone without closing it.
     #[tokio::test]
     async fn a_batch_is_sent_though_the_connection_of_the_one_before_is_lost() {
-        let proxy = FreezingProxy::start(server()).await;
+        let (proxy, through) = FreezingProxy::before(&server_url()).await;
+        let server = options(&server_url());
         let open = async |options: &PgConnectOptions| {
             connect_alone(options).await.expect("the connection opens")
         };
-        let vanished = open(&options_through(&proxy)).await;
+        let vanished = open(&options(&through)).await;
         proxy.freeze();
-        let mut ended = open(&server_options()).await;
+        let mut ended = open(&server).await;
         let process: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
             .fetch_one(&mut ended)
             .await
             .expect("the connection answers");
-        let pool = pool_options().connect_lazy_with(server_options());
+        let pool = pool_options().connect_lazy_with(server.clone());
         sqlx::query("SELECT pg_terminate_backend($1, 10000)")
             .bind(process)
             .execute(&pool)
             .await
             .expect("the server ends the connection");
-        let mut listening = listen(&pool, CHANNELS)
+        let mut listening = open_listener(&pool, CHANNELS)
             .await
             .expect("the connection listens");
         // The tests share the server's channels, so the records are this
@@ -671,7 +636,7 @@ mod tests {
         for (lost, subject) in [(ended, record(71)), (vanished, record(72))] {
             let batch = BTreeSet::from([subject]);
             let answer = QUICK_PROBING.answer;
-            let kept = send_batch(&server_options(), Some(lost), batch, answer).await;
+            let kept = send_batch(&server, Some(lost), batch, answer).await;
             assert!(kept.is_some(), "the next batch goes on the new connection");
             let notified = async {
                 while listening.recv().await.expect("a notification").payload() != subject.payload()
@@ -687,8 +652,9 @@ mod tests {
     #[tokio::test]
     async fn a_listening_connection_that_answers_its_probe_keeps_waking_waiters() {
         let name = format!("provatia-test-{}", uuid::Uuid::new_v4());
-        let pool = pool_options().connect_lazy_with(server_options().application_name(&name));
-        let mut connection = listen(&pool, CHANNELS)
+        let options = options(&server_url()).application_name(&name);
+        let pool = pool_options().connect_lazy_with(options);
+        let mut connection = open_listener(&pool, CHANNELS)
             .await
             .expect("the connection listens");
         let waiting = Waiting::default();

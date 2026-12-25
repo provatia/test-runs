@@ -35,7 +35,7 @@ const META: Meta<Arguments> = {
   title: "Interactions/Gap match interaction",
   component: "provatia-gap-match-interaction",
   render,
-  args: { body: MOONS, responses: {}, brokenConstraints: {}, focused: false },
+  args: { body: MOONS },
 };
 
 export default META;
@@ -53,7 +53,10 @@ export const Selected: Story = {
   },
 };
 
-/** Both gaps allowed are filled, so no choice can be placed. */
+/**
+ * Both gaps are filled by choices that may be placed once, so neither can be
+ * picked; the third can, to take the place of either.
+ */
 export const Disabled: Story = {
   args: {
     responses: {

@@ -2,10 +2,12 @@
 //! kernel holds of it.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::id::TenantId;
+use provatia_service_testing::{output, wait_for_locks};
 use provatia_test_cat_engine::TestCatEngine;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -18,7 +20,7 @@ use crate::support::documents::{PDF, item_package};
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
     BACKENDS, Backend, CandidateAttempt, Installation, OperatorClient, Tenant, TenantClient,
-    image_source, kernel_month,
+    hold_after_insertion, image_source, kernel_month, server_process, waiting_for,
 };
 
 /// The declaration of the response of an upload interaction.
@@ -32,7 +34,7 @@ const UPLOAD: &str = r#"<qti-upload-interaction response-identifier="RESPONSE">
 /// Adds rows of the tenant `$1` to every table its requests leave empty, and
 /// more rows than one transaction deletes to a table of each kind. What is
 /// queued is never due.
-const FILLED: [&str; 20] = [
+const FILLED: [&str; 19] = [
     "INSERT INTO deliveries (tenant_id, delivery_id, test_id, test_version, title, review_policy, state,
                              end_waits_for_answers, answers_final_when_chosen, time_warning_minutes)
      SELECT tenant_id, gen_random_uuid(), test_id, test_version, title, 'none', 'closed',
@@ -59,10 +61,10 @@ const FILLED: [&str; 20] = [
      SELECT tenant_id, content_id, root_id, path FROM content_versions WHERE tenant_id = $1",
     "INSERT INTO delivery_ends (tenant_id, delivery_id, due_at)
      SELECT tenant_id, delivery_id, 'infinity' FROM deliveries WHERE tenant_id = $1",
-    "INSERT INTO delivery_exposures (tenant_id, delivery_id)
-     SELECT tenant_id, delivery_id FROM deliveries WHERE tenant_id = $1",
-    "INSERT INTO delivery_replacements (tenant_id, delivery_id, rescoring, item_id, item_version)
-     SELECT tenant_id, delivery_id, 1, test_id, test_version FROM deliveries WHERE tenant_id = $1",
+    "INSERT INTO delivery_replacements
+         (tenant_id, delivery_id, rescoring, content_id, version, with_test)
+     SELECT tenant_id, delivery_id, 1, test_id, test_version, false FROM deliveries
+     WHERE tenant_id = $1",
     "INSERT INTO event_reads (tenant_id, credential_id, sequence)
      SELECT tenant_id, credential_id, 0 FROM api_credentials WHERE tenant_id = $1",
     "INSERT INTO events (tenant_id, type, actor, resource_type, state, preview)
@@ -288,30 +290,68 @@ async fn a_tenant_with_an_open_delivery_is_not_deleted() {
     );
 }
 
+/// kernel/access#Delivery created as its tenant is deleted
+///
+/// The creation waits once its row stands, before its transaction ends.
+#[tokio::test]
+async fn a_tenant_whose_delivery_is_being_created_is_not_deleted() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let (_, delivery) = tenant.client.deliver_planets().await;
+    let closed = tenant.client.close_delivery(&delivery, None).await;
+    let test = closed.json()["test"].clone();
+    let database = tenant.database();
+    let held = hold_after_insertion(&database, "deliveries").await;
+    let mut deletion =
+        tenant
+            .installation()
+            .command(&["tenant", "delete", "--tenant", tenant.client.tenant()]);
+    let body = json!({ "test": test, "test_version": 1 });
+    let (created, refused) = tokio::join!(
+        tenant.client.post_json("/v1/deliveries", &body, None),
+        async {
+            wait_for_locks(&database, 1).await;
+            let deletion = tokio::task::spawn_blocking(move || output(&mut deletion));
+            wait_for_locks(&database, 2).await;
+            held.rollback().await.expect("the creation goes on");
+            deletion
+                .await
+                .expect("the command is waited for")
+                .expect("the command runs")
+        }
+    );
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+    let refusal = String::from_utf8_lossy(&refused.stderr);
+    assert!(refusal.contains("open deliveries: 1"), "{refusal}");
+    assert_eq!(
+        tenant.client.get("/v1/content").await.status,
+        StatusCode::OK
+    );
+}
+
 /// kernel/access#Deletion interrupted
 /// kernel/access#Deletion given again
 ///
 /// The deletion is stopped by a right taken from the kernel's role once the
-/// attempts and deliveries are gone.
+/// attempts are gone and a delivery is still open.
 #[tokio::test]
 async fn an_interrupted_deletion_is_completed_by_the_command_given_again() {
     let attempt = tenant_with_a_file(Backend::Filesystem).await;
     let tenant = &attempt.tenant;
     let id = tenant.client.tenant();
     let database = tenant.database();
-    sqlx::query("REVOKE DELETE ON content_versions FROM provatia_tenant")
+    tenant.client.deliver_planets().await;
+    sqlx::query("REVOKE DELETE ON deliveries FROM provatia_tenant")
         .execute(&database)
         .await
         .expect("the right is taken");
-    let failure = tenant
-        .installation()
-        .run_failing(&["tenant", "delete", "--tenant", id]);
+    let command = ["tenant", "delete", "--tenant", id, "--even-if-open"];
+    let failure = tenant.installation().run_failing(&command);
     assert!(failure.contains("give the command again"), "{failure}");
     let rows = rows_of(&database, id).await;
     let left = held(&rows);
     assert!(
         left.iter().all(|(table, _)| *table != "attempts")
-            && left.iter().any(|(table, _)| *table == "content_versions"),
+            && left.iter().any(|(table, _)| *table == "deliveries"),
         "{left:?}"
     );
     let operator = tenant.operator().await;
@@ -334,7 +374,7 @@ async fn an_interrupted_deletion_is_completed_by_the_command_given_again() {
         (StatusCode::CONFLICT, json!("tenant_deleting"))
     );
 
-    sqlx::query("GRANT DELETE ON content_versions TO provatia_tenant")
+    sqlx::query("GRANT DELETE ON deliveries TO provatia_tenant")
         .execute(&database)
         .await
         .expect("the right is given back");
@@ -347,27 +387,65 @@ async fn an_interrupted_deletion_is_completed_by_the_command_given_again() {
     assert_eq!(deleted(tenant.installation(), id, &[]), Vec::<Value>::new());
 }
 
+/// kernel/access#Row written during the deletion
+///
+/// The tenant is deleted even if in use, since a deletion that asks whether it
+/// is waits for the request before it begins.
+#[tokio::test]
+async fn a_row_committed_once_its_table_was_gone_through_is_deleted_too() {
+    let installation = Installation::new().await;
+    let id = installation.create_tenant(&DatabaseName::main());
+    let database = installation.pool(&DatabaseName::main());
+    let mut request = database.begin().await.expect("the transaction opens");
+    sqlx::query(
+        "INSERT INTO topics (tenant_id, topic_id, topic, key) VALUES ($1, $1, 'Mars', 'mars')",
+    )
+    .bind(uuid(&id))
+    .execute(&mut *request)
+    .await
+    .expect("a topic is stored");
+    let holder = server_process(&mut request).await;
+
+    let tenant = id.clone();
+    let deleting = tokio::task::spawn_blocking(move || {
+        deleted(&installation, &tenant, &["--even-if-open"]);
+        installation
+    });
+    waiting_for(&database, holder, &AtomicBool::new(false))
+        .await
+        .expect("the deletion waits for the request");
+    request.commit().await.expect("the request commits");
+    let _installation = deleting.await.expect("the tenant is deleted");
+
+    assert_eq!(
+        held(&rows_of(&database, &id).await),
+        [("deleted_tenants", 1)]
+    );
+}
+
 /// kernel/access#Object written during the deletion
 #[tokio::test]
 async fn an_object_written_for_a_deleted_tenant_is_collected_and_an_unknown_tenants_is_not() {
-    let installation = Installation::new().await;
-    let id = installation.create_tenant(&DatabaseName::main());
-    deleted(&installation, &id, &[]);
-    let unknown = TenantId::generate();
-    let kept = format!("tenants/{unknown}/uploads/{}", uuid::Uuid::now_v7());
-    for key in [
-        &format!("tenants/{id}/uploads/{}", uuid::Uuid::now_v7()),
-        &kept,
-    ] {
-        installation.store_object(key, b"%PDF").await;
+    for backend in BACKENDS {
+        let installation = Installation::on_backend(backend).await;
+        let id = installation.create_tenant(&DatabaseName::main());
+        deleted(&installation, &id, &[]);
+        let unknown = TenantId::generate();
+        let kept = format!("tenants/{unknown}/uploads/{}", uuid::Uuid::now_v7());
+        for key in [
+            &format!("tenants/{id}/uploads/{}", uuid::Uuid::now_v7()),
+            &kept,
+        ] {
+            installation.store_object(key, b"%PDF").await;
+        }
+
+        let collected = installation
+            .collect(installation.object_store_now().await + Duration::from_secs(1))
+            .await;
+
+        assert_eq!(collected.objects, 1);
+        assert_eq!(installation.stored_objects().await, [kept]);
     }
-
-    let collected = installation
-        .collect(installation.object_store_now().await + Duration::from_secs(1))
-        .await;
-
-    assert_eq!(collected.objects, 1);
-    assert_eq!(installation.stored_objects().await, [kept]);
 }
 
 /// kernel/access#Tenant deleted

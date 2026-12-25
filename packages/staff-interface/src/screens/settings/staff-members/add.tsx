@@ -5,10 +5,7 @@
 import type { InvitedStaffMember, Role } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
-import {
-  staffMemberName,
-  useRenewActorNames,
-} from "../../../api/actor-names.tsx";
+import { renewActorNames, staffMemberName } from "../../../api/actor-names.tsx";
 import { useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
 import { Button, Notice, TextField } from "../../../components/index.ts";
@@ -30,7 +27,6 @@ function AddForm({
   const strings = useStrings();
   const areaStrings = settingsStrings.useStrings();
   const adding = useOperation();
-  const renewNames = useRenewActorNames();
   const [emailAddress, setEmailAddress] = useState("");
   const [name, setName] = useState("");
   const [roles, setRoles] = useState<readonly Role[]>([]);
@@ -46,7 +42,7 @@ function AddForm({
       },
     );
     if (added !== undefined) {
-      renewNames();
+      renewActorNames();
       onAdded(added.value);
     }
   };

@@ -126,6 +126,7 @@ pub(crate) async fn supply(
                 &response.attempt,
                 &SupplyScores {
                     scorer: &identifier,
+                    explanation: None,
                     scores: &awaited,
                 },
                 &format!("{identifier}-{place}"),

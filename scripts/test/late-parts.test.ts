@@ -15,8 +15,8 @@ function chunk(
 
 /**
  * The code of an entry that loads later, by `code`, the part `alone`, which
- * needs only what the entry does, and `essay`, which needs `field` too; and
- * the files written beside them, by name.
+ * needs only what the entry does, and `essay`, which needs `field` too, as
+ * `field` needs it; and the files written beside them, by name.
  */
 function loadingLater(code: string) {
   const entry = chunk(
@@ -30,7 +30,7 @@ function loadingLater(code: string) {
     chunk("assets/first.js", "", []),
     chunk("assets/alone.js", "", ["assets/first.js"]),
     chunk("assets/essay.js", "", ["assets/first.js", "assets/field.js"]),
-    chunk("assets/field.js", "", ["assets/first.js"]),
+    chunk("assets/field.js", "", ["assets/first.js", "assets/essay.js"]),
   ];
   const written = new Map<string, string>();
   LATE_PARTS.generateBundle.handler.call(
@@ -41,7 +41,10 @@ function loadingLater(code: string) {
       },
     },
     undefined,
-    Object.fromEntries(chunks.map((one) => [one.fileName, one])),
+    {
+      "assets/entry.css": { type: "asset" },
+      ...Object.fromEntries(chunks.map((one) => [one.fileName, one])),
+    },
   );
   return { code: entry.code, written };
 }

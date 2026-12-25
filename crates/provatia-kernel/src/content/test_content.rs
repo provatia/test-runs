@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use provatia_qti::{
     AdaptiveRef, AdaptiveSelection, AssessmentItem, AssessmentSection, AssessmentSectionRef,
-    AssessmentTest, Identifier, SectionAssembly, TestPartSection, VendorExtension,
+    AssessmentTest, Identifier, ResolvedTest, ScoringComparison, SectionAssembly, TestPartSection,
+    VendorExtension,
 };
 use provatia_qti_package::resolve_href;
 use provatia_qti_runtime::{
@@ -28,10 +29,10 @@ use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::Transaction;
 use crate::id::{ItemId, RootId, StimulusId, TenantId, TestId};
 
-/// The item versions that replace, in the content an attempt runs, those its
-/// delivery's test version pins: the versions rescorings recorded. Each list
-/// holds one version of an item at most, in order of item, so that equal
-/// replacements are equal keys of the content cache.
+/// What replaces, in the content an attempt runs, the item versions its
+/// delivery's test version pins and its scoring: the versions rescorings
+/// recorded. Each list holds one version of an item at most, in order of
+/// item, so that equal replacements are equal keys of the content cache.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub(crate) struct Replacements {
     /// The versions pinned in the place of those of the test version, which
@@ -40,11 +41,15 @@ pub(crate) struct Replacements {
     /// The versions the attempt's item sessions were re-evaluated against,
     /// which [`TestContent::with_item_version`] places in the content.
     reevaluated: Vec<(ItemId, i32)>,
+    /// The version of the test whose scoring stands in the place of that of
+    /// the version delivered.
+    scoring: Option<i32>,
 }
 
 impl Replacements {
     /// The replacements `pinned` and `reevaluated`, each given in any order,
-    /// the last version given of an item kept.
+    /// the last version given of an item kept, with the scoring of the test
+    /// version delivered.
     pub(crate) fn new(
         pinned: impl IntoIterator<Item = (ItemId, i32)>,
         reevaluated: impl IntoIterator<Item = (ItemId, i32)>,
@@ -53,6 +58,16 @@ impl Replacements {
         Self {
             pinned: in_order(pinned.into_iter().collect()),
             reevaluated: in_order(reevaluated.into_iter().collect()),
+            scoring: None,
+        }
+    }
+
+    /// These with the scoring of version `version` of the test, or with that
+    /// of the version delivered for `None`.
+    pub(crate) fn scored_by(self, version: Option<i32>) -> Self {
+        Self {
+            scoring: version,
+            ..self
         }
     }
 
@@ -64,6 +79,12 @@ impl Replacements {
     /// The versions the attempt's item sessions were re-evaluated against.
     pub(crate) fn reevaluated(&self) -> &[(ItemId, i32)] {
         &self.reevaluated
+    }
+
+    /// The version of the test whose scoring stands in the place of that of
+    /// the version delivered.
+    pub(crate) fn scoring(&self) -> Option<i32> {
+        self.scoring
     }
 }
 
@@ -90,7 +111,7 @@ pub(crate) async fn content(
 /// keeps: the item versions the test version pins, those of
 /// `replacements.pinned` in their place, and its content with them, with
 /// each item reference of an item of `replacements.reevaluated` carrying
-/// that version.
+/// that version, and with the scoring of `replacements.scoring`.
 pub(crate) async fn replaced(
     transaction: &mut Transaction,
     cache: &ContentCache,
@@ -101,17 +122,16 @@ pub(crate) async fn replaced(
     cache
         .test(tenant, (test, test_version), replacements, async {
             if replacements.reevaluated.is_empty() {
-                let pins =
-                    replaced_pins(transaction, (test, test_version), &replacements.pinned).await?;
                 return Box::pin(load(
                     transaction,
                     (cache, tenant),
                     (test, test_version),
-                    pins,
+                    replacements,
                 ))
                 .await;
             }
-            let base = Replacements::new(replacements.pinned.clone(), []);
+            let base =
+                Replacements::new(replacements.pinned.clone(), []).scored_by(replacements.scoring);
             let versions = Replacements::new(
                 replacements
                     .pinned
@@ -119,7 +139,8 @@ pub(crate) async fn replaced(
                     .chain(&replacements.reevaluated)
                     .copied(),
                 [],
-            );
+            )
+            .scored_by(replacements.scoring);
             let tested = Box::pin(replaced(
                 transaction,
                 cache,
@@ -338,74 +359,149 @@ pub(crate) async fn stimuli(
     Ok(stimuli)
 }
 
-/// Version `version` of `item` as the runtime runs it, read with its parts
-/// off the asynchronous workers, or `None` when the tenant has no such
-/// version. The content is not kept in a cache.
-///
-/// # Errors
-///
-/// Refuses a version the kernel does not deliver (`content_not_deliverable`):
-/// one that uses `qti-custom-interaction` or `qti-custom-operator`, each use
-/// listed, or a pattern beyond the bounds the runtime compiles. Storing the
-/// version refused what else the runtime does not run.
-pub(crate) async fn item_version(
+/// A version of an item, or the refusal to deliver it.
+pub(crate) type Deliverable = Result<CachedItem, ApiError>;
+
+/// Those of `versions`, item versions, that the tenant has, each as the
+/// runtime runs it, read with their parts off the asynchronous workers. They
+/// are not kept in a cache. One the kernel does not deliver is refused
+/// (`content_not_deliverable`): one that uses `qti-custom-interaction` or
+/// `qti-custom-operator`, each use listed, or a pattern beyond the bounds the
+/// runtime compiles. Storing the version refused what else the runtime does
+/// not run.
+pub(crate) async fn item_versions(
     transaction: &mut Transaction,
-    item: ItemId,
-    version: i32,
-) -> Result<Option<ItemContent>, ApiError> {
-    let Some(stored) = versions::load_located(transaction, item.uuid(), version).await? else {
-        return Ok(None);
-    };
-    let document: AssessmentItem =
-        parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
-    let images = images(transaction, [(&stored.location, &document)])
-        .await?
-        .pop()
-        .unwrap_or_default();
-    let path = stored.location.path;
+    versions: &BTreeSet<(ItemId, i32)>,
+) -> Result<BTreeMap<(ItemId, i32), Deliverable>, ApiError> {
+    let read = read_items(transaction, versions).await?;
     blocking::run(move || {
-        let not_delivered = |reason: &str| {
-            ApiError::new(
-                Code::ContentNotDeliverable,
-                format!("version {version} of the item {item} is not delivered: {reason}"),
-            )
-        };
-        let holder = format!("the item {}", document.identifier);
-        let uses: Vec<Invalid> =
-            extension_uses(&path, &holder, document.vendor_extensions()).collect();
-        if !uses.is_empty() {
-            return Err(not_delivered(
-                "it uses elements whose behaviour a vendor defines, which errors lists",
-            )
-            .with_errors(uses));
-        }
-        ItemContent::with_images(document, &images)
-            .map(Some)
-            .map_err(|unsupported| match unsupported {
-                ItemSupportError::Pattern { .. } => not_delivered(&log::chain(&unsupported)),
-                _ => ApiError::unusable_stored("content", &log::chain(&unsupported)),
-            })
+        Ok(read
+            .into_iter()
+            .map(|item| (item.version, item.deliverable()))
+            .collect())
     })
     .await
 }
 
-/// The item versions version `test_version` of `test` pins, each version of
-/// an item `replaced` holds in the place of the item's.
-async fn replaced_pins(
+/// The `href` of the first stimulus reference of each of `items`, item
+/// versions, in order, whose stimulus the test version `test` does not pin:
+/// the stimuli a test version pins are those it was stored with, and no
+/// candidate could be shown another.
+pub(crate) async fn unpinned_stimuli(
     transaction: &mut Transaction,
-    (test, test_version): (TestId, i32),
-    replaced: &[(ItemId, i32)],
-) -> Result<Vec<PinnedItem>, ApiError> {
-    Ok(pins::list(transaction, &[(test, test_version)])
-        .await?
-        .into_iter()
-        .map(|(_, mut pinned)| {
-            if let Some((_, version)) = replaced.iter().find(|(item, _)| *item == pinned.item) {
-                pinned.version = *version;
-            }
-            pinned
+    test: (TestId, i32),
+    items: &[&CachedItem],
+) -> Result<Vec<Option<String>>, ApiError> {
+    let pinned = pinned_stimuli(transaction, test, items.iter().copied()).await?;
+    let is_pinned = |root: RootId, path: Option<String>| {
+        path.is_some_and(|path| pinned.contains_key(&(root, path)))
+    };
+    Ok(items
+        .iter()
+        .map(|item| {
+            let references = &item.content.item().stimulus_refs;
+            references
+                .iter()
+                .zip(item.stimulus_paths())
+                .find(|(_, path)| !is_pinned(item.location.root, path.clone()))
+                .map(|(stimulus_ref, _)| stimulus_ref.href.clone())
         })
         .collect())
+}
+
+/// How the scoring of version `corrected` of `test` differs from that of the
+/// version `scored`, and how the version differs in anything else from the
+/// version `delivered`, which keeps a delivery of that one from being scored
+/// by it; or `None` when the test has no version `corrected`.
+pub(crate) async fn compare_scoring(
+    transaction: &mut Transaction,
+    test: TestId,
+    (delivered, scored, corrected): (i32, i32, i32),
+) -> Result<Option<ScoringComparison>, ApiError> {
+    let missing = || ApiError::unusable_stored("content", "a delivered version is not stored");
+    let Some(corrected) = StoredTest::read(transaction, (test, corrected)).await? else {
+        return Ok(None);
+    };
+    let in_force = if scored == delivered {
+        None
+    } else {
+        let scored = StoredTest::read(transaction, (test, scored)).await?;
+        Some(scored.ok_or_else(missing)?)
+    };
+    let delivered = StoredTest::read(transaction, (test, delivered))
+        .await?
+        .ok_or_else(missing)?;
+    blocking::run(move || {
+        let compared = delivered.compare_scoring(&corrected);
+        Ok(Some(match in_force {
+            Some(scored) => ScoringComparison {
+                differences: compared.differences,
+                ..scored.compare_scoring(&corrected)
+            },
+            None => compared,
+        }))
+    })
+    .await
+}
+
+/// A version of a test as stored, with what its references name.
+struct StoredTest {
+    location: Location,
+    document: AssessmentTest,
+    /// The section documents it pins, by the paths its root holds them at.
+    sections: BTreeMap<String, HeldSection>,
+    pins: Vec<PinnedItem>,
+}
+
+impl StoredTest {
+    /// Version `version` of `test`, or `None` when the tenant has no such
+    /// version.
+    async fn read(
+        transaction: &mut Transaction,
+        (test, version): (TestId, i32),
+    ) -> Result<Option<Self>, ApiError> {
+        let Some(stored) = versions::load_located(transaction, test.uuid(), version).await? else {
+            return Ok(None);
+        };
+        let document =
+            parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
+        let sections = section_documents(transaction, (test, version)).await?;
+        let pins = pins::list(transaction, &[(test, version)]).await?;
+        Ok(Some(Self {
+            location: stored.location,
+            document,
+            sections,
+            pins: pins.into_iter().map(|(_, pinned)| pinned).collect(),
+        }))
+    }
+
+    /// How the scoring of `corrected`, a later version of the test, differs,
+    /// and what else does.
+    fn compare_scoring(&self, corrected: &Self) -> ScoringComparison {
+        self.resolved(|delivered| {
+            corrected.resolved(|corrected| delivered.compare_scoring(corrected))
+        })
+    }
+
+    /// What `read` reads of the test with what its references name.
+    fn resolved<T>(&self, read: impl FnOnce(&ResolvedTest<'_, ItemId>) -> T) -> T {
+        let items = self
+            .pins
+            .iter()
+            .map(|pinned| (pinned.reference.clone(), pinned.item))
+            .collect();
+        read(&ResolvedTest {
+            test: &self.document,
+            sections: &self.included_sections(),
+            items: &items,
+        })
+    }
+
+    /// The section document each of its section references names, by the
+    /// identifier of the reference.
+    fn included_sections(&self) -> BTreeMap<Identifier, AssessmentSection> {
+        included_sections(&self.location.path, &self.document, &self.sections)
+    }
 }
 
 /// Whether `replacements` holds a version of `item`.
@@ -450,31 +546,42 @@ fn carrying(
     })
 }
 
-/// The test version with the item versions `pins` pins, read with their
-/// parts off the asynchronous workers, but for those that `cache` finds in
-/// another test version of `tenant` it keeps. Item references that pin one
-/// item version share its document, which is read once. A version is not
-/// delivered (`content_not_deliverable`) when its test, a section document
-/// it pins, or an item it pins uses `qti-custom-interaction` or
-/// `qti-custom-operator`, each use listed, when it holds a pattern beyond
-/// the bounds the runtime compiles, or when it presents no item. Storing
-/// the versions refused what else the runtime does not run.
+/// The test version with the item versions `replacements` pins and the
+/// scoring it names, read with their parts off the asynchronous workers, but
+/// for the items that `cache` finds in another test version of `tenant` it
+/// keeps. Item references that pin one item version share its document,
+/// which is read once. A version is not delivered (`content_not_deliverable`)
+/// when its test, a section document it pins, or an item it pins uses
+/// `qti-custom-interaction` or `qti-custom-operator`, each use listed, when
+/// it holds a pattern beyond the bounds the runtime compiles, or when it
+/// presents no item. Storing the versions refused what else the runtime does
+/// not run.
 async fn load(
     transaction: &mut Transaction,
     (cache, tenant): (&ContentCache, TenantId),
     (test, test_version): (TestId, i32),
-    pins: Vec<PinnedItem>,
+    replacements: &Replacements,
 ) -> Result<CachedTest, ApiError> {
-    let stored = versions::load_located(transaction, test.uuid(), test_version)
+    let missing = || ApiError::unusable_stored("content", "a delivered version is not stored");
+    let mut delivered = StoredTest::read(transaction, (test, test_version))
         .await?
-        .ok_or_else(|| ApiError::unusable_stored("content", "a delivered version is not stored"))?;
-    let location = stored.location;
-    let document: AssessmentTest =
-        parts::read_stored_one(transaction, &location, &stored.document).await?;
-    let sections = section_documents(transaction, (test, test_version)).await?;
+        .ok_or_else(missing)?;
+    for pinned in &mut delivered.pins {
+        let mut replaced = replacements.pinned.iter();
+        if let Some((_, version)) = replaced.find(|(item, _)| *item == pinned.item) {
+            pinned.version = *version;
+        }
+    }
+    let scoring = match replacements.scoring {
+        Some(version) => {
+            let scoring = StoredTest::read(transaction, (test, version)).await?;
+            Some(scoring.ok_or_else(missing)?)
+        }
+        None => None,
+    };
     let mut shared = BTreeMap::new();
     let mut unread = BTreeSet::new();
-    for pinned in &pins {
+    for pinned in &delivered.pins {
         let version = (pinned.item, pinned.version);
         match cache.shared_item(tenant, pinned.item, pinned.version) {
             Some(item) => {
@@ -485,14 +592,19 @@ async fn load(
             }
         }
     }
+    let read = read_items(transaction, &unread).await?;
+    if read.len() != unread.len() {
+        return Err(ApiError::unusable_stored(
+            "content",
+            "a pinned item version is not stored",
+        ));
+    }
     let read = ReadTest {
-        test: (test, test_version),
-        location,
-        document,
-        sections,
-        pins,
+        test: (test, replacements.scoring.unwrap_or(test_version)),
+        delivered,
+        scoring,
         shared,
-        read: read_items(transaction, &unread).await?,
+        read,
     };
     let mut loaded = blocking::run(move || read.build()).await?;
     for version in &unread {
@@ -500,18 +612,21 @@ async fn load(
             cache.share_item(tenant, version.0, version.1, item);
         }
     }
-    loaded.stimuli = pinned_stimuli(transaction, (test, test_version), &loaded.items).await?;
+    let items = loaded.items.values().map(|item| &**item);
+    loaded.stimuli = pinned_stimuli(transaction, (test, test_version), items).await?;
     Ok(loaded)
 }
 
 /// A test version read from its stored documents, and the item versions it
 /// pins, those another test version kept holds and those read for it.
 struct ReadTest {
+    /// The version a refusal names: the one the scoring is of, since the
+    /// rest was delivered before.
     test: (TestId, i32),
-    location: Location,
-    document: AssessmentTest,
-    sections: BTreeMap<String, HeldSection>,
-    pins: Vec<PinnedItem>,
+    delivered: StoredTest,
+    /// The version that scores in the place of the delivered one, from which it
+    /// differs in its scoring alone.
+    scoring: Option<StoredTest>,
     shared: BTreeMap<(ItemId, i32), Arc<CachedItem>>,
     read: Vec<ReadItem>,
 }
@@ -525,13 +640,19 @@ impl ReadTest {
     fn build(self) -> Result<CachedTest, ApiError> {
         let Self {
             test,
-            location,
-            document,
-            sections,
-            pins,
+            delivered,
+            scoring,
             shared: mut items,
             read,
         } = self;
+        let scored = scoring.as_ref().unwrap_or(&delivered);
+        let (document, by_reference) = (scored.document.clone(), scored.included_sections());
+        let StoredTest {
+            location,
+            document: _,
+            sections,
+            pins,
+        } = delivered;
         let uses = vendor_extension_uses(&location.path, &document, &sections, &read);
         if !uses.is_empty() {
             let reason = "it uses elements whose behaviour a vendor defines, which errors lists";
@@ -560,7 +681,6 @@ impl ReadTest {
             .chain([held_by(&document.to_xml())])
             .chain(items.values().map(|item| item.weight))
             .sum();
-        let by_reference = included_sections(&location.path, &document, &sections);
         let delivered = pins
             .iter()
             .filter_map(|pinned| {
@@ -621,10 +741,9 @@ fn not_run(test: (TestId, i32), unsupported: &TestSupportError) -> ApiError {
 async fn pinned_stimuli(
     transaction: &mut Transaction,
     (test, test_version): (TestId, i32),
-    items: &BTreeMap<(ItemId, i32), Arc<CachedItem>>,
+    items: impl Iterator<Item = &CachedItem>,
 ) -> Result<BTreeMap<(RootId, String), (StimulusId, i32)>, ApiError> {
     let wanted: BTreeSet<(RootId, String)> = items
-        .values()
         .flat_map(|item| {
             item.stimulus_paths()
                 .flatten()
@@ -766,6 +885,31 @@ struct ReadItem {
 }
 
 impl ReadItem {
+    /// [`Self::build`], or the refusal of a version the kernel does not
+    /// deliver, as [`item_versions`] states.
+    fn deliverable(self) -> Deliverable {
+        let (item, version) = self.version;
+        let not_delivered = |reason: &str| {
+            ApiError::new(
+                Code::ContentNotDeliverable,
+                format!("version {version} of the item {item} is not delivered: {reason}"),
+            )
+        };
+        let holder = format!("the item {}", self.document.identifier);
+        let extensions = self.document.vendor_extensions();
+        let uses: Vec<Invalid> = extension_uses(&self.location.path, &holder, extensions).collect();
+        if !uses.is_empty() {
+            return Err(not_delivered(
+                "it uses elements whose behaviour a vendor defines, which errors lists",
+            )
+            .with_errors(uses));
+        }
+        self.build().map_err(|unsupported| match unsupported {
+            ItemSupportError::Pattern { .. } => not_delivered(&log::chain(&unsupported)),
+            _ => ApiError::unusable_stored("content", &log::chain(&unsupported)),
+        })
+    }
+
     /// The item as the runtime runs it, with the memory it takes.
     fn build(self) -> Result<CachedItem, ItemSupportError> {
         let weight = held_by(&self.document.to_xml());
@@ -778,8 +922,8 @@ impl ReadItem {
     }
 }
 
-/// The item versions `versions`, each read with its parts, its images, and
-/// its modules.
+/// Those of `versions`, item versions, that the tenant has, each read with
+/// its parts, its images, and its modules.
 async fn read_items(
     transaction: &mut Transaction,
     versions: &BTreeSet<(ItemId, i32)>,
@@ -799,12 +943,6 @@ async fn read_items(
     .bind(&numbers)
     .fetch_all(&mut **transaction)
     .await?;
-    if rows.len() != versions.len() {
-        return Err(ApiError::unusable_stored(
-            "content",
-            "a pinned item version is not stored",
-        ));
-    }
     let mut modules = modules::list(transaction, &ids, &numbers).await?;
     let located: Vec<((ItemId, i32), Location)> = rows
         .iter()

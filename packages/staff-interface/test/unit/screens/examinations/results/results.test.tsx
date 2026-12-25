@@ -12,6 +12,7 @@ import {
   answerRequests,
   buttonOf,
   heldAnswer,
+  shownButton,
   showScreen,
 } from "../../../../support.tsx";
 
@@ -51,6 +52,22 @@ const CORRECTED: ResultsOfEntry = {
       issued_at: "2027-02-03T10:00:20Z",
     },
   ],
+};
+
+/** What the API says of an attempt's result besides the attempt itself. */
+const RESULT = {
+  examination: "exm_1",
+  examination_title: "Tryout SKD 3",
+  test_title: "SKD CPNS",
+  test_version: 2,
+  name: CORRECTED.name,
+  reference: CORRECTED.reference,
+  withdrawn: false,
+  withdrawals: [],
+  candidate_outcomes: [],
+  engine_outcomes: [],
+  items: [],
+  revisions: [],
 };
 
 /** The closed examination whose results are shown. */
@@ -108,6 +125,39 @@ test("an entry's note ends at its rank, and its score reports stand apart from i
   await expect.poll(() => note()?.textContent).toBeDefined();
   expect(note()?.textContent).toBe(
     [CORRECTED.reference, WORDS.isReleased, WORDS.rankOf(1, 2)].join(", "),
+  );
+});
+
+/** platform/staff-interface/results#Results released as each candidate ends */
+test("the results of an open examination say that they are released once it is closed only where staff release them", async () => {
+  const leadOf = async (releasedBy: string) => {
+    answerRequests((path) =>
+      path.endsWith("/results")
+        ? { data: [CORRECTED] }
+        : path.endsWith("/release")
+          ? {
+              releasable: 0,
+              releasable_entries: [],
+              not_final: 0,
+              released: 3,
+              results: 3,
+              not_rescored: 0,
+            }
+          : { ...CLOSED, state: "published", results_released: releasedBy },
+    );
+    const { host, show } = showScreen(
+      <ExaminationResults id="exm_1" scopes={["results:read"]} />,
+    );
+    const lead = () => host.querySelector(".staff-lead")?.textContent;
+    await expect.poll(lead).toContain(WORDS.releasedCount(3));
+    const said = lead();
+    show(null);
+    return said;
+  };
+
+  expect(await leadOf("at_completion")).toBe(WORDS.releasedCount(3));
+  expect(await leadOf("by_staff")).toBe(
+    `${WORDS.releasedCount(3)} ${WORDS.releasedOnceClosed}`,
   );
 });
 
@@ -230,15 +280,7 @@ test("a result whose section the CAT engine's failure cut short says so in the l
         : path.startsWith("/v1/attempts/")
           ? {
               ...attempt,
-              examination: "exm_1",
-              examination_title: CLOSED.title,
-              name: CORRECTED.name,
-              reference: CORRECTED.reference,
-              withdrawn: false,
-              withdrawals: [],
-              engine_outcomes: [],
-              items: [],
-              revisions: [],
+              ...RESULT,
               sections_cut_short: ["S1"],
             }
           : path.startsWith("/v1/tests/")
@@ -279,7 +321,7 @@ test("a result whose section the CAT engine's failure cut short says so in the l
  * platform/staff-interface/results#Rescoring that left a score
  * platform/staff-interface/results#Rescoring with a version that shows other numbers
  */
-test("a score a rescoring left is counted, found, and explained with its question, which leads to another rescoring", async () => {
+test("a score a rescoring left is counted, found, and explained with its question, which it leads to", async () => {
   const other = {
     ...CORRECTED,
     entry: "ent_2",
@@ -302,6 +344,7 @@ test("a score a rescoring left is counted, found, and explained with its questio
     number: 1,
     item: "itm_1",
     version: 1,
+    opened: true,
     outcomes: { SCORE: { base: { float: 0.5 } } },
     duration: 40,
   };
@@ -324,14 +367,7 @@ test("a score a rescoring left is counted, found, and explained with its questio
         : path.startsWith("/v1/attempts/")
           ? {
               ...left.attempts[0],
-              examination: "exm_1",
-              examination_title: CLOSED.title,
-              name: left.name,
-              reference: left.reference,
-              withdrawn: false,
-              withdrawals: [],
-              engine_outcomes: [],
-              revisions: [],
+              ...RESULT,
               items: [
                 {
                   ...question,
@@ -379,8 +415,16 @@ test("a score a rescoring left is counted, found, and explained with its questio
     const { host: result } = showScreen(
       <AttemptResult examination="exm_1" id="att_1" scopes={scopes} />,
     );
+    const rows = () => [...result.querySelectorAll("details.staff-setting")];
+    await expect.poll(rows).toHaveLength(4);
+    expect(
+      rows().map((row) => row.textContent.includes(WORDS.isNotRescored)),
+    ).toEqual([true, true, true, false]);
+    for (const row of rows()) {
+      row.querySelector("summary")?.click();
+    }
     const said = () =>
-      [...result.querySelectorAll(".staff-questions .staff-section")].map(
+      [...result.querySelectorAll("details.staff-setting[open]")].map(
         (section) => ({
           why: reasons.filter((reason) =>
             section.textContent.includes(WORDS.notRescored[reason](2)),
@@ -388,66 +432,60 @@ test("a score a rescoring left is counted, found, and explained with its questio
           remedy: reasons.filter((reason) =>
             section.textContent.includes(WORDS.notRescoredRemedies[reason]),
           ),
-          rescoring: section
+          question: section
             .querySelector(".staff-actions a")
             ?.getAttribute("href"),
         }),
       );
-    await expect.poll(said).toHaveLength(4);
+    const { trace } = WORDS;
+    await expect
+      .poll(() => rows().filter((row) => row.textContent.includes(trace)))
+      .toHaveLength(4);
     return said();
   };
-  const scored = { why: [], remedy: [], rescoring: undefined };
+  const scored = { why: [], remedy: [], question: undefined };
   expect(await questionsFor(["results:read", "results:write"])).toEqual([
     {
       why: ["tried_more_than_once"],
       remedy: ["tried_more_than_once"],
-      rescoring: "/examinations/exm_1/results/rescoring?item=itm_1",
+      question: "/item-bank/itm_1",
     },
     {
       why: ["shown_otherwise"],
       remedy: ["shown_otherwise"],
-      rescoring: "/examinations/exm_1/results/rescoring?item=itm_2",
+      question: "/item-bank/itm_2",
     },
     {
       why: ["score_out_of_range"],
       remedy: ["score_out_of_range"],
-      rescoring: "/examinations/exm_1/results/rescoring?item=itm_3",
+      question: "/item-bank/itm_3",
     },
     scored,
   ]);
   expect(await questionsFor(["results:read"])).toEqual([
-    { why: ["tried_more_than_once"], remedy: [], rescoring: undefined },
-    { why: ["shown_otherwise"], remedy: [], rescoring: undefined },
-    { why: ["score_out_of_range"], remedy: [], rescoring: undefined },
+    { why: ["tried_more_than_once"], remedy: [], question: undefined },
+    { why: ["shown_otherwise"], remedy: [], question: undefined },
+    { why: ["score_out_of_range"], remedy: [], question: undefined },
     scored,
   ]);
 });
 
 /** platform/staff-interface/loading#Result of many questions opened */
-test("a question of a result is asked for once it is near what is shown", async () => {
+test("a question of a result is asked for once it is opened", async () => {
   const questions = Array.from({ length: 40 }, (_, index) => ({
     key: `I${String(index + 1)}`,
     number: index + 1,
     item: `itm_${String(index + 1)}`,
+    title: "Red planet",
     version: 1,
+    opened: true,
     outcomes: {},
     duration: 40,
   }));
   const asked = answerRequests((path) =>
     path.includes("/items/")
       ? { title: "Red planet", stimuli: [], responses: {}, outcomes: [] }
-      : {
-          ...CORRECTED.attempts[0],
-          examination: "exm_1",
-          examination_title: CLOSED.title,
-          name: CORRECTED.name,
-          reference: CORRECTED.reference,
-          withdrawn: false,
-          withdrawals: [],
-          engine_outcomes: [],
-          revisions: [],
-          items: questions,
-        },
+      : { ...CORRECTED.attempts[0], ...RESULT, items: questions },
   );
   const { host } = showScreen(
     <AttemptResult
@@ -456,16 +494,353 @@ test("a question of a result is asked for once it is near what is shown", async 
       scopes={["results:read", "content:read"]}
     />,
   );
-  const last = "/v1/attempts/att_1/result/items/I40";
-  await expect.poll(asked).toContain("/v1/attempts/att_1/result/items/I1");
-  expect(asked()).not.toContain(last);
+  const ofQuestions = () => asked().filter((path) => path.includes("/items/"));
+  await expect.poll(() => host.querySelectorAll("summary")).toHaveLength(40);
+  expect(ofQuestions()).toEqual([]);
 
-  host.querySelector(".staff-questions > :last-child")?.scrollIntoView();
-  await expect.poll(asked).toContain(last);
+  [...host.querySelectorAll("summary")].at(-1)?.click();
+  await expect
+    .poll(ofQuestions)
+    .toEqual(["/v1/attempts/att_1/result/items/I40"]);
 });
 
-/** platform/staff-interface/results#Results that kept a score */
-test("a score left is counted when the platform learns of it after the rescoring was seen to end", async () => {
+/** A question of a result, worth 5 points, whose right answer is C. */
+const question = (number: number, given: object) => ({
+  key: `I${String(number)}`,
+  number,
+  item: `itm_${String(number)}`,
+  title: "Red planet",
+  version: 1,
+  opened: true,
+  maximum: 5,
+  outcomes: { SCORE: { base: { float: 0 } } },
+  duration: 40,
+  correct: false,
+  chosen_labels: [],
+  correct_labels: ["C"],
+  responses: { RESPONSE: { base: null } },
+  correct_responses: { RESPONSE: { base: { identifier: "Mars" } } },
+  ...given,
+});
+
+/** The page of the result `result` of an attempt, for `scopes`. */
+function resultShown(
+  result: object,
+  scopes: readonly Scope[],
+  examination: object = CLOSED,
+): HTMLElement {
+  answerRequests((path) =>
+    path.startsWith("/v1/attempts/")
+      ? { ...CORRECTED.attempts[0], ...RESULT, ...result }
+      : examination,
+  );
+  return showScreen(
+    <AttemptResult examination="exm_1" id="att_1" scopes={scopes} />,
+  ).host;
+}
+
+/** What each row of the questions of `host` says after its name. */
+const answersSaid = (host: HTMLElement) =>
+  [...host.querySelectorAll(".staff-setting")].map((row) =>
+    [row.querySelector("summary") ?? row]
+      .map(({ textContent }) => textContent)
+      .join(),
+  );
+
+/**
+ * platform/staff-interface/results#Points that add up
+ * platform/staff-interface/results#Results role before the close
+ */
+test("a result says of each question the answer, the right one, and the points, of one never opened too", async () => {
+  const typed = (response: string) => ({
+    RESPONSE: { base: { string: response } },
+  });
+  const items = [
+    question(1, {
+      correct: true,
+      chosen_labels: ["C"],
+      outcomes: { SCORE: { base: { float: 5 } } },
+    }),
+    question(2, { chosen_labels: ["B"] }),
+    question(3, {}),
+    question(4, {
+      chosen_labels: undefined,
+      correct_labels: undefined,
+      responses: typed("Venus"),
+      correct_responses: typed("Mars"),
+    }),
+    question(5, {
+      chosen_labels: undefined,
+      correct_labels: undefined,
+      correct: true,
+      correct_responses: { RESPONSE: { list: { pair: [["A", "B"]] } } },
+      outcomes: { SCORE: { base: { float: 5 } } },
+    }),
+    question(6, {
+      opened: false,
+      outcomes: {},
+      responses: undefined,
+      correct_responses: undefined,
+      chosen_labels: undefined,
+      correct_labels: undefined,
+    }),
+  ];
+  const host = resultShown({ items }, ["results:read", "results:release"]);
+
+  await expect
+    .poll(() => answersSaid(host))
+    .toEqual([
+      "Question 1 Answered C, right. 5 of 5",
+      "Question 2 Answered B. C is right. 0 of 5",
+      "Question 3 Not answered. C is right. 0 of 5",
+      "Question 4 Answered Venus. Mars is right. 0 of 5",
+      "Question 5 Right. 5 of 5",
+      "Question 6 Never opened. 0 of 5",
+    ]);
+  expect(host.textContent).toContain(
+    "2 of 6 right. 1 was never opened, worth 5 points.",
+  );
+  expect(host.textContent).not.toContain(WORDS.answersAfterClose);
+
+  const before = resultShown(
+    {
+      items: items.map(({ key, number, item, version, opened, ...rest }) => ({
+        key,
+        number,
+        item,
+        version,
+        opened,
+        maximum: rest.maximum,
+        correct: rest.correct,
+        outcomes: rest.outcomes,
+        duration: 40,
+      })),
+    },
+    ["results:read", "results:release"],
+  );
+  await expect
+    .poll(() => answersSaid(before).slice(0, 2))
+    .toEqual(["Question 1 Right. 5 of 5", "Question 2 Not right. 0 of 5"]);
+  expect(before.textContent).toContain(WORDS.answersAfterClose);
+});
+
+/** platform/staff-interface/results#Report that a candidate holds */
+test("a result leads to the score report its candidate holds, and to none where they hold none", async () => {
+  const reportOf = (host: HTMLElement) =>
+    [...host.querySelectorAll("a")]
+      .find(({ textContent }) => textContent === WORDS.scoreReport)
+      ?.getAttribute("href");
+  const reported = resultShown({ report_number: "7K3M9QX2T4HW8RNC" }, [
+    "results:read",
+  ]);
+  await expect.poll(() => reportOf(reported)).toBe("/reports/7K3M9QX2T4HW8RNC");
+
+  const without = resultShown({}, ["results:read"]);
+  await expect.poll(() => without.textContent).toContain(CORRECTED.reference);
+  expect(reportOf(without)).toBeUndefined();
+});
+
+/** platform/staff-interface/results#Candidate who asks what they scored */
+test("a result says first what its candidate reads, and changes a score from outside the test beside it", async () => {
+  const float = (value: number) => ({ base: { float: value } });
+  const result = {
+    released_at: "2027-01-18T03:00:00Z",
+    candidate_outcomes: [
+      {
+        identifier: "SKB",
+        label: "Nilai SKB",
+        value: float(360),
+        maximum: 500,
+      },
+      {
+        identifier: "SKD",
+        label: "Nilai SKD",
+        value: float(450),
+        maximum: 550,
+      },
+      {
+        identifier: "PASS",
+        label: "Lulus",
+        value: { base: { boolean: false } },
+      },
+      { identifier: "FINAL", label: "Nilai akhir", maximum: 100 },
+    ],
+    outcomes: [
+      { identifier: "SKB", value: float(360), maximum: 500 },
+      { identifier: "SKD", value: float(450), maximum: 550 },
+      { identifier: "RAW", value: float(72) },
+    ],
+    engine_outcomes: [
+      {
+        identifier: "SKD",
+        label: "Nilai SKD",
+        number_type: "float",
+        minimum: 0,
+        maximum: 550,
+        awaited: false,
+      },
+    ],
+    rank: { attempt: "att_1", rank: 12, ranked: 500 },
+  };
+  const ranked = (shown: boolean) => ({
+    ...CLOSED,
+    candidates_read: "score",
+    rank: { outcomes: ["FINAL"], shown_to_candidates: shown },
+  });
+  const linesOf = (host: HTMLElement) =>
+    [...host.querySelectorAll("section")]
+      .slice(0, 1)
+      .flatMap((section) => [
+        section.querySelector("h2")?.textContent,
+        ...[...section.querySelectorAll(".provatia-row")].map((row) =>
+          [
+            row.querySelector(".provatia-row-title"),
+            row.querySelector(".provatia-row-value"),
+          ]
+            .map((part) => part?.textContent)
+            .join(": "),
+        ),
+      ]);
+  const scores = [
+    "Nilai SKB: 360 of 500",
+    "Nilai SKD: 450 of 550",
+    "Lulus: No",
+    "Nilai akhir: Waits for a score",
+  ];
+  const everything: readonly Scope[] = [
+    "results:read",
+    "results:write",
+    "examinations:read",
+  ];
+
+  const host = resultShown(result, everything, ranked(true));
+
+  await expect
+    .poll(() => linesOf(host))
+    .toEqual([WORDS.candidateReads, ...scores, "Rank: 12 of 500"]);
+  const others = [...host.querySelectorAll("section")].at(-1);
+  expect(others?.textContent).toBe(`${WORDS.otherScores}RAW72`);
+  buttonOf(host, WORDS.engine.changeOf("Nilai SKD")).click();
+  const dialog = () => document.querySelector("dialog");
+  await expect.poll(() => dialog()?.textContent).toContain(WORDS.reason);
+  buttonOf(document.body, ENGLISH.cancel).click();
+  await expect.poll(dialog).toBeNull();
+
+  const without = resultShown(
+    result,
+    ["results:read", "examinations:read"],
+    ranked(false),
+  );
+  await expect
+    .poll(() => linesOf(without))
+    .toEqual([WORDS.candidateReads, ...scores]);
+  expect(without.textContent).not.toContain(WORDS.engine.change);
+  expect([...without.querySelectorAll("section")].at(-1)?.textContent).toBe(
+    `${WORDS.otherScores}RAW72${WORDS.rank}12 of 500`,
+  );
+});
+
+/** platform/staff-interface/results#Scores that rest on one nobody has given */
+/** platform/staff-interface/results#Question whose score is awaited */
+test("a score nobody gave, one that counts it, and a question not scored yet wait for a score, and one that is none is said to be none", async () => {
+  const opened = { opened: true, maximum: 5, duration: 40, version: 1 };
+  const shown = (status: string) =>
+    resultShown(
+      {
+        status,
+        outcomes: [
+          { identifier: "LEVEL", value: { base: null } },
+          { identifier: "NILAI_AKHIR", maximum: 100 },
+          { identifier: "SKD", maximum: 550 },
+        ],
+        engine_outcomes: [
+          {
+            identifier: "SKD",
+            label: "Nilai SKD",
+            number_type: "float",
+            minimum: 0,
+            maximum: 550,
+            awaited: true,
+          },
+        ],
+        items: [
+          { ...opened, key: "RECORDING", number: 1, outcomes: {} },
+          { ...opened, key: "NOTE", outcomes: {}, maximum: undefined },
+        ],
+      },
+      ["results:read", "examinations:read"],
+    );
+
+  const host = shown("awaiting_outcome");
+
+  const othersOf = (of: HTMLElement) =>
+    [...of.querySelectorAll("section")].at(-1)?.textContent;
+  await expect
+    .poll(() => othersOf(host))
+    .toBe(
+      `${WORDS.otherScores}LEVELNoneNILAI_AKHIRWaits for a scoreNilai SKDWaits for a score`,
+    );
+  expect(answersSaid(host)).toEqual(["Question 1 Waits for a score", "NOTE "]);
+  // A cancelled result waits for nothing.
+  const cancelled = shown("cancelled");
+  await expect
+    .poll(() => othersOf(cancelled))
+    .toBe(`${WORDS.otherScores}LEVELNoneNILAI_AKHIRNoneNilai SKDNone`);
+  expect(cancelled.textContent).not.toContain(WORDS.engine.heading);
+});
+
+/** platform/staff-interface/results#Score of an earlier stage */
+test("a result leads to the screen of its candidate to enter a score from elsewhere, and later to change it", async () => {
+  const scopes: readonly Scope[] = [
+    "results:read",
+    "results:write",
+    "examinations:read",
+  ];
+  const needed = {
+    identifier: "SKD",
+    label: "Nilai SKD",
+    number_type: "float",
+  };
+  const examination = {
+    ...CLOSED,
+    candidate_needs: { parts: [], scores: [needed] },
+  };
+  const wayFrom = (host: HTMLElement, name: string) =>
+    [...host.querySelectorAll("a")]
+      .find((link) => (link.ariaLabel ?? link.textContent) === name)
+      ?.getAttribute("href");
+  const skd = { identifier: "SKD", maximum: 550 };
+  const screen = "/examinations/exm_1/candidates/ent_1";
+
+  const awaiting = resultShown(
+    { entry: "ent_1", status: "awaiting_outcome", outcomes: [skd] },
+    scopes,
+    examination,
+  );
+  await expect
+    .poll(() => wayFrom(awaiting, WORDS.engine.atCandidate))
+    .toBe(screen);
+  expect(awaiting.textContent).toContain(WORDS.engine.awaited("Nilai SKD"));
+
+  const given = resultShown(
+    {
+      entry: "ent_1",
+      outcomes: [{ ...skd, value: { base: { float: 350 } } }],
+    },
+    scopes,
+    examination,
+  );
+  await expect
+    .poll(() => wayFrom(given, WORDS.engine.changeOf("Nilai SKD")))
+    .toBe(screen);
+  expect(given.textContent).not.toContain(WORDS.engine.heading);
+});
+
+/**
+ * platform/rescoring#End the assessment platform has not read
+ * platform/staff-interface/results#Results that kept a score
+ */
+test("the results are read again once a rescoring has ended for the assessment platform too, and no more", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
     vi.useRealTimers();
@@ -475,7 +850,6 @@ test("a score left is counted when the platform learns of it after the rescoring
     attempts_remaining: 1,
     attempts_skipped: 0,
   };
-  let left = 0;
   const asked = answerRequests((path) =>
     path.endsWith("/results")
       ? { data: [CORRECTED] }
@@ -486,7 +860,7 @@ test("a score left is counted when the platform learns of it after the rescoring
             not_final: 0,
             released: 1,
             results: 1,
-            not_rescored: left,
+            not_rescored: rescoring === undefined ? 1 : 0,
           }
         : { ...CLOSED, rescoring },
   );
@@ -498,19 +872,48 @@ test("a score left is counted when the platform learns of it after the rescoring
   await vi.waitFor(() => {
     expect(host.textContent).toContain(WORDS.rescoringProgress(1, 2, 0));
   });
-  rescoring = undefined;
+  rescoring = {
+    attempts_rescored: 0,
+    attempts_remaining: 0,
+    attempts_skipped: 0,
+  };
   await vi.advanceTimersByTimeAsync(2000);
-  await vi.waitFor(() => expect(counted()).toBe(2));
-  expect(host.textContent).not.toContain(WORDS.notRescoredCount(1));
+  await vi.waitFor(() => {
+    expect(host.textContent).toContain(WORDS.rescoringEnds);
+  });
+  expect(counted()).toBe(1);
 
-  left = 1;
+  rescoring = undefined;
   await vi.advanceTimersByTimeAsync(2000);
 
   await vi.waitFor(() => {
     expect(host.textContent).toContain(WORDS.notRescoredCount(1));
   });
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(counted()).toBe(3);
+  expect(counted()).toBe(2);
+});
+
+/** platform/staff-interface/results#Results of two examinations to be ranked together */
+test("the download says that standardised scores compare within one examination, where it holds one", async () => {
+  const more = async (method: "standardised" | "irt_2pl") => {
+    answerRequests((path) =>
+      path.endsWith("/results")
+        ? { data: [] }
+        : path.endsWith("/release")
+          ? { releasable_entries: [], not_final: 0, released: 0, results: 0 }
+          : { ...CLOSED, cohort_scores: [{ method }] },
+    );
+    const { host } = showScreen(
+      <ExaminationResults id="exm_1" scopes={["results:read"]} />,
+    );
+    (await shownButton(host, ENGLISH.more)).click();
+    const shown = host.querySelector("[popover]");
+    await expect.poll(() => shown?.textContent).toContain(WORDS.export);
+    return shown?.textContent;
+  };
+
+  expect(await more("standardised")).toContain(WORDS.exportStandardised);
+  expect(await more("irt_2pl")).not.toContain(WORDS.exportStandardised);
 });
 
 /** platform/staff-interface/results#Download chosen */

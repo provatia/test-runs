@@ -1,7 +1,7 @@
 {
-  "device-check-before-start": {
+  "identity-check-before-start": {
     "verdict": "met",
-    "runs": ["browser: device check"]
+    "runs": ["browser: refused at the check"]
   },
   "kinds-of-question": {
     "verdict": "met",
@@ -25,7 +25,7 @@
   },
   "results-released-later": {
     "verdict": "met",
-    "runs": ["browser: result after release"]
+    "runs": ["browser: result comes later", "browser: result after release"]
   },
   "score-by-option-weight": {
     "verdict": "met",

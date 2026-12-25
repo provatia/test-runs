@@ -134,20 +134,17 @@
   <qti-test-part identifier="listening" title="Listening Comprehension" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2100"/>
-    <qti-assessment-section identifier="LISTENING" title="Listening Comprehension" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="LISTENING" title="Listening Comprehension" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="structure" title="Structure and Written Expression" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1500"/>
-    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true"/>
   </qti-test-part>
   <qti-test-part identifier="reading" title="Reading Comprehension" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3300"/>
-    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true">
-    </qti-assessment-section>
+    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="LISTENING">

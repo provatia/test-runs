@@ -3,7 +3,7 @@
 //! of each item's instance.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use provatia_qti::Identifier;
 use provatia_qti::pnp::{AdditionalTime, TimeMultiplier};
@@ -12,8 +12,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value as Json;
 
 use super::question_numbers::Given;
-use super::{ItemKey, PartWindow, Place, TestContent};
-use crate::saved::{RestoreError, SavedValue};
+use super::{ItemKey, PartWindow};
+use crate::saved::SavedValue;
 use crate::time::Timestamp;
 
 /// A test session in its serialised form, in parts a caller may store
@@ -76,10 +76,14 @@ pub(super) struct TestRecord {
     pub(super) outcomes: BTreeMap<Identifier, SavedValue>,
     pub(super) random: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) outcome_random: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) clock: Option<Timestamp>,
     pub(super) test_duration_milliseconds: u64,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) duration_milliseconds: BTreeMap<Identifier, u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) item_begun_milliseconds: Option<NonZeroU64>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub(super) ended: BTreeSet<Identifier>,
     pub(super) suspended: bool,
@@ -94,6 +98,8 @@ pub(super) struct TestRecord {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(super) outcome_processing_stopped: bool,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(super) unsettled: BTreeSet<Identifier>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub(super) parts_ended: BTreeSet<Identifier>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) adaptive: Vec<AdaptiveRecord>,
@@ -107,10 +113,10 @@ pub(super) struct TestRecord {
     pub(super) context: Option<ContextRecord>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) part_schedule: BTreeMap<Identifier, PartWindow>,
-    /// The part the session started in after it opened, and the
-    /// milliseconds then left until its close.
+    /// The time from the clock until the scheduled part the candidate is in
+    /// closes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) started_late: Option<(Identifier, u64)>,
+    pub(super) closes_in_milliseconds: Option<u64>,
     /// The position from which the session enters the scheduled part it
     /// awaits the opening of, and the part.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -200,41 +206,9 @@ pub(super) struct InstanceRecord {
     /// that selects with replacement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) occurrence: Option<NonZeroU32>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) categories: Vec<Identifier>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) sections: Vec<Identifier>,
     pub(super) seed: u64,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) template_defaults: BTreeMap<Identifier, SavedValue>,
-}
-
-impl InstanceRecord {
-    /// Checks that the record is an instance of the item reference
-    /// `reference` of `content`, which it is restored with: each section the
-    /// record names is one of the test's, and the record's sections and
-    /// categories are those of the reference. Returns the place of the
-    /// reference.
-    pub(super) fn check<'c>(
-        &self,
-        reference: &Identifier,
-        content: &'c TestContent,
-    ) -> Result<&'c Place, RestoreError> {
-        let Some((_, place)) = content.place(reference) else {
-            return Err(RestoreError::UnknownReference(reference.clone()));
-        };
-        if let Some(unknown) = self
-            .sections
-            .iter()
-            .find(|section| !content.has_section(section))
-        {
-            return Err(RestoreError::UnknownReference(unknown.clone()));
-        }
-        if self.sections != place.sections || self.categories != place.categories {
-            return Err(RestoreError::ReferenceMismatch(reference.clone()));
-        }
-        Ok(place)
-    }
 }
 
 /// Writes a time multiplier of the saved form as its factor, as

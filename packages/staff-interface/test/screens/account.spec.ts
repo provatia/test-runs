@@ -108,7 +108,7 @@ test("a staff member's password change is refused for a wrong password, and the 
   await expect(toastOf(page)).toContainText(strings.account.changed);
 
   await page
-    .getByRole("button", { name: strings.account.signOut })
+    .getByRole("button", { name: strings.account.signOut, exact: true })
     .press("Enter");
   await page.locator("input[name=email_address]").fill(enrolled.emailAddress);
   await page.locator("input[name=password]").fill(NEW_PASSWORD);

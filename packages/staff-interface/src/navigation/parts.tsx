@@ -13,13 +13,15 @@ import {
   PartLoadError,
 } from "../locales/imported-once.ts";
 import type { Language } from "../locales/locale.ts";
-import { useLanguage } from "../locales/localization.tsx";
-import { UNAVAILABLE } from "../locales/unavailable.ts";
+import { useLanguage, useStrings } from "../locales/localization.tsx";
 
 /** What a {@link Parts} shows. */
 interface PartsProps {
-  /** What is shown in place of a part that does not load. */
-  readonly failed: ReactNode;
+  /**
+   * Gives what is said in place of a part its surroundings, such as a heading;
+   * it stands as it is unless given.
+   */
+  readonly around?: (said: ReactNode) => ReactNode;
   readonly children: ReactNode;
 }
 
@@ -63,11 +65,40 @@ export function part<Props extends object>(
   });
 }
 
+/** Says `why` something is not shown, with a control that loads the page again. */
+export function NotShown({
+  why,
+  retry,
+}: {
+  readonly why: string;
+  /** What the control says. */
+  readonly retry: string;
+}): ReactNode {
+  return (
+    <>
+      <Notice tone="error">{why}</Notice>
+      <Button onPress={() => window.location.reload()}>{retry}</Button>
+    </>
+  );
+}
+
+/** What is said in place of a part that `error` keeps from being shown. */
+function Failed({ error }: { readonly error: Error }): ReactNode {
+  const { unavailable, problems, retry } = useStrings();
+  const isLoadError = error instanceof PartLoadError;
+  return (
+    <NotShown
+      why={isLoadError ? unavailable : problems.internal_error}
+      retry={retry}
+    />
+  );
+}
+
 /**
  * Shows `children`, parts of the interface among them: nothing while one
  * loads, which counts as a read of the screen, after which its heading takes
- * the focus as that of any screen does; and `failed` in place of one that
- * does not load.
+ * the focus as that of any screen does. In place of one that does not load, or
+ * that a defect stops, it says so, and the rest of the page stays.
  */
 export class Parts extends Component<PartsProps, PartsState> {
   override state: PartsState = { error: undefined };
@@ -77,43 +108,12 @@ export class Parts extends Component<PartsProps, PartsState> {
   }
 
   override render(): ReactNode {
+    const { around, children } = this.props;
     const { error } = this.state;
-    if (error instanceof PartLoadError) {
-      return this.props.failed;
+    if (error === undefined) {
+      return <Suspense fallback={<AwaitedPart />}>{children}</Suspense>;
     }
-    if (error !== undefined) {
-      throw error;
-    }
-    return (
-      <Suspense fallback={<AwaitedPart />}>{this.props.children}</Suspense>
-    );
+    const said = <Failed error={error} />;
+    return around === undefined ? said : around(said);
   }
-}
-
-/**
- * Says in `language` that the assessment platform did not answer, with a
- * control that calls `onRetry`.
- */
-export function Unavailable({
-  language,
-  onRetry,
-}: {
-  readonly language: Language;
-  readonly onRetry: () => void;
-}): ReactNode {
-  const { unavailable, retry } = UNAVAILABLE[language];
-  return (
-    <>
-      <Notice tone="error">{unavailable}</Notice>
-      <Button onPress={onRetry}>{retry}</Button>
-    </>
-  );
-}
-
-/**
- * Loads the page again, for a part of it that did not load: the files of
- * the page a browser holds are gone once a later release is served.
- */
-export function reloadPage(): void {
-  window.location.reload();
 }

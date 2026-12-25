@@ -19,6 +19,7 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
+import { rankOutcomes } from "../../steps/written-simulations.ts";
 import { detailsRun } from "../steps/question-screen.ts";
 import {
   openScoreBoard,
@@ -87,7 +88,7 @@ test("a candidate of Seleksi Kedinasan takes SKD and Seleksi Lanjutan of PKN STA
     endWaits: true,
     atCompletion: true,
     rank: {
-      outcomes: ["SCORE", "TKP", "TIU", "TWK"],
+      outcomes: rankOutcomes("seleksi-kedinasan"),
       isRead: false,
       // Three times the places pass SKD, of those who meet its thresholds.
       cut: {

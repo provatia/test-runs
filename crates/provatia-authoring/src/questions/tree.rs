@@ -4,10 +4,12 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt::{self, Write as _};
+use std::iter;
 
-use provatia_qti::{DocumentError, StandardTemplate, parse_boolean, xml};
+use provatia_qti::{Diagnostic, DocumentError, StandardTemplate, parse_boolean, xml};
 use thiserror::Error;
 
+use super::direction::is_right_to_left;
 use super::{catalogs, spoken};
 
 /// The namespace of the documents.
@@ -166,29 +168,18 @@ impl Element {
         self.elements().find(|child| child.name == name)
     }
 
-    /// Its first descendant `name`, itself included.
+    /// Its first descendant `name`.
     pub(super) fn find(&self, name: &str) -> Option<&Self> {
-        if self.name == name {
-            return Some(self);
-        }
-        self.elements().find_map(|child| child.find(name))
+        every(&self.content).find(|element| element.name == name)
     }
 
     /// Its text, and that of its descendants.
     pub(super) fn characters(&self) -> String {
-        let mut characters = String::new();
-        self.collect_characters(&mut characters);
-        characters
-    }
-
-    /// Adds its text, and that of its descendants, to `characters`.
-    fn collect_characters(&self, characters: &mut String) {
-        for node in &self.content {
-            match node {
-                Node::Text(text) => characters.push_str(text),
-                Node::Element(element) => element.collect_characters(characters),
-            }
-        }
+        let texts = self.content.iter().map(|node| match node {
+            Node::Text(text) => text.clone(),
+            Node::Element(element) => element.characters(),
+        });
+        texts.collect()
     }
 }
 
@@ -201,10 +192,24 @@ impl Node {
         }
     }
 
+    /// The same, to be changed.
+    fn element_mut(&mut self) -> Option<&mut Element> {
+        match self {
+            Self::Element(element) => Some(element),
+            Self::Text(_) => None,
+        }
+    }
+
     /// Whether it is white space between elements.
     pub(super) fn is_white_space(&self) -> bool {
         matches!(self, Self::Text(text) if text.trim().is_empty())
     }
+}
+
+/// Every element of `nodes`, at any depth, in the order of the document.
+pub(super) fn every(nodes: &[Node]) -> Box<dyn Iterator<Item = &Element> + '_> {
+    let elements = nodes.iter().filter_map(Node::element);
+    Box::new(elements.flat_map(|element| iter::once(element).chain(every(&element.content))))
 }
 
 /// `nodes` with each element among them, at any depth, replaced by what
@@ -281,6 +286,9 @@ pub enum Obstacle {
     /// The document is no item that `provatia-qti` reads.
     #[error("the document cannot be read: {0}")]
     Unreadable(String),
+    /// A question that holds the same is no valid item.
+    #[error("a question of the assessment platform would not be valid with it: {0}")]
+    Invalid(String),
     /// An outcome with a value of its own, such as a parameter of item
     /// response theory.
     #[error(
@@ -306,38 +314,97 @@ pub enum Obstacle {
     Missing(String),
 }
 
+impl From<DocumentError> for Obstacle {
+    fn from(error: DocumentError) -> Self {
+        Self::Unreadable(error.to_string())
+    }
+}
+
 /// The attributes that mean the same absent as with the value the XSD gives
-/// them where they are, and that value.
-const DEFAULTS: [(&str, &str, &str); 14] = [
-    ("qti-assessment-item", "adaptive", "false"),
-    ("qti-choice-interaction", "max-choices", "1"),
-    ("qti-choice-interaction", "min-choices", "0"),
-    ("qti-choice-interaction", "shuffle", "false"),
-    ("qti-match-interaction", "max-associations", "1"),
-    ("qti-match-interaction", "min-associations", "0"),
-    ("qti-match-interaction", "shuffle", "false"),
-    ("qti-simple-choice", "fixed", "false"),
-    ("qti-simple-associable-choice", "fixed", "false"),
-    ("qti-simple-associable-choice", "match-min", "0"),
-    ("qti-media-interaction", "min-plays", "0"),
-    ("qti-media-interaction", "max-plays", "0"),
-    ("qti-media-interaction", "loop", "false"),
-    ("qti-mapping", "default-value", "0"),
+/// them where they are, one value on whatever element, and that value.
+const DEFAULTS: [(&str, &str); 22] = [
+    ("adaptive", "false"),
+    ("base", "10"),
+    ("case-sensitive", "false"),
+    ("default", "false"),
+    ("default-value", "0"),
+    ("dir", "auto"),
+    ("fixed", "false"),
+    ("format", "plain"),
+    ("loop", "false"),
+    ("match-min", "0"),
+    ("max-associations", "1"),
+    ("max-choices", "1"),
+    ("max-plays", "0"),
+    ("min-associations", "0"),
+    ("min-choices", "0"),
+    ("min-plays", "0"),
+    ("min-strings", "0"),
+    ("normal-minimum", "0"),
+    ("orientation", "vertical"),
+    ("required", "false"),
+    ("show-hide", "show"),
+    ("shuffle", "false"),
 ];
+
+/// The attributes by which a tool signs what it wrote, and those that say
+/// where the schema is. A question that is changed here is written by the
+/// assessment platform.
+const SIGNATURE: [&str; 4] = [
+    "tool-name",
+    "tool-version",
+    "xmlns:xsi",
+    "xsi:schemaLocation",
+];
+
+/// The document of the root `element` as `read` gives it back, or as it is
+/// where `read` finds it not valid, with what is not.
+pub(super) fn written(
+    element: &Element,
+    read: impl Fn(&str) -> Result<String, DocumentError>,
+) -> (String, Option<DocumentError>) {
+    let document = element.to_string();
+    match read(&document) {
+        Ok(document) => (document, None),
+        Err(error) => (document, Some(error)),
+    }
+}
+
+/// What was `read` from the document `held`, unless the document `written`
+/// of it lacks something of that one, or is not valid.
+pub(super) fn unless_lost<T>(
+    read: T,
+    held: &Element,
+    (written, invalid): (String, Option<DocumentError>),
+) -> Result<T, Vec<Obstacle>> {
+    let written = Element::parse(&written).map_err(|error| vec![error.into()])?;
+    let mut found = obstacles(held, &written);
+    if let (Some(error), true) = (invalid, found.is_empty()) {
+        let messages: Vec<_> = error
+            .diagnostics()
+            .iter()
+            .map(Diagnostic::message)
+            .collect();
+        found.push(Obstacle::Invalid(messages.join("; ")));
+    }
+    if found.is_empty() {
+        Ok(read)
+    } else {
+        Err(found)
+    }
+}
 
 /// What of the item `held` the item `written`, of the question read from
 /// it, does not hold, and what it holds beside it, each once.
 ///
-/// White space, the order of attributes, of the entries of a mapping, and
-/// of the values of a response without an order, the ways to write a number
-/// or a truth value, and a default that is stated make no difference;
-/// neither does the greatest score, which a question states and an item may
-/// not, nor which release wrote the module that records.
-pub(super) fn obstacles(held: &Element, written: &Element) -> Vec<Obstacle> {
+/// `platform/questions` lists what makes no difference, under "Documents
+/// that say the same" and "What an item need not state".
+fn obstacles(held: &Element, written: &Element) -> Vec<Obstacle> {
     let [mut held, mut written] = [held, written].map(Element::clone);
     for item in [&mut held, &mut written] {
         sort_unordered(item);
-        unwrap_prompts(item);
+        simplify(item);
+        direct(item);
     }
     let mut found = Vec::new();
     compare(&held, &written, &mut found);
@@ -393,23 +460,77 @@ fn sort_unordered(item: &mut Element) {
     }
 }
 
-/// Puts the words of each prompt in `element` that stand in one paragraph
-/// without attributes, and nothing beside it, in none.
-fn unwrap_prompts(element: &mut Element) {
-    if element.name == "qti-prompt" {
-        let mut nodes = element.content.iter().filter(|node| !node.is_white_space());
-        let only = nodes.next().filter(|_| nodes.next().is_none());
-        if let Some(Node::Element(paragraph)) = only
-            && paragraph.name == "p"
-            && paragraph.attributes.is_empty()
-        {
-            element.content = paragraph.content.clone();
+/// Leaves out of `element`, at any depth, what says nothing: a paragraph
+/// without attributes around all words of a prompt, an entry of a mapping
+/// that gives what a value without one does, and the bound of a statement or
+/// a column that nothing can reach.
+fn simplify(element: &mut Element) {
+    match element.name.as_str() {
+        "qti-prompt" => {
+            let mut nodes = element.content.iter().filter(|node| !node.is_white_space());
+            let only = nodes.next().filter(|_| nodes.next().is_none());
+            if let Some(Node::Element(paragraph)) = only
+                && paragraph.name == "p"
+                && paragraph.attributes.is_empty()
+            {
+                element.content = paragraph.content.clone();
+            }
+            return;
         }
-        return;
+        "qti-mapping" => {
+            let default = element.attribute("default-value").unwrap_or("0").to_owned();
+            element.content.retain(|node| {
+                let entry = node.element();
+                let points = entry.and_then(|entry| entry.attribute("mapped-value"));
+                !points.is_some_and(|points| same_value(points, &default))
+            });
+        }
+        "qti-match-interaction" => {
+            let sets = element.content.iter_mut().filter_map(Node::element_mut);
+            let mut sets = sets.filter(|set| set.name == "qti-simple-match-set");
+            if let (Some(statements), Some(columns)) = (sets.next(), sets.next()) {
+                let [taken, takers] = [&*statements, &*columns].map(|set| set.elements().count());
+                for (set, others) in [(statements, takers), (columns, taken)] {
+                    set.content
+                        .iter_mut()
+                        .filter_map(Node::element_mut)
+                        .for_each(|choice| unbind(choice, others));
+                }
+            }
+        }
+        _ => {}
     }
-    for node in &mut element.content {
-        if let Node::Element(child) = node {
-            unwrap_prompts(child);
+    let children = element.content.iter_mut().filter_map(Node::element_mut);
+    children.for_each(simplify);
+}
+
+/// States on the body of `item` the direction in which the language of the
+/// item is written, where the body states none.
+fn direct(item: &mut Element) {
+    let language = item.attribute("xml:lang").and_then(|tag| tag.parse().ok());
+    let direction = match language {
+        Some(language) if is_right_to_left(&language) => "rtl",
+        _ => "ltr",
+    };
+    let parts = item.content.iter_mut().filter_map(Node::element_mut);
+    for body in parts.filter(|part| part.name.ends_with("-body")) {
+        match body.attributes.iter_mut().find(|(name, _)| name == "dir") {
+            Some((_, stated)) if stated == "auto" => direction.clone_into(stated),
+            Some(_) => {}
+            None => body
+                .attributes
+                .push(("dir".to_owned(), direction.to_owned())),
+        }
+    }
+}
+
+/// Lets `choice` be matched as often as may be where its bound is not below
+/// the number of `others` it may be matched with.
+fn unbind(choice: &mut Element, others: usize) {
+    for (name, value) in &mut choice.attributes {
+        let most = value.trim().parse::<usize>();
+        if name == "match-max" && most.is_ok_and(|most| most >= others) {
+            "0".clone_into(value);
         }
     }
 }
@@ -508,10 +629,13 @@ fn compare_attributes(held: &Element, written: &Element, found: &mut Vec<Obstacl
     let default = |name: &str| {
         DEFAULTS
             .iter()
-            .find(|(element, attribute, _)| *element == held.name && *attribute == name)
-            .map(|(_, _, value)| *value)
+            .find(|(attribute, _)| *attribute == name)
+            .map(|(_, value)| *value)
     };
     for (name, value) in &held.attributes {
+        if SIGNATURE.contains(&name.as_str()) {
+            continue;
+        }
         let other = written.attribute(name).or_else(|| default(name));
         let is_same = |other| {
             same_value(value, other)

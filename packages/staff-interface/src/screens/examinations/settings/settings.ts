@@ -22,28 +22,16 @@ import {
   statedSupports,
 } from "../../../forms/access-needs/needs.ts";
 import {
-  type AttemptContext,
-  contextOf,
-  contextValues,
-  NO_CONTEXT,
-} from "../../../forms/attempt-context.tsx";
-import {
   enteredDecimal,
   enteredNumber,
 } from "../../../language/entered-number.ts";
-
-/**
- * A time as a date and time field gives it: `null` while it is half
- * entered, and `undefined` while it is empty.
- */
-type EnteredTime = string | null | undefined;
 
 /** When one test part opens and closes, as it is entered. */
 export interface EnteredPart {
   /** The QTI identifier of the test part. */
   readonly testPart: string;
-  readonly opensAt: EnteredTime;
-  readonly closesAt: EnteredTime;
+  readonly opensAt: string;
+  readonly closesAt: string;
 }
 
 /** How responses are marked, as it is entered. */
@@ -79,9 +67,10 @@ export interface Settings {
   readonly test: string;
   /** The version of the test, 0 while no test is chosen. */
   readonly version: number;
-  readonly opensAt: EnteredTime;
-  readonly closesAt: EnteredTime;
-  readonly endsAt: EnteredTime;
+  /** Its times, as date and time fields give them; empty for none. */
+  readonly opensAt: string;
+  readonly closesAt: string;
+  readonly endsAt: string;
   readonly attemptLimit: string;
   readonly reads: CandidatesRead;
   readonly admittedBy: Admission;
@@ -93,16 +82,12 @@ export interface Settings {
   readonly finalWhenChosen: boolean;
   /** The minutes left when a candidate is warned, as entered. */
   readonly warningMinutes: string;
-  /** The share of candidates who may draw one item, as entered; empty for none. */
-  readonly exposureLimit: string;
   /** The minutes the start code changes after, as entered; empty for none. */
   readonly startCodeMinutes: string;
   /** The minutes the breaks of an attempt may take, as entered; empty for no limit. */
   readonly breakMinutes: string;
   /** When each test part opens and closes, in the test's order; none when empty. */
   readonly schedule: readonly EnteredPart[];
-  /** The identifiers of the items shared on purpose, as entered. */
-  readonly linkingItems: string;
   /** The supports every candidate may turn on. */
   readonly supports: EnteredSupports;
   /** The PNP document that states them, if any. */
@@ -132,7 +117,8 @@ export interface Settings {
   /** Whether candidates read the comments of their markers. */
   readonly commentsShown: boolean;
   readonly marking: EnteredMarking;
-  readonly context: AttemptContext;
+  /** The context values it states, which the API alone changes. */
+  readonly contextValues: NonNullable<Examination["context_values"]>;
   /** The cohort scores it states, which a screen of their own changes. */
   readonly cohortScores: readonly CohortScore[];
 }
@@ -158,9 +144,9 @@ export const NEW_SETTINGS: Settings = {
   title: "",
   test: "",
   version: 0,
-  opensAt: undefined,
-  closesAt: undefined,
-  endsAt: undefined,
+  opensAt: "",
+  closesAt: "",
+  endsAt: "",
   attemptLimit: "1",
   reads: "score",
   admittedBy: "invigilator",
@@ -168,11 +154,9 @@ export const NEW_SETTINGS: Settings = {
   endWaits: false,
   finalWhenChosen: false,
   warningMinutes: "5",
-  exposureLimit: "",
   startCodeMinutes: "",
   breakMinutes: "",
   schedule: [],
-  linkingItems: "",
   supports: {},
   supportsDocument: null,
   otherSupports: [],
@@ -188,22 +172,9 @@ export const NEW_SETTINGS: Settings = {
   scoreReports: false,
   commentsShown: false,
   marking: { markers: 1, tolerance: "", resolution: "" },
-  context: NO_CONTEXT,
+  contextValues: {},
   cohortScores: [],
 };
-
-/**
- * An examination, with the items it shares on purpose where the staff
- * member reads them.
- */
-type HeldExamination = Examination & {
-  readonly linking_items?: readonly string[];
-};
-
-/** The identifiers `entered` lists, separated by spaces or commas. */
-function linkingItemsOf(entered: string): string[] {
-  return entered.split(/[\s,]+/u).filter((item) => item !== "");
-}
 
 /** The cut `cut` as it is entered. */
 function enteredCutOf({
@@ -221,14 +192,14 @@ function enteredCutOf({
 }
 
 /** The settings of `examination`. */
-export function settingsOf(examination: HeldExamination): Settings {
+export function settingsOf(examination: Examination): Settings {
   return {
     title: examination.title,
     test: examination.test,
     version: examination.test_version,
     opensAt: examination.opens_at,
     closesAt: examination.closes_at,
-    endsAt: examination.ends_at ?? undefined,
+    endsAt: examination.ends_at ?? "",
     attemptLimit: String(examination.attempt_limit),
     reads: examination.candidates_read,
     admittedBy: examination.admitted_by,
@@ -236,10 +207,6 @@ export function settingsOf(examination: HeldExamination): Settings {
     endWaits: examination.end_waits_for_answers,
     finalWhenChosen: examination.answers_final_when_chosen,
     warningMinutes: String(examination.time_warning_minutes),
-    exposureLimit:
-      examination.exposure_limit_percent === undefined
-        ? ""
-        : String(examination.exposure_limit_percent),
     startCodeMinutes:
       examination.start_code_minutes === undefined
         ? ""
@@ -248,7 +215,6 @@ export function settingsOf(examination: HeldExamination): Settings {
       examination.break_minutes === undefined
         ? ""
         : String(examination.break_minutes),
-    linkingItems: (examination.linking_items ?? []).join(" "),
     schedule: (examination.part_schedule ?? []).map(
       ({ test_part, opens_at, closes_at }) => ({
         testPart: test_part,
@@ -278,7 +244,7 @@ export function settingsOf(examination: HeldExamination): Settings {
       tolerance: String(examination.marking.tolerance ?? ""),
       resolution: examination.marking.resolution ?? "",
     },
-    context: contextOf(undefined, examination.context_values),
+    contextValues: examination.context_values ?? {},
     cohortScores: examination.cohort_scores ?? [],
   };
 }
@@ -324,7 +290,7 @@ export function asPermitted(
  * content, states.
  */
 export function likenessOf(
-  examination: HeldExamination,
+  examination: Examination,
   scopes: readonly Scope[],
 ): Settings {
   const { title, opensAt, closesAt, endsAt, schedule } = NEW_SETTINGS;
@@ -382,6 +348,11 @@ function rankOf({
       };
 }
 
+/** The time `entered` states, `undefined` for none. */
+function timeOf(entered: string): string | undefined {
+  return entered === "" ? undefined : entered;
+}
+
 /** The limit `entered` states, `undefined` for none. */
 function limitOf(entered: string): number | string | undefined {
   return entered.trim() === "" ? undefined : enteredNumber(entered);
@@ -395,8 +366,8 @@ function scheduleOf(
     ? undefined
     : schedule.map(({ testPart, opensAt, closesAt }) => ({
         test_part: testPart,
-        opens_at: opensAt ?? undefined,
-        closes_at: closesAt ?? undefined,
+        opens_at: timeOf(opensAt),
+        closes_at: timeOf(closesAt),
       }));
 }
 
@@ -430,9 +401,9 @@ function membersOf(settings: Settings) {
     title: settings.title,
     test: hasTest ? settings.test : undefined,
     test_version: hasTest ? settings.version : undefined,
-    opens_at: settings.opensAt ?? undefined,
-    closes_at: settings.closesAt ?? undefined,
-    ends_at: settings.endsAt ?? undefined,
+    opens_at: timeOf(settings.opensAt),
+    closes_at: timeOf(settings.closesAt),
+    ends_at: timeOf(settings.endsAt),
     attempt_limit: enteredNumber(settings.attemptLimit),
     candidates_read: settings.reads,
     admitted_by: settings.admittedBy,
@@ -440,11 +411,9 @@ function membersOf(settings: Settings) {
     end_waits_for_answers: settings.endWaits,
     answers_final_when_chosen: settings.finalWhenChosen,
     time_warning_minutes: enteredNumber(settings.warningMinutes),
-    exposure_limit_percent: limitOf(settings.exposureLimit),
     start_code_minutes: limitOf(settings.startCodeMinutes),
     break_minutes: limitOf(settings.breakMinutes),
     part_schedule: scheduleOf(settings.schedule),
-    linking_items: linkingItemsOf(settings.linkingItems),
     offered_needs: statedSupports(settings.supports),
     results_released: settings.released,
     solutions_shown:
@@ -462,24 +431,48 @@ function membersOf(settings: Settings) {
     score_reports: settings.scoreReports && isRead,
     marker_comments_shown: settings.commentsShown && isRead,
     marking: markingMembers(settings.marking),
-    context_values: contextValues(settings.context),
+    context_values: settings.contextValues,
   };
 }
 
 /** The request that creates an examination with `settings`. */
 export function creationOf(settings: Settings): Members {
-  const { linking_items: items, ...members } = membersOf(settings);
   const { supportsDocument, cohortScores } = settings;
   return mergePatch(
     {},
     {
-      ...members,
+      ...membersOf(settings),
       offered_supports: supportsDocument ?? undefined,
-      // Who does not read the content states neither, not even that it is none.
-      linking_items: items.length === 0 ? undefined : items,
+      // Who does not read the content states none, not even that it is none.
       cohort_scores: cohortScores.length === 0 ? undefined : cohortScores,
     },
   );
+}
+
+/**
+ * The hours of the rooms of `examination`, which move with it where
+ * `settings` move its opening and its closing by the same time.
+ */
+function roomsMoved(
+  { opensAt, closesAt }: Settings,
+  examination: Examination,
+): Members {
+  const hours = examination.room_hours ?? [];
+  const moved = Date.parse(opensAt) - Date.parse(examination.opens_at);
+  const isWhole =
+    moved === Date.parse(closesAt) - Date.parse(examination.closes_at);
+  if (hours.length === 0 || moved === 0 || !isWhole) {
+    return {};
+  }
+  const after = (instant: string) =>
+    new Date(Date.parse(instant) + moved).toISOString();
+  return {
+    room_hours: hours.map(({ room, opens_at: opens, closes_at: closes }) => ({
+      room,
+      opens_at: after(opens),
+      closes_at: after(closes),
+    })),
+  };
 }
 
 /**
@@ -488,7 +481,7 @@ export function creationOf(settings: Settings): Members {
  */
 export function changeOf(
   settings: Settings,
-  examination: HeldExamination,
+  examination: Examination,
 ): Members {
   const held = membersOf(settingsOf(examination));
   const given = membersOf(settings);
@@ -498,8 +491,10 @@ export function changeOf(
     solutions_shown: given.solutions_shown ?? held.solutions_shown,
     browser_exam_keys: given.browser_exam_keys ?? held.browser_exam_keys,
   });
-  // The API takes a rank whole.
-  return rank === undefined
-    ? changes
-    : { ...changes, rank: given.rank ?? null };
+  return {
+    ...changes,
+    ...roomsMoved(settings, examination),
+    // The API takes a rank whole.
+    ...(rank === undefined ? {} : { rank: given.rank ?? null }),
+  };
 }

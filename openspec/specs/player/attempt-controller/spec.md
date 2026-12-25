@@ -100,7 +100,7 @@ A store that fails, or does not answer within 5 seconds, SHALL NOT stop the send
 - **THEN** the attempt controller opens the attempt with no response held, exposes the store's failure, and sends the responses the candidate gives
 
 ### Requirement: Ordered delivery to the kernel
-The attempt controller SHALL send held responses in the order given, each again under its first save identifier until the kernel acknowledges or refuses it, and SHALL expose whether each is held, saved, or refused. A save that an intermediary answers in the kernel's place with 408, 429, or a status from 500 is sent again ("Pauses between retries").
+The attempt controller SHALL send the answers held in the order in which the candidate first gave them, each save again under its first save identifier until the kernel acknowledges or refuses it or the candidate gives a newer version of its answer. It SHALL expose whether the newest version of each is held, saved, or refused. A save that an intermediary answers in the kernel's place with 408, 429, or a status from 500 is sent again ("Pauses between retries").
 
 #### Scenario: Save turned away for now
 - **WHEN** an intermediary answers a save with status 429 and an HTML page, twice, and then passes it on
@@ -110,9 +110,9 @@ The attempt controller SHALL send held responses in the order given, each again 
 - **WHEN** the connection drops after the candidate answers the item on screen
 - **THEN** the attempt controller reports the response as held, and as saved once the connection returns
 
-#### Scenario: Two responses in order
-- **WHEN** the candidate selects choice `A` and then choice `B` of the item on screen while offline, and the connection returns
-- **THEN** the kernel receives the save of `A` before the save of `B`, and records `B`
+#### Scenario: Two questions answered while offline
+- **WHEN** the device holds two versions of the answer to each of two items, and the connection returns
+- **THEN** the kernel receives the later version of each, in one save for each
 
 #### Scenario: Answer changed on another device
 - **WHEN** the acknowledgement of a save is lost, the candidate changes the answer on another device, and the attempt controller sends the save again
@@ -125,6 +125,113 @@ The attempt controller SHALL send held responses in the order given, each again 
 #### Scenario: Save sent again
 - **WHEN** the kernel records a save but its acknowledgement is lost, and the attempt controller sends the save again
 - **THEN** the second request carries the save identifier of the first, and the kernel applies the save once
+
+### Requirement: Newest version of an answer first
+The attempt controller SHALL send the newest version of an answer first: those before it, hundreds after half an hour of typing without a connection, would keep it waiting while its time runs out. It SHALL hold the older ones, and send the next of them where the kernel, or an intermediary in its place, refuses the newest. It SHALL remove them unsent, whichever page of the device gave them, once the kernel has acknowledged a newer one, or refused it because its item takes no answer any more.
+
+#### Scenario: Answer changed while offline
+- **WHEN** the candidate selects choice `A` and then choice `B` of the item on screen while offline, and the connection returns
+- **THEN** the kernel receives the save of `B` alone, and the device holds neither
+
+#### Scenario: Connection back as the time ends
+- **WHEN** a candidate types for 30 minutes without a connection, in 360 versions, and it returns 5 seconds before the item's time ends
+- **THEN** the kernel records the last version, from one save
+
+#### Scenario: Answer changed while its save is on its way
+- **WHEN** the candidate changes an answer twice before the kernel answers its save
+- **THEN** the attempt controller next sends the second change, and never the first
+
+#### Scenario: Portable custom interaction answered while offline
+- **WHEN** a portable custom interaction reports two responses while offline, each with its state, and the connection returns
+- **THEN** the kernel receives the second response with the second state alone
+
+#### Scenario: Answers of two pages of one device
+- **WHEN** a candidate answers one question in two pages of one device while offline, both are closed, and the attempt is opened again with a connection
+- **THEN** the attempt controller sends the version given last, in whichever page, and the device holds none
+
+#### Scenario: Answer of a closed page before one saved
+- **WHEN** a page is closed while it holds an answer given offline, the kernel saves a later answer to the same question from another page of the device, and the attempt is opened again
+- **THEN** the attempt controller sends nothing, and the later answer stays recorded
+
+#### Scenario: Answer of a closed page after one saved
+- **WHEN** a page is closed while it holds an answer given offline, the kernel saves an earlier answer to the same question from another page of the device, and the attempt is opened again
+- **THEN** the attempt controller sends the answer of the closed page, which takes the place of the other
+
+#### Scenario: Newest version refused
+- **WHEN** the device holds two versions of an answer, and the kernel refuses the second as more than it takes
+- **THEN** the attempt controller sends the first, which the kernel records, and exposes the refusal of the second alone
+
+#### Scenario: Change refused before a move
+- **WHEN** a candidate answers while offline, asks for the next question, and changes the answer, the connection returns, and the kernel refuses the change
+- **THEN** the attempt controller sends the answer before the change, and then the move
+
+#### Scenario: Newest version refused by an intermediary
+- **WHEN** the device holds two versions of an answer, and an intermediary answers the save of the second with status 413 and an HTML page
+- **THEN** the attempt controller sends the first, which the kernel records, and keeps the second held
+
+#### Scenario: Page closed while an answer is removed from the device
+- **WHEN** the kernel has saved the last of three versions of an answer, and the page is closed before the device has removed them
+- **THEN** the attempt opened again sends the last alone, under its first save identifier
+
+#### Scenario: Time over before the connection returns
+- **WHEN** the device holds three versions of an answer whose item's time has ended, and the connection returns
+- **THEN** the attempt controller sends the last alone, exposes its refusal, and holds none
+
+### Requirement: State without a response
+The attempt controller SHALL take the state of a portable custom interaction without a response, and send it with the response given before it in the same page where the kernel has not acknowledged that, and alone otherwise. A state sent alone takes the place of no response: one that another page gave before it SHALL be sent first, and SHALL stay held until the kernel has answered it. One that the kernel refused before it SHALL stay exposed as refused.
+
+#### Scenario: State without a response
+- **WHEN** a host gives a portable custom interaction's state without a response, while the response given before it is not yet acknowledged
+- **THEN** the kernel receives the state with that response; without one before it, it receives the state alone
+
+#### Scenario: State without a response in a second page
+- **WHEN** a candidate answers a portable custom interaction in one page of a device while offline, a second page then gives its state without a response, both are closed, and the attempt is opened again with a connection
+- **THEN** the kernel receives the answer, then the state alone, and the device holds neither
+
+#### Scenario: State without a response after the answer of a closed page
+- **WHEN** a page is closed while it holds an answer given offline, the kernel saves a later state without a response from another page of the device, and the attempt is opened again
+- **THEN** the attempt controller sends the answer
+
+#### Scenario: State without a response after a refused one
+- **WHEN** the kernel refuses a response to a portable custom interaction that breaks a constraint, and then saves a state given without a response
+- **THEN** the attempt controller exposes the response as refused, with the constraint, until the candidate gives it again
+
+#### Scenario: State without a response before the store answers
+- **WHEN** the store lists the answer it holds to a portable custom interaction only once the kernel has saved the state that the interaction starts in
+- **THEN** the attempt controller sends the answer
+
+#### Scenario: State without a response after an answer that an intermediary refuses
+- **WHEN** the attempt is opened again while the device holds an answer of one page and a later state without a response of another, and an intermediary refuses the answer and passes on the state
+- **THEN** the answer stays held, and the attempt opened again sends it
+
+### Requirement: Time that ends while a file is sent
+The attempt controller SHALL show the item that the kernel moves the candidate to without waiting for a file being sent, and SHALL send the file no more once its item takes no answer: what comes after it would wait for minutes, while the time of the next question runs. It SHALL then ask the kernel whether the file was recorded, and expose the refusal where it was not.
+
+#### Scenario: Question whose time ends while its file is sent
+- **WHEN** the time of a question ends while a file given to it is being sent
+- **THEN** the attempt controller shows the next question at once, ends the upload, exposes the kernel's refusal of the file, and sends the answers to the next question
+
+### Requirement: File given again
+The attempt controller SHALL end the upload of a file once the candidate has given its response again, with another file or none, and SHALL go on at once with what was given after it: a file takes minutes over a slow connection, for which every later answer, a move, and the end would wait.
+
+#### Scenario: Other question answered while a file is sent
+- **WHEN** a candidate answers another question of the item while the upload of a file is under way
+- **THEN** the upload goes on, and the kernel records the file and then the answer
+
+#### Scenario: File taken back while it is sent
+- **WHEN** a candidate takes back a file whose upload is under way
+- **THEN** the attempt controller ends the upload, the kernel records that the response is empty, and the device holds nothing more
+
+#### Scenario: Two files given without a connection
+- **WHEN** a candidate gives two files in turn for one response while the connection is lost, and it returns
+- **THEN** the attempt controller sends the second file alone
+
+### Requirement: Characters the kernel refuses
+Wherever a text holds U+0000 or half a surrogate pair, as one copied from another program may, the client of the kernel SHALL send U+FFFD, the replacement character, in its place: the kernel refuses a request that holds either (`specs/services/api-conventions` "Null characters"), and with it each later version of the same answer.
+
+#### Scenario: Answer with characters the kernel refuses
+- **WHEN** a candidate pastes text that holds half a surrogate pair and U+0000 into an extended text or a text entry, and types on
+- **THEN** the kernel records both versions, with U+FFFD in place of each of the two
 
 ### Requirement: Saves an intermediary refuses
 A save that an intermediary answers in the kernel's place with a status other than 408, 429, or one from 500 SHALL stay held, unsent until the attempt reopens, and SHALL be exposed as a failure. The attempt controller SHALL send the saves after it, and SHALL refuse a move, submission, or end that would leave it unsaved.
@@ -152,6 +259,17 @@ The attempt controller SHALL send a request that opens the attempt, a save, a mo
 - **WHEN** two players' saves fail at the same moment
 - **THEN** each player draws its pause apart from the other's, so the two are sent again at the same moment only by chance
 
+### Requirement: Slow network
+The attempt controller SHALL give a request up only once nothing of its answer has arrived for 30 seconds: for a waiting request 10 seconds beyond its wait, and for an upload 30 seconds beyond the time its file takes at 100 kbit/s, which each of 100 candidates has of 10 Mbit/s they share. Given up earlier, a request that a slow network would have carried would be sent again from its start for as long as the network is slow.
+
+#### Scenario: Answer over a slow network
+- **WHEN** the answer to a request arrives over 80 seconds, some of it every 20 seconds
+- **THEN** the request succeeds, and is sent once
+
+#### Scenario: Upload over a shared network
+- **WHEN** a candidate uploads a photo of 5 MB, and no answer arrives
+- **THEN** the upload is given up after 430 seconds: the 400 the photo takes at 100 kbit/s, and 30 more
+
 ### Requirement: Time the answer says to wait
 Where the answer to a failed request carries a `Retry-After` the page may read, the attempt controller SHALL wait that time first, at most 60 seconds, so that an answer is not held past its item's time, and then the pause of "Pauses between retries", so that players told the same time do not send again together.
 
@@ -178,18 +296,22 @@ Once the connection was lost and one request is answered, or the host says that 
 - **THEN** the attempt controller sends the save at once
 
 ### Requirement: Refused responses are reported
-When the kernel refuses a held response, the attempt controller SHALL remove it from the device and SHALL expose the refusal and its reason.
+When the kernel refuses a held response, the attempt controller SHALL remove it from the device and SHALL expose the refusal and its reason, unless the candidate has given the response again since.
 
 #### Scenario: Held response arrives after the time limit
 - **WHEN** a response held on the device is sent after the kernel ended the item's time limit
 - **THEN** the attempt controller exposes that the response was not accepted because time had elapsed
+
+#### Scenario: Response given again before it is refused
+- **WHEN** the kernel refuses a response as more choices than its interaction takes, and the candidate has chosen fewer since
+- **THEN** the attempt controller sends the later response, and exposes neither the refusal nor the constraint
 
 #### Scenario: Refused response removed from the device
 - **WHEN** the kernel refuses a held response and the candidate reopens the attempt on the same device
 - **THEN** the attempt controller sends nothing for that response and exposes the response the kernel recorded
 
 ### Requirement: Responses leave the device when the attempt ends
-The attempt controller SHALL remove every response held on the device for an attempt once it learns that the attempt is completed and those held in a form of an earlier version of the attempt controller when it first uses the device's storage; those in a form of a later version stay held, reported as unreadable. On opening a completed attempt, the attempt controller still sends the responses it held, so that the kernel's refusals show which it did not take.
+The attempt controller SHALL remove every response held on the device for an attempt once it learns that the attempt is completed. Those held in a form of a later version of the attempt controller stay held, reported as unreadable, until then. On opening a completed attempt, the attempt controller still sends the responses it held, so that the kernel's refusals show which it did not take.
 
 #### Scenario: Attempt completed
 - **WHEN** the attempt controller opens an attempt that is completed, or learns that another connection has ended it
@@ -199,6 +321,10 @@ The attempt controller SHALL remove every response held on the device for an att
 - **WHEN** the device holds a response for an attempt that is completed when the attempt controller opens it
 - **THEN** the attempt controller sends the response and exposes the kernel's refusal of it
 
+#### Scenario: Held responses of a completed attempt without a session
+- **WHEN** the device holds two versions of an answer for an attempt that is completed when the attempt controller opens it, and the kernel refuses the save because the candidate session has ended
+- **THEN** the attempt controller exposes the failure and holds neither version
+
 #### Scenario: Held response refused because the attempt ended
 - **WHEN** the kernel refuses a held response because the attempt is not in progress
 - **THEN** the attempt controller exposes the refusal, shows the attempt completed, and removes every response held on the device for it
@@ -207,16 +333,12 @@ The attempt controller SHALL remove every response held on the device for an att
 - **WHEN** a host gives the attempt controller a response for the last item shown, once the attempt controller has learned that the attempt is completed
 - **THEN** the attempt controller sends it, exposes the kernel's refusal, and holds nothing on the device
 
-#### Scenario: Responses in a form of an earlier version
-- **WHEN** the device holds a response in a form of an earlier version of the attempt controller and the attempt controller first uses the device's storage
-- **THEN** the attempt controller removes that response
-
 #### Scenario: Responses in a form of a later version
 - **WHEN** the device holds a response in a form of a later version of the attempt controller and the attempt controller first uses the device's storage
 - **THEN** the attempt controller keeps that response on the device, sends nothing for it, and reports it as unreadable
 
 ### Requirement: Change overtaken by the end is told of
-Of a response the kernel has neither acknowledged nor refused once the attempt controller learns that the attempt is completed, the attempt controller SHALL hold the save identifier, the item, and the response's identifier, without the response, until the kernel has answered it, so that the attempt opened again can tell the candidate that their last change was not saved.
+Of a response the kernel has neither acknowledged nor refused once the attempt controller learns that the attempt is completed, the attempt controller SHALL hold the identifier of its newest save, the item, and the response's identifier, without the response, until the kernel has answered it, so that the attempt opened again can tell the candidate that their last change was not saved.
 
 #### Scenario: Page closed before the end was answered
 - **WHEN** the attempt controller learns that the attempt has ended while the save of a response gets no answer, the page is closed, and the attempt is opened again
@@ -286,15 +408,26 @@ While an item is on screen, the attempt controller SHALL retrieve it again once 
 - **THEN** the attempt controller retrieves the item again 300 seconds after the view arrived
 
 ### Requirement: Files in memory
-The attempt controller SHALL keep the bytes of a candidate file in memory for as long as the response that shows it is exposed or its upload is not settled, and SHALL retrieve them from the kernel when an item whose response refers to it is presented again.
+The attempt controller SHALL keep the bytes of a file it is given for as long as the response that holds them is exposed or its upload is not settled.
 
 #### Scenario: Item with a file retrieved again
 - **WHEN** the attempt controller retrieves the item on screen again for new asset URLs, and its response holds a file the kernel has saved
 - **THEN** the attempt controller exposes the response with the file's bytes, and does not retrieve the file
 
+### Requirement: Files the kernel holds
+The attempt controller SHALL give a host that asks for it any file that a response of the attempt names, during the attempt and in its review. It SHALL retrieve each from the kernel once, again only where it was refused and the host asks again, and none that no host asks for, such as an upload of which the name alone is shown.
+
 #### Scenario: File of an item left
-- **WHEN** the candidate leaves an item whose response holds a file, and returns to it
-- **THEN** the attempt controller retrieves the file once, and exposes the response with its bytes
+- **WHEN** the candidate leaves an item whose response holds a file, returns to it twice, and the host asks for the file each time
+- **THEN** the attempt controller retrieves the file once, and gives the host its bytes each time
+
+#### Scenario: Files that nobody asks for
+- **WHEN** an attempt whose response holds a file is opened again, and the host does not ask for the file
+- **THEN** the attempt controller exposes the response with the file's identifier, and does not retrieve the file
+
+#### Scenario: File the kernel refuses
+- **WHEN** the kernel refuses a file, and the host asks for it again
+- **THEN** the attempt controller tells the host of the refusal, and then asks the kernel again
 
 ### Requirement: Moves are sent until they are answered
 The attempt controller SHALL send a move, a submission, and the end of the attempt again while they get no answer, as "Pauses between retries" states, so that each is carried out once, and SHALL send a response given meanwhile before them.
@@ -376,6 +509,10 @@ The attempt controller SHALL expose whether the kernel lacks the response last g
 - **WHEN** a proxy has refused the save of a file, the time of its section ends, and the candidate ends the attempt from the next section
 - **THEN** the attempt controller ends the attempt
 
+#### Scenario: Move past an item that closed on screen
+- **WHEN** a proxy has refused the save of a file, the time of its section ends in a nonlinear test part, and the candidate asks for the next item
+- **THEN** the attempt controller moves the candidate on, and exposes that the kernel lacks a response
+
 ### Requirement: Response the device does not hold
 The attempt controller SHALL expose whether the device's store failed to take a response that the kernel has not saved, which closing the page would lose.
 
@@ -384,7 +521,7 @@ The attempt controller SHALL expose whether the device's store failed to take a 
 - **THEN** the attempt controller exposes so until the kernel has saved the response
 
 ### Requirement: Response given again
-The attempt controller SHALL expose that a response is sent no more, as an intermediary refused it, until the candidate gives it again, and SHALL remove the one refused from the device once the kernel has saved the later one, which it would otherwise replace as the attempt opens again.
+The attempt controller SHALL expose the items with a response that is sent no more, as an intermediary refused it, until the candidate gives it again, and SHALL remove the one refused from the device once the kernel has saved the later one, which it would otherwise replace as the attempt opens again.
 
 #### Scenario: Response given again after a proxy refused it
 - **WHEN** a proxy refuses the save of a file, and the candidate gives the file again and it is saved

@@ -7,7 +7,6 @@ import {
   type SVGTemplateResult,
 } from "lit";
 
-import { ResponseChangedEvent } from "../events.js";
 import { followDrag, startsDrag } from "./dragging.js";
 import {
   imageOf,
@@ -21,11 +20,10 @@ import { slotted } from "./slotted.js";
 
 /**
  * The position object interaction: the candidate places its object, an image,
- * on the image of its stage, once, or, bound to a response of multiple
- * cardinality, up to `max-choices` times. The object is dragged from beside the
- * stage onto it; without dragging, the candidate taps the stage where the
- * object goes, or moves the cursor with the arrow keys and presses Enter. The
- * point recorded is that of the stage's image under the object's
+ * on the image of its stage, up to `max-choices` times. The object is dragged
+ * from beside the stage onto it; without dragging, the candidate taps the stage
+ * where the object goes, or moves the cursor with the arrow keys and presses
+ * Enter. The point recorded is that of the stage's image under the object's
  * `center-point`, by default its centre, in the coordinates of the stage's
  * image (INT-061). Each interaction of a stage shows the stage's image with its
  * own object over it, and the objects the other interactions of the stage
@@ -56,38 +54,37 @@ class ProvatiaPositionObjectInteraction extends PointInteraction {
   #object: HTMLImageElement | undefined;
   /** The size of the object's file, once loaded. */
   #naturalSize: ImageSize | undefined;
-  /** The element of the stage, whose interactions' responses it shows. */
-  #stage: Element | undefined;
   /**
    * The point of the stage under the anchor of the object being dragged,
    * where it is drawn until the drop, or `undefined` while no drag is on.
    */
   #dragged: Point | undefined;
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.#stage = this.parentElement ?? undefined;
-    this.#stage?.addEventListener(
-      ResponseChangedEvent.type,
-      this.#placedElsewhere,
+  /**
+   * The other interactions of the stage that have rendered: one that has not
+   * holds none of its properties yet, and tells the others once it has.
+   */
+  get #others(): ProvatiaPositionObjectInteraction[] {
+    return [...(this.parentElement?.children ?? [])].filter(
+      (sibling): sibling is ProvatiaPositionObjectInteraction =>
+        sibling instanceof ProvatiaPositionObjectInteraction &&
+        sibling !== this &&
+        sibling.hasUpdated,
     );
   }
 
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.#stage?.removeEventListener(
-      ResponseChangedEvent.type,
-      this.#placedElsewhere,
-    );
-    this.#stage = undefined;
-  }
-
-  /** Shows again the objects another interaction of the stage placed. */
-  readonly #placedElsewhere = (event: Event) => {
-    if (event.target !== this) {
-      this.requestUpdate();
+  /** Has the others show this one's objects as they stand now. */
+  #tellOthers(): void {
+    for (const other of this.#others) {
+      other.requestUpdate();
     }
-  };
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has("response")) {
+      this.#tellOthers();
+    }
+  }
 
   /** The image of the stage the interaction belongs to. */
   protected override stageImage(): Element | undefined {
@@ -95,13 +92,6 @@ class ProvatiaPositionObjectInteraction extends PointInteraction {
     return stage?.localName === "qti-position-object-stage"
       ? imageOf(stage)
       : undefined;
-  }
-
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      this.#naturalSize = undefined;
-    }
-    super.willUpdate(changed);
   }
 
   /** Renders the object's image, which the slot of the object shows. */
@@ -117,6 +107,7 @@ class ProvatiaPositionObjectInteraction extends PointInteraction {
     if (this.#object !== undefined) {
       this.measure(this.#object, (size) => {
         this.#naturalSize = size;
+        this.#tellOthers();
       });
     }
     return [object];
@@ -174,12 +165,7 @@ class ProvatiaPositionObjectInteraction extends PointInteraction {
    * placed them, beneath the objects of this one.
    */
   protected override marks(points: readonly Point[]): SVGTemplateResult {
-    const others = [...(this.#stage?.children ?? [])].filter(
-      (sibling): sibling is ProvatiaPositionObjectInteraction =>
-        sibling instanceof ProvatiaPositionObjectInteraction &&
-        sibling !== this,
-    );
-    return svg`${others.map((other) => other.#objects(other.points))}${this.#objects(points, this.#dragged)}`;
+    return svg`${this.#others.map((other) => other.#objects(other.points))}${this.#objects(points, this.#dragged)}`;
   }
 
   /**

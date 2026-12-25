@@ -1,10 +1,9 @@
 /**
  * Who takes an examination: the candidates entered, each with where they
- * stand, the room they sit in, and what its items read of them, such as the
- * subjects they chose, and, until it is closed, entering more, a group at a
- * time or one by one, in a room where one is given.
- * One who will not take it is taken off a draft, and withdrawn from a
- * published examination, where the withdrawal can be taken back.
+ * stand, their room, the parts they chose, and the scores from elsewhere that
+ * the test needs of them; and, until it is closed, entering more, from a list,
+ * a group at a time, or one by one, in a room where one is given. What is
+ * changed of one candidate stands on a screen of its own.
  */
 import type {
   AddedEntries,
@@ -13,7 +12,13 @@ import type {
   ListedCandidateRecord,
   Scope,
 } from "@provatia/platform-client";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useState,
+} from "react";
 
 import {
   type Every,
@@ -27,11 +32,11 @@ import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
 import {
   type Act,
   Button,
+  Highlight,
   Popover,
   Row,
-  TextField,
 } from "../../components/index.ts";
-import { headingAfter } from "../../heading.ts";
+import { ListSteps } from "../../forms/list-entry.tsx";
 import {
   candidatesStarting,
   CandidatesToAdd,
@@ -45,13 +50,19 @@ import {
   examinationsStrings,
 } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
-import { ActionLink, Link } from "../../navigation/routing.tsx";
-import { useStableCallback } from "../../stable-callback.ts";
+import { Link } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
-import { GROUP, isGroupOfOtherRooms, ROOM } from "./entering.ts";
-import { EntryChanges } from "./entry-changes.tsx";
+import { type CandidateList, CandidatesImport } from "./candidates-import.tsx";
+import { GROUP, isGroupOfOtherRooms, ROOM, standingOf } from "./entering.ts";
 import { useFiltered } from "./filtered.ts";
-import { offeredPath } from "./offered.ts";
+import {
+  calledOf,
+  chosenParts,
+  EachNeeds,
+  type NeededScore,
+  useScores,
+} from "./needs.tsx";
+import { NO_ROOM, RoomField, roomIn } from "./rooms/room-field.tsx";
 import { GroupChoice } from "./sentence.tsx";
 
 /** What an entry is found by: its candidate, and its room. */
@@ -59,11 +70,17 @@ function textOf(entry: Entry): string {
   return `${entry.name ?? ""} ${entry.reference ?? entry.candidate_record} ${entry.room ?? ""}`;
 }
 
+/** Whether `entry` holds no `score`, and still needs it. */
+function lacks(entry: Entry, { identifier }: NeededScore): boolean {
+  return entry.state !== "withdrawn" && !(identifier in (entry.outcomes ?? {}));
+}
+
 /** The candidates of the organisation that are not entered, to be added. */
 function NotEntered({
   sought,
   entered,
   isAlone,
+  room,
   onAdd,
 }: {
   /** The start of a name or a reference. */
@@ -72,6 +89,8 @@ function NotEntered({
   readonly entered: ReadonlySet<string>;
   /** Whether nobody who is entered has it. */
   readonly isAlone: boolean;
+  /** The field of the room they are given. */
+  readonly room: ReactNode;
   readonly onAdd: Act<[records: readonly ListedCandidateRecord[]]>;
 }): ReactNode {
   const candidateWords = candidatesStrings.useStrings();
@@ -87,6 +106,7 @@ function NotEntered({
   return (
     <section className="staff-section">
       <h2>{label}</h2>
+      {room}
       <CandidatesToAdd
         label={label}
         pages={{ ...found, rows }}
@@ -104,243 +124,249 @@ function NotEntered({
 function Entered({
   examination,
   scopes,
-  isOpen,
   listed,
+  list,
   onChanged,
 }: {
   readonly examination: ExaminationInFull;
   readonly scopes: readonly Scope[];
-  /** Whether entries may be added and withdrawn. */
-  readonly isOpen: boolean;
   /** The entries, as they are read. */
   readonly listed: Every<Entry>;
+  /** The list of them as a file. */
+  readonly list: CandidateList;
   readonly onChanged: () => void;
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const say = useToast();
-  const path = `/v1/examinations/${examination.id}/entries`;
-  const isDraft = examination.state === "draft";
-  const test = offeredPath(examination.test, examination.test_version);
-  // Where the kernel did not say in time, a value may be needed.
-  const isDeclared = examination.declares_context_variables ?? true;
+  const { written } = useScores();
+  const { candidate_needs: needs } = examination;
   const { entries, isRead, refusal: unread, reload } = listed;
-  const { found, sought, onSearch } = useFiltered(entries, textOf);
-  const pages = usePagedRows(sought, isRead ? found : undefined, {
-    refusal: unread,
-    reload,
-  });
-  const changing = useOperation({ isOfRows: true });
+  const isOpen =
+    examination.state !== "closed" && scopes.includes("examinations:write");
+  // What stands above the first candidate added stays, so that the next one
+  // to add does not move from under the pointer.
+  const [beganEmpty] = useState(examination.entries === 0);
+  const mayEnter =
+    (isOpen && scopes.includes("candidates:write")) ||
+    (needs !== undefined &&
+      needs.scores.length > 0 &&
+      scopes.includes("results:write"));
+  const [lacking, setLacking] = useState<string>();
+  const lacked = (needs?.scores ?? [])
+    .map((score) => ({
+      score,
+      count: entries.filter((entry) => lacks(entry, score)).length,
+    }))
+    .filter(({ count }) => count > 0);
+  const lackedAlone = lacked.find(
+    ({ score }) => score.identifier === lacking,
+  )?.score;
+  const shown = useMemo(
+    () =>
+      lackedAlone === undefined
+        ? entries
+        : entries.filter((entry) => lacks(entry, lackedAlone)),
+    [entries, lackedAlone],
+  );
+  const { found, sought, onSearch } = useFiltered(shown, textOf);
+  const pages = usePagedRows(
+    `${lackedAlone?.identifier ?? ""} ${sought}`,
+    isRead ? found : undefined,
+    { refusal: unread, reload },
+  );
   const adding = useOperation({ isOfRows: true });
-  const [room, setRoom] = useState("");
-  const given = room.trim();
+  const [room, setRoom] = useState(NO_ROOM);
+  const roomRule = room.isOther ? words.otherRoomRule : words.roomRule;
   const enteredRecords = useMemo(
     () => new Set(entries.map((entry) => entry.candidate_record)),
     [entries],
   );
   const add = async (body: object) => {
-    const added = await adding.send<AddedEntries>("POST", path, {
-      body: given === "" ? body : { ...body, room: given },
-    });
-    if (added !== undefined) {
-      say(words.entered(added.value.added.length));
-      reload();
-      onChanged();
+    const given = roomIn(room);
+    if (given === undefined) {
+      adding.refuse(ROOM);
+      return;
     }
-  };
-  /** Enters the candidate of `entry` again, as it was before its removal. */
-  const enterAgain = async ({
-    candidate_record: record,
-    room: held,
-    context_values: values,
-    additional_seconds: seconds,
-  }: Entry) => {
-    const added = await adding.send<AddedEntries>("POST", path, {
-      body: {
-        candidate_records: [record],
-        ...(held === null ? {} : { room: held }),
-      },
-    });
-    const id = added?.value.added[0]?.id;
-    if (id !== undefined && (values !== undefined || seconds !== undefined)) {
-      // An entry takes these by a change alone, made on what was read.
-      const entryPath = `${path}/${id}`;
-      const read = await adding.send<Entry>("GET", entryPath);
-      if (read !== undefined) {
-        await adding.send("PATCH", entryPath, {
-          body: { context_values: values, additional_seconds: seconds },
-          mediaType: "application/merge-patch+json",
-          changes: { tag: read.tag, renew: () => Promise.resolve() },
-        });
-      }
-    }
-    if (added !== undefined) {
-      say(words.entered(added.value.added.length));
-      reload();
-      onChanged();
-    }
-  };
-  const readsCandidates = scopes.includes("candidates:read");
-  /** Sends `method` to the path of an entry, and says what that did. */
-  const carryOut = async (
-    method: "POST" | "DELETE",
-    entryPath: string,
-    said: string,
-    undo?: Act,
-  ) => {
-    const done = await changing.send(method, `${path}/${entryPath}`, {
-      isAnew: true,
-    });
-    if (done !== undefined) {
-      say(said, undo);
-    }
-    reload();
-    onChanged();
-    return done !== undefined;
-  };
-  const remove = useStableCallback(async (entry: Entry, name: string) => {
-    const focusAfter = headingAfter();
-    const isRemoved = await carryOut(
-      "DELETE",
-      entry.id,
-      words.removed(name),
-      () => enterAgain(entry),
+    const added = await adding.send<AddedEntries>(
+      "POST",
+      `/v1/examinations/${examination.id}/entries`,
+      { body: given === null ? body : { ...body, room: given } },
     );
-    // The button pressed goes with its row.
-    if (isRemoved) {
-      focusAfter({ preventScroll: true });
+    if (added !== undefined) {
+      say(words.entered(added.value.added.length));
+      reload();
+      onChanged();
     }
-  });
-  const reinstate = useStableCallback((entry: Entry, name: string) =>
-    carryOut("POST", `${entry.id}/reinstatement`, words.reinstated(name)),
-  );
-  const withdraw = useStableCallback((entry: Entry, name: string) =>
-    carryOut("POST", `${entry.id}/withdrawal`, words.withdrawn(name), () =>
-      reinstate(entry, name),
-    ),
-  );
+  };
   const row = useCallback(
     (entry: Entry) => {
       const reference = entry.reference ?? entry.candidate_record;
-      const name = entry.name ?? reference;
-      // The API withdraws no entry that waits or has an open attempt.
-      const act = !isOpen
-        ? undefined
-        : isDraft
-          ? {
-              label: words.remove,
-              name: words.removeCandidate(name),
-              carryOut: remove,
-            }
-          : entry.state === "withdrawn"
-            ? {
-                label: words.reinstate,
-                name: words.reinstateCandidate(name),
-                carryOut: reinstate,
-              }
-            : entry.state === "absent" ||
-                entry.state === "completed" ||
-                (entry.state === "admitted" && !entry.attempt_open)
-              ? {
-                  label: words.withdraw,
-                  name: words.withdrawCandidate(name),
-                  carryOut: withdraw,
-                }
-              : undefined;
+      const isOut = entry.state === "withdrawn";
+      const chosen =
+        needs === undefined ? [] : chosenParts(needs, entry, examination);
       return (
         <Row
           title={
-            readsCandidates ? (
-              <Link to={`/candidates/${entry.candidate_record}`}>{name}</Link>
-            ) : (
-              name
-            )
+            <Link to={`/examinations/${examination.id}/candidates/${entry.id}`}>
+              {entry.name ?? reference}
+            </Link>
           }
-          actions={
-            !isOpen && act === undefined ? undefined : (
-              <>
-                {isOpen ? (
-                  <EntryChanges
-                    path={`${path}/${entry.id}`}
-                    entry={entry}
-                    name={name}
-                    test={test}
-                    isDeclared={isDeclared}
-                    onSaved={reload}
-                  />
-                ) : null}
-                {act === undefined ? null : (
-                  <Button
-                    label={act.name}
-                    variant="text"
-                    onPress={() => act.carryOut(entry, name)}
-                  >
-                    {act.label}
-                  </Button>
-                )}
-              </>
-            )
+          value={
+            needs === undefined || needs.scores.length === 0
+              ? undefined
+              : needs.scores.map((needed) => {
+                  const { [needed.identifier]: held } = entry.outcomes ?? {};
+                  return (
+                    <div key={needed.identifier}>
+                      <span
+                        className={
+                          needs.scores.length === 1
+                            ? "provatia-visually-hidden"
+                            : undefined
+                        }
+                      >
+                        <span lang="">{calledOf(needed)}</span>:{" "}
+                      </span>
+                      {held === undefined ? (
+                        isOut ? (
+                          words.noScoreYet
+                        ) : (
+                          <Highlight>{words.noScoreYet}</Highlight>
+                        )
+                      ) : held === null ? (
+                        words.goesWithout
+                      ) : (
+                        written(held)
+                      )}
+                    </div>
+                  );
+                })
           }
         >
           {reference}
-          {entry.room === null ? null : `, ${words.inRoom(entry.room)}`}
-          {isDraft ? null : `, ${words.entryStates[entry.state]}`}
-          {entry.state === "withdrawn" && entry.attempt_count > 0
-            ? `. ${words.finishedIsKept}`
-            : null}
+          {entry.room === null ? null : `, ${entry.room}`}
+          {chosen.map((part) => (
+            <Fragment key={part.identifier}>
+              , <span lang="">{calledOf(part)}</span>
+            </Fragment>
+          ))}
+          {examination.state === "draft"
+            ? null
+            : `, ${standingOf(entry.state, examination.state, words)}`}
         </Row>
       );
     },
-    [
-      words,
-      readsCandidates,
-      isOpen,
-      isDraft,
-      remove,
-      withdraw,
-      reinstate,
-      path,
-      reload,
-      test,
-      isDeclared,
-    ],
+    [words, examination, needs, written],
   );
   const isSought = sought !== "";
   const { groupOfOtherRooms } = words;
+  const roomField = (
+    <RoomField
+      words={words}
+      examination={examination}
+      chosen={room}
+      onChange={setRoom}
+      {...errorAt(adding.refusal, { [ROOM]: roomRule }, ROOM)}
+    />
+  );
   return (
-    <>
+    <Page
+      title={words.entries}
+      parent={{
+        to: `/examinations/${examination.id}`,
+        title: examination.title,
+      }}
+      lead={
+        beganEmpty && !isOpen ? (
+          <p>{words.nobodyEntered}</p>
+        ) : (
+          <EachNeeds needs={needs} />
+        )
+      }
+      actions={
+        beganEmpty ? undefined : (
+          <>
+            <Button onPress={() => list.save(found)}>
+              {words.list.download}
+            </Button>
+            {mayEnter ? list.choose("secondary") : null}
+          </>
+        )
+      }
+    >
+      {list.said}
       <RefusalNotice
-        refusal={adding.refusal ?? changing.refusal}
+        refusal={adding.refusal}
         rules={{
-          [ROOM]: words.roomRule,
+          [ROOM]: roomRule,
           ...(isGroupOfOtherRooms(adding.refusal)
             ? { [GROUP]: groupOfOtherRooms, not_assigned: groupOfOtherRooms }
             : {}),
         }}
         isOfRows
       />
+      {beganEmpty && isOpen && mayEnter ? (
+        <>
+          <section className="staff-section">
+            <h2>{words.list.many}</h2>
+            <ListSteps
+              columns={list.columns}
+              fileName={words.list.fileName}
+              note={words.list.note}
+              choose={list.choose("primary")}
+            />
+          </section>
+          <h2>{words.list.registered}</h2>
+        </>
+      ) : null}
       {isOpen ? (
         <div className="staff-find">
-          <SearchField label={words.findOrAdd} onSearch={onSearch} />
-          <TextField
-            label={words.roomOfAdded}
-            autoComplete="off"
-            value={room}
-            onChange={setRoom}
-            {...errorAt(adding.refusal, { [ROOM]: words.roomRule }, ROOM)}
+          <SearchField
+            label={beganEmpty ? strings.findPerson : words.findOrAdd}
+            sought={sought}
+            onSearch={onSearch}
           />
           <Popover label={words.addGroup} isFinal>
-            <GroupChoice onChoose={({ id: group }) => add({ group })} />
+            {roomField}
+            <GroupChoice
+              staysOpen={roomIn(room) === undefined}
+              onChoose={({ id: group }) => add({ group })}
+            />
           </Popover>
         </div>
       ) : entries.length < 10 ? null : (
-        <SearchField label={strings.findPerson} onSearch={onSearch} />
+        <SearchField
+          label={strings.findPerson}
+          sought={sought}
+          onSearch={onSearch}
+        />
       )}
       {entries.length === 0 || (isSought && found.length === 0) ? null : (
         <SteadySection>
-          <h2>
-            {words.enteredCount(isSought ? found.length : entries.length)}
-          </h2>
+          <h2>{words.enteredCount(found.length)}</h2>
+          {lacked.map(({ score, count }) => (
+            <p key={score.identifier}>
+              <Highlight>{words.without(count, calledOf(score))}</Highlight>{" "}
+              <Button
+                variant="text"
+                onPress={() =>
+                  setLacking(
+                    score === lackedAlone ? undefined : score.identifier,
+                  )
+                }
+              >
+                {score === lackedAlone
+                  ? words.showEveryone
+                  : words.showThemOnly}
+              </Button>
+            </p>
+          ))}
+          {needs?.scores.length === 1 ? (
+            <p className="staff-value-head" lang="" aria-hidden>
+              {needs.scores.map(calledOf)}
+            </p>
+          ) : null}
           <Listing
             label={words.entries}
             pages={pages}
@@ -356,12 +382,13 @@ function Entered({
           sought={sought}
           entered={enteredRecords}
           isAlone={found.length === 0}
+          room={roomField}
           onAdd={(records) =>
             add({ candidate_records: records.map(({ id }) => id) })
           }
         />
       ) : null}
-    </>
+    </Page>
   );
 }
 
@@ -379,45 +406,31 @@ export function ExaminationCandidates({
     `/v1/examinations/${id}`,
   );
   const listed = useEvery<Entry>(`/v1/examinations/${id}/entries`);
-  const parent = {
-    to: `/examinations/${id}`,
-    title: value?.title ?? strings.areas.examinations,
-  };
-  if (value === undefined) {
-    return (
-      <UnreadPage
-        title={strings.areas.candidates}
-        parent={parent}
-        refusal={refusal}
-      />
-    );
-  }
-  const isOpen =
-    scopes.includes("examinations:write") && value.state !== "closed";
-  return (
-    <Page
-      title={strings.areas.candidates}
-      parent={parent}
-      lead={
-        value.entries === 0 && !isOpen ? (
-          <p>{words.nobodyEntered}</p>
-        ) : undefined
-      }
-      actions={
-        value.state === "draft" && value.entries > 0 ? (
-          <ActionLink to={parent.to} variant="primary">
-            {words.doneAdding}
-          </ActionLink>
-        ) : undefined
-      }
+  return value === undefined ? (
+    <UnreadPage
+      title={words.entries}
+      parent={{ to: `/examinations/${id}`, title: strings.areas.examinations }}
+      refusal={refusal}
+    />
+  ) : (
+    <CandidatesImport
+      examination={value}
+      entries={listed.entries}
+      scopes={scopes}
+      onTaken={() => {
+        listed.reload();
+        reload();
+      }}
     >
-      <Entered
-        examination={value}
-        scopes={scopes}
-        isOpen={isOpen}
-        listed={listed}
-        onChanged={reload}
-      />
-    </Page>
+      {(list) => (
+        <Entered
+          examination={value}
+          scopes={scopes}
+          listed={listed}
+          list={list}
+          onChanged={reload}
+        />
+      )}
+    </CandidatesImport>
   );
 }

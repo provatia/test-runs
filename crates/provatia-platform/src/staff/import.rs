@@ -15,7 +15,7 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
-use provatia_api::{RequestError, parameter};
+use provatia_api::text::trimmed;
 use provatia_service::log;
 use reqwest::Url;
 use serde::Deserialize;
@@ -124,9 +124,9 @@ fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
     )
 }
 
-/// The text of `field`, unless it is empty.
+/// The text of `field`, unless it shows nothing.
 fn given(field: &str) -> Option<&str> {
-    (!field.is_empty()).then_some(field)
+    Some(trimmed(field)).filter(|text| !text.is_empty())
 }
 
 /// How an import is asked for.
@@ -138,16 +138,6 @@ pub(crate) struct ImportQuery {
     /// With `false`, or when omitted, only one the import creates does.
     #[param(value_type = Option<bool>, nullable = false)]
     new_links: Option<String>,
-}
-
-impl ImportQuery {
-    /// Whether new links are asked for.
-    fn validate(&self) -> Result<bool, ApiError> {
-        let asked = self.new_links.as_deref();
-        asked
-            .map_or(Ok(false), |asked| parameter::boolean("new_links", asked))
-            .map_err(|error| RequestError::Invalid(vec![error]).into())
-    }
 }
 
 #[utoipa::path(
@@ -181,7 +171,7 @@ pub(crate) async fn import(
     headers: HeaderMap,
     body: Body,
 ) -> Result<impl IntoResponse, ApiError> {
-    let new_links = query?.0.validate()?;
+    let [new_links] = imports::flags([("new_links", query?.0.new_links.as_deref())])?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     authorized_administrator(database.pool(), organization, actor)

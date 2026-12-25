@@ -66,6 +66,13 @@ The board SHALL show the examination's title and, for each released entry that i
 - **WHEN** the entry numbered 77, released with `SCORE` 400 from its first attempt of an attempt limit of 2, completes a second with `SCORE` 450 whose candidate has not chosen
 - **THEN** the row of 77 shows 400 until the choice, then 450 if the second is kept, or 400 still if it is cancelled
 
+### Requirement: Row by the first attempt
+In an examination whose `solutions_shown` is `at_completion`, a row SHALL show the first such attempt in place of the last, as `specs/platform/ranks` "Rank by the first attempt" ranks it, also where the examination ranks no entry.
+
+#### Scenario: Second attempt after the solutions on the board
+- **WHEN** the candidate of the entry numbered 77 ends a first attempt with `SCORE` 385, reads its solutions, and ends a second with 550
+- **THEN** the row of 77 shows 385
+
 ### Requirement: No row of a terminated attempt
 The board SHALL leave out an entry that `specs/platform/ranks` "No rank of a terminated attempt" leaves without a rank, also in an examination that states none.
 
@@ -135,11 +142,11 @@ The page of the board SHALL take its strings from the locale the browser prefers
 - **THEN** every string of the page is Indonesian, and the title has an empty `lang` attribute
 
 ### Requirement: First load of the board
-The files the page of the board loads, its scripts and its stylesheet, SHALL be at most 13.6 kB compressed with Brotli, and the answer it is drawn from SHALL be read with the same number of database statements for a page of 1 entry as for one of 100.
+The files the page of the board loads, its scripts and its stylesheet, SHALL be at most 11.1 kB compressed with Brotli, and the answer it is drawn from SHALL be read with the same number of database statements for a page of 1 entry as for one of 100.
 
 #### Scenario: First load of the board
 - **WHEN** the candidate interface is built
-- **THEN** the scripts and the stylesheet the board's page loads are at most 13,600 bytes compressed with Brotli
+- **THEN** the scripts and the stylesheet the board's page loads are at most 11,100 bytes compressed with Brotli
 
 #### Scenario: Statements of a page
 - **WHEN** the board of an examination of 1 released entry is read, and then that of one of 100

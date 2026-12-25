@@ -3,13 +3,14 @@
 //! while the tool serves, and its loss.
 
 use std::process::{Command, Output, Stdio};
-use std::time::{Duration, Instant};
 
 use provatia_lti_tool::configuration::{self, SECOND_SECRET_KEY, SECRET_KEY as FIRST};
 use provatia_lti_tool::id::RegistrationId;
 use provatia_lti_tool::registrations;
 use provatia_lti_tool::signing_keys::{self, ParsedKeys, SigningKeyError};
-use provatia_lti_tool_testing::{Installation, SECOND_CLIENT_ID, SECRET_KEY as OLD, secret_keys};
+use provatia_lti_tool_testing::{
+    Installation, SECOND_CLIENT_ID, SECRET_KEY as OLD, player_directory, secret_keys,
+};
 use provatia_service::sealing::{OpenError, SealingKey, SealingKeys};
 use provatia_service_testing::{http_client_builder, output, output_with_input};
 use reqwest::StatusCode;
@@ -17,13 +18,11 @@ use reqwest::redirect::Policy;
 use sqlx::{PgPool, Postgres, Transaction};
 
 use crate::registrations::{SCOPES, credential, kernel_granting};
-use crate::support::{KERNEL, UNUSED_CREDENTIAL, rotate};
+use crate::support::{KERNEL, UNUSED_CREDENTIAL, rotate, until};
 
 const EXECUTABLE: &str = env!("CARGO_BIN_EXE_provatia-lti-tool");
 /// The key that takes the place of [`OLD`]: 32 bytes of 9.
 const NEW: &str = "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=";
-/// How long a test waits for the command to seal what is not held.
-const DEADLINE: Duration = Duration::from_secs(30);
 
 /// The key of [`NEW`].
 fn new_key() -> SealingKey {
@@ -40,7 +39,7 @@ pub(crate) fn replacing(url: &str, arguments: &[&str]) -> Command {
         .env(configuration::DATABASE_URL, url)
         .env(configuration::PUBLIC_URL, "https://lti.example/")
         .env(configuration::KERNEL_URL, KERNEL)
-        .env(configuration::PLAYER_DIRECTORY, env!("CARGO_MANIFEST_DIR"))
+        .env(configuration::PLAYER_DIRECTORY, player_directory())
         .env(FIRST, NEW)
         .env(SECOND_SECRET_KEY, OLD);
     command
@@ -109,11 +108,7 @@ async fn sealed_under(pool: &PgPool, keys: &SealingKeys) -> i64 {
 
 /// Waits until one secret is left under [`OLD`].
 async fn one_left(pool: &PgPool) {
-    let started = Instant::now();
-    while sealed_under(pool, &secret_keys()).await != 1 {
-        assert!(started.elapsed() < DEADLINE, "the command seals the rest");
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
+    until(async || sealed_under(pool, &secret_keys()).await == 1).await;
 }
 
 /// Locks the signing keys, as another replacement does.
@@ -370,7 +365,10 @@ async fn a_tool_whose_key_is_lost_goes_on_under_another() {
         command.env_remove(SECOND_SECRET_KEY);
         command
     };
-    printed(&run(alone(&["replace-lost-key"])));
+    assert_eq!(
+        printed(&run(alone(&["replace-lost-key"]))),
+        "recorded\nsigning keys deleted: 1\n"
+    );
     let kernel = kernel_granting(&SCOPES).await;
     let mut update = alone(&[
         "platform",

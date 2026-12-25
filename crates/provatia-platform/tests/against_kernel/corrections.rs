@@ -2,6 +2,7 @@
 //! against a kernel, whose result gains a revision and whose answer may be
 //! lost.
 
+use provatia_kernel_client::RoleView;
 use provatia_platform::access::Role;
 use provatia_platform::marking::corrections;
 use reqwest::{Method, StatusCode};
@@ -100,7 +101,7 @@ impl Marked {
         let kernel = &self.published.kernel;
         let result = kernel.get_result(&attempt).await.expect("the result");
         let essay = kernel
-            .get_result_item(&attempt, "ESSAY")
+            .get_result_item(&attempt, "ESSAY", RoleView::Scorer)
             .await
             .expect("the essay");
         let score = essay

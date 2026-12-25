@@ -23,7 +23,6 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
     "@provatia/browser-testing": "workspace:*",
     "@provatia/kernel-testing": "workspace:*",

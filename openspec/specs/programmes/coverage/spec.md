@@ -25,7 +25,7 @@ Where the owner shows the tasks of its testing programme, the format sheet SHALL
 - **THEN** the reference simulation is not written, and the check fails, naming the section
 
 ### Requirement: Maxima follow from the questions
-The maximum that a format sheet states of a section SHALL be the most its questions can give, that of a score the most it can give a candidate who chose all its parts, and that of a total the most its rule can give, unless it is of parts that candidates choose. The check SHALL fail where a maximum is another, naming it with both numbers.
+The maximum that a format sheet states of a section SHALL be the most its questions can give, that of a score the most it can give a candidate who chose all its parts, and that of a total the most its rule can give in each form of the test, unless it sums every section and candidates choose among them. A table that converts a score SHALL lead from the minimum of its scale to its maximum within those points. The check SHALL fail where a maximum is another, naming it with both numbers.
 
 #### Scenario: Number of questions copied wrongly
 - **WHEN** the format sheet of SKD CPNS states 34 questions of TIU, 5 points for a right answer, and a maximum of 175
@@ -38,6 +38,21 @@ The maximum that a format sheet states of a section SHALL be the most its questi
 #### Scenario: Score of a test that routes its candidates
 - **WHEN** the format sheet of TOEFL iBT states 20 points for the first module of Reading, 15 for each of the two that follow it, and a maximum of 50 for Reading
 - **THEN** the check fails, naming the maximum of Reading and the 35 that the first module and the upper second module give
+
+#### Scenario: Table that stops below the top of its scale
+- **WHEN** the format sheet of UKBI Adaptif states a scale of 251 to 800 for its 105 points, and a table whose best row gives 725 from 95 points on
+- **THEN** the check fails, naming the score, its scale, and its points
+
+### Requirement: Scale of an ability
+Where a format sheet states the least and the greatest score of the scale that an ability is placed on, a candidate of the reference simulation SHALL read the ability with the greatest. The check SHALL fail where a candidate with every answer right, or with none, would get a score outside that scale, naming the score and the scale, since the kernel takes no such score and the results could not be released.
+
+#### Scenario: Placement that leaves its scale
+- **WHEN** the format sheet of TKA states a scale of 200 to 800 and 30 questions of Bahasa Indonesia, and places an ability at a mean of 500 and a standard deviation of 110, which gives 821.99 to 30 right answers
+- **THEN** the check fails, naming the score of Bahasa Indonesia and its scale
+
+#### Scenario: Ability read on its scale
+- **WHEN** a candidate of TKA, whose scale ends at 800, reads the ability 510.83 of Bahasa Indonesia
+- **THEN** it stands as 510.83 of 800
 
 ### Requirement: Placeholder values
 A value that a reference simulation needs and that the owner keeps to itself, such as a table of scaled scores or a routing cut, SHALL be marked in its format sheet as a placeholder, with the reason and no citation, and the coverage matrix SHALL list each placeholder under its testing programme. A fact found only outside the owner's documents SHALL be recorded in `programmes/README.md` as unconfirmed, and SHALL be no value of a sheet and make no demand.
@@ -130,6 +145,21 @@ A command SHALL write each reference simulation from its format sheet: a QTI 3.0
 - **WHEN** a candidate of TOEIC chose Listening and Reading, and not Speaking and Writing
 - **THEN** the scores of Speaking and Writing are NULL, those of Listening and Reading and their total are set
 
+### Requirement: Total of the form a candidate chose
+A total that names scores of parts a candidate chooses SHALL be given only to one who chose all of these parts. Where a candidate takes one of several forms of the test, the format sheet SHALL name the scores of each, and the total SHALL be that of the form whose parts they chose. It SHALL be NULL for a candidate who chose no form whole, or a part of another besides.
+
+#### Scenario: One form chosen
+- **WHEN** a candidate of IELTS for UKVI took the Reading and Writing papers of General Training
+- **THEN** their overall band is the mean of the bands of Listening and of these two papers
+
+#### Scenario: No form chosen whole
+- **WHEN** no paper of Reading and Writing was entered for a candidate of IELTS for UKVI, or the name of one of the two is misspelt
+- **THEN** each paper they took has its band, and there is no overall band
+
+#### Scenario: Both forms chosen
+- **WHEN** the papers of both forms were entered for a candidate of IELTS for UKVI
+- **THEN** each paper has its band, and there is no overall band
+
 ### Requirement: Items that the owner does not count as questions
 What the owner of a testing programme counts among no questions, a page of instructions or an introduction of oneself, SHALL stand for none in the reference simulation (`specs/kernel/candidate-session` "Items that stand for no question"), so that the numbers of a test count its questions alone.
 
@@ -197,33 +227,21 @@ The repository SHALL hold a coverage matrix, generated from the sheets and the v
 
 #### Scenario: Matrix not generated again
 - **WHEN** a verdict changes from `unmet` to `met` and the committed matrix still shows `unmet`
-- **THEN** the check fails, naming the cell
+- **THEN** the check fails, naming the matrix
 
 ### Requirement: Written or imported
-The coverage matrix SHALL state, for each thing a reference simulation asks of whoever writes it, whether staff write it themselves (`written`), a `template` brings it, or only an `import` does. The assessment platform SHALL say so, by writing again what it reads and by filling the templates. The matrix SHALL name what stands in the way of each question that the editor does not write. The check SHALL fail where a reference simulation holds what no row of the matrix concerns.
+The coverage matrix SHALL state, for the questions of each reference simulation, each kind of them, and what they share, whether staff write them themselves (`written`) or only an `import` brings them, as the assessment platform shows by reading a question and writing it again. The matrix SHALL name what stands in the way of each question that the editor does not write.
 
-#### Scenario: Programme written without an import
-- **WHEN** a reference simulation has two timed parts of questions with one right answer, and a pass mark on their total
-- **THEN** the matrix shows its questions as `written`, and its parts, times, scores, and pass mark as `template`
-
-#### Scenario: Scaled scores of a programme
-- **WHEN** a reference simulation converts the points of two sections by tables and computes its total from the converted scores, and its template holds the tables
-- **THEN** the matrix shows the tables and the total as `template`
-
-#### Scenario: Part that a template leaves out
-- **WHEN** a reference simulation has a survey without right answers, which its template leaves out
-- **THEN** the matrix shows `import` for the survey, with the reason
+#### Scenario: Questions written in the editor
+- **WHEN** each of the 100 questions of a reference simulation is a choice of one right answer
+- **THEN** the matrix shows its questions as `written`, and 100 of the kind `one_answer`
 
 #### Scenario: Question the editor does not write
-- **WHEN** one of 100 questions of a reference simulation holds a class that the editor would lose
+- **WHEN** one of 100 questions of a reference simulation asks a candidate to put paragraphs in order
 - **THEN** the matrix shows `99 of 100` questions, and names what stands in the way of one
 
-#### Scenario: Demand that nothing is known to write
-- **WHEN** a reference simulation holds a branch rule, which no row of the matrix concerns
-- **THEN** the check fails, naming the reference simulation and the branch rule
-
 ### Requirement: Templates of the programmes
-Each testing programme SHALL have one or more templates, which the repository holds as a command writes them from its format sheet, or `programmes/templates.json` SHALL say which templates serve it or why none does. A template SHALL be whole for a candidate, so that a programme whose candidates choose parts has one for each choice, and SHALL hold no question of the reference simulation. What it leaves out of its programme SHALL stand in the coverage matrix with the reason.
+Each testing programme SHALL have one or more templates, which the repository holds as a command writes them from its format sheet, or `programmes/templates.json` SHALL say which templates serve it or why none does. A template SHALL be whole for a candidate, so that a programme whose candidates choose parts has one for each choice, and SHALL hold no question of the reference simulation. What it leaves out of its programme SHALL stand in the matrix with the reason, or the check SHALL fail.
 
 #### Scenario: Programme without a template
 - **WHEN** a testing programme has no template and `programmes/templates.json` names neither one that serves it nor a reason
@@ -232,6 +250,14 @@ Each testing programme SHALL have one or more templates, which the repository ho
 #### Scenario: Chosen parts
 - **WHEN** the format sheet of a testing programme lets a candidate choose Listening and Reading or Speaking and Writing
 - **THEN** the command writes two templates, neither of which asks a candidate to choose
+
+#### Scenario: Part that a template leaves out
+- **WHEN** a reference simulation has a survey without right answers, which its template leaves out
+- **THEN** the matrix names the sections that count for nothing among what the templates leave out, with the reason
+
+#### Scenario: Something left out without a reason
+- **WHEN** the questions of a section come in another order for each candidate, its template keeps them in theirs, and the matrix does not say so
+- **THEN** the check fails, naming the format sheet and the element of the test that the template lacks
 
 #### Scenario: Template that differs from its sheet
 - **WHEN** a template gives a part 35 minutes and the format sheet 40

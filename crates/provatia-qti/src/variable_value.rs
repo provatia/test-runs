@@ -2,12 +2,17 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
+use unicase::UniCase;
 use unicode_normalization::{UnicodeNormalization, is_nfc};
 
-use crate::simple_types::Sealed;
+use crate::diagnostics::excerpt;
+use crate::element::read::{Read, Reporter};
+use crate::simple_types::FromText;
+use crate::xml::Element;
 use crate::{
-    BaseType, BaseValue, Canonical, Cardinality, Identifier, MimeType, OutcomeDeclaration, Pair,
+    BaseType, Canonical, Cardinality, Identifier, Lexical, MimeType, OutcomeDeclaration, Pair,
     Point,
 };
 
@@ -40,6 +45,71 @@ pub enum Single {
 }
 
 impl Single {
+    /// Reads the text of a value of `base_type` whose type is an
+    /// `xs:string`, as a `qti-base-value` or a lookup table's `target-value`
+    /// and `default-value` write it: a string's value is the text as written.
+    /// A file cannot be written as text, so a `file` value is never read.
+    ///
+    /// # Errors
+    ///
+    /// Returns the form a value of `base_type` takes, completing "expected
+    /// ...", when `text` is not one.
+    pub fn parse_as_written(base_type: BaseType, text: &str) -> Result<Self, &'static str> {
+        fn read<T: FromText>(text: &str, single: fn(T) -> Single) -> Result<Single, &'static str> {
+            T::from_text(text).map(single).ok_or(T::EXPECTED)
+        }
+        match base_type {
+            BaseType::Boolean => read(text, Single::Boolean),
+            BaseType::DirectedPair => read(text, Single::DirectedPair),
+            BaseType::Duration => read(text, Single::Duration),
+            BaseType::File => Err(
+                "no value: a file cannot be written as the text of a value (interpretation INT-022)",
+            ),
+            BaseType::Float => read(text, Single::Float),
+            BaseType::Identifier => read(text, Single::Identifier),
+            BaseType::Integer => read(text, Single::Integer),
+            BaseType::Pair => read(text, Single::Pair),
+            BaseType::Point => read(text, Single::Point),
+            BaseType::String => Ok(Single::String(text.to_owned())),
+            BaseType::Uri => Ok(Single::Uri(text.to_owned())),
+        }
+    }
+
+    /// Reads the text of a value of `base_type` whose type is an
+    /// `xs:normalizedString`, as a `qti-value` or the `map-key` of a
+    /// `qti-map-entry` writes it: as [`Single::parse_as_written`] does, once
+    /// each tab, line feed, and carriage return is a space (XML Schema Part
+    /// 2, section 4.3.6).
+    ///
+    /// # Errors
+    ///
+    /// As [`Single::parse_as_written`].
+    pub fn parse(base_type: BaseType, text: &str) -> Result<Self, &'static str> {
+        Self::parse_as_written(base_type, &text.replace(['\t', '\n', '\r'], " "))
+    }
+
+    /// Reads `text`, the content of `element`, as a value of `base_type`, by
+    /// `parse`.
+    pub(crate) fn read(
+        reporter: &mut Reporter,
+        element: &Element,
+        base_type: BaseType,
+        text: &str,
+        parse: fn(BaseType, &str) -> Result<Self, &'static str>,
+    ) -> Read<Lexical<Self>> {
+        match parse(base_type, text) {
+            Ok(value) => Ok(Lexical::read_as(text, value)),
+            Err(expected) => reporter.reject(
+                element.position,
+                format!(
+                    "{} of base type {base_type} is \"{}\"; expected {expected}",
+                    element.qualified,
+                    excerpt(text)
+                ),
+            ),
+        }
+    }
+
     /// The base type of the value.
     #[must_use]
     pub fn base_type(&self) -> BaseType {
@@ -95,41 +165,22 @@ impl Single {
 /// The text a result document and a CAT engine are given: a pair or a point as
 /// its two parts separated by a space, a duration as its seconds, and a file
 /// as the caller's reference to its octets.
-impl Sealed for Single {}
-
-impl Canonical for Single {
-    fn canonical(&self) -> String {
+impl fmt::Display for Single {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Single::Boolean(value) => value.canonical(),
-            Single::DirectedPair(pair) | Single::Pair(pair) => {
-                format!("{} {}", pair.first, pair.second)
-            }
-            Single::Duration(seconds) | Single::Float(seconds) => seconds.canonical(),
-            Single::File(file) => file.reference.clone(),
-            Single::Identifier(identifier) => identifier.to_string(),
-            Single::Integer(value) => value.canonical(),
-            Single::Point(point) => format!("{} {}", point.x, point.y),
-            Single::String(value) | Single::Uri(value) => value.clone(),
+            Single::Boolean(value) => value.fmt(f),
+            Single::DirectedPair(pair) | Single::Pair(pair) => pair.fmt(f),
+            Single::Duration(number) | Single::Float(number) => f.write_str(&number.canonical()),
+            Single::File(file) => file.reference.fmt(f),
+            Single::Identifier(identifier) => identifier.fmt(f),
+            Single::Integer(value) => value.fmt(f),
+            Single::Point(point) => point.fmt(f),
+            Single::String(value) | Single::Uri(value) => value.fmt(f),
         }
     }
 }
 
-impl From<&BaseValue> for Single {
-    fn from(value: &BaseValue) -> Self {
-        match value {
-            BaseValue::Boolean(value) => Single::Boolean(*value.value()),
-            BaseValue::DirectedPair(value) => Single::DirectedPair(value.value().clone()),
-            BaseValue::Duration(value) => Single::Duration(*value.value()),
-            BaseValue::Float(value) => Single::Float(*value.value()),
-            BaseValue::Identifier(value) => Single::Identifier(value.value().clone()),
-            BaseValue::Integer(value) => Single::Integer(*value.value()),
-            BaseValue::Pair(value) => Single::Pair(value.value().clone()),
-            BaseValue::Point(value) => Single::Point(*value.value()),
-            BaseValue::String(value) => Single::String(value.value().clone()),
-            BaseValue::Uri(value) => Single::Uri(value.value().clone()),
-        }
-    }
-}
+impl Canonical for Single {}
 
 /// A file a candidate gave, which its caller stores: QTI's `file` value is
 /// "any sequence of octets (bytes) qualified by a content-type and an
@@ -320,7 +371,7 @@ impl VariableValue {
     /// The value of a declaration's `qti-value` children, with the
     /// declaration's cardinality.
     pub fn from_declared(cardinality: Cardinality, values: &[crate::Value]) -> Self {
-        let singles = || values.iter().map(|value| Single::from(&value.value));
+        let singles = || values.iter().map(|value| value.value.value().clone());
         match cardinality {
             Cardinality::Single => singles()
                 .next()
@@ -331,7 +382,7 @@ impl VariableValue {
                 values
                     .iter()
                     .filter_map(|value| {
-                        Some((value.field_identifier.clone()?, Single::from(&value.value)))
+                        Some((value.field_identifier.clone()?, value.value.value().clone()))
                     })
                     .collect(),
             ),
@@ -404,6 +455,20 @@ pub fn composed(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// `text` in the form strings are compared in where case does not count: two
+/// strings have one form when they are a canonical caseless match (The
+/// Unicode Standard, section 3.13, D145; interpretation INT-134), and the
+/// form is [`composed`], so that a letter is no part of the same letter with
+/// an accent.
+#[must_use]
+pub fn case_folded(text: &str) -> String {
+    let decomposed: String = text.nfd().collect();
+    UniCase::unicode(decomposed)
+        .to_folded_case()
+        .nfc()
+        .collect()
+}
+
 /// A single value as `qti-match` compares it; see [`Single::match_key`].
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MatchKey<'v> {
@@ -445,6 +510,57 @@ fn sorted_keys(values: &[Single]) -> Option<Vec<MatchKey<'_>>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_base_type_reads_its_lexical_form() {
+        for (base_type, text, canonical) in [
+            (BaseType::Boolean, "1", "true"),
+            (BaseType::DirectedPair, "A\nB", "A B"),
+            (BaseType::Duration, "12.5", "12.5"),
+            (BaseType::Float, "1.0", "1"),
+            (BaseType::Identifier, " ChoiceA ", "ChoiceA"),
+            (BaseType::Integer, "-7", "-7"),
+            (BaseType::Pair, "A B", "A B"),
+            (BaseType::Point, "10 20", "10 20"),
+            (BaseType::String, "any text", "any text"),
+            (
+                BaseType::Uri,
+                "https://example.org/a",
+                "https://example.org/a",
+            ),
+        ] {
+            let value = Single::parse(base_type, text).expect("the text is of its base type");
+            assert_eq!(
+                (value.base_type(), value.canonical().as_str()),
+                (base_type, canonical)
+            );
+        }
+        for (base_type, text, expected) in [
+            (BaseType::Point, "10", Point::EXPECTED),
+            (BaseType::Pair, "A 1B", Pair::EXPECTED),
+            (BaseType::Integer, "1.5", i64::EXPECTED),
+            (
+                BaseType::File,
+                "x",
+                "no value: a file cannot be written as the text of a value (interpretation INT-022)",
+            ),
+        ] {
+            assert_eq!(Single::parse(base_type, text), Err(expected));
+        }
+    }
+
+    /// qti/item-processing#String base value kept as written
+    /// qti/item-processing#String value with its whitespace replaced
+    #[test]
+    fn a_string_keeps_or_replaces_whitespace_as_its_type_states() {
+        let text = "a\tb\nc\rd";
+        let string = |text: &str| Ok(Single::String(text.to_owned()));
+        assert_eq!(Single::parse(BaseType::String, text), string("a b c d"));
+        assert_eq!(
+            Single::parse_as_written(BaseType::String, text),
+            string(text)
+        );
+    }
 
     fn single_identifier(text: &str) -> Single {
         Single::Identifier(text.parse().expect("the text is an identifier"))

@@ -1,7 +1,10 @@
 //! The words that the items show, written for this repository: sentences,
 //! passages, schedules, and what a written or spoken answer answers to.
 
-use super::media::FIGURE;
+use std::num::NonZeroUsize;
+
+use super::element::{Element, element, line};
+use super::media::Media;
 use crate::format_sheet::{Language, Material, Sentence};
 use crate::layout::Group;
 
@@ -86,7 +89,7 @@ fn words(language: Option<Language>) -> Words {
 
 /// `text` with the reading of each Japanese word over it where `furigana`,
 /// and without it otherwise.
-fn read_aloud(text: &str, furigana: bool) -> String {
+fn with_readings(text: &str, furigana: bool) -> String {
     let mut written = String::new();
     for piece in text.split('{') {
         match piece.split_once('}') {
@@ -105,23 +108,16 @@ fn read_aloud(text: &str, furigana: bool) -> String {
     written
 }
 
-/// The attribute that names `language`, none for Indonesian, that of the
-/// item.
-fn language_attribute(language: Option<Language>) -> &'static str {
-    match language {
-        None => "",
-        Some(Language::English) => r#" xml:lang="en""#,
-        Some(Language::Japanese) => r#" xml:lang="ja""#,
-        Some(Language::Korean) => r#" xml:lang="ko""#,
-    }
-}
-
-/// The paragraphs `lines` in `language`, in a block of their own.
-fn block(language: Option<Language>, lines: impl IntoIterator<Item = String>) -> Vec<String> {
-    let mut block = vec![format!("    <div{}>", language_attribute(language))];
-    block.extend(lines.into_iter().map(|line| format!("      {line}")));
-    block.push("    </div>".to_owned());
-    block
+/// The start tag of the element `name` in `language`, which is that of the
+/// item where it is none.
+fn in_language(name: &str, language: Option<Language>) -> String {
+    let language = match language {
+        None => return name.to_owned(),
+        Some(Language::English) => "en",
+        Some(Language::Japanese) => "ja",
+        Some(Language::Korean) => "ko",
+    };
+    format!(r#"{name} xml:lang="{language}""#)
 }
 
 /// The sentences of a passage at least `length` words long, or characters
@@ -133,7 +129,7 @@ fn sentences(language: Option<Language>, length: usize) -> Vec<&'static str> {
         let goes_on = reached < length;
         reached += match language {
             Some(Language::Japanese | Language::Korean) => {
-                read_aloud(sentence, false).chars().count()
+                with_readings(sentence, false).chars().count()
             }
             None | Some(Language::English) => sentence.split_whitespace().count(),
         };
@@ -154,57 +150,47 @@ const LENGTH: usize = 100;
 /// test: its texts, each with its title, of the length and in the
 /// paragraphs that the sheet states, with a numbered blank for each question
 /// where `gapped`.
-pub(super) fn passage(group: &Group<'_>, number: usize, gapped: bool) -> Vec<String> {
+pub(super) fn passage(group: &Group<'_>, number: usize, gapped: bool) -> Element {
     let sharing = group.sharing;
     let written = words(sharing.text);
-    let sentences = sentences(sharing.text, sharing.length.unwrap_or(LENGTH));
-    let texts = sharing.texts.unwrap_or(1);
+    let length = sharing.length.map_or(LENGTH, NonZeroUsize::get);
+    let sentences = sentences(sharing.text, length);
+    let texts = sharing.texts.map_or(1, NonZeroUsize::get);
     let paragraphs = sharing
         .paragraphs
-        .unwrap_or_else(|| sentences.len().div_ceil(PARAGRAPH));
+        .map_or_else(|| sentences.len().div_ceil(PARAGRAPH), NonZeroUsize::get);
     let paragraphs = if gapped { group.questions } else { paragraphs };
-    let show = |text: &str| read_aloud(text, sharing.furigana);
-    let mut lines = Vec::new();
+    let show = |text: &str| with_readings(text, sharing.furigana);
+    let paragraph = |(place, letter): (usize, char)| {
+        let from = place * sentences.len() / paragraphs;
+        let to = (place + 1) * sentences.len() / paragraphs;
+        let mut said: Vec<String> = sentences[from..to].iter().map(|said| show(said)).collect();
+        if gapped {
+            let [before, after] = written.gapped;
+            let number = number + place;
+            said.push(format!("{before} ({number}) {BLANK} {}", show(after)));
+        }
+        let named = sharing.paragraphs.map_or_else(String::new, |_| {
+            format!("<strong>{} {letter}</strong> ", written.paragraph)
+        });
+        line("p", named + &said.join(" "))
+    };
+    let mut held = Vec::new();
     for text in 1..=texts {
         let title = show(written.title);
-        lines.push(if texts > 1 {
-            format!("<h3>{title} {text}</h3>")
+        let title = if texts > 1 {
+            format!("{title} {text}")
         } else {
-            format!("<h3>{title}</h3>")
-        });
-        for place in 0..paragraphs {
-            let from = place * sentences.len() / paragraphs;
-            let to = (place + 1) * sentences.len() / paragraphs;
-            let mut said: Vec<String> = sentences[from..to].iter().map(|said| show(said)).collect();
-            if gapped {
-                let [before, after] = written.gapped;
-                said.push(format!(
-                    "{before} ({}) {BLANK} {}",
-                    number + place,
-                    show(after)
-                ));
-            }
-            let said = said.join(" ");
-            lines.push(match sharing.paragraphs {
-                Some(_) => format!(
-                    "<p><strong>{} {}</strong> {said}</p>",
-                    written.paragraph,
-                    letter(place)
-                ),
-                None => format!("<p>{said}</p>"),
-            });
-        }
+            title
+        };
+        held.push(line("h3", title));
+        held.extend((0..paragraphs).zip(('A'..='Z').cycle()).map(paragraph));
     }
-    block(sharing.text, lines)
-}
-
-/// The `place`-th letter, from 0, of a list of paragraphs or options.
-pub(super) fn letter(place: usize) -> char {
-    ('A'..='Z').nth(place).unwrap_or('Z')
+    element(in_language("div", sharing.text), held)
 }
 
 /// The schedule that a group of questions asks about.
-pub(super) fn schedule() -> Vec<String> {
+pub(super) fn schedule() -> Element {
     let rows = [
         ("9:00", "Welcome and coffee"),
         ("9:30", "Tour of the library"),
@@ -212,160 +198,142 @@ pub(super) fn schedule() -> Vec<String> {
         ("12:00", "Lunch in the garden"),
         ("13:00", "Reading aloud to children"),
     ];
-    let mut lines = vec![
-        "<h3>Open day at the village library</h3>".to_owned(),
-        "<table>".to_owned(),
-        "  <thead><tr><th>Time</th><th>Event</th></tr></thead>".to_owned(),
-        "  <tbody>".to_owned(),
-    ];
-    lines.extend(
-        rows.iter()
-            .map(|(time, event)| format!("    <tr><td>{time}</td><td>{event}</td></tr>")),
-    );
-    lines.extend(["  </tbody>".to_owned(), "</table>".to_owned()]);
-    block(Some(Language::English), lines)
+    let rows = rows.map(|(time, event)| line("tr", format!("<td>{time}</td><td>{event}</td>")));
+    let header = line("thead", "<tr><th>Time</th><th>Event</th></tr>");
+    element(
+        in_language("div", Some(Language::English)),
+        [
+            line("h3", "Open day at the village library"),
+            element("table", [header, element("tbody", rows)]),
+        ],
+    )
 }
 
 /// The sentence in `language` above the options of a question: whole where
-/// `form` is none.
+/// `form` is none. None where no text is written for the two.
 pub(super) fn sentence(
     language: Option<Language>,
     form: Option<Sentence>,
     furigana: bool,
-) -> Vec<String> {
-    let underlined = |[before, word, after]: [&str; 3]| {
-        format!(r#"{before}<span class="qti-underline">{word}</span>{after}"#)
-    };
-    let lines = match (form, language) {
-        (None, None) => vec![words(None).sentences[0].to_owned()],
-        (None, Some(Language::English)) => {
-            vec![words(language).sentences[0].to_owned()]
-        }
-        (None, Some(Language::Japanese)) => vec!["これは わたしの {本|ほん}です。".to_owned()],
-        (None, Some(Language::Korean)) => vec!["이것은 제 책입니다.".to_owned()],
-        (Some(Sentence::Blank), None) => vec![format!("Ibu {BLANK} buku di kamar.")],
-        (Some(Sentence::Blank), Some(Language::English)) => {
+) -> Option<Vec<Element>> {
+    let lines = match (language?, form) {
+        (Language::English, Some(Sentence::Blank)) => {
             vec![format!("The librarian {BLANK} the door at eight.")]
         }
-        (Some(Sentence::Blank), Some(Language::Japanese)) => {
+        (Language::Japanese, None) => vec!["これは わたしの {本|ほん}です。".to_owned()],
+        (Language::Japanese, Some(Sentence::Blank)) => {
             vec![format!("わたしは まいあさ お{{茶|ちゃ}}を {BLANK}。")]
         }
-        (Some(Sentence::Blank), Some(Language::Korean)) => {
-            vec![format!("저는 아침마다 차를 {BLANK}.")]
+        (Language::Japanese, Some(Sentence::Underlined)) => {
+            vec![r#"これは わたしの <span class="qti-underline">本</span>です。"#.to_owned()]
         }
-        (Some(Sentence::Underlined), None) => {
-            vec![underlined(["Ibu ", "membaca", " buku di kamar."])]
-        }
-        (Some(Sentence::Underlined), Some(Language::English)) => {
-            vec![underlined([
-                "The librarian ",
-                "opens",
-                " the door at eight.",
-            ])]
-        }
-        (Some(Sentence::Underlined), Some(Language::Japanese)) => {
-            vec![underlined(["これは わたしの ", "本", "です。"])]
-        }
-        (Some(Sentence::Underlined), Some(Language::Korean)) => {
-            vec![underlined(["이것은 제 ", "책", "입니다."])]
-        }
-        (Some(Sentence::Starred), _) => {
+        (Language::Japanese, Some(Sentence::Starred)) => {
             vec![format!(
                 "きのう {BLANK} {BLANK} ★ {BLANK} {{行|い}}きました。"
             )]
         }
-        (Some(Sentence::Dialogue), None) => vec![
-            "A: Anda mau ke mana?".to_owned(),
-            format!("B: Saya {BLANK} ke perpustakaan."),
-        ],
-        (Some(Sentence::Dialogue), Some(Language::English)) => vec![
-            "A: Where are you going?".to_owned(),
-            format!("B: I am {BLANK} to the library."),
-        ],
-        (Some(Sentence::Dialogue), Some(Language::Japanese)) => vec![
+        (Language::Japanese, Some(Sentence::Dialogue)) => vec![
             "A：どこへ {行|い}きますか。".to_owned(),
             format!("B：{{図書館|としょかん}}へ {BLANK}。"),
         ],
-        (Some(Sentence::Dialogue), Some(Language::Korean)) => vec![
+        (Language::Korean, None) => vec!["이것은 제 책입니다.".to_owned()],
+        (Language::Korean, Some(Sentence::Dialogue)) => vec![
             "가: 어디에 가요?".to_owned(),
             format!("나: 도서관에 {BLANK}."),
         ],
+        _ => return None,
     };
-    let lang = language_attribute(language);
-    lines
-        .iter()
-        .map(|line| format!("    <p{lang}>{}</p>", read_aloud(line, furigana)))
-        .collect()
+    let lines = lines.iter().map(|text| with_readings(text, furigana));
+    let lines = lines.map(|text| line(in_language("p", language), text));
+    Some(lines.collect())
 }
 
 /// The image of the figure.
-pub(super) fn figure_shown() -> String {
-    format!(
-        r#"    <p><img src="../{FIGURE}" alt="Empat persegi, makin besar dari kiri ke kanan" width="320" height="80"/></p>"#
-    )
+pub(super) fn figure_shown() -> Element {
+    let path = Media::Figure.path();
+    let image = format!(
+        r#"<img src="../{path}" alt="Empat persegi, makin besar dari kiri ke kanan" width="320" height="80"/>"#
+    );
+    line("p", image)
 }
 
 /// What a written or spoken answer answers to, in English, or in Indonesian
 /// where the owner's test is.
-pub(super) fn material(material: Material) -> Vec<String> {
-    let lines: &[&str] = match material {
-        Material::TextToRead => &[
-            "<p>The village library opens at eight every working day. Many children come after school to read with their friends. In the afternoon, a teacher reads stories aloud in the new room beside the garden.</p>",
-        ],
-        Material::Question => &[
-            "<p>Some people like to read at home. Other people like to read in a library. Which do you prefer? Give reasons and examples.</p>",
-        ],
+pub(super) fn material(material: Material) -> Element {
+    let p = |text: &str| line("p", text);
+    let list = |points: &[&str]| element("ul", points.iter().map(|point| line("li", point)));
+    let shown = match material {
+        Material::TextToRead => vec![p(
+            "The village library opens at eight every working day. Many children come after school to read with their friends. In the afternoon, a teacher reads stories aloud in the new room beside the garden.",
+        )],
+        Material::Question => vec![p(
+            "Some people like to read at home. Other people like to read in a library. Which do you prefer? Give reasons and examples.",
+        )],
         Material::Situation => {
-            &["<p>You are new at the village library. The librarian tells you how it works.</p>"]
+            vec![p(
+                "You are new at the village library. The librarian tells you how it works.",
+            )]
         }
-        Material::EmailTask => &[
-            "<p>You borrowed a book from the village library, and some of its pages are missing. Write an email to the librarian. In your email:</p>",
-            "<ul>",
-            "  <li>say which book you borrowed;</li>",
-            "  <li>describe what is wrong with it;</li>",
-            "  <li>ask what you should do.</li>",
-            "</ul>",
-            "<p><strong>To:</strong> The village library</p>",
-            "<p><strong>Subject:</strong> A book with missing pages</p>",
+        Material::EmailTask => vec![
+            p(
+                "You borrowed a book from the village library, and some of its pages are missing. Write an email to the librarian. In your email:",
+            ),
+            list(&[
+                "say which book you borrowed;",
+                "describe what is wrong with it;",
+                "ask what you should do.",
+            ]),
+            p("<strong>To:</strong> The village library"),
+            p("<strong>Subject:</strong> A book with missing pages"),
         ],
-        Material::LetterTask => &[
-            "<p>The village library plans to close on Saturdays. Write a letter to its head. In your letter:</p>",
-            "<ul>",
-            "  <li>say how you use the library;</li>",
-            "  <li>explain why Saturday matters to you;</li>",
-            "  <li>suggest another day.</li>",
-            "</ul>",
-            "<p>Begin your letter: Dear Sir or Madam,</p>",
+        Material::LetterTask => vec![
+            p(
+                "The village library plans to close on Saturdays. Write a letter to its head. In your letter:",
+            ),
+            list(&[
+                "say how you use the library;",
+                "explain why Saturday matters to you;",
+                "suggest another day.",
+            ]),
+            p("Begin your letter: Dear Sir or Madam,"),
         ],
-        Material::ReceivedEmail => &[
-            "<p><strong>From:</strong> The village library</p>",
-            "<p><strong>Subject:</strong> Open day</p>",
-            "<p>We are planning an open day in May and would like to hear from our readers. What would you like to see and do on that day?</p>",
-            "<p>Answer the email. Make two suggestions and ask one question.</p>",
+        Material::ReceivedEmail => vec![
+            p("<strong>From:</strong> The village library"),
+            p("<strong>Subject:</strong> Open day"),
+            p(
+                "We are planning an open day in May and would like to hear from our readers. What would you like to see and do on that day?",
+            ),
+            p("Answer the email. Make two suggestions and ask one question."),
         ],
-        Material::Posts => &[
-            "<p><strong>Professor:</strong> This week we discuss public libraries. Should a village spend its money on a larger library or on a sports field? Why?</p>",
-            "<p><strong>Student A:</strong> I would choose the library. It is open to people of every age, and it helps children with their school work.</p>",
-            "<p><strong>Student B:</strong> I would choose the sports field. People can read at home, but they need a place to play together.</p>",
+        Material::Posts => vec![
+            p(
+                "<strong>Professor:</strong> This week we discuss public libraries. Should a village spend its money on a larger library or on a sports field? Why?",
+            ),
+            p(
+                "<strong>Student A:</strong> I would choose the library. It is open to people of every age, and it helps children with their school work.",
+            ),
+            p(
+                "<strong>Student B:</strong> I would choose the sports field. People can read at home, but they need a place to play together.",
+            ),
         ],
-        Material::TwoWords => &["<p><strong>square / larger</strong></p>"],
-        Material::Introduction => &[
-            "<p>Introduce yourself. You could talk about one or more of these:</p>",
-            "<ul>",
-            "  <li>the place where you live;</li>",
-            "  <li>what you like to read;</li>",
-            "  <li>why you are learning English.</li>",
-            "</ul>",
+        Material::TwoWords => vec![p("<strong>square / larger</strong>")],
+        Material::Introduction => vec![
+            p("Introduce yourself. You could talk about one or more of these:"),
+            list(&[
+                "the place where you live;",
+                "what you like to read;",
+                "why you are learning English.",
+            ]),
         ],
-        Material::SituationToAnswer => &[
-            "<p>You borrowed a book from the village library for a friend, who has left it on a bus. You go to the librarian to explain what happened and to offer a way to put it right. What would you say to the librarian?</p>",
-        ],
-        Material::PromptingSentence => &[
-            "<p>Gambar berikut menunjukkan pertambahan jumlah buku di perpustakaan desa selama empat tahun.</p>",
-        ],
+        Material::SituationToAnswer => vec![p(
+            "You borrowed a book from the village library for a friend, who has left it on a bus. You go to the librarian to explain what happened and to offer a way to put it right. What would you say to the librarian?",
+        )],
+        Material::PromptingSentence => vec![p(
+            "Gambar berikut menunjukkan pertambahan jumlah buku di perpustakaan desa selama empat tahun.",
+        )],
     };
     let language = (material != Material::PromptingSentence).then_some(Language::English);
-    block(language, lines.iter().map(|&line| line.to_owned()))
+    element(in_language("div", language), shown)
 }
 
 /// A paragraph of which each second word after the first sentence lacks its

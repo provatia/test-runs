@@ -1,12 +1,19 @@
+/** What the head of the screen of a candidate offers. */
 import type { Scope } from "@provatia/platform-client";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
+import { ENGLISH as CANDIDATES } from "../../../../src/locales/candidates/english.ts";
 import { CandidateRecordScreen } from "../../../../src/screens/candidates/candidate-record.tsx";
-import { answerRequests, showScreen } from "../../../support.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  press,
+  showScreen,
+} from "../../../support.tsx";
 
-/** What the head of the screen of a candidate offers with `scopes`. */
-async function offered(scopes: readonly Scope[]): Promise<readonly string[]> {
-  answerRequests(() => ({
+/** The screen of a candidate with `scopes`, whose head stands open. */
+async function openHead(scopes: readonly Scope[]) {
+  const asked = answerRequests(() => ({
     id: "cnd_01m92pkxq2ebc9va3d6mefk9v4",
     name: "Budi Santoso",
     reference: "S-001",
@@ -32,6 +39,12 @@ async function offered(scopes: readonly Scope[]): Promise<readonly string[]> {
     .poll(() => host.querySelector("h1")?.textContent)
     .toBe("Budi Santoso");
   host.querySelector<HTMLElement>(".staff-actions button")?.click();
+  return { host, asked };
+}
+
+/** What the head offers with `scopes`. */
+async function offered(scopes: readonly Scope[]): Promise<readonly string[]> {
+  const { host } = await openHead(scopes);
   await expect
     .poll(() => host.querySelectorAll(".staff-actions [popover] > *").length)
     .toBe(host.querySelector(".staff-actions") === null ? 0 : 1);
@@ -45,4 +58,30 @@ test("who changed a candidate is offered to those who may read the audit trail, 
     "Who changed this",
   ]);
   expect(await offered(["candidates:read", "candidates:write"])).toEqual([]);
+});
+
+/** platform/staff-interface/candidates#Candidate who asks for their data */
+test("an administrator saves everything about a candidate as a file named by their number", async () => {
+  const saved: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(this.download);
+  });
+  const { host, asked } = await openHead([
+    "candidates:read",
+    "audit:read",
+    "examinations:read",
+    "invigilation:read",
+    "results:read",
+    "content:read",
+    "marks:read",
+  ]);
+  press(buttonOf(host, CANDIDATES.copy));
+
+  await expect.poll(() => saved).toEqual(["S-001.zip"]);
+  expect(asked()).toContain(
+    "/v1/candidate-records/cnd_01m92pkxq2ebc9va3d6mefk9v4/export",
+  );
+  expect(host.textContent).toContain(CANDIDATES.copyPurpose);
 });

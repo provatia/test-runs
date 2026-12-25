@@ -26,91 +26,69 @@ flowchart LR
 
 | Needs | Because |
 |---|---|
-| Docker with Compose, pnpm, and a checkout of the release | The images are built from it |
+| Linux with Docker and Compose, pnpm, curl, OpenSSL, and a checkout of the release | The images are built from it |
 | 1,830 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
 | Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, and for the last 2 GB of each service's | A full disk stops PostgreSQL, and with it every save |
-| Three names of a domain that lead to the machine, and a certificate for them | Others than the machine's own browsers reach it over HTTPS alone |
+| The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine, and a certificate for them | Browsers reach it over HTTPS alone |
 
 One machine is away until it is back, or its [backup](operating.md#backup) is restored on another. [Several](#on-several-machines) go on when one is lost.
 
 ## On one machine
 
-`installation/compose.yaml` starts PostgreSQL and the three services from their release images, whose bundles `pnpm build` writes first:
+`installation/installation.sh` installs from the root of the checkout and keeps the installation from then on. Whoever gives its commands may use Docker and write `/etc/provatia`, as root does:
 
 ```sh
-pnpm install
-pnpm build
+installation/installation.sh install example.org /etc/letsencrypt/live/example.org
 ```
 
-Make the passwords and the keys once:
+The first argument is the domain. The second is the directory with `fullchain.pem` and `privkey.pem`, such as the one that certbot keeps for a certificate. The command builds the images, which takes some minutes, prepares the databases, and starts PostgreSQL, the kernel, the assessment platform, and the [proxy](#in-front-of-the-services) that publishes the two. It has ended well once `https://exams.example.org` answers. When a step before that fails, it says why, and leaves nothing behind but the copy of the certificate.
 
-```sh
-export PROVATIA_POSTGRES_PASSWORD=$(openssl rand -hex 16)
-export PROVATIA_KERNEL_DATABASE_PASSWORD=$(openssl rand -hex 16)
-export PROVATIA_LTI_DATABASE_PASSWORD=$(openssl rand -hex 16)
-export PROVATIA_PLATFORM_DATABASE_PASSWORD=$(openssl rand -hex 16)
-export PROVATIA_LTI_SECRET_KEY=$(openssl rand -base64 32)
-export PROVATIA_PLATFORM_SECRET_KEY=$(openssl rand -base64 32)
-```
+| In `/etc/provatia` | Is |
+|---|---|
+| `installation.env` | The domain, the URLs, the passwords, and the keys, which the command makes. Copy it to where the installation's [secrets are held](data-protection.md#keys-and-secrets): it opens every backup, and nothing else does |
+| `certificates/` | A copy of the certificate and its key, since the links in certbot's directory lead out of what a container sees |
+| `backups` | A link to where the last [backup](operating.md#backup) was written |
 
-Keep them where the installation's [secrets are held](data-protection.md#keys-and-secrets): every later `installation` command needs the same ones, and these lines, run again, make others, which open neither the databases nor what is sealed in them.
-
-A second file says how browsers reach the services. `installation/compose.proxy.yaml` publishes them over HTTPS, behind a [proxy](#in-front-of-the-services), and nothing else. Have the names `kernel`, `lti`, and `exams` of your domain lead to the machine, put a certificate for the three as `fullchain.pem` and `privkey.pem`, files and not links, in one directory, and give:
-
-```sh
-export PROVATIA_DOMAIN=example.org
-export PROVATIA_CERTIFICATE_DIRECTORY=/etc/provatia/certificates
-export PROVATIA_KERNEL_PUBLIC_URL=https://kernel.$PROVATIA_DOMAIN
-export PROVATIA_LTI_PUBLIC_URL=https://lti.$PROVATIA_DOMAIN/
-export PROVATIA_PLATFORM_PUBLIC_URL=https://exams.$PROVATIA_DOMAIN/
-installation() {
-  docker compose --file installation/compose.yaml --file installation/compose.proxy.yaml "$@"
-}
-```
-
-For a trial by browsers of the machine itself, without a domain, `installation/compose.host-network.yaml` has the services share its network instead, and answers at `http://127.0.0.1:8080` (the kernel), `:8081/` (the LTI tool), and `:8082/` (the assessment platform):
-
-```sh
-export PROVATIA_KERNEL_PUBLIC_URL=http://127.0.0.1:8080
-installation() {
-  docker compose --file installation/compose.yaml --file installation/compose.host-network.yaml "$@"
-}
-```
-
-Either way, build the images with `installation build`, prepare the databases, and start everything:
-
-```sh
-installation up --detach --wait postgres &&
-  installation run --rm --no-deps kernel migrate &&
-  installation run --rm --no-deps lti-tool migrate &&
-  installation run --rm --no-deps platform migrate &&
-  installation up --detach
-```
-
-- Each service connects to PostgreSQL as a role of its own, `provatia`, `provatia_lti`, or `provatia_platform`, which owns its database, may create roles, and is no superuser. No other role may connect to that database.
+- `installation/compose.yaml` and `installation/compose.proxy.yaml` describe the containers. Each service connects to PostgreSQL as a role of its own, `provatia`, `provatia_platform`, or `provatia_lti`, which owns its database, may create roles, and is no superuser. No other role may connect to that database.
 - No service has a Linux capability, gains a privilege, or writes outside its volumes, which are `postgres` and the kernel's `objects`.
 - Docker starts a service again that stopped by itself, such as one that reached its memory limit, and each one after the machine has started again.
 - Of the log of each service, Docker keeps at least the last 1.9 GB, which hold the records of about 7 million requests, and deletes what is older.
-- `PROVATIA_KERNEL_PORT`, `PROVATIA_LTI_PORT`, `PROVATIA_PLATFORM_PORT`, and `PROVATIA_POSTGRES_PORT` name other ports of the machine than `8080`, `8081`, `8082`, and `5434`.
 
-`pnpm test-installation` gives the commands of this guide and of [Operating](operating.md) from here on, with ports of its own: a learner is launched, an administrator publishes an examination whose candidates go on from a restored backup, the proxy bounds what it says, and neither an upgrade nor the loss of a database server costs an acknowledged answer.
+`installation/installation.sh compose down --volumes` deletes everything that the machine holds of the installation, and with `/etc/provatia` removed too, `install` begins anew, as after a loss of power half-way.
+
+To try Provatia on a computer without a domain, [run it locally](../README.md#run-the-whole-system-locally).
+
+`pnpm test-installation` gives the script each of its commands: a learner is launched, an administrator publishes an examination whose candidates go on from a restored backup, the proxy bounds what it says, and neither an upgrade nor the loss of a database server costs an acknowledged answer.
+
+### The LTI tool
+
+Learners who come from a learning platform need the [LTI tool](lti-tool.md). Have the name `lti` of the domain lead to the machine too, with a certificate that covers it, copied as a [renewed one](#in-front-of-the-services) is, and add the tool, on the first day or while candidates answer:
+
+```sh
+installation/installation.sh add-lti-tool
+```
+
+It makes the tool's password, key, and database, and starts it. Copy `installation.env` again, since two secrets are new in it.
 
 ### The first organisation
 
-An organisation of the assessment platform is bound to a tenant of the kernel, through an API credential of that tenant. Its first administrator creates the others:
-
 ```sh
-tenant=$(installation run --rm --no-deps kernel tenant create --name "Example School")
-credential=$(installation run --rm --no-deps kernel credential issue --tenant "$tenant" \
-  --scope content:read --scope content:write --scope deliveries:read --scope deliveries:write \
-  --scope attempts:read --scope attempts:write --scope events:read --scope results:read --scope results:score)
-organization=$(installation run --rm --no-deps --interactive platform organization create \
-  --name "Example School" <<<"$credential")
-installation run --rm --no-deps platform staff create-administrator --organization "$organization" \
-  --email-address rina@example.org --display-name "Rina Halim"
+installation/installation.sh new-customer
 ```
 
-The last command prints an invitation link, which the operator hands to the administrator: through it they set a password and enrol in two-step verification, once, within 72 hours, and go on with the [staff guide](staff-guide.md). An email address belongs to one staff member of the installation.
+The command asks for the name of the organisation, and for the name and the email address of its first administrator, who creates the others. It prints an invitation link, which the operator hands to the administrator: through it they set a password and enrol in two-step verification, once, within 72 hours, and go on with the [staff guide](staff-guide.md). An email address belongs to one staff member of the installation.
+
+An organisation is bound to a tenant of the kernel, through an API credential of that tenant. On [several machines](#on-several-machines) these commands of the two services create it:
+
+```sh
+tenant=$(provatia-kernel tenant create --name "Example School")
+credential=$(provatia-kernel credential issue --tenant "$tenant" \
+  --scope content:read --scope content:write --scope deliveries:read --scope deliveries:write \
+  --scope attempts:read --scope attempts:write --scope events:read --scope results:read --scope results:score)
+organization=$(provatia-platform organization create --name "Example School" <<<"$credential")
+provatia-platform staff create-administrator --organization "$organization" \
+  --email-address rina@example.org --display-name "Rina Halim"
+```
 
 Give this credential to no other client: the kernel starts an attempt for whoever holds one with `attempts:write`, with no access code, window, or invigilator's admission, and the organisation's audit trail does not show it. It therefore refuses the tenant a second one.
 
@@ -135,13 +113,27 @@ A service holds up to 66 kB for each waiting request ([Capacity](kernel.md#capac
 - A bound on connections would not do: over HTTP/2 one connection carries many requests. The player sends a save again after a 429 ([The life of an answer](player.md#the-life-of-an-answer)).
 - Over plain HTTP the proxy sends on to HTTPS only the pages of the assessment platform, whose address people type, and answers 403 to every API: a client given an `http` address by mistake would otherwise send its secret in the clear with each request, and nobody would learn of it.
 - The services speak plain HTTP to the proxy, so between machines their network encrypts ([Between the services](data-protection.md#between-the-services)).
+- A service closes a connection on which no request has come for 30 seconds, and the proxy closes its own after 20. A proxy that keeps them longer now and then sends a request as the service closes the connection, and answers it 502.
 - While a service does not answer, the proxy shows `installation/proxy/away.html` in its place, in both languages.
 
-`installation exec proxy nginx -s reload` takes up a renewed certificate. Docker must show the proxy the address of each client, which rootless Docker does not by default: every client then counts as one.
+Docker must show the proxy the address of each client, which rootless Docker does not by default: every client then counts as one.
+
+A renewed certificate is copied again, and the proxy takes it up. certbot does both after each renewal when it is given these commands as `--deploy-hook`, for which it sets `RENEWED_LINEAGE`:
+
+```sh
+cp "$RENEWED_LINEAGE/fullchain.pem" "$RENEWED_LINEAGE/privkey.pem" /etc/provatia/certificates/ &&
+  /opt/provatia/installation/installation.sh compose exec --no-TTY proxy nginx -s reload
+```
 
 ## Configuration
 
-Every setting is an environment variable. A command reads those it uses, and stops before it does anything, with exit status 2 and the variable's name, when one is missing or invalid. `installation/compose.yaml` sets those that an installation by Compose needs; what it leaves out is added to the `environment` of the service.
+Every setting is an environment variable. A command reads those it uses, and stops before it does anything, with exit status 2 and the variable's name, when one is missing or invalid. `installation/compose.yaml` sets those that an installation on one machine needs. What it leaves out goes into a Compose file of your own, under the `environment` of the service, which a line at the end of `/etc/provatia/installation.env` adds:
+
+```sh
+COMPOSE_FILE=$COMPOSE_FILE:/etc/provatia/compose.yaml
+```
+
+`installation/installation.sh compose up --detach` then starts again each service whose settings changed.
 
 ### Of every service
 
@@ -172,7 +164,6 @@ Two dependencies read the environment too:
 | `PROVATIA_S3_REGION` | No | The region the requests are signed for; `us-east-1` when unset |
 | `PROVATIA_DATABASE_URL_<NAME>` | No, and read by every command | The URL of a further database for tenants: `PROVATIA_DATABASE_URL_EU2` configures `eu2`. That of `PROVATIA_DATABASE_URL` is named `main`, holds the tenant directory, and may hold tenants |
 | `PROVATIA_DATABASE_POOL_SIZE` | No | The most connections an instance keeps to each database for requests; `32` when unset |
-| `PROVATIA_ASSET_URL_WINDOW` | No | The seconds an asset URL's validity window lasts, from `600`, which leaves the player time to retrieve an item again; `3600` when unset ([Assets](kernel-api/assets.md#validity-and-caching)) |
 | `PROVATIA_OPERATOR_CREDENTIAL` | For the [operator endpoints](kernel-api/operator.md) | Their bearer token, of 43 characters or more, as `openssl rand -base64 32` prints; when unset, they refuse every request |
 | `PROVATIA_CAT_CREDENTIAL_KEY` | To deliver adaptive sections | The [key](#keys) that seals the credentials of [CAT engines](kernel.md#cat-engines) |
 | `PROVATIA_SECOND_CAT_CREDENTIAL_KEY` | For `replace-key` | A second key, while [one replaces the other](operating.md#replacing-a-key) |
@@ -217,13 +208,13 @@ Each service has a database of its own, of PostgreSQL 17 or later:
 
 - The user of its URL owns it, and has `CREATEROLE`, since the migrations create the roles that keep one customer's rows from another's requests.
 - One server for all three lets a [backup](operating.md#backup), and a [standby](#on-several-machines), hold them as of one moment, which an entry that names an attempt needs.
-- A database on another machine is given with `?sslmode=verify-full`, or with `?sslmode=disable` for plain text inside a private network. A service refuses to start on a URL that states neither, since the connection would go on unencrypted when the server offers no TLS, and trust any certificate.
+- A database on another machine is given with `?sslmode=verify-full`, or with `?sslmode=disable` for plain text inside a private network. A service refuses to start on a URL that states neither, since the connection would go on unencrypted when the server offers no TLS, or trust any certificate. Where a provider's certificate is of an authority of its own, `&sslrootcert=` after the first gives the path of its file in the container; where it does not name the host, as Cloud SQL's does not by default, choose an authority there whose certificates do, or run the provider's proxy beside the service and give its address with the second.
 
 An instance holds at most this many connections, which `max_connections` of the server must cover, with those of one more kernel during an upgrade:
 
 | Instance of | To its database |
 |---|---|
-| The kernel | 39 to `main`: `PROVATIA_DATABASE_POOL_SIZE` for requests, `32` when unset, 2 for notifications, and 5 for the tenant directory, so that requests never hold up an operator or a suspension. 34 to each further one, and 1 more on the instance that reads the [gauges](operating.md#telemetry) |
+| The kernel | 38 to `main`: `PROVATIA_DATABASE_POOL_SIZE` for requests, `32` when unset, 2 for notifications, and 4 for the tenant directory, so that requests never hold up an operator. 34 to each further one, and 1 more on the instance that reads the [gauges](operating.md#telemetry) |
 | The assessment platform | 12: 10 for requests and what no request triggers, and 2 for notifications |
 | The LTI tool | 10 |
 
@@ -256,7 +247,7 @@ PostgreSQL's clock gives the time of an attempt, of an expiry, and of the kernel
 | Service | What | Off by more than | Then |
 |---|---|---|---|
 | Kernel | Whether an `ends_at` given for a delivery is in the future | Any time | An end as near as the difference is refused, or one just passed is taken, which ends the delivery at once |
-| | Whether an asset URL is [valid](kernel-api/assets.md#validity-and-caching) | The validity window, 10 minutes or more | A URL another instance gave is refused with `grant_expired` |
+| | Whether an asset URL is [valid](kernel-api/assets.md#validity-and-caching) | 1 hour | A URL just given is refused with `grant_expired` |
 | | Whether an object that no row names is old enough to remove | About 30 minutes from the object store's | An object just stored is removed before a row names it |
 | Assessment platform | When admission opens and ends | Any time | Candidates enter as much early or late |
 | | The period of a [start code](platform-api/admission.md#start-codes), and of the code of a staff member's authenticator | Any time | A right code is refused until the instance's clock reaches its period, and is then taken |
@@ -296,11 +287,14 @@ flowchart TD
 
 By its own guide ("Failover Master Server", "Replication", "Filer Store Replication"), SeaweedFS needs for this three masters, `-defaultReplication=001` over three machines, and one metadata store that its filers share. That was not tried here.
 
-A provider's balancer, bucket, and managed database with a standby take the place of all this. Ask of the database whether a commit waits for the standby.
+A provider's bucket, managed database with a standby, and balancer take the place of the object store, the servers of PostgreSQL, and the address that moves between the proxies:
+
+- Ask of the database whether a commit waits for the standby.
+- Take a balancer that passes on connections, with the address of each client, by which the proxies [count](#in-front-of-the-services). A balancer of requests in place of the proxies fails some of them: AWS's Application Load Balancer keeps an idle connection for 60 seconds unless told otherwise ("Connection idle timeout" in its guide), and told less than 55 it cuts off the requests that wait so long for an event.
 
 ### Images of your own registry
 
-`installation build` builds what `Dockerfile` names, so that hosts without a checkout get the images from a registry:
+`Dockerfile` builds the image of each service, so that hosts without a checkout get them from a registry:
 
 ```sh
 docker build --target kernel --tag provatia-kernel .
@@ -349,7 +343,7 @@ archive_timeout = 60
 restore_command = 'cp /archive/%f %p'
 ```
 
-- `max_connections` covers the 122 connections of two instances of each service, and the 39 of a third kernel during an [upgrade](operating.md#upgrades).
+- `max_connections` covers the 120 connections of two instances of each service, and the 38 of a third kernel during an [upgrade](operating.md#upgrades).
 - `/archive` stands for storage that outlives each of the three. A tool that archives into an object store has commands of its own.
 - A standby that was away reads from the archive what it missed. A replication slot would have the primary keep it instead, until its disk is full.
 

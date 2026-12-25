@@ -1,11 +1,13 @@
 import { expect, type Page } from "@playwright/test";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import type { CandidatesRead } from "@provatia/platform-client";
 import { editedPackage } from "@provatia/platform-testing/packages";
-import { scrollsHorizontally } from "@provatia/platform-testing/screen-check";
 import { endTest } from "@provatia/player-testing/end-test";
 
+import { ATTEMPT_STRINGS } from "../../src/locales/attempt.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import { INDONESIAN } from "../../src/locales/indonesian.ts";
+import { CHOICE_LABELS } from "../../src/locales/languages.ts";
 import {
   CANDIDATE_NAME,
   close,
@@ -129,6 +131,67 @@ test("a candidate with attempts left opens the answers of the first from the sta
   await expect(page.getByRole("radio", { name: "Two" })).not.toBeChecked();
 });
 
+/** platform/candidate-interface#Practice test read at its end */
+test("a practice test read at its end shows the rank so far by the first attempt, the answers with their solutions, and the attempts left, which a second one leaves as it is", async ({
+  page,
+}) => {
+  const examination = await publishedExamination(
+    "score_responses_and_solutions",
+    {
+      archive: editedPackage("examination", [
+        {
+          path: "test.xml",
+          from: '<qti-assessment-section identifier="S1"',
+          to: '<qti-item-session-control show-solution="true"/><qti-assessment-section identifier="S1"',
+        },
+      ]),
+      admittedBy: "automatic",
+      attemptLimit: 3,
+      resultsReleased: "at_completion",
+      solutionsShown: "at_completion",
+      rank: { outcomes: ["SCORE"], shown_to_candidates: true },
+    },
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  const words = ENGLISH.result;
+  for (const [scored, left] of [
+    [0, 2],
+    [1, 1],
+  ] as const) {
+    await enterCode(page, examination.accessCode);
+    await pressStart(page);
+    if (scored === 1) {
+      await page.getByRole("radio", { name: "Two" }).click();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    }
+    await endTest(page);
+
+    await expect(page.locator(".rank")).toHaveText(words.rankSoFar("1", "1"), {
+      timeout: 40_000,
+    });
+    await expect(page.locator(".score")).toHaveText(
+      new RegExp(`^\\s*${String(scored)}\\s+of 12\\s*$`),
+    );
+    await expect(page.locator(".standing .beside")).toContainText(
+      ATTEMPT_STRINGS.en.rankedBy.first,
+    );
+    const [attemptsLeft = ""] = ATTEMPT_STRINGS.en
+      .attemptsLeft(left, "|")
+      .split("|");
+    await expect(page.getByRole("main").getByText(attemptsLeft)).toBeVisible();
+  }
+  expect(await layoutFailures(page)).toEqual([]);
+
+  await page.getByRole("button", { name: words.reviewWithSolutions }).click();
+  await expectPage(page, ENGLISH.review.title);
+  await expect(
+    page
+      .locator("provatia-review")
+      .getByRole("heading", { name: "Correct answer", exact: true })
+      .first(),
+  ).toBeVisible();
+});
+
 test("a result whose candidates read the score alone offers no review", async ({
   page,
 }) => {
@@ -223,7 +286,7 @@ test("a released result shows the outcomes the test declares for candidates that
           Math.abs(label.y - value.y) < value.height),
     ).toBe(true);
   }
-  expect(await scrollsHorizontally(page)).toBe(false);
+  expect(await layoutFailures(page)).toEqual([]);
 });
 
 /**
@@ -244,7 +307,7 @@ test("a closed examination whose results are not released says so in the languag
   await expect(reviewOf(page)).toHaveCount(0);
 
   await page
-    .getByRole("combobox", { name: ENGLISH.language })
+    .getByRole("combobox", { name: CHOICE_LABELS.en })
     .selectOption("id");
   await expectPage(page, INDONESIAN.closed.title);
   await page.getByRole("button", { name: INDONESIAN.toEntry }).click();

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use provatia_qti_runtime::{ItemSession, ItemState};
 use provatia_service_testing::content::edited;
-use provatia_service_testing::wait_for_locks;
+use provatia_service_testing::{database_now, wait_for_locks};
 use provatia_test_cat_engine::{Operation, TestCatEngine};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -22,36 +22,25 @@ use crate::support::adaptive::{
 use crate::support::documents::{timed_planets, timed_section_planets};
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, attempt_uuid, choice, lock_table, poll,
+    CANDIDATE, CandidateAttempt, SCOPES, Tenant, attempt_uuid, choice, lock_table, poll,
     seconds_left,
 };
 
-/// The time limit of a test that acts before it elapses: 6 seconds, of
-/// which starting the attempt and presenting an item took up to 1.5 at a
-/// load of 29 on 10 processors.
-const SHORT_LIMIT: &str = r#"<qti-time-limits max-time="6"/>"#;
+/// The maximum time of a unit that a test lets elapse, which it does by
+/// [`CandidateAttempt::pass`].
+const LIMIT: Duration = Duration::from_mins(10);
 
-/// Waits until the maximum time of the timed unit `unit` has elapsed, of
-/// which `view` reports what was left. It sends no request, which would
-/// apply an elapsed one. The passage of time is the condition of each test
-/// that calls it.
-async fn elapsed(view: &Checked, unit: &str) {
-    assert_eq!(view.status, StatusCode::OK, "{}", view.text());
-    let left = Duration::from_secs_f64(seconds_left(&view.json(), unit));
-    tokio::time::sleep(left + Duration::from_millis(10)).await;
-}
+/// [`LIMIT`], as a test or a section states it.
+const LIMITED: &str = r#"<qti-time-limits max-time="600"/>"#;
 
 /// Keeps every deadline worker from the deadline of `attempt` for an hour,
 /// as the claim of an instance that stopped while it held the deadline
 /// would, so that only the candidate's next request applies its limits.
-/// Called as soon as the attempt starts, it holds the deadline well before
-/// [`SHORT_LIMIT`] elapses.
 async fn hold_deadline(attempt: &CandidateAttempt) {
     let held = sqlx::query(
-        "UPDATE attempt_deadlines SET claimed_until = $2 + interval '1 hour' WHERE attempt_id = $1",
+        "UPDATE attempt_deadlines SET claimed_until = now() + interval '1 hour' WHERE attempt_id = $1",
     )
     .bind(attempt_uuid(&attempt.id))
-    .bind(OffsetDateTime::now_utc())
     .execute(&attempt.tenant.database())
     .await
     .expect("the deadline is held");
@@ -179,7 +168,7 @@ async fn the_time_until_a_part_closes_runs_on_while_a_stage_is_awaited() {
     let url = engine.url().as_str();
     let tenant = Tenant::with_variables(&EVERY_SCOPE, &CAT_ENGINE_VARIABLES).await;
     let written = |time: OffsetDateTime| time.format(&Rfc3339).expect("the time is written");
-    let opens_at = OffsetDateTime::now_utc();
+    let opens_at = database_now(&tenant.database()).await;
     let (_, delivery) = tenant
         .client
         .deliver_with(
@@ -272,9 +261,9 @@ async fn the_candidate_is_told_no_time_of_an_invisible_section_and_a_client_is()
 /// kernel/candidate-session#Response after the limit
 #[tokio::test]
 async fn a_response_after_the_sections_maximum_time_is_refused() {
-    let attempt = CandidateAttempt::start_of_package(&timed_planets("", SHORT_LIMIT)).await;
-    let view = attempt.item().await;
-    elapsed(&view, "S1").await;
+    let attempt = CandidateAttempt::start_with_own_clock(&timed_planets("", LIMITED)).await;
+    attempt.view().await;
+    attempt.pass(LIMIT).await;
     let late = attempt.save("I1", "save-1", 0, "ChoiceB").await;
     assert_eq!(
         (late.status, late.code()),
@@ -290,13 +279,13 @@ async fn a_response_after_the_sections_maximum_time_is_refused() {
 /// kernel/candidate-session#Response that waited past the limit
 ///
 /// The trail is locked, so that the move holds the attempt's record, and the
-/// save waits for it, until the item's second has passed.
+/// save waits for it, until the item's time has passed.
 #[tokio::test]
 async fn a_save_that_waited_for_the_move_to_its_item_past_the_items_time_is_refused() {
-    let attempt = CandidateAttempt::start_of_package(&edited(
+    let attempt = CandidateAttempt::start_with_own_clock(&edited(
         "test.xml",
         r#"href="items/item-2.xml"/>"#,
-        r#"href="items/item-2.xml"><qti-time-limits max-time="1"/></qti-assessment-item-ref>"#,
+        &format!(r#"href="items/item-2.xml">{LIMITED}</qti-assessment-item-ref>"#),
     ))
     .await;
     attempt.view().await;
@@ -310,7 +299,7 @@ async fn a_save_that_waited_for_the_move_to_its_item_past_the_items_time_is_refu
         },
         async {
             wait_for_locks(&database, 2).await;
-            tokio::time::sleep(Duration::from_millis(1_100)).await;
+            attempt.pass(LIMIT).await;
             trail.rollback().await.expect("the trail is released");
         }
     );
@@ -324,13 +313,13 @@ async fn a_save_that_waited_for_the_move_to_its_item_past_the_items_time_is_refu
 /// kernel/candidate-session#Late submission allowed
 #[tokio::test]
 async fn a_response_after_the_maximum_time_of_a_section_allowing_late_submission_is_recorded() {
-    let attempt = CandidateAttempt::start_of_package(&timed_planets(
+    let attempt = CandidateAttempt::start_with_own_clock(&timed_planets(
         "",
-        r#"<qti-time-limits max-time="6" allow-late-submission="true"/>"#,
+        r#"<qti-time-limits max-time="600" allow-late-submission="true"/>"#,
     ))
     .await;
-    let view = attempt.item().await;
-    elapsed(&view, "S1").await;
+    attempt.view().await;
+    attempt.pass(LIMIT).await;
     let late = attempt.save("I1", "save-1", 0, "ChoiceB").await;
     assert_eq!(late.status, StatusCode::OK, "{}", late.text());
     assert_eq!(late.json()["responses"], choice("ChoiceB"));
@@ -339,14 +328,14 @@ async fn a_response_after_the_maximum_time_of_a_section_allowing_late_submission
 /// kernel/candidate-session#Section ended by the next request
 #[tokio::test]
 async fn a_sections_time_limit_that_has_elapsed_is_applied_when_the_attempt_is_next_accessed() {
-    let attempt = CandidateAttempt::start_of_package(&timed_planets("", SHORT_LIMIT)).await;
+    let attempt = CandidateAttempt::start_with_own_clock(&timed_planets("", LIMITED)).await;
     hold_deadline(&attempt).await;
-    let view = attempt.item().await;
+    attempt.view().await;
     assert_eq!(
         first_item_session(&attempt).await.state(),
         ItemState::Interacting
     );
-    elapsed(&view, "S1").await;
+    attempt.pass(LIMIT).await;
     assert_eq!(
         first_item_session(&attempt).await.state(),
         ItemState::Interacting,
@@ -362,10 +351,10 @@ async fn a_sections_time_limit_that_has_elapsed_is_applied_when_the_attempt_is_n
 /// kernel/candidate-session#Request refused after the test's time
 #[tokio::test]
 async fn a_save_refused_after_the_tests_time_leaves_the_attempt_completed() {
-    let attempt = CandidateAttempt::start_of_package(&timed_planets(SHORT_LIMIT, "")).await;
-    let view = attempt.item().await;
+    let attempt = CandidateAttempt::start_with_own_clock(&timed_planets(LIMITED, "")).await;
+    attempt.view().await;
     hold_deadline(&attempt).await;
-    elapsed(&view, "planets").await;
+    attempt.pass(LIMIT).await;
     let stored: String = sqlx::query_scalar("SELECT state FROM attempts WHERE attempt_id = $1")
         .bind(attempt_uuid(&attempt.id))
         .fetch_one(&attempt.tenant.database())
@@ -412,12 +401,15 @@ async fn a_maximum_time_past_the_clocks_range_never_elapses() {
 /// kernel/attempts#Time limit of a unit that allows late submission
 #[tokio::test]
 async fn the_trail_records_no_elapsed_time_limit_of_a_unit_that_allows_late_submission() {
-    let attempt = CandidateAttempt::start_of_package(&timed_planets(
-        SHORT_LIMIT,
-        r#"<qti-time-limits max-time="1" allow-late-submission="true"/>"#,
+    let attempt = CandidateAttempt::start_with_own_clock(&timed_planets(
+        LIMITED,
+        r#"<qti-time-limits max-time="60" allow-late-submission="true"/>"#,
     ))
     .await;
-    assert_eq!(attempt.item().await.status, StatusCode::OK);
+    attempt.view().await;
+    attempt.pass(Duration::from_mins(1)).await;
+    assert_eq!(attempt.follow(None, 0).await["state"], "in_progress");
+    attempt.pass(LIMIT).await;
     let completed = poll(
         async || attempt.follow(None, 0).await,
         |state| state["state"] == "completed",

@@ -138,20 +138,17 @@ pub(crate) async fn update_erasures(
 ///
 /// Returns a failure of the database.
 pub(super) async fn end(connection: &mut PgConnection, start: StartId) -> Result<(), sqlx::Error> {
-    let left: Option<i32> = sqlx::query_scalar(
-        "UPDATE launch_starts SET launches = launches - 1 WHERE launch_start_id = $1
-         RETURNING launches",
+    // A row that another launch's end has locked is compared again as that
+    // leaves it.
+    sqlx::query(
+        "MERGE INTO launch_starts USING (VALUES ($1::bigint)) AS ended (id) ON launch_start_id = id
+         WHEN MATCHED AND launches = 1 THEN DELETE
+         WHEN MATCHED THEN UPDATE SET launches = launches - 1",
     )
     .bind(start.0)
-    .fetch_optional(&mut *connection)
-    .await?;
-    if left == Some(0) {
-        sqlx::query("DELETE FROM launch_starts WHERE launch_start_id = $1")
-            .bind(start.0)
-            .execute(connection)
-            .await?;
-    }
-    Ok(())
+    .execute(connection)
+    .await
+    .map(drop)
 }
 
 /// Those of `attempts` that the tool has not recorded, through any learning
@@ -292,10 +289,11 @@ mod tests {
     use super::*;
     use crate::launch::attempts::tests::register;
     use provatia_lti_tool_testing::ToolDatabase;
+    use provatia_service_testing::wait_for_locks;
 
     /// Two launches of one learner share a row, which the last to end
-    /// deletes; one settled between them stays, since it was listed with
-    /// fewer launches.
+    /// deletes, also where they end at once; one settled between them stays,
+    /// since it was listed with fewer launches.
     #[tokio::test]
     async fn the_launches_of_a_learner_share_a_row_until_the_last_has_ended() {
         let database = ToolDatabase::create().await;
@@ -335,5 +333,24 @@ mod tests {
             transaction.commit().await.expect("a commit");
             assert_eq!(left().await.len(), still_left);
         }
+
+        begin().await;
+        let start = begin().await.start;
+        let ending = async || {
+            let mut transaction = registration_transaction(pool, registration).await?;
+            end(&mut transaction, start).await?;
+            Ok::<_, sqlx::Error>(transaction)
+        };
+        let one = ending().await.expect("an end");
+        let (committed, other) = tokio::join!(
+            async {
+                wait_for_locks(pool, 1).await;
+                one.commit().await
+            },
+            async { ending().await?.commit().await }
+        );
+        committed.expect("a commit");
+        other.expect("the other end");
+        assert_eq!(left().await.len(), 0);
     }
 }

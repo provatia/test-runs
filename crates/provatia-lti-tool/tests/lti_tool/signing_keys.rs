@@ -167,11 +167,11 @@ async fn a_rotated_key_is_published_at_once_and_signs_from_a_minute_later() {
 
 /// lti/messages#Message signed before rotation
 #[tokio::test]
-async fn the_previous_key_is_published_a_minute_after_a_rotation() {
+async fn the_previous_key_is_published_9_minutes_after_a_rotation() {
     let tool = Installation::start(KERNEL).await;
     let previous = signing(&tool).await;
     rotate(&tool).await;
-    rotated_ago(&tool, 1).await;
+    rotated_ago(&tool, 9).await;
     assert!(published(&tool).await.contains(&previous));
 }
 

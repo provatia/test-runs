@@ -114,7 +114,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await press(assembly.submitRevision(2));
       await expect(heading).toHaveText(title);
       await expect(main).toContainText(words.someShuffled(2, 3));
-      await expect(main).toContainText(words.reached);
+      await expect(main).toContainText(used.reached);
       await expect(holders).toContainText(used.keeps("1"));
       await check();
       const { data } = await asStaff<{

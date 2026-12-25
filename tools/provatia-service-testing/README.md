@@ -4,7 +4,8 @@
 
 | Helper | Is |
 |---|---|
-| `TestDatabase` | A PostgreSQL database of the test's own, dropped with it, or by the next run where its process was killed, on the server of [Configuration](../../docs/testing.md#configuration); its dump; its copy, restored from one; its connections ended and refused; one whose owner is no superuser, as an installation has it; and its clock set off this computer's, which `PROVATIA_TEST_DATABASE_CLOCK_SHIFT` asks for |
+| `TestDatabase` | A PostgreSQL database of the test's own, dropped with it, or by the next run where its process was killed, on the server of [Configuration](../../docs/testing.md#configuration); its dump; its copy, restored from one; its connections ended and refused; one whose owner is no superuser, as an installation has it; and one whose clock is off the server's |
+| `server_url` | The URL of that server's own database, for a test that needs no table |
 | `StatementLog` | The statements that a database is sent, so that a test counts them |
 | `foreign_keys_without_an_index` | The foreign keys for which a deletion reads the whole table |
 | `LocalServer`, `StandIn` | A router on a local port; a server that gives one answer and keeps what it was asked |
@@ -13,9 +14,11 @@
 | `CuttingProxy` | A PostgreSQL server whose connection is lost at one message of a transaction |
 | `wait_for_locks` | That as many connections to a database wait for a lock, by which a test knows that its requests wait for each other |
 | `database_now` | The time by a database's own clock, with which a test compares what `now()` stored there, since that clock and the test's differ |
+| `pass_time` | An hour that passes at once by the clock of a database that has its own, so that a test of a time limit does not wait for it |
 | `Description` | A service's OpenAPI description, which a response must match, with no member or status it does not name |
 | `LogCapture`, `metric_data` | The log records of the test's process, and the metrics a `StandIn` received as a collector |
 | `http_client`, `output`, `output_with_input`, `output_within` | Requests, and child processes |
+| `stops_while_it_starts` | A service that is told to stop while it waits for its database |
 | `content` | The packages of `content/`: the files of `content/planets`, one file, the package with one file edited, a ZIP archive of files, or a writer of one to which a test adds entries; and the files of any other package whole |
 | `validate_against_schema` | A document held to an XSD of QTI 3, by `xmllint` |
 | `remove_on_drop`, `seconds_since_epoch` | What the helpers above and the tests of tokens use |

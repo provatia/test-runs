@@ -13,19 +13,7 @@ secret() {
 # Prints 32 random bytes in base64, as a key that a service seals its
 # secrets with.
 sealing_key() {
-  node --eval 'process.stdout.write(crypto.randomBytes(32).toString("base64"))'
-}
-
-# Exports the secrets that installation/compose.yaml requires, new on each run.
-installation_secrets() {
-  PROVATIA_POSTGRES_PASSWORD=$(secret)
-  PROVATIA_KERNEL_DATABASE_PASSWORD=$(secret)
-  PROVATIA_LTI_DATABASE_PASSWORD=$(secret)
-  PROVATIA_PLATFORM_DATABASE_PASSWORD=$(secret)
-  PROVATIA_LTI_SECRET_KEY=$(sealing_key)
-  PROVATIA_PLATFORM_SECRET_KEY=$(sealing_key)
-  export PROVATIA_POSTGRES_PASSWORD PROVATIA_KERNEL_DATABASE_PASSWORD PROVATIA_LTI_DATABASE_PASSWORD \
-    PROVATIA_PLATFORM_DATABASE_PASSWORD PROVATIA_LTI_SECRET_KEY PROVATIA_PLATFORM_SECRET_KEY
+  head -c 32 /dev/urandom | base64
 }
 
 # A port of 127.0.0.1 on which nothing listens, kept for the service that is
@@ -34,12 +22,12 @@ free_port() {
   node --input-type=module --eval 'import { freePort } from "./tools/browser-testing/src/ports.ts"; console.log(await freePort());'
 }
 
-# Builds the release images of the services named, by the script's own
-# `installation`, which runs Compose. The variables that Dockerfile takes,
-# when they are set, say how it compiles them.
+# Builds the release images of the services named, or of every one, by the
+# script's own `installation`, which runs Compose. The variables that
+# Dockerfile takes, when they are set, say how it compiles them.
 build_images() {
-  bounded 3600 installation build --quiet --build-arg CARGO_PROFILE_RELEASE_LTO \
-    --build-arg CARGO_PROFILE_RELEASE_CODEGEN_UNITS --build-arg CARGO_PROFILE_RELEASE_OPT_LEVEL "$@" </dev/null
+  installation build --quiet --build-arg CARGO_PROFILE_RELEASE_LTO \
+    --build-arg CARGO_PROFILE_RELEASE_CODEGEN_UNITS --build-arg CARGO_PROFILE_RELEASE_OPT_LEVEL "$@"
 }
 
 # Runs its arguments from the second, with this shell's standard input,

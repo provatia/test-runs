@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use provatia_kernel_client::RoleView;
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
 use provatia_platform::results::rescorings;
@@ -127,7 +128,13 @@ impl Rescored {
 
     /// The answer to the rescoring with `version`, under the idempotency
     /// key `key`.
-    pub(crate) async fn rescore(&self, (item, version): &(String, i64), key: &str) -> Answer {
+    pub(crate) async fn rescore(&self, version: &(String, i64), key: &str) -> Answer {
+        self.rescore_by(&by_item(version), key).await
+    }
+
+    /// The answer to the rescoring with `replacement`, as a request states
+    /// it, under the idempotency key `key`.
+    async fn rescore_by(&self, replacement: &Value, key: &str) -> Answer {
         self.published
             .instance
             .with_session(
@@ -136,17 +143,17 @@ impl Rescored {
                 &self.administrator,
             )
             .header("Idempotency-Key", key)
-            .json(&json!({ "item": item, "version": version }))
+            .json(replacement)
             .send_checked()
             .await
     }
 
-    /// Asks for the rescoring with `version`, and fails between the
+    /// Asks for the rescoring with `replacement`, and fails between the
     /// kernel's answer and its own commit.
-    async fn rescore_failing_to_commit(&self, version: &(String, i64)) {
+    pub(crate) async fn rescore_failing_to_commit(&self, replacement: &Value) {
         let database = &self.published.instance.database;
         database.fail_commits_writing("audit_records").await;
-        let failed = self.rescore(version, "red-planet").await;
+        let failed = self.rescore_by(replacement, "red-planet").await;
         assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
         database.allow_commits_writing("audit_records").await;
         assert_eq!(self.recorded().await, (0, 1));
@@ -197,20 +204,8 @@ impl Rescored {
         scores
     }
 
-    /// The states of the `examination.rescored` events, whose actor is the
-    /// assessment platform.
-    async fn ended(&self) -> Vec<Value> {
-        sqlx::query_scalar(
-            "SELECT state::jsonb FROM events
-             WHERE type = 'examination.rescored' AND actor = 'assessment_platform'",
-        )
-        .fetch_all(&self.published.instance.database.pool)
-        .await
-        .expect("the events")
-    }
-
     /// The audit records of rescorings, and the rescorings not settled.
-    async fn recorded(&self) -> (i64, i64) {
+    pub(crate) async fn recorded(&self) -> (i64, i64) {
         sqlx::query_as(
             "SELECT (SELECT count(*) FROM audit_records
                      WHERE action = 'examination.rescore' AND actor = 'staff_member'),
@@ -232,7 +227,7 @@ impl Rescored {
 
     /// Settles the rescorings left unsettled, as the queue does once they
     /// are due.
-    async fn settle(&self) {
+    pub(crate) async fn settle(&self) {
         self.make_due().await;
         self.settle_due().await;
     }
@@ -243,6 +238,23 @@ impl Rescored {
             .await
             .expect("the rescorings are settled");
     }
+}
+
+/// The states of the `examination.rescored` events of `published`, whose actor
+/// is the assessment platform.
+pub(crate) async fn rescored_events(published: &Published) -> Vec<Value> {
+    sqlx::query_scalar(
+        "SELECT state::jsonb FROM events
+         WHERE type = 'examination.rescored' AND actor = 'assessment_platform'",
+    )
+    .fetch_all(&published.instance.database.pool)
+    .await
+    .expect("the events")
+}
+
+/// The version `version` of the item `item` as a request to rescore states it.
+fn by_item((item, version): &(String, i64)) -> Value {
+    json!({ "item": item, "version": version })
 }
 
 /// The package of a test of one adaptive item, whose answer `B` earns
@@ -348,12 +360,14 @@ pub(crate) async fn rescore_essay(published: &Published, administrator: &str, ma
             (path, corrected.into_bytes())
         })
         .collect();
-    rescore_with(published, administrator, &files, "examination-essay").await;
+    // The test counts the points of its items.
+    rescore_with(published, administrator, &files, "examination-mars").await;
 }
 
-/// Rescores the examination of `published` with the version of the item with
-/// the QTI identifier `identifier` that an import of the package of `files`
-/// stores, and waits until the kernel has re-evaluated its attempts.
+/// Rescores the examination of `published` with the version of the item, or
+/// of the test, with the QTI identifier `identifier` that an import of the
+/// package of `files` stores, and waits until the examination reports that it
+/// has ended.
 pub(crate) async fn rescore_with(
     published: &Published,
     administrator: &str,
@@ -363,18 +377,24 @@ pub(crate) async fn rescore_with(
     let imported: Value = import_package(&published.instance, &published.session, files)
         .await
         .json();
-    let item = imported["content"]
+    let content = imported["content"]
         .as_array()
         .into_iter()
         .flatten()
         .find(|content| content["qti_identifier"] == identifier)
-        .expect("the item");
+        .expect("the content");
+    let version = &content["version"];
+    let request = if content["kind"] == "test" {
+        json!({ "test_version": version })
+    } else {
+        json!({ "item": content["id"], "version": version })
+    };
     let rescored = published
         .instance
         .post(
             &format!("/v1/examinations/{}/rescoring", published.examination),
             administrator,
-            &json!({ "item": item["id"], "version": item["version"] }),
+            &request,
         )
         .await;
     assert_eq!(
@@ -383,9 +403,10 @@ pub(crate) async fn rescore_with(
         "{}",
         rescored.text()
     );
+    let path = format!("/v1/examinations/{}", published.examination);
     within(Duration::from_secs(30), || async {
-        let delivery = published.kernel.get_delivery(&published.delivery).await;
-        delivery.expect("the delivery").rescoring.is_none()
+        let examination = published.instance.read(&path, administrator).await;
+        examination.get("rescoring").is_none()
     })
     .await;
 }
@@ -394,7 +415,7 @@ pub(crate) async fn rescore_with(
 async fn essay_score(published: &Published) -> Option<f64> {
     let essay = published
         .kernel
-        .get_result_item(&the_attempt(published).await, "ESSAY")
+        .get_result_item(&the_attempt(published).await, "ESSAY", RoleView::Scorer)
         .await
         .expect("the essay");
     essay
@@ -434,6 +455,7 @@ async fn a_corrected_answer_key_changes_each_score_it_decides_and_ends_with_one_
     assert_eq!(accepted.status(), StatusCode::ACCEPTED);
     let replacements = json!([{
         "item": corrected.0,
+        "title": "Red planet",
         "qti_identifier": "red-planet",
         "version": corrected.1,
     }]);
@@ -441,7 +463,7 @@ async fn a_corrected_answer_key_changes_each_score_it_decides_and_ends_with_one_
     within(Duration::from_secs(30), async || {
         // The events are read before the progress, so that one recorded
         // while attempts remain is seen.
-        let ended = rescored.ended().await;
+        let ended = rescored_events(&rescored.published).await;
         let progress = rescored.examination().await["rescoring"].clone();
         if progress["attempts_remaining"]
             .as_u64()
@@ -452,7 +474,7 @@ async fn a_corrected_answer_key_changes_each_score_it_decides_and_ends_with_one_
         !ended.is_empty()
     })
     .await;
-    let [ended] = &rescored.ended().await[..] else {
+    let [ended] = &rescored_events(&rescored.published).await[..] else {
         panic!("one event says that the rescoring has ended");
     };
     assert_eq!(ended["state"], "closed");
@@ -462,8 +484,8 @@ async fn a_corrected_answer_key_changes_each_score_it_decides_and_ends_with_one_
     assert!(after.get("rescoring").is_none(), "{after}");
     assert_eq!(
         rescored.scores().await,
-        [(1.0, 2), (0.0, 1)],
-        "the attempt whose score the key decides gains a revision"
+        [(1.0, 2), (0.0, 2)],
+        "each result names the key that scored it"
     );
     let (_, token) = rescored
         .published
@@ -480,7 +502,7 @@ async fn a_corrected_answer_key_changes_each_score_it_decides_and_ends_with_one_
     );
     assert_eq!(rescored.recorded().await, (1, 0));
     second_instance.read().await;
-    assert_eq!(rescored.ended().await.len(), 1);
+    assert_eq!(rescored_events(&rescored.published).await.len(), 1);
 }
 
 /// platform/rescoring#Item tried more than once
@@ -527,7 +549,7 @@ async fn a_score_that_a_rescoring_left_is_named_counted_and_found_until_a_later_
             accepted.text()
         );
         within(Duration::from_secs(30), async || {
-            rescored.ended().await.len() == ended
+            rescored_events(&rescored.published).await.len() == ended
         })
         .await;
         version.1
@@ -641,7 +663,7 @@ async fn a_score_left_since_the_version_shows_another_number_is_named_with_the_r
         accepted.text()
     );
     within(Duration::from_secs(30), async || {
-        !rescored.ended().await.is_empty()
+        !rescored_events(&rescored.published).await.is_empty()
     })
     .await;
     let result = rescored
@@ -675,7 +697,7 @@ async fn a_result_whose_rescoring_stops_has_no_rank_and_no_release_until_a_later
     // Where the result of the candidate who answered stands, and its rank.
     let standing = async |ended: usize| {
         within(Duration::from_secs(30), async || {
-            rescored.ended().await.len() == ended
+            rescored_events(&rescored.published).await.len() == ended
         })
         .await;
         published.compute_ranks().await;
@@ -778,17 +800,19 @@ async fn a_rescoring_repeated_after_a_failed_commit_rescores_once() {
     let corrected = rescored
         .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
         .await;
-    rescored.rescore_failing_to_commit(&corrected).await;
+    rescored
+        .rescore_failing_to_commit(&by_item(&corrected))
+        .await;
 
     let repeated = rescored.rescore(&corrected, "red-planet").await;
 
     assert_eq!(repeated.status(), StatusCode::ACCEPTED);
     assert_eq!(rescored.recorded().await, (1, 0));
     within(Duration::from_secs(30), async || {
-        !rescored.ended().await.is_empty()
+        !rescored_events(&rescored.published).await.is_empty()
     })
     .await;
-    assert_eq!(rescored.scores().await, [(1.0, 2), (0.0, 1)]);
+    assert_eq!(rescored.scores().await, [(1.0, 2), (0.0, 2)]);
 }
 
 #[tokio::test]
@@ -797,7 +821,9 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_for_who_asked_when_the_ker
     let corrected = rescored
         .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
         .await;
-    rescored.rescore_failing_to_commit(&corrected).await;
+    rescored
+        .rescore_failing_to_commit(&by_item(&corrected))
+        .await;
 
     rescored.settle().await;
 
@@ -823,7 +849,7 @@ async fn a_rescoring_the_kernel_never_received_is_not_recorded() {
     // A request lost on its way to the kernel, which no request can stage.
     sqlx::query(
         "INSERT INTO rescorings
-           (organization_id, rescoring_id, examination_id, item_id, version, actor, actor_id,
+           (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
             kernel_key, asked_at)
          SELECT organization_id, gen_random_uuid(), examination_id, $1, $2, 'staff_member',
                 gen_random_uuid(), 'never received', $3
@@ -851,7 +877,9 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_once_another_has_replaced_
     let corrected = rescored
         .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
         .await;
-    rescored.rescore_failing_to_commit(&corrected).await;
+    rescored
+        .rescore_failing_to_commit(&by_item(&corrected))
+        .await;
     let following = rescored
         .version_with("ChoiceB</qti-value>", "ChoiceC</qti-value>")
         .await;
@@ -876,8 +904,7 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_once_another_has_replaced_
 }
 
 /// The greatest score of an essay is corrected from 5 to 10 while a marker
-/// holds it, which changes no outcome, so the kernel's result goes on naming
-/// the earlier version: the marker is shown the corrected range and gives 8,
+/// holds it: the marker is shown the corrected range and gives 8,
 /// and once the next correction makes it 20, an administrator gives 15, which
 /// stays when a last one makes it 12.
 ///
@@ -958,7 +985,9 @@ async fn a_rescoring_recorded_while_the_queue_settles_it_is_recorded_once() {
     let corrected = rescored
         .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
         .await;
-    rescored.rescore_failing_to_commit(&corrected).await;
+    rescored
+        .rescore_failing_to_commit(&by_item(&corrected))
+        .await;
     rescored.make_due().await;
     let pool = &rescored.published.instance.database.pool;
     let mut repeat = pool.begin().await.expect("a transaction");

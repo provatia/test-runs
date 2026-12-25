@@ -11,6 +11,10 @@
     "verdict": "met",
     "runs": ["browser: flag a question"]
   },
+  "form-to-blueprint-recorded": {
+    "verdict": "met",
+    "runs": ["form.json"]
+  },
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["scores.json"]
@@ -22,10 +26,6 @@
   "identity-check-before-start": {
     "verdict": "met",
     "runs": ["browser: refused at the check"]
-  },
-  "item-exposure-limit": {
-    "verdict": "met",
-    "runs": ["browser: no question in common"]
   },
   "kinds-of-question": {
     "verdict": "met",

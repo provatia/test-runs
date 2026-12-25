@@ -15,7 +15,7 @@ export function billOfMaterials(
   version: string,
   tree: string,
 ): object {
-  const lines = [...new Set(tree.split("\n").filter(Boolean))].sort();
+  const lines = [...new Set(tree.split("\n"))].sort();
   return {
     bomFormat: "CycloneDX",
     specVersion: "1.6",

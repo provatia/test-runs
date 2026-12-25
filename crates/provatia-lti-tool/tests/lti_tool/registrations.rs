@@ -17,9 +17,9 @@ use provatia_test_learning_platform::{Browser, LaunchRequest, Role};
 use reqwest::StatusCode;
 use reqwest::header::LOCATION;
 use reqwest::redirect::Policy;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::support::{KERNEL, UNUSED_CREDENTIAL};
+use crate::support::{KERNEL, UNUSED_CREDENTIAL, command};
 
 const ISSUER: &str = "https://platform.example";
 
@@ -426,6 +426,65 @@ async fn a_login_without_a_client_identifier_finds_the_issuers_only_registration
     );
 }
 
+/// Binds a link in `deployment_id` of the only registration in `database`.
+async fn bind_link(database: &ToolDatabase, deployment_id: &str) {
+    let link = Link {
+        registration_id: stored_id(database).await,
+        deployment_id,
+        resource_link_id: "link-1",
+    };
+    let binding = Binding {
+        delivery: DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned()),
+        attempt_limit: None,
+    };
+    links::insert(&database.pool, &link, &binding, None)
+        .await
+        .expect("a binding");
+}
+
+/// lti/registrations#Registrations listed
+#[tokio::test]
+async fn the_registrations_are_listed_with_the_links_of_each_deployment_and_no_credential() {
+    let database = ToolDatabase::create().await;
+    for client_id in ["provatia-tool", "provatia-tool-2"] {
+        let registered = register(&database, client_id, &credential('1')).await;
+        assert!(registered.status.success(), "{registered:?}");
+        if client_id == "provatia-tool" {
+            bind_link(&database, "deployment-1").await;
+        }
+    }
+
+    let output = platform(&database, &["list"], "").await;
+
+    let registration = |client_id: &str, links: [u32; 2]| {
+        json!({
+            "issuer": ISSUER,
+            "client_id": client_id,
+            "tenant": "ten_01m92pkxq2ebc9va3d6mefk9v4",
+            "key_set_url": "https://platform.example/jwks",
+            "authorization_url": "https://platform.example/authorize",
+            "token_url": "https://platform.example/token",
+            "token_audience": null,
+            "deployments": [
+                { "deployment_id": "deployment-1", "links": links[0] },
+                { "deployment_id": "deployment-2", "links": links[1] },
+            ],
+        })
+    };
+    let listed: Vec<Value> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a JSON object on a line"))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            registration("provatia-tool", [1, 0]),
+            registration("provatia-tool-2", [0, 0]),
+        ],
+        "{output:?}"
+    );
+}
+
 /// lti/registrations#Registration changed
 #[tokio::test]
 async fn a_change_replaces_the_values_given_and_deletes_the_links_of_a_deployment_left_out() {
@@ -436,19 +495,7 @@ async fn a_change_replaces_the_values_given_and_deletes_the_links_of_a_deploymen
             .status
             .success()
     );
-    let registration_id = stored_id(&database).await;
-    let link = Link {
-        registration_id,
-        deployment_id: "deployment-1",
-        resource_link_id: "link-1",
-    };
-    let binding = Binding {
-        delivery: DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned()),
-        attempt_limit: None,
-    };
-    links::insert(&database.pool, &link, &binding, None)
-        .await
-        .expect("a binding");
+    bind_link(&database, "deployment-1").await;
 
     let output = platform(
         &database,
@@ -468,6 +515,10 @@ async fn a_change_replaces_the_values_given_and_deletes_the_links_of_a_deploymen
     )
     .await;
     assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "updated\ndeleted deployment deployment-1, and the links bound in it: 1\n"
+    );
 
     let registration = stored(&database).await;
     let platform = &registration.platform;
@@ -674,6 +725,49 @@ async fn a_change_that_gives_no_value_is_refused() {
     );
     let output = platform(&database, &["update", "--issuer", ISSUER], "").await;
     assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+}
+
+/// lti/score-publication#One of two registrations removed
+#[tokio::test]
+async fn a_removed_registration_leaves_another_the_attempts_its_scores_are_of() {
+    let tool = Installation::start(KERNEL).await;
+    tool.register_platform(UNUSED_CREDENTIAL).await;
+    tool.register_platform_again(UNUSED_CREDENTIAL).await;
+    // Both attempts were launched last through the first registration, and one
+    // of them before through the second.
+    sqlx::raw_sql(
+        "INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
+             SELECT attempt, min(registration_id), 'learner-1', now()
+             FROM registrations, unnest(ARRAY['att_1', 'att_2']) AS attempt GROUP BY attempt;
+         INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
+             SELECT attempt_id, 'https://platform.example/lineitems/' || registrations.registration_id,
+                    registrations.registration_id, 'deployment-1'
+             FROM attempts, registrations
+             WHERE attempt_id = 'att_1' OR registrations.registration_id = attempts.registration_id;",
+    )
+    .execute(&tool.database.pool)
+    .await
+    .expect("the attempts");
+    command(
+        &tool,
+        &[
+            "platform",
+            "remove",
+            "--issuer",
+            &tool.platform.issuer(),
+            "--client-id",
+            "provatia-tool",
+        ],
+    );
+    let left: Vec<(String, String)> = sqlx::query_as(
+        "SELECT attempt_id, line_item
+         FROM attempts LEFT JOIN attempt_line_items USING (attempt_id)",
+    )
+    .fetch_all(&tool.database.pool)
+    .await
+    .expect("the attempts left");
+    let line_item = "https://platform.example/lineitems/2".to_owned();
+    assert_eq!(left, [("att_1".to_owned(), line_item)]);
 }
 
 /// lti/registrations#Registration removed

@@ -21,6 +21,7 @@ use serde::Serialize;
 use super::context::ContextValues;
 use crate::api::kernel;
 use crate::api::problem::ApiError;
+use crate::content::outlines;
 use crate::id::OrganizationId;
 use crate::state::ApiState;
 
@@ -78,34 +79,34 @@ pub(crate) async fn check_context(
     }
 }
 
-/// The fault of each unit of `seconds` that the test `described` does not
-/// hold, named as `/additional_seconds/P3` below the members `at`: the
-/// test itself, or one of its test parts, sections, or item references,
-/// those of its section documents included.
-pub(crate) fn unheld(
+/// The fault of each unit of `seconds` whose time the test `described` does
+/// not limit, named as `/additional_seconds/P3` below the members `at`: a unit
+/// it does not hold, and the test, a test part, or a section without a time
+/// limit. An item reference it holds is no fault, since the description gives
+/// no time limit of one.
+pub(crate) fn untimed(
     described: &ContentDescription,
     seconds: &BTreeMap<String, u32>,
     at: &[&str],
 ) -> Vec<InvalidField> {
     let parts = described.structure.iter().flat_map(|test| &test.parts);
-    let sections = parts.clone().flat_map(|part| &part.sections);
-    let held: BTreeSet<&str> = std::iter::once(described.qti_identifier.as_str())
-        .chain(parts.map(|part| part.identifier.as_str()))
-        .chain(sections.clone().map(|section| section.identifier.as_str()))
-        .chain(
-            sections
-                .flat_map(|section| &section.item_references)
-                .map(QtiIdentifier::as_str),
-        )
+    let references = parts
+        .flat_map(|part| &part.sections)
+        .flat_map(|section| &section.item_references);
+    let units = outlines::timed_units(described);
+    let timed: BTreeSet<&str> = units
+        .iter()
+        .map(|unit| unit.identifier.as_str())
+        .chain(references.map(QtiIdentifier::as_str))
         .collect();
     seconds
         .keys()
-        .filter(|unit| !held.contains(unit.as_str()))
+        .filter(|unit| !timed.contains(unit.as_str()))
         .map(|unit| {
             InvalidField::new(
                 json_pointer(&[at, &["additional_seconds", unit]].concat()),
-                "the test holds no test part, section, or item reference of this identifier, and \
-                 is not itself one",
+                "is neither the test, a test part, or a section of it that has a time limit, nor an \
+                 item reference it holds",
             )
         })
         .collect()
@@ -194,8 +195,8 @@ mod tests {
 
     use super::*;
 
-    /// The description of a test `planets` of the part `P1`, whose section
-    /// `S1` holds `I1`, declaring `variables`.
+    /// The description of a test `planets` of 3,600 seconds and the part `P1`,
+    /// whose section `S1` holds `I1`, declaring `variables`.
     fn planets(variables: &Value) -> ContentDescription {
         serde_json::from_value(json!({
             "title": "Planets",
@@ -207,9 +208,9 @@ mod tests {
             "context_variables": variables,
             "adaptive_sections": [],
             "features": [],
-            "items": [], "vendor_extensions": [], "misfit_rules": [],
+            "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
             "structure": {
-                "time_limits": {},
+                "time_limits": { "maximum_seconds": 3_600.0 },
                 "parts": [{
                     "identifier": "P1",
                     "navigation_mode": "nonlinear",
@@ -239,15 +240,19 @@ mod tests {
             .collect()
     }
 
+    /// platform/entries#Section without a time limit
     #[test]
-    fn the_test_its_parts_sections_and_item_references_are_its_units() {
+    fn a_unit_whose_time_the_test_does_not_limit_takes_no_additional_seconds() {
         let seconds = ["planets", "P1", "S1", "I1", "P3"]
             .into_iter()
             .map(|unit| (unit.to_owned(), 60))
             .collect();
-        let faults = unheld(&planets(&json!([])), &seconds, &["entries", "ent_1"]);
+        let faults = untimed(&planets(&json!([])), &seconds, &["entries", "ent_1"]);
         let fields: Vec<&str> = faults.iter().map(|fault| fault.field.as_str()).collect();
-        assert_eq!(fields, ["/entries/ent_1/additional_seconds/P3"]);
+        assert_eq!(
+            fields,
+            ["P1", "P3", "S1"].map(|unit| format!("/entries/ent_1/additional_seconds/{unit}"))
+        );
     }
 
     #[test]

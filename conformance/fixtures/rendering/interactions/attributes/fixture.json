@@ -65,7 +65,7 @@
           "interaction": "EXPLANATION"
         },
         "monospace": true,
-        "lines": 6,
+        "lines": 15,
         "attributes": {
           "placeholder": "One line for each step"
         }

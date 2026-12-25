@@ -1,42 +1,27 @@
 {
   "programme": "TKA SD/MI and SMP/MTs",
-  "owners": [
-    {
-      "name": "Kementerian Pendidikan Dasar dan Menengah",
-      "hosts": ["kemendikdasmen.go.id"]
-    }
-  ],
+  "owners": { "$ref": "../tka/format.json#/owners" },
   "documents": {
-    "K56": {
-      "title": "Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026 tentang Pedoman Penyelenggaraan Tes Kemampuan Akademik dan Asesmen Nasional",
-      "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/39870.pdf",
-      "read": "2026-12-22"
-    },
-    "SIM": {
-      "title": "Ayo Coba TKA, the simulation of Pusmendik: its start, login, and confirmation pages and their scripts",
-      "address": "https://pusmendik.kemendikdasmen.go.id/tka/simulasi_tka/",
-      "read": "2026-12-22"
-    },
+    "K56": { "$ref": "../tka/format.json#/documents/K56" },
+    "JT26": { "$ref": "../tka/format.json#/documents/JT26" },
+    "SIM": { "$ref": "../tka/format.json#/documents/SIM" },
     "KA47": {
       "title": "Peraturan Kepala BSKAP Nomor 047/H/AN/2025 tentang Kerangka Asesmen Tes Kemampuan Akademik Jenjang SD/MI dan SMP/MTs",
       "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/07180.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "SP256": {
       "title": "Siaran Pers 256/sipers/A6/IV/2026, TKA SMP gelombang pertama",
       "address": "https://www.kemendikdasmen.go.id/en/download/file/1729",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "SP428": {
       "title": "Siaran Pers 428/sipers/A6/VI/2026, Hasil TKA 2026 Resmi Dirilis",
       "address": "https://kemendikdasmen.go.id/siaran-pers/15444-hasil-tka-2026-resmi-dirilis-kemendikdasmen-dorong-evaluasi-pembelajaran-yang-lebih-presisi",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
-    "KEPRI": {
-      "title": "BPMP Provinsi Kepulauan Riau, Webinar Kemendikdasmen Bahas Persiapan TKA SMP 2026 dan Integrasi AN, 4 February 2026",
-      "address": "https://bpmpkepri.kemendikdasmen.go.id/berita/webinar-kemendikdasmen-bahas-persiapan-tka-smp-2026-dan-integrasi-an",
-      "read": "2026-12-22"
-    }
+    "SP1072": { "$ref": "../tka/format.json#/documents/SP1072" },
+    "KEPRI": { "$ref": "../tka/format.json#/documents/KEPRI" }
   },
   "edition": {
     "edition": "TKA 2026 for SD/MI and SMP/MTs, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026; held in April 2026",
@@ -53,16 +38,19 @@
         "document": "SP256",
         "at": "paragraph on the schedule",
         "quote": "Pada hari pertama, peserta akan melalui 10 menit latihan, 75 menit tes Matematika dan Numerasi, serta 20 menit survei karakter. Kemudian pada hari kedua, peserta akan mengerjakan 10 menit latihan, 75 menit tes Bahasa Indonesia dan Literasi, serta 20 menit survei lingkungan belajar."
+      },
+      {
+        "document": "SP1072",
+        "at": "p. 2, on TKA 2027",
+        "quote": "Setiap murid mengikuti tes selama dua hari, meliputi Matematika dan Numerasi serta Survei Karakter pada hari pertama, kemudian Bahasa Indonesia dan Literasi serta Survei Lingkungan Belajar pada hari kedua."
       }
     ],
-    "demands": [],
-    "note": "SD/MI and SMP/MTs take the same subjects, times, kinds of question, and scale, each with questions of its own level; one sheet states both."
+    "note": "SD/MI and SMP/MTs take the same subjects, times, kinds of question, and scale, each with questions of its own level; one sheet states both. SP1072 sets the next round for 29 March to 8 April 2027, with the same subjects and surveys on the same two days, and gives no times."
   },
   "total": {
     "rule": "sum",
     "maximum": 60,
-    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the two subjects into SCORE, which staff read.",
-    "demands": []
+    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the two subjects into SCORE, which staff read."
   },
   "reported": [
     {
@@ -100,8 +88,7 @@
           "at": "Bab X C angka 4",
           "quote": "mendapatkan nilai 95,00 atau lebih"
         }
-      ],
-      "demands": []
+      ]
     },
     {
       "score": "The categories Baik, Memadai, and Kurang",
@@ -111,8 +98,7 @@
           "document": "K56",
           "at": "Bab X C angka 3"
         }
-      ],
-      "demands": []
+      ]
     }
   ],
   "unreported": [
@@ -158,8 +144,7 @@
           "title": "Latihan",
           "questions": {
             "count": 3,
-            "placeholder": "Neither K56 nor SP256 says what the ten minutes of practice hold; the reference simulation asks one question of each kind of SD/MI and SMP/MTs.",
-            "demands": []
+            "placeholder": "Neither K56 nor SP256 says what the ten minutes of practice hold; the reference simulation asks one question of each kind of SD/MI and SMP/MTs."
           },
           "questionKinds": [
             {
@@ -245,7 +230,6 @@
                 "quote": "komposisi soal TKA dirancang sebanyak 30 soal per mata pelajaran, dengan pembagian 70 persen soal pusat (21 soal) dan 30 persen soal daerah (9 soal)"
               }
             ],
-            "demands": [],
             "note": "The ministry writes 21 of them and the district 9; the reference simulation does not tell them apart."
           },
           "parallelForms": {
@@ -253,44 +237,7 @@
             "placeholder": "K56 leaves the number of parallel forms of a subject to each district, at least one; the reference simulation gives each candidate one of two versions of each question, of its kind and with its answer.",
             "demands": ["form-to-blueprint-recorded"]
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "cites": [
-                {
-                  "document": "KA47",
-                  "at": "pp. 7 and 8",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks (PGK) model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks (PGK) model kategori."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA47 give a question of one answer the options A to D."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA47",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA47",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": {
             "correct": 1,
             "incorrect": 0,
@@ -300,8 +247,7 @@
           },
           "maximum": {
             "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": []
+            "placeholder": "The subject's 30 questions at the placeholder scoring."
           },
           "scale": {
             "minimum": 0,
@@ -380,15 +326,13 @@
           "title": "Survei Karakter",
           "questions": {
             "count": 5,
-            "placeholder": "Neither K56 nor SP256 gives the number of questions of a survey; the reference simulation asks five.",
-            "demands": []
+            "placeholder": "Neither K56 nor SP256 gives the number of questions of a survey; the reference simulation asks five."
           },
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 4,
-              "placeholder": "The surveys of SD/MI and SMP/MTs are not published; each question of the reference simulation's asks for one of four options.",
-              "demands": []
+              "placeholder": "The surveys of SD/MI and SMP/MTs are not published; each question of the reference simulation's asks for one of four options."
             }
           ],
           "scoring": {
@@ -428,61 +372,9 @@
         {
           "identifier": "BIN",
           "title": "Bahasa Indonesia dan Literasi Membaca",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SD (kelas VI) and SMP (kelas IX)",
-                "quote": "komposisi soal TKA dirancang sebanyak 30 soal per mata pelajaran, dengan pembagian 70 persen soal pusat (21 soal) dan 30 persen soal daerah (9 soal)"
-              }
-            ],
-            "demands": [],
-            "note": "The ministry writes 21 of them and the district 9; the reference simulation does not tell them apart."
-          },
-          "parallelForms": {
-            "count": 2,
-            "placeholder": "K56 leaves the number of parallel forms of a subject to each district, at least one; the reference simulation gives each candidate one of two versions of each question, of its kind and with its answer.",
-            "demands": ["form-to-blueprint-recorded"]
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "cites": [
-                {
-                  "document": "KA47",
-                  "at": "pp. 7 and 8",
-                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks (PGK) model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks (PGK) model kategori."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The samples of KA47 give a question of one answer the options A to D."
-            },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA47",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA47",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
+          "questions": { "$ref": "#/parts/1/sections/0/questions" },
+          "parallelForms": { "$ref": "#/parts/1/sections/0/parallelForms" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [
             {
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
@@ -495,121 +387,27 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "demands": [],
               "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "The ministry calls its scoring of 2026 classical and does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0.",
-            "demands": ["part-score"]
-          },
-          "maximum": {
-            "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
-            "demands": []
-          },
-          "scale": {
-            "minimum": 0,
-            "maximum": 100,
-            "cites": [
-              {
-                "document": "K56",
-                "at": "Bab X B",
-                "quote": "Hasil TKA untuk jenjang SD/MI/sederajat dan SMP/MTs/sederajat dilaporkan dalam rentang nilai 0 (nol) sampai dengan 100 (seratus) dengan pembulatan 2 (dua) angka di belakang koma."
-              }
-            ],
-            "demands": ["part-scores-shown-to-candidate"]
-          },
-          "conversion": {
-            "table": [
-              [30, 100],
-              [29, 96.67],
-              [28, 93.33],
-              [27, 90],
-              [26, 86.67],
-              [25, 83.33],
-              [24, 80],
-              [23, 76.67],
-              [22, 73.33],
-              [21, 70],
-              [20, 66.67],
-              [19, 63.33],
-              [18, 60],
-              [17, 56.67],
-              [16, 53.33],
-              [15, 50],
-              [14, 46.67],
-              [13, 43.33],
-              [12, 40],
-              [11, 36.67],
-              [10, 33.33],
-              [9, 30],
-              [8, 26.67],
-              [7, 23.33],
-              [6, 20],
-              [5, 16.67],
-              [4, 13.33],
-              [3, 10],
-              [2, 6.67],
-              [1, 3.33],
-              [0, 0]
-            ],
-            "placeholder": "SP428 names the scoring of SD/MI and SMP/MTs of 2026 classical, on a scale of 0 to 100, and gives no formula; the reference simulation reports the share of the 30 points earned, times 100, to two decimals.",
-            "demands": ["scaled-score-from-a-table"]
-          }
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" },
+          "scale": { "$ref": "#/parts/1/sections/0/scale" },
+          "conversion": { "$ref": "#/parts/1/sections/0/conversion" }
         }
       ]
     },
     {
       "identifier": "survei-lingkungan-belajar",
       "title": "Survei Lingkungan Belajar",
-      "timeLimit": {
-        "seconds": 1200,
-        "cites": [
-          {
-            "document": "SP256",
-            "at": "paragraph on the schedule",
-            "quote": "Pada hari pertama, peserta akan melalui 10 menit latihan, 75 menit tes Matematika dan Numerasi, serta 20 menit survei karakter. Kemudian pada hari kedua, peserta akan mengerjakan 10 menit latihan, 75 menit tes Bahasa Indonesia dan Literasi, serta 20 menit survei lingkungan belajar."
-          },
-          {
-            "document": "K56",
-            "at": "Bab VIII A"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"],
-        "note": "A survey of the Asesmen Nasional, which follows the subject in the same session and is no part of its score."
-      },
+      "timeLimit": { "$ref": "#/parts/2/timeLimit" },
       "sections": [
         {
           "identifier": "SULINGJAR",
           "title": "Survei Lingkungan Belajar",
-          "questions": {
-            "count": 5,
-            "placeholder": "Neither K56 nor SP256 gives the number of questions of a survey; the reference simulation asks five.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "placeholder": "The surveys of SD/MI and SMP/MTs are not published; each question of the reference simulation's asks for one of four options.",
-              "demands": []
-            }
-          ],
-          "scoring": {
-            "counted": false,
-            "cites": [
-              {
-                "document": "SP256",
-                "at": "paragraph on the schedule",
-                "quote": "Pada hari pertama, peserta akan melalui 10 menit latihan, 75 menit tes Matematika dan Numerasi, serta 20 menit survei karakter. Kemudian pada hari kedua, peserta akan mengerjakan 10 menit latihan, 75 menit tes Bahasa Indonesia dan Literasi, serta 20 menit survei lingkungan belajar."
-              }
-            ],
-            "demands": ["unscored-items"]
-          }
+          "questions": { "$ref": "#/parts/2/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/2/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/2/sections/0/scoring" }
         }
       ]
     }

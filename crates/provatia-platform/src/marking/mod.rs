@@ -354,26 +354,6 @@ pub(crate) async fn list_unsettled_attempts(
     Ok(unsettled.into_iter().map(AttemptId::from).collect())
 }
 
-/// The items of `attempts`, of the organisation `transaction` acts for, whose
-/// response to mark is settled, each by its attempt and its key.
-pub(crate) async fn list_settled_items(
-    transaction: &mut PgConnection,
-    attempts: &[&AttemptId],
-) -> Result<BTreeSet<(AttemptId, String)>, sqlx::Error> {
-    let attempts: Vec<&str> = attempts.iter().map(|attempt| attempt.as_str()).collect();
-    let settled: Vec<(String, String)> = sqlx::query_as(
-        "SELECT attempt_id, item_key FROM responses
-         WHERE attempt_id = ANY($1) AND state = 'settled'",
-    )
-    .bind(&attempts)
-    .fetch_all(transaction)
-    .await?;
-    let settled = settled.into_iter();
-    Ok(settled
-        .map(|(attempt, key)| (attempt.into(), key))
-        .collect())
-}
-
 /// The examinations in which a response to mark of one of `entries`, of the
 /// organisation `transaction` acts for, is not settled, in order of
 /// identifier.
@@ -408,24 +388,45 @@ pub(crate) struct CountedResponses {
     pub(crate) number: Option<u32>,
     /// Where they stand.
     pub(crate) state: ResponseState,
+    /// Whether they await another marker than the one who asks, who has
+    /// marked them.
+    pub(crate) awaits_another: bool,
     /// How many they are.
     pub(crate) count: i64,
 }
 
+/// The condition that a response named `response` is not settled and that the
+/// marker `$1` `$2` has marked it, so that it awaits another. A mark pending
+/// counts as none. An `EXISTS` could be planned as a reading of every mark of
+/// the organisation, which a subquery of one row cannot.
+macro_rules! awaits_another {
+    () => {
+        "(response.state <> 'settled'
+          AND (SELECT true FROM marks AS mark
+               WHERE mark.response_id = response.response_id AND NOT mark.pending
+                 AND mark.marker = $1 AND mark.marker_id = $2) IS NOT NULL)"
+    };
+}
+
 /// The examinations of the organisation `transaction` acts for of which a
-/// response to mark is not settled, in order of identifier: those of `page`
-/// and the first of the next, or every one without it.
+/// response awaits a mark or an adjudication that `marker` may give, in order
+/// of identifier: those of `page` and the first of the next.
 pub(crate) async fn list_examinations_to_mark(
     transaction: &mut PgConnection,
-    page: Option<PageRequest>,
+    marker: StaffActor,
+    page: PageRequest,
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT DISTINCT examination_id FROM responses
-         WHERE state <> 'settled' AND ($1::uuid IS NULL OR examination_id > $1)
-         ORDER BY examination_id LIMIT $2",
-    )
-    .bind(page.and_then(PageRequest::after))
-    .bind(page.map(PageRequest::rows_to_fetch))
+    sqlx::query_scalar(concat!(
+        "SELECT DISTINCT examination_id FROM responses AS response
+         WHERE state <> 'settled' AND NOT ",
+        awaits_another!(),
+        " AND ($3::uuid IS NULL OR examination_id > $3)
+         ORDER BY examination_id LIMIT $4",
+    ))
+    .bind(marker.kind())
+    .bind(marker.uuid())
+    .bind(page.after())
+    .bind(page.rows_to_fetch())
     .fetch_all(transaction)
     .await
 }
@@ -449,18 +450,25 @@ pub(crate) async fn count_unsettled(
 }
 
 /// The responses to mark of each of `examinations`, of the organisation
-/// `transaction` acts for, counted by examination, item, and state.
+/// `transaction` acts for, counted by examination, item, state, and whether
+/// they await another marker than `marker`.
 pub(crate) async fn list_counts(
     transaction: &mut PgConnection,
+    marker: StaffActor,
     examinations: &[ExaminationId],
 ) -> Result<Vec<CountedResponses>, sqlx::Error> {
-    sqlx::query_as(
+    sqlx::query_as(concat!(
         "SELECT examination_id, item_key, min(item_title) AS item_title,
-                min(item_number) AS item_number, state, count(*)
-         FROM responses
-         WHERE examination_id = ANY($1)
-         GROUP BY examination_id, item_key, state",
-    )
+                min(item_number) AS item_number, state, awaits_another, count(*)
+         FROM responses AS response
+         CROSS JOIN LATERAL (SELECT ",
+        awaits_another!(),
+        ") AS of_marker (awaits_another)
+         WHERE examination_id = ANY($3)
+         GROUP BY examination_id, item_key, state, awaits_another",
+    ))
+    .bind(marker.kind())
+    .bind(marker.uuid())
     .bind(examinations)
     .fetch_all(transaction)
     .await

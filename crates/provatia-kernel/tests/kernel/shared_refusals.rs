@@ -13,6 +13,8 @@ use crate::support::endpoints::EveryEndpoint;
 use crate::support::operations::Kind;
 
 /// kernel/access#Suspended tenant
+/// kernel/access#Asset URL of a suspended tenant
+/// kernel/access#Candidate of a suspended tenant
 #[tokio::test]
 async fn every_endpoint_that_takes_a_tenants_secret_refuses_a_suspended_tenant() {
     let installation = Installation::new().await;
@@ -118,9 +120,15 @@ async fn every_endpoint_that_takes_an_idempotency_key_acts_once_for_it() {
     let server = installation.serve().await;
     let database = installation.pool(&DatabaseName::main());
     let names = EveryEndpoint::new(server.url()).await.taking_a_key();
-    // The attempt has no time limit, no item replaced, and no score awaited:
-    // the tests of interrupted requests and of rescoring repeat these.
-    let elsewhere = ["grant_time", "rescore_delivery", "supply_external_scores"];
+    // The attempt has no time limit, no item replaced, and no score awaited,
+    // and an erasure forgets its key once its data is removed: the tests of
+    // interrupted requests, of rescoring, and of erasure repeat these.
+    let elsewhere = [
+        "erase_candidate",
+        "grant_time",
+        "rescore_delivery",
+        "supply_external_scores",
+    ];
     for name in &names {
         if !elsewhere.contains(&name.as_str()) {
             let endpoints = EveryEndpoint::new(server.url()).await;

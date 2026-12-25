@@ -5,8 +5,8 @@ use crate::diagnostics::Location;
 use crate::element::read::{self, Attributes, Read, Reporter};
 use crate::element::write::{Writer, WrittenAttributes};
 use crate::element::{ElementType, element};
-use crate::simple_types::{Identifier, qti_enumeration};
-use crate::variables::{BaseValue, Whitespace};
+use crate::simple_types::{Identifier, Lexical, qti_enumeration};
+use crate::variable_value::Single;
 use crate::xml::Element;
 
 qti_enumeration! {
@@ -49,17 +49,23 @@ pub struct VariableReference {
 element!(VariableReference at location [identifier] {});
 
 /// A `qti-base-value`, whose text is an `xs:string`, and is kept as written.
-impl ElementType for BaseValue {
+impl ElementType for Lexical<Single> {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let base_type = attributes.required(reporter, "base-type");
         attributes.finish(reporter);
         let text = read::text_content(reporter, element);
-        BaseValue::read_text(reporter, element, base_type?, &text, Whitespace::Preserve)
+        Single::read(
+            reporter,
+            element,
+            base_type?,
+            &text,
+            Single::parse_as_written,
+        )
     }
 
     fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with("base-type", &self.base_type());
+        let attributes = WrittenAttributes::new().with("base-type", &self.value().base_type());
         writer.text_element(name, attributes, self.text());
     }
 }

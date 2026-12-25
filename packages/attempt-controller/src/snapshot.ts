@@ -43,7 +43,8 @@ export type NamedTestPart = NonNullable<
 export interface Refusal {
   readonly item: ItemKey;
   readonly response: ResponseId;
-  readonly value: QtiValue;
+  /** The response, unless a state was sent alone. */
+  readonly value: QtiValue | undefined;
   /** The kernel's problem document, whose `detail` states the reason. */
   readonly problem: Problem;
 }
@@ -79,8 +80,8 @@ export interface Snapshot {
    */
   readonly pnpDocument: string | undefined;
   /**
-   * The supports the attempt's PNP document names in its support sets,
-   * which never change during the attempt.
+   * The supports the attempt's PNP document names, which never change
+   * during the attempt.
    */
   readonly supports: Supports;
   /**
@@ -177,9 +178,9 @@ export interface Snapshot {
   /**
    * The responses to the item on screen, by response identifier: those the
    * kernel recorded, with the candidate's later ones applied. A file the
-   * kernel holds is its file response, whose `id` names the candidate
-   * file, with the file's bytes in base64 as `data` once the controller
-   * holds them.
+   * kernel holds is its file response, whose `id` names the candidate file
+   * that `AttemptController.file` gives; one given while the item is on
+   * screen keeps its bytes in base64 as `data`.
    */
   readonly responses: Readonly<Record<ResponseId, QtiValue>>;
   /**
@@ -209,16 +210,19 @@ export interface Snapshot {
    */
   readonly hasUnstored: boolean;
   /**
-   * Whether one of them is sent no more, as an intermediary refused it: the
-   * candidate has to give it again.
+   * The items with one that is sent no more, as an intermediary refused it, in
+   * the order the candidate gave them: they have to give it again.
    */
-  readonly hasUnsent: boolean;
+  readonly unsentItems: readonly ItemKey[];
   /**
    * Whether the kernel lacks the response last given to some item, on screen or
    * left: it refused it, or the candidate can no longer give it again.
    */
   readonly hasRefused: boolean;
-  /** The responses the kernel refused, in the order it refused them. */
+  /**
+   * The responses the kernel refused that the candidate had not given again by
+   * then, in the order it refused them.
+   */
   readonly refusals: readonly Refusal[];
   /**
    * The constraints of their interactions that responses to the item on
@@ -244,21 +248,21 @@ export interface Snapshot {
    */
   readonly highlights: readonly Highlight[];
   /**
-   * The latest failure, which each later one replaces. A `ProblemError`
-   * with status 401 is the kernel's refusal of the candidate session token,
-   * which a new candidate session token from the launching client resolves.
-   * Any other `ProblemError` is the kernel's refusal of the waiting request
-   * for the attempt's state, or of the item at the position it reported,
-   * after which the controller no longer follows the attempt, of the item
-   * on screen retrieved again before its asset URLs expire, of a candidate
-   * file a response refers to, or of the review of the completed attempt.
-   * An `UnexpectedResponseError` is an intermediary's refusal of a save, as
-   * of a proxy that takes no upload of a file's size, which stays held. An
-   * `UnreadableSavesError` reports saves on the device that the store cannot
-   * read. Any other error is a failure of the store, including one that
-   * keeps it from listing the saves it holds when the attempt opens, or
-   * from holding a highlight or a note: responses are still sent from memory, and the unsaved ones stay held on
-   * the device as far as the store holds them.
+   * The latest failure, which each later one replaces. A `ProblemError` with
+   * status 401 is the kernel's refusal of the candidate session token, which a
+   * new candidate session token from the launching client resolves. Any other
+   * `ProblemError` is the kernel's refusal of the waiting request for the
+   * attempt's state, or of the item at the position it reported, after which
+   * the controller no longer follows the attempt, of the item on screen
+   * retrieved again before its asset URLs expire, or of the review of the
+   * completed attempt. An `UnexpectedResponseError` is an intermediary's
+   * refusal of a save, as of a proxy that takes no upload of a file's size,
+   * which stays held. An `UnreadableSavesError` reports saves on the device
+   * that the store cannot read. Any other error is a failure of the store,
+   * including one that keeps it from listing the saves it holds when the
+   * attempt opens, or from holding a highlight or a note: responses are still
+   * sent from memory, and the unsaved ones stay held on the device as far as
+   * the store holds them.
    */
   readonly failure: Error | undefined;
 }

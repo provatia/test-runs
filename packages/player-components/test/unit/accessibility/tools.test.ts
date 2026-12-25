@@ -2,7 +2,8 @@ import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { expect, test } from "vitest";
 
 import { itemMarkup } from "../../../samples/items.ts";
-import { announcedTools, readPnpDocument } from "../../../src/index.ts";
+import { readPnpDocument } from "../../../src/accessibility/pnp-document.ts";
+import { announcedTools } from "../../../src/index.ts";
 
 /** The name, calculator type, and materials' names of each tool of `tools`. */
 function summary(tools: ReturnType<typeof announcedTools>) {

@@ -48,6 +48,7 @@ fn completed(number: usize, test_outcomes: &Value, items: &[Value]) -> Completed
         "attempt": format!("att_{number}"),
         "delivery": "dlv_1",
         "status": "pending_external_scoring",
+        "scored_test_version": 1,
         "revision": 1,
         "reason": "completion",
         "revised_at": "2026-12-05T10:00:00Z",

@@ -4,9 +4,9 @@
  */
 import { expect, onTestFinished, test, vi } from "vitest";
 
+import { ITEMS } from "../../../samples/attempts.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
 import { placeInPage } from "../../placed-item.ts";
-import { ITEMS } from "../../shell.ts";
 
 /**
  * player/shell#List asked for before it has loaded
