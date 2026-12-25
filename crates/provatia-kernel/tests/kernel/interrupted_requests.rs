@@ -125,8 +125,8 @@ async fn a_candidates_request_interrupted_at_any_write_is_done_whole_or_not_and_
     .await;
 }
 
-/// kernel/api-conventions#Repeated attempt start
-/// kernel/api-conventions#Repeated suspension
+/// services/api-conventions#Repeated attempt start
+/// services/api-conventions#Repeated suspension
 #[tokio::test]
 async fn a_clients_request_interrupted_at_any_write_is_done_whole_or_not_and_can_be_repeated() {
     interrupt_each(&[

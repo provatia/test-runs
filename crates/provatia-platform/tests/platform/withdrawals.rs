@@ -3,12 +3,12 @@
 //! give, and where it stands.
 
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::entry_states::{Room, conflict};
-use crate::instance::{Answer, SendChecked, wait_for_locks};
+use crate::instance::{Answer, wait_for_locks};
 
 /// Why the entry of a [`Room`] is withdrawn.
 const REASON: &str = "Another person in the recording of 09:14";
@@ -23,15 +23,11 @@ async fn close(pool: &PgPool) {
 
 /// The answer to `action` on the entry of `room` with `session` and `body`.
 async fn act(room: &Room, session: &str, action: &str, body: &Value) -> Answer {
-    room.instance
-        .with_session(Method::POST, &room.path(action), session)
-        .json(body)
-        .send_checked()
-        .await
+    room.instance.post(&room.path(action), session, body).await
 }
 
-/// platform/examinations#Withdrawn by who held the examination
-/// platform/examinations#Reason left out
+/// platform/entries#Withdrawn by who held the examination
+/// platform/entries#Reason left out
 /// platform/admission#Result withdrawn after the candidate read it
 #[tokio::test]
 async fn after_the_close_who_releases_results_withdraws_and_reinstates_with_a_reason() {
@@ -63,8 +59,7 @@ async fn after_the_close_who_releases_results_withdraws_and_reinstates_with_a_re
 
         let silent = room
             .instance
-            .with_session(Method::POST, &room.path(action), &releases)
-            .send_checked()
+            .post(&room.path(action), &releases, None)
             .await;
         for unreasoned in [
             silent,
@@ -127,7 +122,7 @@ async fn after_the_close_who_releases_results_withdraws_and_reinstates_with_a_re
 /// The invigilator's request has read the examination as published, and
 /// waits for the close.
 ///
-/// platform/examinations#Closed as the withdrawal arrives
+/// platform/entries#Closed as the withdrawal arrives
 #[tokio::test]
 async fn a_withdrawal_the_close_overtakes_is_refused() {
     let room = Room::new().await;

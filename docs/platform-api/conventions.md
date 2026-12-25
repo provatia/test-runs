@@ -1,10 +1,10 @@
 # API conventions
 
-The rules every endpoint of the assessment platform follows, which `specs/platform/api-conventions` and `specs/platform/access` require. They are the kernel's ([API conventions](../kernel-api/conventions.md)) where this page names no difference.
+The rules every endpoint of the assessment platform follows, which `specs/services/api-conventions`, `specs/platform/api-conventions`, and `specs/platform/access` require. They are the kernel's ([API conventions](../kernel-api/conventions.md)) where this page names no difference.
 
 ## Paths
 
-Every endpoint is under `/v1`. Outside it, the platform serves its [health checks](../platform.md#health) and the [pages](../platform.md#pages) of the staff interface and the candidate pages; a path under `/v1` of no endpoint answers 404 with the problem code `not_found`:
+Every endpoint is under `/v1`. Outside it, the platform serves its [health checks](../operating.md#health) and the [pages](../platform.md#pages) of the staff interface and the candidate pages; a path under `/v1` of no endpoint answers 404 with the problem code `not_found`:
 
 ```sh
 refused 404 not_found "$PROVATIA_PLATFORM_URL/v1/examination"
@@ -208,7 +208,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 403 | `staff_member_required` | A signature of a [report](invigilation.md#report-of-an-examination) by a platform credential |
 | 403 | `cross_origin_request` | A staff request that changes something comes from [another origin](#requests-from-another-origin) |
 | 403 | `safe_exam_browser_required` | A candidate request of an examination taken in [Safe Exam Browser](admission.md#safe-exam-browser) carries not the hashes of its keys; for an access code, `configuration` gives where the browser reads the examination's configuration |
-| 403 | `organization_suspended` | Any operation that needs the kernel, while the operator [suspends the organisation](../platform.md#suspending-an-organisation); once they reinstate it, the request may be repeated |
+| 403 | `organization_suspended` | Any operation that needs the kernel, while the operator [suspends the organisation](../operating.md#suspending-an-organisation); once they reinstate it, the request may be repeated |
 | 404 | `not_found` | No resource of the organisation, or no endpoint, has the path |
 | 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
 | 409 | `password_not_set` | An enrolment before the sign-in link set a password |
@@ -237,7 +237,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `results_released` | A change of what candidates read after the first release |
 | 409 | `examination_not_open` | An access code entered before the examination opens, at the problem's `opens_at` |
 | 409 | `configuration_not_served` | A download of the configuration of [Safe Exam Browser](examinations.md#safe-exam-browser) of an examination not taken in it, or after the close; or, without `examinations:write`, of a draft, or more than 30 minutes before the opening |
-| 409 | `no_quit_password` | A read of the [quit password](examinations.md#quit-password) of an examination not taken in Safe Exam Browser, or of a published one whose password was sealed under a [lost key](../platform.md#losing-the-key) |
+| 409 | `no_quit_password` | A read of the [quit password](examinations.md#quit-password) of an examination not taken in Safe Exam Browser, or of a published one whose password was sealed under a [lost key](../operating.md#losing-a-key) |
 | 409 | `attempt_limit_reached` | An access code of an entry that has made as many attempts as its examination allows |
 | 409 | `entry_not_waiting` | An admission or a refusal of an entry that is not waiting |
 | 409 | `entry_waiting` | A withdrawal of an entry that is waiting |
@@ -277,7 +277,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 422 | `invalid_request` | A member, parameter, or identifier is not valid, as `errors` names |
 | 422 | `too_many_rows` | A file of candidate records of more than 10,000 rows |
 | 422 | `idempotency_key_reused` | An [idempotency key](#idempotency) of another request |
-| 422 | `password_too_common` | A password that is commonly used, or [made of names](../platform.md#passwords-and-two-step-verification) known of the staff member |
+| 422 | `password_too_common` | A password that is commonly used, or [made of names](staff.md#passwords) known of the staff member |
 | 422 | `invalid_content` | A content package or an assembled test the kernel refuses, with its reasons |
 | 422 | `content_not_deliverable` | A test version that uses a feature the kernel does not deliver, which `detail` names |
 | 422 | `cat_engine_refused` | A CAT engine or its token endpoint at an address the kernel does not call |

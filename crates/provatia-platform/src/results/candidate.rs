@@ -21,7 +21,7 @@ use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::candidate::AttemptAccess;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, Code, EntryTokenProblems, KernelProblems, Problem};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::examinations::entries::{self, AdmittedAttempt, Entry};
 use crate::examinations::offered_test::described;
 use crate::examinations::{self, Examination, ExaminationState};
@@ -80,8 +80,7 @@ pub(crate) struct CandidateResults {
                    when the rank is given; a terminated attempt leaves the entry without one.",
     responses(
         (status = 200, description = "The results", body = CandidateResults),
-        (status = 409, description = "No result of the entry is released, or the examination lets its candidates read none: `results_not_released`", body = Problem, content_type = "application/problem+json"),
-        EntryTokenProblems,
+        (status = 409, description = "No result of the entry is released, or the examination lets its candidates read none: `results_not_released`"),
         KernelProblems,
     ),
     security(("entry_token" = [])),
@@ -99,6 +98,7 @@ pub(crate) async fn results(
         .remove(&entry.id)
         .unwrap_or_default();
     let read_rank = examination
+        .settings
         .rank
         .as_ref()
         .filter(|rank| rank.shown_to_candidates);
@@ -110,13 +110,13 @@ pub(crate) async fn results(
             .remove(&entry.id),
         _ => None,
     };
-    let reported = if examination.score_reports {
+    let reported = if examination.settings.score_reports {
         Some(score_reports::endpoints::load_of_entry(&mut transaction, entry.id).await?)
     } else {
         None
     };
     let mut comments: BTreeMap<AttemptId, Vec<MarkerComment>> = BTreeMap::new();
-    if examination.marker_comments_shown {
+    if examination.settings.marker_comments_shown {
         for shown in marks::list_shown(&mut transaction, entry.id).await? {
             comments
                 .entry(shown.attempt)
@@ -146,12 +146,12 @@ pub(crate) async fn results(
         result.marker_comments = comments.remove(&result.attempt).unwrap_or_default();
     }
     Ok(Json(CandidateResults {
-        reviewable: examination.candidates_read.responses(),
+        reviewable: examination.settings.candidates_read.responses(),
         rank,
         cut_label,
         rank_given_at: read_rank
             .filter(|_| !closed && !is_unranked)
-            .map(|_| examination.window.closes_at()),
+            .map(|_| examination.settings.window.closes_at()),
         results,
     }))
 }
@@ -170,10 +170,8 @@ pub(crate) async fn results(
     params(("attempt" = id::AttemptId, Path, description = "The attempt, as a released result names it")),
     responses(
         (status = 200, description = "The kernel, the attempt, and its new candidate session token", body = AttemptAccess),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No completed attempt of the entry whose result is not cancelled has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "No result of the entry is released, or the examination lets its candidates read none: `results_not_released`; or it lets them read the score alone: `attempt_not_reviewable`", body = Problem, content_type = "application/problem+json"),
-        EntryTokenProblems,
+        (status = 404, description = "No completed attempt of the entry whose result is not cancelled has the identifier: `not_found`"),
+        (status = 409, description = "No result of the entry is released, or the examination lets its candidates read none: `results_not_released`; or it lets them read the score alone: `attempt_not_reviewable`"),
         KernelProblems,
     ),
     security(("entry_token" = [])),
@@ -189,7 +187,7 @@ pub(crate) async fn review(
     let attempt = AttemptId::from(id.to_string());
     let organization = bearer.organization;
     let (entry, examination) = released(&mut transaction, bearer.token.entry).await?;
-    if !examination.candidates_read.responses() {
+    if !examination.settings.candidates_read.responses() {
         return Err(ApiError::new(
             Code::AttemptNotReviewable,
             "the examination lets its candidates read their score alone",
@@ -290,7 +288,7 @@ pub(crate) struct CandidateResult {
 
 /// The comment of a marker, which the candidate reads.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct MarkerComment {
+struct MarkerComment {
     /// The question's number in the examination's test, unless each attempt
     /// may be given its questions in an order of its own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -335,12 +333,12 @@ const SCORE: &str = "SCORE";
 /// The view of the outcomes a candidate reads.
 const CANDIDATE: &str = "candidate";
 
-/// The outcomes the candidates of an examination of the test `described`
-/// read, each with its label, in order (`specs/platform/examinations`
-/// "Outcomes candidates read"): those of single cardinality whose `view`
-/// names `candidate`, each labelled by its `interpretation` or its
-/// identifier, or else its `SCORE`, if it declares one, as interpretation
-/// INT-102 of the conformance suite reads QTI.
+/// The outcomes the candidates of an examination of the test `described` read,
+/// each with its label, in order (`specs/platform/results-release` "Outcomes
+/// candidates read"): those of single cardinality whose `view` names
+/// `candidate`, each labelled by its `interpretation` or its identifier, or
+/// else its `SCORE`, if it declares one, as interpretation INT-102 of the
+/// conformance suite reads QTI.
 pub(crate) fn outcomes_for_candidates(
     described: &ContentDescription,
 ) -> Vec<(QtiIdentifier, Option<String>)> {
@@ -373,7 +371,7 @@ pub(crate) fn outcomes_for_candidates(
 }
 
 /// What a candidate reads of `result`, a result of the test `described`
-/// (`specs/platform/results` "Scores without a value").
+/// (`specs/platform/results-release` "Scores without a value").
 pub(crate) fn outcomes_read(
     described: &ContentDescription,
     result: &TestResult,
@@ -425,7 +423,7 @@ pub(crate) async fn candidate_results(
                 }
             }),
             attempt: attempt.id,
-            examination_title: examination.title.clone(),
+            examination_title: examination.settings.title.clone().into(),
             completed_at: result.completed_at,
             status: match result.standing {
                 Standing::AwaitingOutcome => Standing::AwaitingMarking,

@@ -24,9 +24,7 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::{IdempotencyKey, reused};
 use crate::api::kernel;
-use crate::api::problem::{
-    ApiError, ContentReadProblems, ContentWriteChangeProblems, KernelProblems, Problem,
-};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::content::packages::room_for;
 use crate::content::questions::places::no_root;
 use crate::database::organization_transaction;
@@ -40,17 +38,17 @@ use crate::state::ApiState;
 const MIB: usize = 1024 * 1024;
 
 /// The bytes of a sound at most: 50 MiB.
-pub const MAX_SOUND_BYTES: usize = 50 * 1024 * 1024;
+const MAX_SOUND_BYTES: usize = 50 * 1024 * 1024;
 
 /// The bytes of a video at most, the most of any file: 95 MiB, the whole MiB
 /// in the 100 MB that the kernel takes of an asset.
-pub const MAX_VIDEO_BYTES: usize = 95 * 1024 * 1024;
+const MAX_VIDEO_BYTES: usize = 95 * 1024 * 1024;
 /// The bytes of captions at most: 1 MiB.
-pub const MAX_CAPTIONS_BYTES: usize = 1024 * 1024;
+const MAX_CAPTIONS_BYTES: usize = 1024 * 1024;
 
 /// A format of a file of a question.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Format {
+pub(crate) enum Format {
     /// A JPEG picture.
     Jpeg,
     /// A PNG picture.
@@ -70,8 +68,7 @@ pub enum Format {
 impl Format {
     /// The format of the file that begins with `bytes`, by the signature its
     /// standard gives it; `None` for one that no question takes.
-    #[must_use]
-    pub fn of(bytes: &[u8]) -> Option<Self> {
+    pub(crate) fn of(bytes: &[u8]) -> Option<Self> {
         match bytes {
             [0xff, 0xd8, 0xff, ..] => Some(Self::Jpeg),
             [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', ..] => Some(Self::Png),
@@ -235,14 +232,10 @@ pub(crate) struct RootQuery {
     request_body(content = Vec<u8>, content_type = "application/octet-stream", description = "A JPEG or PNG picture of at most 10 MiB and 10,000 pixels on a side, an MP3, M4A, or WAV sound of at most 50 MiB, an MP4 video of at most 95 MiB, or WebVTT captions of at most 1 MiB"),
     responses(
         (status = 201, description = "Where the file is stored", body = QuestionFile),
-        (status = 400, description = "The body or the query cannot be read: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 413, description = "The body is longer than 95 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The file is of no format taken or beyond its bounds, naming `/file`, the root is none of the organisation's, naming `/root`, or the `Idempotency-Key` header is invalid: `invalid_request`; or the key names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "The body is longer than 95 MiB: `body_too_large`"),
+        (status = 422, description = "The file is of no format taken or beyond its bounds, naming `/file`, the root is none of the organisation's, naming `/root`: `invalid_request`"),
         KernelProblems,
-        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or other files leave no room for this one: `temporarily_unavailable`; the request may be repeated", body = Problem, content_type = "application/problem+json", headers(
-            ("Retry-After" = u64, description = "The seconds after which to repeat the request"),
-        )),
+        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or other files leave no room for this one: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
 )]
@@ -350,9 +343,7 @@ pub(crate) async fn store(
         (status = 200, description = "The file", content(("*/*")), headers(
             ("X-Content-Type-Options" = String, description = "`nosniff`"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "The organisation has no such root, or no file at the path: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The organisation has no such root, or no file at the path: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

@@ -15,9 +15,7 @@ use crate::support::{audit_trail, signed_in};
 /// credential `body` asks for.
 async fn issue(instance: &Instance, session: &str, body: &Value) -> Answer {
     instance
-        .with_session(Method::POST, "/v1/platform-credentials", session)
-        .json(body)
-        .send_checked()
+        .post("/v1/platform-credentials", session, body)
         .await
 }
 
@@ -74,17 +72,9 @@ async fn a_credential_retrieved_after_its_issue_holds_no_secret() {
         .as_str()
         .expect("an identifier");
     let retrieved = instance
-        .with_session(
-            Method::GET,
-            &format!("/v1/platform-credentials/{id}"),
-            &session,
-        )
-        .send_checked()
+        .get(&format!("/v1/platform-credentials/{id}"), &session)
         .await;
-    let listed = instance
-        .with_session(Method::GET, "/v1/platform-credentials", &session)
-        .send_checked()
-        .await;
+    let listed = instance.get("/v1/platform-credentials", &session).await;
     let credential: Value = retrieved.json();
     assert_eq!(credential["name"], "Proctoring");
     assert_eq!(credential["scopes"], json!(["examinations:read"]));
@@ -163,21 +153,19 @@ async fn a_revoked_credential_is_refused_as_unauthenticated() {
     );
 
     let revoked = instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/platform-credentials/{id}/revocation"),
             &session,
+            None,
         )
-        .send_checked()
         .await;
     let trail = audit_trail(&instance).await;
     let again = instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/platform-credentials/{id}/revocation"),
             &session,
+            None,
         )
-        .send_checked()
         .await;
 
     assert_eq!(revoked.status(), StatusCode::OK);

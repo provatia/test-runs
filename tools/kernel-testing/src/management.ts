@@ -113,7 +113,7 @@ export async function deliverPackage(
   settings: DeliverySettings = {},
 ): Promise<string> {
   const test = await importedTest(testPackage);
-  const { version } = (await manage("GET", `/v1/tests/${test}`)) as {
+  const { version } = (await manage("GET", `/v1/content/${test}`)) as {
     version: number;
   };
   const delivery = await manage("POST", "/v1/deliveries", {

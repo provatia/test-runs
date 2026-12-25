@@ -13,9 +13,7 @@ use crate::support::signed_in;
 /// A draft created with `session` and the members `given`.
 async fn draft(instance: &Instance, session: &str, given: &Value) -> String {
     let created = instance
-        .with_session(Method::POST, "/v1/examinations", session)
-        .json(&algebra(given))
-        .send_checked()
+        .post("/v1/examinations", session, &algebra(given))
         .await;
     assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
     created.json::<Value>()["id"]
@@ -31,10 +29,7 @@ fn path(examination: &str) -> String {
 
 /// The answer to a reading of the quit password of `examination`.
 async fn read(instance: &Instance, session: &str, examination: &str) -> Answer {
-    instance
-        .with_session(Method::GET, &path(examination), session)
-        .send_checked()
-        .await
+    instance.get(&path(examination), session).await
 }
 
 /// The quit password `answer` gives.
@@ -75,11 +70,7 @@ async fn an_invigilator_reads_one_password_for_each_examination_and_each_reading
             "{password}"
         );
     }
-    let me: Value = instance
-        .with_session(Method::GET, "/v1/me", &session)
-        .send_checked()
-        .await
-        .json();
+    let me: Value = instance.get("/v1/me", &session).await.json();
     let recorded: Vec<(Uuid, String)> = sqlx::query_as(
         "SELECT actor_id, resource FROM audit_records
          WHERE action = 'examination.disclose_quit_password' AND resource = $1",
@@ -140,7 +131,7 @@ async fn a_password_is_refused_without_the_scope_and_for_an_examination_in_any_b
     assert_eq!(recorded, 0);
 }
 
-/// platform/operations#Copy of the database
+/// services/secrets#Copy of the database
 #[tokio::test]
 async fn no_row_holds_a_quit_password_that_can_be_read() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;

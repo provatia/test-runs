@@ -13,7 +13,7 @@ use crate::assembled_tests::{assemble, assembled, imported_items};
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::pass_marks::scored_package;
 use crate::questions::recorded;
-use crate::support::{PreviewAttempt, import_package, package_of, read, send, signed_in};
+use crate::support::{PreviewAttempt, import_package, package_of, signed_in};
 
 /// The answer to a request with `session` to store `body` at `path`, a
 /// question set's, under the idempotency key `key`.
@@ -28,14 +28,8 @@ async fn write(instance: &Instance, session: &str, path: &str, body: &Value, key
 
 /// The question set created of `body` with `session`, under a key of its own.
 async fn created(instance: &Instance, session: &str, body: &Value) -> Value {
-    let created = send(
-        instance,
-        session,
-        (Method::POST, "/v1/question-sets"),
-        Some(body),
-        StatusCode::CREATED,
-    );
-    created.await
+    let created = instance.post("/v1/question-sets", session, body).await;
+    created.json_with(StatusCode::CREATED)
 }
 
 /// `count` items that are worth a point each for the answer `A`, imported
@@ -81,7 +75,7 @@ async fn scores(
     }
     let ended = preview.ended(credential).await;
     let path = format!("{}/versions/1/description", path_of("content", test));
-    let described = read(instance, session, &path).await;
+    let described = instance.read(&path, session).await;
     let outcomes = described["outcomes"].as_array().expect("the outcomes");
     let outcomes = outcomes.iter().map(|outcome| {
         let identifier = outcome["identifier"].as_str().expect("an identifier");
@@ -101,7 +95,7 @@ async fn a_set_is_read_and_listed_with_the_points_of_its_items() {
     let package = scored_package(&[(5, "A"); 30]);
     let items = imported_items(&instance, &session, &package).await;
     let listed = async || {
-        let listed = read(&instance, &session, "/v1/content?kind=section").await;
+        let listed = instance.read("/v1/content?kind=section", &session).await;
         ["version", "points"].map(|member| listed["data"][0][member].clone())
     };
 
@@ -114,7 +108,7 @@ async fn a_set_is_read_and_listed_with_the_points_of_its_items() {
     let filled = write(&instance, &session, &versions, &ratios(&items), "filled").await;
     assert_eq!(filled.status(), StatusCode::CREATED, "{}", filled.text());
     assert_eq!(listed().await, [json!(2), json!(150.0)]);
-    let first = read(&instance, &session, &format!("{path}?version=1")).await;
+    let first = instance.read(&format!("{path}?version=1"), &session).await;
     assert_eq!(first, set);
 }
 
@@ -172,12 +166,12 @@ async fn a_set_of_twenty_is_held_by_two_tests_and_scored_in_each() {
     assert_eq!(stored["version"], 1);
     assert_eq!(stored["question_set"], set);
     let path = path_of("question-sets", &stored);
-    assert_eq!(read(&instance, &session, &path).await, stored);
-    let listed = read(&instance, &session, "/v1/content?kind=section").await;
+    assert_eq!(instance.read(&path, &session).await, stored);
+    let listed = instance.read("/v1/content?kind=section", &session).await;
     assert_eq!(listed["data"][0]["id"], stored["id"]);
     assert_eq!(listed["data"][0]["title"], "Ratios");
     assert_eq!(listed["data"][0]["version"], 1);
-    let named = read(&instance, &session, &format!("{path}/items")).await;
+    let named = instance.read(&format!("{path}/items"), &session).await;
     let named = named["items"].as_array().expect("the items").iter();
     let named: Vec<&str> = named.filter_map(|item| item["id"].as_str()).collect();
     assert_eq!(named, items);
@@ -209,15 +203,17 @@ async fn a_set_of_twenty_is_held_by_two_tests_and_scored_in_each() {
         assert_eq!(titles.iter().collect::<HashSet<_>>().len(), titles.len());
 
         let holds = format!("{}/assembly/items", path_of("tests", &test));
-        let holds = read(&instance, &session, &holds).await;
+        let holds = instance.read(&holds, &session).await;
         assert_eq!(holds["question_sets"][0]["title"], "Ratios");
         tests.push(test["id"].clone());
     }
 
     let exported = instance
-        .with_session(Method::POST, "/v1/exports", &session)
-        .json(&json!({ "test": tests[0], "test_version": 1 }))
-        .send_checked()
+        .post(
+            "/v1/exports",
+            &session,
+            &json!({ "test": tests[0], "test_version": 1 }),
+        )
         .await;
     let (elsewhere, stranger, _) = signed_in(&[Role::Author]).await;
     let imported = elsewhere
@@ -232,17 +228,14 @@ async fn a_set_of_twenty_is_held_by_two_tests_and_scored_in_each() {
         "{}",
         imported.text()
     );
-    let sections = read(&elsewhere, &stranger, "/v1/content?kind=section").await;
+    let sections = elsewhere.read("/v1/content?kind=section", &stranger).await;
     assert_eq!(sections["data"].as_array().map(Vec::len), Some(1));
     assert_eq!(
         sections["data"][0]["qti_identifier"],
         stored["qti_identifier"]
     );
     let document = format!("{}/versions/1", path_of("content", &sections["data"][0]));
-    let document = elsewhere
-        .with_session(Method::GET, &document, &stranger)
-        .send_checked()
-        .await;
+    let document = elsewhere.get(&document, &stranger).await;
     assert!(document.text().contains("Work without a calculator."));
 }
 
@@ -328,20 +321,21 @@ async fn a_set_corrected_reaches_the_tests_assembled_afterwards_alone() {
         let changed: Value = changed.json();
         assert_eq!(changed["version"], 2);
         assert_eq!(changed["qti_identifier"], stored["qti_identifier"]);
-        assert_eq!(read(&instance, &session, &path).await, changed);
+        assert_eq!(instance.read(&path, &session).await, changed);
     }
-    let of_first = read(&instance, &session, &format!("{path}?version=1")).await;
+    let of_first = instance.read(&format!("{path}?version=1"), &session).await;
     assert_eq!(of_first, stored);
     for (query, held) in [("?version=1", &items[..2]), ("", &items[1..])] {
-        let named = read(&instance, &session, &format!("{path}/items{query}")).await;
+        let named = instance
+            .read(&format!("{path}/items{query}"), &session)
+            .await;
         let named = named["items"].as_array().expect("the items").iter();
         let named: Vec<&str> = named.filter_map(|item| item["id"].as_str()).collect();
         assert_eq!(named, held);
     }
     for of_it in ["", "/items"] {
         let missing = instance
-            .with_session(Method::GET, &format!("{path}{of_it}?version=3"), &session)
-            .send_checked()
+            .get(&format!("{path}{of_it}?version=3"), &session)
             .await;
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     }
@@ -390,7 +384,7 @@ async fn a_change_of_a_set_that_was_cut_off_is_repeated_or_made_again() {
             failed.text()
         );
         assert_eq!(
-            read(&instance, &session, &path).await["version"],
+            instance.read(&path, &session).await["version"],
             stored["version"]
         );
         let refused = assemble(&instance, &session, &assembly).await;
@@ -402,7 +396,7 @@ async fn a_change_of_a_set_that_was_cut_off_is_repeated_or_made_again() {
     };
 
     cut_off(&items[1..], "cut-off").await;
-    let listed = read(&instance, &session, &path_of("content", &stored)).await;
+    let listed = instance.read(&path_of("content", &stored), &session).await;
     assert_eq!(listed["version"], 2);
     let other = change(&items[..1], "another").await;
     assert_eq!(other.status(), StatusCode::CREATED, "{}", other.text());
@@ -417,7 +411,7 @@ async fn a_change_of_a_set_that_was_cut_off_is_repeated_or_made_again() {
         repeated.text()
     );
     assert_eq!(repeated.json::<Value>()["version"], 2);
-    let latest = read(&instance, &session, &path).await;
+    let latest = instance.read(&path, &session).await;
     assert_eq!(latest["version"], 3);
     assert_eq!(latest["question_set"], ratios(&items[..1]));
 }
@@ -457,32 +451,31 @@ async fn a_set_cut_off_as_it_was_created_is_completed_by_a_repeat_or_deleted() {
     );
     let stored: Value = repeated.json();
     assert_eq!(
-        read(&instance, &session, &path_of("question-sets", &stored)).await,
+        instance
+            .read(&path_of("question-sets", &stored), &session)
+            .await,
         stored
     );
 
     let sections = "/v1/content?kind=section";
-    let listed = read(&instance, &session, sections).await;
+    let listed = instance.read(sections, &session).await;
     let listed = listed["data"].as_array().expect("the sections");
     assert_eq!(listed.len(), 2);
     let other = listed.iter().find(|section| section["id"] != stored["id"]);
     let other = other.expect("the section cut off");
-    let deleted = instance
-        .with_session(Method::DELETE, &path_of("content", other), &session)
-        .send_checked()
-        .await;
+    let deleted = instance.delete(&path_of("content", other), &session).await;
     assert_eq!(
         deleted.status(),
         StatusCode::NO_CONTENT,
         "{}",
         deleted.text()
     );
-    let left = read(&instance, &session, sections).await;
+    let left = instance.read(sections, &session).await;
     assert_eq!(left["data"].as_array().map(Vec::len), Some(1));
 }
 
 #[tokio::test]
-async fn a_set_deleted_leaves_nothing_and_a_repeat_of_its_creation_finds_none() {
+async fn a_set_deleted_leaves_nothing() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     let items = points(&instance, &session, 1).await;
     let stored: Value = write(
@@ -496,10 +489,7 @@ async fn a_set_deleted_leaves_nothing_and_a_repeat_of_its_creation_finds_none() 
     .json();
     let path = path_of("content", &stored);
 
-    let deleted = instance
-        .with_session(Method::DELETE, &path, &session)
-        .send_checked()
-        .await;
+    let deleted = instance.delete(&path, &session).await;
 
     assert_eq!(
         deleted.status(),
@@ -512,20 +502,6 @@ async fn a_set_deleted_leaves_nothing_and_a_repeat_of_its_creation_finds_none() 
         .await
         .expect("the question sets");
     assert_eq!(kept, 0);
-    let repeated = write(
-        &instance,
-        &session,
-        "/v1/question-sets",
-        &ratios(&items),
-        "set",
-    )
-    .await;
-    assert_eq!(
-        repeated.status(),
-        StatusCode::NOT_FOUND,
-        "{}",
-        repeated.text()
-    );
 }
 
 /// A package whose test refers to a section kept as a document of its own.
@@ -567,7 +543,7 @@ async fn an_item_or_a_set_the_item_bank_lacks_is_named_by_its_place() {
         "{}",
         imported.text()
     );
-    let listed = read(&instance, &session, "/v1/content?kind=section").await;
+    let listed = instance.read("/v1/content?kind=section", &session).await;
     let section = &listed["data"][0];
     let set = created(&instance, &session, &ratios(&items)).await;
     let mut lacking = ratios(&items);

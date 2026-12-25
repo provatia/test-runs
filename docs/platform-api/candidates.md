@@ -243,4 +243,4 @@ refused 404 not_found "$PROVATIA_PLATFORM_URL/v1/candidate-records/$dian" \
   --cookie "__Host-provatia-staff-session=$session"
 ```
 
-The request is accepted whether or not the kernel answers, and is recorded as `candidate.erase`. The erasure is complete when the kernel has removed the data of the attempts, 2 minutes after the request at the earliest, so that it covers an attempt an admission under way started: the event `candidate.erased` then names the candidate record, and no row holds its candidate identifier ([Assessment platform](../platform.md#erasing-a-candidate)).
+The request is accepted whether or not the kernel answers, and is recorded as `candidate.erase`. The erasure is complete when the kernel has removed the data of the attempts, 2 minutes after the request at the earliest, so that it covers an attempt an admission under way started: the event `candidate.erased` then names the candidate record, and no row holds its candidate identifier.

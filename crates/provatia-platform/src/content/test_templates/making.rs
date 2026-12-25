@@ -4,18 +4,21 @@
 use std::collections::HashMap;
 
 use provatia_api::{InvalidField, RequestError};
+use provatia_authoring::templates::{
+    INSTRUCTIONS, PlacedQuestion, TemplateSection, TestTemplate, fill,
+};
 use provatia_kernel_client::{Client, Root};
 use provatia_qti::decimal;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use super::written::INSTRUCTIONS;
-use super::{PlacedQuestion, TemplateSection, TestTemplate, fill, made_tests};
+use super::made_tests;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::Once;
 use crate::api::problem::ApiError;
 use crate::content::question_sets::{self, QuestionSetItem, StoredSet};
 use crate::content::questions::storing::{self, Target};
+use crate::content::test_assembly::qti_document::href;
 use crate::content::test_storing::{
     ItemVersion, MAX_ITEMS, ToPlace, Written, generated, score_maxima, store,
 };
@@ -118,7 +121,6 @@ pub(super) async fn make(
     let maxima = score_maxima(state, client, organization, &items).await?;
     unless_any(other_points(&sections, maxima))?;
     let qti_identifier = generated(&root);
-    let questions = placed(&sections, &root);
     let written = Written {
         test: None,
         root: &root.id,
@@ -127,7 +129,7 @@ pub(super) async fn make(
             template.document(),
             qti_identifier.clone(),
             stated.title,
-            &questions,
+            placed(&sections, &root),
         ),
     };
     let keep = async |transaction: &mut _, (test, _)| {
@@ -460,18 +462,50 @@ fn other_points(sections: &[Section<'_>], maxima: Vec<Option<f64>>) -> Vec<Inval
     refused
 }
 
-/// The questions of `sections` by their paths in `root`.
-fn placed<'a>(sections: &[Section<'_>], root: &'a Root) -> Vec<Vec<PlacedQuestion<'a>>> {
+/// The questions of `sections`, by references to their paths in `root`.
+fn placed(sections: &[Section<'_>], root: &Root) -> Vec<Vec<PlacedQuestion>> {
     let (mut items, mut sets) = (root.items.iter(), root.sections.iter());
     let sections = sections.iter().map(|section| {
         let questions = section.questions.iter();
         let questions = questions.filter_map(|(_, question)| match question {
-            Question::Item(..) => items.next().map(|item| PlacedQuestion::Item(&item.path)),
+            Question::Item(..) => items
+                .next()
+                .map(|item| PlacedQuestion::Item(href(&item.path))),
             Question::QuestionSet(..) => sets
                 .next()
-                .map(|set| PlacedQuestion::QuestionSet(&set.path)),
+                .map(|set| PlacedQuestion::QuestionSet(href(&set.path))),
         });
         questions.collect()
     });
     sections.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use provatia_authoring::templates::TEMPLATES;
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_question_is_named_by_a_reference_in_which_its_path_is_encoded() {
+        let item = "itm_00000000000000000000000001";
+        let root = json!({
+            "id": "rot_00000000000000000000000001",
+            "items": [{ "item": item, "version": 1, "path": "items/100%/q#2.xml" }],
+            "sections": [],
+        });
+        let root: Root = serde_json::from_value(root).expect("a root");
+        let item = Question::Item(item.parse().expect("an item"), None);
+        let section = Section {
+            asked: &TEMPLATES[0].parts[0].sections[0],
+            pointer: String::new(),
+            questions: vec![(String::new(), item)],
+        };
+        let reference = "items/100%25/q%232.xml".to_owned();
+        assert_eq!(
+            placed(&[section], &root),
+            [[PlacedQuestion::Item(reference)]]
+        );
+    }
 }

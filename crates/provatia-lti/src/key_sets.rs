@@ -504,7 +504,7 @@ mod tests {
         ));
     }
 
-    /// lti/tool#Key set kept for its max-age
+    /// lti/messages#Key set kept for its max-age
     #[test]
     fn a_fresh_set_holding_the_key_supplies_it() {
         let key = jwk("a", None, None);
@@ -515,7 +515,7 @@ mod tests {
         ));
     }
 
-    /// lti/tool#Short max-age
+    /// lti/messages#Short max-age
     #[test]
     fn a_set_with_a_shorter_max_age_is_kept_for_30_seconds() {
         let key = jwk("a", None, None);
@@ -530,7 +530,7 @@ mod tests {
         ));
     }
 
-    /// lti/tool#Long max-age
+    /// lti/messages#Long max-age
     #[test]
     fn a_set_with_a_longer_max_age_is_fetched_again_after_a_day() {
         let (entry, at) = cached(
@@ -543,7 +543,7 @@ mod tests {
         ));
     }
 
-    /// lti/tool#Key set without a max-age
+    /// lti/messages#Key set without a max-age
     #[test]
     fn a_set_past_its_lifetime_is_fetched_again() {
         let (entry, at) = cached(vec![jwk("a", None, None)], lifetime(&headers(&[])));
@@ -553,7 +553,7 @@ mod tests {
         ));
     }
 
-    /// lti/tool#Unknown key within 30 seconds of a fetch
+    /// lti/messages#Unknown key within 30 seconds of a fetch
     #[test]
     fn an_unknown_key_soon_after_a_fetch_is_rejected_without_fetching() {
         let (entry, at) = cached(vec![jwk("a", None, None)], DEFAULT_LIFETIME);
@@ -562,7 +562,7 @@ mod tests {
         }
     }
 
-    /// lti/tool#Key the kept set lacks
+    /// lti/messages#Key the kept set lacks
     #[tokio::test]
     async fn a_key_the_kept_set_lacks_verifies_in_the_set_fetched_again() {
         let rotated = SigningKey::generate().expect("a generated key");

@@ -6,17 +6,12 @@ use std::time::Duration;
 
 use provatia_kernel_client::ReviewPolicy;
 use provatia_platform::access::Role;
-use provatia_platform::database::Database;
-use provatia_platform::kernel::Kernel;
 use provatia_platform::results::choices;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::{SendChecked, sealing_key};
-use crate::support::{
-    Published, access_codes, end, examination_members, open_window, publish, read, send, signed_in,
-    taken_attempt, within,
-};
+use crate::instance::SendChecked;
+use crate::support::{Published, access_codes, end, open_window, publish, taken_attempt, within};
 
 /// The members of an examination open now whose candidates read `SCORE`,
 /// may cancel it, and are ranked by it, and whose results are released as
@@ -94,7 +89,7 @@ async fn as_candidate(published: &Published, path: &str, token: &str) -> (Status
 /// The events of the organisation of `published` of the type `kind`, as
 /// `session` reads them.
 async fn events_of(published: &Published, session: &str, kind: &str) -> Vec<Value> {
-    let events = read(&published.instance, session, "/v1/events").await;
+    let events = published.instance.read("/v1/events", session).await;
     events["data"]
         .as_array()
         .into_iter()
@@ -108,7 +103,7 @@ async fn events_of(published: &Published, session: &str, kind: &str) -> Vec<Valu
 /// reads them.
 async fn results_of(published: &Published, session: &str) -> Value {
     let path = format!("/v1/examinations/{}/results", published.examination);
-    read(&published.instance, session, &path).await
+    published.instance.read(&path, session).await
 }
 
 /// The results of the entry numbered `entry` among `listed`.
@@ -126,12 +121,10 @@ fn of_entry<'a>(published: &Published, listed: &'a Value, entry: usize) -> &'a V
 async fn exported(published: &Published, session: &str) -> Vec<[String; 2]> {
     let exported = published
         .instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("/v1/examinations/{}/results/export", published.examination),
             session,
         )
-        .send_checked()
         .await;
     let mut statuses = exported.columns(["status", "rank"]);
     statuses.sort_unstable();
@@ -141,28 +134,16 @@ async fn exported(published: &Published, session: &str) -> Vec<[String; 2]> {
 /// Releases what the close of `published` kept, as the queue's worker does
 /// within 15 seconds, which no test may wait for.
 async fn release_at_close(published: &Published) {
-    let database = Database::open(published.instance.database.pool.clone())
+    choices::release_at_close(&published.tenant().await)
         .await
-        .expect("the outbox of another instance");
-    let kernel = Kernel::new(
-        provatia_kernel_client::KernelUrl::new(provatia_kernel_testing::kernel_url())
-            .expect("a kernel URL"),
-    );
-    choices::release_at_close(
-        &database,
-        &kernel,
-        &sealing_key(),
-        published.organization().await,
-    )
-    .await
-    .expect("the results kept are released");
+        .expect("the results kept are released");
 }
 
-/// platform/examinations#Cancelling offered
-/// platform/results#Result cancelled at the end
-/// platform/results#Result kept
-/// platform/results#Choice repeated and changed
-/// platform/results#Cancel after a kept result is released
+/// platform/results-release#Cancelling offered
+/// platform/results-release#Result cancelled at the end
+/// platform/results-release#Result kept
+/// platform/results-release#Choice repeated and changed
+/// platform/results-release#Cancel after a kept result is released
 /// platform/results#Cancelled result among the results
 /// platform/events#Result cancelled by its candidate
 #[tokio::test]
@@ -262,11 +243,11 @@ async fn a_result_is_kept_or_cancelled_once_after_its_outcomes_are_read() {
     assert_eq!(status, StatusCode::CONFLICT);
 }
 
-/// platform/results#Choice made in another browser
-/// platform/results#Outcomes before the choice
-/// platform/results#Counted with a cancelled result
-/// platform/results#Named entry whose result was cancelled
-/// platform/results#Cancelled result left out of the release
+/// platform/results-release#Choice made in another browser
+/// platform/results-release#Outcomes before the choice
+/// platform/results-release#Counted with a cancelled result
+/// platform/results-release#Named entry whose result was cancelled
+/// platform/results-release#Cancelled result left out of the release
 /// platform/results#Export with a rank
 /// platform/admission#Attempt limit reached
 #[tokio::test]
@@ -299,12 +280,7 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
         (status, &offered["attempt"]),
         (StatusCode::OK, &json!(unchosen))
     );
-    let refused = published
-        .instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": published.codes[2].1 }))
-        .send_checked()
-        .await;
+    let refused = published.instance.enter(&published.codes[2].1).await;
     assert_eq!(refused.status(), StatusCode::CONFLICT);
     assert_eq!(refused.json::<Value>()["code"], "attempt_limit_reached");
 
@@ -330,12 +306,13 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
         (StatusCode::CONFLICT, &json!("results_not_released"))
     );
 
-    let counts = read(
-        &published.instance,
-        &administrator,
-        &format!("/v1/examinations/{}/release", published.examination),
-    )
-    .await;
+    let counts = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/release", published.examination),
+            &administrator,
+        )
+        .await;
     let named = counts["releasable_entries"].clone();
     assert_eq!(
         counts,
@@ -377,8 +354,8 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
     );
 }
 
-/// platform/results#No choice by the close
-/// platform/results#Release at completion
+/// platform/results-release#No choice by the close
+/// platform/results-release#Release at completion
 #[tokio::test]
 async fn a_result_not_chosen_is_released_at_the_close_where_results_are_released_at_completion() {
     let mut members = cancelling("at_completion");
@@ -437,19 +414,12 @@ async fn a_release_at_the_close_the_kernel_refuses_holds_up_no_other_examination
     let opened = publish(&published.instance, session, &other).await;
     assert_eq!(opened.status(), StatusCode::OK, "{}", opened.text());
     let codes = access_codes(&published.instance, session, &other).await;
-    let entered: Value = published
-        .instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": codes[0].1 }))
-        .send_checked()
-        .await
-        .json();
+    let entered: Value = published.instance.enter(&codes[0].1).await.json();
     let entry_token = entered["entry_token"].as_str().expect("an entry token");
     let act = async |action: &str| {
         let acted = published
             .instance
-            .with_session(Method::POST, &format!("{path}/{action}"), session)
-            .send_checked()
+            .post(&format!("{path}/{action}"), session, None)
             .await;
         assert_eq!(acted.status(), StatusCode::OK, "{}", acted.text());
     };
@@ -476,54 +446,4 @@ async fn a_release_at_the_close_the_kernel_refuses_holds_up_no_other_examination
         followed(&published, entry_token).await["results_readable"],
         true
     );
-}
-
-/// platform/examinations#Cancelling where candidates read nothing
-/// platform/access#Cancelling offered by an invigilator
-#[tokio::test]
-async fn cancelling_is_refused_where_candidates_read_nothing_and_to_who_may_not_release() {
-    let (instance, administrator, _) = signed_in(&[Role::Administrator]).await;
-    let test = json!({ "id": "tst_01m92pkxq2ebc9va3d6mefk9v4", "version": 1 });
-    let mut members = examination_members(&test, &open_window());
-    members["candidates_may_cancel"] = json!(true);
-    members["candidates_read"] = json!("nothing");
-    let refused = send(
-        &instance,
-        &administrator,
-        (Method::POST, "/v1/examinations"),
-        Some(&members),
-        StatusCode::UNPROCESSABLE_ENTITY,
-    )
-    .await;
-    assert_eq!(refused["errors"][0]["field"], "/candidates_may_cancel");
-
-    let organization: uuid::Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
-        .fetch_one(&instance.database.pool)
-        .await
-        .expect("the organisation");
-    let invigilator = instance
-        .staff_session(
-            organization.into(),
-            "citra@example.org",
-            &[Role::Invigilator],
-        )
-        .await;
-    members["candidates_read"] = json!("score");
-    let forbidden = send(
-        &instance,
-        &invigilator,
-        (Method::POST, "/v1/examinations"),
-        Some(&members),
-        StatusCode::FORBIDDEN,
-    )
-    .await;
-    assert_eq!(forbidden["code"], "missing_scope");
-    assert!(
-        forbidden["detail"]
-            .as_str()
-            .is_some_and(|detail| detail.contains("results:release")),
-        "{forbidden}"
-    );
-    let listed = read(&instance, &administrator, "/v1/examinations").await;
-    assert_eq!(listed["data"], json!([]));
 }

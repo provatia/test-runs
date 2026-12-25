@@ -253,7 +253,7 @@ async fn erasure_keeps_earlier_events_and_records_one_listing_the_attempts() {
     }
 }
 
-/// kernel/api-conventions#Repeat after the resource was erased
+/// services/api-conventions#Repeat after the resource was erased
 #[tokio::test]
 async fn a_start_repeated_after_its_candidate_was_erased_is_not_found_until_the_data_is_removed() {
     let tenant = Tenant::new(&observing()).await;
@@ -511,7 +511,7 @@ async fn nothing_derived_from_an_erased_candidates_identifier_stays() {
 /// refused, as one with another body is, though its fingerprint leaves the
 /// candidate out.
 ///
-/// kernel/api-conventions#Key reused with a different body
+/// services/api-conventions#Key reused with a different body
 #[tokio::test]
 async fn a_start_repeating_a_key_for_another_candidate_is_refused() {
     let tenant = Tenant::new(&SCOPES).await;

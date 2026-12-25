@@ -1,0 +1,159 @@
+# platform/attempt-settings Specification
+
+## Purpose
+
+Defines what an examination states of how its attempts go, and gives to its delivery: when they end, the schedule of the test parts, when an answer is final, how often a question may be shown, the supports and breaks offered, and the context values they start with.
+
+## Requirements
+
+### Requirement: End that waits for every answer
+An examination SHALL state as `end_waits_for_answers` whether the end of its attempts waits until every question is answered, `false` unless the request states otherwise, which publication SHALL give to its delivery (`specs/kernel/deliveries` "End that waits for every answer").
+
+#### Scenario: End that waits for every answer
+- **WHEN** a candidate of an examination whose end waits until every question is answered ends the attempt with 2 of 110 questions unanswered
+- **THEN** the attempt is still in progress, and is completed once the 2 are answered and the candidate ends it
+
+### Requirement: Time warning minutes
+An examination SHALL state as `time_warning_minutes` the minutes, from 1 to 60, before the end of a timed unit at which the player warns the candidate, 5 unless the request states another, which publication SHALL give to its delivery (`specs/kernel/deliveries` "Time warning minutes").
+
+#### Scenario: Warning one minute before the end
+- **WHEN** an examination states `time_warning_minutes` 1, and a candidate's test has 1 minute remaining
+- **THEN** the player warns the candidate that 1 minute remains, and gave no warning at 5 minutes
+
+#### Scenario: Warning out of range
+- **WHEN** an administrator creates an examination with `time_warning_minutes` 61
+- **THEN** the assessment platform refuses with 422, naming `time_warning_minutes`
+
+### Requirement: Schedule of test parts
+An examination MAY state as `part_schedule` the time each test part of its test opens and closes, which publication SHALL give to its delivery (`specs/kernel/deliveries` "Schedule of test parts"), and which SHALL be refused with 422, naming the member, where the kernel would refuse it. A request SHALL change it, and its delivery's, until an attempt of the examination starts, and SHALL be refused after with 409 and the code `attempt_started`.
+
+#### Scenario: Subtests of SIMAK UI
+- **WHEN** an examination schedules the part `math` from 08:30 to 09:25 WIB and `english` from 09:25 to 09:55 WIB, and a candidate admitted at 09:30 starts
+- **THEN** the candidate begins at the first question of `english` with 25 minutes left, and `math` is ended without an answer
+
+#### Scenario: Schedule changed after a start
+- **WHEN** an administrator changes the `part_schedule` of a published examination one attempt of which has started
+- **THEN** the assessment platform refuses with 409 and the code `attempt_started`, and the delivery keeps its schedule
+
+#### Scenario: Schedule of a part the test does not hold
+- **WHEN** an administrator schedules the part `physics`, which the examination's test does not hold
+- **THEN** the assessment platform refuses with 422, naming `/part_schedule/0/test_part`
+
+### Requirement: Answers final when chosen
+An examination SHALL state as `answers_final_when_chosen` whether the first option a candidate chooses in a question of one choice is their final answer, `false` unless the request states otherwise, which publication SHALL give to its delivery (`specs/kernel/deliveries` "Answers final when chosen").
+
+#### Scenario: Answer final in EPS-TOPIK
+- **WHEN** a candidate of an examination whose answers are final when chosen confirms the option B of question 3, and then chooses C
+- **THEN** question 3 keeps the answer B
+
+### Requirement: Exposure limit
+An examination MAY state as `exposure_limit_percent` a whole number from 1 to 99, which publication SHALL give to its delivery (`specs/kernel/deliveries` "Exposure limit"), and the assessment platform SHALL refuse another value with 422, naming `exposure_limit_percent`.
+
+#### Scenario: Two candidates of one examination
+- **WHEN** an examination whose test selects 4 of 10 items in its one section states `exposure_limit_percent` 40, and its first two candidates start
+- **THEN** the two attempts present no item in common
+
+#### Scenario: Exposure limit out of range
+- **WHEN** an administrator creates an examination with `exposure_limit_percent` 0
+- **THEN** the assessment platform refuses with 422, naming `exposure_limit_percent`
+
+### Requirement: Supports offered to every candidate
+An examination MAY state as `offered_supports` a PNP document of at most 8,192 bytes of UTF-8 that only offers supports as options, and SHALL refuse one that activates or prohibits a support or declares additional testing time, naming it. Each attempt SHALL start with the candidate record's PNP document, to which each support the examination's offers is added as an option, with its parameters, unless the candidate's names that support; a change SHALL apply to the attempts started after it.
+
+#### Scenario: Contrast and text size for every candidate
+- **WHEN** an examination offers `high-contrast` and `text-appearance` with a `font-size` of 18, and a candidate with no PNP document starts an attempt
+- **THEN** the player offers the candidate high contrast and larger text as options, both off when the attempt loads
+
+#### Scenario: Candidate's own document kept
+- **WHEN** the same examination is taken by a candidate whose PNP document activates `text-appearance` with a `font-size` of 24 and prohibits `high-contrast`
+- **THEN** the candidate's text is shown at 24 points when the attempt loads, and the player offers no high contrast
+
+#### Scenario: Candidate's document of the greatest length
+- **WHEN** the same examination is taken by a candidate whose PNP document has 65,536 bytes and names neither support
+- **THEN** the attempt starts with the candidate's document alone
+
+#### Scenario: Examination that activates a support
+- **WHEN** an administrator states for an examination a PNP document that activates `magnification` at initialisation
+- **THEN** the assessment platform refuses with 422, naming `magnification`
+
+#### Scenario: Supports document too long
+- **WHEN** an administrator states offered supports of 8,193 bytes
+- **THEN** the assessment platform refuses with 422, naming `offered_supports`
+
+#### Scenario: Supports changed during the window
+- **WHEN** an administrator adds `high-contrast` to the offered supports at 10:00, while one attempt is in progress that started at 09:00
+- **THEN** that attempt offers no high contrast, and an attempt started at 10:05 offers it
+
+### Requirement: Supports offered as access needs
+An examination SHALL return the access needs its `offered_supports` offer, and SHALL take a change of them, as `specs/platform/candidates` "Access needs of a candidate record" and "Change of access needs" say of a candidate record. Stated with `offered_supports`, they SHALL be written into those.
+
+#### Scenario: Supports offered without a document
+- **WHEN** an administrator states high contrast and text at 24 points as the supports an examination offers, whose `offered_supports` also offer `braille`
+- **THEN** `offered_supports` is a PNP document that offers the three, and the answer names `braille` beside the two
+
+### Requirement: No break offered to everyone
+The assessment platform SHALL refuse with 422, naming `breaks`, an examination whose `offered_supports` gives `breaks`, so that a candidate's own PNP document alone grants them.
+
+#### Scenario: Breaks among the supports offered
+- **WHEN** an administrator states for an examination a PNP document whose `environment` gives `breaks` as true
+- **THEN** the assessment platform refuses with 422, naming `breaks`
+
+### Requirement: Limit of breaks of an examination
+An examination MAY state `break_minutes`, from 0 to 1,440, which SHALL be the `break_seconds` of its delivery (`specs/kernel/deliveries` "Breaks of a delivery limited"): how long the breaks of one attempt may take together, for the candidates whose PNP document names `breaks`. It SHALL NOT change once the examination is published.
+
+#### Scenario: Ten minutes of breaks
+- **WHEN** an examination that states `break_minutes` 10 is published
+- **THEN** the kernel returns its delivery with `break_seconds` 600
+
+#### Scenario: Limit changed after the publication
+- **WHEN** an administrator changes the `break_minutes` of a published examination
+- **THEN** the assessment platform refuses with 409, and the limit stays
+
+### Requirement: Breaks that do not fit before the end
+Before a publication, the assessment platform SHALL tell staff how many entries' candidates are granted breaks where the examination states an `ends_at`, and the maximum time of the test, or of its test parts together, with the candidate's additional time and `break_minutes`, counted from `closes_at`, ends after it, or no `break_minutes` is stated. It SHALL give the latest of those ends, and neither candidate nor need, and SHALL publish all the same once staff confirm.
+
+#### Scenario: End too early for the breaks
+- **WHEN** an examination closes admission at 09:00, ends at 11:00, holds a test of 120 minutes, and states `break_minutes` 15, and one of its 30 candidates is granted breaks
+- **THEN** staff are told before the publication that 1 entry may not finish before 11:00, and that it would by 11:15
+
+#### Scenario: End late enough
+- **WHEN** the same examination ends at 11:15
+- **THEN** staff are told nothing of breaks
+
+#### Scenario: Time of the test parts
+- **WHEN** the same examination holds a test that states no time limit itself, and two test parts of 60 minutes each, and ends at 11:00
+- **THEN** staff are told that 1 entry would finish by 11:15
+
+#### Scenario: Breaks without a limit
+- **WHEN** the same examination states no `break_minutes`
+- **THEN** staff are told that 1 entry may not finish before the end, and no time by which it would
+
+### Requirement: Context of the attempts
+An examination MAY state values for context variables, of at most 65,536 bytes of JSON and 1,000 values of JSON counted as those of a request's body, which a request MAY change until the examination is closed. The assessment platform SHALL give them to the kernel with each attempt it starts from then on, as `specs/platform/entries` "Context of an entry" states, with the entry's room, where it has one, as the environment identifier (`specs/kernel/attempts` "Context for the attempt").
+
+#### Scenario: Room read as the environment identifier
+- **WHEN** an entry in the room `lab-3` starts an attempt of a test whose item sets the outcome `ROOM` from `QTI_CONTEXT.environmentIdentifier`
+- **THEN** the attempt's result holds `lab-3` for `ROOM`
+
+#### Scenario: Context variable of an examination
+- **WHEN** an examination states `"B2"` for the context variable `COHORT`, and an entry of it starts an attempt of a test whose item sets the outcome `GROUP` from `COHORT`
+- **THEN** the attempt's result holds `"B2"` for `GROUP`
+
+#### Scenario: Context too long
+- **WHEN** a request gives an examination a context variable a text of 65,536
+- **THEN** the assessment platform refuses it, naming the member
+
+### Requirement: Context the kernel refuses
+The assessment platform SHALL refuse with 422, naming each `/context_values/<variable>`, the context values the kernel would refuse at the start (`specs/kernel/attempts` "Context for the attempt"), when a request gives them or changes the test, and, naming the entry, at publication. A start the kernel still refuses SHALL leave the entry `admitted` without an attempt, refused with 409 and `examination_settings_refused` with the kernel's reasons.
+
+#### Scenario: Value the test does not declare
+- **WHEN** an invigilator gives a published examination a value for `COHRT`, a context variable no item of its test declares, and an integer for `COHORT`, which an item declares a string
+- **THEN** the assessment platform refuses with 422, naming `/context_values/COHRT` and `/context_values/COHORT`, and the examination's context is unchanged
+
+#### Scenario: Every waiting entry admitted with a refused context
+- **WHEN** an invigilator admits every waiting entry of a published examination, with 3 entries waiting, whose context the kernel refuses at the start, as a value of `COHRT` that no item of its test declares
+- **THEN** the 3 entries are `admitted`, and the start of each is refused with 409 and `examination_settings_refused`, naming `/context_values/COHRT` as the kernel does, and leaves it `admitted` with no attempt
+
+#### Scenario: Context corrected after a refusal
+- **WHEN** the invigilator then replaces `COHRT` with `COHORT`, which an item declares, and the candidate presses Start again
+- **THEN** the attempt starts, and the entry has made 1 attempt

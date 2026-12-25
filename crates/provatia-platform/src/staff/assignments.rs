@@ -1,10 +1,9 @@
-//! The assignments of staff members to examinations, or to one room of
-//! one, which an administrator gives as a change of the staff member; and
-//! what they cover: in an examination one of whose entries has a room, an
-//! invigilator or a coordinator who is not an administrator acts on and
-//! reads only the entries their assignments cover (`specs/platform/access`
-//! "Operations within the assignments"). Every other request is bound by
-//! none.
+//! The assignments of staff members to examinations, or to one room of one,
+//! which an administrator gives as a change of the staff member; and what they
+//! cover: in an examination one of whose entries has a room, an invigilator or
+//! a coordinator who is not an administrator acts on and reads only the
+//! entries their assignments cover (`specs/platform/assignments` "Operations
+//! within the assignments"). Every other request is bound by none.
 
 use std::collections::HashSet;
 use std::str::FromStr;
@@ -21,12 +20,12 @@ use crate::api::problem::{ApiError, Code};
 use crate::examinations::entries::Entry;
 use crate::id::{CandidateRecordId, ExaminationId, OrganizationId, StaffMemberId};
 use crate::records::Actor;
-use crate::text::{TextError, cell};
+use crate::text::{CellError, cell};
 
 /// The characters a room's name holds at most.
 const MAX_ROOM_CHARACTERS: usize = 100;
 /// The assignments a staff member holds at most.
-pub const MAX_ASSIGNMENTS: usize = 1000;
+pub(crate) const MAX_ASSIGNMENTS: usize = 1000;
 
 /// The room in which an entry's candidate sits, as staff name it: 1 to 100
 /// characters, none a control character, not starting as a formula, since
@@ -36,14 +35,13 @@ pub struct Room(String);
 
 impl Room {
     /// The room's name.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
 
 impl FromStr for Room {
-    type Err = TextError;
+    type Err = CellError;
 
     fn from_str(room: &str) -> Result<Self, Self::Err> {
         cell(room, MAX_ROOM_CHARACTERS).map(Self)
@@ -51,19 +49,20 @@ impl FromStr for Room {
 }
 
 /// An assignment of a staff member, as the API writes it.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, ToSchema)]
-pub struct Assignment {
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
+#[serde(from = "StoredAssignment")]
+pub(crate) struct Assignment {
     /// The examination.
-    pub examination: ExaminationId,
+    pub(crate) examination: ExaminationId,
     /// The room of the examination whose entries the assignment covers, or
     /// `null` for every entry of the examination.
     #[schema(value_type = Option<String>, required = true, min_length = 1, max_length = 100)]
-    pub room: Option<String>,
+    pub(crate) room: Option<String>,
 }
 
 /// An assignment as the database aggregates it.
 #[derive(Debug, Deserialize)]
-pub(super) struct StoredAssignment {
+struct StoredAssignment {
     examination: Uuid,
     room: String,
 }
@@ -98,14 +97,14 @@ pub(super) use assignments_column;
 ///
 /// Returns the database's error, an examination the organisation does not
 /// hold included.
-pub async fn replace(
+pub(crate) async fn replace(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
     assignments: &[(ExaminationId, Option<Room>)],
 ) -> Result<bool, sqlx::Error> {
-    let examinations: Vec<Uuid> = assignments
+    let examinations: Vec<ExaminationId> = assignments
         .iter()
-        .map(|(examination, _)| examination.uuid())
+        .map(|(examination, _)| *examination)
         .collect();
     let rooms: Vec<&str> = assignments
         .iter()
@@ -117,7 +116,7 @@ pub async fn replace(
          WHERE staff_member_id = $1
            AND (examination_id, room) NOT IN (SELECT * FROM unnest($2::uuid[], $3::text[]))",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(&examinations)
     .bind(&rooms)
     .execute(&mut *transaction)
@@ -142,13 +141,13 @@ pub(super) async fn insert_each(
     transaction: &mut PgConnection,
     assignments: &[(StaffMemberId, ExaminationId, Option<&Room>)],
 ) -> Result<Vec<StaffMemberId>, sqlx::Error> {
-    let staff_members: Vec<Uuid> = assignments.iter().map(|given| given.0.uuid()).collect();
-    let examinations: Vec<Uuid> = assignments.iter().map(|given| given.1.uuid()).collect();
+    let staff_members: Vec<StaffMemberId> = assignments.iter().map(|given| given.0).collect();
+    let examinations: Vec<ExaminationId> = assignments.iter().map(|given| given.1).collect();
     let rooms: Vec<&str> = assignments
         .iter()
         .map(|given| given.2.map_or("", Room::as_str))
         .collect();
-    let added: Vec<Uuid> = sqlx::query_scalar(
+    sqlx::query_scalar(
         "INSERT INTO staff_assignments (organization_id, staff_member_id, examination_id, room)
          SELECT provatia_current_organization(), *
          FROM unnest($1::uuid[], $2::uuid[], $3::text[])
@@ -159,22 +158,17 @@ pub(super) async fn insert_each(
     .bind(&examinations)
     .bind(&rooms)
     .fetch_all(transaction)
-    .await?;
-    Ok(added.into_iter().map(StaffMemberId::from).collect())
+    .await
 }
 
 /// Those of `staff_members`, of the organisation `transaction` acts for,
 /// who hold more than [`MAX_ASSIGNMENTS`].
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(super) async fn list_beyond_bound(
     transaction: &mut PgConnection,
     staff_members: &HashSet<StaffMemberId>,
 ) -> Result<HashSet<StaffMemberId>, sqlx::Error> {
-    let staff_members: Vec<Uuid> = staff_members.iter().map(|member| member.uuid()).collect();
-    let counts: Vec<(Uuid, i64)> = sqlx::query_as(
+    let staff_members: Vec<StaffMemberId> = staff_members.iter().copied().collect();
+    let counts: Vec<(StaffMemberId, i64)> = sqlx::query_as(
         "SELECT staff_member_id, count(*) FROM staff_assignments
          WHERE staff_member_id = ANY($1) GROUP BY staff_member_id",
     )
@@ -184,7 +178,7 @@ pub(super) async fn list_beyond_bound(
     Ok(counts
         .into_iter()
         .filter(|(_, count)| usize::try_from(*count).is_ok_and(|count| count > MAX_ASSIGNMENTS))
-        .map(|(staff_member, _)| staff_member.into())
+        .map(|(staff_member, _)| staff_member)
         .collect())
 }
 
@@ -199,11 +193,11 @@ pub(crate) async fn refuse_unknown(
     transaction: &mut PgConnection,
     assignments: &[(ExaminationId, Option<Room>)],
 ) -> Result<(), ApiError> {
-    let named: Vec<Uuid> = assignments
+    let named: Vec<ExaminationId> = assignments
         .iter()
-        .map(|(examination, _)| examination.uuid())
+        .map(|(examination, _)| *examination)
         .collect();
-    let held: Vec<Uuid> = sqlx::query_scalar(
+    let held: Vec<ExaminationId> = sqlx::query_scalar(
         "SELECT examination_id FROM examinations WHERE examination_id = ANY($1) FOR KEY SHARE",
     )
     .bind(&named)
@@ -212,7 +206,7 @@ pub(crate) async fn refuse_unknown(
     let unknown: Vec<InvalidField> = assignments
         .iter()
         .enumerate()
-        .filter(|(_, (examination, _))| !held.contains(&examination.uuid()))
+        .filter(|(_, (examination, _))| !held.contains(examination))
         .map(|(position, (examination, _))| {
             InvalidField::new(
                 json_pointer(&["assignments", &position.to_string(), "examination"]),
@@ -229,7 +223,7 @@ pub(crate) async fn refuse_unknown(
 
 /// The entries of an examination a request acts on and reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Coverage {
+pub(crate) enum Coverage {
     /// Every entry: the request is bound by no assignment.
     Every,
     /// The entries of these rooms alone, of none when there are none.
@@ -238,8 +232,7 @@ pub enum Coverage {
 
 impl Coverage {
     /// Whether an entry in `room`, or in none, is covered.
-    #[must_use]
-    pub fn covers(&self, room: Option<&str>) -> bool {
+    pub(crate) fn covers(&self, room: Option<&str>) -> bool {
         match self {
             Self::Every => true,
             Self::Rooms(rooms) => room.is_some_and(|room| rooms.iter().any(|held| held == room)),
@@ -247,8 +240,7 @@ impl Coverage {
     }
 
     /// The rooms a list is limited to, `None` for every entry.
-    #[must_use]
-    pub fn rooms(&self) -> Option<&[String]> {
+    pub(crate) fn rooms(&self) -> Option<&[String]> {
         match self {
             Self::Every => None,
             Self::Rooms(rooms) => Some(rooms),
@@ -257,8 +249,7 @@ impl Coverage {
 
     /// The rooms a list is limited to, those of `room` alone when given;
     /// `None` for every entry.
-    #[must_use]
-    pub fn limited_to(&self, room: Option<String>) -> Option<Vec<String>> {
+    pub(crate) fn limited_to(&self, room: Option<String>) -> Option<Vec<String>> {
         match (room, self.rooms()) {
             (Some(room), None) => Some(vec![room]),
             (Some(room), Some(rooms)) => Some(
@@ -302,11 +293,7 @@ macro_rules! is_bound {
 /// `examination`, of the organisation `transaction` acts for: every entry,
 /// but for a staff member they bind in an examination one of whose entries
 /// has a room.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn coverage(
+pub(crate) async fn coverage(
     transaction: &mut PgConnection,
     actor: Actor,
     examination: ExaminationId,
@@ -321,8 +308,8 @@ pub async fn coverage(
            ARRAY(SELECT room FROM staff_assignments
                  WHERE staff_member_id = $1 AND examination_id = $2)"
     ))
-    .bind(staff_member.uuid())
-    .bind(examination.uuid())
+    .bind(staff_member)
+    .bind(examination)
     .fetch_one(transaction)
     .await?;
     Ok(
@@ -351,8 +338,8 @@ pub(crate) async fn require_entry(
 }
 
 /// Refuses `actor` what the staff of each room do for the examination
-/// `examination`, as releasing its start code, unless their assignments
-/// cover one of its entries (`specs/platform/access` "Operations on an
+/// `examination`, as releasing its start code, unless their assignments cover
+/// one of its entries (`specs/platform/assignments` "Operations on an
 /// examination within the assignments").
 ///
 /// # Errors
@@ -369,7 +356,7 @@ pub(crate) async fn require_examination(
     let covered: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM entries WHERE examination_id = $1 AND room = ANY($2))",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .bind(&rooms)
     .fetch_one(transaction)
     .await?;
@@ -377,9 +364,9 @@ pub(crate) async fn require_examination(
 }
 
 /// Refuses `actor`, of `organization`, an operation that needs `scope` and
-/// reaches every entry of the examination `examination`, as closing it,
-/// unless they hold the scope and are bound to no room of it
-/// (`specs/platform/access` "Operations on the whole of an examination").
+/// reaches every entry of the examination `examination`, as closing it, unless
+/// they hold the scope and are bound to no room of it
+/// (`specs/platform/assignments` "Operations on the whole of an examination").
 ///
 /// # Errors
 ///
@@ -406,9 +393,9 @@ pub(crate) async fn authorize_whole(
     }
 }
 
-/// Refuses `actor`, whose assignments cover `entry`, to take the last room
-/// of its examination away with it, which would bind them to none
-/// (`specs/platform/access` "Last room of an examination"). The caller
+/// Refuses `actor`, whose assignments cover `entry`, to take the last room of
+/// its examination away with it, which would bind them to none
+/// (`specs/platform/assignments` "Last room of an examination"). The caller
 /// has locked the examination, so that no other removal is at work.
 ///
 /// # Errors
@@ -426,8 +413,8 @@ pub(crate) async fn require_another_room(
         "SELECT EXISTS (SELECT FROM entries
                         WHERE examination_id = $1 AND room IS NOT NULL AND entry_id <> $2)",
     )
-    .bind(entry.examination.uuid())
-    .bind(entry.id.uuid())
+    .bind(entry.examination)
+    .bind(entry.id)
     .fetch_one(transaction)
     .await?;
     if another {
@@ -443,11 +430,7 @@ pub(crate) async fn require_another_room(
 
 /// The staff member whose assignments bind a request: an invigilator or a
 /// coordinator who is not an administrator; `None` for any other request.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn bound_staff_member(
+pub(crate) async fn bound_staff_member(
     transaction: &mut PgConnection,
     actor: Actor,
 ) -> Result<Option<StaffMemberId>, sqlx::Error> {
@@ -455,7 +438,7 @@ pub async fn bound_staff_member(
         return Ok(None);
     };
     let bound: bool = sqlx::query_scalar(concat!("SELECT ", is_bound!()))
-        .bind(staff_member.uuid())
+        .bind(staff_member)
         .fetch_one(transaction)
         .await?;
     Ok(bound.then_some(staff_member))
@@ -485,8 +468,8 @@ pub(crate) async fn require_record(
                AND assignment.room IN ('', entry.room))
          FROM candidate_records AS record WHERE record.candidate_record_id = $1",
     )
-    .bind(record.uuid())
-    .bind(staff_member.uuid())
+    .bind(record)
+    .bind(staff_member)
     .fetch_optional(transaction)
     .await?;
     // A record the organisation does not hold is answered as unknown by the

@@ -34,7 +34,7 @@ import {
  * player/composition#Attempt loaded
  * player/composition#Position changes
  * player/composition#Attempt completed
- * kernel/api-conventions#Player embedded on another origin
+ * services/api-conventions#Player embedded on another origin
  */
 test("the player tells the host when the attempt is loaded, the position changes, and the attempt is completed", async () => {
   expect(location.origin).not.toBe(new URL(inject("kernel")).origin);

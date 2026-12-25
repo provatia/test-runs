@@ -5,8 +5,8 @@
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::support::documents::{IMAGE, PDF, item, item_ref, section, stimulus, test};
-use crate::support::endpoints::{ROOT_ITEM_QTI_IDENTIFIER, content_of_a_root};
+use crate::support::documents::{IMAGE, PDF, item};
+use crate::support::endpoints::{ROOT_ITEM_QTI_IDENTIFIER, root_with_an_item};
 use crate::support::operations::{EVERY_SCOPE, Kind, OPERATIONS};
 use crate::support::{CANDIDATE, CandidateAttempt, Checked, TenantClient, image_source};
 
@@ -26,8 +26,6 @@ struct Identifiers {
     item: String,
     item_qti_identifier: String,
     test: String,
-    section: String,
-    stimulus: String,
     delivery: String,
     attempt: String,
     file: String,
@@ -47,8 +45,6 @@ impl Identifiers {
             item: changed(&self.item),
             item_qti_identifier: format!("{}-unknown", self.item_qti_identifier),
             test: changed(&self.test),
-            section: changed(&self.section),
-            stimulus: changed(&self.stimulus),
             delivery: changed(&self.delivery),
             attempt: changed(&self.attempt),
             file: changed(&self.file),
@@ -56,14 +52,12 @@ impl Identifiers {
     }
 
     /// Each identifier with its counterpart in `other`.
-    fn paired_with<'a>(&'a self, other: &'a Self) -> [(&'a str, &'a str); 9] {
+    fn paired_with<'a>(&'a self, other: &'a Self) -> [(&'a str, &'a str); 7] {
         [
             (&self.root, &other.root),
             (&self.item, &other.item),
             (&self.item_qti_identifier, &other.item_qti_identifier),
             (&self.test, &other.test),
-            (&self.section, &other.section),
-            (&self.stimulus, &other.stimulus),
             (&self.delivery, &other.delivery),
             (&self.attempt, &other.attempt),
             (&self.file, &other.file),
@@ -159,7 +153,6 @@ fn call(operation: &str, ids: &Identifiers, own: &Own) -> Option<Call> {
         return None;
     }
     let call = content_call(operation, ids)
-        .or_else(|| filed_item_call(operation, ids))
         .or_else(|| delivery_call(operation, ids))
         .or_else(|| attempt_call(operation, ids))
         .or_else(|| candidate_call(operation, ids, own))
@@ -170,82 +163,34 @@ fn call(operation: &str, ids: &Identifiers, own: &Own) -> Option<Call> {
 /// The call of `operation`, an operation on content, that names `ids`.
 fn content_call(operation: &str, ids: &Identifiers) -> Option<Call> {
     let at = |path: &str| vec![("root", ids.root.clone()), ("path", path.to_owned())];
-    let kinds = [
-        ("item", "items", &ids.item, item("phobos", "Phobos", None)),
-        (
-            "test",
-            "tests",
-            &ids.test,
-            test("phobos-test", &item_ref("I1", "items/moons.xml")),
-        ),
-        (
-            "section",
-            "sections",
-            &ids.section,
-            section(
-                "phobos-section",
-                "Phobos",
-                &item_ref("M1", "../items/moons.xml"),
-            ),
-        ),
-        (
-            "stimulus",
-            "stimuli",
-            &ids.stimulus,
-            stimulus("phobos-stimulus", "Phobos"),
-        ),
-    ];
-    for (kind, collection, id, document) in kinds {
-        let document_at = format!("{collection}/phobos.xml");
-        let call = if operation == format!("create_{kind}") {
-            Call::new(
-                Method::POST,
-                format!("/v1/{collection}"),
-                Sender::Credential,
-            )
-        } else if operation == format!("create_{kind}_version") {
-            Call::new(
-                Method::POST,
-                format!("/v1/{collection}/{id}/versions"),
-                Sender::Credential,
-            )
-        } else if operation == format!("get_{kind}") {
-            Call::new(
-                Method::GET,
-                format!("/v1/{collection}/{id}"),
-                Sender::Credential,
-            )
-        } else if operation == format!("delete_{kind}") {
-            Call::new(
-                Method::DELETE,
-                format!("/v1/{collection}/{id}"),
-                Sender::Credential,
-            )
-        } else if operation == format!("get_{kind}_version") {
-            Call::new(
-                Method::GET,
-                format!("/v1/{collection}/{id}/versions/1"),
-                Sender::Credential,
-            )
-        } else if operation == format!("describe_{kind}_version") {
-            Call::new(
-                Method::GET,
-                format!("/v1/{collection}/{id}/versions/1/description"),
-                Sender::Credential,
-            )
-        } else {
-            continue;
-        };
-        return Some(if operation.starts_with("create_") {
-            call.query(at(&document_at))
-                .body("application/xml", document.into_bytes())
-        } else {
-            call
-        });
-    }
+    let content = |method: Method, rest: &str| {
+        let path = format!("/v1/content/{}{rest}", ids.item);
+        Call::new(method, path, Sender::Credential)
+    };
+    let document = |call: Call| {
+        call.query(at("items/phobos.xml")).body(
+            "application/xml",
+            item("phobos", "Phobos", None).into_bytes(),
+        )
+    };
     let call = match operation {
         "list_content" => Call::new(Method::GET, "/v1/content".to_owned(), Sender::Credential)
             .query(vec![("qti_identifier", ids.item_qti_identifier.clone())]),
+        "create_content" => document(Call::new(
+            Method::POST,
+            "/v1/content".to_owned(),
+            Sender::Credential,
+        )),
+        "get_content" => content(Method::GET, ""),
+        "update_content" => content(Method::PATCH, "").body(
+            "application/merge-patch+json",
+            json!({ "topic": "Ratios" }).to_string().into_bytes(),
+        ),
+        "delete_content" => content(Method::DELETE, ""),
+        "create_content_version" => document(content(Method::POST, "/versions")),
+        "get_content_version" => content(Method::GET, "/versions/1"),
+        "describe_content_version" => content(Method::GET, "/versions/1/description"),
+        "list_content_references" => content(Method::GET, "/references"),
         "get_root_file" => Call::new(
             Method::GET,
             format!("/v1/roots/{}/file", ids.root),
@@ -257,29 +202,6 @@ fn content_call(operation: &str, ids: &Identifiers) -> Option<Call> {
             .body("image/png", provatia_service_testing::content::file(IMAGE)),
         "export_content" => Call::new(Method::POST, "/v1/exports".to_owned(), Sender::Credential)
             .json(&json!({ "items": [{ "item": ids.item, "version": 1 }] })),
-        _ => return None,
-    };
-    Some(call)
-}
-
-/// The call of `operation`, an operation on where an item is filed and used,
-/// that names `ids`.
-fn filed_item_call(operation: &str, ids: &Identifiers) -> Option<Call> {
-    let call = match operation {
-        "update_item" => Call::new(
-            Method::PATCH,
-            format!("/v1/items/{}", ids.item),
-            Sender::Credential,
-        )
-        .body(
-            "application/merge-patch+json",
-            json!({ "topic": "Ratios" }).to_string().into_bytes(),
-        ),
-        "list_content_references" => Call::new(
-            Method::GET,
-            format!("/v1/content/{}/references", ids.item),
-            Sender::Credential,
-        ),
         _ => return None,
     };
     Some(call)
@@ -448,9 +370,7 @@ fn assert_unknown(operation: &str, answer: &Checked) {
             );
             return;
         }
-        "create_asset" | "create_item" | "create_test" | "create_section" | "create_stimulus" => {
-            "root"
-        }
+        "create_asset" | "create_content" => "root",
         "export_content" => "/items/0",
         "create_delivery" => "/test",
         _ => {
@@ -497,9 +417,8 @@ async fn send(sender: &TenantClient, own: &Own, call: Call) -> Checked {
 }
 
 /// The identifiers of the resources of `other`'s tenant: the content of its
-/// attempt's package, a root holding an item, a section, and a stimulus,
-/// the file its candidate uploaded, and the attempt, which ends with a
-/// result.
+/// attempt's package, a root holding an item, the file its candidate
+/// uploaded, and the attempt, which ends with a result.
 async fn identifiers_of(other: &CandidateAttempt) -> Identifiers {
     let client = &other.tenant.client;
     let uploaded = other
@@ -516,7 +435,7 @@ async fn identifiers_of(other: &CandidateAttempt) -> Identifiers {
     let ended = other.end().await;
     assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
     let tests = client.get("/v1/content?kind=test").await.json();
-    let [root, item, section, stimulus] = content_of_a_root(client).await;
+    let (root, item) = root_with_an_item(client).await;
     let text = |value: &Value| {
         value
             .as_str()
@@ -528,8 +447,6 @@ async fn identifiers_of(other: &CandidateAttempt) -> Identifiers {
         item,
         item_qti_identifier: ROOT_ITEM_QTI_IDENTIFIER.to_owned(),
         test: text(&tests["data"][0]["id"]),
-        section,
-        stimulus,
         delivery: other.delivery.clone(),
         attempt: other.id.clone(),
         file: text(&file),
@@ -636,8 +553,6 @@ fn an_operation_the_suite_does_not_call_fails_it() {
         item: "itm_01m92px12tetsrnqd61a3davm3".to_owned(),
         item_qti_identifier: ROOT_ITEM_QTI_IDENTIFIER.to_owned(),
         test: "tst_01m92px12tetsrnqd61a3davm3".to_owned(),
-        section: "sec_01m92px12tetsrnqd61a3davm3".to_owned(),
-        stimulus: "stm_01m92px12tetsrnqd61a3davm3".to_owned(),
         delivery: "dlv_01m92px12tetsrnqd61a3davm3".to_owned(),
         attempt: "att_01m92px12tetsrnqd61a3davm3".to_owned(),
         file: "fil_01m92px12tetsrnqd61a3davm3".to_owned(),

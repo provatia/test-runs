@@ -16,9 +16,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::authorize;
 use crate::api::idempotency::{IdempotencyKey, Once};
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, ContentReadProblems, ContentWriteChangeProblems, KernelProblems, Problem,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::content::ContentKind;
 use crate::content::endpoints::{Content, latest_of, missing, version};
@@ -86,12 +84,8 @@ pub(crate) struct ItemsOfQuestionSet {
     request_body(content = QuestionSet, content_type = "application/json"),
     responses(
         (status = 201, description = "The question set, or the one the first request with the idempotency key created", body = QuestionSetVersion, headers(("Location" = String, description = "The path of the question set"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "The question set an earlier request with the idempotency key created was deleted since: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the document of the set: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The question set an earlier request with the idempotency key created was deleted since: `not_found`"),
+        (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the document of the set: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -127,13 +121,8 @@ pub(crate) async fn create(
     request_body(content = QuestionSet, content_type = "application/json"),
     responses(
         (status = 201, description = "The version, or the one the first request with the idempotency key created", body = QuestionSetVersion, headers(("Location" = String, description = "The path of the version"))),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "No section of the item bank has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The section was imported, so it is no question set: `not_a_question_set`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the document of the set: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The section was imported, so it is no question set: `not_a_question_set`"),
+        (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the document of the set: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -171,11 +160,9 @@ pub(crate) async fn change(
     ),
     responses(
         (status = 200, description = "The version", body = QuestionSetVersion),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No section of the item bank has the identifier, or the question set has no such version: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The section was imported, so it is no question set: `not_a_question_set`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No section of the item bank has the identifier, or the question set has no such version: `not_found`"),
+        (status = 409, description = "The section was imported, so it is no question set: `not_a_question_set`"),
+        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -208,11 +195,9 @@ pub(crate) async fn get(
     ),
     responses(
         (status = 200, description = "The items", body = ItemsOfQuestionSet),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No section of the item bank has the identifier, or the question set has no such version: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The section was imported, so it is no question set: `not_a_question_set`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No section of the item bank has the identifier, or the question set has no such version: `not_found`"),
+        (status = 409, description = "The section was imported, so it is no question set: `not_a_question_set`"),
+        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -264,8 +249,7 @@ async fn held(
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let content = ResourceId::from(section.to_string());
-    let kind = ContentKind::Section.of_kernel();
-    Err(match client.get_content(kind, &content).await {
+    Err(match client.get_content(&content).await {
         Ok(_) => ApiError::new(
             Code::NotAQuestionSet,
             format!("the section {section} was imported, so it is no question set"),

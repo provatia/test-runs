@@ -8,8 +8,9 @@ use provatia_platform::csv::Records;
 use provatia_platform::endpoints::DESCRIPTION;
 use provatia_service_testing::{Description, Exchange};
 use reqwest::header::{CONTENT_TYPE, HeaderMap};
-use reqwest::{Body, RequestBuilder, StatusCode};
+use reqwest::{RequestBuilder, StatusCode};
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 /// The description the assessment platform's handlers generate.
 static CHECKED_AGAINST: LazyLock<Description> = LazyLock::new(|| {
@@ -69,6 +70,17 @@ impl Answer {
             .unwrap_or_else(|error| panic!("the body is JSON ({error}): {}", self.text()))
     }
 
+    /// The body, read as JSON, of an answer with the status `status`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the answer has another status, or its body is not JSON.
+    #[track_caller]
+    pub(crate) fn json_with(&self, status: StatusCode) -> Value {
+        assert_eq!(self.status, status, "{}", self.text());
+        self.json()
+    }
+
     /// The body, as text.
     ///
     /// # Panics
@@ -119,8 +131,6 @@ impl SendChecked for RequestBuilder {
         let (client, request) = self.build_split();
         let request = request.expect("the request is valid");
         let (method, url) = (request.method().clone(), request.url().clone());
-        let fields = request.headers().clone();
-        let sent = request.body().and_then(Body::as_bytes).map(<[u8]>::to_vec);
         let response = client.execute(request).await.expect("the instance answers");
         let answer = Answer {
             status: response.status(),
@@ -130,9 +140,6 @@ impl SendChecked for RequestBuilder {
         CHECKED_AGAINST.check(&Exchange {
             method: &method,
             path: url.path(),
-            query: url.query(),
-            fields: &fields,
-            sent: sent.as_deref(),
             status: answer.status,
             headers: &answer.headers,
             body: &answer.body,

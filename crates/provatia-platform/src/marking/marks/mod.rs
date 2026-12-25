@@ -13,8 +13,8 @@ use serde_json::Value;
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
+use super::HeldNumber;
 use crate::id::{EntryId, MarkId, OrganizationId, ResponseToMarkId};
 use crate::kernel::SETTLING_TIME;
 use crate::queue::{self, Kind};
@@ -42,58 +42,32 @@ pub struct NewMark<'a> {
 }
 
 /// A mark.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Mark {
+#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
+pub(crate) struct Mark {
     /// Its identifier.
-    pub id: MarkId,
+    #[sqlx(rename = "mark_id")]
+    pub(crate) id: MarkId,
     /// The response it marks.
-    pub response: ResponseToMarkId,
+    #[sqlx(rename = "response_id")]
+    pub(crate) response: ResponseToMarkId,
     /// The marker.
-    pub marker: StaffActor,
+    #[sqlx(flatten)]
+    pub(crate) marker: StaffActor,
     /// A value for each outcome.
-    pub values: OutcomeValues,
+    #[sqlx(rename = "outcome_values", json)]
+    pub(crate) values: OutcomeValues,
     /// What the marker noted, if anything.
-    pub comment: Option<String>,
+    pub(crate) comment: Option<String>,
     /// When the marker gave it.
-    pub recorded_at: OffsetDateTime,
+    pub(crate) recorded_at: OffsetDateTime,
 }
 
-/// The columns of a mark, as [`Mark::read`] reads them.
-type Row = (
-    Uuid,
-    Uuid,
-    String,
-    Uuid,
-    Json<BTreeMap<String, Value>>,
-    Option<String>,
-    OffsetDateTime,
-);
-
-/// The columns of [`Row`], in its order.
+/// The columns of a [`Mark`].
 macro_rules! mark_columns {
     () => {
-        "mark_id, response_id, marker, marker_id, outcome_values, comment, recorded_at"
+        "mark_id, response_id, marker AS actor, marker_id AS actor_id, outcome_values, comment,
+         recorded_at"
     };
-}
-
-impl Mark {
-    /// The mark `row` holds.
-    fn read(
-        (id, response, marker, marker_id, values, comment, recorded_at): Row,
-    ) -> Result<Self, sqlx::Error> {
-        Ok(Self {
-            id: MarkId::from(id),
-            response: ResponseToMarkId::from(response),
-            marker: StaffActor::read(&marker, marker_id)?,
-            values: values
-                .0
-                .into_iter()
-                .map(|(outcome, value)| (outcome, QtiValue(value)))
-                .collect(),
-            comment,
-            recorded_at,
-        })
-    }
 }
 
 /// Inserts `mark` in the organisation `transaction` acts for, and returns
@@ -121,9 +95,9 @@ pub async fn insert(
             comment_shown, pending, recorded_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
     )
-    .bind(organization.uuid())
-    .bind(id.uuid())
-    .bind(mark.response.uuid())
+    .bind(organization)
+    .bind(id)
+    .bind(mark.response)
     .bind(mark.marker.kind())
     .bind(mark.marker.uuid())
     .bind(Json(values))
@@ -141,11 +115,7 @@ pub async fn insert(
 
 /// When the first of the pending marks of the organisation `transaction` acts
 /// for is to be settled, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
@@ -157,33 +127,29 @@ pub async fn load_due(
 }
 
 /// The recorded marks of `responses`, in the order they were given.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     responses: &[ResponseToMarkId],
 ) -> Result<Vec<Mark>, sqlx::Error> {
-    let responses: Vec<Uuid> = responses.iter().map(|response| response.uuid()).collect();
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         mark_columns!(),
         " FROM marks WHERE response_id = ANY($1) AND NOT pending ORDER BY mark_id"
     ))
-    .bind(&responses)
+    .bind(responses)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(Mark::read).collect()
+    .await
 }
 
 /// A comment that the candidate of a response reads beside their result.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub(crate) struct ShownComment {
     /// The attempt the response is of.
+    #[sqlx(rename = "attempt_id", try_from = "String")]
     pub(crate) attempt: AttemptId,
     /// The item's number in the test, unless each attempt may be given its
     /// items in an order of its own.
+    #[sqlx(rename = "item_number", try_from = "HeldNumber")]
     pub(crate) number: Option<u32>,
     /// The comment.
     pub(crate) comment: String,
@@ -199,19 +165,15 @@ pub(crate) struct ShownComment {
 /// The identifiers of an attempt's responses rise in that order: they are
 /// given in one call as the attempt completes, one after another as the
 /// kernel's result lists its items.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list_shown(
     transaction: &mut PgConnection,
     entry: EntryId,
 ) -> Result<Vec<ShownComment>, sqlx::Error> {
-    let rows: Vec<(String, Option<i32>, String, bool)> = sqlx::query_as(
+    sqlx::query_as(
         "SELECT response.attempt_id, response.item_number, settling.comment,
                 EXISTS (SELECT FROM corrections AS correction
                         WHERE correction.response_id = response.response_id
-                          AND NOT correction.pending)
+                          AND NOT correction.pending) AS corrected
          FROM responses AS response
          CROSS JOIN LATERAL (SELECT mark.comment, mark.comment_shown FROM marks AS mark
                              WHERE mark.response_id = response.response_id AND NOT mark.pending
@@ -220,39 +182,25 @@ pub(crate) async fn list_shown(
            AND settling.comment_shown AND settling.comment IS NOT NULL
          ORDER BY response.response_id",
     )
-    .bind(entry.uuid())
+    .bind(entry)
     .fetch_all(transaction)
-    .await?;
-    let shown = rows
-        .into_iter()
-        .map(|(attempt, number, comment, corrected)| ShownComment {
-            attempt: attempt.into(),
-            number: number.map(super::counted),
-            comment,
-            corrected,
-        });
-    Ok(shown.collect())
+    .await
 }
 
 /// The pending marks of `response`, or of every response of the
 /// organisation `transaction` acts for, in the order they were given.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_pending(
+pub(crate) async fn list_pending(
     transaction: &mut PgConnection,
     response: Option<ResponseToMarkId>,
 ) -> Result<Vec<Mark>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         mark_columns!(),
         " FROM marks WHERE pending AND ($1::uuid IS NULL OR response_id = $1) ORDER BY mark_id"
     ))
-    .bind(response.map(ResponseToMarkId::uuid))
+    .bind(response)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(Mark::read).collect()
+    .await
 }
 
 /// Records the pending mark `mark`.
@@ -260,27 +208,22 @@ pub async fn list_pending(
 /// # Errors
 ///
 /// Returns the database's error, the mark not being pending included.
-pub async fn update_pending(
+pub(crate) async fn update_pending(
     transaction: &mut PgConnection,
     mark: MarkId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("UPDATE marks SET pending = false WHERE mark_id = $1 AND pending RETURNING mark_id")
-        .bind(mark.uuid())
+        .bind(mark)
         .fetch_one(transaction)
         .await
         .map(|_| ())
 }
 
 /// Deletes the pending marks `marks`.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_pending(
+pub(crate) async fn delete_pending(
     transaction: &mut PgConnection,
     marks: &[MarkId],
 ) -> Result<(), sqlx::Error> {
-    let marks: Vec<Uuid> = marks.iter().map(|mark| mark.uuid()).collect();
     sqlx::query("DELETE FROM marks WHERE mark_id = ANY($1) AND pending")
         .bind(marks)
         .execute(transaction)
@@ -289,16 +232,12 @@ pub async fn delete_pending(
 }
 
 /// Deletes every pending mark of `response`.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_pending_of(
+pub(crate) async fn delete_pending_of(
     transaction: &mut PgConnection,
     response: ResponseToMarkId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM marks WHERE response_id = $1 AND pending")
-        .bind(response.uuid())
+        .bind(response)
         .execute(transaction)
         .await?;
     Ok(())

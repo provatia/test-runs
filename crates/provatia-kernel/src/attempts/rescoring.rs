@@ -27,10 +27,9 @@ use uuid::Uuid;
 use super::portable;
 use super::result::scoring::outside_range;
 use super::result::{self, Change};
-use super::session::{AttemptSession, Restore, timestamp};
+use super::session::{AttemptSession, Restore};
 use provatia_api::member;
 
-use crate::api::authentication::Credential;
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
@@ -41,10 +40,11 @@ use crate::deliveries::rescorings::{self, Replacement, RunningRescoring};
 use crate::deliveries::{self, Delivery};
 use crate::events::EventActor;
 use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
-use crate::instance::Instance;
 use crate::jobs::{self, Job};
 use crate::queue::ProcessingFailure;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
+use crate::timestamps::timestamp;
 
 /// A rescoring that left an item as it was scored before.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -137,7 +137,7 @@ impl RescoreDelivery {
 )]
 pub(crate) async fn rescore(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     idempotency_key: IdempotencyKey,
     delivery: Result<Path<String>, PathRejection>,
     body: Result<Members, ApiError>,
@@ -163,13 +163,7 @@ pub(crate) async fn rescore(
         )
         .await?;
     if let Claim::New = claim {
-        record(
-            &mut transaction,
-            &instance.content_cache,
-            (credential.tenant, id),
-            &request,
-        )
-        .await?;
+        record(&mut transaction, &cache, (credential.tenant, id), &request).await?;
     }
     let delivery = deliveries::load(&mut transaction, id)
         .await?

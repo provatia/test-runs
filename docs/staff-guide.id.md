@@ -55,7 +55,7 @@ Anggota staf hanya melihat bagian yang diberikan perannya: **Ujian**, **Soal**, 
 
 ### Masuk pertama kali
 
-Operator memberi administrator pertama tautan undangan ([Creating the first administrator](platform.md#creating-the-first-administrator)). Administrator memberi tautan undangan kepada yang lain.
+Operator memberi administrator pertama tautan undangan ([The first organisation](installing.md#the-first-organisation)). Administrator memberi tautan undangan kepada yang lain.
 
 1. Buka tautannya. Halaman **Siapkan akun Anda** terbuka.
 2. Di **Pilih kata sandi**, isi **Kata sandi** dengan 15 sampai 128 karakter, lalu tekan **Lanjut**.
@@ -73,7 +73,7 @@ Tautan hanya berlaku satu kali: tautan undangan selama 72 jam, tautan atur ulang
 
 Bila layar berkata isiannya tidak diterima, periksa ketiganya. Setelah beberapa kali gagal, Anda harus menunggu 15 menit. Bila Anda dikeluarkan saat bekerja, masuk lagi: Anda kembali ke layar tadi, dengan isian Anda.
 
-Anggota staf yang lupa kata sandi atau kehilangan ponsel meminta administrator [mengatur ulang akunnya](#atur-ulang-akun). Bila tidak ada administrator yang bisa masuk, operator mengatur ulang akun salah satunya ([Recovering a staff member's sign-in](platform.md#recovering-a-staff-members-sign-in)).
+Anggota staf yang lupa kata sandi atau kehilangan ponsel meminta administrator [mengatur ulang akunnya](#atur-ulang-akun). Bila tidak ada administrator yang bisa masuk, operator mengatur ulang akun salah satunya ([Recovering a staff member's sign-in](operating.md#recovering-a-staff-members-sign-in)).
 
 ## Akun Anda
 
@@ -366,7 +366,7 @@ Pada tes atau soal, **Lainnya** › **Ekspor** mengunduhnya. **Lainnya** › **H
 
 ### Merahasiakan soal sampai hari ujian
 
-Penyusun soal dan administrator bisa membuka semua soal organisasinya, beserta jawaban yang benar. Bila hanya sedikit orang yang boleh tahu soalnya sebelum hari ujian, satu organisasi menulisnya, dan organisasi lain menyelenggarakan ujiannya. [Operator](platform.md#organisations) membuat keduanya; yang bekerja di keduanya punya satu alamat email untuk masing-masing.
+Penyusun soal dan administrator bisa membuka semua soal organisasinya, beserta jawaban yang benar. Bila hanya sedikit orang yang boleh tahu soalnya sebelum hari ujian, satu organisasi menulisnya, dan organisasi lain menyelenggarakan ujiannya. [Operator](operating.md#organisations) membuat keduanya; yang bekerja di keduanya punya satu alamat email untuk masing-masing.
 
 1. Para penyusun soal menulis di organisasi pertama, dan menyusun tesnya di sana. Bila mereka tidak boleh tahu soal satu sama lain, setiap kelompok punya organisasi sendiri, dan tesnya disusun di organisasi tempat paket mereka diimpor.
 2. Di organisasi kedua, yang tidak punya penyusun soal, daftarkan peserta dalam satu [grup](#peserta) jauh hari sebelumnya.

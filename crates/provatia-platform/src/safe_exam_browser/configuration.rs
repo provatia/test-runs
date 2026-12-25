@@ -19,11 +19,11 @@ use sha2::{Digest, Sha256};
 use crate::id::ExaminationId;
 
 /// The media type of a configuration file, as the browser opens it.
-pub const MEDIA_TYPE: &str = "application/seb";
+pub(crate) const MEDIA_TYPE: &str = "application/seb";
 
 /// A value of a setting, of a type of the property list format.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Setting {
+pub(crate) enum Setting {
     /// `<true/>` or `<false/>`.
     Boolean(bool),
     /// `<integer>`.
@@ -43,8 +43,7 @@ impl Setting {
     /// it: no whitespace and no escaping, the members of each dictionary in
     /// the order of their keys without regard to case, an empty dictionary
     /// left out, and data in Base64.
-    #[must_use]
-    pub fn seb_json(&self) -> String {
+    fn seb_json(&self) -> String {
         let mut json = String::new();
         self.write_json(&mut json);
         json
@@ -151,8 +150,7 @@ impl Configuration {
     /// Exam Key a version of the browser computes includes ("Browser Exam
     /// Key", and `KeyGenerator.cs` of `SafeExamBrowser/seb-win-refactoring`),
     /// so that the keys of one examination open no other.
-    #[must_use]
-    pub fn new(
+    pub(crate) fn new(
         examination: ExaminationId,
         (candidate_interface, kernel): (&Url, &Url),
         quit_password: &str,
@@ -229,15 +227,13 @@ impl Configuration {
 
     /// The Config Key: the SHA-256 of the settings as SEB-JSON, in
     /// lower-case hexadecimal.
-    #[must_use]
-    pub fn config_key(&self) -> String {
+    pub(crate) fn config_key(&self) -> String {
         base16ct::lower::encode_string(&Sha256::digest(self.0.seb_json()))
     }
 
     /// The configuration file: the property list, gzip compressed, after
     /// the prefix `plnd`, gzip compressed again ("File Format").
-    #[must_use]
-    pub fn file(&self) -> Vec<u8> {
+    pub(crate) fn file(&self) -> Vec<u8> {
         let mut xml = String::from(concat!(
             r#"<?xml version="1.0" encoding="UTF-8"?>"#,
             r#"<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">"#,
@@ -249,12 +245,6 @@ impl Configuration {
         plain.extend(gzip(xml.as_bytes()));
         gzip(&plain)
     }
-
-    /// The settings.
-    #[must_use]
-    pub fn settings(&self) -> &Setting {
-        &self.0
-    }
 }
 
 /// The address of the quit page of the candidate interface at
@@ -265,8 +255,7 @@ impl Configuration {
 ///
 /// Panics if a relative path does not join `candidate_interface`, which it
 /// does for a base URL.
-#[must_use]
-pub fn quit_address(candidate_interface: &Url) -> Url {
+fn quit_address(candidate_interface: &Url) -> Url {
     candidate_interface
         .join("quit.html")
         .expect("a relative path joins a base URL")
@@ -395,9 +384,8 @@ mod tests {
     #[test]
     fn a_configuration_starts_at_the_entry_page_and_allows_its_two_origins_alone() {
         let configuration = written(false);
-        let json: Value =
-            serde_json::from_str(&configuration.settings().seb_json().replace('\\', "\\\\"))
-                .expect("SEB-JSON of no escaped character is JSON");
+        let json: Value = serde_json::from_str(&configuration.0.seb_json().replace('\\', "\\\\"))
+            .expect("SEB-JSON of no escaped character is JSON");
         assert_eq!(json["startURL"], "https://platform.example/candidate/");
         assert_eq!(
             json["quitURL"],
@@ -419,7 +407,7 @@ mod tests {
                 r"^https://kernel\.example:8443/"
             ]
         );
-        let with_microphone = written(true).settings().seb_json();
+        let with_microphone = written(true).0.seb_json();
         for setting in [
             "\"browserMediaCaptureMicrophone\":true",
             "\"browserMediaCaptureCamera\":false",
@@ -433,7 +421,7 @@ mod tests {
     /// platform/safe-exam-browser#Password of the configuration
     #[test]
     fn a_configuration_is_quit_by_the_password_or_the_quit_address_alone() {
-        let json = written(false).settings().seb_json();
+        let json = written(false).0.seb_json();
         for setting in [
             r#""allowQuit":true"#,
             r#""hashedQuitPassword":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad""#,
@@ -461,11 +449,11 @@ mod tests {
         assert_ne!(first.config_key(), second.config_key());
         assert!(
             first
-                .settings()
+                .0
                 .seb_json()
                 .contains(r#""examKeySalt":"AAAAAAAAAAAAAAAAAAAAAQ==""#),
             "{}",
-            first.settings().seb_json()
+            first.0.seb_json()
         );
     }
 
@@ -474,7 +462,7 @@ mod tests {
         let configuration = written(false);
         assert_eq!(
             configuration.config_key(),
-            base16ct::lower::encode_string(&Sha256::digest(configuration.settings().seb_json()))
+            base16ct::lower::encode_string(&Sha256::digest(configuration.0.seb_json()))
         );
     }
 

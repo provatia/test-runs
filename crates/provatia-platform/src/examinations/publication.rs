@@ -17,11 +17,9 @@ use provatia_kernel_client::{
     ReviewPolicy, SafeExamBrowserKeys, ScheduledPart as Delivered,
 };
 use provatia_service::sealing::SealingKeys;
-use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::endpoints::{ExaminationView, current, found, refuse_closed, unknown};
 use super::entries::{self, EntryQuery, EntrySettings};
@@ -33,15 +31,13 @@ use crate::api::change::{Access, Changed, act_once};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, ExaminationsWriteWholeChangeProblems, KernelProblems, Problem,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems, ROOMS_NOT_ASSIGNED};
 use crate::cohort_scoring::settings as cohort_settings;
 use crate::content::cat_engines::EngineCredentials;
 use crate::database::organization_transaction;
 use crate::examinations::offered_test::tested;
 use crate::id::{EntryId, ExaminationId, OrganizationId, PublicationId, TestId};
-use crate::kernel::{Kernel, TenantError, deliveries_titled, unless_refused};
+use crate::kernel::{Tenant, TenantError, deliveries_titled};
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
 use crate::records::event_type::EventType;
@@ -53,7 +49,7 @@ use crate::state::ApiState;
 /// examination names is deleted: an hour more than the 24 hours for which a
 /// repeat of the request, under its idempotency key, is answered with that
 /// delivery. Chosen, not measured.
-pub const REPEATABLE: time::Duration = time::Duration::hours(25);
+pub(crate) const REPEATABLE: time::Duration = time::Duration::hours(25);
 
 /// Records that the kernel is asked for the delivery of `test` for
 /// `examination`, of the organisation `organization`, which `transaction`
@@ -75,9 +71,9 @@ pub async fn insert(
            (organization_id, publication_id, examination_id, test_id, asked_at)
          VALUES ($1, $2, $3, $4, $5)",
     )
-    .bind(organization.uuid())
-    .bind(id.uuid())
-    .bind(examination.uuid())
+    .bind(organization)
+    .bind(id)
+    .bind(examination)
     .bind(test.to_string())
     .bind(asked_at)
     .execute(&mut *transaction)
@@ -88,11 +84,7 @@ pub async fn insert(
 
 /// When the first of the publications of the organisation `transaction` acts
 /// for is to be settled, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar("SELECT min(asked_at) + make_interval(secs => $1) FROM publications")
@@ -103,29 +95,28 @@ pub async fn load_due(
 
 /// Deletes the publication `publication`, for which the kernel holds no
 /// delivery that is not the examination's.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(
+pub(crate) async fn delete(
     transaction: &mut PgConnection,
     publication: PublicationId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM publications WHERE publication_id = $1")
-        .bind(publication.uuid())
+        .bind(publication)
         .execute(transaction)
         .await?;
     Ok(())
 }
 
 /// A publication the organisation asked for.
-#[derive(Debug)]
+#[derive(Debug, sqlx::FromRow)]
 struct Publication {
     /// Its identifier.
+    #[sqlx(rename = "publication_id")]
     id: PublicationId,
     /// The examination, which may be deleted since.
+    #[sqlx(rename = "examination_id")]
     examination: ExaminationId,
     /// The test its delivery was asked for.
+    #[sqlx(rename = "test_id")]
     test: TestId,
     /// When it was asked for.
     asked_at: OffsetDateTime,
@@ -134,80 +125,48 @@ struct Publication {
 /// The publications of the organisation `transaction` acts for, in the
 /// order they were asked for.
 async fn list(transaction: &mut PgConnection) -> Result<Vec<Publication>, sqlx::Error> {
-    let rows: Vec<(Uuid, Uuid, String, OffsetDateTime)> = sqlx::query_as(
+    sqlx::query_as(
         "SELECT publication_id, examination_id, test_id, asked_at FROM publications
          ORDER BY publication_id",
     )
     .fetch_all(transaction)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(id, examination, test, asked_at)| Publication {
-            id: PublicationId::from(id),
-            examination: ExaminationId::from(examination),
-            test: test
-                .parse()
-                .expect("the database holds a test's identifier"),
-            asked_at,
-        })
-        .collect())
+    .await
 }
 
-/// Deletes what each publication of `organization` asked for [`REPEATABLE`]
-/// ago or earlier left in the kernel, as `remove` does, with a client of
-/// its tenant from `kernel`, whose API credential opens with `key`. A
-/// deletion the kernel refuses is logged, and tried again by the next run.
+/// Deletes what each publication of `tenant` asked for [`REPEATABLE`] ago or
+/// earlier left in the kernel.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every deletion.
-pub async fn remove_due(
-    pool: &PgPool,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
+/// As [`Tenant::each`].
+pub async fn remove_due(tenant: &Tenant) -> Result<(), TenantError> {
     let due_by = OffsetDateTime::now_utc() - REPEATABLE;
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let due: BTreeSet<(ExaminationId, TestId)> = list(&mut transaction)
+    let due: BTreeSet<(ExaminationId, TestId)> = tenant
+        .read(list)
         .await?
         .into_iter()
         .filter(|publication| publication.asked_at <= due_by)
         .map(|publication| (publication.examination, publication.test))
         .collect();
-    transaction.commit().await?;
-    if due.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for (examination, test) in due {
-        let done = remove(pool, &client, organization, (examination, test), due_by).await;
-        unless_refused(
-            done,
-            "the kernel refused to delete a delivery no examination names, which the next run tries again",
-            ("examination", json!(examination.to_string())),
-        )?;
-    }
-    Ok(())
+    let named = |(examination, _): &(ExaminationId, TestId)| examination.to_string();
+    tenant.each(Kind::Publications, due, named, remove).await
 }
 
-/// Deletes with `client` the deliveries of `test` created for `examination`
-/// that it does not name, and its publications asked for at or before
-/// `due_by`, unless one was asked for since, whose delivery may be among
-/// them. The deliveries are listed before the publications are read: the
-/// publication of each is recorded before the kernel creates it, and goes
-/// only once the examination names it.
+/// Deletes the deliveries of `test` created for `examination` that it does not
+/// name, and its publications asked for [`REPEATABLE`] ago or earlier, unless
+/// one was asked for since, whose delivery may be among them. The deliveries
+/// are listed before the publications are read: the publication of each is
+/// recorded before the kernel creates it, and goes only once the examination
+/// names it.
 async fn remove(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-    (examination, test): (ExaminationId, TestId),
-    due_by: OffsetDateTime,
+    tenant: &Tenant,
+    &(examination, test): &(ExaminationId, TestId),
 ) -> Result<(), TenantError> {
+    let due_by = OffsetDateTime::now_utc() - REPEATABLE;
+    let client = tenant.client().await?;
     let of_test = provatia_kernel_client::TestId::from(test.to_string());
     let deliveries = deliveries_titled(client, &of_test, &examination.to_string()).await?;
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     let (due, asked_since): (Vec<_>, Vec<_>) = list(&mut transaction)
         .await?
         .into_iter()
@@ -230,7 +189,7 @@ async fn remove(
             Err(error) => return Err(error.into()),
         }
     }
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     for publication in due {
         delete(&mut transaction, publication.id).await?;
     }
@@ -240,7 +199,7 @@ async fn remove(
 
 /// A request to publish an examination.
 #[derive(Debug, Default, ToSchema)]
-pub(crate) struct PublishExamination {
+struct PublishExamination {
     /// The credentials of each CAT engine the test's adaptive sections
     /// reference, which are passed to the kernel and kept nowhere else;
     /// none for a test without adaptive sections.
@@ -276,16 +235,17 @@ impl Examination {
     /// Browser.
     fn delivery_parts(&self, configuration: Option<&Configuration>) -> DeliveryParts {
         DeliveryParts {
-            test: provatia_kernel_client::TestId::from(self.test.to_string()),
+            test: provatia_kernel_client::TestId::from(self.settings.test.to_string()),
             title: self.id.to_string(),
             part_schedule: self
+                .settings
                 .part_schedule
                 .iter()
                 .map(ScheduledPart::delivered)
                 .collect(),
             keys: configuration.map(|configuration| SafeExamBrowserKeys {
                 config_key: configuration.config_key(),
-                browser_exam_keys: self.browser_exam_keys.clone(),
+                browser_exam_keys: self.settings.browser_exam_keys.clone(),
             }),
         }
     }
@@ -299,15 +259,16 @@ impl Examination {
     ) -> CreateDelivery<'a> {
         CreateDelivery {
             test: &parts.test,
-            test_version: u32::try_from(self.test_version).expect("a test version is positive"),
+            test_version: u32::try_from(self.settings.test_version)
+                .expect("a test version is positive"),
             title: Some(&parts.title),
             review_policy: ReviewPolicy::None,
-            ends_at: self.window.ends_at(),
-            end_waits_for_answers: self.end_waits_for_answers,
-            answers_final_when_chosen: self.answers_final_when_chosen,
-            time_warning_minutes: Some(self.time_warning_minutes),
-            exposure_limit_percent: self.exposure_limit_percent,
-            break_seconds: self.break_minutes.map(|minutes| 60 * minutes),
+            ends_at: self.settings.window.ends_at(),
+            end_waits_for_answers: self.settings.end_waits_for_answers,
+            answers_final_when_chosen: self.settings.answers_final_when_chosen,
+            time_warning_minutes: Some(self.settings.time_warning_minutes),
+            exposure_limit_percent: self.settings.exposure_limit_percent,
+            break_seconds: self.settings.break_minutes.map(|minutes| 60 * minutes),
             safe_exam_browser: parts.keys.as_ref(),
             part_schedule: &parts.part_schedule,
             cat_engine_credentials: credentials,
@@ -338,7 +299,7 @@ async fn quit_password(
     organization: OrganizationId,
     draft: &Examination,
 ) -> Result<Option<String>, ApiError> {
-    if !draft.safe_exam_browser {
+    if !draft.settings.safe_exam_browser {
         return Ok(None);
     }
     let of = (organization, draft.id);
@@ -375,14 +336,10 @@ fn changed_meanwhile(examination: ExaminationId) -> ApiError {
     request_body(content = Option<PublishExamination>, content_type = "application/json"),
     responses(
         (status = 200, description = "The examination, published", body = ExaminationView),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsWriteWholeChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is closed: `examination_closed`; its `closes_at` has passed: `admission_closed`; or it was changed while the kernel was asked for its delivery: `examination_changed`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        (status = 502, description = "A CAT engine could not be reached, or did not accept a call; the request may be repeated: `cat_engine_failed`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = ROOMS_NOT_ASSIGNED),
+        (status = 409, description = "The examination is closed: `examination_closed`; its `closes_at` has passed: `admission_closed`; or it was changed while the kernel was asked for its delivery: `examination_changed`"),
+        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`"),
+        (status = 502, description = "A CAT engine could not be reached, or did not accept a call; the request may be repeated: `cat_engine_failed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -435,7 +392,8 @@ pub(crate) async fn publish(
         .as_deref()
         .map(|password| safe_exam_browser::configuration_of(&state, &draft, &described, password));
     let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let publication = insert(&mut transaction, organization, examination, draft.test).await?;
+    let test = draft.settings.test;
+    let publication = insert(&mut transaction, organization, examination, test).await?;
     transaction.commit().await?;
     let parts = draft.delivery_parts(configuration.as_ref());
     let request = draft.delivery_request(&parts, &credentials);
@@ -511,12 +469,19 @@ async fn refuse_unfit(
     // Read apart from the descriptions the instance keeps, which those that
     // read results fill.
     let described = client
-        .describe_test_version(&test, version)
+        .describe_content_version(&test, version)
         .await
         .map_err(|error| kernel::failure(&error))?;
-    let mut faults = cohort_settings::untargeted(&described, &draft.cohort_scores);
-    faults.extend(held::undeclared(&described, &draft.context_values, &[]));
-    faults.extend(part_schedule::unscheduled(&described, &draft.part_schedule));
+    let mut faults = cohort_settings::untargeted(&described, &draft.settings.cohort_scores);
+    faults.extend(held::undeclared(
+        &described,
+        &draft.settings.context_values,
+        &[],
+    ));
+    faults.extend(part_schedule::unscheduled(
+        &described,
+        &draft.settings.part_schedule,
+    ));
     for settings in settings {
         let at = ["entries", &settings.entry.to_string()];
         faults.extend(held::unheld(&described, &settings.additional_seconds, &at));
@@ -534,7 +499,7 @@ async fn refuse_unfit(
 /// Browser and lists no Browser Exam Key.
 fn refuse_unpublishable(examination: &Examination) -> Result<(), ApiError> {
     refuse_closed(examination)?;
-    if examination.safe_exam_browser && examination.browser_exam_keys.is_empty() {
+    if examination.settings.safe_exam_browser && examination.settings.browser_exam_keys.is_empty() {
         // `specs/platform/safe-exam-browser` "Browser Exam Keys of an
         // examination".
         return Err(RequestError::Invalid(vec![provatia_api::InvalidField::new(
@@ -544,7 +509,7 @@ fn refuse_unpublishable(examination: &Examination) -> Result<(), ApiError> {
         )])
         .into());
     }
-    if examination.window.closes_at() <= OffsetDateTime::now_utc() {
+    if examination.settings.window.closes_at() <= OffsetDateTime::now_utc() {
         return Err(ApiError::new(
             Code::AdmissionClosed,
             format!(
@@ -626,54 +591,27 @@ pub(crate) async fn issue_codes(
 mod tests {
     use provatia_service::sealing::{KEY_BYTES, SealingKey};
     use time::macros::datetime;
+    use uuid::Uuid;
 
     use super::*;
-    use crate::examinations::context::ContextValues;
-    use crate::examinations::linking::LinkingItems;
+    use crate::examinations::ExaminationSettings;
     use crate::examinations::window::Window;
-    use crate::examinations::{Admission, CandidatesRead, DeviceCheck, ResultsReleased};
-    use crate::marking::settings::MarkingSettings;
 
     const OPENS_AT: OffsetDateTime = datetime!(2027-01-11 08:00 UTC);
     const CLOSES_AT: OffsetDateTime = datetime!(2027-01-11 12:00 UTC);
 
     fn examination(ends_at: Option<OffsetDateTime>, test_version: i32) -> Examination {
+        let title = "Algebra 1, January".parse().expect("a title");
+        let test = (TestId::from(Uuid::from_u128(2)), test_version);
+        let window = Window::new(OPENS_AT, CLOSES_AT, ends_at).expect("a window");
         Examination {
             id: ExaminationId::from(Uuid::from_u128(7)),
-            title: "Algebra 1, January".to_owned(),
-            test: TestId::from(Uuid::from_u128(2)),
-            test_version,
-            window: Window::new(OPENS_AT, CLOSES_AT, ends_at).expect("a window"),
-            attempt_limit: 1,
-            marking: MarkingSettings::OneMarker,
-            candidates_read: CandidatesRead::Nothing,
-            admission: Admission::Invigilator,
-            device_check: DeviceCheck::None,
-            end_waits_for_answers: false,
-            answers_final_when_chosen: false,
-            exposure_limit_percent: None,
-            break_minutes: None,
-            start_code_minutes: None,
-            part_schedule: Vec::new(),
-            linking_items: LinkingItems::new(),
-            time_warning_minutes: 5,
-            offered_supports: None,
-            results_released: ResultsReleased::ByStaff,
-            solutions_shown: None,
-            candidates_may_cancel: false,
+            settings: ExaminationSettings::new(title, test, window),
             state: ExaminationState::Draft,
             delivery: None,
             end_changes: 0,
             rescored: false,
             suspended: false,
-            context_values: ContextValues::default(),
-            cohort_scores: Vec::new(),
-            rank: None,
-            score_board: false,
-            score_reports: false,
-            marker_comments_shown: false,
-            safe_exam_browser: false,
-            browser_exam_keys: Vec::new(),
             config_key: None,
             created_at: OPENS_AT,
         }

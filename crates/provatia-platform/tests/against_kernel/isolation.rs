@@ -19,9 +19,7 @@ use crate::instance::staff_operations::{
 };
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::question_files;
-use crate::support::{
-    Published, SCOPES, read, send, the_attempt, written_and_drawn, written_window,
-};
+use crate::support::{Published, SCOPES, the_attempt, written_and_drawn, written_window};
 
 /// An assembly of a test of the one item `item`.
 fn assembly(item: &Value) -> Value {
@@ -74,14 +72,14 @@ fn outcome(answer: &Answer) -> (StatusCode, Value, Vec<Value>) {
 async fn create_records(instance: &Instance, session: &str, references: &[&str]) -> String {
     let mut first = None;
     for reference in references {
-        let record = send(
-            instance,
-            session,
-            (Method::POST, "/v1/candidate-records"),
-            Some(&json!({ "name": "Ani Wulandari", "reference": reference })),
-            StatusCode::CREATED,
-        )
-        .await;
+        let record = instance
+            .post(
+                "/v1/candidate-records",
+                session,
+                &json!({ "name": "Ani Wulandari", "reference": reference }),
+            )
+            .await
+            .json_with(StatusCode::CREATED);
         first.get_or_insert_with(|| record["id"].as_str().expect("an identifier").to_owned());
     }
     first.expect("a record")
@@ -141,12 +139,10 @@ impl TwoOrganizations {
         }
         let taken: Value = second.take_item(&second_session, "DRAWING").await.json();
         let attempt = the_attempt(&second).await;
-        let result = read(
-            &second.instance,
-            &second_session,
-            &format!("/v1/attempts/{attempt}/result"),
-        )
-        .await;
+        let result = second
+            .instance
+            .read(&format!("/v1/attempts/{attempt}/result"), &second_session)
+            .await;
         let drawing = result["items"]
             .as_array()
             .into_iter()
@@ -238,26 +234,17 @@ impl TwoOrganizations {
     async fn assert_entry_refused_as_none(&self) {
         let instance = &self.second.instance;
         let window = written_window();
-        let draft = send(
-            instance,
-            &self.session,
-            (Method::POST, "/v1/examinations"),
-            Some(&json!({
+        let draft = instance.post("/v1/examinations", &self.session, &json!({
                 "title": "Mars", "test": TestId::generate().to_string(), "test_version": 1,
                 "attempt_limit": 1, "opens_at": window["opens_at"], "closes_at": window["closes_at"],
-            })),
-            StatusCode::CREATED,
-        )
-        .await;
+            })).await.json_with(StatusCode::CREATED);
         let path = format!(
             "/v1/examinations/{}/entries",
             draft["id"].as_str().expect("an identifier")
         );
-        let entering = |record: &str| {
-            instance
-                .with_session(Method::POST, &path, &self.session)
-                .json(&json!({ "candidate_records": [record] }))
-                .send_checked()
+        let entering = async |record: &str| {
+            let entered = json!({ "candidate_records": [record] });
+            instance.post(&path, &self.session, &entered).await
         };
         assert_eq!(
             outcome(&entering(&self.theirs["record"]).await),
@@ -267,14 +254,12 @@ impl TwoOrganizations {
 
     /// The references of the candidate records the first organisation lists.
     async fn listed_references(&self) -> Vec<String> {
-        let listed = send(
-            &self.second.instance,
-            &self.session,
-            (Method::GET, "/v1/candidate-records"),
-            None,
-            StatusCode::OK,
-        )
-        .await;
+        let listed = self
+            .second
+            .instance
+            .get("/v1/candidate-records", &self.session)
+            .await
+            .json_with(StatusCode::OK);
         listed["data"]
             .as_array()
             .expect("a page")
@@ -339,72 +324,44 @@ impl TwoOrganizations {
 async fn administered(second: &Published, session: &str) -> Vec<(&'static str, String)> {
     let identifier = |value: &Value| value.as_str().expect("an identifier").to_owned();
     let instance = &second.instance;
-    let dewi = send(
-        instance,
-        session,
-        (Method::GET, "/v1/me"),
-        None,
-        StatusCode::OK,
-    )
-    .await;
-    let sessions = send(
-        instance,
-        session,
-        (Method::GET, "/v1/me/staff-sessions"),
-        None,
-        StatusCode::OK,
-    )
-    .await;
-    let items = send(
-        instance,
-        session,
-        (Method::GET, "/v1/content?kind=item&title=essay"),
-        None,
-        StatusCode::OK,
-    )
-    .await;
-    let group = send(
-        instance,
-        session,
-        (Method::POST, "/v1/groups"),
-        Some(&json!({ "name": "Year 12" })),
-        StatusCode::CREATED,
-    )
-    .await;
-    let preview = send(
-        instance,
-        session,
-        (Method::POST, "/v1/previews"),
-        Some(&json!({ "item": items["data"][0]["id"], "version": 1 })),
-        StatusCode::CREATED,
-    )
-    .await;
-    let test = send(
-        instance,
-        session,
-        (Method::POST, "/v1/tests"),
-        Some(&assembly(&items["data"][0]["id"])),
-        StatusCode::CREATED,
-    )
-    .await;
+    let dewi = instance
+        .get("/v1/me", session)
+        .await
+        .json_with(StatusCode::OK);
+    let sessions = instance
+        .get("/v1/me/staff-sessions", session)
+        .await
+        .json_with(StatusCode::OK);
+    let items = instance
+        .get("/v1/content?kind=item&title=essay", session)
+        .await
+        .json_with(StatusCode::OK);
+    let group = instance
+        .post("/v1/groups", session, &json!({ "name": "Year 12" }))
+        .await
+        .json_with(StatusCode::CREATED);
+    let preview = instance
+        .post(
+            "/v1/previews",
+            session,
+            &json!({ "item": items["data"][0]["id"], "version": 1 }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
+    let test = instance
+        .post("/v1/tests", session, &assembly(&items["data"][0]["id"]))
+        .await
+        .json_with(StatusCode::CREATED);
     let passage = json!({ "title": "Mars", "language": "en", "text": "<p>Mars is red.</p>" });
-    let passage = send(
-        instance,
-        session,
-        (Method::POST, "/v1/passages"),
-        Some(&passage),
-        StatusCode::CREATED,
-    )
-    .await;
+    let passage = instance
+        .post("/v1/passages", session, &passage)
+        .await
+        .json_with(StatusCode::CREATED);
     let set = json!({ "title": "Ratios", "items": [{ "item": items["data"][0]["id"] }] });
-    let set = send(
-        instance,
-        session,
-        (Method::POST, "/v1/question-sets"),
-        Some(&set),
-        StatusCode::CREATED,
-    )
-    .await;
+    let set = instance
+        .post("/v1/question-sets", session, &set)
+        .await
+        .json_with(StatusCode::CREATED);
     let (root, path) = question_files::place(
         &question_files::store(instance, session, "", question_files::MARS, "isolation").await,
     );

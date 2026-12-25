@@ -1,6 +1,6 @@
 # LTI tool
 
-How to configure and operate `provatia-lti-tool`, which offers the kernel's deliveries to learning platforms over LTI 1.3 and returns the scores, and how it behaves when one of them fails. `specs/lti/tool` states what it promises.
+How `provatia-lti-tool` offers the kernel's deliveries to learning platforms over LTI 1.3 and returns the scores, how a learning platform is registered with it, and how it behaves when one fails. [Installing](installing.md) and [Operating](operating.md) say how it is run, and `specs/lti/` states what it promises.
 
 ```mermaid
 flowchart LR
@@ -21,58 +21,7 @@ The tool takes resource link launches and deep linking requests of LTI 1.3, and 
 | The progress of an attempt before its completion (Assignment and Grade Services 2.0, section 3.4.7) | A score is sent once the attempt has a result | It would cost each learning platform a request for each start, and no buyer has asked for it |
 | A key pair of its own for each system (Security Framework 1.0, section 7.2) | One key pair signs for every learning platform, and is [rotated](#signing-keys) | Each message names the client and the audience it is for |
 
-## Configuration
-
-A command reads the variables it uses, and stops with exit status 2 and the variable's name, having done nothing, when one is missing or invalid. A command that refuses what it is given or finds, such as a credential the kernel does not accept, changes nothing and exits with status 2 too; one that fails otherwise, such as at a kernel that does not answer, with 1. No address but the database's may hold a user name or a password, since the tool logs those it calls.
-
-| Variable | Read by | Value |
-|---|---|---|
-| `PROVATIA_LTI_DATABASE_URL` | Every command | The `postgres://` URL of the tool's own database, of PostgreSQL 17 or later, whose user owns it and has `CREATEROLE`, since the migrations create [two roles](#registration-isolation). A database on another machine is given with `?sslmode=verify-full`, or with `?sslmode=disable` for plain text inside a private network: each command refuses to start, with exit status 2, on a URL that states neither, since the connection would go on unencrypted when the server offers no TLS, and trust any certificate |
-| `PROVATIA_LTI_SECRET_KEY` | Every command but `migrate` | 32 random bytes in base64, as `openssl rand -base64 32` prints them: the key that seals the [API credentials](#learning-platforms) and the [signing keys](#signing-keys). A command refuses another key than the one the database was first used with, but `replace-lost-key` |
-| `PROVATIA_LTI_SECOND_SECRET_KEY` | As the key before; `replace-key` needs it | A second key, which opens secrets and seals none, set while [one replaces the other](#replacing-the-key) |
-| `PROVATIA_LTI_PUBLIC_URL` | `serve` | The base URL at which learning platforms and browsers reach the tool, such as `https://lti.example/`. A proxy that publishes it under a path removes the path |
-| `PROVATIA_LTI_KERNEL_URL` | `serve`, `platform`, `link bind` | The base URL of the kernel, such as `https://kernel.example/`, as browsers reach it too: without a path, since the player asks for the kernel's paths at the root of its origin |
-| `PROVATIA_LTI_PLAYER_DIRECTORY` | `serve` | The absolute path of the player bundle, which `pnpm build` writes to `packages/player/dist/bundle`. The release image sets it |
-| `PROVATIA_LTI_LISTEN_ADDRESS` | `serve` | The address and port; `0.0.0.0:8081` when unset |
-| `PROVATIA_LTI_OTLP_ENDPOINT` | `serve` | The `http://` base URL of an OpenTelemetry collector's OTLP/HTTP receiver; nothing is exported when unset |
-
-Two dependencies read the environment as well: `sqlx` the libpq variables, such as `PGPASSWORD`, for what the database's URL leaves out, and `reqwest` the proxy that `HTTPS_PROXY`, `HTTP_PROXY`, or `ALL_PROXY` names, but for the hosts of `NO_PROXY`.
-
-## Commands
-
-Every command but `migrate` refuses, with exit status 2, a database that lacks a migration of its release, or holds one as it stood before an edit.
-
-| Command | Does |
-|---|---|
-| `migrate` | Applies the migrations the database lacks |
-| `serve` | Stores a signing key when there is none, and serves until `SIGINT` or `SIGTERM`, then [stops as the kernel does](kernel.md#stopping) |
-| `platform register`, `update`, `remove` | [Manages the learning platforms](#learning-platforms) |
-| `link bind` | [Binds a resource link to a delivery](#resource-links) |
-| `key rotate` | [Rotates the signing key](#signing-keys), and prints the new one's identifier |
-| `replace-key` | [Seals every secret under the new key](#replacing-the-key) |
-| `replace-lost-key` | [Goes on without the secrets of a lost key](#losing-the-key) |
-| `--version` | Prints the version of the release |
-
-## Installing
-
-The release image is built as the [kernel's](kernel.md#installation), with the target `lti-tool`. It holds the player bundle, listens on port 8081, and runs each command:
-
-```sh
-docker build --target lti-tool --tag provatia-lti-tool .
-docker run --rm --env PROVATIA_LTI_DATABASE_URL provatia-lti-tool migrate
-docker run --rm --interactive \
-  --env PROVATIA_LTI_DATABASE_URL --env PROVATIA_LTI_SECRET_KEY --env PROVATIA_LTI_KERNEL_URL \
-  provatia-lti-tool platform register --issuer https://platform.example --client-id provatia-tool \
-  --deployment-id deployment-1 --key-set-url https://platform.example/jwks \
-  --authorization-url https://platform.example/authorize --token-url https://platform.example/token < credential.txt
-docker run --detach --publish 8081:8081 --stop-timeout 30 \
-  --env PROVATIA_LTI_DATABASE_URL --env PROVATIA_LTI_SECRET_KEY \
-  --env PROVATIA_LTI_PUBLIC_URL --env PROVATIA_LTI_KERNEL_URL provatia-lti-tool
-```
-
-`installation/compose.yaml` installs the tool beside a kernel, and `pnpm test-installation` launches a learner through it.
-
-An upgrade follows [the kernel's](kernel.md#upgrades): back up the database, stop every instance, run `migrate` of the new release, and start the new instances. Launches fail meanwhile, attempts under way go on in the kernel, and scores wait.
+## Endpoints
 
 | Endpoint | Serves |
 |---|---|
@@ -80,10 +29,15 @@ An upgrade follows [the kernel's](kernel.md#upgrades): back up the database, sto
 | `/deep-linking/<session>` | The picker, and the choice made in it |
 | `/configuration`, `/jwks` | The values a learning platform registers the tool with, and the tool's key set |
 | `/player/`, `/pages.css`, `/submit.js`, `/platform-storage.js`, `/session-end.js` | The player bundle, and the files of the tool's own pages |
-| `/health/live` | 200 while the process runs |
-| `/health/ready` | 200 when the signing key is read from the database within 10 s; 503 otherwise, and from a termination signal on |
+| `/health/live`, `/health/ready` | Its [health](operating.md#health) |
 
 ## Learning platforms
+
+```sh
+installation run --rm --no-deps --no-TTY lti-tool platform register --issuer https://platform.example \
+  --client-id provatia-tool --deployment-id deployment-1 --key-set-url https://platform.example/jwks \
+  --authorization-url https://platform.example/authorize --token-url https://platform.example/token < credential.txt
+```
 
 A registration binds a learning platform to one tenant of the kernel by an API credential, with the scopes `content:read`, `deliveries:read`, `deliveries:write`, `attempts:read`, `attempts:write`, `events:read`, and `results:read`. The command reads the credential from the first line of standard input, so that it enters neither the shell's history nor the process list, and asks the kernel for it: a credential that lacks one of these scopes is refused, with each it lacks named. The tool sends it with each request, and stores it sealed under `PROVATIA_LTI_SECRET_KEY` for that registration and tenant alone.
 
@@ -280,74 +234,6 @@ timeline
 
 A learning platform may keep the key set for 30 s, so it has the new key before it is used. The previous key outlives the messages it signed, which expire after 5 minutes, and a few minutes of difference between the clocks, which the Security Framework, section 5.2.2, allows.
 
-## Replacing the key
-
-`PROVATIA_LTI_SECRET_KEY` is replaced while the tool serves. Every instance has taken a step before the next begins:
-
-| Step | `PROVATIA_LTI_SECRET_KEY` | `PROVATIA_LTI_SECOND_SECRET_KEY` |
-|---|---|---|
-| 1. Restart the instances, which then read what either key sealed | Old | New |
-| 2. Restart them again, to seal under the new key | New | Old |
-| 3. Run `provatia-lti-tool replace-key` until it prints `left under the second key: 0` | New | Old |
-| 4. Restart them without the old key | New | Unset |
-
-- A tool that may stop for the change needs no step 1.
-- The command waits for a registration or signing key that is being changed. After an interruption, run it again.
-- Step 4 taken too early is refused: `serve` exits with status 2 while the replacement has not ended.
-- When it prints `no key opens what is left`, a stored secret is damaged: give the registration a new credential, or [rotate the signing key](#signing-keys).
-- Destroy the old key once no [backup](#backup) from before step 3 is kept.
-
-Whoever has read both the old key and the database knows the secrets themselves, which a new key does not change: replace those too, as after [a backup was read](#backup).
-
-## Losing the key
-
-Without the key, no API credential and no signing key can be read, and the tool does not start. The registrations, links, and attempts are kept:
-
-1. Stop every instance, and set `PROVATIA_LTI_SECRET_KEY` to a new key.
-2. Run `provatia-lti-tool replace-lost-key`, which records the new key and deletes the signing keys it cannot read.
-3. Start the tool, which makes a signing key.
-4. Give each registration a new credential of its tenant with `platform update --api-credential`. Until then its launches fail, and its scores wait.
-
-## Backup
-
-The tool stores everything in its database, which is backed up with `pg_dump --format=custom` or continuous archiving, as the [kernel's](kernel.md#backup) are, and restored with the kernel's to one moment, as the [assessment platform's](platform.md#backup) is.
-
-- **The key is kept apart.** A backup opens only with the `PROVATIA_LTI_SECRET_KEY` of its time, so keep a copy of that, elsewhere: whoever has both can sign as the tool, and act for each tenant with the scopes of its credential. When somebody has read both, [replace the key](#replacing-the-key), [rotate the key](#signing-keys), which withdraws the one read after 10 minutes, and give each registration a new credential with `platform update --api-credential`, then revoke the old one.
-- **The backup is personal data.** It holds the learners' subject claims in clear. Encrypt it.
-- **The roles come first.** A dump of the database leaves out the [two roles](#registration-isolation), which belong to the cluster. On a new server, create them with `pg_dumpall --roles-only`, or by running `provatia-lti-tool migrate` on an empty database.
-
-| Restored to the earlier moment | After the restoration |
-|---|---|
-| The tool | It reads the events since again: it deletes the attempts erased since, and sends again the scores of the attempts it knows. The score of an attempt first launched since is published only when the learner launches it again before the tool reads its result, or the result is revised after that. Registrations, links, choices in the picker, new credentials, and rotations of the key made since are gone, and are made again; a registration removed since is back, and is removed again. A link whose choice was made since answers 404 until an instructor chooses again, or `link bind` binds it |
-| The kernel | A link may name a delivery the kernel does not hold, and its launch answers 502; the score of an attempt the kernel does not hold is deleted. The tool misses the kernel's new events unless the sequence of the kernel's was [moved on](kernel.md#backup) |
-
-The test `a_link_of_a_restored_tool_opens_what_was_chosen_for_it_or_is_refused` restores a backup and launches the links chosen before and after it.
-
-## Logs and telemetry
-
-Records, spans, and exports have the form of the [kernel's](kernel.md#logs-and-telemetry), under the service name `provatia-lti-tool`. None holds a token, an assertion, an API credential, or a claim about a person.
-
-| Metric | Counts |
-|---|---|
-| `http.server.request.duration` | Requests, by method, route, and status |
-| `provatia.lti.launches` | Launches whose ID token was looked at, by `provatia.lti.launch.outcome`: `accepted`, or the check that failed, such as `nonce_mismatch` |
-| `provatia.lti.score.publications` | Attempts to publish a score, by `provatia.lti.publication.outcome`: `published`, `not_scored`, `refused`, `retried`, or `expired` |
-| `provatia.lti.scores.pending`, `provatia.lti.scores.pending.oldest_age` | The scores that wait, and the seconds since the oldest one's result changed. Every instance reports the same values, read every 5 seconds |
-| `provatia.db.client.connection.utilization` | The share of an instance's 10 connections in use, from 0 to 1, with the attribute `db.client.connection.pool.name` `main` |
-| `provatia.kernel.requests` | Requests to the kernel, by `outcome`: `answered`, `refused`, or `failed` |
-
-### What to watch
-
-Thresholds to begin with, beside that of failed requests, which is the [kernel's](kernel.md#what-to-watch):
-
-| Measure | Rises when | Alarm at, because | Do |
-|---|---|---|---|
-| `provatia.lti.scores.pending.oldest_age` | A learning platform takes no scores, or the kernel gives no results, as while a tenant is suspended | Above 1 hour. Six tries have failed by then, and 7 days after the first failure the score is deleted | Read the log, which names the learning platform and the answer ([Scores](#scores)) |
-| `provatia.lti.score.publications` with the outcome `refused` or `expired` | A score is deleted, and the gradebook will not have it | Any, since nothing sends it again but a later revision | Find the attempt in the log, and enter its score in the gradebook by hand |
-| `provatia.lti.launches` with an outcome other than `accepted` | A learning platform changed its keys, its deployment, or its clock, or somebody forges launches | More than those `accepted` over 15 minutes. A reload or a slow login refuses single ones | The outcome names the check that failed: compare the [registration](#learning-platforms) with the learning platform's settings |
-| `provatia.kernel.requests` with the `outcome` `failed` | The kernel does not answer, and learners cannot start | An increase in each of 2 minutes. The next try mends a single one | Look at the kernel's [health](kernel.md#health) and the network to it |
-| `provatia.db.client.connection.utilization` of an instance | Its requests hold every connection: the database is slow, or the instance has too much to do | Above 0.9 for 1 minute. At 1 a request waits for a connection, and is refused after 10 seconds | Look at the load of the database server. While it has room, run another instance |
-
 ## Limits
 
 | Limit | Value |
@@ -355,7 +241,6 @@ Thresholds to begin with, beside that of failed requests, which is the [kernel's
 | A request to the kernel or a learning platform | 10 seconds to connect and 30 in all, beyond the 55 a read of the event log waits |
 | A connection to the database, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated |
 | A request, a follower, or a publication that holds a connection and hears nothing, the database server gone without closing it | 50 seconds, more than a lock and a statement may take; then the request is answered with 503 and the page that says to try again, the follower begins anew, and the score is tried again when its claim ends |
-| Connections an instance holds to the database | 10, each for a statement or a short transaction |
 | A request's head; its body | 30 seconds; 64 KiB, past which it is refused with 413 |
 | A login; a deep linking session | 10 minutes; 1 hour |
 | The header of an ID token, encoded | 2 KiB, past which the launch is refused before the header is read |

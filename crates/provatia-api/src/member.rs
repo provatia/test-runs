@@ -14,10 +14,65 @@ use utoipa::PartialSchema;
 use utoipa::openapi::{RefOr, Schema};
 
 use crate::identifier::ResourceIdError;
+use crate::text;
 
 /// An enumeration of an API: a type whose values are strings, which its
 /// schema lists as the values of an `enum`.
 pub trait Enumeration: DeserializeOwned + PartialSchema {}
+
+/// What a merge patch makes of a member that `null` removes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change<T> {
+    /// The member becomes this.
+    To(T),
+    /// The member goes.
+    Removed,
+}
+
+impl<T> Change<T> {
+    /// What the member is after the change.
+    #[must_use]
+    pub const fn value(&self) -> Option<&T> {
+        match self {
+            Self::To(value) => Some(value),
+            Self::Removed => None,
+        }
+    }
+
+    /// [`Self::value`], taken out of the change.
+    #[must_use]
+    pub fn into_value(self) -> Option<T> {
+        match self {
+            Self::To(value) => Some(value),
+            Self::Removed => None,
+        }
+    }
+}
+
+/// Reads a member of a merge patch that `null` removes, and any other value
+/// as `read` does.
+///
+/// # Examples
+///
+/// ```
+/// use provatia_api::member::{Change, boolean, removable};
+/// use serde_json::json;
+///
+/// assert_eq!(removable(boolean)(&json!(true)), Ok(Change::To(true)));
+/// assert_eq!(removable(boolean)(&json!(null)), Ok(Change::Removed));
+/// assert!(removable(boolean)(&json!("true")).is_err());
+/// ```
+pub fn removable<T>(
+    read: impl FnOnce(&Value) -> Result<T, String>,
+) -> impl FnOnce(&Value) -> Result<Change<T>, String> {
+    |value| {
+        if value.is_null() {
+            Ok(Change::Removed)
+        } else {
+            read(value).map(Change::To)
+        }
+    }
+}
 
 /// Reads a string member as an identifier of the type `T`.
 ///
@@ -295,6 +350,48 @@ pub fn string(value: &Value) -> Result<String, String> {
         .as_str()
         .map(str::to_owned)
         .ok_or_else(|| "must be a string".to_owned())
+}
+
+/// Reads a member that must be a string of one line, of 1 to
+/// `max_characters` characters, as [`text::bounded`] bounds it.
+///
+/// # Errors
+///
+/// Says why the value is not such a string.
+///
+/// # Examples
+///
+/// ```
+/// use provatia_api::member;
+/// use serde_json::json;
+///
+/// assert_eq!(member::line(&json!("Physics"), 200), Ok("Physics".to_owned()));
+/// assert_eq!(
+///     member::line(&json!(""), 200),
+///     Err("must have 1 to 200 characters".to_owned())
+/// );
+/// ```
+pub fn line(value: &Value, max_characters: usize) -> Result<String, String> {
+    text::bounded(&string(value)?, max_characters).map_err(|error| error.to_string())
+}
+
+/// Reads a member that must be a string of one or more lines, of 1 to
+/// `max_characters` characters, as [`text::bounded_lines`] bounds it.
+///
+/// # Errors
+///
+/// Says why the value is not such a string.
+///
+/// # Examples
+///
+/// ```
+/// use serde_json::json;
+///
+/// let read = provatia_api::member::lines(&json!("Left at 09:14.\nBack at 09:20."), 1000);
+/// assert!(read.is_ok());
+/// ```
+pub fn lines(value: &Value, max_characters: usize) -> Result<String, String> {
+    text::bounded_lines(&string(value)?, max_characters).map_err(|error| error.to_string())
 }
 
 /// Reads a member that must be a string, as a value of `T` parsed from it.

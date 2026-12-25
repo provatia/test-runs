@@ -30,7 +30,7 @@ type Key = (OrganizationId, String, u32);
 
 /// The numbers of the items of a version of a test, by their keys.
 #[derive(Debug, Default)]
-pub struct Numbering(HashMap<String, u32>);
+pub(crate) struct Numbering(HashMap<String, u32>);
 
 impl Numbering {
     /// The numbering of the test that `document` holds: the number of the
@@ -40,8 +40,7 @@ impl Numbering {
     /// number at all when it selects or shuffles them, leaves them to a CAT
     /// engine, may pass some over by a pre-condition or a branch rule, or
     /// holds sections in documents of their own.
-    #[must_use]
-    pub fn of(document: &str, questions: &BTreeMap<QtiIdentifier, u32>) -> Self {
+    pub(crate) fn of(document: &str, questions: &BTreeMap<QtiIdentifier, u32>) -> Self {
         let Ok(test) = AssessmentTest::read(document) else {
             return Self::default();
         };
@@ -71,8 +70,7 @@ impl Numbering {
     }
 
     /// The number of the item `key`, if it has one.
-    #[must_use]
-    pub fn get(&self, key: &str) -> Option<u32> {
+    pub(crate) fn get(&self, key: &str) -> Option<u32> {
         self.0.get(key).copied()
     }
 }
@@ -122,11 +120,7 @@ impl Numberings {
     /// read with `client`, whose tenant is that of `organization`, and whose
     /// description is of `descriptions`, unless it is kept. A document longer
     /// than the client reads gives no numbers.
-    ///
-    /// # Errors
-    ///
-    /// Returns the kernel's refusal, or the failure of the request.
-    pub async fn of_test(
+    pub(crate) async fn of_test(
         &self,
         client: &Client,
         descriptions: &Descriptions,
@@ -136,7 +130,7 @@ impl Numberings {
         let key = (organization, test.as_str().to_owned(), version);
         let read = async {
             let (document, described) = tokio::try_join!(
-                client.read_test_version(test, version),
+                client.read_content_version(test, version),
                 descriptions.of_test(client, organization, (test, version)),
             )?;
             let document = document.unwrap_or_default();

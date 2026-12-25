@@ -6,7 +6,7 @@ use provatia_api::Id;
 
 /// The resources the assessment platform identifies, each with the prefix
 /// of its identifiers and what it is.
-pub mod resource {
+pub(crate) mod resource {
     use provatia_api::resource;
 
     resource!(pub Organization, "org", "an organisation", "OrganizationId");
@@ -54,15 +54,15 @@ pub type ExaminationId = Id<resource::Examination>;
 /// The identifier of an entry of a candidate record in an examination.
 pub type EntryId = Id<resource::Entry>;
 /// The identifier of an incident of an entry.
-pub type IncidentId = Id<resource::Incident>;
+pub(crate) type IncidentId = Id<resource::Incident>;
 /// The identifier of a candidate's response to an item that markers mark.
 pub type ResponseToMarkId = Id<resource::ResponseToMark>;
 /// The identifier of a marker's mark of a response.
-pub type MarkId = Id<resource::Mark>;
+pub(crate) type MarkId = Id<resource::Mark>;
 /// The identifier of a correction of a score.
-pub type CorrectionId = Id<resource::Correction>;
+pub(crate) type CorrectionId = Id<resource::Correction>;
 /// The identifier of an audit record.
-pub type AuditRecordId = Id<resource::AuditRecord>;
+pub(crate) type AuditRecordId = Id<resource::AuditRecord>;
 /// The identifier the kernel gives a test of the item bank.
 pub type TestId = Id<resource::Test>;
 /// The identifier the kernel gives an item of the item bank.
@@ -83,13 +83,13 @@ pub type PreviewId = Id<resource::Preview>;
 /// The identifier of an erasure of a candidate record.
 pub type ErasureId = Id<resource::Erasure>;
 /// The identifier of a publication asked of the kernel.
-pub type PublicationId = Id<resource::Publication>;
+pub(crate) type PublicationId = Id<resource::Publication>;
 /// The identifier of a rescoring asked of the kernel.
-pub type RescoringId = Id<resource::Rescoring>;
+pub(crate) type RescoringId = Id<resource::Rescoring>;
 /// The identifier of a request to the kernel that changes an examination.
-pub type KernelRequestId = Id<resource::KernelRequest>;
+pub(crate) type KernelRequestId = Id<resource::KernelRequest>;
 /// The identifier of an intervention in an attempt.
-pub type InterventionId = Id<resource::Intervention>;
+pub(crate) type InterventionId = Id<resource::Intervention>;
 
 #[cfg(test)]
 mod tests {

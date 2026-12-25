@@ -54,16 +54,17 @@ wildcards = "deny"
 # Workspace crates depend on each other by path, and are not published.
 allow-wildcard-paths = true
 # The layers of the workspace: a crate named here is used by its wrappers
-# alone, tests included. The kernel is used through its public API, and
-# names itself, since an empty list bans it here too. The testing programmes
-# ask the platform what of them its staff can write. The conformance runner
-# does not share code with the runtime it judges; the platform's tests score
-# with the runtime the questions that the platform writes, and those of the
-# testing programmes the templates that they write.
+# alone, tests included. The kernel and the assessment platform are used
+# through their public APIs, and name themselves, since an empty list bans
+# them here too. The conformance runner does not share code with the runtime
+# it judges; tests score with the runtime the questions that authors write,
+# the tests that the platform assembles, and the templates of the testing
+# programmes.
 deny = [
     { crate = "provatia-kernel", wrappers = ["provatia-kernel"] },
-    { crate = "provatia-platform", wrappers = ["provatia-programmes"] },
+    { crate = "provatia-platform", wrappers = ["provatia-platform"] },
     { crate = "provatia-qti-runtime", wrappers = [
+        "provatia-authoring",
         "provatia-kernel",
         "provatia-platform",
         "provatia-programmes",

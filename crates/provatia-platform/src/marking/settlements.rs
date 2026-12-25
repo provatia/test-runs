@@ -14,9 +14,7 @@ use std::collections::BTreeMap;
 use provatia_kernel_client::{
     Client, ItemScores, OutcomeScore, ProblemCode, QtiValue, RequestError, SupplyScores,
 };
-use provatia_service::sealing::SealingKeys;
-use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use thiserror::Error;
 use time::OffsetDateTime;
 
@@ -24,16 +22,16 @@ use super::marks::{self, Mark, OutcomeValues};
 use super::settings::MarkingSettings;
 use super::{HeldResponse, ResponseState};
 use crate::cohort_scoring;
-use crate::database::organization_transaction;
 use crate::examinations;
-use crate::id::{MarkId, OrganizationId, ResponseToMarkId};
-use crate::kernel::{Kernel, SCORES_A_REQUEST, SETTLING_TIME, TenantError, unless_refused};
+use crate::id::{MarkId, ResponseToMarkId};
+use crate::kernel::{SCORES_A_REQUEST, SETTLING_TIME, Tenant, TenantError};
+use crate::queue::Kind;
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditRecord, Event};
 
 /// What a mark does to its response.
 #[derive(Debug, Clone, PartialEq)]
-pub enum MarkEffect {
+pub(crate) enum MarkEffect {
     /// Another marker marks it.
     AwaitsSecond,
     /// A marker who gave neither mark decides.
@@ -44,8 +42,7 @@ pub enum MarkEffect {
 
 /// What a mark of `values` does to `response`, whose recorded marks are
 /// `marks`, in an examination with the marking settings `settings`.
-#[must_use]
-pub fn effect_of(
+pub(crate) fn effect_of(
     settings: MarkingSettings,
     response: &HeldResponse,
     marks: &[Mark],
@@ -76,7 +73,7 @@ pub fn effect_of(
 
 /// Scores the kernel did not take.
 #[derive(Debug, Error)]
-pub enum SupplyError {
+pub(crate) enum SupplyError {
     /// It holds another score for an outcome, of an earlier mark.
     #[error("the kernel holds another score for an outcome")]
     ScoredOtherwise,
@@ -95,7 +92,7 @@ pub enum SupplyError {
 ///
 /// Returns that the kernel holds another score for an outcome, its refusal,
 /// or the failure of a request to it.
-pub async fn supply(
+pub(crate) async fn supply(
     client: &Client,
     response: &HeldResponse,
     scores: &OutcomeValues,
@@ -147,11 +144,10 @@ pub async fn supply(
 }
 
 /// Whether the kernel holds a score for an outcome of `response`.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
-pub async fn is_scored(client: &Client, response: &HeldResponse) -> Result<bool, RequestError> {
+pub(crate) async fn is_scored(
+    client: &Client,
+    response: &HeldResponse,
+) -> Result<bool, RequestError> {
     let item = read(client, response).await?;
     Ok(!scores_taken(&item, response).is_empty())
 }
@@ -160,11 +156,7 @@ pub async fn is_scored(client: &Client, response: &HeldResponse) -> Result<bool,
 /// the one that settles `response`, which `transaction` has locked, and
 /// returns the event of it. Every other pending mark of the response is
 /// deleted.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn record(
+pub(crate) async fn record(
     transaction: &mut PgConnection,
     response: &HeldResponse,
     mark: MarkId,
@@ -176,44 +168,25 @@ pub async fn record(
     Ok(response.event(EventType::ResponseSettled, ResponseState::Settled))
 }
 
-/// Settles each response of `organization` with a pending mark, once every
-/// such mark was given [`SETTLING_TIME`] ago or earlier, so that the request
-/// that gave it is no longer at work, with a client of its tenant from
-/// `kernel`, whose API credential opens with `key`. One the kernel refuses
-/// to read or to score is logged, and tried again by the next run.
+/// Settles each response of `tenant` with a pending mark, once every such mark
+/// was given [`SETTLING_TIME`] ago or earlier, so that the request that gave
+/// it is no longer at work.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every response.
-pub async fn settle_each(
-    pool: &PgPool,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
+/// As [`Tenant::each`].
+pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
     let given_by = OffsetDateTime::now_utc() - SETTLING_TIME;
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let mut pending: BTreeMap<_, Vec<Mark>> = BTreeMap::new();
-    for mark in marks::list_pending(&mut transaction, None).await? {
-        pending.entry(mark.response.uuid()).or_default().push(mark);
+    let marks = tenant
+        .read(async |transaction| marks::list_pending(transaction, None).await)
+        .await?;
+    let mut pending: BTreeMap<ResponseToMarkId, Vec<Mark>> = BTreeMap::new();
+    for mark in marks {
+        pending.entry(mark.response).or_default().push(mark);
     }
-    transaction.commit().await?;
     pending.retain(|_, marks| marks.iter().all(|mark| mark.recorded_at <= given_by));
-    if pending.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for (response, marks) in pending {
-        let response = ResponseToMarkId::from(response);
-        let done = settle(pool, &client, organization, response, &marks).await;
-        unless_refused(
-            done,
-            "the kernel refused to settle a response, which the next run tries again",
-            ("response", json!(response.to_string())),
-        )?;
-    }
-    Ok(())
+    let named = |(response, _): &(ResponseToMarkId, _)| response.to_string();
+    tenant.each(Kind::Marks, pending, named, settle).await
 }
 
 /// Records, of the pending marks `pending` of `response`, the one whose
@@ -221,13 +194,12 @@ pub async fn settle_each(
 /// kernel has every one of them, and deletes the others, or all when it has
 /// taken none.
 async fn settle(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-    response: ResponseToMarkId,
-    pending: &[Mark],
+    tenant: &Tenant,
+    (response, pending): &(ResponseToMarkId, Vec<Mark>),
 ) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let (organization, response) = (tenant.organization, *response);
+    let client = tenant.client().await?;
+    let mut transaction = tenant.begin().await?;
     let Some(held) = super::load(&mut transaction, response).await? else {
         return Ok(());
     };
@@ -240,7 +212,7 @@ async fn settle(
     transaction.commit().await?;
     let taken = scores_taken(&read(client, &held).await?, &held);
     let recorded = pending.iter().find_map(|mark| {
-        match effect_of(examination.marking, &held, &marks, &mark.values) {
+        match effect_of(examination.settings.marking, &held, &marks, &mark.values) {
             MarkEffect::Settled(scores) if !taken.is_empty() && agree(&taken, &scores) => {
                 Some((mark, scores))
             }
@@ -256,7 +228,7 @@ async fn settle(
             Err(SupplyError::ScoredOtherwise) => return Ok(()),
         }
     }
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     cohort_scoring::lock_scored(&mut transaction, held.examination).await?;
     let locked = super::lock(&mut transaction, response).await?;
     let unsettled = locked.filter(|locked| locked.state != ResponseState::Settled);

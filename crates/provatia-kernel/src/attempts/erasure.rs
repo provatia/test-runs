@@ -16,7 +16,6 @@ use uuid::Uuid;
 
 use super::{deadlines, stages};
 
-use crate::api::authentication::Credential;
 use crate::api::body::Members;
 use crate::api::idempotency::{self, Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
@@ -26,6 +25,7 @@ use crate::database::{Transaction, tenant_transaction};
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{AttemptId, DeliveryId, ErasureId, TenantId};
 use crate::jobs::{self, Job};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// A request to erase a candidate.

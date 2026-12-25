@@ -31,8 +31,7 @@ impl TotpSecret {
     /// # Panics
     ///
     /// Panics if the operating system cannot supply random bytes.
-    #[must_use]
-    pub fn generate() -> Self {
+    pub(crate) fn generate() -> Self {
         let mut secret = [0; SECRET_BYTES];
         getrandom::fill(&mut secret).expect("the operating system supplies random bytes");
         Self(secret)
@@ -66,8 +65,7 @@ impl TotpSecret {
     /// # Panics
     ///
     /// Panics if the URI's fixed form is not a URL, which it is.
-    #[must_use]
-    pub fn key_uri(&self, account: &str) -> Url {
+    pub(crate) fn key_uri(&self, account: &str) -> Url {
         let mut uri = Url::parse("otpauth://totp/").expect("the key URI's scheme and type");
         uri.path_segments_mut()
             .expect("an otpauth URI has a path")
@@ -104,8 +102,7 @@ impl TotpSecret {
     /// The time step a code `entered` gives at `step`: the current step or
     /// the one before it, later than `last_accepted`, whose code of 6
     /// digits it is; `None` when it is neither.
-    #[must_use]
-    pub fn accepted_step(
+    pub(crate) fn accepted_step(
         &self,
         entered: &str,
         step: u64,
@@ -146,8 +143,7 @@ pub fn sealing_context(organization: OrganizationId, staff_member: StaffMemberId
 /// # Panics
 ///
 /// Panics if the clock reads a time before 1970.
-#[must_use]
-pub fn current_step() -> u64 {
+pub(crate) fn current_step() -> u64 {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("the clock reads a time after 1970");

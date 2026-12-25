@@ -7,19 +7,16 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_api::{Members, member};
+use provatia_authoring::templates::{self, TEMPLATES, TemplateId, TemplateSummary, TestTemplate};
 use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::making::{FilledSection, NamedQuestion, NamedSet, TestFromTemplate, make};
-use super::{TEMPLATES, TemplateId, TemplateSummary, TestTemplate};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::authorize;
 use crate::api::idempotency::IdempotencyKey;
-use crate::api::problem::{
-    ApiError, ContentReadProblems, ContentWriteChangeProblems, KernelProblems, Problem,
-    ServiceProblems,
-};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::content::endpoints::version;
 use crate::content::question_sets::QuestionSetItem;
@@ -47,8 +44,6 @@ pub(crate) struct TestTemplates {
                    their own. They come with the release, the same for every organisation, and are listed all at once.",
     responses(
         (status = 200, description = "The templates", body = TestTemplates),
-        ContentReadProblems,
-        ServiceProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
 )]
@@ -74,10 +69,6 @@ pub(crate) async fn list(
     params(("template" = TemplateId, Path, description = "The template's identifier")),
     responses(
         (status = 200, description = "The template", body = TestTemplate),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No template of the release has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
 )]
@@ -110,12 +101,8 @@ pub(crate) async fn get(
     request_body(content = TestFromTemplate, content_type = "application/json"),
     responses(
         (status = 201, description = "The test, at version 1, or the one the first request with the idempotency key made, as of its latest version", body = Test, headers(("Location" = String, description = "The path of the test"))),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "No template of the release has the identifier, or the test an earlier request with the idempotency key made was deleted since: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, names what the item bank lacks, or gives a section or a place other points than it asks for: `invalid_request`; the kernel refused the test: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No template of the release has the identifier, or the test an earlier request with the idempotency key made was deleted since: `not_found`"),
+        (status = 422, description = "The body is invalid, names what the item bank lacks, or gives a section or a place other points than it asks for: `invalid_request`; the kernel refused the test: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -198,6 +185,6 @@ fn question(entry: &mut Members<ApiError>, sets: &mut HashSet<SectionId>) -> Opt
 ///
 /// Answers 404 for one that the release does not have.
 fn named(template: &str) -> Result<&'static TestTemplate, ApiError> {
-    super::named(template)
+    templates::named(template)
         .ok_or_else(|| ApiError::not_found(format!("no test template is {template}")))
 }

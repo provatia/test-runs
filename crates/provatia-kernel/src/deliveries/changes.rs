@@ -1,6 +1,8 @@
 //! The change of a delivery by a merge patch, made on it as its client read
 //! it.
 
+use std::sync::Arc;
+
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use serde::Serialize;
@@ -15,14 +17,14 @@ use super::{
     Delivery, DeliveryState, ReviewPolicy, SafeExamBrowser, delivery_columns, ends, future_time,
     load, not_found, schedules, select_deliveries,
 };
-use crate::api::authentication::Credential;
 use crate::api::body::MergePatch;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
+use crate::content::cache::ContentCache;
 use crate::content::test_content;
 use crate::database::Transaction;
 use crate::events::{self, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, TenantId, TestId};
-use crate::instance::Instance;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// A request to change a delivery: its title, its review policy, its end,
@@ -147,7 +149,7 @@ struct UpdatedState<'a> {
 )]
 pub(crate) async fn update(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     delivery: Result<Path<String>, PathRejection>,
     if_match: IfMatch,
     body: Result<MergePatch, ApiError>,
@@ -177,13 +179,7 @@ pub(crate) async fn update(
         ends::schedule(&mut transaction, credential.tenant, id, change.ends_at()).await?;
     }
     if let Some(schedule) = &request.part_schedule {
-        check_schedule_change(
-            &mut transaction,
-            &instance,
-            (credential.tenant, id),
-            schedule,
-        )
-        .await?;
+        check_schedule_change(&mut transaction, &cache, (credential.tenant, id), schedule).await?;
     }
     // The update returns the delivery only when the request changes it, so
     // that an event records each change and no other request.
@@ -261,7 +257,7 @@ pub(crate) async fn update(
 /// the new schedule.
 async fn check_schedule_change(
     transaction: &mut Transaction,
-    instance: &Instance,
+    cache: &ContentCache,
     (tenant, id): (TenantId, DeliveryId),
     schedule: &[schedules::ScheduledPart],
 ) -> Result<(), ApiError> {
@@ -281,14 +277,8 @@ async fn check_schedule_change(
             format!("an attempt of the delivery {id} has started, so its schedule does not change"),
         ));
     }
-    let content = test_content::content(
-        transaction,
-        &instance.content_cache,
-        tenant,
-        TestId::from(test),
-        version,
-    )
-    .await?;
+    let content =
+        test_content::content(transaction, cache, tenant, TestId::from(test), version).await?;
     schedules::check(schedule, &content)
 }
 

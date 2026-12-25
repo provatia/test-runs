@@ -9,10 +9,6 @@ use axum::extract::Path;
 use axum::http::header::CONTENT_TYPE;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use provatia_platform::content::questions::documents::Answers;
-use provatia_platform::content::questions::documents::passage::Passage;
-use provatia_platform::content::questions::documents::points::Points;
-use provatia_platform::content::questions::documents::typed::{Accepted, Typed};
 use provatia_service_testing::LocalServer;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -20,8 +16,8 @@ use serde_json::{Value, json};
 use crate::instance::SendChecked;
 use crate::instance::staff_operations::{body, with_body};
 use crate::promised_refusals::{ASSEMBLED, DRAFT, Stand, promising};
-use crate::question_documents::{identifier, question};
 use crate::shared_refusals::{Operation, body_of, departure, none};
+use crate::support::{identifier, passage, question};
 
 const ROOT: &str = "rot_00000000000000000000000001";
 
@@ -47,14 +43,14 @@ struct Kept {
 /// A kernel whose content objects each have one version, and which answers
 /// as `kept` says.
 async fn refusing(kept: Arc<Mutex<Kept>>) -> LocalServer {
-    let content = |kind: &str, id: &str| {
+    let held = async |Path(id): Path<String>| {
         let item =
             json!({ "reference": "I1", "item": "itm_00000000000000000000000001", "version": 1 });
-        json!({
-            "id": id, "kind": kind, "qti_identifier": "mars", "title": "Mars", "version": 1,
-            "root": ROOT, "path": "mars.xml", "created_at": "2026-12-05T09:05:37Z", "items": [item],
+        Json(json!({
+            "id": id, "qti_identifier": "mars", "title": "Mars", "version": 1, "root": ROOT,
+            "path": "mars.xml", "created_at": "2026-12-05T09:05:37Z", "items": [item],
             "sections": [],
-        })
+        }))
     };
     // An item gives the points that the section of a template asks for.
     let score = json!({
@@ -68,35 +64,17 @@ async fn refusing(kept: Arc<Mutex<Kept>>) -> LocalServer {
         }))
     };
     let read_as = Arc::clone(&kept);
-    let read = async move |Path((kind, _, _)): Path<(String, String, u32)>| {
-        let document = match kind.as_str() {
-            "tests" => TEST.to_owned(),
-            "stimuli" => Passage {
-                title: "Mars".to_owned(),
-                language: "en".parse().expect("a language"),
-                text: "<p>Which?</p>".parse().expect("a text"),
-                sounds: Vec::new(),
-                videos: Vec::new(),
-                help: Vec::new(),
-            }
-            .document(&identifier("mars")),
-            _ => question(
-                Some(Points::ONE),
-                Answers::Typed(Typed {
-                    accepted: Accepted::Text(vec!["Mars".to_owned()]),
-                    wrong_costs: Points::ZERO,
-                }),
-            )
-            .document(&identifier("mars")),
+    let read = async move |Path((id, _)): Path<(String, u32)>| {
+        let document = match id.split('_').next() {
+            Some("tst") => TEST.to_owned(),
+            Some("stm") => passage().document(&identifier("mars")),
+            _ => question().document(&identifier("mars")),
         };
         if read_as.lock().expect("the answers").prints_a_variable {
             document.replace("Which?", r#"<qti-printed-variable identifier="N"/>"#)
         } else {
             document
         }
-    };
-    let held = async move |Path((kind, id)): Path<(String, String)>| {
-        Json(content(kind.trim_end_matches('s'), &id))
     };
     let rooted = async |Json(asked): Json<Value>| {
         let placed = |member: &str, kind: &str| -> Value {
@@ -126,11 +104,11 @@ async fn refusing(kept: Arc<Mutex<Kept>>) -> LocalServer {
     };
     let app = Router::new()
         .route(
-            "/v1/{kind}/{id}/versions/{version}/description",
+            "/v1/content/{id}/versions/{version}/description",
             get(described),
         )
-        .route("/v1/{kind}/{id}/versions/{version}", get(read))
-        .route("/v1/{kind}/{id}", get(held))
+        .route("/v1/content/{id}/versions/{version}", get(read))
+        .route("/v1/content/{id}", get(held))
         .route("/v1/roots", post(rooted))
         .fallback(refused);
     LocalServer::start(std::future::ready(app)).await

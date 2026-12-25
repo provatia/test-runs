@@ -328,12 +328,7 @@ async fn a_mark_is_refused_naming_each_value_at_fault_and_leaves_the_response_re
     }
     let path = format!("/v1/responses/{response}/marks");
     let long = json!({ "values": { "SCORE": 4 }, "comment": "c".repeat(2_001) });
-    let refused = published
-        .instance
-        .with_session(Method::POST, &path, &marker)
-        .json(&long)
-        .send_checked()
-        .await;
+    let refused = published.instance.post(&path, &marker, &long).await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(refused.json::<Value>()["errors"][0]["field"], "/comment");
     let marks: i64 = sqlx::query_scalar("SELECT count(*) FROM marks")

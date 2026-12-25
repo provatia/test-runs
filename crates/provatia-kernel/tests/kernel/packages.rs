@@ -153,10 +153,12 @@ async fn importing_the_planets_package_creates_a_test_version_that_pins_its_item
     }
 
     let test_id = test["id"].as_str().expect("the test has an identifier");
-    let retrieved = client.get(&format!("/v1/tests/{test_id}")).await;
+    let retrieved = client.get(&format!("/v1/content/{test_id}")).await;
     assert_eq!(retrieved.status, StatusCode::OK);
     assert_eq!(&retrieved.json(), test);
-    let document = client.get(&format!("/v1/tests/{test_id}/versions/1")).await;
+    let document = client
+        .get(&format!("/v1/content/{test_id}/versions/1"))
+        .await;
     assert_eq!(
         AssessmentTest::read(document.text()).expect("the stored test reads"),
         AssessmentTest::read(&planets_document("test.xml")).expect("the planets test reads"),
@@ -528,7 +530,7 @@ async fn a_second_package_with_an_item_identifier_in_use_adds_a_version_in_its_o
             &json!("items/red.xml")
         )
     );
-    let retrieved = client.get(&format!("/v1/tests/{test}")).await.json();
+    let retrieved = client.get(&format!("/v1/content/{test}")).await.json();
     assert_eq!(
         retrieved["items"], pins_before,
         "the first package's test pins the first version"
@@ -712,7 +714,7 @@ async fn an_import_that_waits_ten_seconds_for_its_turn_is_refused_until_later() 
         answers = async {
             tokio::join!(
                 client.import(&files),
-                client.post_document("/v1/items", &root, "pluto.xml", &pluto, None),
+                client.create_content(&root, "pluto.xml", &pluto, None),
             )
         } => answers,
     };
@@ -749,15 +751,7 @@ async fn an_import_and_a_document_are_stored_though_their_clients_leave() {
         client.send(request)
     };
     let document = item("pluto", "Pluto", None);
-    let create = || {
-        client.post_document(
-            "/v1/items",
-            root,
-            "pluto.xml",
-            &document,
-            Some("create-pluto"),
-        )
-    };
+    let create = || client.create_content(root, "pluto.xml", &document, Some("create-pluto"));
     let held = lock_table(&database, "content_objects").await;
     tokio::select! {
         _ = async { tokio::join!(import(), create()) } => panic!("neither is stored yet"),
@@ -797,7 +791,7 @@ async fn an_item_is_stored_as_the_package_holds_it_and_read_with_its_fragment_an
     );
     let listed = client.get("/v1/content?kind=item").await.json()["data"][0].clone();
     let id = listed["id"].as_str().expect("the item has an identifier");
-    let item = client.get(&format!("/v1/items/{id}")).await.json();
+    let item = client.get(&format!("/v1/content/{id}")).await.json();
     let root = item["root"].as_str().expect("the item has a root");
     let packaged = |path: &str| {
         files
@@ -806,7 +800,7 @@ async fn an_item_is_stored_as_the_package_holds_it_and_read_with_its_fragment_an
             .map(|(_, bytes)| bytes.clone())
             .expect("the package holds the file")
     };
-    let stored = client.get(&format!("/v1/items/{id}/versions/1")).await;
+    let stored = client.get(&format!("/v1/content/{id}/versions/1")).await;
     assert_eq!(
         stored.body(),
         packaged("items/half.xml"),

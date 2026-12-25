@@ -28,10 +28,7 @@ async fn import(instance: &Instance, session: &str, file: impl Into<Vec<u8>>) ->
 
 /// The `data` of the JSON answer to a `GET` of `path`.
 async fn listed(instance: &Instance, session: &str, path: &str) -> Vec<Value> {
-    let answer = instance
-        .with_session(Method::GET, path, session)
-        .send_checked()
-        .await;
+    let answer = instance.get(path, session).await;
     assert_eq!(answer.status(), StatusCode::OK, "{path}");
     answer.json::<Value>()["data"]
         .as_array()
@@ -267,13 +264,11 @@ async fn a_record_an_import_changes_is_made_a_member_meanwhile() {
         async {
             wait_for_locks(&instance.database.pool, 1).await;
             let added = instance
-                .with_session(
-                    Method::POST,
+                .post(
                     &format!("/v1/groups/{resit}/members"),
                     &session,
+                    &json!({ "candidate_records": [budi] }),
                 )
-                .json(&json!({ "candidate_records": [budi] }))
-                .send_checked()
                 .await;
             held.rollback().await.expect("the reference is free");
             added

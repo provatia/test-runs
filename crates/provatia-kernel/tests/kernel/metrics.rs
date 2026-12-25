@@ -253,7 +253,7 @@ async fn the_save_operation_counts_its_requests_and_errors_with_a_latency_for_ea
     assert_eq!((requests, errors), (10, 2), "{counts:?}");
 }
 
-/// kernel/operations#Request whose client disconnects
+/// services/operations#Request whose client disconnects
 ///
 /// The save waits to lock its attempt's record, which the test holds, so
 /// that its client closes the connection while the kernel handles it.
@@ -572,7 +572,7 @@ async fn one_instance_of_an_installation_exports_the_counts() {
     assert_eq!(counting.len(), 1, "{counting:?}");
 }
 
-/// kernel/operations#Database connections in use
+/// services/operations#Database connections in use
 #[tokio::test(flavor = "multi_thread")]
 async fn the_share_of_the_pool_that_requests_hold_is_reported() {
     let mut kernel =

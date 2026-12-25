@@ -2,8 +2,8 @@
 //! description of a test version.
 
 use provatia_kernel_client::{
-    ContentKind, ContentOrder, ContentQuery, ItemToPlace, ListQuery, ProblemCode, QtiIdentifier,
-    ResourceId, SectionToPlace, TestQuery,
+    ContentKind, ContentObject, ContentOrder, ContentQuery, ItemToPlace, ListQuery, ProblemCode,
+    QtiIdentifier, SectionId, SectionToPlace, TestId, TestQuery,
 };
 
 use crate::support::{candidate, client, deliver_planets, import_examination, planets_test};
@@ -16,7 +16,7 @@ async fn a_test_version_is_described_with_its_score_maximum() {
         .await
         .expect("the delivery");
     let description = client
-        .describe_test_version(&delivery.test, delivery.test_version)
+        .describe_content_version(&delivery.test, delivery.test_version)
         .await
         .expect("a description");
     let score = description.outcome("SCORE").expect("a SCORE outcome");
@@ -50,7 +50,7 @@ async fn a_test_is_found_by_its_title_and_read_as_of_its_latest_version() {
             .all(|listed| listed.title.to_lowercase().contains("planets")),
         "{page:?}"
     );
-    let read = client.get_test(&test).await.expect("the test");
+    let read = client.get_content(&test).await.expect("the test");
     let delivered = client
         .get_delivery(&deliver_planets().await)
         .await
@@ -90,10 +90,7 @@ async fn a_package_is_imported_once_for_its_key_and_its_items_listed() {
     );
 
     let essay = &essays.data[0];
-    let read = client
-        .get_content(ContentKind::Item, &essay.id)
-        .await
-        .expect("the essay");
+    let read = client.get_content(&essay.id).await.expect("the essay");
     assert_eq!(
         (read.id, read.qti_identifier, read.title),
         (
@@ -173,9 +170,7 @@ async fn a_root_holds_a_section_of_another_in_the_version_it_had() {
     let import = import_examination(&client, &key("import")).await;
     let mut paths = Vec::new();
     for item in &import.items[..2] {
-        let id = item.id.as_str().to_owned().into();
-        let held = client.get_content(ContentKind::Item, &id).await;
-        paths.push(held.expect("the item").path);
+        paths.push(item.path.clone());
     }
     let section_of = |item: usize| {
         let path = &paths[item];
@@ -186,12 +181,12 @@ async fn a_root_holds_a_section_of_another_in_the_version_it_had() {
         )
     };
     let place = (&import.root, "set.xml");
-    let section = client
-        .create_content(ContentKind::Section, place, section_of(0), &key("set"))
+    let section: ContentObject<SectionId> = client
+        .create_content(place, section_of(0), &key("set"))
         .await
         .expect("a section");
     let sections = [SectionToPlace {
-        section: section.id.as_str().to_owned().into(),
+        section: section.id.clone(),
         version: None,
     }];
 
@@ -200,12 +195,7 @@ async fn a_root_holds_a_section_of_another_in_the_version_it_had() {
         .await
         .expect("a root");
     client
-        .create_content_version(
-            (ContentKind::Section, &section.id, None),
-            place,
-            section_of(1),
-            &key("later"),
-        )
+        .create_content_version((&section.id, None), place, section_of(1), &key("later"))
         .await
         .expect("a later version of the section");
     let again = client.create_root(&[], &sections, &key("root")).await;
@@ -215,10 +205,7 @@ async fn a_root_holds_a_section_of_another_in_the_version_it_had() {
     let [placed] = root.sections.as_slice() else {
         panic!("the root holds one section: {root:?}");
     };
-    assert_eq!(
-        (placed.section.as_str(), placed.version),
-        (section.id.as_str(), 1)
-    );
+    assert_eq!((&placed.section, placed.version), (&section.id, 1));
     let test = document(
         "qti-assessment-test",
         &format!(r#"identifier="{name}-test" title="Planets""#),
@@ -227,38 +214,33 @@ async fn a_root_holds_a_section_of_another_in_the_version_it_had() {
             placed.path
         ),
     );
-    let test = client
-        .create_test(&root.id, "test.xml", test, &key("test"))
+    let place = (&root.id, "test.xml");
+    let test: ContentObject<TestId> = client
+        .create_content(place, test, &key("test"))
         .await
         .expect("a test");
     for version in [1, 2] {
         if version == 2 {
-            let described = client.read_test_version(&test.id, 1).await;
-            let same = described.expect("the test").expect("a short document");
+            let document = client.read_content_version(&test.id, 1).await;
+            let same = document.expect("the test").expect("a short document");
             let same = String::from_utf8(same).expect("a document is UTF-8");
+            let after_first = (&test.id, Some(1));
             client
-                .create_test_version(
-                    &test.id,
-                    (&root.id, "test.xml"),
-                    same.clone(),
-                    &key("again"),
-                )
+                .create_content_version(after_first, place, same.clone(), &key("again"))
                 .await
                 .expect("a later version of the test");
-            let id = ResourceId::from(test.id.to_string());
-            let first = (ContentKind::Test, &id, Some(1));
             let refused = client
-                .create_content_version(first, (&root.id, "test.xml"), same, &key("stale"))
+                .create_content_version(after_first, place, same, &key("stale"))
                 .await
                 .expect_err("version 2 follows it");
             assert!(refused.is_refused_with(&ProblemCode::StaleVersion));
         }
-        let held = client.get_test_as_of(&test.id, version).await;
+        let held = client.get_content_as_of(&test.id, version).await;
         let held = held.expect("the version of the test");
         assert_eq!((held.version, &held.sections), (version, &root.sections));
         assert_eq!((&held.root, held.path.as_str()), (&root.id, "test.xml"));
         let described = client
-            .describe_test_version(&test.id, version)
+            .describe_content_version(&test.id, version)
             .await
             .expect("a description");
         let items: Vec<&str> = described.items.iter().map(QtiIdentifier::as_str).collect();
@@ -277,7 +259,7 @@ async fn an_item_is_given_a_topic_and_found_by_it_and_by_its_kind() {
         .find(|item| item.qti_identifier == "examination-essay")
         .expect("the essay is imported")
         .id;
-    let read = client.get_item(essay).await.expect("the essay");
+    let read = client.get_tagged_content(essay).await.expect("the essay");
     let topic = format!("Planets {key}");
     let given = client
         .change_topic(essay, Some(&topic), &read.tag)

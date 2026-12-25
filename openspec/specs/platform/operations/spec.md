@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the assessment platform is run: what it depends on, its configuration, migrations, commands, instances, health, shutdown, how it follows the kernel, and what its logs and telemetry hold.
+Defines how the assessment platform is run beside what every service does (`specs/services/operations`): what it depends on, its commands, its instances, how it follows the kernel, and what its logs and telemetry hold.
 
 ## Requirements
 
@@ -12,61 +12,6 @@ The assessment platform SHALL need, at run time, one PostgreSQL database of its 
 #### Scenario: Installation without an object store
 - **WHEN** an operator runs the assessment platform with a PostgreSQL database and the kernel's address, and with no object store, mail server, or cache
 - **THEN** an examination is held from publication to release
-
-### Requirement: Release image
-The assessment platform SHALL be distributed as a container image that runs its executable, serves the staff interface and the candidate interface from files the image holds, and takes its configuration only from its environment variables.
-
-#### Scenario: Installation from the image
-- **WHEN** an operator runs the image's migration command against an empty database, creates an organisation and an administrator with the image's commands, and runs the image
-- **THEN** the administrator opens the invitation link at the image's address and signs in to the staff interface
-
-### Requirement: Configuration from the environment
-The assessment platform SHALL read its configuration from environment variables named `PROVATIA_PLATFORM_` and a suffix, each command only those it uses, and SHALL stop before doing anything, with exit status 2 and a message naming the variable and not its value, when a variable it needs is missing or holds an invalid value.
-
-#### Scenario: Required variable missing
-- **WHEN** an operator runs `provatia-platform serve` with the database's URL and without `PROVATIA_PLATFORM_KERNEL_URL`
-- **THEN** the command exits with status 2, naming `PROVATIA_PLATFORM_KERNEL_URL`, and the database is unchanged
-
-#### Scenario: Address of the kernel with a path
-- **WHEN** an operator runs `provatia-platform serve` with `https://platform.example/kernel/` as the address of the kernel, whose paths a candidate's browser asks for at the root of its origin
-- **THEN** the command exits with status 2, naming `PROVATIA_PLATFORM_KERNEL_URL`
-
-### Requirement: Exit status of a command
-A command of the assessment platform SHALL exit with status 0 when it did what it was given, with status 2 when it refused and changed nothing, since what it was given or what it found must change before it can succeed, and with status 1 when it failed otherwise, such as at a database or a kernel that does not answer. A refusal or a failure SHALL be written to standard error.
-
-#### Scenario: Refusal and failure of a command
-- **WHEN** an operator creates an organisation with a revoked API credential, and then with a working one while the kernel does not answer
-- **THEN** the first exits with status 2 and the second with status 1, and there is no organisation
-
-### Requirement: Secrets the assessment platform reads back
-The assessment platform SHALL store an organisation's API credential, a two-step verification secret, an access code, a photo, a report key's private part, a start code secret, and a quit password of Safe Exam Browser only encrypted under the key of `PROVATIA_PLATFORM_SECRET_KEY`, 32 bytes written in base64, and `provatia-platform serve` SHALL refuse to start, with exit status 2, when the keys it is given do not decrypt what the database holds.
-
-#### Scenario: Copy of the database
-- **WHEN** a person reads every row of the database of an organisation with a published examination whose start code is released and whose quit password is drawn, photos of its candidates, and issued score reports, without the key
-- **THEN** no row holds the organisation's API credential, a two-step verification secret, an access code, a photo, the private part of a report key, a start code secret, or a quit password in a form that can be read
-
-#### Scenario: Another key
-- **WHEN** an operator runs `provatia-platform serve` with a key other than the one the database's secrets were encrypted under
-- **THEN** the command exits with status 2, naming `PROVATIA_PLATFORM_SECRET_KEY` and not its value
-
-### Requirement: Replacement of the key
-The assessment platform SHALL also read what is encrypted under the key of `PROVATIA_PLATFORM_SECOND_SECRET_KEY`, and encrypt under that of `PROVATIA_PLATFORM_SECRET_KEY` alone. `provatia-platform replace-key` SHALL encrypt every stored secret again under the latter while instances serve, and SHALL exit with status 0, printing how many it encrypted, once none is left under the second key. Run again, it SHALL go on where it stopped.
-
-#### Scenario: Key replaced while the platform serves
-- **WHEN** an instance that seals under the first key and one that seals under the second serve one database, and an operator runs `provatia-platform replace-key`
-- **THEN** a candidate enters an access code issued under either key on either instance, during the run and after it, and the command prints the number of secrets it encrypted again, after which no row holds one encrypted under the second key
-
-#### Scenario: Replacement interrupted
-- **WHEN** a run of `provatia-platform replace-key` is killed after it encrypted some of the secrets, and the operator runs it again
-- **THEN** each access code is still disclosed after the first run, and the second encrypts the rest
-
-#### Scenario: Second key taken away too soon
-- **WHEN** an operator starts `provatia-platform serve` with the new key alone before `provatia-platform replace-key` has ended, and again after it
-- **THEN** the first start exits with status 2, naming `PROVATIA_PLATFORM_SECRET_KEY`, and the second serves
-
-#### Scenario: Publication repeated across the replacement
-- **WHEN** a coordinator publishes an examination with an idempotency key, the key is replaced, and the request is repeated within 24 hours
-- **THEN** the examination is answered as it was published
 
 ### Requirement: Loss of the key
 The assessment platform SHALL record, at the operator's command, the key of `PROVATIA_PLATFORM_SECRET_KEY` in the place of one that is lost, and SHALL then start with it. Under the new key, an organisation SHALL be served again once its API credential is replaced, a staff member SHALL sign in again once their sign-in is reset, an access code, a photo, and a report key SHALL serve again once replaced, and a start code once its secret is drawn again at its first release.
@@ -97,24 +42,6 @@ The assessment platform SHALL store the secret of a platform credential and an e
 - **WHEN** a person reads every row of a database after a platform credential was issued and an access code was accepted
 - **THEN** no row holds the platform credential's secret or the entry token, and the digest of each is held
 
-### Requirement: Database migrations
-The assessment platform SHALL apply the migrations of its schema through a command of its executable, applying them again SHALL change nothing, and `provatia-platform serve` SHALL refuse to start, with exit status 2, on a database that lacks a migration of its version.
-
-#### Scenario: Migrations applied twice
-- **WHEN** an operator runs `provatia-platform migrate` twice on an empty database
-- **THEN** both runs exit with status 0 and each migration is recorded once
-
-#### Scenario: Serving without migrating
-- **WHEN** an operator runs `provatia-platform serve` on an empty database
-- **THEN** the command exits with status 2, naming the migration command
-
-### Requirement: Database over a network
-The assessment platform SHALL refuse to start, with exit status 2 and naming the variable, when the URL of its database names a host other than the machine it runs on and states no `sslmode`, so that no connection goes on unencrypted, or trusts any certificate, without the operator having written so.
-
-#### Scenario: Database on another machine
-- **WHEN** an operator starts `provatia-platform serve` with a database URL whose host is `db.example` and that states no `sslmode`
-- **THEN** it exits with status 2, naming the variable and `sslmode` and not the password, and starts once the URL states `sslmode=verify-full` or `sslmode=disable`
-
 ### Requirement: Operator command line
 The executable SHALL have commands that create, list, and remove an organisation, replace its API credential, create an administrator, issue a reset link, replace the key secrets are encrypted under, and record another in the place of a lost one, and each command that takes a secret SHALL read it from the first line of standard input and from no argument or environment variable.
 
@@ -132,6 +59,13 @@ Any number of instances of the assessment platform SHALL serve one database, and
 #### Scenario: Close with two instances
 - **WHEN** two instances run as an examination's `ends_at` is reached
 - **THEN** the examination is closed once, and the log holds one `examination.closed` event
+
+### Requirement: Readiness without the kernel
+An instance of the assessment platform SHALL be ready while its database answers, whether or not the kernel does.
+
+#### Scenario: Kernel unreachable
+- **WHEN** the kernel becomes unreachable and the database is reachable
+- **THEN** `/health/ready` answers 200, so that staff members can still sign in
 
 ### Requirement: Following the kernel
 The assessment platform SHALL follow the event log of each organisation's tenant from a position it stores, and SHALL act on each `attempt.completed`, `result.finalized`, `delivery.closed`, `delivery.rescored`, and `candidate.removed` event exactly once in its effect, whatever instance reads it and however often it is read. No length of what a candidate wrote, of an item, or of the test's document SHALL hold up an event, and with it the later ones of the organisation.
@@ -166,20 +100,6 @@ Reading again as "Kernel events no longer held" states, the assessment platform 
 - **WHEN** the rescoring of an examination with a `standardised` cohort score ends, and the kernel deletes its events before the assessment platform reads them
 - **THEN** every attempt's cohort score is computed again over the new values
 
-### Requirement: Bounded requests to the kernel
-Every request the assessment platform makes to the kernel SHALL fail when no connection is made within 10 seconds, or when its response is not read within 30 seconds of sending, beyond the wait a waiting read of the event log asks for.
-
-#### Scenario: Kernel that never answers
-- **WHEN** an author imports a package while the kernel accepts the connection and never answers
-- **THEN** the assessment platform responds with 503 and `kernel_unavailable` 30 seconds after sending its request
-
-### Requirement: Redirects of the kernel not followed
-The assessment platform SHALL follow no redirect that the kernel's address answers a request with, and SHALL treat it as a kernel that did not serve the request, since the address its operator configured is the one trusted with the organisation's API credential and its candidates' data.
-
-#### Scenario: Kernel that redirects
-- **WHEN** the kernel's address answers a request with 307 and another address
-- **THEN** nothing is sent to the other address, and the request fails
-
 ### Requirement: Transfers passed on from the kernel
 A package or a file that the assessment platform passes on from the kernel SHALL fail when its head, or the next part of it, does not arrive within 30 seconds. One that the kernel breaks off SHALL reach the client as a broken transfer, and one whose client leaves SHALL end at the kernel too.
 
@@ -194,24 +114,6 @@ A package or a file that the assessment platform passes on from the kernel SHALL
 #### Scenario: Client that leaves during an export
 - **WHEN** an author's browser leaves once it has a part of a package
 - **THEN** the kernel's request ends within 10 seconds
-
-### Requirement: Health reporting
-The assessment platform SHALL serve two endpoints that take no credential: `/health/live`, which answers 200 while the process runs, and `/health/ready`, which answers 200 when the instance reads from its database within 1 second, and 503 otherwise and from a termination signal on, while the instance still accepts requests for 5 seconds.
-
-#### Scenario: Database unreachable
-- **WHEN** the database becomes unreachable
-- **THEN** `/health/ready` answers 503 and `/health/live` still answers 200
-
-#### Scenario: Kernel unreachable
-- **WHEN** the kernel becomes unreachable and the database is reachable
-- **THEN** `/health/ready` answers 200, so that staff members can still sign in
-
-### Requirement: Stopping
-After the 5 seconds "Health reporting" gives, the assessment platform SHALL stop accepting connections, answer each waiting request with the state it has, let the requests in progress finish within 20 seconds, as the kernel's "Graceful shutdown" in `specs/kernel/operations` does, stop following event logs, and exit with status 0.
-
-#### Scenario: Termination with waiting candidates
-- **WHEN** a termination signal reaches an instance on which 200 candidates' waiting requests are open
-- **THEN** each request is answered with the entry still `waiting`, and the instance exits with status 0 within 25 seconds of the signal
 
 ### Requirement: Expired records
 The assessment platform SHALL delete each entry token, staff session, device cookie, invitation link, reset link, and idempotency key within 1 hour of its expiry or the end of its window, and each event within 1 hour of the end of the 90 days `specs/platform/events` "Events kept for 90 days" gives it, and SHALL NOT make a request wait for the deletion of a row the request does not use.
@@ -231,41 +133,15 @@ Work that no request triggers, queued or of following the kernel, SHALL be tried
 - **WHEN** the connections on which an instance claims queued work and follows a kernel event log are lost without being closed, and the database answers on new connections
 - **THEN** the instance processes the work and follows the log within 2 minutes
 
-### Requirement: Requests through a database failure
-A request whose database server is gone SHALL be answered with 503 and `temporarily_unavailable` within 1 minute, and the instance SHALL serve requests again within 1 minute once another server answers in its place. A request that waits for a change SHALL NOT be ended so.
-
-#### Scenario: Database server gone during requests
-- **WHEN** the server is gone while every connection of an instance serves a request, and the database answers on new connections
-- **THEN** each request is answered with 503 and `temporarily_unavailable`, and the instance then serves the next
-
-#### Scenario: Database server stopped during requests
-- **WHEN** the server ends the connection of a request it serves, as it does when it stops, and answers on new connections
-- **THEN** the request is answered with 503 and `temporarily_unavailable`, and the instance then serves the next
-
-#### Scenario: Database server gone between requests
-- **WHEN** the server is gone while no connection of an instance serves a request, and the database answers on new connections
-- **THEN** the next request is served
-
-### Requirement: Version of a release
-The assessment platform's executable SHALL print its name and the version of its release when it is run with `--version`, and SHALL name that version in the log record it writes once it listens, so that an operator can tell which release an instance runs.
-
-#### Scenario: Version of a running instance
-- **WHEN** an operator runs `provatia-platform --version`, and starts `provatia-platform serve`
-- **THEN** the command prints the version and exits with status 0, and the instance's record `listening` names the same version
-
 ### Requirement: Log contents
-The assessment platform's log SHALL be structured records, each request's naming the refusal's code and the staff member, platform credential, or entry it came from. It SHALL NOT contain a password, an invitation or reset link, a one-time password or its secret, a staff session, a device cookie, a platform credential, an API credential, an access code, an entry token, a candidate session token, or a candidate's name or reference.
+The assessment platform's log SHALL NOT contain a password, an invitation or reset link, a one-time password or its secret, a staff session, a device cookie, a platform credential, an API credential, an access code, an entry token, a candidate session token, or a candidate's name or reference.
 
 #### Scenario: Examination logged at every level
 - **WHEN** the candidate "Budi Santoso", reference `2027-0042`, enters an access code, is admitted by a platform credential, and completes an attempt, and the assessment platform logs each step at every level
 - **THEN** no log record contains the access code, the secret of the platform credential, the organisation's API credential, the entry token, the candidate session token, "Budi Santoso", or `2027-0042`
 
-#### Scenario: Who was refused
-- **WHEN** a marker asks for the staff members, and a platform credential without the scope `candidates:read` for the candidates
-- **THEN** the records of the two requests hold the refusals' codes, and the identifiers of the marker and of the credential
-
-### Requirement: Telemetry
-The assessment platform SHALL export, to the OpenTelemetry endpoint its configuration sets, if any, each request's span and duration, its requests to the kernel by outcome, its sign-ins by outcome, the failures of the work that no request triggers by kind of work, the number of entries waiting, the share of its database connections in use, and how far behind each kernel event log it reads.
+### Requirement: Metrics of the assessment platform
+The assessment platform SHALL export its requests to the kernel by outcome, its sign-ins by outcome, the failures of the work that no request triggers by kind of work, the number of entries waiting, and how far behind each kernel event log it reads.
 
 #### Scenario: Telemetry exported
 - **WHEN** the assessment platform exports to a collector, a sign-in is not accepted, and an invigilator admits one of three waiting entries
@@ -275,38 +151,12 @@ The assessment platform SHALL export, to the OpenTelemetry endpoint its configur
 - **WHEN** the processing of an organisation's publications fails once
 - **THEN** the collector receives one failure of the kind `publications`
 
-#### Scenario: Database connections in use
-- **WHEN** 4 connections of an instance's pool of 10 are in use
-- **THEN** the collector receives the share of its connections in use as 0.4
-
-### Requirement: Trace context
-The assessment platform SHALL make each request's span a child of the W3C Trace Context the request carries and send the current trace context with each request to the kernel.
-
-#### Scenario: Trace reaches the kernel
-- **WHEN** a candidate's Start arrives with the `traceparent` `00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`
-- **THEN** the assessment platform's request to the kernel that starts the attempt carries a `traceparent` with the trace identifier `4bf92f3577b34da6a3ce929d0e0e4736`
-
 ### Requirement: Local start with the assessment platform
 The local start of `specs/kernel/operations` "Local start in one command" SHALL also start the assessment platform with an organisation bound to its tenant, and SHALL print the staff interface's address and an administrator's invitation link.
 
 #### Scenario: First run
 - **WHEN** a developer runs the local start on a clean machine and opens the printed invitation link
 - **THEN** the developer sets a password, enrols in two-step verification, and sees the sample content in the item bank
-
-### Requirement: Files of the interfaces
-The assessment platform SHALL send a script or a stylesheet of its interfaces as a copy compressed when the interface was built, with Brotli or else gzip, to a browser that accepts the coding. It SHALL let a browser keep a file whose name is derived from its content for a year without asking for it again, SHALL have a browser ask whether any other file changed before each use, and SHALL answer 404 for a file of that kind it does not hold.
-
-#### Scenario: First load of an interface
-- **WHEN** a browser that accepts Brotli and gzip loads the staff interface for the first time
-- **THEN** each script and stylesheet arrives compressed with Brotli
-
-#### Scenario: Interface loaded again
-- **WHEN** the browser loads the staff interface again on the next day, after no new release
-- **THEN** it asks whether the page changed, and asks for no script whose name is derived from its content
-
-#### Scenario: File of an earlier release
-- **WHEN** a page open since an earlier release asks for a script that the release installed since does not hold
-- **THEN** the assessment platform answers 404, with no page in the script's place and no instruction to keep the answer
 
 ### Requirement: Password requests of one address
 The proxy that an installation runs in front of its services SHALL answer 429 to the requests by which a password is given or set that one address makes beyond 60 at once and 2 a second after them, and SHALL count no request of a candidate among them.

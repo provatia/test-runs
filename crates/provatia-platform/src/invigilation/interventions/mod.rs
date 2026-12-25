@@ -14,16 +14,15 @@ use provatia_kernel_client::{
     Attempt, AttemptId, Client, Cursor, ProblemCode, QtiIdentifier, RequestError, SuspensionReason,
     TrailActor, TrailEntry, TrailKind,
 };
-use provatia_service::sealing::SealingKeys;
 use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::database::organization_transaction;
 use crate::examinations::{self, entries};
 use crate::id::{EntryId, ExaminationId, InterventionId, OrganizationId};
-use crate::kernel::{Kernel, SETTLING_TIME, TenantError, unless_refused};
+use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditRecord, Event};
@@ -72,7 +71,6 @@ pub enum Act {
 
 impl Act {
     /// The kind the database writes.
-    #[must_use]
     pub(crate) const fn kind(&self) -> &'static str {
         match self {
             Self::Suspend => "suspension",
@@ -83,30 +81,15 @@ impl Act {
     }
 
     /// The unit and the seconds of a grant of time.
-    fn grant(&self) -> (Option<&str>, Option<i32>) {
+    pub(crate) fn grant(&self) -> (Option<&str>, Option<i32>) {
         match self {
             Self::GrantTime { unit, seconds } => (Some(unit), Some(*seconds)),
             Self::Suspend | Self::Resume | Self::Terminate => (None, None),
         }
     }
 
-    /// The act of the kind `kind`, with the unit and the seconds of a grant,
-    /// as a row holds them.
-    fn read(kind: &str, unit: Option<String>, seconds: Option<i32>) -> Result<Self, sqlx::Error> {
-        match (kind, unit, seconds) {
-            ("suspension", None, None) => Ok(Self::Suspend),
-            ("resumption", None, None) => Ok(Self::Resume),
-            ("time_grant", Some(unit), Some(seconds)) => Ok(Self::GrantTime { unit, seconds }),
-            ("termination", None, None) => Ok(Self::Terminate),
-            _ => Err(sqlx::Error::Decode(
-                format!("the intervention {kind} is none of this release's").into(),
-            )),
-        }
-    }
-
     /// What tells the act from another on the same attempt, for the
     /// idempotency key of the request to the kernel.
-    #[must_use]
     pub(crate) fn purpose(&self, attempt: &AttemptId) -> String {
         let (unit, seconds) = self.grant();
         format!(
@@ -119,10 +102,6 @@ impl Act {
     }
 
     /// Asks the kernel for the act on `attempt`, under `kernel_key`.
-    ///
-    /// # Errors
-    ///
-    /// Returns the kernel's refusal, or the failure of the request.
     pub(crate) async fn ask(
         &self,
         client: &Client,
@@ -164,7 +143,6 @@ impl Act {
     /// The audit record of the act on `attempt`, of `entry` in
     /// `examination`, and its event; a termination has no event of its own,
     /// since the entry's completion is one.
-    #[must_use]
     pub(crate) fn records(
         &self,
         examination: ExaminationId,
@@ -198,48 +176,46 @@ impl Act {
     }
 }
 
-/// What the assessment platform intervenes for by itself, where no request
-/// asks for the intervention: the kernel is asked until it makes it
-/// ([`PersistentIntervention`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Cause {
-    /// The candidate's request came from outside Safe Exam Browser, which
-    /// suspends the attempt.
-    OutsideSafeExamBrowser,
-    /// The attempt was started while every attempt of its examination was
-    /// being suspended, and is suspended with them until they are resumed
-    /// (`specs/platform/invigilation` "Attempt started in a suspension").
-    ExaminationSuspended,
-    /// The entry was moved, which completes the attempt, and is no
-    /// termination for misconduct (`specs/platform/examinations` "Moving an
-    /// entry whose attempt is open").
-    Move,
+impl FromRow<'_, PgRow> for Act {
+    /// The act that the columns `kind`, `unit`, and `seconds` hold.
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        match row.try_get("kind")? {
+            "suspension" => Ok(Self::Suspend),
+            "resumption" => Ok(Self::Resume),
+            "time_grant" => Ok(Self::GrantTime {
+                unit: row.try_get("unit")?,
+                seconds: row.try_get("seconds")?,
+            }),
+            "termination" => Ok(Self::Terminate),
+            kind => Err(sqlx::Error::ColumnDecode {
+                index: "kind".to_owned(),
+                source: format!("{kind} is not a kind of intervention").into(),
+            }),
+        }
+    }
+}
+
+provatia_api::named_values! {
+    /// What the assessment platform intervenes for by itself, where no request
+    /// asks for the intervention: the kernel is asked until it makes it
+    /// ([`PersistentIntervention`]).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum Cause("a cause of an intervention", "What the assessment platform intervenes for by itself.") {
+        /// The candidate's request came from outside Safe Exam Browser, which
+        /// suspends the attempt.
+        OutsideSafeExamBrowser = "outside_safe_exam_browser",
+        /// The attempt was started while every attempt of its examination was
+        /// being suspended, and is suspended with them until they are resumed
+        /// (`specs/platform/invigilation` "Attempt started in a suspension").
+        ExaminationSuspended = "examination_suspended",
+        /// The entry was moved, which completes the attempt, and is no
+        /// termination for misconduct (`specs/platform/entries` "Moving an
+        /// entry whose attempt is open").
+        Move = "move",
+    }
 }
 
 impl Cause {
-    /// The name the database writes it by.
-    const fn name(self) -> &'static str {
-        match self {
-            Self::OutsideSafeExamBrowser => "outside_safe_exam_browser",
-            Self::ExaminationSuspended => "examination_suspended",
-            Self::Move => "move",
-        }
-    }
-
-    /// The cause the database writes as `name`.
-    fn read(name: &str) -> Result<Self, sqlx::Error> {
-        [
-            Self::OutsideSafeExamBrowser,
-            Self::ExaminationSuspended,
-            Self::Move,
-        ]
-        .into_iter()
-        .find(|cause| cause.name() == name)
-        .ok_or_else(|| {
-            sqlx::Error::Decode(format!("the cause {name} is none of this release's").into())
-        })
-    }
-
     /// What it does to the attempt.
     const fn act(self) -> Act {
         match self {
@@ -250,76 +226,38 @@ impl Cause {
 }
 
 /// An intervention asked of the kernel.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, sqlx::FromRow)]
 pub(crate) struct Intervention {
     /// Its identifier.
-    pub id: InterventionId,
+    #[sqlx(rename = "intervention_id")]
+    pub(crate) id: InterventionId,
     /// The entry.
-    pub entry: EntryId,
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
     /// The entry's attempt.
-    pub attempt: AttemptId,
+    #[sqlx(rename = "attempt_id", try_from = "String")]
+    pub(crate) attempt: AttemptId,
     /// What it does.
-    pub act: Act,
+    #[sqlx(flatten)]
+    pub(crate) act: Act,
     /// What the assessment platform makes it for, unless it was asked for.
-    pub cause: Option<Cause>,
+    pub(crate) cause: Option<Cause>,
     /// Who asked for it, or moved the entry it follows.
-    pub actor: Actor,
+    #[sqlx(flatten)]
+    pub(crate) actor: Actor,
     /// When it was last asked for.
-    pub asked_at: OffsetDateTime,
+    pub(crate) asked_at: OffsetDateTime,
     /// When it was recorded, once the kernel was known to have carried it
     /// out.
-    pub recorded_at: Option<OffsetDateTime>,
+    pub(crate) recorded_at: Option<OffsetDateTime>,
 }
 
-/// The columns of an intervention, as [`Intervention::read`] reads them.
-type Row = (
-    Uuid,
-    Uuid,
-    String,
-    String,
-    Option<String>,
-    Option<i32>,
-    Option<String>,
-    String,
-    Option<Uuid>,
-    OffsetDateTime,
-    Option<OffsetDateTime>,
-);
-
-/// The columns of [`Row`], in its order.
+/// The columns of an [`Intervention`].
 macro_rules! columns {
     () => {
         "intervention_id, entry_id, attempt_id, kind, unit, seconds, cause, actor, actor_id,
          asked_at, recorded_at"
     };
-}
-
-impl Intervention {
-    fn read(row: Row) -> Result<Self, sqlx::Error> {
-        let (
-            id,
-            entry,
-            attempt,
-            kind,
-            unit,
-            seconds,
-            cause,
-            actor,
-            actor_id,
-            asked_at,
-            recorded_at,
-        ) = row;
-        Ok(Self {
-            id: InterventionId::from(id),
-            entry: EntryId::from(entry),
-            attempt: AttemptId::from(attempt),
-            act: Act::read(&kind, unit, seconds)?,
-            cause: cause.as_deref().map(Cause::read).transpose()?,
-            actor: Actor::read(&actor, actor_id)?,
-            asked_at,
-            recorded_at,
-        })
-    }
 }
 
 /// Stores that `actor` asks the kernel, now and under `kernel_key`, for
@@ -361,7 +299,7 @@ async fn insert_for(
 ) -> Result<InterventionId, sqlx::Error> {
     let (unit, seconds) = act.grant();
     let asked_at = OffsetDateTime::now_utc();
-    let id: Uuid = sqlx::query_scalar(
+    let id = sqlx::query_scalar(
         "INSERT INTO interventions
              (organization_id, intervention_id, entry_id, attempt_id, kind, unit, seconds, cause,
               actor, actor_id, kernel_key, asked_at)
@@ -369,14 +307,14 @@ async fn insert_for(
          ON CONFLICT (organization_id, kernel_key) DO UPDATE SET asked_at = EXCLUDED.asked_at
          RETURNING intervention_id",
     )
-    .bind(organization.uuid())
-    .bind(InterventionId::generate().uuid())
-    .bind(entry.uuid())
+    .bind(organization)
+    .bind(InterventionId::generate())
+    .bind(entry)
     .bind(attempt.as_str())
     .bind(act.kind())
     .bind(unit)
     .bind(seconds)
-    .bind(cause.map(Cause::name))
+    .bind(cause)
     .bind(actor.kind())
     .bind(actor.id())
     .bind(kernel_key)
@@ -384,15 +322,11 @@ async fn insert_for(
     .fetch_one(&mut *transaction)
     .await?;
     queue::insert(transaction, Kind::Interventions, asked_at + SETTLING_TIME).await?;
-    Ok(InterventionId::from(id))
+    Ok(id)
 }
 
 /// When the first of the unrecorded interventions of the organisation
 /// `transaction` acts for is to be settled, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
@@ -407,37 +341,50 @@ pub(crate) async fn load_due(
 /// Every intervention in an attempt of `entry`, of the organisation
 /// `transaction` acts for, recorded or not, in the order they were asked
 /// for.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     entry: EntryId,
 ) -> Result<Vec<Intervention>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
         " FROM interventions WHERE entry_id = $1
          ORDER BY asked_at, intervention_id"
     ))
-    .bind(entry.uuid())
+    .bind(entry)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(Intervention::read).collect()
+    .await
+}
+
+/// The recorded interventions in `examination`, of the organisation
+/// `transaction` acts for, in no order, but the completion of a moved entry's
+/// attempt, which its move stands for.
+pub(crate) async fn list_recorded(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<Vec<Intervention>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        columns!(),
+        " FROM interventions
+         WHERE entry_id IN (SELECT entry_id FROM entries WHERE examination_id = $1)
+           AND recorded_at IS NOT NULL AND cause IS DISTINCT FROM 'move'"
+    ))
+    .bind(examination)
+    .fetch_all(transaction)
+    .await
 }
 
 /// The interventions of the organisation `transaction` acts for that are
 /// not recorded.
 async fn list_unrecorded(transaction: &mut PgConnection) -> Result<Vec<Intervention>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
         " FROM interventions WHERE recorded_at IS NULL ORDER BY asked_at, intervention_id"
     ))
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(Intervention::read).collect()
+    .await
 }
 
 /// Every intervention in `attempt`, of `entry`, recorded or not, locked until
@@ -446,24 +393,19 @@ async fn lock_by_attempt(
     transaction: &mut PgConnection,
     (entry, attempt): (EntryId, &AttemptId),
 ) -> Result<Vec<Intervention>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
         " FROM interventions WHERE entry_id = $1 AND attempt_id = $2
          ORDER BY asked_at, intervention_id FOR UPDATE"
     ))
-    .bind(entry.uuid())
+    .bind(entry)
     .bind(attempt.as_str())
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(Intervention::read).collect()
+    .await
 }
 
 /// Marks `intervention` recorded, and returns whether it was not before.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn update_recorded_at(
     transaction: &mut PgConnection,
     intervention: InterventionId,
@@ -472,7 +414,7 @@ pub(crate) async fn update_recorded_at(
         "UPDATE interventions SET recorded_at = $2
          WHERE intervention_id = $1 AND recorded_at IS NULL",
     )
-    .bind(intervention.uuid())
+    .bind(intervention)
     .bind(OffsetDateTime::now_utc())
     .execute(transaction)
     .await?;
@@ -483,26 +425,21 @@ pub(crate) async fn update_recorded_at(
 /// recorded. One that would have ended the entry's rank makes the ranks of
 /// its examination due, so this comes after every other lock the transaction
 /// takes.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn delete(
     transaction: &mut PgConnection,
     intervention: InterventionId,
 ) -> Result<(), sqlx::Error> {
-    let terminated: Option<Uuid> = sqlx::query_scalar(
+    let terminated: Option<EntryId> = sqlx::query_scalar(
         "DELETE FROM interventions WHERE intervention_id = $1 AND recorded_at IS NULL
          RETURNING CASE WHEN kind = 'termination' THEN entry_id END",
     )
-    .bind(intervention.uuid())
+    .bind(intervention)
     .fetch_optional(&mut *transaction)
     .await?
     .flatten();
     // No report and no rank waits for a termination the kernel did not carry
     // out.
     if let Some(entry) = terminated {
-        let entry = EntryId::from(entry);
         score_reports::queue(transaction, &[entry]).await?;
         if let Some(entry) = entries::load(transaction, entry).await? {
             ranks::make_due(transaction, &[entry.examination]).await?;
@@ -512,10 +449,6 @@ pub(crate) async fn delete(
 }
 
 /// The activity trail of `attempt`, read with `client`.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
 pub(crate) async fn trail(
     client: &Client,
     attempt: &AttemptId,
@@ -538,7 +471,6 @@ pub(crate) async fn trail(
 /// counts only when the trail holds more entries of its act than are
 /// recorded, so that one the kernel did not carry out takes no entry of
 /// another.
-#[must_use]
 pub(crate) fn asked_by(
     attempt: &AttemptId,
     trail: &[TrailEntry],
@@ -576,8 +508,8 @@ pub(crate) fn asked_by(
     actors
 }
 
-/// The statement that reads the columns of [`PersistentRow`] of the
-/// interventions no one asked for that are not recorded.
+/// The statement that reads each [`PersistentIntervention`] that is not
+/// recorded.
 macro_rules! persistent {
     () => {
         "SELECT intervention.intervention_id, entry.examination_id, intervention.entry_id,
@@ -589,27 +521,31 @@ macro_rules! persistent {
     };
 }
 
-/// An intervention that the kernel is asked for until it makes it, since
-/// what it follows stands whatever the kernel answers: the suspension of an
-/// attempt refused outside Safe Exam Browser
-/// (`specs/platform/safe-exam-browser` "Suspension through a kernel
-/// failure"), or started while its examination was being suspended
-/// (`specs/platform/invigilation` "Attempt started in a suspension"), or the
-/// completion of the attempt of an entry that was moved
-/// (`specs/platform/examinations` "Move through a kernel failure").
-#[derive(Debug)]
+/// An intervention that the kernel is asked for until it makes it, since what
+/// it follows stands whatever the kernel answers: the suspension of an attempt
+/// refused outside Safe Exam Browser (`specs/platform/safe-exam-browser`
+/// "Suspension through a kernel failure"), or started while its examination
+/// was being suspended (`specs/platform/invigilation` "Attempt started in a
+/// suspension"), or the completion of the attempt of an entry that was moved
+/// (`specs/platform/entries` "Move through a kernel failure").
+#[derive(Debug, sqlx::FromRow)]
 pub(crate) struct PersistentIntervention {
     /// The intervention, stored.
+    #[sqlx(rename = "intervention_id")]
     intervention: InterventionId,
     /// The examination of its entry.
+    #[sqlx(rename = "examination_id")]
     examination: ExaminationId,
     /// The entry.
+    #[sqlx(rename = "entry_id")]
     entry: EntryId,
     /// The entry's attempt.
+    #[sqlx(rename = "attempt_id", try_from = "String")]
     attempt: AttemptId,
     /// What it is made for.
     cause: Cause,
     /// Who moved the entry, or the assessment platform.
+    #[sqlx(flatten)]
     actor: Actor,
     /// The idempotency key of its requests to the kernel.
     kernel_key: String,
@@ -621,10 +557,6 @@ impl PersistentIntervention {
     /// Browser, in the organisation `organization`, which `transaction` acts
     /// for. Each refusal asks for one of its own, since the candidate may be
     /// resumed and refused again.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error.
     pub(crate) async fn suspension(
         transaction: &mut PgConnection,
         organization: OrganizationId,
@@ -639,10 +571,6 @@ impl PersistentIntervention {
     /// `examination`, which its candidate started while every attempt of the
     /// examination was being suspended, in the organisation `organization`,
     /// which `transaction` acts for.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error.
     pub(crate) async fn suspension_of_started(
         transaction: &mut PgConnection,
         organization: OrganizationId,
@@ -656,46 +584,23 @@ impl PersistentIntervention {
     /// The suspension of `attempt` the kernel was asked for and has not
     /// answered, of the organisation `transaction` acts for, which the
     /// attempt is not taken before.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error.
     pub(crate) async fn load_suspension(
         transaction: &mut PgConnection,
         attempt: &AttemptId,
     ) -> Result<Option<Self>, sqlx::Error> {
-        let row: Option<PersistentRow> = sqlx::query_as(concat!(
+        sqlx::query_as(concat!(
             persistent!(),
             " AND intervention.kind = 'suspension' AND intervention.attempt_id = $1
              ORDER BY intervention.asked_at DESC LIMIT 1"
         ))
         .bind(attempt.as_str())
         .fetch_optional(transaction)
-        .await?;
-        row.map(Self::read).transpose()
-    }
-
-    /// The intervention `row` holds.
-    fn read(row: PersistentRow) -> Result<Self, sqlx::Error> {
-        let (intervention, examination, entry, attempt, cause, actor, actor_id, kernel_key) = row;
-        Ok(Self {
-            intervention: InterventionId::from(intervention),
-            examination: ExaminationId::from(examination),
-            entry: EntryId::from(entry),
-            attempt: AttemptId::from(attempt),
-            cause: Cause::read(&cause)?,
-            actor: Actor::read(&actor, actor_id)?,
-            kernel_key,
-        })
+        .await
     }
 
     /// Stores the completion of the open attempt `attempt` of `entry`, of
     /// `examination`, which `actor` moves in `transaction`, which acts for
     /// the organisation `organization`.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error.
     pub(crate) async fn completion_of_move(
         transaction: &mut PgConnection,
         organization: OrganizationId,
@@ -727,21 +632,16 @@ impl PersistentIntervention {
         })
     }
 
-    /// Asks the kernel, with `client`, for the intervention, in
-    /// `organization`, and settles it by the answer: recorded once the
-    /// kernel made it, and deleted once the attempt is as the intervention
-    /// would leave it, or gone.
+    /// Asks the kernel for the intervention, in `tenant`, and settles it by
+    /// the answer: recorded once the kernel made it, and deleted once the
+    /// attempt is as the intervention would leave it, or gone.
     ///
     /// # Errors
     ///
     /// Returns the failure of the database, or of the request to the kernel,
     /// which leaves the intervention to be asked for again.
-    pub(crate) async fn carry_out(
-        &self,
-        pool: &PgPool,
-        client: &Client,
-        organization: OrganizationId,
-    ) -> Result<(), TenantError> {
+    pub(crate) async fn carry_out(&self, tenant: &Tenant) -> Result<(), TenantError> {
+        let client = tenant.client().await?;
         let (attempt, key) = (&self.attempt, &self.kernel_key);
         let answered = match self.cause {
             Cause::OutsideSafeExamBrowser => {
@@ -757,15 +657,15 @@ impl PersistentIntervention {
             Err(error) => return Err(error.into()),
         };
         if made && self.cause == Cause::ExaminationSuspended {
-            made = self.kept_suspended(pool, client, organization).await?;
+            made = self.kept_suspended(tenant).await?;
         }
-        let mut transaction = organization_transaction(pool, organization).await?;
+        let mut transaction = tenant.begin().await?;
         if !made {
             delete(&mut transaction, self.intervention).await?;
         } else if update_recorded_at(&mut transaction, self.intervention).await? {
             let of = (self.examination, self.entry, &self.attempt);
             let made = (&self.cause.act(), Some(self.cause));
-            write_records(&mut transaction, organization, of, made, self.actor).await?;
+            write_records(&mut transaction, tenant.organization, of, made, self.actor).await?;
         }
         transaction.commit().await?;
         Ok(())
@@ -777,18 +677,13 @@ impl PersistentIntervention {
     /// resumption of the examination recorded since found the attempt in
     /// progress, so it is resumed here. One recorded later finds it
     /// suspended, and resumes it.
-    async fn kept_suspended(
-        &self,
-        pool: &PgPool,
-        client: &Client,
-        organization: OrganizationId,
-    ) -> Result<bool, TenantError> {
-        let mut transaction = organization_transaction(pool, organization).await?;
-        let suspended = examinations::load(&mut transaction, self.examination)
+    async fn kept_suspended(&self, tenant: &Tenant) -> Result<bool, TenantError> {
+        let suspended = tenant
+            .read(async |transaction| examinations::load(transaction, self.examination).await)
             .await?
             .is_some_and(|examination| examination.suspended);
-        transaction.commit().await?;
         if !suspended {
+            let client = tenant.client().await?;
             let key = format!("{}-resumed", self.kernel_key);
             match client.resume_attempt(&self.attempt, &key).await {
                 Err(error) if !error.is_refused_with(&ProblemCode::AttemptNotSuspended) => {
@@ -833,58 +728,28 @@ async fn write_records(
     records::write(transaction, organization, actor, audited, &events).await
 }
 
-/// Asks the kernel, with `client`, again for each [`PersistentIntervention`]
-/// of `organization` that is not recorded, under its key: the settling of
-/// the others drops what the kernel did not carry out within the settling
-/// time of its request.
-async fn ask_again(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let rows: Vec<PersistentRow> = sqlx::query_as(persistent!())
-        .fetch_all(&mut *transaction)
+/// Asks the kernel again for each [`PersistentIntervention`] of `tenant` that
+/// is not recorded, under its key: the settling of the others drops what the
+/// kernel did not carry out within the settling time of its request.
+async fn ask_again(tenant: &Tenant) -> Result<(), TenantError> {
+    let unrecorded: Vec<PersistentIntervention> = tenant
+        .read(async |transaction| sqlx::query_as(persistent!()).fetch_all(transaction).await)
         .await?;
-    transaction.commit().await?;
-    for row in rows {
-        let persistent = PersistentIntervention::read(row)?;
-        persistent.carry_out(pool, client, organization).await?;
+    for persistent in unrecorded {
+        persistent.carry_out(tenant).await?;
     }
     Ok(())
 }
 
-/// The columns of a [`PersistentIntervention`].
-type PersistentRow = (
-    Uuid,
-    Uuid,
-    Uuid,
-    String,
-    String,
-    String,
-    Option<Uuid>,
-    String,
-);
-
-/// Settles each intervention of `organization` last asked for
-/// [`SETTLING_TIME`] ago or earlier, whose request is no longer at work,
-/// as `settle` does, with a client of its tenant from `kernel`, whose API
-/// credential opens with `key`. An attempt whose trail the kernel refuses
-/// to return is logged, and tried again by the next run.
+/// Settles the interventions in each attempt of `tenant` the last of which was
+/// asked for [`SETTLING_TIME`] ago or earlier, whose request is no longer at
+/// work.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every intervention.
-pub async fn settle_each(
-    pool: &PgPool,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let unrecorded = list_unrecorded(&mut transaction).await?;
-    transaction.commit().await?;
+/// As [`Tenant::each`].
+pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
+    let unrecorded = tenant.read(list_unrecorded).await?;
     let asked_by = OffsetDateTime::now_utc() - SETTLING_TIME;
     // In the order they were asked for, so the last of an attempt stays.
     let mut last_asked: BTreeMap<AttemptId, (EntryId, OffsetDateTime)> = unrecorded
@@ -895,40 +760,32 @@ pub async fn settle_each(
     if last_asked.is_empty() {
         return Ok(());
     }
-    let client = kernel.client(pool, key, organization).await?;
-    ask_again(pool, &client, organization).await?;
-    for (attempt, (entry, _)) in last_asked {
-        let done = settle(pool, &client, organization, (entry, &attempt)).await;
-        unless_refused(
-            done,
-            "the kernel refused to settle an intervention, which the next run tries again",
-            ("attempt", json!(attempt.as_str())),
-        )?;
-    }
-    Ok(())
+    ask_again(tenant).await?;
+    let due = last_asked
+        .into_iter()
+        .map(|(attempt, (entry, _))| (entry, attempt));
+    let named = |(_, attempt): &(EntryId, AttemptId)| attempt.to_string();
+    tenant.each(Kind::Interventions, due, named, settle).await
 }
 
 /// Settles the interventions in `attempt`, of `entry`, not recorded, by the
-/// kernel's activity trail, read with `client`: the trail holds an entry for
-/// each intervention carried out, so one for which it holds more entries of
-/// the same act than are recorded is recorded for who asked for it, and any
-/// other is deleted. An intervention asked for or recorded meanwhile leaves
-/// them to the next run.
+/// kernel's activity trail: the trail holds an entry for each intervention
+/// carried out, so one for which it holds more entries of the same act than
+/// are recorded is recorded for who asked for it, and any other is deleted. An
+/// intervention asked for or recorded meanwhile leaves them to the next run.
 async fn settle(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-    (entry, attempt): (EntryId, &AttemptId),
+    tenant: &Tenant,
+    (entry, attempt): &(EntryId, AttemptId),
 ) -> Result<(), TenantError> {
     let read_at = OffsetDateTime::now_utc();
-    let trail = match trail(client, attempt).await {
+    let trail = match trail(tenant.client().await?, attempt).await {
         Ok(trail) => trail,
         // An erasure removed the attempt, and removes the entry with it.
         Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Vec::new(),
         Err(error) => return Err(error.into()),
     };
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let held = lock_by_attempt(&mut transaction, (entry, attempt)).await?;
+    let mut transaction = tenant.begin().await?;
+    let held = lock_by_attempt(&mut transaction, (*entry, attempt)).await?;
     let moved = held.iter().any(|intervention| {
         intervention.recorded_at.unwrap_or(intervention.asked_at) >= read_at
             || (intervention.recorded_at.is_none()
@@ -968,7 +825,7 @@ async fn settle(
         let of = (entry.examination, entry.id, attempt);
         write_records(
             &mut transaction,
-            organization,
+            tenant.organization,
             of,
             (act, intervention.cause),
             intervention.actor,

@@ -11,17 +11,6 @@ cargo run --package provatia-kernel -- serve
 
 [Kernel](../../docs/kernel.md) gives the configuration and commands, and the [API guide](../../docs/kernel-api/README.md) the endpoints.
 
-## Exports
-
-| Module | Holds |
-|---|---|
-| `endpoints`, `instance`, `serve` | The router and the OpenAPI description, built from one list of handlers, what the handlers reach, and serving them |
-| `configuration`, `database`, `storage` | Configuration; connections, migrations, and the notifications of committed changes; the object store |
-| `tenancy`, `id` | Tenants and the API credentials issued to them, with their scopes in `tenancy::scope`, and the resources of the API with their identifiers, each a `provatia_api::Id` |
-| `asset_urls` | The grants of asset URLs |
-| `cat_engines` | The client of CAT engines, and the sealing of their credentials |
-| `collection`, `expiry`, `leases` | The removal of the objects no row names, the deletion of expired idempotency keys, candidate session tokens, and events, and the leases on the work one instance of an installation does at a time |
-
 ## How it works
 
 ```mermaid

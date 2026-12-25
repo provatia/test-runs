@@ -678,8 +678,8 @@ mod tests {
         );
     }
 
-    /// lti/tool#Claim without the score scope
-    /// lti/tool#Link without a line item
+    /// lti/score-publication#Claim without the score scope
+    /// lti/score-publication#Link without a line item
     #[test]
     fn a_claim_without_the_score_scope_or_a_line_item_names_no_line_item() {
         let line_item_scope = "https://purl.imsglobal.org/spec/lti-ags/scope/lineitem";
@@ -694,7 +694,7 @@ mod tests {
         );
     }
 
-    /// lti/tool#Cookie of another host of the domain
+    /// lti/messages#Cookie of another host of the domain
     #[test]
     fn a_launch_over_https_is_bound_by_a_cookie_of_the_tools_host_alone() {
         let urls = PublicUrls::under(&Url::parse("https://lti.example/tool/").expect("a URL"));
@@ -726,7 +726,7 @@ mod tests {
         );
     }
 
-    /// lti/tool#Two launches of one learner
+    /// lti/launches#Two launches of one learner
     #[test]
     fn a_learners_launches_carry_one_identifier_holding_neither_issuer_nor_subject() {
         let identifier = candidate_identifier("https://platform.example", "a6d5c443");
@@ -739,7 +739,7 @@ mod tests {
         assert!(!identifier.as_str().contains("platform.example"));
     }
 
-    /// lti/tool#Same subject claim at another issuer
+    /// lti/launches#Same subject claim at another issuer
     #[test]
     fn another_issuer_or_subject_gives_another_identifier() {
         let identifier = candidate_identifier("https://platform.example", "a6d5c443");

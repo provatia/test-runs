@@ -36,7 +36,7 @@ x-platform: &platform
     PROVATIA_PLATFORM_DATABASE_URL: postgres://provatia:provatia@platform-postgres/provatia?sslmode=disable&application_name=platform
     PROVATIA_PLATFORM_KERNEL_URL: http://nginx:8080
     PROVATIA_PLATFORM_PUBLIC_URL: http://127.0.0.1:8183/
-    # The development key of docs/platform.md.
+    # The key of scripts/serve-local.sh.
     PROVATIA_PLATFORM_SECRET_KEY: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
 
 x-platform-instance: &platform-instance

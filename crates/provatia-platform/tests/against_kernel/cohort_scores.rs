@@ -16,9 +16,8 @@ use crate::instance::{PlatformDatabase, SendChecked};
 use crate::release_at_completion::answer;
 use crate::rescoring::rescore_with;
 use crate::support::{
-    Published, Unserved, answer_deleted, attempts, end, essay_package, open_window, read,
-    second_follower, send, signed_in, taken_attempt, the_attempt, within, work_due,
-    write_essay_and_end,
+    Published, Unserved, answer_deleted, attempts, end, essay_package, open_window,
+    second_follower, signed_in, taken_attempt, the_attempt, within, work_due, write_essay_and_end,
 };
 
 /// How soon a computation due ends: the 60 seconds
@@ -102,23 +101,24 @@ async fn computed(published: &Published, session: &str) -> Value {
     let path = format!("/v1/examinations/{}", published.examination);
     within(COMPUTATION_DEADLINE, || async {
         work_due(&published.instance, "cohort_scores").await;
-        let examination = read(&published.instance, session, &path).await;
+        let examination = published.instance.read(&path, session).await;
         let scoring = &examination["cohort_scoring"];
         scoring["computing"] == false && scoring["last_computation"].is_object()
     })
     .await;
-    read(&published.instance, session, &path).await
+    published.instance.read(&path, session).await
 }
 
 /// Each attempt's status, `PU_STD`, and `TOTAL`, in the order of the
 /// entries' references, as `session` lists the results.
 async fn results(published: &Published, session: &str) -> Vec<(Value, Value, Value)> {
-    let listed = read(
-        &published.instance,
-        session,
-        &format!("/v1/examinations/{}/results", published.examination),
-    )
-    .await;
+    let listed = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/results", published.examination),
+            session,
+        )
+        .await;
     let mut rows: Vec<(String, (Value, Value, Value))> = listed["data"]
         .as_array()
         .expect("the results")
@@ -158,10 +158,10 @@ fn written(values: &[f64]) -> Vec<(Value, Value, Value)> {
         .collect()
 }
 
-// platform/examinations#Standardised score of a subtest
+// platform/cohort-scoring#Standardised score of a subtest
 // platform/results#Awaiting cohort scores
-// platform/results#Counted while cohort scores are awaited
-// platform/results#Named entry awaiting a cohort score
+// platform/results-release#Counted while cohort scores are awaited
+// platform/results-release#Named entry awaiting a cohort score
 // platform/cohort-scoring#Examination closed with every result machine scored
 // platform/cohort-scoring#Test outcome from a cohort score
 // platform/cohort-scoring#Computed again after a correction of the settings
@@ -179,12 +179,13 @@ async fn cohort_scores_are_written_after_the_close_and_computed_again_on_request
         .await;
     let awaiting = (json!("awaiting_cohort_scores"), json!(0.0), json!(0.0));
     assert_eq!(results(&published, &administrator).await, vec![awaiting; 4]);
-    let counted = read(
-        &published.instance,
-        &administrator,
-        &format!("/v1/examinations/{}/release", published.examination),
-    )
-    .await;
+    let counted = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/release", published.examination),
+            &administrator,
+        )
+        .await;
     assert_eq!(
         (&counted["releasable"], &counted["not_final"]),
         (&json!(0), &json!(4))
@@ -212,12 +213,11 @@ async fn cohort_scores_are_written_after_the_close_and_computed_again_on_request
     assert_eq!(corrected.status(), StatusCode::OK, "{}", corrected.text());
     let asked = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/cohort-scoring", published.examination),
             &administrator,
+            None,
         )
-        .send_checked()
         .await;
     assert_eq!(asked.status(), StatusCode::ACCEPTED, "{}", asked.text());
     computed(&published, &administrator).await;
@@ -314,9 +314,11 @@ async fn act_after_close(published: &Published, session: &str, position: usize, 
     );
     let made = published
         .instance
-        .with_session(Method::POST, &path, session)
-        .json(&json!({ "reason": "Another person in the recording" }))
-        .send_checked()
+        .post(
+            &path,
+            session,
+            &json!({ "reason": "Another person in the recording" }),
+        )
         .await;
     assert_eq!(made.status(), StatusCode::OK, "{}", made.text());
 }
@@ -339,17 +341,12 @@ async fn an_entry_withdrawn_after_the_computation_is_left_out_of_the_next_one_as
     act_after_close(&published, &administrator, 2, "withdrawal").await;
 
     let path = format!("/v1/examinations/{}", published.examination);
-    let examination = read(&published.instance, &administrator, &path).await;
+    let examination = published.instance.read(&path, &administrator).await;
     assert_eq!(examination["cohort_scoring"]["computing"], false);
     assert_eq!(results(&published, &administrator).await, over_three);
     let asked = published
         .instance
-        .with_session(
-            Method::POST,
-            &format!("{path}/cohort-scoring"),
-            &administrator,
-        )
-        .send_checked()
+        .post(&format!("{path}/cohort-scoring"), &administrator, None)
         .await;
     assert_eq!(asked.status(), StatusCode::ACCEPTED, "{}", asked.text());
     computed(&published, &administrator).await;
@@ -392,10 +389,10 @@ async fn an_entry_reinstated_after_the_first_computation_is_released_only_with_i
     assert_eq!(released["released"].as_array().map(Vec::len), Some(3));
 }
 
-// platform/examinations#Target that is not externally scored
-// platform/examinations#Part the test does not hold
-// platform/examinations#Ability over one subject
-// platform/examinations#Twenty-one cohort scores
+// platform/cohort-scoring#Target that is not externally scored
+// platform/cohort-scoring#Part the test does not hold
+// platform/cohort-scoring#Ability over one subject
+// platform/cohort-scoring#Twenty-one cohort scores
 // platform/access#Cohort scores stated by an invigilator
 #[tokio::test]
 async fn cohort_scores_are_checked_against_the_test_and_need_content_read() {
@@ -407,11 +404,7 @@ async fn cohort_scores_are_checked_against_the_test_and_need_content_read() {
     let create = async |session: &str, scores: Value| {
         let mut members = crate::support::examination_members(test, &open_window());
         members["cohort_scores"] = scores;
-        instance
-            .with_session(Method::POST, "/v1/examinations", session)
-            .json(&members)
-            .send_checked()
-            .await
+        instance.post("/v1/examinations", session, &members).await
     };
     let refused_at = |answer: &crate::instance::Answer| {
         let problem: Value = answer.json();
@@ -483,7 +476,7 @@ async fn cohort_scores_are_checked_against_the_test_and_need_content_read() {
     );
 }
 
-// platform/examinations#Test outcome no cohort score targets
+// platform/cohort-scoring#Test outcome no cohort score targets
 #[tokio::test]
 async fn an_examination_is_not_published_while_a_test_outcome_scored_outside_it_has_no_score() {
     let outcomes = format!(
@@ -512,20 +505,16 @@ async fn an_examination_is_not_published_while_a_test_outcome_scored_outside_it_
             .is_some_and(|detail| detail.contains("PK_STD")),
         "{problem}"
     );
-    let still = send(
-        &instance,
-        &session,
-        (Method::GET, &format!("/v1/examinations/{examination}")),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+    let still = instance
+        .get(&format!("/v1/examinations/{examination}"), &session)
+        .await
+        .json_with(StatusCode::OK);
     assert_eq!(still["state"], "draft");
 }
 
 // platform/cohort-scoring#Examination no one took
 // platform/cohort-scoring#Refusal read by staff
-// platform/examinations#Cohort scores refused
+// platform/cohort-scoring#Cohort scores refused
 #[tokio::test]
 async fn a_refused_computation_is_reported_and_one_is_not_asked_while_a_mark_is_awaited() {
     let published = published(1, &json!([standardised(500.0)])).await;
@@ -534,12 +523,11 @@ async fn a_refused_computation_is_reported_and_one_is_not_asked_while_a_mark_is_
         .await;
     let early = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/cohort-scoring", published.examination),
             &administrator,
+            None,
         )
-        .send_checked()
         .await;
     let problem: Value = early.json();
     assert_eq!(
@@ -556,12 +544,10 @@ async fn a_refused_computation_is_reported_and_one_is_not_asked_while_a_mark_is_
         examination["cohort_scores_refused"],
         "no_completed_attempts"
     );
-    let listed = read(
-        &published.instance,
-        &administrator,
-        "/v1/examinations?awaiting=true",
-    )
-    .await;
+    let listed = published
+        .instance
+        .read("/v1/examinations?awaiting=true", &administrator)
+        .await;
     assert_eq!(
         listed["data"][0]["cohort_scores_refused"],
         "no_completed_attempts"
@@ -662,7 +648,7 @@ async fn no_cohort_score_is_written_before_the_last_essay_is_marked() {
     let path = format!("/v1/examinations/{}", published.examination);
     within(COMPUTATION_DEADLINE, || async {
         work_due(&published.instance, "cohort_scores").await;
-        let examination = read(&published.instance, &administrator, &path).await;
+        let examination = published.instance.read(&path, &administrator).await;
         examination["cohort_scoring"] == json!({ "computing": false })
     })
     .await;
@@ -721,12 +707,11 @@ async fn cohort_scores_wait_for_no_mark_of_a_cancelled_result() {
     assert_eq!(published.close().await.status(), StatusCode::OK);
     let asked = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/cohort-scoring", published.examination),
             &administrator,
+            None,
         )
-        .send_checked()
         .await;
     // Under way already, where the queue was quicker.
     assert_ne!(
@@ -792,13 +777,11 @@ async fn cohort_scores_are_computed_again_once_a_rescoring_ends() {
         .expect("the red planet item");
     let rescored = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/rescoring", published.examination),
             &administrator,
+            &json!({ "item": corrected["id"], "version": corrected["version"] }),
         )
-        .json(&json!({ "item": corrected["id"], "version": corrected["version"] }))
-        .send_checked()
         .await;
     assert_eq!(
         rescored.status(),
@@ -871,13 +854,11 @@ async fn cohort_scores_are_computed_again_after_a_rescoring_whose_events_are_del
     page.arrived().await;
     let rescored = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/rescoring", published.examination),
             &administrator,
+            &json!({ "item": corrected["id"], "version": corrected["version"] }),
         )
-        .json(&json!({ "item": corrected["id"], "version": corrected["version"] }))
-        .send_checked()
         .await;
     assert_eq!(
         rescored.status(),
@@ -1006,12 +987,10 @@ async fn scores_changed_while_a_computation_is_at_work_are_awaited_until_compute
     })
     .await;
 
-    let counted = read(
-        &published.instance,
-        &administrator,
-        &format!("{path}/release"),
-    )
-    .await;
+    let counted = published
+        .instance
+        .read(&format!("{path}/release"), &administrator)
+        .await;
     assert_eq!(
         (&counted["releasable"], &counted["not_final"]),
         (&json!(0), &json!(2))
@@ -1148,7 +1127,7 @@ fn planets_with_parameters() -> Vec<(String, Vec<u8>)> {
 }
 
 /// platform/cohort-scoring#Ability at the end
-/// platform/examinations#Ability released at completion
+/// platform/results-release#Ability released at completion
 #[tokio::test]
 async fn an_ability_is_written_before_its_entry_is_released_at_completion() {
     let files = planets_with_parameters();
@@ -1362,13 +1341,11 @@ async fn an_ability_is_written_once_the_essay_is_marked_and_again_once_its_score
     let response = provatia_platform::id::ResponseToMarkId::from(response);
     let corrected = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/responses/{response}/corrections"),
             &administrator,
+            &json!({ "outcome": "SCORE", "value": 0, "reason": "Copied from a book" }),
         )
-        .json(&json!({ "outcome": "SCORE", "value": 0, "reason": "Copied from a book" }))
-        .send_checked()
         .await;
     assert_eq!(corrected.status(), StatusCode::CREATED);
     within(ABILITY_DEADLINE, || async { ability().await < marked }).await;
@@ -1421,14 +1398,13 @@ async fn a_computation_the_kernel_refuses_holds_up_no_other_examination() {
     transaction.commit().await.expect("committed");
     let closed = published
         .instance
-        .with_session(Method::POST, &format!("{path}/close"), &administrator)
-        .send_checked()
+        .post(&format!("{path}/close"), &administrator, None)
         .await;
     assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
 
     within(COMPUTATION_DEADLINE, || async {
         work_due(&published.instance, "cohort_scores").await;
-        let examination = read(&published.instance, &administrator, &path).await;
+        let examination = published.instance.read(&path, &administrator).await;
         examination["cohort_scoring"]["last_computation"].is_object()
     })
     .await;

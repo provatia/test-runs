@@ -23,6 +23,15 @@ use crate::two_markers::essay_of_two_markers;
 /// files of questions.
 const OF_FILES: [&str; 2] = ["/v1/packages", "/v1/question-files"];
 
+/// The requests that create and change each kind of content, a question
+/// before what holds one.
+const OF_CONTENT: [(&str, &str); 4] = [
+    ("/v1/passages", "/v1/passages/{stimulus}/versions"),
+    ("/v1/questions", "/v1/questions/{item}/versions"),
+    ("/v1/question-sets", "/v1/question-sets/{section}/versions"),
+    ("/v1/tests", "/v1/tests/{test}/versions"),
+];
+
 /// The requests on every entry of an examination, whose repeat finds nothing
 /// left to do, and says so.
 const ON_EVERY_ENTRY: [&str; 4] = [
@@ -120,29 +129,25 @@ fn body_of(template: &str) -> Option<Value> {
     body(&Method::POST, template, &identifier_of_none("record"))
 }
 
+/// The body the creation or the change `template` of content is sent with,
+/// which holds the question `question` where its kind holds one.
+fn content(template: &str, question: Option<&String>) -> Value {
+    let mut stated = body_of(template).expect("a body");
+    for place in ["/items/0/item", "/parts/0/sections/0/items/0/item"] {
+        if let Some(item) = stated.pointer_mut(place) {
+            *item = json!(question.expect("a question before what holds it"));
+        }
+    }
+    stated
+}
+
 /// Creates and changes each kind of content.
 async fn ask_of_content(repeated: &mut Repeated, by: (&Instance, &str)) {
     let mut created: Vec<String> = Vec::new();
-    for (collection, versions) in [
-        ("/v1/passages", "/v1/passages/{stimulus}/versions"),
-        ("/v1/questions", "/v1/questions/{item}/versions"),
-        ("/v1/question-sets", "/v1/question-sets/{section}/versions"),
-        ("/v1/tests", "/v1/tests/{test}/versions"),
-    ] {
-        let stated = |template: &str| {
-            let mut stated = body_of(template).expect("a body");
-            let question = created.get(1).cloned().unwrap_or_default();
-            for place in ["/items/0/item", "/parts/0/sections/0/items/0/item"] {
-                if let Some(item) = stated.pointer_mut(place) {
-                    *item = Value::String(question.clone());
-                }
-            }
-            Some(stated)
-        };
-        let first = stated(collection);
-        let change = stated(versions);
-        let content = repeated.twice(by, (collection, &[]), first).await;
-        let id = id_of(&content).to_owned();
+    for (collection, versions) in OF_CONTENT {
+        let [first, change] = [collection, versions].map(|of| Some(content(of, created.get(1))));
+        let stored = repeated.twice(by, (collection, &[]), first).await;
+        let id = id_of(&stored).to_owned();
         repeated.twice(by, (versions, &[&id]), change).await;
         created.push(id);
     }
@@ -369,7 +374,8 @@ async fn ask_of_scoring(repeated: &mut Repeated) {
         .await;
 }
 
-/// platform/api-conventions#Repeated admission
+/// services/api-conventions#Repeated admission
+/// platform/questions#Creation repeated
 #[tokio::test]
 async fn every_request_with_an_idempotency_key_acts_once_and_is_answered_alike() {
     let mut repeated = Repeated {
@@ -399,4 +405,35 @@ async fn every_request_with_an_idempotency_key_acts_once_and_is_answered_alike()
         .map(|(template, _)| template.clone())
         .collect();
     assert_eq!(repeated.templates, taking, "every request that takes a key");
+}
+
+#[tokio::test]
+async fn a_creation_repeated_once_its_content_is_deleted_creates_no_other() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let create = async |collection: &str, stated: &Value| {
+        instance
+            .with_session(Method::POST, collection, &session)
+            .header("Idempotency-Key", collection.trim_start_matches("/v1/"))
+            .json(stated)
+            .send_checked()
+            .await
+    };
+    let mut created: Vec<(&str, Value, String)> = Vec::new();
+    for (collection, _) in OF_CONTENT {
+        let stated = content(collection, created.get(1).map(|(.., id)| id));
+        let answer = create(collection, &stated).await;
+        assert_eq!(answer.status(), StatusCode::CREATED, "{}", answer.text());
+        let id = id_of(&answer.json()).to_owned();
+        created.push((collection, stated, id));
+    }
+    for (collection, stated, id) in created.iter().rev() {
+        let path = format!("/v1/content/{id}");
+        let deleted = instance.with_session(Method::DELETE, &path, &session);
+        let deleted = deleted.send_checked().await;
+        assert_eq!(deleted.status(), StatusCode::NO_CONTENT, "{collection}");
+
+        let repeated = create(collection, stated).await;
+
+        assert_eq!(repeated.status(), StatusCode::NOT_FOUND, "{collection}");
+    }
 }

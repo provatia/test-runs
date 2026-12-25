@@ -4,7 +4,7 @@
 
 use sqlx::PgPool;
 
-use super::{Admission, CandidatesRead, Examination, NewExamination, ResultsReleased};
+use super::{Admission, CandidatesRead, ExaminationSettings, ResultsReleased};
 use crate::access::Scope;
 use crate::api::change::{authorize, authorized_either};
 use crate::api::problem::ApiError;
@@ -27,42 +27,32 @@ pub(super) enum ReleaseNeeds {
 }
 
 impl ReleaseNeeds {
-    /// What an examination with these settings needs.
-    fn new(released: ResultsReleased, admission: Admission, read: CandidatesRead) -> Self {
-        if released != ResultsReleased::AtCompletion {
+    /// What the creation of an examination with `settings` needs.
+    pub(super) fn of(settings: &ExaminationSettings) -> Self {
+        if settings.results_released != ResultsReleased::AtCompletion {
             Self::Nothing
-        } else if admission != Admission::Automatic {
+        } else if settings.admission != Admission::Automatic {
             Self::Release
-        } else if read == CandidatesRead::ScoreResponsesAndSolutions {
+        } else if settings.candidates_read == CandidatesRead::ScoreResponsesAndSolutions {
             Self::ContentOrRelease
         } else {
             Self::Nothing
         }
     }
 
-    /// What the creation of `given` needs.
-    pub(super) fn of(given: &NewExamination) -> Self {
-        Self::new(
-            given.results_released,
-            given.admission,
-            given.candidates_read,
-        )
-    }
-
-    /// What a change needs that makes `given` of `examination`, where `asks`
-    /// says that it names the time its results are released or its solutions
-    /// shown: what `given` needs, if it asks for that, needs more than
-    /// before, or shows the solutions of another test.
-    pub(super) fn of_change(examination: &Examination, given: &NewExamination, asks: bool) -> Self {
+    /// What a change of `held` to `given` needs, where `asks` says that it
+    /// names the time the results are released or the solutions shown: what
+    /// `given` needs, if it asks for that, needs more than before, or shows
+    /// the solutions of another test.
+    pub(super) fn of_change(
+        held: &ExaminationSettings,
+        given: &ExaminationSettings,
+        asks: bool,
+    ) -> Self {
         let needs = Self::of(given);
-        let before = Self::new(
-            examination.results_released,
-            examination.admission,
-            examination.candidates_read,
-        );
         let shows_another = given.candidates_read == CandidatesRead::ScoreResponsesAndSolutions
-            && (given.test, given.test_version) != (examination.test, examination.test_version);
-        if asks || needs > before || shows_another {
+            && (given.test, given.test_version) != (held.test, held.test_version);
+        if asks || needs > Self::of(held) || shows_another {
             needs
         } else {
             Self::Nothing

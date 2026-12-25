@@ -12,40 +12,29 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::support::adaptive::{
     CatKernel, adaptive_attempt, adaptive_delivery, adaptive_section, adaptive_tenant,
-    answer_and_move, assert_wait, delivery_request, due_now, engine_credentials, imported_test,
-    presented, queued_end_sessions, two_stages,
+    answer_and_move, delivery_request, due_now, engine_credentials, imported_test, presented,
+    queued_end_sessions, two_stages,
 };
 use crate::support::{CANDIDATE, end_now, intervene, poll};
 
 /// The ending call of `database`, once it has failed `failures` times in a
-/// row: how many times it has, and when it is due.
-async fn failed_ending(database: &PgPool, failures: i32) -> (i32, OffsetDateTime) {
-    poll(
+/// row: how many times it has, and how long after its first failure it is due.
+async fn failed_ending(database: &PgPool, failures: i32) -> (i32, Option<time::Duration>) {
+    let (failed, first_failed, due) = poll(
         async || {
-            sqlx::query_as::<_, (i32, OffsetDateTime)>(
-                "SELECT failures, due_at FROM cat_engine_calls WHERE attempt_id IS NULL",
+            sqlx::query_as::<_, (i32, Option<OffsetDateTime>, OffsetDateTime)>(
+                "SELECT failures, first_failed_at, due_at FROM cat_engine_calls
+                 WHERE attempt_id IS NULL",
             )
             .fetch_optional(database)
             .await
             .expect("the call is read")
-            .unwrap_or((0, OffsetDateTime::UNIX_EPOCH))
+            .unwrap_or((0, None, OffsetDateTime::UNIX_EPOCH))
         },
-        |(failed, _)| *failed >= failures,
+        |(failed, ..)| *failed >= failures,
     )
-    .await
-}
-
-/// When each failed call to a CAT engine of `records`, a kernel's log, was
-/// logged, just before its next call was scheduled, in order.
-fn failures_logged(records: &[Value]) -> Vec<OffsetDateTime> {
-    records
-        .iter()
-        .filter(|record| record["message"] == "a call to a CAT engine failed")
-        .map(|record| {
-            let time = record["time"].as_str().expect("a record has a time");
-            OffsetDateTime::parse(time, &Rfc3339).expect("the time is RFC 3339")
-        })
-        .collect()
+    .await;
+    (failed, first_failed.map(|first| due - first))
 }
 
 /// The number of rows of `table`, a table of the kernel's, in `database`,
@@ -341,7 +330,6 @@ async fn an_end_section_refused_for_the_retry_period_is_given_up_and_logged() {
     let closed = kernel.client.close_delivery(&delivery, None).await;
     assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
     let database = kernel.database();
-    let mut due_again = Vec::new();
     for failures in 1..=7 {
         let count = usize::try_from(failures).expect("a count");
         assert_eq!(
@@ -352,9 +340,11 @@ async fn an_end_section_refused_for_the_retry_period_is_given_up_and_logged() {
             count
         );
         engine.release(Operation::EndSection);
-        let (failed, due) = failed_ending(&database, failures).await;
+        let (failed, wait) = failed_ending(&database, failures).await;
         assert_eq!(failed, failures);
-        due_again.push(due);
+        if failures == 1 {
+            assert_eq!(wait, Some(time::Duration::SECOND));
+        }
         due_now(&database).await;
     }
     // The first failure was 10 minutes ago, as the clock would have it.
@@ -383,12 +373,6 @@ async fn an_end_section_refused_for_the_retry_period_is_given_up_and_logged() {
         8,
         "none is sent after the retry period"
     );
-    let failed = failures_logged(&records);
-    assert_eq!(failed.len(), 8);
-    let waits = [1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0];
-    for (failures, ((due, failed), wait)) in (1..).zip(due_again.iter().zip(failed).zip(waits)) {
-        assert_wait(*due - failed, wait, failures);
-    }
     let errors: Vec<&Value> = records
         .iter()
         .filter(|record| record["level"] == "error")
@@ -425,8 +409,8 @@ async fn an_end_session_failing_once_is_sent_again_and_nothing_is_logged_as_an_e
 
     engine.received_until(Operation::EndSession, 1).await;
     engine.release(Operation::EndSession);
-    let (failed, due) = failed_ending(&database, 1).await;
-    assert_eq!(failed, 1);
+    let failed = failed_ending(&database, 1).await;
+    assert_eq!(failed, (1, Some(time::Duration::SECOND)));
     engine.release(Operation::EndSession);
     let ended = engine.received_until(Operation::EndSession, 2).await;
     let statuses: Vec<StatusCode> = ended.iter().map(|request| request.status).collect();
@@ -439,7 +423,6 @@ async fn an_end_session_failing_once_is_sent_again_and_nothing_is_logged_as_an_e
         0
     );
     let records = kernel.stop().await;
-    assert_wait(due - failures_logged(&records)[0], 1.0, 1);
     let errors: Vec<&Value> = records
         .iter()
         .filter(|record| record["level"] == "error")

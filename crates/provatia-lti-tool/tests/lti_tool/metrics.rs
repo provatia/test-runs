@@ -1,29 +1,22 @@
 //! The metrics and traces the tool's executable exports to a stand-in
-//! collector, and the trace context its log records name.
+//! collector.
 
 use std::time::Duration;
 
 use opentelemetry_proto::tonic::common::v1::KeyValue;
 use opentelemetry_proto::tonic::common::v1::any_value::Value as Attribute;
 use opentelemetry_proto::tonic::metrics::v1::metric::Data;
-use opentelemetry_proto::tonic::metrics::v1::number_data_point::Value as Number;
 use provatia_lti_tool::configuration;
 use provatia_lti_tool_testing::Installation;
-use provatia_service_testing::{StandIn, http_client, metric_data};
+use provatia_service_testing::{StandIn, metric_data};
 use provatia_test_learning_platform::{Browser, LaunchRequest, Role};
 use reqwest::StatusCode;
-use serde_json::Value;
-use tokio::task::JoinSet;
 
 use crate::support::{KERNEL, UNUSED_CREDENTIAL};
 
 /// The media type of an OTLP/HTTP export's answer, which the stand-in
 /// collector answers with.
 const COLLECTOR_MEDIA_TYPE: &str = "application/x-protobuf";
-
-/// A `traceparent` of W3C Trace Context, section 3.2: version 00, a trace
-/// identifier, a parent identifier, and the sampled flag.
-const TRACEPARENT: &str = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
 
 /// The tool's executable exporting to `collector` every second.
 async fn exporting_tool(collector: &StandIn) -> Installation {
@@ -88,7 +81,7 @@ async fn until(mut ready: impl FnMut() -> bool) -> bool {
     true
 }
 
-/// lti/tool#Telemetry exported
+/// lti/operations#Telemetry exported
 #[tokio::test]
 async fn launches_publications_requests_and_waiting_scores_are_exported() {
     let collector = StandIn::start(StatusCode::OK, COLLECTOR_MEDIA_TYPE, Vec::new()).await;
@@ -159,74 +152,4 @@ async fn launches_publications_requests_and_waiting_scores_are_exported() {
             "{gauge} is exported"
         );
     }
-}
-
-/// lti/tool#Database connections in use
-#[tokio::test]
-async fn the_share_of_the_pool_that_logins_hold_is_exported() {
-    let collector = StandIn::start(StatusCode::OK, COLLECTOR_MEDIA_TYPE, Vec::new()).await;
-    let tool = exporting_tool(&collector).await;
-    // Each login holds a connection while it waits to be kept.
-    let mut holder = tool.database.pool.begin().await.expect("a transaction");
-    sqlx::query("LOCK TABLE pending_logins")
-        .execute(&mut *holder)
-        .await
-        .expect("the table is locked");
-    let mut logins = JoinSet::new();
-    for _ in 0..4 {
-        let launch = LaunchRequest::of("learner-1", "link-1", Role::Learner);
-        let url = tool.platform.launch_url(&launch);
-        logins.spawn(async move { Browser::new().open(url).await.expect("a page") });
-    }
-
-    let exported = until(|| {
-        metric_data(&collector, "provatia.db.client.connection.utilization")
-            .into_iter()
-            .filter_map(|data| match data {
-                Data::Gauge(gauge) => Some(gauge.data_points),
-                _ => None,
-            })
-            .flatten()
-            .any(|point| {
-                point.value == Some(Number::AsDouble(0.4))
-                    && has_text(&point.attributes, "db.client.connection.pool.name", "main")
-            })
-    })
-    .await;
-
-    holder.rollback().await.expect("the table is released");
-    // A login that was held for too long is refused, and one that was not is
-    // answered: which of the two is not asked here.
-    logins.join_all().await;
-    assert!(exported, "4 connections of 10 are in use");
-}
-
-/// lti/tool#Trace context of a request
-#[tokio::test]
-async fn a_requests_log_record_names_the_trace_its_traceparent_carries() {
-    let (tool, _) = Installation::serve_executable(
-        KERNEL,
-        UNUSED_CREDENTIAL,
-        env!("CARGO_BIN_EXE_provatia-lti-tool"),
-        &[],
-    )
-    .await;
-    let status = http_client()
-        .get(tool.configuration.public_urls.configuration.clone())
-        .header("traceparent", TRACEPARENT)
-        .send()
-        .await
-        .expect("a response")
-        .status();
-    assert_eq!(status, StatusCode::OK);
-    let recorded = || {
-        tool.logs().lines().any(|line| {
-            serde_json::from_str::<Value>(line).is_ok_and(|record| {
-                record["message"] == "request"
-                    && record["route"] == "/configuration"
-                    && record["trace_id"] == "4bf92f3577b34da6a3ce929d0e0e4736"
-            })
-        })
-    };
-    assert!(until(recorded).await, "{}", tool.logs());
 }

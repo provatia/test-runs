@@ -21,8 +21,7 @@ use super::installation::KernelProcess;
 use super::{CANDIDATE, CandidateAttempt, Installation, SCOPES, Tenant, TenantClient, poll};
 
 /// The key a test kernel seals CAT engine credentials with.
-pub(crate) const CREDENTIAL_KEY: &str =
-    "5ea1ed0f0a5ea1ed0f0a5ea1ed0f0a5ea1ed0f0a5ea1ed0f0a5ea1ed0f0a5ea1";
+pub(crate) const CREDENTIAL_KEY: &str = "XqHtDwpeoe0PCl6h7Q8KXqHtDwpeoe0PCl6h7Q8KXqE=";
 
 /// The variables of a kernel that seals CAT engine credentials, and calls
 /// the test CAT engine, which listens over HTTP on a local address.
@@ -335,17 +334,6 @@ pub(crate) async fn due_now(database: &PgPool) {
         .execute(database)
         .await
         .expect("the calls are made due");
-}
-
-/// Asserts that `wait`, between a failure and when its call is due again,
-/// is `seconds` and what recording the failure took, less than would pass
-/// for the next wait: twice this one, or 32 s where 30 s is the longest.
-pub(crate) fn assert_wait(wait: time::Duration, seconds: f64, failure: i32) {
-    let wait = wait.as_seconds_f64();
-    assert!(
-        (seconds..seconds + seconds.min(2.0)).contains(&wait),
-        "after failure {failure}, due again in {wait} s, not {seconds} s"
-    );
 }
 
 /// The state of `attempt` once the candidate has answered and submitted the

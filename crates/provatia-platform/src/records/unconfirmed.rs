@@ -71,7 +71,7 @@ pub async fn insert(
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (organization_id, kernel_key) DO NOTHING",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(kernel_key)
     .bind(id)
     .bind(asked_at)
@@ -94,10 +94,6 @@ pub async fn insert(
 
 /// Deletes the record of what was asked under `kernel_key` for the
 /// organisation `transaction` acts for, now that what came of it is known.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn delete(
     transaction: &mut PgConnection,
     kernel_key: &str,
@@ -111,11 +107,7 @@ pub(crate) async fn delete(
 
 /// When the first of the records of the organisation `transaction` acts for
 /// is to enter its audit trail, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
@@ -129,11 +121,10 @@ pub async fn load_due(
 /// Moves into the audit trail of `organization` each record of what was asked
 /// [`SETTLING_TIME`] ago or earlier, whose request is no longer at work, with
 /// the time at which it was asked.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn settle_each(pool: &PgPool, organization: OrganizationId) -> Result<(), sqlx::Error> {
+pub(crate) async fn settle_each(
+    pool: &PgPool,
+    organization: OrganizationId,
+) -> Result<(), sqlx::Error> {
     let mut transaction = organization_transaction(pool, organization).await?;
     let lost: Vec<(String, String)> = sqlx::query_as(
         "WITH lost AS (

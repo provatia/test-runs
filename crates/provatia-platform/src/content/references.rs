@@ -17,7 +17,7 @@ use super::{ContentKind, previews};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::kernel;
-use crate::api::problem::{ApiError, ContentReadProblems, KernelProblems, Problem};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::organization_transaction;
 use crate::state::ApiState;
 
@@ -59,10 +59,7 @@ pub(crate) struct ReferringContent {
     ),
     responses(
         (status = 200, description = "A page of the content objects that hold it", body = Page<ReferringContent>),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No content object of the item bank has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

@@ -146,11 +146,11 @@ cat >/tmp/provatia-essay-test.xml <<'EOF'
   </qti-outcome-processing>
 </qti-assessment-test>
 EOF
-api "$PROVATIA_URL/v1/items?root=$scoring_root&path=items/essay.xml" \
+api "$PROVATIA_URL/v1/content?root=$scoring_root&path=items/essay.xml" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
   --header "Content-Type: application/xml" \
   --data-binary @/tmp/provatia-essay.xml >/dev/null
-essay_test=$(api "$PROVATIA_URL/v1/tests?root=$scoring_root&path=test.xml" \
+essay_test=$(api "$PROVATIA_URL/v1/content?root=$scoring_root&path=test.xml" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
   --header "Content-Type: application/xml" \
   --data-binary @/tmp/provatia-essay-test.xml | jq --raw-output '.id')

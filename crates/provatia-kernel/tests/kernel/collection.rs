@@ -67,8 +67,8 @@ async fn import_failing_to_commit(tenant: &Tenant, files: &[(String, Vec<u8>)]) 
 }
 
 /// kernel/operations#Import whose commit failed
-/// kernel/api-conventions#Database too busy
-/// kernel/api-conventions#Database too busy for a while
+/// services/api-conventions#Database too busy
+/// services/api-conventions#Database too busy for a while
 #[tokio::test]
 async fn the_objects_of_an_import_whose_commit_failed_are_removed_once_old_enough() {
     assert_eq!(COLLECTION_AGE, Duration::from_mins(45));
@@ -321,7 +321,7 @@ async fn create_item(tenant: &Tenant, root: &str, item: &str) -> Checked {
     let document = documents::item(item, "Mars", None);
     tenant
         .client
-        .post_document("/v1/items", root, &format!("{item}.xml"), &document, None)
+        .create_content(root, &format!("{item}.xml"), &document, None)
         .await
 }
 
@@ -332,7 +332,7 @@ async fn root_of_deleted_content(tenant: &Tenant, files: &[(String, Vec<u8>)]) -
     for kind in ["tests", "sections", "items", "stimuli"] {
         for object in import[kind].as_array().expect("the objects of the kind") {
             let id = object["id"].as_str().expect("an identifier");
-            let deleted = tenant.client.delete(&format!("/v1/{kind}/{id}")).await;
+            let deleted = tenant.client.delete(&format!("/v1/content/{id}")).await;
             assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
         }
     }
@@ -383,8 +383,8 @@ async fn a_root_that_holds_a_version_or_was_added_to_in_30_days_stays() {
     let latest = tenant.client.create_root().await;
     let updated = tenant
         .client
-        .post_document(
-            &format!("/v1/items/{created}/versions"),
+        .create_version(
+            &created,
             &latest,
             "mars.xml",
             &documents::item("mars", "Mars again", None),

@@ -16,17 +16,17 @@ use crate::database::{directory_transaction, next_id};
 
 /// How long after a rotation every instance signs with the new key: the
 /// key is published at once, so a learning platform that fetches the key
-/// set for a message signed from then on finds it (`specs/lti/tool`
+/// set for a message signed from then on finds it (`specs/lti/messages`
 /// "Signing key rotation").
 pub(crate) const ACTIVATION_DELAY: Duration = Duration::from_mins(1);
 
 /// How long after a rotation the previous key stays published, for the
-/// messages it signed (`specs/lti/tool` "Previous signing key").
+/// messages it signed (`specs/lti/messages` "Previous signing key").
 const PREVIOUS_KEY_OVERLAP: Duration = Duration::from_mins(10);
 
-/// How [`insert`] stores a new key.
+/// What a new key is for, which says how [`insert`] stores it.
 #[derive(Debug, Clone, Copy)]
-pub enum Insertion {
+pub enum NewKey {
     /// As the tool's first, only while no key is stored, so that instances
     /// starting together store one between them.
     First,
@@ -76,10 +76,10 @@ pub(crate) fn sealing_context(id: i64) -> Vec<u8> {
     format!("signing key {id}").into_bytes()
 }
 
-/// Generates a signing key and stores it as `insertion` says, sealed under
-/// `keys`, returning its identifier, or `None` when it stored none. A first key is generated only
-/// when no key is stored, and stored only if no instance has stored one
-/// meanwhile.
+/// Generates a signing key and stores it as `new` says, sealed under `keys`,
+/// returning its identifier, or `None` when it stored none. A first key is
+/// generated only when no key is stored, and stored only if no instance has
+/// stored one meanwhile.
 ///
 /// # Errors
 ///
@@ -87,17 +87,17 @@ pub(crate) fn sealing_context(id: i64) -> Vec<u8> {
 pub async fn insert(
     pool: &PgPool,
     keys: &SealingKeys,
-    insertion: Insertion,
+    new: NewKey,
 ) -> Result<Option<String>, SigningKeyError> {
-    if matches!(insertion, Insertion::First) && has_signing_key(pool).await? {
+    if matches!(new, NewKey::First) && has_signing_key(pool).await? {
         return Ok(None);
     }
     let key = generate().await?;
     let mut transaction = directory_transaction(pool).await?;
     let id = next_id(&mut transaction, ("signing_keys", "signing_key_id")).await?;
     let sealed = keys.seal(key.as_pem().as_bytes(), &sealing_context(id));
-    let stored = match insertion {
-        Insertion::First => {
+    let stored = match new {
+        NewKey::First => {
             sqlx::query("LOCK TABLE signing_keys IN EXCLUSIVE MODE")
                 .execute(&mut *transaction)
                 .await?;
@@ -113,7 +113,7 @@ pub async fn insert(
             .rows_affected()
                 == 1
         }
-        Insertion::Rotation => {
+        NewKey::Rotation => {
             sqlx::query(
                 "DELETE FROM signing_keys k WHERE EXISTS (
                      SELECT 1 FROM signing_keys n

@@ -304,7 +304,7 @@ async fn a_pnp_document_is_accepted_up_to_the_limit_and_refused_beyond_it() {
     assert_eq!(started.status, StatusCode::CREATED, "{}", started.text());
 }
 
-/// kernel/api-conventions#PNP document in a JSON body
+/// services/api-conventions#PNP document in a JSON body
 #[tokio::test]
 async fn an_attempt_started_with_a_pnp_document_carries_it_as_a_string() {
     let (tenant, delivery) = delivery().await;
@@ -357,7 +357,7 @@ async fn a_start_for_a_candidate_with_an_open_attempt_ignores_its_pnp_document()
     );
 }
 
-/// kernel/api-conventions#Key reused with a different body
+/// services/api-conventions#Key reused with a different body
 #[tokio::test]
 async fn a_start_repeating_a_key_with_another_pnp_document_or_seconds_is_refused() {
     let (tenant, delivery) = delivery().await;

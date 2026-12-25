@@ -167,7 +167,7 @@ pub(crate) async fn kernel_answering(
         .route("/v1/attempts/{attempt}", get(attempt))
         .route("/v1/deliveries/{delivery}", get(delivery))
         .route(
-            "/v1/tests/{test}/versions/{version}/description",
+            "/v1/content/{test}/versions/{version}/description",
             get(description),
         )
         .route("/v1/events", get(events));

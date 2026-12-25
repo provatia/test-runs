@@ -1,6 +1,5 @@
 //! The kernel's HTTP endpoints: every endpoint under `/v1`, its OpenAPI
-//! description, and the answer to any other path, beside the health
-//! endpoints.
+//! description, and the answer to any other path.
 //!
 //! The router and the description are built from one list of handlers, so
 //! an endpoint under `/v1` is served exactly when it is described.
@@ -21,13 +20,12 @@ use utoipa::{Modify, OpenApi};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::api::authentication::{
-    API_CREDENTIAL_SCHEME, CANDIDATE_SESSION_TOKEN_SCHEME, OPERATOR_CREDENTIAL_SCHEME,
-};
 use crate::api::problem::{ApiError, Problem};
+use crate::attempts::authentication::CANDIDATE_SESSION_TOKEN_SCHEME;
 use crate::id::FileId;
 use crate::instance::Instance;
-use crate::{asset_urls, attempts, content, deliveries, events, health, tenancy};
+use crate::tenancy::authentication::{API_CREDENTIAL_SCHEME, OPERATOR_CREDENTIAL_SCHEME};
+use crate::{asset_urls, attempts, content, deliveries, events, tenancy};
 
 /// The OpenAPI description of the HTTP API, as pretty-printed JSON.
 pub static DESCRIPTION: LazyLock<String> = LazyLock::new(|| {
@@ -41,7 +39,6 @@ pub static DESCRIPTION: LazyLock<String> = LazyLock::new(|| {
 pub fn router(instance: Instance) -> Router {
     let router = router_and_description()
         .0
-        .merge(health::router())
         .fallback(|uri: Uri| async move {
             ApiError::not_found(format!(
                 "no endpoint of the API is at {}; every endpoint begins with /v1",
@@ -49,9 +46,8 @@ pub fn router(instance: Instance) -> Router {
             ))
         })
         .layer(middleware::from_fn(refuse_method::<ApiError>))
-        .layer(middleware::from_fn(telemetry::observe))
         .with_state(instance);
-    headers::with_security_headers(headers::with_answer_headers(router))
+    headers::with_answer_headers(router)
 }
 
 /// The router of every endpoint, and the description of the API.
@@ -117,21 +113,21 @@ impl Modify for SecuritySchemes {
 /// The endpoints under `/v1`, with their description.
 fn endpoints() -> OpenApiRouter<Instance> {
     OpenApiRouter::new()
-        .routes(routes!(content::list))
+        .routes(routes!(content::listing::list, content::creation::create))
+        .routes(routes!(
+            content::objects::get,
+            content::objects::update,
+            content::deletion::delete
+        ))
+        .routes(routes!(content::creation::create_version))
+        .routes(routes!(content::versions::get))
+        .routes(routes!(content::description::describe))
         .routes(routes!(content::referrers::list))
         .routes(routes!(content::topics::list))
         .routes(routes!(content::roots::create))
         .routes(routes!(content::roots::file))
         .routes(routes!(content::packages::import))
         .routes(routes!(content::assets::create))
-        .routes(routes!(content::assessment_items::create))
-        .routes(routes!(content::assessment_items::create_version))
-        .routes(routes!(content::assessment_tests::create))
-        .routes(routes!(content::assessment_tests::create_version))
-        .routes(routes!(content::assessment_sections::create))
-        .routes(routes!(content::assessment_sections::create_version))
-        .routes(routes!(content::assessment_stimuli::create))
-        .routes(routes!(content::assessment_stimuli::create_version))
         .routes(routes!(content::exports::export))
         .routes(routes!(deliveries::list, deliveries::creation::create))
         .routes(routes!(
@@ -155,31 +151,6 @@ fn endpoints() -> OpenApiRouter<Instance> {
             tenancy::credentials::list_credentials,
             tenancy::credentials::issue_credential
         ))
-        .routes(routes!(
-            content::assessment_items::get,
-            content::assessment_items::update,
-            content::assessment_items::delete
-        ))
-        .routes(routes!(content::assessment_items::version))
-        .routes(routes!(content::assessment_items::describe))
-        .routes(routes!(
-            content::assessment_tests::get,
-            content::assessment_tests::delete
-        ))
-        .routes(routes!(content::assessment_tests::version))
-        .routes(routes!(content::assessment_tests::describe))
-        .routes(routes!(
-            content::assessment_sections::get,
-            content::assessment_sections::delete
-        ))
-        .routes(routes!(content::assessment_sections::version))
-        .routes(routes!(content::assessment_sections::describe))
-        .routes(routes!(
-            content::assessment_stimuli::get,
-            content::assessment_stimuli::delete
-        ))
-        .routes(routes!(content::assessment_stimuli::version))
-        .routes(routes!(content::assessment_stimuli::describe))
         .routes(routes!(deliveries::close))
         .routes(routes!(attempts::observation::get))
         .routes(routes!(attempts::interventions::suspend))

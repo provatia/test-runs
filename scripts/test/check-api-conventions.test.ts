@@ -9,7 +9,7 @@ function found(description: Parameters<typeof conventionFindings>[0]) {
   );
 }
 
-/** kernel/api-conventions#Path named by a verb */
+/** services/api-conventions#Path named by a verb */
 test.each([
   ["/v1/attempts/{attempt}/suspend", "suspend", "suspension"],
   ["/v1/staff-members/{staff_member}/deactivate", "deactivate", "deactivation"],
@@ -29,8 +29,8 @@ test.each([
 });
 
 /**
- * kernel/api-conventions#Member holding a time
- * platform/api-conventions#Member holding a time
+ * services/api-conventions#Member holding a time
+ * services/api-conventions#Member holding a time
  */
 test("a member that holds a time ends in _at", () => {
   const time = { format: "date-time" };
@@ -45,7 +45,7 @@ test("a member that holds a time ends in _at", () => {
   ).toEqual([`waiting_since: ${message}`, `reserved_until: ${message}`]);
 });
 
-/** kernel/api-conventions#Creation at the singular of a collection */
+/** services/api-conventions#Creation at the singular of a collection */
 test.each([
   [
     ["/v1/entry/attempt", "/v1/entry/attempts/{attempt}"],
@@ -68,7 +68,7 @@ test("a POST creates at a collection, or where no collection is", () => {
   expect(found({ paths })).toEqual([]);
 });
 
-/** kernel/api-conventions#Parameter of two kinds */
+/** services/api-conventions#Parameter of two kinds */
 test("a path parameter's name holds values of one schema", () => {
   const read = (name: string, type: string) => ({
     get: { parameters: [{ name, in: "path", schema: { type } }] },
@@ -90,7 +90,7 @@ test("a path parameter's name holds values of one schema", () => {
   ).toEqual(["{item}: a path parameter's name holds one kind of value"]);
 });
 
-/** kernel/api-conventions#Location of a started attempt */
+/** services/api-conventions#Location of what a request created */
 test("a 201 names in Location what a GET reads", () => {
   const paths = (headers: object) => ({
     "/v1/groups": { post: { responses: { "201": { headers } } } },
@@ -103,7 +103,7 @@ test("a 201 names in Location what a GET reads", () => {
   ]);
 });
 
-/** platform/api-conventions#Change without a tag */
+/** services/api-conventions#Change without a tag */
 test.each([
   [true, ["412", "428"], { ETag: {} }, []],
   [false, ["412", "428"], { ETag: {} }, ["a required If-Match"]],

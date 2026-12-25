@@ -4,7 +4,6 @@
 
 use provatia_platform::cohort_scoring::computation::{Completed, compute};
 use provatia_platform::cohort_scoring::estimates::Scale;
-use provatia_platform::cohort_scoring::settings;
 use provatia_platform::id::EntryId;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -66,8 +65,8 @@ fn completed(number: usize, test_outcomes: &Value, items: &[Value]) -> Completed
 
 /// The values of the cohort score `score` for `attempts`, in their order.
 fn values(score: &Value, attempts: &[Completed]) -> Vec<f64> {
-    let scores = settings::from_database(json!([score]));
-    compute(&scores, attempts, None, &[(None, None)])
+    let score = serde_json::from_value(score.clone()).expect("a cohort score");
+    compute(&[score], attempts, None, &[(None, None)])
         .expect("the scores are computed")
         .into_iter()
         .map(|written| written.value.expect("every attempt is covered"))

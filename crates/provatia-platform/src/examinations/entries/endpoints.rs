@@ -27,11 +27,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorized, change};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{
-    ApiError, Code, ExaminationsReadAssignedProblems, ExaminationsReadProblems,
-    ExaminationsWriteAssignedChangeProblems, JsonProblems, KernelProblems, MergePatchProblems,
-    Problem, ProblemEntry, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED, KernelProblems, ProblemEntry};
 use crate::candidates::endpoints::{covers_records, refuse_unknown};
 use crate::candidates::{self, CandidateQuery, CandidateRecord, groups, photos};
 use crate::examinations::context::{self, ContextError, ContextValues, values_patch_schema};
@@ -207,7 +203,7 @@ pub(crate) fn no_entry(examination: ExaminationId, entry: EntryId) -> ApiError {
 /// either the records or a group they belong to. A record entered already
 /// keeps its entry.
 #[derive(Debug, ToSchema)]
-pub(crate) struct AddEntries {
+struct AddEntries {
     /// The candidate records to enter, 1 to 1,000.
     #[schema(min_items = 1, max_items = 1000, nullable = false)]
     candidate_records: Option<Vec<CandidateRecordId>>,
@@ -332,13 +328,9 @@ pub(crate) struct AddedEntries {
     request_body(content = AddEntries, content_type = "application/json"),
     responses(
         (status = 200, description = "The entries added", body = AddedEntries),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsWriteAssignedChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The examination is closed: `examination_closed`"),
+        (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -489,11 +481,7 @@ pub(crate) struct EntryFilter {
     params(("examination" = ExaminationId, Path, description = "The examination"), EntryFilter, PageQuery),
     responses(
         (status = 200, description = "A page of entries", body = Page<EntryView>),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsReadProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The state, the limit, or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 422, description = "The state, the limit, or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
 )]
@@ -562,10 +550,7 @@ pub(crate) async fn list(
         (status = 200, description = "The entry", body = EntryView, headers(
             ("ETag" = String, description = "The entity tag of what a change of the entry changes"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsReadAssignedProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
 )]
@@ -609,11 +594,8 @@ pub(crate) async fn get(
     ),
     responses(
         (status = 204, description = "The entry is deleted"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is published: `examination_published`; or it is closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The examination is published: `examination_published`; or it is closed: `examination_closed`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -665,7 +647,7 @@ pub(crate) async fn delete(
 /// A change to an entry, as a JSON merge patch.
 #[derive(Debug, ToSchema)]
 #[schema(as = UpdateEntry)]
-pub(crate) struct EntryChange {
+struct EntryChange {
     /// A merge patch of the values of context variables, as
     /// [`context_values_schema`] describes it.
     #[schema(schema_with = context_values_schema)]
@@ -677,18 +659,7 @@ pub(crate) struct EntryChange {
     /// The room, of 1 to 100 characters, the entry's candidate sits in, or
     /// `null` for none; kept when omitted.
     #[schema(value_type = Option<String>, required = false, min_length = 1, max_length = 100)]
-    room: RoomChange,
-}
-
-/// What a change does to an entry's room.
-#[derive(Debug)]
-enum RoomChange {
-    /// Keeps it, the member being absent.
-    Kept,
-    /// Moves the entry to the room, the member naming it.
-    To(Room),
-    /// Leaves the entry in no room, the member being `null`.
-    Removed,
+    room: Option<member::Change<Room>>,
 }
 
 /// The schema of [`EntryChange::context_values`].
@@ -758,17 +729,11 @@ impl EntryChange {
                 })
                 .collect()
         });
-        let room = members.optional("room", |value| {
-            if value.is_null() {
-                Ok(RoomChange::Removed)
-            } else {
-                member::parsed(value).map(RoomChange::To)
-            }
-        });
+        let room = members.optional("room", member::removable(member::parsed));
         members.finish(Some(Self {
             context_values,
             additional_seconds,
-            room: room.unwrap_or(RoomChange::Kept),
+            room,
         }))
     }
 
@@ -833,12 +798,9 @@ impl EntryChange {
         (status = 200, description = "The entry, changed", body = EntryView, headers(
             ("ETag" = String, description = "The entity tag of what a change of the entry changes"),
         )),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is closed: `examination_closed`; or the additional seconds change once an attempt of the entry has started, or while its start waits for the kernel: `attempt_started`", body = Problem, content_type = "application/problem+json"),
-        MergePatchProblems,
-        (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or a value or a timed unit is one the examination's test does not hold, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT` or `/additional_seconds/P3`: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The examination is closed: `examination_closed`; or the additional seconds change once an attempt of the entry has started, or while its start waits for the kernel: `attempt_started`"),
+        (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or a value or a timed unit is one the examination's test does not hold, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT` or `/additional_seconds/P3`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -885,7 +847,7 @@ pub(crate) async fn update(
         Access::Scope(Scope::ExaminationsWrite),
         async |transaction| {
             // Of two removals of a room at once, the second sees the first.
-            let unseats = matches!(asked.room, RoomChange::Removed);
+            let unseats = matches!(asked.room, Some(member::Change::Removed));
             let held = if unseats {
                 examinations::lock(transaction, examination).await?
             } else {
@@ -914,8 +876,8 @@ pub(crate) async fn update(
                 && *seconds != locked.additional_seconds
             {
                 // A start that has read the seconds holds them while the
-                // kernel is asked (`specs/platform/examinations` "Additional
-                // time of an entry").
+                // kernel is asked (`specs/platform/entries` "Additional time
+                // of an entry").
                 if locked.attempts > 0 || super::load_starting(transaction, entry).await? {
                     return Err(ApiError::new(
                         Code::AttemptStarted,
@@ -934,13 +896,11 @@ pub(crate) async fn update(
                 return Err(RequestError::Invalid(faults).into());
             }
             // The entry is covered, which `lock_entry` checked, and may go to
-            // any room (`specs/platform/examinations` "Room given within the
+            // any room (`specs/platform/assignments` "Room given within the
             // assignments").
-            changed |= match &asked.room {
-                RoomChange::Kept => false,
-                RoomChange::To(room) => super::update_room(transaction, entry, Some(room)).await?,
-                RoomChange::Removed => super::update_room(transaction, entry, None).await?,
-            };
+            if let Some(room) = &asked.room {
+                changed |= super::update_room(transaction, entry, room.value()).await?;
+            }
             if !changed {
                 return Ok(Changed::unchanged(Tagged::of::<EntryChange>(
                     EntryView::new(locked, None),

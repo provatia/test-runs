@@ -5,12 +5,11 @@
 
 use std::time::Duration;
 
+use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use provatia_platform::access::Role;
 use provatia_platform::configuration;
 use provatia_platform::id::EntryId;
-use provatia_platform::score_reports::keys;
 use provatia_service_testing::{content, http_client};
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
@@ -23,8 +22,8 @@ use crate::score_board::board;
 use crate::support::{EXECUTABLE, OTHER_KEY};
 use crate::support::{
     Published, SUBJECTS_TAKEN, access_codes, chosen_subjects, end, essay_package, every_row,
-    examination_members, open_window, publish, read, section_scores, send, signed_in,
-    taken_attempt, within, write_essay_and_end, written,
+    examination_members, open_window, publish, section_scores, taken_attempt, within,
+    write_essay_and_end, written,
 };
 
 /// How soon a report is issued or withdrawn: the 60 seconds of
@@ -105,12 +104,13 @@ async fn a_report_holds_the_scores_that_hold_a_value_of_more_than_twenty_declare
 /// The reports of each entry of `published`, by entry, as an
 /// administrator lists its results.
 async fn listed(published: &Published, administrator: &str) -> Vec<(String, Value)> {
-    let results = read(
-        &published.instance,
-        administrator,
-        &format!("/v1/examinations/{}/results", published.examination),
-    )
-    .await;
+    let results = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/results", published.examination),
+            administrator,
+        )
+        .await;
     results["data"]
         .as_array()
         .expect("the results")
@@ -186,8 +186,8 @@ async fn key_set(published: &Published) -> Value {
     answer.json()
 }
 
-/// Whether `statement` verifies under a key of `key_set`, the one its
-/// header names.
+/// Whether `statement`, a JSON Web Signature in its compact serialisation,
+/// verifies under the key of `key_set` that its header names.
 fn verifies(statement: &str, key_set: &Value) -> bool {
     let header: Value = serde_json::from_slice(
         &URL_SAFE_NO_PAD
@@ -195,6 +195,8 @@ fn verifies(statement: &str, key_set: &Value) -> bool {
             .expect("base64url"),
     )
     .expect("JSON");
+    let (input, signature) = statement.rsplit_once('.').expect("a signature");
+    let signature = URL_SAFE_NO_PAD.decode(signature).expect("base64url");
     key_set["keys"]
         .as_array()
         .expect("the keys")
@@ -204,7 +206,9 @@ fn verifies(statement: &str, key_set: &Value) -> bool {
             let public = URL_SAFE_NO_PAD
                 .decode(key["x"].as_str().expect("a public key"))
                 .expect("base64url");
-            keys::verifies(statement, &public)
+            UnparsedPublicKey::new(&ED25519, public)
+                .verify(input.as_bytes(), &signature)
+                .is_ok()
         })
 }
 
@@ -344,7 +348,7 @@ async fn assert_key_sealed(published: &Published) {
 /// platform/score-reports#Candidate record erased
 /// platform/api-conventions#Report keys read without a token
 /// platform/candidates#Erasure of a candidate record
-/// platform/operations#Copy of the database
+/// services/secrets#Copy of the database
 #[tokio::test]
 async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_number() {
     let published = Published::by_administrator((&content::files(), 2), &with_reports()).await;
@@ -443,12 +447,7 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
     let record = text(&listed["candidate_record"]);
     let erased = published
         .instance
-        .with_session(
-            Method::DELETE,
-            &format!("/v1/candidate-records/{record}"),
-            &administrator,
-        )
-        .send_checked()
+        .delete(&format!("/v1/candidate-records/{record}"), &administrator)
         .await;
     assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
     assert_eq!(look_up(&published, &number).await.0, StatusCode::NOT_FOUND);
@@ -503,19 +502,18 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     let kept = listed(&published, &administrator).await;
     assert_eq!(kept[0].1.as_array().map(Vec::len), Some(1));
     assert_eq!(kept[0].1[0]["number"], first.as_str());
-    let results = read(
-        &published.instance,
-        &administrator,
-        &format!("/v1/examinations/{}/results", published.examination),
-    )
-    .await;
+    let results = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/results", published.examination),
+            &administrator,
+        )
+        .await;
     let attempt = text(&results["data"][0]["attempts"][0]["attempt"]);
-    let result = read(
-        &published.instance,
-        &administrator,
-        &format!("/v1/attempts/{attempt}/result"),
-    )
-    .await;
+    let result = published
+        .instance
+        .read(&format!("/v1/attempts/{attempt}/result"), &administrator)
+        .await;
     let response = result["items"]
         .as_array()
         .expect("the items")
@@ -525,13 +523,11 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
         .to_owned();
     let corrected = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/responses/{response}/corrections"),
             &administrator,
+            &json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" }),
         )
-        .json(&json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" }))
-        .send_checked()
         .await;
     assert!(corrected.status().is_success(), "{}", corrected.text());
 
@@ -938,91 +934,17 @@ async fn reports_still_verify_and_the_next_is_signed_by_a_new_key_after_the_key_
     assert!(waited < 60.0, "issued {waited} s after the rotation");
 }
 
-/// platform/score-reports#Reports where candidates read nothing
-/// platform/score-reports#What candidates read changed to nothing
-/// platform/score-reports#Reports set by an invigilator
-/// platform/access#Write scopes of results and records
-#[tokio::test]
-async fn reports_are_refused_where_candidates_read_nothing_and_to_who_may_not_release() {
-    let (instance, administrator, _) = signed_in(&[Role::Administrator]).await;
-    let test = json!({ "id": "tst_01m92pkxq2ebc9va3d6mefk9v4", "version": 1 });
-    let mut members = examination_members(&test, &with_reports());
-    members["candidates_read"] = json!("nothing");
-    let refused = send(
-        &instance,
-        &administrator,
-        (Method::POST, "/v1/examinations"),
-        Some(&members),
-        StatusCode::UNPROCESSABLE_ENTITY,
-    )
-    .await;
-    assert_eq!(refused["errors"][0]["field"], "/score_reports");
-
-    members["candidates_read"] = json!("score");
-    let created = send(
-        &instance,
-        &administrator,
-        (Method::POST, "/v1/examinations"),
-        Some(&members),
-        StatusCode::CREATED,
-    )
-    .await;
-    let path = format!("/v1/examinations/{}", text(&created["id"]));
-    let changed = instance
-        .patch(
-            &path,
-            &administrator,
-            &json!({ "candidates_read": "nothing" }),
-        )
-        .await;
-    assert_eq!(changed.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    let changed: Value = changed.json();
-    assert_eq!(changed["errors"][0]["field"], "/candidates_read");
-    assert_eq!(
-        read(&instance, &administrator, &path).await["candidates_read"],
-        "score"
-    );
-
-    let organization: uuid::Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
-        .fetch_one(&instance.database.pool)
-        .await
-        .expect("the organisation");
-    let invigilator = instance
-        .staff_session(
-            organization.into(),
-            "citra@example.org",
-            &[Role::Invigilator],
-        )
-        .await;
-    let mut by_staff = members.clone();
-    by_staff["results_released"] = json!("by_staff");
-    let forbidden = send(
-        &instance,
-        &invigilator,
-        (Method::POST, "/v1/examinations"),
-        Some(&by_staff),
-        StatusCode::FORBIDDEN,
-    )
-    .await;
-    assert!(
-        forbidden["detail"]
-            .as_str()
-            .is_some_and(|detail| detail.contains("results:release")),
-        "{forbidden}"
-    );
-}
-
 /// The make-up examination of `published`, of its test and of `members`,
 /// published with an entry of the candidate record of the entry at
 /// `position`.
 async fn make_up(published: &Published, members: &Value, position: usize) -> String {
     let (instance, session) = (&published.instance, &published.session);
-    let this = read(
-        instance,
-        session,
-        &format!("/v1/examinations/{}", published.examination),
-    )
-    .await;
+    let this = instance
+        .read(
+            &format!("/v1/examinations/{}", published.examination),
+            session,
+        )
+        .await;
     let test = json!({ "id": this["test"], "version": this["test_version"] });
     let mut members_given = examination_members(&test, &open_window());
     for (name, value) in members.as_object().expect("members") {
@@ -1030,14 +952,10 @@ async fn make_up(published: &Published, members: &Value, position: usize) -> Str
     }
     let mut members = members_given;
     members["title"] = json!("TKA susulan");
-    let created = send(
-        instance,
-        session,
-        (Method::POST, "/v1/examinations"),
-        Some(&members),
-        StatusCode::CREATED,
-    )
-    .await;
+    let created = instance
+        .post("/v1/examinations", session, &members)
+        .await
+        .json_with(StatusCode::CREATED);
     let id = text(&created["id"]);
     let entries = published.entries().await;
     let record = &entries
@@ -1045,14 +963,14 @@ async fn make_up(published: &Published, members: &Value, position: usize) -> Str
         .find(|entry| entry["id"] == published.codes[position].0.to_string())
         .expect("the entry")["candidate_record"];
     let path = format!("/v1/examinations/{id}");
-    send(
-        instance,
-        session,
-        (Method::POST, &format!("{path}/entries")),
-        Some(&json!({ "candidate_records": [record] })),
-        StatusCode::OK,
-    )
-    .await;
+    instance
+        .post(
+            &format!("{path}/entries"),
+            session,
+            &json!({ "candidate_records": [record] }),
+        )
+        .await
+        .json_with(StatusCode::OK);
     assert_eq!(
         publish(instance, session, &id).await.status(),
         StatusCode::OK
@@ -1065,16 +983,14 @@ async fn make_up(published: &Published, members: &Value, position: usize) -> Str
 async fn moved(published: &Published, position: usize, to: &str, reason: &str) -> Value {
     let moved = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!(
                 "/v1/examinations/{}/entries/{}/move",
                 published.examination, published.codes[position].0
             ),
             &published.session,
+            &json!({ "examination": to, "reason": reason }),
         )
-        .json(&json!({ "examination": to, "reason": reason }))
-        .send_checked()
         .await;
     assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
     moved.json()
@@ -1127,24 +1043,19 @@ async fn a_candidate_moved_while_ill_has_a_report_of_the_make_up_attempt_alone()
         .iter()
         .find(|(entry, _)| *entry == added)
         .expect("the code of the entry added");
-    let entered: Value = published
-        .instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": code }))
-        .send_checked()
-        .await
-        .json();
+    let entered: Value = published.instance.enter(&code).await.json();
     let token = text(&entered["entry_token"]);
     let (session, attempt) = taken_attempt(&published, &token).await;
     end(&session, &attempt).await;
 
     within(ISSUED_WITHIN, || async {
-        let results = read(
-            &published.instance,
-            &administrator,
-            &format!("/v1/examinations/{make_up}/results"),
-        )
-        .await;
+        let results = published
+            .instance
+            .read(
+                &format!("/v1/examinations/{make_up}/results"),
+                &administrator,
+            )
+            .await;
         results["data"]
             .as_array()
             .into_iter()

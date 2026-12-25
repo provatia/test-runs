@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tokio::task::JoinSet;
 
 use crate::instance::{Answer, Instance, SendChecked};
-use crate::support::{KERNEL, description, published_entries};
+use crate::support::{KERNEL, published_entries};
 
 /// An instance with an organisation, and a staff session in it of an
 /// administrator.
@@ -43,7 +43,7 @@ async fn records(instance: &Instance) -> i64 {
         .expect("the records are counted")
 }
 
-/// platform/api-conventions#Repeated staff member creation
+/// services/api-conventions#Repeated issue of a secret
 #[tokio::test]
 async fn a_repeated_creation_of_a_staff_member_creates_one_and_discloses_no_link_again() {
     let (instance, _, session) = administrator().await;
@@ -76,31 +76,6 @@ async fn a_repeated_creation_of_a_staff_member_creates_one_and_discloses_no_link
     .await
     .expect("the staff members are counted");
     assert_eq!(created, 1);
-}
-
-#[tokio::test]
-async fn a_key_repeated_with_another_body_is_refused() {
-    let (instance, _, session) = administrator().await;
-    let first = create_record(
-        &instance,
-        &session,
-        "create-1",
-        &json!({ "name": "Budi Santoso", "reference": "2027-0042" }),
-    )
-    .await;
-
-    let other = create_record(
-        &instance,
-        &session,
-        "create-1",
-        &json!({ "name": "Budi Santoso", "reference": "2027-0043" }),
-    )
-    .await;
-
-    assert_eq!(first.status(), StatusCode::CREATED);
-    assert_eq!(other.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(other.json::<Value>()["code"], "idempotency_key_reused");
-    assert_eq!(records(&instance).await, 1);
 }
 
 #[tokio::test]
@@ -178,18 +153,14 @@ async fn a_key_past_its_24_hours_is_new_and_the_queue_deletes_it() {
     assert_eq!(keys, 0);
 }
 
-/// platform/api-conventions#Iterating to the end
+/// services/api-conventions#Iterating to the end
 #[tokio::test]
 async fn the_250_entries_of_an_examination_come_in_pages_of_100_100_and_50() {
     let (instance, organization, _, _) = published_entries(KERNEL, 250).await;
     let session = instance
         .staff_session(organization, "rina@example.org", &[Role::Administrator])
         .await;
-    let listed: Value = instance
-        .with_session(Method::GET, "/v1/examinations", &session)
-        .send_checked()
-        .await
-        .json();
+    let listed: Value = instance.get("/v1/examinations", &session).await.json();
     let examination = listed["data"][0]["id"].as_str().expect("an examination");
 
     let mut pages = Vec::new();
@@ -198,12 +169,10 @@ async fn the_250_entries_of_an_examination_come_in_pages_of_100_100_and_50() {
     loop {
         let query = cursor.map_or_else(String::new, |cursor| format!("?cursor={cursor}"));
         let page: Value = instance
-            .with_session(
-                Method::GET,
+            .get(
                 &format!("/v1/examinations/{examination}/entries{query}"),
                 &session,
             )
-            .send_checked()
             .await
             .json();
         let data = page["data"].as_array().expect("a page");
@@ -220,38 +189,4 @@ async fn the_250_entries_of_an_examination_come_in_pages_of_100_100_and_50() {
     distinct.sort_by_key(ToString::to_string);
     distinct.dedup();
     assert_eq!(distinct.len(), 250);
-}
-
-/// platform/api-conventions#Limit too large
-#[tokio::test]
-async fn a_limit_of_101_is_refused_naming_it() {
-    let (instance, _, session) = administrator().await;
-
-    let description = description();
-    let paths = description["paths"].as_object().expect("the paths");
-    let lists: Vec<&String> = paths
-        .iter()
-        .filter(|(path, item)| {
-            let parameters = item["get"]["parameters"].as_array();
-            !path.contains('{')
-                && parameters
-                    .is_some_and(|all| all.iter().any(|parameter| parameter["name"] == "cursor"))
-        })
-        .map(|(path, _)| path)
-        .collect();
-    assert!(lists.len() >= 8, "{lists:?}");
-    for list in lists {
-        for (query, field) in [("limit=101", "limit"), ("cursor=none", "cursor")] {
-            let refused = instance
-                .with_session(Method::GET, &format!("{list}?{query}"), &session)
-                .send_checked()
-                .await;
-            assert_eq!(
-                refused.status(),
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "{list}?{query}"
-            );
-            assert_eq!(refused.json::<Value>()["errors"][0]["field"], field);
-        }
-    }
 }

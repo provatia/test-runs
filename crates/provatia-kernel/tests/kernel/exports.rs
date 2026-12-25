@@ -308,7 +308,7 @@ async fn an_export_states_what_the_document_of_an_item_holds() {
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>"#;
     let created = client
-        .post_document("/v1/items", &root, "planets.xml", document, None)
+        .create_content(&root, "planets.xml", document, None)
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
 
@@ -353,8 +353,8 @@ async fn a_version_created_through_the_api_in_an_imported_root_is_exported_as_it
         .as_str()
         .expect("the import holds an item");
     let revised = client
-        .post_document(
-            &format!("/v1/items/{item_id}/versions"),
+        .create_version(
+            item_id,
             root,
             "items/revised.xml",
             &item("half", "Red planet, revised", None),
@@ -384,13 +384,7 @@ async fn a_version_created_through_the_api_in_an_imported_root_is_exported_as_it
     assert_eq!(tool(revised), None, "no imported metadata describes it");
 
     let added = client
-        .post_document(
-            "/v1/items",
-            root,
-            "items/venus.xml",
-            &item("venus", "Venus", None),
-            None,
-        )
+        .create_content(root, "items/venus.xml", &item("venus", "Venus", None), None)
         .await;
     assert_eq!(added.status, StatusCode::CREATED, "{}", added.text());
     let venus = added.created_id();
@@ -431,7 +425,7 @@ fn classified_package(classifications: &str) -> Vec<(String, Vec<u8>)> {
 /// The topic of the item of `import`, read by `client`.
 async fn topic(client: &TenantClient, import: &Value) -> Value {
     let id = import["items"][0]["id"].as_str().expect("an item");
-    client.get(&format!("/v1/items/{id}")).await.json()["topic"].clone()
+    client.get(&format!("/v1/content/{id}")).await.json()["topic"].clone()
 }
 
 /// The metadata of the resource of the first item in `package`, whose
@@ -457,11 +451,11 @@ async fn the_topic_of_an_item_is_exported_and_imported_with_it() {
     for (name, topic) in [("q1", json!(spelled)), ("q2", Value::Null)] {
         let path = format!("{name}.xml");
         let created = client
-            .post_document("/v1/items", &root, &path, &item(name, name, None), None)
+            .create_content(&root, &path, &item(name, name, None), None)
             .await;
         let id = created.created_id();
         let given = client
-            .merge_patch(&format!("/v1/items/{id}"), &json!({ "topic": topic }))
+            .merge_patch(&format!("/v1/content/{id}"), &json!({ "topic": topic }))
             .await;
         assert_eq!(given.status, StatusCode::OK, "{}", given.text());
         items.push(json!({ "item": id, "version": 1 }));
@@ -508,7 +502,7 @@ async fn an_import_gives_a_topic_to_an_item_without_one_and_changes_no_other() {
     let first = import(client, &classified_package(&level)).await;
     assert_eq!(topic(client, &first).await, Value::Null);
     let id = first["items"][0]["id"].as_str().expect("an item");
-    let path = format!("/v1/items/{id}");
+    let path = format!("/v1/content/{id}");
     let given = client
         .merge_patch(&path, &json!({ "topic": "Ratios" }))
         .await;
@@ -552,8 +546,7 @@ async fn item_versions_are_exported_and_versions_at_one_path_of_an_export_are_re
     for (identifier, title) in [("mars", "Mars"), ("venus", "Venus")] {
         let root = client.create_root().await;
         let response = client
-            .post_document(
-                "/v1/items",
+            .create_content(
                 &root,
                 "items/planet.xml",
                 &item(identifier, title, None),
@@ -566,8 +559,8 @@ async fn item_versions_are_exported_and_versions_at_one_path_of_an_export_are_re
     }
     let mars = items[0].as_str().expect("the item has an identifier");
     let revised = client
-        .post_document(
-            &format!("/v1/items/{mars}/versions"),
+        .create_version(
+            mars,
             &roots[0],
             "items/planet.xml",
             &item("mars", "Mars, revised", None),

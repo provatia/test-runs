@@ -19,7 +19,7 @@ use crate::paths::{
 };
 use crate::signing_keys::ACTIVATION_DELAY;
 use crate::state::ToolState;
-use crate::{deep_linking, health, launch};
+use crate::{deep_linking, launch};
 
 /// Maximum request body, in bytes. A login initiation is a few
 /// parameters, and a launch an ID token whose claims are a few kilobytes,
@@ -35,9 +35,8 @@ const MAX_BODY_BYTES: usize = 64 * 1024;
 /// differ.
 const KEY_SET_MAX_AGE: Duration = Duration::from_secs(ACTIVATION_DELAY.as_secs() / 2);
 
-/// The tool's endpoints, at the root of its public URL, each request
-/// observed in a span, the request histogram, and a log record.
-pub fn router(state: ToolState) -> Router {
+/// The tool's endpoints, at the root of its public URL.
+pub(crate) fn router(state: ToolState) -> Router {
     let player = bundle::router::<()>(&state.configuration.player_directory, None);
     let router = Router::new()
         .route(
@@ -65,13 +64,11 @@ pub fn router(state: ToolState) -> Router {
         .route(&format!("/{KEY_SET}"), get(key_set))
         .route(&format!("/{CONFIGURATION}"), get(configuration))
         .nest_service(&format!("/{PLAYER}"), player)
-        .merge(health::router())
         .route_layer(middleware::from_fn(telemetry::record_route))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn_with_state(state.clone(), silence))
-        .layer(middleware::from_fn(telemetry::observe))
         .with_state(state);
-    headers::with_security_headers(headers::with_answer_headers(router))
+    headers::with_answer_headers(router)
 }
 
 /// Handles `request` with `next`, and answers with the page of a failure,

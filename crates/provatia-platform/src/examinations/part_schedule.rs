@@ -1,8 +1,8 @@
-//! The schedule of an examination's test parts (`specs/platform/examinations`
-//! "Schedule of test parts"): read from a request and checked against the
-//! test the examination offers as the kernel checks its delivery's
-//! (`specs/kernel/deliveries` "Schedule of test parts"), kept with the
-//! examination as the API writes it, and given to its delivery.
+//! The schedule of an examination's test parts
+//! (`specs/platform/attempt-settings` "Schedule of test parts"): read from a
+//! request and checked against the test the examination offers as the kernel
+//! checks its delivery's (`specs/kernel/deliveries` "Schedule of test parts"),
+//! kept with the examination as the API writes it, and given to its delivery.
 
 use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
 use provatia_kernel_client::{
@@ -10,7 +10,6 @@ use provatia_kernel_client::{
 };
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use time::{OffsetDateTime, UtcOffset};
 use utoipa::ToSchema;
 
@@ -20,7 +19,7 @@ use crate::id::OrganizationId;
 use crate::state::ApiState;
 
 /// The member that holds the schedule of an examination's test parts.
-pub(crate) const PART_SCHEDULE: &str = "part_schedule";
+const PART_SCHEDULE: &str = "part_schedule";
 
 /// The test parts a schedule names at most, as the kernel takes them.
 const MAX_SCHEDULED_PARTS: usize = 100;
@@ -28,26 +27,25 @@ const MAX_SCHEDULED_PARTS: usize = 100;
 /// When one test part of an examination's test opens and closes, as the
 /// API writes it and the database holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct ScheduledPart {
+pub(crate) struct ScheduledPart {
     /// The QTI identifier of the test part.
     #[schema(value_type = String, min_length = 1, max_length = 1024)]
-    pub test_part: Identifier,
+    pub(crate) test_part: Identifier,
     /// When the part opens, an RFC 3339 time: no attempt enters it before.
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
-    pub opens_at: OffsetDateTime,
+    pub(crate) opens_at: OffsetDateTime,
     /// When the part closes, an RFC 3339 time after `opens_at`: later for
     /// a candidate by their additional time, and by the time their attempt
     /// was suspended or granted in the part.
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
-    pub closes_at: OffsetDateTime,
+    pub(crate) closes_at: OffsetDateTime,
 }
 
 impl ScheduledPart {
     /// The part as the kernel's client gives it to a delivery.
-    #[must_use]
-    pub fn delivered(&self) -> Delivered {
+    pub(crate) fn delivered(&self) -> Delivered {
         Delivered {
             test_part: QtiIdentifier::from(self.test_part.as_str().to_owned()),
             opens_at: self.opens_at,
@@ -95,17 +93,6 @@ pub(crate) fn read_change(members: &mut Members<ApiError>) -> Option<Vec<Schedul
         return Some(Vec::new());
     }
     read(members)
-}
-
-/// The schedule `value`, as the database holds it.
-///
-/// # Panics
-///
-/// Panics if `value` holds no schedule, which only the settings of an
-/// examination write.
-#[must_use]
-pub fn from_database(value: Value) -> Vec<ScheduledPart> {
-    serde_json::from_value(value).expect("the database holds a schedule of test parts")
 }
 
 /// Checks `schedule` against the version `version` of `test`, of the
@@ -248,7 +235,8 @@ mod tests {
         let written = json!([
             { "test_part": "math", "opens_at": "2027-03-14T01:30:00Z", "closes_at": "2027-03-14T02:25:00Z" },
         ]);
-        let schedule = from_database(written.clone());
+        let schedule: Vec<ScheduledPart> =
+            serde_json::from_value(written.clone()).expect("a schedule");
         assert_eq!(schedule[0].test_part.as_str(), "math");
         assert_eq!(serde_json::to_value(&schedule).expect("JSON"), written);
     }

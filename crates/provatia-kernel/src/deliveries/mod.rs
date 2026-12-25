@@ -22,7 +22,6 @@ use provatia_api::{InvalidField, Page, PageQuery, Tagged, fingerprint, member, s
 
 use changes::UpdateDelivery;
 
-use crate::api::authentication::Credential;
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::pagination;
@@ -31,6 +30,7 @@ use crate::cat_engines;
 use crate::database::Transaction;
 use crate::events::{self, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, ItemId, TestId};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// The columns of a delivery, as [`Delivery`] reads them.

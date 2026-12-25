@@ -256,8 +256,8 @@ async fn topic_scores(
     let named: HashSet<String> = items.iter().map(|(item, _)| item.clone()).collect();
     let topics: HashMap<String, Option<String>> = stream::iter(named)
         .map(async |item| {
-            let held = client.get_item(&ItemId::from(item.clone())).await?;
-            Ok::<_, provatia_kernel_client::RequestError>((item, held.value.topic))
+            let held = client.get_content(&ItemId::from(item.clone())).await?;
+            Ok::<_, provatia_kernel_client::RequestError>((item, held.topic))
         })
         .buffer_unordered(REQUESTS_AT_ONCE)
         .try_collect()

@@ -5,21 +5,15 @@
 //! action, so that the audit trail says which was changed. The module owns
 //! no table.
 
-use std::ops::RangeInclusive;
-
 use axum::extract::State;
 use provatia_api::{EntityTag, IfMatch, MergePatch, Tagged, member};
 use serde::Serialize;
-use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized_administrator, change};
-use crate::api::problem::{
-    AdministratorChangeProblems, AdministratorProblems, ApiError, Code, MergePatchProblems,
-    Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, NO_ADMINISTRATOR};
 use crate::candidates::photos;
 use crate::database::Database;
 use crate::examinations::retention::{self, NextExaminationDeletion};
@@ -47,43 +41,29 @@ pub(crate) struct Organization {
 
 /// A change to the organisation, as a JSON merge patch.
 #[derive(Debug, ToSchema)]
-pub(crate) struct UpdateOrganization {
+struct UpdateOrganization {
     /// The days a candidate's photo is held, from 1 to 1,095, which turns
     /// photos on; or `null`, which turns them off and erases every photo.
     #[schema(value_type = Option<i32>, required = false, minimum = 1, maximum = 1095)]
-    photo_retention_days: Option<Retention>,
+    photo_retention_days: Option<member::Change<i32>>,
     /// The days after its close at which a closed examination is deleted,
     /// from 30 to 3,650, and none sooner than 7 days after this change; or
     /// `null`, with which closed examinations stay.
     #[schema(value_type = Option<i32>, required = false, minimum = 30, maximum = 3650)]
-    examination_retention_days: Option<Retention>,
+    examination_retention_days: Option<member::Change<i32>>,
 }
-
-/// The days of a retention, or `None` to take it away.
-type Retention = Option<i32>;
 
 impl UpdateOrganization {
     /// The change `members` hold.
     fn read(MergePatch(mut members): MergePatch<ApiError>) -> Result<Self, ApiError> {
-        let photo_retention_days = members.optional("photo_retention_days", |value| {
-            retention_within(value, photos::RETENTION_DAYS)
-        });
-        let examination_retention_days = members.optional("examination_retention_days", |value| {
-            retention_within(value, retention::DAYS)
-        });
-        members.finish(Some(Self {
-            photo_retention_days,
-            examination_retention_days,
-        }))
-    }
-}
-
-/// The retention `value` gives, of the days of `range`.
-fn retention_within(value: &Value, range: RangeInclusive<i32>) -> Result<Retention, String> {
-    if value.is_null() {
-        Ok(None)
-    } else {
-        member::integer_within(value, range).map(Some)
+        let days_within = |range| member::removable(|value| member::integer_within(value, range));
+        let change = Self {
+            photo_retention_days: members
+                .optional("photo_retention_days", days_within(photos::RETENTION_DAYS)),
+            examination_retention_days: members
+                .optional("examination_retention_days", days_within(retention::DAYS)),
+        };
+        members.finish(Some(change))
     }
 }
 
@@ -113,8 +93,7 @@ async fn load(transaction: &mut PgConnection) -> Result<Organization, sqlx::Erro
         (status = 200, description = "The organisation", body = Organization, headers(
             ("ETag" = String, description = "The entity tag of what a change of the organisation changes"),
         )),
-        AdministratorProblems,
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
     ),
     security(("staff_session" = [])),
 )]
@@ -147,11 +126,8 @@ pub(crate) async fn get_organization(
         (status = 200, description = "The organisation, changed", body = Organization, headers(
             ("ETag" = String, description = "The entity tag of what a change of the organisation changes"),
         )),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdministratorChangeProblems,
-        MergePatchProblems,
-        (status = 422, description = "A retention is not a whole number of days within its bounds, or a member is unknown: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
+        (status = 422, description = "A retention is not a whole number of days within its bounds, or a member is unknown: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -182,7 +158,7 @@ pub(crate) async fn update_organization(
             if_match.check(&EntityTag::of::<UpdateOrganization>(&held))?;
             let mut records = Vec::new();
             if let Some(days) = request.photo_retention_days
-                && photos::update_retention(transaction, days).await?
+                && photos::update_retention(transaction, days.into_value()).await?
             {
                 records.push(AuditRecord::new(
                     "organization.set_photo_retention",
@@ -190,7 +166,7 @@ pub(crate) async fn update_organization(
                 ));
             }
             if let Some(days) = request.examination_retention_days
-                && retention::update(transaction, days, administrator).await?
+                && retention::update(transaction, days.into_value(), administrator).await?
             {
                 records.push(AuditRecord::new(
                     "organization.set_examination_retention",

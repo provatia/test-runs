@@ -1,14 +1,14 @@
 import { expect, test } from "vitest";
 
-import GUIDE from "../../../../../docs/platform.md?raw";
+import GUIDE from "../../../../../docs/platform-api/audit.md?raw";
 import { ENGLISH as SETTINGS } from "../../../src/locales/settings/english.ts";
 
 /**
- * The actions the table of the guide, `docs/platform.md`, "Audit records
- * and events", lists in its second column.
+ * The actions the table of `docs/platform-api/audit.md`, "What is
+ * recorded", lists in its second column.
  */
 function documentedActions(): readonly string[] {
-  const section = GUIDE.split("\n## Audit records and events\n")[1] ?? "";
+  const section = GUIDE.split("\n## What is recorded\n")[1] ?? "";
   return (section.split("\n## ")[0] ?? "")
     .split("\n")
     .filter((line) => line.startsWith("| "))

@@ -3,25 +3,22 @@
 
 use std::collections::BTreeSet;
 
-use provatia_kernel_client::{DeliveryQuery, KernelUrl};
+use provatia_kernel_client::DeliveryQuery;
 use provatia_kernel_testing::IssuedCredential;
 use provatia_platform::access::Role;
 use provatia_platform::configuration;
 use provatia_platform::examinations::publication;
-use provatia_platform::id::OrganizationId;
-use provatia_platform::kernel::Kernel;
 use provatia_service_testing::http_client;
 use provatia_test_cat_engine::{CLIENT_ID, CLIENT_SECRET, TestCatEngine};
 use reqwest::header::{COOKIE, ORIGIN};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, PUBLIC_URL, SECRET_KEY, SendChecked, Served, sealing_key};
+use crate::instance::{Answer, Instance, PUBLIC_URL, SECRET_KEY, SendChecked, Served};
 use crate::support::{
     EXECUTABLE, OTHER_KEY, Published, access_codes, adaptive_package, every_row,
-    examination_with_entries, from_now, kernel, numbered_package, open_window, publish, read, send,
-    signed_in,
+    examination_with_entries, from_now, kernel, numbered_package, open_window, organization_of,
+    publish, signed_in,
 };
 
 /// A draft examination of one entry, of the test of a package, and who
@@ -74,24 +71,22 @@ impl Draft {
     /// The answer to its publication with `body`.
     pub(crate) async fn publish_with(&self, body: &Value) -> Answer {
         self.instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!("/v1/examinations/{}/publication", self.examination),
                 &self.session,
+                body,
             )
-            .json(body)
-            .send_checked()
             .await
     }
 
     /// The examination, as an invigilator reads it.
     async fn read(&self) -> Value {
-        read(
-            &self.instance,
-            &self.session,
-            &format!("/v1/examinations/{}", self.examination),
-        )
-        .await
+        self.instance
+            .read(
+                &format!("/v1/examinations/{}", self.examination),
+                &self.session,
+            )
+            .await
     }
 
     /// The deliveries the kernel holds.
@@ -109,22 +104,12 @@ impl Draft {
     /// Runs the removal of deliveries no examination names, as the queue
     /// does.
     async fn remove_due(&self) {
-        let pool = &self.instance.database.pool;
-        let organization: Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
-            .fetch_one(pool)
+        let organization = organization_of(&self.instance).await;
+        let url = provatia_kernel_testing::kernel_url();
+        let tenant = self.instance.database.tenant(organization, url.as_str());
+        publication::remove_due(&tenant.await)
             .await
-            .expect("the organisation");
-        let kernel = Kernel::new(
-            KernelUrl::new(provatia_kernel_testing::kernel_url()).expect("a kernel URL"),
-        );
-        publication::remove_due(
-            pool,
-            &kernel,
-            &sealing_key(),
-            OrganizationId::from(organization),
-        )
-        .await
-        .expect("the deliveries are removed");
+            .expect("the deliveries are removed");
     }
 
     /// The publications asked of the kernel and not settled.
@@ -255,7 +240,7 @@ async fn an_adaptive_test_is_published_with_its_engines_credentials_kept_nowhere
     assert!(!log.iter().any(|line| line.contains(CLIENT_SECRET)));
 }
 
-/// platform/operations#Publication repeated across the replacement
+/// services/secrets#Publication repeated across the replacement
 #[tokio::test]
 async fn a_publication_repeated_once_the_key_is_replaced_is_answered_as_the_first() {
     let draft = Draft::of(&provatia_service_testing::content::files()).await;
@@ -421,49 +406,45 @@ async fn numbers(published: &Published) -> Vec<(String, i64)> {
 
 /// The page of the entries of `published` that `query` asks for.
 async fn read_page(published: &Published, query: &str) -> Value {
-    read(
-        &published.instance,
-        &published.session,
-        &format!("/v1/examinations/{}/entries{query}", published.examination),
-    )
-    .await
+    published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/entries{query}", published.examination),
+            &published.session,
+        )
+        .await
 }
 
-/// platform/examinations#Number read with the entry
+/// platform/entries#Number read with the entry
 #[tokio::test]
 async fn an_entry_is_read_with_its_number_wherever_it_is_read() {
     let published = Published::with_entries(1).await;
     let entry = published.codes[0].0;
     let of_examination = |path: &str| format!("/v1/examinations/{}/{path}", published.examination);
-    let listed = read(
-        &published.instance,
-        &published.session,
-        &of_examination("entries"),
-    )
-    .await;
+    let listed = published
+        .instance
+        .read(&of_examination("entries"), &published.session)
+        .await;
     let number = listed["data"][0]["entry_number"].clone();
     assert!(number.is_i64(), "{listed}");
 
     let (entered, token) = published.entered(entry).await;
     let admitted: Value = published.admit(entry).await.json();
-    let observed = read(
-        &published.instance,
-        &published.session,
-        &of_examination("observation"),
-    )
-    .await;
-    let recorded = read(
-        &published.instance,
-        &published.session,
-        &of_examination(&format!("entries/{entry}/record")),
-    )
-    .await;
-    let disclosed = read(
-        &published.instance,
-        &published.session,
-        &of_examination("access-codes"),
-    )
-    .await;
+    let observed = published
+        .instance
+        .read(&of_examination("observation"), &published.session)
+        .await;
+    let recorded = published
+        .instance
+        .read(
+            &of_examination(&format!("entries/{entry}/record")),
+            &published.session,
+        )
+        .await;
+    let disclosed = published
+        .instance
+        .read(&of_examination("access-codes"), &published.session)
+        .await;
     let started = published.start(&token).await;
     assert_eq!(started.status(), StatusCode::OK, "{}", started.text());
     let followed: Value = published
@@ -475,12 +456,10 @@ async fn an_entry_is_read_with_its_number_wherever_it_is_read() {
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
-    let results = read(
-        &published.instance,
-        &administrator,
-        &of_examination("results"),
-    )
-    .await;
+    let results = published
+        .instance
+        .read(&of_examination("results"), &administrator)
+        .await;
 
     for (read, held) in [
         ("the entry entered", &entered["entry_number"]),
@@ -495,8 +474,8 @@ async fn an_entry_is_read_with_its_number_wherever_it_is_read() {
     }
 }
 
-/// platform/examinations#Numbers at publication
-/// platform/examinations#Entry added after the publication
+/// platform/entries#Numbers at publication
+/// platform/entries#Entry added after the publication
 #[tokio::test]
 async fn each_entry_is_given_a_number_at_random_that_no_other_of_its_examination_has() {
     let published = Published::of_package(&numbered_package("numbers", 1..=1), 200).await;
@@ -514,25 +493,24 @@ async fn each_entry_is_given_a_number_at_random_that_no_other_of_its_examination
         "the numbers taken in the order of the names increase throughout"
     );
 
-    let record = send(
-        &published.instance,
-        &published.session,
-        (Method::POST, "/v1/candidate-records"),
-        Some(&json!({ "name": "Candidate late", "reference": "2027-late" })),
-        StatusCode::CREATED,
-    )
-    .await;
-    send(
-        &published.instance,
-        &published.session,
-        (
-            Method::POST,
+    let record = published
+        .instance
+        .post(
+            "/v1/candidate-records",
+            &published.session,
+            &json!({ "name": "Candidate late", "reference": "2027-late" }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
+    published
+        .instance
+        .post(
             &format!("/v1/examinations/{}/entries", published.examination),
-        ),
-        Some(&json!({ "candidate_records": [record["id"]] })),
-        StatusCode::OK,
-    )
-    .await;
+            &published.session,
+            &json!({ "candidate_records": [record["id"]] }),
+        )
+        .await
+        .json_with(StatusCode::OK);
     let late = numbers(&published)
         .await
         .into_iter()
@@ -549,25 +527,24 @@ async fn an_examination_is_published_before_its_first_candidate_who_enters_with_
     let mut published = Published::with_entries(0).await;
     assert_eq!(published.read().await["state"], "published");
 
-    let record = send(
-        &published.instance,
-        &published.session,
-        (Method::POST, "/v1/candidate-records"),
-        Some(&json!({ "name": "First buyer", "reference": "order-1" })),
-        StatusCode::CREATED,
-    )
-    .await;
-    send(
-        &published.instance,
-        &published.session,
-        (
-            Method::POST,
+    let record = published
+        .instance
+        .post(
+            "/v1/candidate-records",
+            &published.session,
+            &json!({ "name": "First buyer", "reference": "order-1" }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
+    published
+        .instance
+        .post(
             &format!("/v1/examinations/{}/entries", published.examination),
-        ),
-        Some(&json!({ "candidate_records": [record["id"]] })),
-        StatusCode::OK,
-    )
-    .await;
+            &published.session,
+            &json!({ "candidate_records": [record["id"]] }),
+        )
+        .await
+        .json_with(StatusCode::OK);
 
     published.codes = access_codes(
         &published.instance,
@@ -593,12 +570,13 @@ async fn an_examination_to_which_nobody_was_added_is_closed() {
     assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
     assert_eq!(published.read().await["state"], "closed");
     for list in ["results", "access-codes"] {
-        let read = read(
-            &published.instance,
-            &published.session,
-            &format!("/v1/examinations/{}/{list}", published.examination),
-        )
-        .await;
+        let read = published
+            .instance
+            .read(
+                &format!("/v1/examinations/{}/{list}", published.examination),
+                &published.session,
+            )
+            .await;
         assert_eq!(read["data"], json!([]), "{list}");
     }
 }

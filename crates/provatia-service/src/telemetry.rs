@@ -1,8 +1,9 @@
 //! OpenTelemetry metrics and traces, W3C Trace Context, and the observation
 //! of each request.
 //!
-//! A binary exports only once [`Telemetry::start`] installs the providers.
-//! Until then the global ones of the OpenTelemetry API are no-ops, so every
+//! A binary exports only once its [`Process`](crate::Process) starts with a
+//! collector and installs the providers. Until then the global ones of the
+//! OpenTelemetry API are no-ops, so every
 //! span and measurement made through them is discarded and nothing is sent;
 //! a span then carries the trace context of its parent alone, so that a
 //! request's log records still name the trace its client sent.
@@ -66,7 +67,7 @@ static REQUEST_DURATION: LazyLock<Histogram<f64>> = LazyLock::new(|| {
 
 /// The installed providers, which export until [`Telemetry::shutdown`].
 #[derive(Debug)]
-pub struct Telemetry {
+pub(crate) struct Telemetry {
     tracer_provider: SdkTracerProvider,
     meter_provider: SdkMeterProvider,
 }
@@ -78,7 +79,7 @@ impl Telemetry {
     /// # Errors
     ///
     /// Returns why an exporter cannot be built.
-    pub fn start(endpoint: &str, name: &'static str) -> Result<Self, TelemetryStartError> {
+    pub(crate) fn start(endpoint: &str, name: &'static str) -> Result<Self, TelemetryStartError> {
         let resource = Resource::builder_empty()
             .with_service_name(name)
             .with_attribute(KeyValue::new("service.version", VERSION))
@@ -131,7 +132,7 @@ impl Telemetry {
     /// provider's timeout does not bound (`SdkMeterProvider` 0.33), so each
     /// runs on a thread of its own, which the process leaves behind once the
     /// deadline passes.
-    pub async fn shutdown(self, deadline: tokio::time::Instant) {
+    pub(crate) async fn shutdown(self, deadline: tokio::time::Instant) {
         let Self {
             tracer_provider,
             meter_provider,
@@ -195,7 +196,7 @@ impl RequestContext {
 }
 
 /// The code of the problem a response states, which a refusal carries among
-/// its extensions for [`observe`] to log.
+/// its extensions for `observe` to log.
 #[derive(Debug, Clone)]
 pub struct RefusalCode(pub serde_json::Value);
 
@@ -231,13 +232,13 @@ impl Signal {
 /// `tracestate` headers of W3C Trace Context, in this process's requests
 /// and in those it sends, through the global propagator of the
 /// OpenTelemetry API.
-pub fn propagate_trace_context() {
+pub(crate) fn propagate_trace_context() {
     global::set_text_map_propagator(TraceContextPropagator::new());
 }
 
 /// The headers that carry the current trace context to the receiver of a
-/// request, empty when there is none or [`propagate_trace_context`] was not
-/// called.
+/// request, empty when there is none or no [`Process`](crate::Process) has
+/// started.
 #[must_use]
 pub fn trace_headers() -> HeaderMap {
     let mut headers = HeaderMap::new();
@@ -255,7 +256,7 @@ pub fn trace_headers() -> HeaderMap {
 /// when its client closes the connection or the grace period of a shutdown
 /// ends, is observed when it is dropped, with no status and the error
 /// `aborted`.
-pub async fn observe(mut request: Request, next: Next) -> Response {
+pub(crate) async fn observe(mut request: Request, next: Next) -> Response {
     let method = method_name(request.method());
     let parent = global::get_text_map_propagator(|propagator| {
         propagator.extract(&HeaderExtractor(request.headers()))
@@ -285,7 +286,7 @@ pub async fn observe(mut request: Request, next: Next) -> Response {
     response
 }
 
-/// Records the route a request matched, for [`observe`]. A request a
+/// Records the route a request matched, for `observe`. A request a
 /// nested service answers, such as a file of a served directory, matched no
 /// route template, and records none.
 pub async fn record_route(matched: Option<MatchedPath>, request: Request, next: Next) -> Response {

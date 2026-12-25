@@ -22,7 +22,7 @@ The kernel SHALL accept items, tests, sections, and stimuli as QTI 3.0.1 XML, st
 - **THEN** the returned XML is equivalent to the submitted document, its prompt holding `<p>Choose <em>one</em>.</p>`
 
 ### Requirement: Content identity
-A content object SHALL be identified within its tenant by its kind (item, test, section, or stimulus) and its QTI identifier. The kernel SHALL refuse with 409 the creation of a content object whose kind and QTI identifier are already in use; a new version SHALL declare the QTI identifier of its object, and each version of an object has a root and path of its own.
+A content object SHALL be identified within its tenant by its kind (item, test, section, or stimulus), which the root element of its documents gives, and its QTI identifier. The kernel SHALL refuse with 409 the creation of a content object whose kind and QTI identifier are already in use; a new version SHALL be of the kind and declare the QTI identifier of its object, and each version of an object has a root and path of its own.
 
 #### Scenario: QTI identifier in use
 - **WHEN** a client creates an item with the QTI identifier `q1` in a tenant that already holds an item `q1`
@@ -36,8 +36,16 @@ A content object SHALL be identified within its tenant by its kind (item, test, 
 - **WHEN** a client creates a new version of the item `red-planet` from a document whose identifier is `another-planet`
 - **THEN** the kernel refuses with 422 and the code `invalid_content`, and stores nothing
 
+#### Scenario: Version of another kind
+- **WHEN** a client creates a new version of the item `red-planet` from a stimulus whose identifier is `red-planet`
+- **THEN** the kernel refuses with 422 and the code `invalid_content`, and stores nothing
+
+#### Scenario: Document of no kind
+- **WHEN** a client creates content from a document whose root element is `qti-outcome-declaration`
+- **THEN** the kernel refuses with 422 and the code `invalid_content`, naming the element and the four it takes, and stores nothing
+
 ### Requirement: Immutable versions
-Every change to a content object SHALL create a new version, and retrieving a version SHALL always return the same content. A repeated creation of a version SHALL be answered with the version the first request stored, also when a later one exists. A request for a version of a test MAY name the version it follows, and SHALL then be refused with 409 and the code `stale_version` when the test has a later one.
+Every change to a content object SHALL create a new version, and retrieving a version SHALL always return the same content. A repeated creation of a version SHALL be answered with the version the first request stored, also when a later one exists. A request for a version MAY name the version it follows, and SHALL then be refused with 409 and the code `stale_version` when the object has a later one.
 
 #### Scenario: Updating an item
 - **WHEN** a client updates an item that has one version
@@ -130,7 +138,7 @@ The kernel SHALL list a tenant's content objects, each with the number of its la
 - **THEN** the item is listed with version 2
 
 ### Requirement: Reading a content object
-The kernel SHALL return a content object by its identifier, as of its latest version. It SHALL give a test with the version of each section, item, and stimulus that its version pins, and the path at which the root of the test holds each section, and SHALL give it as of an earlier version when the client names one.
+The kernel SHALL return a content object by its identifier, as of its latest version, or of an earlier one when the client names it. It SHALL give a test with the version of each section, item, and stimulus that its version pins, and the path at which the root of the test holds each section.
 
 #### Scenario: Test read with what it pins
 - **WHEN** a client reads by its identifier a test whose second version pins version 2 of a section document
@@ -190,7 +198,7 @@ The kernel SHALL return to a client holding `content:read` the latest version of
 - **THEN** the kernel responds with 404
 
 ### Requirement: Topic of an item
-An item SHALL have at most one topic, which belongs to the item and to none of its versions. A client holding `content:write` SHALL be able to state, change, and remove it, by a change conditional on the item as read; a client holding `content:read` SHALL read it with the item, list the items of one topic, and list the topics in use.
+An item SHALL have at most one topic, which belongs to the item and to none of its versions. A client holding `content:write` SHALL be able to state, change, and remove it, by a change conditional on the item as read; a client holding `content:read` SHALL read it with the item, list the items of one topic, and list the topics in use. The kernel SHALL refuse a topic for a test, a section, or a stimulus.
 
 #### Scenario: Items of a topic
 - **WHEN** a client states the topic `Ratios` for the items `q1` and `q2`, and lists the items of the topic `ratios`
@@ -199,6 +207,10 @@ An item SHALL have at most one topic, which belongs to the item and to none of i
 #### Scenario: Topic changed by two clients
 - **WHEN** two clients read an item and each states another topic for it, conditional on what they read
 - **THEN** the first is accepted, and the second is refused with 412
+
+#### Scenario: Topic of a test
+- **WHEN** a client states the topic `Ratios` for a test
+- **THEN** the kernel refuses with 422 and the code `invalid_request`, naming the member
 
 #### Scenario: Topics in use
 - **WHEN** the last item of the topic `Ratios` is given the topic `Percentages`, and a client lists the topics

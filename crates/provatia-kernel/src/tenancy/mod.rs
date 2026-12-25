@@ -1,10 +1,10 @@
 //! Tenancy: the tenant directory, which finds the database that holds a
 //! tenant and tells whether it is suspended, the tenant's asset key, and,
-//! in modules of their own, tenants, their API credentials and the scopes
-//! these carry, what a tenant used, and the deletion of a tenant.
+//! in modules of their own, tenants, their API credentials, the scopes these
+//! carry, and the authentication by them, and what a tenant used.
 
+pub(crate) mod authentication;
 pub mod credentials;
-pub mod deletion;
 pub mod scope;
 pub mod tenants;
 pub mod usage;
@@ -23,6 +23,7 @@ use tokio::task::AbortHandle;
 use uuid::Uuid;
 
 use self::tenants::TenantState;
+use crate::api::problem::{ApiError, Code};
 use crate::configuration::DatabaseName;
 use crate::database::notifications::Subject;
 use crate::database::{Database, Databases, Transaction, as_directory, directory_transaction};
@@ -53,7 +54,7 @@ const SUSPENSIONS_READ_DEADLINE: Duration = Duration::from_secs(3);
 /// read, so the instance refuses every tenant's requests once its last
 /// successful read began this long ago, the 5 seconds `specs/kernel/access`
 /// "Tenant suspension" and "Suspensions unread" allow.
-const SUSPENSIONS_KNOWN: Duration = Duration::from_secs(5);
+pub(crate) const SUSPENSIONS_KNOWN: Duration = Duration::from_secs(5);
 /// How long an identifier the directory does not hold is answered as
 /// unknown without reading the directory again. A tenant's identifier is
 /// made when the tenant is created, and no request holds it before, so a
@@ -126,10 +127,38 @@ impl Directory {
         &self.databases
     }
 
+    /// Refuses a request whose secret or grant is verified while `tenant`,
+    /// its tenant, is suspended, with the challenge of `realm` when the
+    /// request authenticates in one, and while the instance cannot tell
+    /// whether the tenant is suspended.
+    ///
+    /// # Errors
+    ///
+    /// Returns the 403 or the 503 problem.
+    pub(crate) fn require_active(
+        &self,
+        tenant: TenantId,
+        realm: Option<&'static str>,
+    ) -> Result<(), ApiError> {
+        match self.state(tenant) {
+            Some(TenantState::Active) => Ok(()),
+            Some(TenantState::Suspended | TenantState::Deleting) => {
+                let refusal = ApiError::new(Code::TenantSuspended, "the tenant is suspended");
+                Err(match realm {
+                    Some(realm) => refusal.with_challenge(realm, None),
+                    None => refusal,
+                })
+            }
+            None => Err(ApiError::new(
+                Code::TemporarilyUnavailable,
+                "the kernel instance has not read the suspended tenants for too long to tell whether the tenant is one",
+            )),
+        }
+    }
+
     /// Whether `tenant` is suspended, as the directory was last read, or
     /// `None` unless [`Directory::suspensions_known`].
-    #[must_use]
-    pub(crate) fn state(&self, tenant: TenantId) -> Option<TenantState> {
+    fn state(&self, tenant: TenantId) -> Option<TenantState> {
         let suspensions = self.suspensions();
         suspensions.known().then(|| {
             if suspensions.tenants.contains(&tenant) {
@@ -348,6 +377,20 @@ pub enum TenantLookupError {
     Database(#[from] sqlx::Error),
 }
 
+impl From<TenantLookupError> for ApiError {
+    /// A directory that names a database not configured is the operator's
+    /// to repair.
+    fn from(error: TenantLookupError) -> Self {
+        match error {
+            TenantLookupError::Database(error) => error.into(),
+            TenantLookupError::UnknownDatabase(_) => ApiError::internal(
+                "tenant directory lookup failed",
+                [("error", json!(log::chain(&error)))],
+            ),
+        }
+    }
+}
+
 /// The suspended tenants, as the directory was last read.
 #[derive(Debug)]
 struct Suspensions {
@@ -435,7 +478,17 @@ async fn keep_reading_suspensions(directory: Arc<Directory>) {
 
 #[cfg(test)]
 mod tests {
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+
     use super::*;
+
+    #[test]
+    fn a_tenant_not_found_for_a_busy_database_is_answered_as_unavailable() {
+        let busy = TenantLookupError::Database(sqlx::Error::PoolTimedOut);
+        let problem = ApiError::from(busy).into_response();
+        assert_eq!(problem.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
 
     fn suspensions() -> Suspensions {
         Suspensions {

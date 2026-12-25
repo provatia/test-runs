@@ -30,29 +30,37 @@ use uuid::Uuid;
 use self::reading::{PackagedAsset, ReadPackage, read_package};
 pub(super) use self::reading::{file_problems, limits};
 use self::storing::Storing;
-use super::ContentKind;
-use super::assessment_items::Item;
-use super::assessment_sections::Section;
-use super::assessment_stimuli::Stimulus;
-use super::assessment_tests::{self, Test};
 use super::assets::{self, Asset, MAX_ASSET_BYTES};
-use super::{roots, versions};
-use crate::api::authentication::Credential;
+use super::objects::{self, ContentObject};
+use super::roots;
 use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiError, ContentTurnProblems, Problem};
 use crate::database::{Transaction, tenant_transaction, uninterrupted};
 use crate::events;
-use crate::id::{RootId, TenantId};
-use crate::instance::Instance;
+use crate::id::{ContentKind, RootId, TenantId};
 use crate::storage::{AssetObject, MAX_UPLOAD_BYTES, Naming, Storage, UPLOAD_PART_BYTES};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
+use crate::turns::Turns;
 
 /// The bytes of packages an instance holds at once: 256 MiB, what an export
 /// of the largest size takes, its files and the archive it writes of up to
 /// [`MAX_PACKAGE_BYTES`] each. An import takes the declared length of its
 /// body before it reads it; one beyond them waits.
-pub(crate) const MAX_HELD_PACKAGE_BYTES: usize = 2 * MAX_PACKAGE_BYTES;
+const MAX_HELD_PACKAGE_BYTES: usize = 2 * MAX_PACKAGE_BYTES;
+
+/// The turns of the packages an instance imports and exports, of which it
+/// holds the models and the files of one at a time, and at most
+/// [`MAX_HELD_PACKAGE_BYTES`].
+#[derive(Debug, Clone)]
+pub(crate) struct PackageTurns(pub(super) Turns);
+
+impl Default for PackageTurns {
+    fn default() -> Self {
+        Self(Turns::new(MAX_HELD_PACKAGE_BYTES))
+    }
+}
 
 /// The assets an import stores in the object store at once, and an export
 /// reads from it.
@@ -72,13 +80,13 @@ pub(crate) struct Import {
     /// The root that holds the package's content.
     root: RootId,
     /// The tests, by path, each with what its version pins.
-    tests: Vec<Test>,
+    tests: Vec<ContentObject>,
     /// The sections, by path.
-    sections: Vec<Section>,
+    sections: Vec<ContentObject>,
     /// The items, by path.
-    items: Vec<Item>,
+    items: Vec<ContentObject>,
     /// The stimuli, by path.
-    stimuli: Vec<Stimulus>,
+    stimuli: Vec<ContentObject>,
     /// The assets, by path.
     assets: Vec<Asset>,
 }
@@ -109,7 +117,8 @@ pub(crate) struct Import {
 )]
 pub(crate) async fn import(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(PackageTurns(packages)): State<PackageTurns>,
+    State(storage): State<Storage>,
     idempotency_key: IdempotencyKey,
     headers: HeaderMap,
     mut body: Body,
@@ -123,7 +132,6 @@ pub(crate) async fn import(
     // The body is received before the import takes its turn, so that a slow
     // client holds up no other, within the bytes the instance holds of
     // packages.
-    let packages = &instance.packages;
     let received = packages.room_for_body(&mut body, MAX_PACKAGE_BYTES).await?;
     let body = read_limited(body, MAX_PACKAGE_BYTES, MAX_BODY_READ_TIME).await?;
     let turn = packages.take().await?;
@@ -132,7 +140,7 @@ pub(crate) async fn import(
     // own timeout being shorter than the import, finds the import made.
     let import = uninterrupted(async move {
         let _held = (received, turn);
-        store(&credential, &instance.storage, &idempotency_key, body).await
+        store(&credential, &storage, &idempotency_key, body).await
     })
     .await?;
     Ok((StatusCode::CREATED, Json(import)))
@@ -325,14 +333,23 @@ async fn name(
         }
         Claim::Repeat(earlier) => (RootId::from(earlier), Vec::new()),
     };
-    let import = Import {
+    let mut import = Import {
         root,
-        tests: assessment_tests::list_imported(&mut transaction, root).await?,
-        sections: versions::list_imported(&mut transaction, ContentKind::Section, root).await?,
-        items: versions::list_imported(&mut transaction, ContentKind::Item, root).await?,
-        stimuli: versions::list_imported(&mut transaction, ContentKind::Stimulus, root).await?,
+        tests: Vec::new(),
+        sections: Vec::new(),
+        items: Vec::new(),
+        stimuli: Vec::new(),
         assets: assets::list_by_root(&mut transaction, root).await?,
     };
+    for object in objects::list_imported(&mut transaction, root).await? {
+        let of_kind = match object.id.kind {
+            ContentKind::Test => &mut import.tests,
+            ContentKind::Section => &mut import.sections,
+            ContentKind::Item => &mut import.items,
+            ContentKind::Stimulus => &mut import.stimuli,
+        };
+        of_kind.push(object);
+    }
     // Last, since they hold back the later events of every tenant of the
     // database until the transaction ends.
     events::insert_all(&mut transaction, credential.tenant, events).await?;

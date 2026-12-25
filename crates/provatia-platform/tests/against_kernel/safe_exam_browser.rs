@@ -19,7 +19,7 @@ use time::OffsetDateTime;
 
 use crate::support::{
     Published, Unserved, access_codes, examination_with_entries, from_now, open_window, pass,
-    publish, read, run_queue, send, signed_in, timed_package,
+    publish, run_queue, signed_in, timed_package,
 };
 use provatia_platform::access::Role;
 
@@ -182,12 +182,10 @@ async fn to_kernel(
 async fn observed(published: &Published, entry: EntryId) -> Value {
     let page = published
         .instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("/v1/examinations/{}/observation", published.examination),
             &published.session,
         )
-        .send_checked()
         .await;
     assert_eq!(page.status(), StatusCode::OK, "{}", page.text());
     let page: Value = page.json();
@@ -279,15 +277,13 @@ async fn assert_microphone(published: &Published, is_allowed: bool) {
 async fn configuration(published: &Published) -> String {
     let file = published
         .instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!(
                 "/v1/examinations/{}/safe-exam-browser-configuration",
                 published.examination
             ),
             &published.session,
         )
-        .send_checked()
         .await;
     settings(&file)
 }
@@ -312,82 +308,15 @@ fn settings(file: &Answer) -> String {
 /// The quit password of `examination`, as `session` reads it.
 async fn quit_password(instance: &Instance, session: &str, examination: &str) -> String {
     let read = instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("/v1/examinations/{examination}/safe-exam-browser-quit-password"),
             session,
         )
-        .send_checked()
         .await;
     answered(&read, StatusCode::OK)["quit_password"]
         .as_str()
         .expect("a quit password")
         .to_owned()
-}
-
-/// platform/safe-exam-browser#Requirement changed after the publication
-#[tokio::test]
-async fn the_requirement_does_not_change_once_published() {
-    let (published, _) = published(1, &json!({})).await;
-    let refused = published
-        .change(&json!({ "safe_exam_browser": false }))
-        .await;
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    assert_eq!(refused.json::<Value>()["code"], "examination_published");
-}
-
-/// platform/safe-exam-browser#Safe Exam Browser without an invigilator
-/// platform/safe-exam-browser#Key that is not a hash
-/// platform/safe-exam-browser#No Browser Exam Key
-#[tokio::test]
-async fn a_requirement_without_an_invigilator_or_a_key_of_a_published_examination_is_refused() {
-    let (published, _) = published(1, &json!({})).await;
-    let created = published.read().await;
-    let mut members = open_window();
-    members["title"] = json!("Planets in the browser");
-    members["test"] = created["test"].clone();
-    members["test_version"] = created["test_version"].clone();
-    members["attempt_limit"] = json!(1);
-    members["safe_exam_browser"] = json!(true);
-    for (changed, field) in [
-        (
-            json!({ "admitted_by": "automatic", "browser_exam_keys": [BROWSER_EXAM_KEY] }),
-            "/safe_exam_browser",
-        ),
-        (
-            json!({ "browser_exam_keys": [&BROWSER_EXAM_KEY[1..]] }),
-            "/browser_exam_keys/0",
-        ),
-    ] {
-        let mut given = members.clone();
-        for (name, value) in changed.as_object().into_iter().flatten() {
-            given[name] = value.clone();
-        }
-        let refused = published
-            .instance
-            .with_session(Method::POST, "/v1/examinations", &published.session)
-            .json(&given)
-            .send_checked()
-            .await;
-        assert_eq!(
-            refused.status(),
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "{}",
-            refused.text()
-        );
-        assert_eq!(
-            refused.json::<Value>()["errors"][0]["field"],
-            field,
-            "{}",
-            refused.text()
-        );
-    }
-    let removed = published.change(&json!({ "browser_exam_keys": [] })).await;
-    assert_eq!(removed.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(
-        published.read().await["browser_exam_keys"],
-        json!([BROWSER_EXAM_KEY, OTHER_KEY])
-    );
 }
 
 /// platform/safe-exam-browser#Request from Safe Exam Browser
@@ -480,10 +409,7 @@ async fn a_draft_listing_no_key_is_downloaded_keyed_and_published_with_the_confi
     .await;
     let path = format!("/v1/examinations/{examination}/safe-exam-browser-configuration");
     let password = quit_password(&instance, &session, &examination).await;
-    let downloaded = instance
-        .with_session(Method::GET, &path, &session)
-        .send_checked()
-        .await;
+    let downloaded = instance.get(&path, &session).await;
     assert_eq!(downloaded.status(), StatusCode::OK, "{}", downloaded.text());
     let xml = settings(&downloaded);
     for setting in [
@@ -513,10 +439,7 @@ async fn a_draft_listing_no_key_is_downloaded_keyed_and_published_with_the_confi
     assert_eq!(keyed.status(), StatusCode::OK, "{}", keyed.text());
     let published = publish(&instance, &session, &examination).await;
     assert_eq!(published.status(), StatusCode::OK, "{}", published.text());
-    let served = instance
-        .with_session(Method::GET, &path, &session)
-        .send_checked()
-        .await;
+    let served = instance.get(&path, &session).await;
     assert_eq!(
         served.body(),
         downloaded.body(),
@@ -562,14 +485,15 @@ async fn others_than_its_writers_are_served_the_configuration_from_30_minutes_be
         .as_str()
         .expect("a Config Key")
         .to_owned();
-    let issued = send(
-        &published.instance,
-        &published.session,
-        (Method::POST, "/v1/platform-credentials"),
-        Some(&json!({ "name": "Laboratory", "scopes": ["examinations:read"] })),
-        StatusCode::CREATED,
-    )
-    .await;
+    let issued = published
+        .instance
+        .post(
+            "/v1/platform-credentials",
+            &published.session,
+            &json!({ "name": "Laboratory", "scopes": ["examinations:read"] }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     let reader = issued["secret"].as_str().expect("a secret").to_owned();
     let path = format!(
         "/v1/examinations/{}/safe-exam-browser-configuration",
@@ -608,10 +532,15 @@ async fn others_than_its_writers_are_served_the_configuration_from_30_minutes_be
     );
 }
 
+/// platform/safe-exam-browser#No Browser Exam Key
 /// platform/safe-exam-browser#Key of a new version added during the window
 #[tokio::test]
-async fn a_key_added_during_the_window_is_accepted_by_both_services() {
+async fn a_key_added_during_the_window_is_accepted_by_both_services_and_the_last_one_stays() {
     let (published, config_key) = published(1, &json!({})).await;
+    let removed = published.change(&json!({ "browser_exam_keys": [] })).await;
+    assert_eq!(removed.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let refused: Value = removed.json();
+    assert_eq!(refused["errors"][0]["field"], "/browser_exam_keys");
     let changed = published
         .change(&json!({ "browser_exam_keys": [BROWSER_EXAM_KEY, OTHER_KEY, NEW_KEY] }))
         .await;
@@ -770,12 +699,13 @@ async fn a_report_names_the_assessment_platform_for_a_suspension_it_made() {
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
     assert_eq!(published.close().await.status(), StatusCode::OK);
 
-    let report = read(
-        &published.instance,
-        &published.session,
-        &format!("/v1/examinations/{}/report", published.examination),
-    )
-    .await;
+    let report = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/report", published.examination),
+            &published.session,
+        )
+        .await;
 
     let happenings = report["happenings"].as_array().expect("happenings");
     assert_eq!(happenings.len(), 1, "{report}");

@@ -76,7 +76,7 @@ flowchart LR
   platform & platform2 -- nginx --> k1 & k2
 ```
 
-k6 and nginx run on all four. The write-ahead log is in memory, so a latency leaves out the flush of a disk, which [Write-ahead log flush](../docs/kernel.md#write-ahead-log-flush) tells an operator to add.
+k6 and nginx run on all four. The write-ahead log is in memory, so a latency leaves out the flush of a disk, which [Write-ahead log flush](../docs/installing.md#write-ahead-log-flush) tells an operator to add.
 
 ## Budgets
 

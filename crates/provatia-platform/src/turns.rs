@@ -14,7 +14,7 @@ use crate::id::OrganizationId;
 /// How long a request waits for its turn, as long as for a connection to the
 /// database or a lock, and then asks its client to wait. Chosen, not
 /// measured.
-pub const TURN_WAIT: Duration = Duration::from_secs(10);
+pub(crate) const TURN_WAIT: Duration = Duration::from_secs(10);
 
 /// One of `turns`, or none when none was free within [`TURN_WAIT`].
 pub(crate) async fn turn(turns: &Arc<Semaphore>) -> Option<OwnedSemaphorePermit> {

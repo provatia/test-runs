@@ -5,9 +5,8 @@ use std::process::Command;
 
 use provatia_platform::configuration;
 use provatia_service_testing::TestDatabase;
-use serde_json::Value;
 
-use crate::instance::{PlatformDatabase, Served};
+use crate::instance::PlatformDatabase;
 use crate::support::KERNEL;
 
 /// The tables of the database at `database`, other than the system's.
@@ -21,7 +20,7 @@ async fn tables(database: &TestDatabase) -> Vec<String> {
     .expect("the database's tables")
 }
 
-/// platform/operations#Required variable missing
+/// services/operations#Required variable missing
 #[tokio::test]
 async fn serving_without_the_kernel_url_exits_with_status_2_naming_it() {
     let database = TestDatabase::create().await;
@@ -42,7 +41,7 @@ async fn serving_without_the_kernel_url_exits_with_status_2_naming_it() {
     );
 }
 
-/// platform/operations#Address of the kernel with a path
+/// services/operations#Address of the kernel with a path
 #[tokio::test]
 async fn an_invalid_value_is_named_and_not_shown() {
     let database = TestDatabase::create().await;
@@ -101,24 +100,20 @@ async fn serving_without_the_fonts_of_the_report_documents_exits_with_status_2_n
     assert!(stderr.contains("fetch-fonts.sh"), "{stderr}");
 }
 
-/// platform/operations#Version of a running instance
+/// services/operations#Refusal and failure of a command
 #[tokio::test]
-async fn an_instance_names_in_its_log_the_version_its_executable_prints() {
-    let executable = env!("CARGO_BIN_EXE_provatia-platform");
-    let printed = provatia_service_testing::output(Command::new(executable).arg("--version"))
-        .expect("the assessment platform runs and exits");
+async fn text_that_is_no_api_credential_is_refused_and_not_shown() {
     let database = PlatformDatabase::create().await;
-    let served = Served::start(&database, executable, KERNEL, &[]).await;
-    let started: Value = served
-        .log()
-        .iter()
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .find(|record: &Value| record["message"] == "listening")
-        .expect("the assessment platform logs that it listens");
-    let version = started["version"].as_str().expect("a version");
-    assert_eq!(printed.status.code(), Some(0));
-    assert_eq!(
-        String::from_utf8_lossy(&printed.stdout).trim_end(),
-        format!("provatia-platform {version}")
-    );
+
+    let output = provatia_service_testing::output_with_input(
+        database
+            .command(env!("CARGO_BIN_EXE_provatia-platform"), KERNEL)
+            .args(["organization", "create", "--name", "Northfield"]),
+        b"pvk_secret\n".to_vec(),
+    )
+    .expect("the assessment platform runs and exits");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(!stderr.contains("pvk_secret"), "{stderr}");
 }

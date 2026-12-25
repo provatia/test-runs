@@ -19,15 +19,13 @@ use tokio::time::Instant;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::api::authentication::Credential;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
 use crate::api::separated::separated;
 use crate::database::notifications::Subject;
 use crate::database::{Transaction, tenant_transaction};
-use crate::id::{
-    AttemptId, CredentialId, DeliveryId, ItemId, ResultId, SectionId, StimulusId, TenantId, TestId,
-};
+use crate::id::{AttemptId, ContentId, ContentKind, CredentialId, DeliveryId, ResultId, TenantId};
 use crate::tenancy;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 use provatia_api::parameter;
 
@@ -140,6 +138,16 @@ pub(crate) enum EventActor {
     Kernel,
 }
 
+impl Credential {
+    /// The credential as the actor of an event.
+    #[must_use]
+    pub(crate) fn actor(&self) -> EventActor {
+        EventActor::Credential {
+            credential: self.id,
+        }
+    }
+}
+
 impl EventActor {
     /// The actor as stored: its kind, and the credential it names.
     pub(crate) fn stored(self) -> (ActorKind, Option<Uuid>) {
@@ -168,10 +176,7 @@ impl EventActor {
 /// The resource an event concerns.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Resource {
-    Item(ItemId),
-    Test(TestId),
-    Section(SectionId),
-    Stimulus(StimulusId),
+    Content(ContentId),
     Delivery(DeliveryId),
     Attempt(AttemptId),
     Result(ResultId),
@@ -182,10 +187,12 @@ pub(crate) enum Resource {
 impl Resource {
     fn resource_type(self) -> ResourceType {
         match self {
-            Resource::Item(_) => ResourceType::Item,
-            Resource::Test(_) => ResourceType::Test,
-            Resource::Section(_) => ResourceType::Section,
-            Resource::Stimulus(_) => ResourceType::Stimulus,
+            Resource::Content(id) => match id.kind {
+                ContentKind::Item => ResourceType::Item,
+                ContentKind::Test => ResourceType::Test,
+                ContentKind::Section => ResourceType::Section,
+                ContentKind::Stimulus => ResourceType::Stimulus,
+            },
             Resource::Delivery(_) => ResourceType::Delivery,
             Resource::Attempt(_) => ResourceType::Attempt,
             Resource::Result(_) => ResourceType::Result,
@@ -197,10 +204,7 @@ impl Resource {
     /// does not have.
     fn uuid(self) -> Option<Uuid> {
         match self {
-            Resource::Item(id) => Some(id.uuid()),
-            Resource::Test(id) => Some(id.uuid()),
-            Resource::Section(id) => Some(id.uuid()),
-            Resource::Stimulus(id) => Some(id.uuid()),
+            Resource::Content(id) => Some(id.uuid),
             Resource::Delivery(id) => Some(id.uuid()),
             Resource::Attempt(id) => Some(id.uuid()),
             Resource::Result(id) => Some(id.uuid()),
@@ -602,10 +606,10 @@ impl ResourceType {
     /// candidate's have not.
     fn prefix(self) -> Option<&'static str> {
         match self {
-            ResourceType::Item => Some(ItemId::PREFIX),
-            ResourceType::Test => Some(TestId::PREFIX),
-            ResourceType::Section => Some(SectionId::PREFIX),
-            ResourceType::Stimulus => Some(StimulusId::PREFIX),
+            ResourceType::Item => Some(ContentKind::Item.prefix()),
+            ResourceType::Test => Some(ContentKind::Test.prefix()),
+            ResourceType::Section => Some(ContentKind::Section.prefix()),
+            ResourceType::Stimulus => Some(ContentKind::Stimulus.prefix()),
             ResourceType::Delivery => Some(DeliveryId::PREFIX),
             ResourceType::Attempt => Some(AttemptId::PREFIX),
             ResourceType::Result => Some(ResultId::PREFIX),

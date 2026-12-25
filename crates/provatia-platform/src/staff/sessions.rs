@@ -21,7 +21,6 @@ use sqlx::{PgConnection, PgPool};
 use thiserror::Error;
 use time::OffsetDateTime;
 use tokio::time::Instant;
-use uuid::Uuid;
 
 use super::device_cookies::{self, Counted};
 use super::passwords::{self, HashError, Hashing, Password, Turn};
@@ -33,12 +32,12 @@ use crate::queue::{self, Kind};
 use crate::records::{self, Actor, AuditRecord};
 
 /// How long a staff session lasts without a request.
-pub const IDLE_TIMEOUT: Duration = Duration::from_hours(1);
+pub(crate) const IDLE_TIMEOUT: Duration = Duration::from_hours(1);
 /// How long a staff session lasts in all: one working day.
-pub const LIFETIME: Duration = Duration::from_hours(12);
+pub(crate) const LIFETIME: Duration = Duration::from_hours(12);
 /// How long a password and a one-time password given in a staff session
 /// confirm who its staff member is.
-pub const CONFIRMATION_VALIDITY: Duration = Duration::from_mins(10);
+pub(crate) const CONFIRMATION_VALIDITY: Duration = Duration::from_mins(10);
 /// The longest `User-Agent` header kept of a sign-in, in bytes. Chosen, not
 /// measured.
 const MAX_USER_AGENT_BYTES: usize = 512;
@@ -73,9 +72,9 @@ impl fmt::Debug for Credentials<'_> {
 /// of the device cookie the browser is given.
 pub struct Started {
     /// The staff session's secret.
-    pub session: String,
+    pub(crate) session: String,
     /// The device cookie's secret.
-    pub device_cookie: String,
+    pub(crate) device_cookie: String,
 }
 
 impl fmt::Debug for Started {
@@ -238,9 +237,9 @@ async fn start(
          (staff_session_id, organization_id, staff_member_id, secret_digest, user_agent)
          VALUES ($1, $2, $3, $4, $5)",
     )
-    .bind(StaffSessionId::generate().uuid())
-    .bind(member.organization.uuid())
-    .bind(member.staff_member.uuid())
+    .bind(StaffSessionId::generate())
+    .bind(member.organization)
+    .bind(member.staff_member)
     .bind(secret_digest(&secret))
     .bind(
         user_agent
@@ -380,7 +379,7 @@ async fn check(
 ///
 /// Returns that the code was used or the staff session ended meanwhile, or
 /// the database's error.
-pub async fn confirm(
+pub(crate) async fn confirm(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     checked: &Reauthenticated,
@@ -393,8 +392,8 @@ pub async fn confirm(
         "UPDATE staff_sessions SET secret_digest = $3, confirmed_at = now()
          WHERE staff_session_id = $1 AND staff_member_id = $2",
     )
-    .bind(session.uuid())
-    .bind(checked.staff_member.uuid())
+    .bind(session)
+    .bind(checked.staff_member)
     .bind(secret_digest(&secret))
     .execute(transaction)
     .await?;
@@ -408,11 +407,7 @@ pub async fn confirm(
 /// Whether the staff member of the staff session `session`, of the
 /// organisation `transaction` acts for, signed in with it or confirmed who
 /// they are in it within [`CONFIRMATION_VALIDITY`].
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn is_confirmed(
+pub(crate) async fn is_confirmed(
     transaction: &mut PgConnection,
     session: StaffSessionId,
 ) -> Result<bool, sqlx::Error> {
@@ -422,7 +417,7 @@ pub async fn is_confirmed(
              WHERE staff_session_id = $1 AND confirmed_at > now() - make_interval(secs => $2)
          )",
     )
-    .bind(session.uuid())
+    .bind(session)
     .bind(CONFIRMATION_VALIDITY.as_secs_f64())
     .fetch_one(transaction)
     .await
@@ -445,7 +440,7 @@ pub async fn change_password(
 ) -> Result<String, SignInError> {
     let secret = confirm(transaction, organization, checked, session).await?;
     sqlx::query("UPDATE staff_members SET password_hash = $2 WHERE staff_member_id = $1")
-        .bind(checked.staff_member.uuid())
+        .bind(checked.staff_member)
         .bind(hash)
         .execute(&mut *transaction)
         .await?;
@@ -468,7 +463,7 @@ pub async fn authenticate(
         return Ok(None);
     };
     let mut transaction = organization_transaction(pool, organization).await?;
-    let found: Option<(Uuid, Uuid)> = sqlx::query_as(
+    let found: Option<(StaffSessionId, StaffMemberId)> = sqlx::query_as(
         "WITH session AS (
              SELECT staff_session_id, staff_member_id FROM staff_sessions
              WHERE secret_digest = $1
@@ -492,33 +487,29 @@ pub async fn authenticate(
     Ok(found.map(|(session, staff_member)| {
         let signed_in = SignedIn {
             organization,
-            staff_member: StaffMemberId::from(staff_member),
+            staff_member,
         };
-        (StaffSessionId::from(session), signed_in)
+        (session, signed_in)
     }))
 }
 
 /// A staff session as its staff member sees it.
 #[derive(Debug, sqlx::FromRow)]
-pub struct OwnSession {
+pub(crate) struct OwnSession {
     /// Its identifier.
-    #[sqlx(rename = "staff_session_id", try_from = "Uuid")]
-    pub id: StaffSessionId,
+    #[sqlx(rename = "staff_session_id")]
+    pub(crate) id: StaffSessionId,
     /// When its staff member signed in.
-    pub started_at: OffsetDateTime,
+    pub(crate) started_at: OffsetDateTime,
     /// When it made its last request, up to a minute before it did.
-    pub last_request_at: OffsetDateTime,
+    pub(crate) last_request_at: OffsetDateTime,
     /// What the browser said of itself at the sign-in, if anything.
-    pub user_agent: Option<String>,
+    pub(crate) user_agent: Option<String>,
 }
 
 /// A page of the staff sessions of `staff_member`, of the organisation
 /// `transaction` acts for, that have not ended, oldest first.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
     page: PageRequest,
@@ -530,7 +521,7 @@ pub async fn list(
            AND started_at > now() - make_interval(secs => $4)
          ORDER BY staff_session_id LIMIT $5",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(page.after().unwrap_or_default())
     .bind(IDLE_TIMEOUT.as_secs_f64())
     .bind(LIFETIME.as_secs_f64())
@@ -541,11 +532,7 @@ pub async fn list(
 
 /// Ends the staff session `session` of `staff_member`, of the organisation
 /// `transaction` acts for, and returns whether it had not ended.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_own(
+pub(crate) async fn delete_own(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
     session: StaffSessionId,
@@ -556,8 +543,8 @@ pub async fn delete_own(
            AND last_request_at > now() - make_interval(secs => $3)
            AND started_at > now() - make_interval(secs => $4)",
     )
-    .bind(staff_member.uuid())
-    .bind(session.uuid())
+    .bind(staff_member)
+    .bind(session)
     .bind(IDLE_TIMEOUT.as_secs_f64())
     .bind(LIFETIME.as_secs_f64())
     .execute(transaction)
@@ -567,38 +554,29 @@ pub async fn delete_own(
 
 /// Ends the staff sessions of `staff_member`, of the organisation
 /// `transaction` acts for, but `kept`, and returns those that had not ended.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_others(
+pub(crate) async fn delete_others(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
     kept: StaffSessionId,
 ) -> Result<Vec<StaffSessionId>, sqlx::Error> {
-    let ended: Vec<Uuid> = sqlx::query_scalar(
+    sqlx::query_scalar(
         "DELETE FROM staff_sessions
          WHERE staff_member_id = $1 AND staff_session_id <> $2
            AND last_request_at > now() - make_interval(secs => $3)
            AND started_at > now() - make_interval(secs => $4)
          RETURNING staff_session_id",
     )
-    .bind(staff_member.uuid())
-    .bind(kept.uuid())
+    .bind(staff_member)
+    .bind(kept)
     .bind(IDLE_TIMEOUT.as_secs_f64())
     .bind(LIFETIME.as_secs_f64())
     .fetch_all(transaction)
-    .await?;
-    Ok(ended.into_iter().map(StaffSessionId::from).collect())
+    .await
 }
 
 /// Deletes the staff sessions of the organisation `transaction` acts for
 /// that have ended by [`IDLE_TIMEOUT`] or [`LIFETIME`].
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
+pub(crate) async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
     sqlx::query(
         "DELETE FROM staff_sessions
          WHERE last_request_at <= now() - make_interval(secs => $1)
@@ -613,11 +591,7 @@ pub async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::
 
 /// When the first of the staff sessions of the organisation `transaction` acts
 /// for expires, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_first_expiry(
+pub(crate) async fn load_first_expiry(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
@@ -633,11 +607,10 @@ pub async fn load_first_expiry(
 
 /// Ends the staff session of `secret`, of the organisation `transaction`
 /// acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn sign_out(transaction: &mut PgConnection, secret: &str) -> Result<(), sqlx::Error> {
+pub(crate) async fn sign_out(
+    transaction: &mut PgConnection,
+    secret: &str,
+) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM staff_sessions WHERE secret_digest = $1")
         .bind(secret_digest(secret))
         .execute(transaction)
@@ -648,11 +621,7 @@ pub async fn sign_out(transaction: &mut PgConnection, secret: &str) -> Result<()
 /// Ends the staff session of `secret`, whoever's it is, and records its
 /// sign-out: another has started in the browser that held it. A `secret` of
 /// none that lasts changes nothing.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn end_former(pool: &PgPool, secret: &str) -> Result<(), sqlx::Error> {
+pub(crate) async fn end_former(pool: &PgPool, secret: &str) -> Result<(), sqlx::Error> {
     let Some((_, member)) = authenticate(pool, secret).await? else {
         return Ok(());
     };
@@ -664,16 +633,12 @@ pub async fn end_former(pool: &PgPool, secret: &str) -> Result<(), sqlx::Error> 
 
 /// Ends every staff session of `staff_member`, of the organisation
 /// `transaction` acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(
+pub(crate) async fn delete(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM staff_sessions WHERE staff_member_id = $1")
-        .bind(staff_member.uuid())
+        .bind(staff_member)
         .execute(transaction)
         .await?;
     Ok(())
@@ -694,7 +659,7 @@ async fn use_code(
          WHERE staff_member_id = $1 AND totp_last_step < $2 AND deactivated_at IS NULL
            AND password_hash = $3",
     )
-    .bind(checked.staff_member.uuid())
+    .bind(checked.staff_member)
     .bind(checked.step)
     .bind(&checked.password_hash)
     .execute(transaction)
@@ -724,7 +689,7 @@ async fn stored_secrets(
         "SELECT password_hash, totp_secret, totp_last_step FROM staff_members
          WHERE staff_member_id = $1 AND deactivated_at IS NULL",
     )
-    .bind(member.staff_member.uuid())
+    .bind(member.staff_member)
     .fetch_optional(&mut *transaction)
     .await?;
     transaction.commit().await?;

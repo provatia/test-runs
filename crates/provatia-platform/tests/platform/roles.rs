@@ -122,6 +122,7 @@ fn each_operation_that_takes_a_json_body_is_sent_one() {
 /// platform/access#Record of an entry
 /// platform/access#Missing scope
 /// platform/access#Score changed with the scope that releases
+/// platform/access#Question written with a read scope
 #[tokio::test]
 async fn each_operation_is_refused_a_credential_with_every_scope_but_its_own() {
     let office = Office::open().await;
@@ -223,6 +224,8 @@ async fn each_role_is_refused_exactly_the_operations_whose_scope_it_lacks() {
 
 /// platform/access#Platform credential creating a staff member
 /// platform/access#Invigilator lists staff members
+/// platform/candidates#Photos turned on by a platform credential
+/// platform/examinations#Retention given by a platform credential
 #[tokio::test]
 async fn administration_is_refused_to_every_request_but_an_administrators_staff_session() {
     let office = Office::open().await;

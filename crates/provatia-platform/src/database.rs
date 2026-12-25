@@ -1,7 +1,6 @@
-//! The assessment platform's PostgreSQL database: connecting to it, the
-//! outbox that notifies the changes committed on it, its migrations and the
-//! check that this release may serve it, the record of the key its secrets
-//! are sealed under, and the two ways a transaction is opened on it.
+//! The assessment platform's PostgreSQL database: what this release brings
+//! for it, the outbox that notifies the changes committed on it, and the two
+//! ways a transaction is opened on it.
 //!
 //! The migrations define two roles, and every transaction takes one: an
 //! organisation's, whose rows row-level security limits to the
@@ -12,24 +11,13 @@
 use std::time::Duration;
 
 use provatia_service::notifications::Outbox;
-use provatia_service::schema::{self, SchemaError};
-use provatia_service::sealing::SealingKey;
-use provatia_service::sealing::SealingKeys;
-use provatia_service::secret_key::{self, SecretKeyError};
 use provatia_service::transactions::{LONGEST_SILENCE, Transaction};
-use provatia_service::{connect_options, pool_options, within};
-use sqlx::migrate::{MigrateError, Migrator};
+use provatia_service::{ServiceDatabase, within};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 
 use crate::configuration::SECRET_KEYS;
 use crate::id::OrganizationId;
 use crate::notifications::Subject;
-
-/// The size of an instance's connection pool. A request holds a connection
-/// for a statement or a short transaction only, never while it waits for
-/// the kernel. Several instances stay within the 100 connections
-/// PostgreSQL allows by default (`max_connections`).
-const POOL_SIZE: u32 = 10;
 
 /// How long work that no request triggers waits for the database before it
 /// fails, to be repeated: for each transaction of the follower, and for all
@@ -50,22 +38,12 @@ pub async fn in_background<T, E: From<sqlx::Error>>(
     within(BACKGROUND_TIMEOUT, async { Ok(operation.await) }).await?
 }
 
-static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
-
-/// Connects to the database at `url` with a pool of 10 connections, and
-/// the limits `provatia_service` sets on connecting, statements, and lock
-/// waits.
-///
-/// # Errors
-///
-/// Returns why `url` is not a PostgreSQL URL, or the database cannot be
-/// reached.
-pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
-    pool_options()
-        .max_connections(POOL_SIZE)
-        .connect_with(connect_options(url)?)
-        .await
-}
+/// The assessment platform's database, as this release holds it.
+pub static DATABASE: ServiceDatabase = ServiceDatabase {
+    migrator: sqlx::migrate!("./migrations"),
+    migrate: "provatia-platform migrate",
+    keys: SECRET_KEYS,
+};
 
 /// The database as a change reaches it: the pool of connections to it, and
 /// the outbox that notifies the changes committed on it, so that a waiting
@@ -105,52 +83,6 @@ impl Database {
     pub async fn notifications_sent(&self) {
         self.outbox.flushed().await;
     }
-}
-
-/// Applies the migrations the database lacks.
-///
-/// # Errors
-///
-/// Returns why a migration failed.
-pub async fn migrate(pool: &PgPool) -> Result<(), MigrateError> {
-    MIGRATOR.run(pool).await
-}
-
-/// Checks that the database of `pool` holds every migration of this
-/// release, as this release embeds it.
-///
-/// # Errors
-///
-/// Returns why the record of the migrations applied cannot be read, or the
-/// first migration the database lacks or holds as it stood before an edit.
-pub async fn check_schema(pool: &PgPool) -> Result<(), SchemaError> {
-    schema::check(pool, &MIGRATOR, "provatia-platform migrate").await
-}
-
-/// Records the first of `keys` as the key the database's secrets are sealed
-/// under, unless one is recorded, and checks that the one recorded is among
-/// `keys`.
-///
-/// # Errors
-///
-/// Returns why the record cannot be read or written, or that another key
-/// is recorded.
-pub async fn check_sealing_key(pool: &PgPool, keys: &SealingKeys) -> Result<(), SecretKeyError> {
-    let mut connection = pool.acquire().await?;
-    SECRET_KEYS.check(&mut connection, keys).await
-}
-
-/// Records `key` in the place of the key it replaces, under which nothing
-/// is sealed any more, or whose secrets no longer open, since it is lost:
-/// each is stored again once the operator, an administrator, or an
-/// invigilator replaces it.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_sealing_key(pool: &PgPool, key: &SealingKey) -> Result<(), sqlx::Error> {
-    let mut connection = pool.acquire().await?;
-    secret_key::record(&mut connection, key).await
 }
 
 /// Opens a transaction that acts for `organization`, as [`act_for`] makes

@@ -6,40 +6,31 @@
 
 use sqlx::PgConnection;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use crate::id::{ExaminationId, KernelRequestId, OrganizationId};
 use crate::kernel::SETTLING_TIME;
 use crate::queue::{self, Kind};
 use crate::records::Actor;
 
-/// What the kernel is asked for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Asked {
-    /// A change of the delivery's end, of the schedule of its test parts,
-    /// or of its Browser Exam Keys.
-    End,
-    /// The close of the delivery.
-    Close,
-    /// The deletion of the delivery, which a request asks for.
-    Deletion,
-    /// The deletion of the delivery of an examination whose retention has
-    /// passed, which the queue's worker asks for in the name of the
-    /// administrator who set the retention.
-    Expiry,
+provatia_api::named_values! {
+    /// What the kernel is asked for.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Asked("a change asked of the kernel", "What the kernel is asked of a delivery.") {
+        /// A change of the delivery's end, of the schedule of its test parts,
+        /// or of its Browser Exam Keys.
+        End = "end",
+        /// The close of the delivery.
+        Close = "close",
+        /// The deletion of the delivery, which a request asks for.
+        Deletion = "deletion",
+        /// The deletion of the delivery of an examination whose retention has
+        /// passed, which the queue's worker asks for in the name of the
+        /// administrator who set the retention.
+        Expiry = "expiry",
+    }
 }
 
 impl Asked {
-    /// The name the database writes it by.
-    const fn name(self) -> &'static str {
-        match self {
-            Self::End => "end",
-            Self::Close => "close",
-            Self::Deletion => "deletion",
-            Self::Expiry => "expiry",
-        }
-    }
-
     /// The queue's work that settles a request for it.
     const fn work(self) -> Kind {
         match self {
@@ -51,17 +42,20 @@ impl Asked {
 }
 
 /// A request that is not settled.
-#[derive(Debug, Clone)]
-pub struct KernelRequest {
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub(crate) struct KernelRequest {
     /// Its identifier.
-    pub id: KernelRequestId,
+    #[sqlx(rename = "kernel_request_id")]
+    pub(crate) id: KernelRequestId,
     /// The examination.
-    pub examination: ExaminationId,
+    #[sqlx(rename = "examination_id")]
+    pub(crate) examination: ExaminationId,
     /// In whose name the change was asked for: a staff member's, a platform
     /// credential's, or the assessment platform's own.
-    pub actor: Actor,
+    #[sqlx(flatten)]
+    pub(crate) actor: Actor,
     /// When it was asked for.
-    pub asked_at: OffsetDateTime,
+    pub(crate) asked_at: OffsetDateTime,
 }
 
 /// Records that `actor` asks the kernel for `asked` of `examination`, of
@@ -84,10 +78,10 @@ pub async fn insert(
            (organization_id, kernel_request_id, examination_id, asked, actor, actor_id, asked_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7)",
     )
-    .bind(organization.uuid())
-    .bind(id.uuid())
-    .bind(examination.uuid())
-    .bind(asked.name())
+    .bind(organization)
+    .bind(id)
+    .bind(examination)
+    .bind(asked)
     .bind(actor.kind())
     .bind(actor.id())
     .bind(asked_at)
@@ -105,11 +99,7 @@ pub async fn insert(
 
 /// When the first of the requests for `asked` of the organisation
 /// `transaction` acts for is to be settled, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
     asked: Asked,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
@@ -118,7 +108,7 @@ pub async fn load_due(
                          ELSE asked_at + make_interval(secs => $2) END)
          FROM kernel_requests WHERE asked = $1",
     )
-    .bind(asked.name())
+    .bind(asked)
     .bind(SETTLING_TIME.as_seconds_f64())
     .fetch_one(transaction)
     .await
@@ -126,40 +116,22 @@ pub async fn load_due(
 
 /// The requests for `asked` of the organisation `transaction` acts for that
 /// are not settled, in the order they were made.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     asked: Asked,
 ) -> Result<Vec<KernelRequest>, sqlx::Error> {
-    let rows: Vec<(Uuid, Uuid, String, Option<Uuid>, OffsetDateTime)> = sqlx::query_as(
+    sqlx::query_as(
         "SELECT kernel_request_id, examination_id, actor, actor_id, asked_at
          FROM kernel_requests WHERE asked = $1 ORDER BY kernel_request_id",
     )
-    .bind(asked.name())
+    .bind(asked)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter()
-        .map(|(id, examination, actor, actor_id, asked_at)| {
-            Ok(KernelRequest {
-                id: KernelRequestId::from(id),
-                examination: ExaminationId::from(examination),
-                actor: Actor::read(&actor, actor_id)?,
-                asked_at,
-            })
-        })
-        .collect()
+    .await
 }
 
 /// Whether a request for `asked` of `examination`, of the organisation
 /// `transaction` acts for, is not settled.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_any(
+pub(crate) async fn load_any(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     asked: Asked,
@@ -167,39 +139,31 @@ pub async fn load_any(
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM kernel_requests WHERE examination_id = $1 AND asked = $2)",
     )
-    .bind(examination.uuid())
-    .bind(asked.name())
+    .bind(examination)
+    .bind(asked)
     .fetch_one(transaction)
     .await
 }
 
 /// Settles the request `request`.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(
+pub(crate) async fn delete(
     transaction: &mut PgConnection,
     request: KernelRequestId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM kernel_requests WHERE kernel_request_id = $1")
-        .bind(request.uuid())
+        .bind(request)
         .execute(transaction)
         .await?;
     Ok(())
 }
 
 /// Settles every request of `examination`, as its close does.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_by_examination(
+pub(crate) async fn delete_by_examination(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM kernel_requests WHERE examination_id = $1")
-        .bind(examination.uuid())
+        .bind(examination)
         .execute(transaction)
         .await?;
     Ok(())

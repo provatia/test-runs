@@ -1,8 +1,7 @@
 //! What the editor of questions writes of a package, by its own reader.
 
-use provatia_platform::content::questions::QuestionKind;
-use provatia_platform::content::questions::documents::passage::Passage;
-use provatia_platform::content::questions::documents::{Obstacle, Question};
+use provatia_authoring::questions::passage::Passage;
+use provatia_authoring::questions::{AnswerKind, Obstacle, Question};
 use provatia_qti::{AssessmentItem, BaseType};
 
 use super::Asked;
@@ -93,7 +92,7 @@ fn summary(obstacles: &[Obstacle]) -> String {
 /// The place of the kind of `question` among the kinds.
 fn kind(question: &Question) -> usize {
     let written = serde_json::to_value(question).expect("a question is written as JSON");
-    QuestionKind::ALL
+    AnswerKind::ALL
         .iter()
         .position(|kind| written["kind"] == kind.name())
         .expect("each question has one of the kinds")

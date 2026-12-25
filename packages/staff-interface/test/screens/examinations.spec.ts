@@ -298,8 +298,8 @@ test("a draft ranks its entries by the scores chosen, and its candidates see the
 });
 
 /**
- * platform/examinations#Cut of Seleksi Kedinasan
- * platform/examinations#Multiple of three decimals
+ * platform/ranks#Cut of Seleksi Kedinasan
+ * platform/ranks#Multiple of three decimals
  */
 test("a draft's rank is given a cut of a multiple of its places, and a multiple of three decimals is refused beside it", async ({
   page,
@@ -342,7 +342,7 @@ test("a draft's rank is given a cut of a multiple of its places, and a multiple 
     });
 });
 
-/** platform/examinations#Context of an entry */
+/** platform/entries#Context of an entry */
 test("the subjects a candidate chose are given to their entry, and to no other", async ({
   page,
 }) => {
@@ -392,7 +392,7 @@ test("the subjects a candidate chose are given to their entry, and to no other",
   );
 });
 
-/** platform/examinations#Accommodation of PPPK */
+/** platform/entries#Accommodation of PPPK */
 test("a candidate is given time of their own for a section of the test before they start", async ({
   page,
 }) => {
@@ -628,7 +628,7 @@ test("a draft's results lead to its cohort scores, where one is stated", async (
 });
 
 /**
- * platform/examinations#Examination that admits automatically
+ * platform/admission#Examination that admits automatically
  * platform/staff-interface/examinations#Admission of a published examination
  */
 test("a draft is set to admit its candidates by their codes, and a published examination says who admits them and that it stays", async ({
@@ -663,7 +663,7 @@ test("a draft is set to admit its candidates by their codes, and a published exa
   await expect(page.getByRole("textbox", { name: words.title })).toBeEditable();
 });
 
-/** platform/examinations#Check of a test with spoken answers */
+/** platform/admission#Check of a test with spoken answers */
 test("a draft is set to have its candidates check their sound and microphone before Start, and a published examination says what they check and that it stays", async ({
   page,
 }) => {

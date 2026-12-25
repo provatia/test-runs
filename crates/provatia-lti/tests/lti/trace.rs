@@ -35,7 +35,7 @@ impl TextMapPropagator for OneTrace {
     }
 }
 
-/// lti/tool#Trace context of a request the tool makes
+/// services/operations#Request a service makes
 #[tokio::test]
 async fn a_fetch_of_a_key_set_carries_the_current_trace_context() {
     global::set_text_map_propagator(OneTrace);

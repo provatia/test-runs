@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use bytes::Bytes;
+use reqwest::RequestBuilder;
 use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -13,7 +14,8 @@ use time::OffsetDateTime;
 use super::{Client, Download, MERGE_PATCH_MEDIA_TYPE, Tagged, joined};
 use crate::error::RequestError;
 use crate::identifiers::{
-    Cursor, ItemId, Page, QtiIdentifier, ResourceId, RootId, SectionId, StimulusId, TestId,
+    ContentIdentifier, Cursor, ItemId, Page, QtiIdentifier, ResourceId, RootId, SectionId,
+    StimulusId, TestId,
 };
 
 /// The media type of a content package's archive.
@@ -52,28 +54,8 @@ pub struct TestSummary {
     pub version: u32,
 }
 
-/// A test, as of one of its versions.
-#[derive(Debug, Deserialize)]
-pub struct Test {
-    /// The test's identifier.
-    pub id: TestId,
-    /// The number of the version.
-    pub version: u32,
-    /// The QTI identifier of the test.
-    pub qti_identifier: String,
-    /// The root of the version.
-    pub root: RootId,
-    /// The path of the version within the root.
-    pub path: String,
-    /// The item version each item reference of the version pins.
-    pub items: Vec<PinnedItem>,
-    /// The section versions the version pins, each at every path the
-    /// version's root holds it at.
-    pub sections: Vec<PlacedSection>,
-}
-
 /// The item version an item reference of a test version pins.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct PinnedItem {
     /// The `identifier` of the `qti-assessment-item-ref`.
     pub reference: String,
@@ -83,34 +65,21 @@ pub struct PinnedItem {
     pub version: u32,
 }
 
-/// A content object an import created or gave a new version, as of the
-/// version the import stored, identified by an identifier of the type `I`.
-#[derive(Debug, Deserialize)]
-pub struct Imported<I> {
-    /// Its identifier.
-    pub id: I,
-    /// The QTI identifier of the version.
-    pub qti_identifier: String,
-    /// The title of the version.
-    pub title: String,
-    /// The number of the version, counted from 1.
-    pub version: u32,
-}
-
-/// What the import of a content package stored, each kind of content
-/// object in order of path.
+/// What the import of a content package stored: each content object it
+/// created or gave a new version, as of that version, each kind in order of
+/// path.
 #[derive(Debug, Deserialize)]
 pub struct Import {
     /// The root that holds the package's content.
     pub root: RootId,
     /// The tests.
-    pub tests: Vec<Imported<TestId>>,
+    pub tests: Vec<ContentObject<TestId>>,
     /// The sections kept as documents of their own.
-    pub sections: Vec<Imported<SectionId>>,
+    pub sections: Vec<ContentObject<SectionId>>,
     /// The items.
-    pub items: Vec<Imported<ItemId>>,
+    pub items: Vec<ContentObject<ItemId>>,
     /// The shared stimuli.
-    pub stimuli: Vec<Imported<StimulusId>>,
+    pub stimuli: Vec<ContentObject<StimulusId>>,
 }
 
 /// The kind of a content object.
@@ -204,24 +173,32 @@ pub struct ListQuery<'a> {
     pub cursor: Option<&'a Cursor>,
 }
 
-/// A content object, as of its latest version.
+/// A content object as of one of its versions, the latest unless another was
+/// asked for, identified by an identifier of the type `I`.
 #[derive(Debug, Clone, Deserialize)]
-pub struct ContentObject {
+pub struct ContentObject<I = ResourceId> {
     /// Its identifier, with the prefix of its kind.
-    pub id: ResourceId,
-    /// The QTI identifier of its latest version.
+    pub id: I,
+    /// The QTI identifier of the version.
     pub qti_identifier: String,
-    /// The title of its latest version.
+    /// The title of the version.
     pub title: String,
-    /// The number of its latest version: its versions are numbered from 1
-    /// to it.
+    /// The number of the version, counted from 1.
     pub version: u32,
-    /// The root that holds that version.
+    /// The root that holds the version.
     pub root: RootId,
-    /// The path of that version within the root.
+    /// The path of the version within the root.
     pub path: String,
     /// The topic of an item that has one.
     pub topic: Option<String>,
+    /// The item version each item reference of a test pins; empty for
+    /// content of another kind.
+    #[serde(default = "Vec::new")]
+    pub items: Vec<PinnedItem>,
+    /// The section versions a test pins, each at every path the test's root
+    /// holds it at; empty for content of another kind.
+    #[serde(default = "Vec::new")]
+    pub sections: Vec<PlacedSection>,
     /// When it was created.
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
@@ -629,38 +606,23 @@ pub struct TestQuery<'a> {
 }
 
 impl Client {
-    /// What version `version` of the content object `content` of the kind
-    /// `kind` declares and uses, read without executing it. Needs the scope
-    /// `content:read`.
-    pub async fn describe_content_version(
+    /// What version `version` of `content` declares and uses, read without
+    /// executing it. Needs the scope `content:read`.
+    pub async fn describe_content_version<I: ContentIdentifier>(
         &self,
-        kind: ContentKind,
-        content: &ResourceId,
+        content: &I,
         version: u32,
     ) -> Result<ContentDescription, RequestError> {
-        self.describe(collection(kind), content.as_str(), version)
+        let version = version.to_string();
+        let path = [
+            "content",
+            content.borrow(),
+            "versions",
+            &version,
+            "description",
+        ];
+        self.send_passing_over_within(self.get(&path), MAX_DESCRIPTION_BYTES)
             .await
-    }
-
-    /// What version `version` of `test` declares. Needs the scope
-    /// `content:read`.
-    pub async fn describe_test_version(
-        &self,
-        test: &TestId,
-        version: u32,
-    ) -> Result<ContentDescription, RequestError> {
-        self.describe("tests", test.as_str(), version).await
-    }
-
-    /// What version `version` of `item` declares: its outcome variables,
-    /// each with its cardinality, base type, and normal range. Needs the
-    /// scope `content:read`.
-    pub async fn describe_item_version(
-        &self,
-        item: &ItemId,
-        version: u32,
-    ) -> Result<ContentDescription, RequestError> {
-        self.describe("items", item.as_str(), version).await
     }
 
     /// A page of the tenant's content that `query` asks for, oldest first.
@@ -670,12 +632,6 @@ impl Client {
         query: &ContentQuery<'_>,
     ) -> Result<Page<ContentSummary>, RequestError> {
         self.send(self.get(&["content"]).query(query)).await
-    }
-
-    /// `item`, as of its latest version, with the tag that a change of it
-    /// states. Needs the scope `content:read`.
-    pub async fn get_item(&self, item: &ItemId) -> Result<Tagged<ContentObject>, RequestError> {
-        self.send_tagged(self.get(&["items", item.as_str()])).await
     }
 
     /// Gives `item` the topic `topic`, of 1 to 100 characters, or takes from
@@ -688,18 +644,15 @@ impl Client {
     ///
     /// Returns the kernel's refusal, such as `precondition_failed` for an
     /// item changed since `if_match` was read, or the failure of the request.
-    pub async fn change_topic(
+    pub async fn change_topic<I: ContentIdentifier>(
         &self,
-        item: &ItemId,
+        item: &I,
         topic: Option<&str>,
         if_match: &str,
-    ) -> Result<Tagged<ContentObject>, RequestError> {
+    ) -> Result<Tagged<ContentObject<I>>, RequestError> {
+        let url = self.url(&["content", item.borrow()]);
         let request = self
-            .authorized(
-                self.http
-                    .requests
-                    .patch(self.url(&["items", item.as_str()])),
-            )
+            .authorized(self.http.requests.patch(url))
             .header(CONTENT_TYPE, MERGE_PATCH_MEDIA_TYPE)
             .header(IF_MATCH, if_match)
             .json(&json!({ "topic": topic }));
@@ -738,88 +691,63 @@ impl Client {
         self.send(request).await
     }
 
-    /// The content object `content` of the kind `kind`, as of its latest
-    /// version. Needs the scope `content:read`.
-    pub async fn get_content(
+    /// The content object `content`, as of its latest version. Needs the
+    /// scope `content:read`.
+    pub async fn get_content<I: ContentIdentifier>(
         &self,
-        kind: ContentKind,
-        content: &ResourceId,
-    ) -> Result<ContentObject, RequestError> {
-        self.send(self.get(&[collection(kind), content.as_str()]))
+        content: &I,
+    ) -> Result<ContentObject<I>, RequestError> {
+        self.send(self.get(&["content", content.borrow()])).await
+    }
+
+    /// The content object `content`, as of its latest version, with the tag
+    /// a change of it as read sends. Needs the scope `content:read`.
+    pub async fn get_tagged_content<I: ContentIdentifier>(
+        &self,
+        content: &I,
+    ) -> Result<Tagged<ContentObject<I>>, RequestError> {
+        self.send_tagged(self.get(&["content", content.borrow()]))
             .await
     }
 
-    /// Version `version` of the content object `content` of the kind
-    /// `kind`, its document byte for byte as it was submitted, to pass on.
-    /// Needs the scope `content:read`.
-    pub async fn get_content_version(
+    /// The content object `content`, as of its version `version`. Needs the
+    /// scope `content:read`.
+    pub async fn get_content_as_of<I: ContentIdentifier>(
         &self,
-        kind: ContentKind,
-        content: &ResourceId,
+        content: &I,
+        version: u32,
+    ) -> Result<ContentObject<I>, RequestError> {
+        let request = self.get(&["content", content.borrow()]);
+        self.send(request.query(&[("version", version)])).await
+    }
+
+    /// Version `version` of `content`, its document byte for byte as it was
+    /// submitted, to pass on. Needs the scope `content:read`.
+    pub async fn get_content_version<I: ContentIdentifier>(
+        &self,
+        content: &I,
         version: u32,
     ) -> Result<Download, RequestError> {
         let version = version.to_string();
-        let path = [collection(kind), content.as_str(), "versions", &version];
-        self.download(self.http.downloads.get(self.url(&path)))
-            .await
+        let url = self.url(&["content", content.borrow(), "versions", &version]);
+        self.download(self.http.downloads.get(url)).await
     }
 
-    /// The document of version `version` of `test`, or `None` when it is
+    /// The document of version `version` of `content`, or `None` when it is
     /// longer than the 2 MiB the kernel takes of one alone, as one that came
     /// in a package may be. Needs the scope `content:read`.
-    pub async fn read_test_version(
+    pub async fn read_content_version<I: ContentIdentifier>(
         &self,
-        test: &TestId,
-        version: u32,
-    ) -> Result<Option<Vec<u8>>, RequestError> {
-        self.read_document("tests", test.as_str(), version).await
-    }
-
-    /// The document of version `version` of the content object `content` of
-    /// `kind`, or `None` when it is longer than the 2 MiB the kernel takes of
-    /// one alone, as one that came in a package may be. Needs the scope
-    /// `content:read`.
-    pub async fn read_content_version(
-        &self,
-        kind: ContentKind,
-        content: &ResourceId,
-        version: u32,
-    ) -> Result<Option<Vec<u8>>, RequestError> {
-        self.read_document(collection(kind), content.as_str(), version)
-            .await
-    }
-
-    /// The document of version `version` of the content object `id` of
-    /// `collection`, unless it is longer than [`MAX_DOCUMENT_BYTES`].
-    async fn read_document(
-        &self,
-        collection: &str,
-        id: &str,
+        content: &I,
         version: u32,
     ) -> Result<Option<Vec<u8>>, RequestError> {
         let version = version.to_string();
-        let path = [collection, id, "versions", &version];
-        match self
-            .exchange(self.get(&path), MAX_DOCUMENT_BYTES, false)
-            .await
-        {
+        let request = self.get(&["content", content.borrow(), "versions", &version]);
+        match self.exchange(request, MAX_DOCUMENT_BYTES, false).await {
             Ok(answer) => Ok(Some(answer.body)),
             Err(RequestError::OversizedBody { .. }) => Ok(None),
             Err(error) => Err(error),
         }
-    }
-
-    /// The test `test`, as of its latest version. Needs the scope
-    /// `content:read`.
-    pub async fn get_test(&self, test: &TestId) -> Result<Test, RequestError> {
-        self.send(self.get(&["tests", test.as_str()])).await
-    }
-
-    /// The test `test`, as of its version `version`. Needs the scope
-    /// `content:read`.
-    pub async fn get_test_as_of(&self, test: &TestId, version: u32) -> Result<Test, RequestError> {
-        let request = self.get(&["tests", test.as_str()]);
-        self.send(request.query(&[("version", version)])).await
     }
 
     /// Imports the content package `archive`, a ZIP archive, into a root of
@@ -857,20 +785,19 @@ impl Client {
         self.download(request.json(content)).await
     }
 
-    /// Deletes the content object `content` of the kind `kind` with every
-    /// version of it. Needs the scope `content:write`.
+    /// Deletes the content object `content` with every version of it. Needs
+    /// the scope `content:write`.
     ///
     /// # Errors
     ///
     /// Returns the kernel's refusal, such as `content_in_use` with what
     /// references the content in its `referenced_by`, or the failure of
     /// the request.
-    pub async fn delete_content(
+    pub async fn delete_content<I: ContentIdentifier>(
         &self,
-        kind: ContentKind,
-        content: &ResourceId,
+        content: &I,
     ) -> Result<(), RequestError> {
-        self.delete(&[collection(kind), content.as_str()]).await
+        self.delete(&["content", content.borrow()]).await
     }
 
     /// Creates a root holding `items` and `sections`, each in the version it
@@ -895,63 +822,58 @@ impl Client {
         self.send(request).await
     }
 
-    /// Creates a content object of `kind` from the QTI document `document` at
-    /// `path` of `root`, whose references resolve within the root, as its
-    /// first version. A request repeated with the same `idempotency_key`
-    /// within 24 hours creates nothing and returns what the first created.
-    /// Needs the scope `content:write`.
+    /// Creates the content object, of an identifier of the type `I`, that the
+    /// QTI document `document` is, at `path` of `root`, within which its
+    /// references resolve. A request repeated with the same
+    /// `idempotency_key` within 24 hours creates nothing and returns what the
+    /// first created. Needs the scope `content:write`.
     ///
     /// # Errors
     ///
     /// Returns the kernel's refusal, such as `invalid_content` naming each
     /// violation, or the failure of the request.
-    pub async fn create_content(
+    pub async fn create_content<I: ContentIdentifier>(
         &self,
-        kind: ContentKind,
-        (root, path): (&RootId, &str),
+        place: (&RootId, &str),
         document: String,
         idempotency_key: &str,
-    ) -> Result<ContentObject, RequestError> {
-        let created = (&[collection(kind)][..], None);
-        self.store_document(created, (root, path), document, idempotency_key)
-            .await
+    ) -> Result<ContentObject<I>, RequestError> {
+        let request = self.post_once(&["content"], idempotency_key);
+        self.store_document(request, place, document).await
     }
 
-    /// Stores the QTI document `document` as the next version of the content
-    /// object `content` of `kind`, at `path` of `root`: a path of the content
-    /// object, or one that holds nothing. A test's names with `follows` the
-    /// number of the version it is to follow, and is refused with
-    /// `stale_version` once the test has a later one. Repeated and refused as
+    /// Stores the QTI document `document`, of the kind and the QTI identifier
+    /// of `content`, as its next version, at `path` of `root`: a path of the
+    /// content object, or one that holds nothing. Where `follows` gives the
+    /// number of the version it is to follow, it is refused with
+    /// `stale_version` once there is a later one. Repeated and refused as
     /// [`Self::create_content`]. Needs the scope `content:write`.
     ///
     /// # Errors
     ///
     /// Returns the kernel's refusal, or the failure of the request.
-    pub async fn create_content_version(
+    pub async fn create_content_version<I: ContentIdentifier>(
         &self,
-        (kind, content, follows): (ContentKind, &ResourceId, Option<u32>),
+        (content, follows): (&I, Option<u32>),
         place: (&RootId, &str),
         document: String,
         idempotency_key: &str,
-    ) -> Result<ContentObject, RequestError> {
-        let versions = [collection(kind), content.as_str(), "versions"];
-        self.store_document((&versions, follows), place, document, idempotency_key)
-            .await
+    ) -> Result<ContentObject<I>, RequestError> {
+        let request = self
+            .post_once(&["content", content.borrow(), "versions"], idempotency_key)
+            .query(&[("follows", follows)]);
+        self.store_document(request, place, document).await
     }
 
-    /// Sends `document` to the endpoint at `endpoint`, to be stored at `path`
-    /// of `root`, as the version after `follows` where it is given.
-    async fn store_document(
+    /// Sends `document` with `request`, to be stored at `path` of `root`.
+    async fn store_document<I: ContentIdentifier>(
         &self,
-        (endpoint, follows): (&[&str], Option<u32>),
+        request: RequestBuilder,
         (root, path): (&RootId, &str),
         document: String,
-        idempotency_key: &str,
-    ) -> Result<ContentObject, RequestError> {
-        let request = self
-            .post_once(endpoint, idempotency_key)
+    ) -> Result<ContentObject<I>, RequestError> {
+        let request = request
             .query(&[("root", root.as_str()), ("path", path)])
-            .query(&[("follows", follows)])
             .header(CONTENT_TYPE, XML_MEDIA_TYPE)
             .body(document);
         self.send(request).await
@@ -988,80 +910,5 @@ impl Client {
         let url = self.url(&["roots", root.as_str(), "file"]);
         let request = self.http.downloads.get(url).query(&[("path", path)]);
         self.download(request).await
-    }
-
-    /// Creates a test from the QTI document `document` at `path` of `root`,
-    /// whose references resolve within the root, as the first version of a
-    /// new test. A request repeated with the same `idempotency_key` within
-    /// 24 hours creates nothing and returns the test the first created.
-    /// Needs the scope `content:write`.
-    ///
-    /// # Errors
-    ///
-    /// Returns the kernel's refusal, such as `invalid_content` naming each
-    /// violation, or the failure of the request.
-    pub async fn create_test(
-        &self,
-        root: &RootId,
-        path: &str,
-        document: String,
-        idempotency_key: &str,
-    ) -> Result<Test, RequestError> {
-        let request = self
-            .post_once(&["tests"], idempotency_key)
-            .query(&[("root", root.as_str()), ("path", path)])
-            .header(CONTENT_TYPE, XML_MEDIA_TYPE)
-            .body(document);
-        self.send(request).await
-    }
-
-    /// Creates the next version of the test `test` from the QTI document
-    /// `document`, which declares the test's QTI identifier, at `path` of
-    /// `root`, and returns the test as of that version. A request repeated
-    /// with the same `idempotency_key` within 24 hours creates nothing.
-    /// Needs the scope `content:write`.
-    ///
-    /// # Errors
-    ///
-    /// Returns the kernel's refusal, such as `invalid_content` naming each
-    /// violation, or the failure of the request.
-    pub async fn create_test_version(
-        &self,
-        test: &TestId,
-        (root, path): (&RootId, &str),
-        document: String,
-        idempotency_key: &str,
-    ) -> Result<Test, RequestError> {
-        let request = self
-            .post_once(&["tests", test.as_str(), "versions"], idempotency_key)
-            .query(&[("root", root.as_str()), ("path", path)])
-            .header(CONTENT_TYPE, XML_MEDIA_TYPE)
-            .body(document);
-        self.send(request).await
-    }
-
-    /// What version `version` of the content object `id` of `collection`
-    /// declares and uses.
-    async fn describe(
-        &self,
-        collection: &str,
-        id: &str,
-        version: u32,
-    ) -> Result<ContentDescription, RequestError> {
-        let version = version.to_string();
-        let path = [collection, id, "versions", &version, "description"];
-        self.send_passing_over_within(self.get(&path), MAX_DESCRIPTION_BYTES)
-            .await
-    }
-}
-
-/// The collection of the kernel's API that holds content objects of
-/// `kind`.
-const fn collection(kind: ContentKind) -> &'static str {
-    match kind {
-        ContentKind::Item => "items",
-        ContentKind::Test => "tests",
-        ContentKind::Section => "sections",
-        ContentKind::Stimulus => "stimuli",
     }
 }

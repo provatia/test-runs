@@ -17,7 +17,7 @@ use crate::support::{KERNEL, published_entries};
 /// The candidates whose waiting requests are open at the signal.
 const CANDIDATES: usize = 200;
 
-/// platform/operations#Termination with waiting candidates
+/// services/operations#Termination during a wait
 #[tokio::test]
 async fn a_terminated_instance_answers_each_waiting_request_and_exits_within_25_seconds() {
     let (instance, _, _, entries) = published_entries(KERNEL, CANDIDATES).await;

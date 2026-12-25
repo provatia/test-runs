@@ -242,8 +242,8 @@ pub(super) mod tests {
     /// in turn, and then through another registration, and each score is
     /// published before the next launch.
     ///
-    /// lti/tool#Completed attempt launched through a new link
-    /// lti/tool#Launches through two links in turn
+    /// lti/score-publication#Completed attempt launched through a new link
+    /// lti/score-publication#Launches through two links in turn
     #[tokio::test]
     async fn a_relaunch_adds_the_score_to_each_line_item_once() {
         let database = ToolDatabase::create().await;
@@ -322,7 +322,7 @@ pub(super) mod tests {
     /// result of the earlier one, rescored, is read: both wait for the row of
     /// the score pending, the launch first.
     ///
-    /// lti/tool#Earlier attempt rescored after a later one was scored
+    /// lti/score-publication#Earlier attempt rescored after a later one was scored
     #[tokio::test]
     async fn a_launch_and_a_rescoring_at_once_leave_the_score_of_the_later_attempt() {
         let database = ToolDatabase::create().await;

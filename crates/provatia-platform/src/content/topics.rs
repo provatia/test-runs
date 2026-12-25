@@ -4,10 +4,11 @@
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
+use provatia_api::text::bounded;
 use provatia_api::{
     EntityTag, IfMatch, InvalidField, MergePatch, Page, PageQuery, RequestError, Tagged, member,
 };
-use provatia_kernel_client::{Cursor, ItemId, ListQuery, ProblemCode, ResourceId};
+use provatia_kernel_client::{Cursor, ListQuery, ProblemCode, ResourceId};
 use serde::Serialize;
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -19,13 +20,9 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
-use crate::api::problem::{
-    ApiError, ContentReadProblems, ContentWriteChangeProblems, KernelProblems, MergePatchProblems,
-    Problem,
-};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::records::{AuditRecord, unconfirmed};
 use crate::state::ApiState;
-use crate::text::bounded;
 
 /// The characters a topic holds at most, as the kernel has it.
 const MAX_CHARACTERS: usize = 100;
@@ -38,28 +35,13 @@ pub(crate) struct UpdateContent {
     /// around it, which becomes as it was first written when another item
     /// has it in another case; or `null` for none. Kept when omitted.
     #[schema(value_type = Option<String>, required = false, min_length = 1)]
-    topic: Option<TopicChange>,
-}
-
-/// A change of an item's topic.
-#[derive(Debug)]
-enum TopicChange {
-    /// The item has this topic.
-    To(String),
-    /// The item has no topic any more.
-    Removed,
+    topic: Option<member::Change<String>>,
 }
 
 impl UpdateContent {
     /// The change `members` hold.
     fn read(MergePatch(mut members): MergePatch<ApiError>) -> Result<Self, ApiError> {
-        let topic = members.optional("topic", |value| {
-            if value.is_null() {
-                Ok(TopicChange::Removed)
-            } else {
-                topic(value).map(TopicChange::To)
-            }
-        });
+        let topic = members.optional("topic", member::removable(topic));
         members.finish(Some(Self { topic }))
     }
 }
@@ -87,11 +69,7 @@ fn topic(value: &Value) -> Result<String, String> {
         (status = 200, description = "The content object, changed", body = Content, headers(
             ("ETag" = String, description = "The entity tag of what a change of the content object changes"),
         )),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "No content object of the item bank has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        MergePatchProblems,
-        (status = 422, description = "A member is unknown, the topic is of a length outside its bounds or holds a control character, or the content object is no item: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A member is unknown, the topic is of a length outside its bounds or holds a control character, or the content object is no item: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -110,15 +88,14 @@ pub(crate) async fn update(
     let client = kernel::authorized(&state, organization, actor, Scope::ContentWrite).await?;
     if kind != ContentKind::Item {
         client
-            .get_content(kind.of_kernel(), &content)
+            .get_content(&content)
             .await
             .map_err(|error| missing(&error, &content))?;
         let refused = InvalidField::new("/topic", "is what an item alone has");
         return Err(RequestError::Invalid(vec![refused]).into());
     }
-    let item = ItemId::from(content.to_string());
     let held = client
-        .get_item(&item)
+        .get_tagged_content(&content)
         .await
         .map_err(|error| missing(&error, &content))?;
     if previews::is_name(&held.value.qti_identifier) {
@@ -129,8 +106,7 @@ pub(crate) async fn update(
     let read = Content::new(kind, held.value);
     if_match.check(&EntityTag::of::<UpdateContent>(&read))?;
     let topic = match topic {
-        Some(TopicChange::To(topic)) => Some(topic),
-        Some(TopicChange::Removed) => None,
+        Some(change) => change.into_value(),
         None => read.topic.clone(),
     };
     if topic == read.topic {
@@ -145,7 +121,7 @@ pub(crate) async fn update(
         authenticated.staff_actor(),
         &key,
         &AuditRecord::new("content.classify_unconfirmed", &content),
-        client.change_topic(&item, topic.as_deref(), &held.tag),
+        client.change_topic(&content, topic.as_deref(), &held.tag),
     )
     .await?
     .map_err(|error| refusal(&error, &content))?;
@@ -193,9 +169,7 @@ pub(crate) struct Topic {
     params(PageQuery),
     responses(
         (status = 200, description = "A page of the topics", body = Page<Topic>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

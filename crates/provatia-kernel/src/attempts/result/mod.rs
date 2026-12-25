@@ -27,6 +27,7 @@ mod stored;
 pub(crate) mod views;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -46,13 +47,13 @@ use self::stored::{
 use super::rescoring::LeftOut;
 use super::session::{AttemptSession, begin_reading};
 
-use crate::api::authentication::Credential;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::content::cache::ContentCache;
 use crate::database::Transaction;
 use crate::deliveries::ItemVersion;
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{AttemptId, DeliveryId, ItemId, ResultId, TenantId};
-use crate::instance::Instance;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 use provatia_api::QtiValue;
 
@@ -326,17 +327,13 @@ impl Change {
 )]
 pub(crate) async fn get(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     attempt: Result<Path<String>, PathRejection>,
 ) -> Result<Json<AttemptResult>, ApiError> {
     credential.require(Scope::ResultsRead)?;
     let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
-    let (mut transaction, _) = begin_reading(
-        &credential.database,
-        &instance.content_cache,
-        (credential.tenant, id),
-    )
-    .await?;
+    let (mut transaction, _) =
+        begin_reading(&credential.database, &cache, (credential.tenant, id)).await?;
     let result = load(&mut transaction, id, None).await?;
     transaction.commit().await?;
     Ok(Json(result.ok_or_else(|| not_found(id))?))
@@ -371,7 +368,7 @@ pub(crate) struct RevisionPath {
 )]
 pub(crate) async fn get_revision(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     path: Result<Path<RevisionPath>, PathRejection>,
 ) -> Result<Json<AttemptResult>, ApiError> {
     credential.require(Scope::ResultsRead)?;
@@ -387,12 +384,8 @@ pub(crate) async fn get_revision(
         .ok()
         .filter(|number| *number > 0)
         .ok_or_else(missing)?;
-    let (mut transaction, _) = begin_reading(
-        &credential.database,
-        &instance.content_cache,
-        (credential.tenant, id),
-    )
-    .await?;
+    let (mut transaction, _) =
+        begin_reading(&credential.database, &cache, (credential.tenant, id)).await?;
     let result = load(&mut transaction, id, Some(number)).await?;
     transaction.commit().await?;
     Ok(Json(result.ok_or_else(missing)?))

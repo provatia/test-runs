@@ -1,6 +1,7 @@
 //! A candidate following the attempt: the request for its state, which
 //! waits for a change, woken as [`crate::database::notifications`] describes.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Json;
@@ -18,15 +19,16 @@ use utoipa::ToSchema;
 
 use super::breaks::{Breaks, CandidateBreaks};
 use super::plan::stored_key;
-use super::session::{begin_reading, moment};
+use super::session::begin_reading;
 use super::timers::{self, RemainingTime, Timers};
 use super::{AttemptState, not_found};
-use crate::api::authentication::Candidate;
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Invalid, Problem};
+use crate::attempts::authentication::Candidate;
+use crate::content::cache::ContentCache;
 use crate::database::notifications::Subject;
 use crate::database::{Database, Opening, Transaction};
 use crate::id::AttemptId;
-use crate::instance::Instance;
+use crate::timestamps::moment;
 use provatia_api::parameter;
 
 /// How long after a time limit or the delivery's end was due a waiting
@@ -275,11 +277,11 @@ impl AwaitedTestPart {
 )]
 pub(crate) async fn state(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     attempt: Result<Path<String>, PathRejection>,
     query: Result<Query<FollowQuery>, QueryRejection>,
 ) -> Result<Json<AttemptStatus>, ApiError> {
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt?.0)?;
     let (seen, wait) = query?.0.validate()?;
     let deadline = Instant::now() + wait;
@@ -295,7 +297,7 @@ pub(crate) async fn state(
             .unwrap_or_else(|| Opening::from(&candidate.database));
         // The read's state is freed before the wait: a request that waits
         // keeps the memory of the largest step its future holds in place.
-        let (status, left) = Box::pin(read_status(reading, &candidate, &instance, id)).await?;
+        let (status, left) = Box::pin(read_status(reading, &candidate, &cache, id)).await?;
         drop(turn);
         let remaining = deadline.saturating_duration_since(Instant::now());
         if seen != Some(status.version) || remaining.is_zero() || waiter.stopped() {
@@ -326,11 +328,10 @@ async fn overdue(database: &Database, left: Option<time::Duration>) -> Option<Se
 async fn read_status(
     opening: Opening<'_>,
     candidate: &Candidate,
-    instance: &Instance,
+    cache: &Arc<ContentCache>,
     id: AttemptId,
 ) -> Result<(AttemptStatus, Option<time::Duration>), ApiError> {
-    let (mut transaction, left) =
-        begin_reading(opening, &instance.content_cache, (candidate.tenant, id)).await?;
+    let (mut transaction, left) = begin_reading(opening, cache, (candidate.tenant, id)).await?;
     let status = load_status(&mut transaction, id).await?;
     transaction.commit().await?;
     Ok((status, left))

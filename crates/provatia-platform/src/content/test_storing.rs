@@ -109,10 +109,6 @@ pub(super) type ItemVersion = (String, u32);
 
 /// The maximum that each of `items` declares for its `SCORE`, in order,
 /// which `client` reads of each version once.
-///
-/// # Errors
-///
-/// Returns the failure of the kernel.
 pub(super) async fn score_maxima(
     state: &ApiState,
     client: &Client,
@@ -175,12 +171,13 @@ pub(super) async fn store(
         document,
     } = written;
     let asked = async {
+        let place = (root, PATH);
         match test {
-            None => client.create_test(root, PATH, document, &key).await,
+            None => client.create_content(place, document, &key).await,
             Some(test) => {
                 let test = provatia_kernel_client::TestId::from(test.to_string());
                 client
-                    .create_test_version(&test, (root, PATH), document, &key)
+                    .create_content_version((&test, None), place, document, &key)
                     .await
             }
         }

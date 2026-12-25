@@ -14,8 +14,8 @@ use serde_json::Value;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::session::timestamp;
 use crate::api::problem::ApiError;
+use crate::timestamps::timestamp;
 
 /// The version of the stored form of [`Timers`].
 const FORM_VERSION: u32 = 1;

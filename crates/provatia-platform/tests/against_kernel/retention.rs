@@ -5,19 +5,16 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{KernelUrl, ProblemCode};
+use provatia_kernel_client::ProblemCode;
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::examinations::deletion;
-use provatia_platform::kernel::Kernel;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::deletion::{admitted_and_closed, refused};
-use crate::instance::{SendChecked, sealing_key};
 use crate::support::{
-    Published, erasure_completed, examination_members, open_window, read, send, within, work_done,
-    work_due,
+    Published, erasure_completed, examination_members, open_window, within, work_done, work_due,
 };
 
 /// An administrator's staff session in the organisation of `published`.
@@ -60,12 +57,7 @@ async fn pass(published: &Published, time: time::Duration) {
 
 /// The status of the answer to a GET of `path` with `session`.
 async fn status(published: &Published, session: &str, path: &str) -> StatusCode {
-    published
-        .instance
-        .with_session(Method::GET, path, session)
-        .send_checked()
-        .await
-        .status()
+    published.instance.get(path, session).await.status()
 }
 
 /// The status of the answer to reading the examination of `published`.
@@ -130,45 +122,41 @@ async fn a_closed_examination_goes_with_its_results_and_the_records_it_leaves() 
                 .to_owned()
         })
         .collect();
-    let group = send(
-        instance,
-        &administrator,
-        (Method::POST, "/v1/groups"),
-        Some(&json!({ "name": "Year 12" })),
-        StatusCode::CREATED,
-    )
-    .await;
+    let group = instance
+        .post("/v1/groups", &administrator, &json!({ "name": "Year 12" }))
+        .await
+        .json_with(StatusCode::CREATED);
     let members = format!(
         "/v1/groups/{}/members",
         group["id"].as_str().expect("an id")
     );
-    send(
-        instance,
-        &administrator,
-        (Method::POST, &members),
-        Some(&json!({ "candidate_records": [records[0]] })),
-        StatusCode::OK,
-    )
-    .await;
+    instance
+        .post(
+            &members,
+            &administrator,
+            &json!({ "candidate_records": [records[0]] }),
+        )
+        .await
+        .json_with(StatusCode::OK);
     let held = published.read().await;
     let test = json!({ "id": held["test"], "version": held["test_version"] });
-    let draft = send(
-        instance,
-        &administrator,
-        (Method::POST, "/v1/examinations"),
-        Some(&examination_members(&test, &open_window())),
-        StatusCode::CREATED,
-    )
-    .await;
+    let draft = instance
+        .post(
+            "/v1/examinations",
+            &administrator,
+            &examination_members(&test, &open_window()),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     let draft = draft["id"].as_str().expect("an id");
-    send(
-        instance,
-        &administrator,
-        (Method::POST, &format!("/v1/examinations/{draft}/entries")),
-        Some(&json!({ "candidate_records": [records[1]] })),
-        StatusCode::OK,
-    )
-    .await;
+    instance
+        .post(
+            &format!("/v1/examinations/{draft}/entries"),
+            &administrator,
+            &json!({ "candidate_records": [records[1]] }),
+        )
+        .await
+        .json_with(StatusCode::OK);
     retain(&published, &administrator, Some(90)).await;
 
     pass(
@@ -230,16 +218,16 @@ async fn an_old_examination_stays_7_days_after_the_retention_is_given_and_its_en
     pass(&published, time::Duration::hours(1)).await;
     work_done(instance, "deletions").await;
     assert_eq!(examination(&published).await, StatusCode::NOT_FOUND);
-    let me = read(instance, &administrator, "/v1/me").await;
-    let trail = read(
-        instance,
-        &administrator,
-        &format!(
-            "/v1/audit-records?actor={}",
-            me["id"].as_str().expect("an id")
-        ),
-    )
-    .await;
+    let me = instance.read("/v1/me", &administrator).await;
+    let trail = instance
+        .read(
+            &format!(
+                "/v1/audit-records?actor={}",
+                me["id"].as_str().expect("an id")
+            ),
+            &administrator,
+        )
+        .await;
     let mut actions: Vec<&str> = trail["data"]
         .as_array()
         .expect("the audit records")
@@ -355,12 +343,10 @@ async fn two_instances_that_delete_one_examination_leave_what_one_does() {
     let administrator = administrator(&published).await;
     retain(&published, &administrator, Some(90)).await;
     let proxy = RecordingProxy::start().await;
-    let pool = &published.instance.database.pool;
     let organization = published.organization().await;
     let delete_through = async |url: &str| {
-        let kernel =
-            Kernel::new(KernelUrl::new(url.parse().expect("a URL")).expect("a kernel URL"));
-        deletion::delete_due(pool, &kernel, &sealing_key(), organization)
+        let tenant = published.instance.database.tenant(organization, url).await;
+        deletion::delete_due(&tenant)
             .await
             .expect("the examination is deleted");
     };

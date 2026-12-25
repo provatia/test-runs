@@ -2,6 +2,7 @@
 //! started in a month, and how many bytes it stores.
 
 use std::str::FromStr;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
@@ -15,11 +16,10 @@ use utoipa::ToSchema;
 
 use super::tenants::{self, TenantError, TenantState};
 use super::{Directory, TenantLookupError};
-use crate::api::authentication::Operator;
 use crate::api::problem::{ApiError, Invalid, OperatorCredentialProblems, Problem};
 use crate::database::{read_time, tenant_snapshot};
 use crate::id::TenantId;
-use crate::instance::Instance;
+use crate::tenancy::authentication::Operator;
 
 /// What a tenant used in a month, and stores now.
 #[derive(Debug, Serialize, ToSchema)]
@@ -152,7 +152,7 @@ pub(crate) struct TenantUsageQuery {
 )]
 pub(crate) async fn get_tenant_usage(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     tenant: Result<Path<String>, PathRejection>,
     query: Result<Query<TenantUsageQuery>, QueryRejection>,
 ) -> Result<Json<TenantUsage>, ApiError> {
@@ -163,10 +163,7 @@ pub(crate) async fn get_tenant_usage(
         .ok_or_else(|| "is required".to_owned())
         .and_then(|month| month.parse().map_err(|error: MonthError| error.to_string()))
         .map_err(|detail| ApiError::invalid_request(vec![Invalid::field("month", detail)]))?;
-    get(instance.directory(), id, month)
-        .await
-        .map(Json)
-        .map_err(problem)
+    get(&directory, id, month).await.map(Json).map_err(problem)
 }
 
 /// Text that is not a month.

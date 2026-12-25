@@ -67,7 +67,7 @@ test("an attempt its candidate ends is done with every answer saved, and a reloa
 /**
  * platform/candidate-interface#Score at the end
  * platform/candidate-interface#Result awaiting a mark
- * platform/results#Told of the score at the end
+ * platform/results-release#Told of the score at the end
  */
 test("an attempt whose result is released as it ends shows the outcomes under their labels on the end page, the total as awaiting its mark and one that holds no value not at all, which the same code shows again before the close", async ({
   page,

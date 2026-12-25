@@ -5,14 +5,14 @@
 use std::fmt::Display;
 
 use provatia_api::{InvalidField, RequestError};
-use provatia_kernel_client::{Client, ContentDescription, ContentObject, ResourceId, RootId};
+use provatia_authoring::questions::Obstacle;
+use provatia_kernel_client::{Client, ResourceId, RootId};
 use provatia_qti::Identifier;
 use serde_json::json;
 
-use super::documents::Obstacle;
 use crate::api::problem::{ApiError, Code, ProblemEntry};
 use crate::content::endpoints::{missing, read_failure};
-use crate::content::{ContentKind, previews};
+use crate::content::previews;
 
 /// The place of a document, and the QTI identifier it declares.
 #[derive(Debug, Clone)]
@@ -73,9 +73,9 @@ pub(crate) fn no_root(field: &str) -> ApiError {
     RequestError::Invalid(vec![invalid]).into()
 }
 
-/// Version `version` of `id`, an item or a stimulus as `kind` says, or its
-/// latest without one, asked of the kernel with `client`: its number, its
-/// place, and what `read` makes of its document.
+/// Version `version` of `id`, an item or a stimulus, or its latest without
+/// one, asked of the kernel with `client`: its number, its place, and what
+/// `read` makes of its document.
 ///
 /// # Errors
 ///
@@ -83,14 +83,14 @@ pub(crate) fn no_root(field: &str) -> ApiError {
 /// more than `read` can say, which it names.
 pub(crate) async fn read<I: Copy + Display, T>(
     client: &Client,
-    (kind, id): (ContentKind, I),
+    id: I,
     version: Option<u32>,
     read: impl FnOnce(&str) -> Result<T, Vec<Obstacle>>,
 ) -> Result<((I, u32), Place, T), ApiError> {
     let content = ResourceId::from(id.to_string());
-    let (version, place) = held(client, (kind, &content), version).await?;
+    let (version, place) = held(client, &content, version).await?;
     let document = client
-        .read_content_version(kind.of_kernel(), &content, version)
+        .read_content_version(&content, version)
         .await
         .map_err(|error| read_failure(&error, &content, version))?;
     let refused = |obstacles: Vec<String>| {
@@ -112,8 +112,7 @@ pub(crate) async fn read<I: Copy + Display, T>(
 }
 
 /// The number of version `version`, or of the latest without one, of
-/// `content`, an item or a stimulus as `kind` says, and its place, asked of
-/// the kernel with `client`.
+/// `content`, and its place, asked of the kernel with `client`.
 ///
 /// # Errors
 ///
@@ -121,35 +120,20 @@ pub(crate) async fn read<I: Copy + Display, T>(
 /// preview is part of, or returns the failure of the kernel.
 async fn held(
     client: &Client,
-    (kind, content): (ContentKind, &ResourceId),
+    content: &ResourceId,
     version: Option<u32>,
 ) -> Result<(u32, Place), ApiError> {
-    let (version, root, path, identifier) = if let Some(version) = version {
-        let ContentDescription {
-            root,
-            path,
-            qti_identifier,
-            ..
-        } = client
-            .describe_content_version(kind.of_kernel(), content, version)
-            .await
-            .map_err(|error| read_failure(&error, content, version))?;
-        (version, root, path, qti_identifier.as_str().to_owned())
-    } else {
-        let ContentObject {
-            version,
-            root,
-            path,
-            qti_identifier,
-            ..
-        } = client
-            .get_content(kind.of_kernel(), content)
-            .await
-            .map_err(|error| missing(&error, content))?;
-        (version, root, path, qti_identifier)
-    };
-    if previews::is_name(&identifier) {
+    let held = match version {
+        None => client.get_content(content).await,
+        Some(version) => client.get_content_as_of(content, version).await,
+    }
+    .map_err(|error| match version {
+        None => missing(&error, content),
+        Some(version) => read_failure(&error, content, version),
+    })?;
+    if previews::is_name(&held.qti_identifier) {
         return Err(ApiError::not_found(format!("{content} is of a preview")));
     }
-    Ok((version, Place::of_kernel(root, path, identifier)?))
+    let place = Place::of_kernel(held.root, held.path, held.qti_identifier)?;
+    Ok((held.version, place))
 }

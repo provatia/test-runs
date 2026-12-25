@@ -1,22 +1,22 @@
 //! Every endpoint the description lists, called against the conventions of
-//! `specs/kernel/api-conventions`, and the members of the description.
+//! `specs/services/api-conventions`, and the members of the description.
 
 use serde_json::Value;
 
 use crate::support::endpoints::call_every_endpoint;
 use crate::support::{Api, Installation, ObservedKernel};
 
-/// kernel/api-conventions#Description lists every route
-/// kernel/api-conventions#Unversioned path
-/// kernel/api-conventions#Identifier of the wrong type
-/// kernel/api-conventions#Oversized JSON body
-/// kernel/api-conventions#JSON body nested too deep
-/// kernel/api-conventions#Null character in a query
-/// kernel/api-conventions#Null character in a JSON body
-/// kernel/api-conventions#Iterating to the end
-/// kernel/api-conventions#Resource created during iteration
-/// kernel/api-conventions#Limit too large
-/// kernel/api-conventions#Limit omitted
+/// services/api-conventions#Description lists every route
+/// services/api-conventions#Unversioned path
+/// services/api-conventions#Identifier of the wrong type
+/// services/api-conventions#Oversized JSON body
+/// services/api-conventions#JSON body nested too deep
+/// services/api-conventions#Null character in a query
+/// services/api-conventions#Null character in a JSON body
+/// services/api-conventions#Iterating to the end
+/// services/api-conventions#Resource created during iteration
+/// services/api-conventions#Limit too large
+/// services/api-conventions#Limit omitted
 /// kernel/operations#Fresh installation
 ///
 /// The router and the description are built from one list of handlers, so a
@@ -32,7 +32,7 @@ async fn every_endpoint_follows_the_api_conventions() {
     kernel.stop().await;
 }
 
-/// kernel/api-conventions#Timestamp format
+/// services/api-conventions#Timestamp format
 ///
 /// Every member a response or a request may hold is named in `snake_case`,
 /// and every time is described as one, which the client of the tests checks

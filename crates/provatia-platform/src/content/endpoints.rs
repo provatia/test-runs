@@ -11,6 +11,7 @@ use axum::http::HeaderName;
 use axum::http::header::CONTENT_TYPE;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::{InvalidField, Page, PageQuery, Tagged, base32_decode, member};
+use provatia_authoring::{Interactions, QuestionKind};
 use provatia_kernel_client::{
     Client, ContentObject, ContentOrder, ContentQuery, Cursor, ProblemCode, QtiIdentifier,
     ResourceId,
@@ -20,13 +21,12 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::question_kind::{Interactions, QuestionKind};
 use super::test_assembly::NavigationMode;
 use super::topics::UpdateContent;
 use super::{ContentKind, previews, question_sets, readings};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::problem::{ApiError, ContentReadProblems, KernelProblems, Problem};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{filter_text, kernel};
 use crate::database::organization_transaction;
 use crate::kernel::REQUESTS_AT_ONCE;
@@ -201,9 +201,7 @@ fn check_ids(ids: &str) -> Result<(), InvalidField> {
     params(ContentFilter, PageQuery),
     responses(
         (status = 200, description = "A page of the item bank", body = Page<ListedContent>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 422, description = "An identifier is none of a content object, the kind or the question kind is none of the kinds, the title or the topic holds a control character, or the limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "An identifier is none of a content object, the kind or the question kind is none of the kinds, the title or the topic holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -298,9 +296,6 @@ pub(crate) async fn list(
         (status = 200, description = "The content object", body = Content, headers(
             ("ETag" = String, description = "The entity tag of what a change of the content object changes"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No content object of the item bank has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -315,7 +310,7 @@ pub(crate) async fn get(
     let actor = authenticated.actor();
     let client = kernel::authorized(&state, organization, actor, Scope::ContentRead).await?;
     let read = client
-        .get_content(kind.of_kernel(), &content)
+        .get_content(&content)
         .await
         .map_err(|error| missing(&error, &content))?;
     Ok(Tagged::of::<UpdateContent>(Content::new(kind, read)))
@@ -335,9 +330,7 @@ pub(crate) async fn get(
     ),
     responses(
         (status = 200, description = "The version's QTI document", body = String, content_type = "application/xml"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No content object of the item bank has the identifier, or it has no such version: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No content object of the item bank has the identifier, or it has no such version: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -352,7 +345,7 @@ pub(crate) async fn get_version(
     let actor = authenticated.actor();
     let client = kernel::authorized(&state, organization, actor, Scope::ContentRead).await?;
     let document = client
-        .get_content_version(kind.of_kernel(), &content, version)
+        .get_content_version(&content, version)
         .await
         .map_err(|error| read_failure(&error, &content, version))?;
     // A test and a section name their items, and hold none.
@@ -380,7 +373,7 @@ provatia_api::named_values! {
 
 /// An outcome variable a content version declares.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct DescribedOutcome {
+struct DescribedOutcome {
     /// The `identifier` of its `qti-outcome-declaration`.
     identifier: String,
     /// The least value it normally takes, its `normal-minimum`, when
@@ -402,7 +395,7 @@ pub(crate) struct DescribedOutcome {
 /// An element of a content version's document whose behaviour QTI leaves
 /// to a vendor.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct VendorExtension {
+struct VendorExtension {
     /// The element's name: `qti-custom-interaction` or
     /// `qti-custom-operator`.
     kind: String,
@@ -415,7 +408,7 @@ pub(crate) struct VendorExtension {
 /// A processing rule of a content version's document that sets a variable
 /// to a value the variable cannot hold, which leaves it without one.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct MisfitRule {
+struct MisfitRule {
     /// The variable the rule sets.
     #[schema(value_type = String)]
     variable: QtiIdentifier,
@@ -456,7 +449,7 @@ pub(crate) struct ContentDescription {
 
 /// The test parts and sections of a test, in order.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct TestStructure {
+struct TestStructure {
     /// The test's own time limits.
     time_limits: TimeLimits,
     /// Its test parts.
@@ -669,9 +662,7 @@ impl ContentDescription {
     ),
     responses(
         (status = 200, description = "The version's description", body = ContentDescription),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No content object of the item bank has the identifier, or it has no such version: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No content object of the item bank has the identifier, or it has no such version: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -681,12 +672,12 @@ pub(crate) async fn describe_version(
     authenticated: Authenticated,
     path: Result<Path<(String, String)>, PathRejection>,
 ) -> Result<Json<ContentDescription>, ApiError> {
-    let (kind, content, version) = content_version(path?.0)?;
+    let (_, content, version) = content_version(path?.0)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let client = kernel::authorized(&state, organization, actor, Scope::ContentRead).await?;
     let described = client
-        .describe_content_version(kind.of_kernel(), &content, version)
+        .describe_content_version(&content, version)
         .await
         .map_err(|error| read_failure(&error, &content, version))?;
     let description = ContentDescription::of_kernel(described).ok_or_else(|| {
@@ -729,10 +720,6 @@ pub(crate) fn content_object(content: String) -> Result<(ContentKind, ResourceId
 
 /// The latest version of each of `contents`, content objects of `kind`, once,
 /// in their order, asked of the kernel with `client`.
-///
-/// # Errors
-///
-/// Returns the failure of the kernel.
 pub(crate) async fn latest_of(
     client: &Client,
     kind: ContentKind,
@@ -746,7 +733,7 @@ pub(crate) async fn latest_of(
         .collect();
     stream::iter(contents)
         .map(async |content| {
-            let held = client.get_content(kind.of_kernel(), &content).await?;
+            let held = client.get_content(&content).await?;
             Ok::<_, provatia_kernel_client::RequestError>(Content::new(kind, held))
         })
         .buffered(REQUESTS_AT_ONCE)

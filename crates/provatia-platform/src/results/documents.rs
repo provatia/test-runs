@@ -15,8 +15,8 @@ use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
 use futures_util::{StreamExt, stream};
 use provatia_kernel_client::{
-    AttemptId, Client, ContentDescription, ContentKind, OutcomeDescription, QtiIdentifier,
-    QtiValue, RecordedItem, ResourceId, ResultStatus,
+    AttemptId, Client, ContentDescription, OutcomeDescription, QtiIdentifier, QtiValue,
+    RecordedItem, ResourceId, ResultStatus,
 };
 use provatia_qti::results::{
     AssessmentResult, ItemResult, OutcomeVariable, SessionIdentifier, SessionStatus, TestResult,
@@ -36,7 +36,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change, held_scopes};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, Code, KernelProblems, Problem, ResultsReadProblems};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::examinations::entries;
 use crate::examinations::offered_test::described;
 use crate::id::{self, CandidateRecordId, ExaminationId, OrganizationId};
@@ -62,10 +62,8 @@ const XML: &str = "application/xml";
     params(("attempt" = id::AttemptId, Path, description = "The attempt, completed")),
     responses(
         (status = 200, description = "The document", body = String, content_type = "application/xml"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsReadProblems,
-        (status = 404, description = "No attempt of an examination of the organisation has the identifier, it names another type, or the attempt is not completed: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The candidate cancelled the result: `result_cancelled`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No attempt of an examination of the organisation has the identifier, it names another type, or the attempt is not completed: `not_found`"),
+        (status = 409, description = "The candidate cancelled the result: `result_cancelled`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
@@ -125,10 +123,7 @@ pub(crate) async fn get(
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The archive", body = Vec<u8>, content_type = "application/zip"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsReadProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
@@ -312,10 +307,6 @@ struct Documents {
 impl Documents {
     /// The document of `attempt`, of the candidate of `record`, or `None` when
     /// it has no result.
-    ///
-    /// # Errors
-    ///
-    /// Returns the failure of the kernel.
     async fn of(
         &mut self,
         attempt: &AttemptId,
@@ -410,7 +401,7 @@ impl Documents {
         let content = ResourceId::from(key.0.clone());
         let document = self
             .client
-            .read_content_version(ContentKind::Item, &content, key.1)
+            .read_content_version(&content, key.1)
             .await
             .map_err(|error| kernel::failure(&error))?;
         let ordered = document

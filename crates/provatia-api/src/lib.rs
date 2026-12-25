@@ -20,9 +20,13 @@ pub mod parameter;
 mod precondition;
 mod problem;
 mod qti_value;
+mod request_problems;
 pub mod responses;
 pub mod safe_exam_browser;
 mod secret;
+#[cfg(feature = "sqlx")]
+mod stored;
+pub mod text;
 
 pub use bearer::bearer_token;
 pub use body::{
@@ -48,6 +52,7 @@ pub use problem::{
     problem_response,
 };
 pub use qti_value::QtiValue;
+pub use request_problems::describe_request_problems;
 pub use secret::{new_secret, secret_digest, secret_owner};
 
 /// The crates the macros of this crate expand to paths of, so that a crate
@@ -55,5 +60,10 @@ pub use secret::{new_secret, secret_digest, secret_owner};
 #[doc(hidden)]
 pub mod __private {
     pub use serde;
+    #[cfg(feature = "sqlx")]
+    pub use sqlx;
     pub use utoipa;
+
+    #[cfg(feature = "sqlx")]
+    pub use crate::stored::decode_text;
 }

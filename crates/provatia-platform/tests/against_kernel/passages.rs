@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::questions::{create, recorded, red_planet};
-use crate::support::{PreviewAttempt, read, send, signed_in};
+use crate::support::{PreviewAttempt, signed_in};
 
 /// The passage about the rivers of Mars that says `text`.
 fn rivers(text: &str) -> Value {
@@ -54,15 +54,10 @@ pub(crate) async fn test_of_questions(
             "sections": [{ "title": "Mars", "items": items }],
         }],
     });
-    let request = (Method::POST, "/v1/tests");
-    send(
-        instance,
-        session,
-        request,
-        Some(&assembly),
-        StatusCode::CREATED,
-    )
-    .await
+    instance
+        .post("/v1/tests", session, &assembly)
+        .await
+        .json_with(StatusCode::CREATED)
 }
 
 /// platform/questions#Passage with two questions
@@ -79,7 +74,7 @@ async fn a_passage_is_shown_with_each_question_and_corrected_for_tests_to_come()
     assert_eq!(stored["passage"], passage);
     let id = stored["id"].as_str().expect("an identifier");
     let path = format!("/v1/passages/{id}");
-    assert_eq!(read(&instance, &session, &path).await, stored);
+    assert_eq!(instance.read(&path, &session).await, stored);
 
     let mut questions = Vec::new();
     for key in ["first", "second"] {
@@ -112,10 +107,10 @@ async fn a_passage_is_shown_with_each_question_and_corrected_for_tests_to_come()
         assert_eq!(changed.status(), StatusCode::CREATED, "{}", changed.text());
         assert_eq!(changed.json::<Value>()["version"], 2);
     }
-    let latest = read(&instance, &session, &path).await;
+    let latest = instance.read(&path, &session).await;
     assert_eq!(latest["passage"], rivers("Water ran there once."));
     assert_eq!(
-        read(&instance, &session, &format!("{path}?version=1")).await,
+        instance.read(&format!("{path}?version=1"), &session).await,
         stored
     );
 
@@ -148,34 +143,6 @@ async fn a_passage_is_shown_with_each_question_and_corrected_for_tests_to_come()
         );
         assert_eq!(records.iter().filter(|held| **held == record).count(), 1);
     }
-}
-
-#[tokio::test]
-async fn a_request_repeated_once_its_passage_is_deleted_creates_no_other() {
-    let (instance, session, _) = signed_in(&[Role::Author]).await;
-    let passage = rivers("Water ran there.");
-    let created = write(&instance, &session, "/v1/passages", &passage, "rivers").await;
-    let created: Value = created.json();
-    let id = created["id"].as_str().expect("an identifier");
-    let deleted = instance
-        .with_session(Method::DELETE, &format!("/v1/content/{id}"), &session)
-        .send_checked()
-        .await;
-    assert_eq!(
-        deleted.status(),
-        StatusCode::NO_CONTENT,
-        "{}",
-        deleted.text()
-    );
-
-    let repeated = write(&instance, &session, "/v1/passages", &passage, "rivers").await;
-
-    assert_eq!(
-        repeated.status(),
-        StatusCode::NOT_FOUND,
-        "{}",
-        repeated.text()
-    );
 }
 
 #[tokio::test]
@@ -212,10 +179,7 @@ async fn a_question_about_no_passage_of_the_organization_is_refused() {
     );
     let mut changed = passage;
     changed["version"] = json!(1);
-    let read = instance
-        .with_session(Method::GET, &path, &session)
-        .send_checked()
-        .await;
+    let read = instance.get(&path, &session).await;
     let versions = format!("{path}/versions");
     let written = write(&instance, &session, &versions, &changed, "changed").await;
     for refused in [read, written] {

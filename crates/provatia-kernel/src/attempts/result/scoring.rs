@@ -7,6 +7,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::slice;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -20,19 +21,20 @@ use serde_json::Value;
 use utoipa::ToSchema;
 
 use super::super::AttemptState;
-use super::super::session::{AttemptSession, Restore, timestamp};
+use super::super::session::{AttemptSession, Restore};
 use super::stored::StoredScore;
 use super::{AttemptResult, Change, load, not_found, revise};
 
-use crate::api::authentication::Credential;
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
+use crate::content::cache::ContentCache;
 use crate::database::Transaction;
 use crate::events::EventActor;
 use crate::id::AttemptId;
-use crate::instance::Instance;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
+use crate::timestamps::timestamp;
 use provatia_api::QtiValue;
 
 /// The scores one request supplies at most: over four times the 23 that the
@@ -122,7 +124,7 @@ impl SupplyScores {
 )]
 pub(crate) async fn supply(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     idempotency_key: IdempotencyKey,
     attempt: Result<Path<String>, PathRejection>,
     body: Result<Members, ApiError>,
@@ -134,7 +136,7 @@ pub(crate) async fn supply(
     let request = SupplyScores::read(members)?;
     let (mut transaction, mut attempt) = AttemptSession::begin(
         &credential.database,
-        &instance.content_cache,
+        &cache,
         (credential.tenant, id),
         Restore::All,
     )

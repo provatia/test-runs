@@ -96,7 +96,7 @@ export async function heldContent(): Promise<HeldContent> {
 
 /** The test `test` as of its latest version, with what it pins. */
 export function retrieveTest(test: string): Promise<Record<string, unknown>> {
-  return manage("GET", `/v1/tests/${test}`);
+  return manage("GET", `/v1/content/${test}`);
 }
 
 /** Imports the content package in `directory`. */
@@ -112,14 +112,14 @@ export async function addItemVersion(
   item: string,
   document: string,
 ): Promise<number> {
-  const { root, path } = (await manage("GET", `/v1/items/${item}`)) as {
+  const { root, path } = (await manage("GET", `/v1/content/${item}`)) as {
     root: string;
     path: string;
   };
   const query = new URLSearchParams({ root, path });
   const added = await manage(
     "POST",
-    `/v1/items/${item}/versions?${query.toString()}`,
+    `/v1/content/${item}/versions?${query.toString()}`,
     document,
   );
   return added["version"] as number;

@@ -19,7 +19,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::authorized;
 use crate::api::kernel;
 use crate::api::path_id::PathIds;
-use crate::api::problem::{ApiError, InvigilationReadAssignedProblems, KernelProblems, Problem};
+use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED, KernelProblems};
 use crate::examinations::endpoints::found;
 use crate::examinations::entries;
 use crate::examinations::entries::endpoints::no_entry;
@@ -35,7 +35,7 @@ use crate::state::ApiState;
 
 /// Something that happened to an entry.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct Happening {
+struct Happening {
     /// When, by the clock of the assessment platform, or of the kernel for
     /// what its activity trail records.
     #[serde(with = "time::serde::rfc3339")]
@@ -212,9 +212,7 @@ pub(crate) struct EntryRecord {
     ),
     responses(
         (status = 200, description = "The record", body = EntryRecord),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationReadAssignedProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
@@ -267,8 +265,8 @@ pub(crate) async fn get(
     happenings.extend(incidents.into_iter().map(Happening::from));
     happenings.extend(withdrawn.into_iter().map(Happening::from));
     // The kernel's trail says "terminated" of an attempt a move completed,
-    // which the move stands for (`specs/platform/examinations` "Moving an
-    // entry whose attempt is open").
+    // which the move stands for (`specs/platform/entries` "Moving an entry
+    // whose attempt is open").
     let completed_by_move: Vec<&AttemptId> = asked
         .iter()
         .filter(|intervention| intervention.cause == Some(Cause::Move))

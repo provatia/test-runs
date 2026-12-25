@@ -23,7 +23,7 @@ function filesHolding(directory: string, text: string): string[] {
 }
 
 /**
- * kernel/api-conventions#Computer shared after an attempt
+ * services/operations#Computer shared after an attempt
  *
  * The browser has a profile on disk, as a person's has, and is closed
  * before its cache is read, since it writes the cache by then. That the

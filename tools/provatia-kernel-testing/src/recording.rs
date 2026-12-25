@@ -174,7 +174,7 @@ impl Held {
 
 /// The answer that `problem`, a problem document, makes. A 503 carries
 /// `Retry-After: 1`, the wait the kernel asks for after each 503 but one
-/// for content's turn (kernel/api-conventions "Wait after a 503").
+/// for a turn (`specs/services/api-conventions` "Wait after a 503").
 fn refusal(problem: &Value) -> Response {
     let status = problem["status"]
         .as_u64()

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::finding_content::passage_package;
 use crate::instance::SendChecked;
 use crate::support::{
-    Published, drawing_bytes, end, open_window, read, taken_attempt, the_attempt, written_and_drawn,
+    Published, drawing_bytes, end, open_window, taken_attempt, the_attempt, written_and_drawn,
 };
 
 /// Supplies `score` for the item `key` of `attempt` to the kernel, as a
@@ -59,12 +59,10 @@ async fn an_administrator_reads_the_revisions_the_responses_the_file_and_the_com
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
 
-    let result = read(
-        &published.instance,
-        &administrator,
-        &format!("/v1/attempts/{attempt}/result"),
-    )
-    .await;
+    let result = published
+        .instance
+        .read(&format!("/v1/attempts/{attempt}/result"), &administrator)
+        .await;
 
     assert_eq!(result["examination"], published.examination);
     assert_eq!(result["entry"], published.entry().to_string());
@@ -110,15 +108,13 @@ async fn an_administrator_reads_the_revisions_the_responses_the_file_and_the_com
 
     let download = published
         .instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!(
                 "/v1/attempts/{attempt}/files/{}",
                 file["id"].as_str().expect("an identifier")
             ),
             &administrator,
         )
-        .send_checked()
         .await;
 
     assert_eq!(download.status(), StatusCode::OK);
@@ -142,7 +138,7 @@ async fn a_credential_without_the_content_scope_reads_no_response_file_or_commen
         .await;
     let secret = issued["secret"].as_str().expect("a secret");
     let path = format!("/v1/attempts/{attempt}/result");
-    let whole = read(&published.instance, &administrator, &path).await;
+    let whole = published.instance.read(&path, &administrator).await;
 
     let answer = published
         .instance
@@ -183,12 +179,7 @@ async fn an_attempt_in_progress_has_no_result() {
 
     let refused = published
         .instance
-        .with_session(
-            Method::GET,
-            &format!("/v1/attempts/{attempt}/result"),
-            &administrator,
-        )
-        .send_checked()
+        .get(&format!("/v1/attempts/{attempt}/result"), &administrator)
         .await;
 
     assert_eq!(refused.status(), StatusCode::NOT_FOUND);
@@ -207,7 +198,7 @@ async fn an_item_of_a_result_is_read_with_the_passage_it_was_asked_about() {
     published.completed(1).await;
 
     let path = format!("/v1/attempts/{attempt}/result/items/I1");
-    let item = read(&published.instance, &published.session, &path).await;
+    let item = published.instance.read(&path, &published.session).await;
 
     let stimuli = item["stimuli"].as_array().expect("the passages");
     assert_eq!(stimuli.len(), 1, "{item}");
@@ -230,7 +221,10 @@ async fn an_item_of_a_result_is_read_as_it_was_asked_and_answered_with_its_great
         .await;
     let path = |key: &str| format!("/v1/attempts/{attempt}/result/items/{key}");
 
-    let essay = read(&published.instance, &administrator, &path("ESSAY")).await;
+    let essay = published
+        .instance
+        .read(&path("ESSAY"), &administrator)
+        .await;
 
     assert_eq!(essay["title"], "Red planet, essay");
     let markup = essay["markup"].as_str().expect("the item");
@@ -264,11 +258,7 @@ async fn an_item_of_a_result_is_read_as_it_was_asked_and_answered_with_its_great
         .await;
     assert_eq!(without_content.status(), StatusCode::FORBIDDEN);
     assert_eq!(without_content.json::<Value>()["code"], "missing_scope");
-    let unknown = published
-        .instance
-        .with_session(Method::GET, &path("RINGS"), &administrator)
-        .send_checked()
-        .await;
+    let unknown = published.instance.get(&path("RINGS"), &administrator).await;
     assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
     assert_eq!(unknown.json::<Value>()["code"], "not_found");
 }

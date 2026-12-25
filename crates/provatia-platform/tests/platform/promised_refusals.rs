@@ -65,6 +65,9 @@ const CHOOSING: &str = "
 const IN_SAFE_EXAM_BROWSER: &str = "
     UPDATE examinations SET safe_exam_browser = true, browser_exam_keys = ARRAY[repeat('0', 64)];";
 
+/// The examination's score board is on.
+const ON_A_BOARD: &str = "UPDATE examinations SET score_board = true;";
+
 /// The examination is closed, and none of its results is released.
 const CLOSED: &str = "UPDATE examinations SET state = 'closed';";
 
@@ -198,6 +201,7 @@ async fn every_endpoint_that_needs_a_published_examination_refuses_a_draft() {
     stand.all_conflict("examination_not_published").await;
 }
 
+/// platform/examinations#Publishing a closed examination
 #[tokio::test]
 async fn every_endpoint_that_a_closed_examination_ends_refuses_one() {
     let stand = Stand::after(&[CLOSED]).await;
@@ -242,6 +246,7 @@ fn asking_the_kernel(operation: &Operation) -> (&'static [&'static str], Option<
         | ("POST", "/v1/responses/{response}/corrections") => &[WRITING, RELEASED],
         (_, template) if template.starts_with("/v1/attempts/") => &[WRITING, RELEASED],
         ("GET", "/v1/entry/choice") => &[WRITING, CHOOSING],
+        ("GET", "/v1/score-boards/{examination}") => &[ON_A_BOARD],
         ("POST", "/v1/entry/attempts/{attempt}/choice") => {
             set("choice", json!("kept"));
             &[WRITING, CHOOSING]
@@ -407,6 +412,8 @@ async fn every_endpoint_refuses_an_idempotency_key_that_is_invalid_or_of_another
     assert!(departures.is_empty(), "{departures:#?}");
 }
 
+/// services/api-conventions#Oversized JSON body
+/// platform/api-conventions#Long body without an account
 #[tokio::test]
 async fn every_endpoint_that_takes_json_refuses_a_body_longer_than_any_it_reads() {
     let stand = Stand::new().await;
@@ -468,6 +475,8 @@ async fn every_endpoint_that_takes_json_refuses_a_member_it_does_not_know() {
     assert!(departures.is_empty(), "{departures:#?}");
 }
 
+/// services/api-conventions#Limit too large
+/// platform/admission#Wait longer than allowed
 #[tokio::test]
 async fn every_endpoint_refuses_a_query_it_cannot_read_or_whose_value_is_out_of_bounds() {
     let stand = Stand::new().await;
@@ -486,7 +495,9 @@ async fn every_endpoint_refuses_a_query_it_cannot_read_or_whose_value_is_out_of_
         ));
         for name in &operation.query {
             let value = match name.as_str() {
-                "limit" | "page" | "version" => "0",
+                "limit" => "101",
+                "wait" => "56",
+                "page" | "version" => "0",
                 "cursor" | "after" => "?",
                 _ => continue,
             };
@@ -501,11 +512,17 @@ async fn every_endpoint_refuses_a_query_it_cannot_read_or_whose_value_is_out_of_
                 "invalid_request",
                 operation,
             ));
+            let named = answer.json::<Value>()["errors"][0]["field"].clone();
+            if named != **name {
+                let template = &operation.template;
+                departures.push(format!("{template} names {named}, not {name}"));
+            }
         }
     }
     assert!(departures.is_empty(), "{departures:#?}");
 }
 
+/// services/api-conventions#Change without a tag
 #[tokio::test]
 async fn every_endpoint_that_changes_what_was_read_needs_the_version_it_was_read_in() {
     let stand = Stand::new().await;

@@ -6,14 +6,15 @@ use std::collections::BTreeMap;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use provatia_qti::{AssessmentSection, AssessmentStimulusRef, Identifier};
+use provatia_qti::content::TestRubricBlock;
+use provatia_qti::{AssessmentSection, AssessmentStimulusRef, Identifier, View};
+use provatia_qti_package::resolve_href;
 use provatia_qti_runtime::{ItemContent, TestContent};
 
 use super::Location;
 use super::cache::Weighed;
 use super::modules::StoredLocations;
 use super::pins::PinnedItem;
-use super::presentation::stimulus_paths;
 use crate::api::problem::ApiError;
 use crate::id::{ItemId, RootId, StimulusId};
 
@@ -28,6 +29,21 @@ pub(crate) struct CachedItem {
     pub(crate) modules: BTreeMap<Identifier, StoredLocations>,
     /// The memory it takes, in bytes, as [`super::cache`] estimates it.
     pub(super) weight: u64,
+}
+
+impl CachedItem {
+    /// The path within its root that each of its stimulus references names,
+    /// in order, or `None` for one that names no path within the root.
+    pub(super) fn stimulus_paths(&self) -> impl Iterator<Item = Option<String>> + '_ {
+        self.content
+            .item()
+            .stimulus_refs
+            .iter()
+            .map(|stimulus_ref| {
+                resolve_href(&self.location.path, &stimulus_ref.href)
+                    .map(|path| path.as_str().to_owned())
+            })
+    }
 }
 
 /// A section document that a test version pins.
@@ -64,6 +80,11 @@ pub(crate) struct CachedTest {
 }
 
 impl CachedTest {
+    /// Where its document is.
+    pub(crate) fn location(&self) -> &Location {
+        &self.location
+    }
+
     /// The item versions pinned, by the identifier of their item reference.
     pub(crate) fn pins(&self) -> &BTreeMap<Identifier, PinnedItem> {
         &self.pins
@@ -96,7 +117,7 @@ impl CachedTest {
             .item()
             .stimulus_refs
             .iter()
-            .zip(stimulus_paths(item))
+            .zip(item.stimulus_paths())
             .find(|(_, path)| {
                 path.as_ref().is_none_or(|path| {
                     !self
@@ -105,6 +126,31 @@ impl CachedTest {
                 })
             })
             .map(|(stimulus_ref, _)| stimulus_ref)
+    }
+
+    /// The rubric blocks shown to candidates that apply at the item
+    /// reference `reference`, those of the section documents the test pins
+    /// included, in the order of
+    /// [`rubric_blocks_at`](provatia_qti::AssessmentTest::rubric_blocks_at),
+    /// each with where the document that holds it is.
+    pub(crate) fn candidate_rubric_blocks_at(
+        &self,
+        reference: &Identifier,
+    ) -> Vec<(&TestRubricBlock, &Location)> {
+        self.test()
+            .rubric_blocks_at(reference, |referrer: Option<&HeldSection>, section_ref| {
+                let referrer = referrer.map_or(&self.location.path, |referrer| &referrer.path);
+                resolve_href(referrer, &section_ref.href)
+                    .and_then(|path| self.sections.get(path.as_str()))
+                    .map(|held| (held, &held.section))
+            })
+            .into_iter()
+            .filter(|held| held.block.view.0.contains(&View::Candidate))
+            .map(|held| {
+                let holder = held.document.map_or(&self.location, |held| &held.location);
+                (held.block, holder)
+            })
+            .collect()
     }
 }
 

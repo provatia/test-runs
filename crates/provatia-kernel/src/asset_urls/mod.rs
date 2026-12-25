@@ -12,6 +12,7 @@ pub(crate) mod keys;
 mod range;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Extension;
 use axum::extract::rejection::PathRejection;
@@ -24,15 +25,27 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use self::grant::Grant;
+use self::keys::AssetKeys;
 use self::range::Requested;
 use crate::api::problem::{ApiError, Code, InternalErrorProblem, Problem};
 use crate::content::cache::ContentCache;
 use crate::content::{assets, nfc, test_content};
 use crate::database::{Database, Transaction, tenant_transaction};
 use crate::id::{DeliveryId, RootId, TenantId, TestId};
-use crate::instance::Instance;
 use crate::storage::AssetObject;
+use crate::storage::Storage;
 use crate::tenancy;
+use crate::tenancy::Directory;
+
+/// What an instance signs asset URLs with, and checks them by. Copies share
+/// the keys.
+#[derive(Debug, Clone)]
+pub(crate) struct AssetUrls {
+    /// How long a window of their validity lasts.
+    pub(crate) window: Duration,
+    /// The instance's cache of the tenants' asset keys.
+    pub(crate) keys: Arc<AssetKeys>,
+}
 
 /// The path of an asset request.
 #[derive(Debug, Deserialize)]
@@ -107,7 +120,10 @@ pub(crate) struct AssetPath {
     ),
 )]
 pub(crate) async fn serve(
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
+    State(asset_urls): State<AssetUrls>,
+    State(cache): State<Arc<ContentCache>>,
+    State(storage): State<Storage>,
     Extension(context): Extension<Arc<RequestContext>>,
     headers: HeaderMap,
     path: Result<Path<AssetPath>, PathRejection>,
@@ -121,29 +137,26 @@ pub(crate) async fn serve(
     let grant = Grant::parse(&grant).ok_or_else(missing)?;
     let root: RootId = provatia_api::from_path(&root)?;
     let tenant = grant.grant.tenant;
-    let database = instance
-        .tenant_database(tenant)
-        .await?
-        .ok_or_else(missing)?;
-    let key = match asset_key(&instance, &database, tenant).await {
+    let database = directory.database(tenant).await?.ok_or_else(missing)?;
+    let key = match asset_key(&asset_urls, &database, tenant).await {
         // The tenant was deleted since the instance placed it.
         Err(sqlx::Error::RowNotFound) => return Err(missing()),
         key => key?,
     };
     let grant = grant.verify(&key).ok_or_else(missing)?;
     let now = OffsetDateTime::now_utc();
-    if !grant.is_valid_at(instance.asset_url_window, now) {
+    if !grant.is_valid_at(asset_urls.window, now) {
         return Err(ApiError::new(
             Code::GrantExpired,
             "the asset URL has expired; retrieve the item again for a valid one",
         ));
     }
     context.set_tenant(tenant);
-    instance.require_active(tenant, None)?;
+    directory.require_active(tenant, None)?;
     let mut transaction = tenant_transaction(&database, tenant).await?;
     let delivered = load_delivered(
         &mut transaction,
-        &instance.content_cache,
+        &cache,
         (tenant, grant.delivery),
         (root, &nfc(&path)),
     )
@@ -154,13 +167,13 @@ pub(crate) async fn serve(
         header::CACHE_CONTROL,
         format!(
             "public, max-age={}, immutable",
-            grant.seconds_valid_at(instance.asset_url_window, now)
+            grant.seconds_valid_at(asset_urls.window, now)
         ),
     );
     let accept_ranges = (header::ACCEPT_RANGES, "bytes".to_owned());
     match range::requested(&headers, size) {
         Requested::Whole => {
-            let asset = instance.storage.load(tenant, &object).await?;
+            let asset = storage.load(tenant, &object).await?;
             Ok((
                 [cache_control, accept_ranges],
                 assets::response(media_type, asset),
@@ -169,7 +182,7 @@ pub(crate) async fn serve(
         }
         Requested::Part(range) => {
             let content_range = format!("bytes {}-{}/{size}", range.start, range.end - 1);
-            let asset = instance.storage.load_range(tenant, &object, range).await?;
+            let asset = storage.load_range(tenant, &object, range).await?;
             Ok((
                 StatusCode::PARTIAL_CONTENT,
                 [
@@ -199,12 +212,12 @@ pub(crate) fn root_url(signed_grant: &str, root: RootId) -> String {
 /// The asset key of `tenant`, whose data `database` holds, as the
 /// instance keeps it.
 async fn asset_key(
-    instance: &Instance,
+    asset_urls: &AssetUrls,
     database: &Database,
     tenant: TenantId,
 ) -> Result<Arc<[u8]>, sqlx::Error> {
-    instance
-        .asset_keys
+    asset_urls
+        .keys
         .key(tenant, async {
             let mut transaction = tenant_transaction(database, tenant).await?;
             let key = tenancy::load_asset_key(&mut transaction).await?;

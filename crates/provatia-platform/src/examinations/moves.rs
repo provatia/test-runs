@@ -1,10 +1,10 @@
-//! Moves of entries to other examinations: an entry whose candidate could
-//! not finish, as one taken ill, is withdrawn, and an entry of the same
-//! candidate record that has made no attempt is added to the other
-//! examination, a make-up examination, with the reason; an attempt open at
-//! the move is completed by it, which is no termination for misconduct
-//! (`specs/platform/examinations` "Moving an entry whose attempt is open").
-//! The module owns the table `entry_moves`.
+//! Moves of entries to other examinations: an entry whose candidate could not
+//! finish, as one taken ill, is withdrawn, and an entry of the same candidate
+//! record that has made no attempt is added to the other examination, a
+//! make-up examination, with the reason; an attempt open at the move is
+//! completed by it, which is no termination for misconduct
+//! (`specs/platform/entries` "Moving an entry whose attempt is open"). The
+//! module owns the table `entry_moves`.
 
 use axum::Json;
 use axum::extract::State;
@@ -16,7 +16,6 @@ use serde_json::json;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::endpoints::{closed, not_published, unknown};
 use super::entries::endpoints::{EntryView, lock_entry, read_entry, read_entry_again};
@@ -30,12 +29,10 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathIds;
-use crate::api::problem::{
-    ApiError, Code, ExaminationsWriteAssignedChangeProblems, JsonProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::PersistentIntervention;
-use crate::kernel::TenantError;
+use crate::kernel::HeldIdentifier;
 use crate::notifications::Subject;
 use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
@@ -47,48 +44,40 @@ use crate::state::ApiState;
 /// A move of an entry, as the record of an entry and the report of an
 /// examination give it beside its time, its actor, and the attempt it
 /// completed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
-pub struct Move {
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema, sqlx::FromRow)]
+pub(crate) struct Move {
     /// The entry withdrawn.
-    pub entry: EntryId,
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
     /// The entry added to the other examination; `null` once it was deleted,
     /// by itself or with that examination.
+    #[sqlx(rename = "to_entry_id")]
     #[schema(required = true)]
-    pub to_entry: Option<EntryId>,
+    pub(crate) to_entry: Option<EntryId>,
     /// The other examination, which may have been deleted since.
-    pub to_examination: ExaminationId,
+    #[sqlx(rename = "to_examination_id")]
+    to_examination: ExaminationId,
     /// Its title, as it was at the move.
-    pub to_title: String,
+    pub(crate) to_title: String,
     /// Why the entry was moved.
-    pub reason: String,
+    pub(crate) reason: String,
     /// The attempt the move completed, if one was open.
     #[serde(skip)]
+    #[sqlx(rename = "completed_attempt_id", try_from = "HeldIdentifier")]
     #[schema(ignore)]
-    pub completed_attempt: Option<AttemptId>,
+    pub(crate) completed_attempt: Option<AttemptId>,
     /// The staff member or the platform credential that moved it.
     #[serde(skip)]
+    #[sqlx(flatten)]
     #[schema(ignore)]
-    pub actor: Actor,
+    pub(crate) actor: Actor,
     /// When.
     #[serde(skip)]
     #[schema(ignore)]
-    pub moved_at: OffsetDateTime,
+    pub(crate) moved_at: OffsetDateTime,
 }
 
-/// The columns of a move, as [`Move::read`] reads them.
-type Row = (
-    Uuid,
-    Option<Uuid>,
-    Uuid,
-    String,
-    String,
-    Option<String>,
-    String,
-    Uuid,
-    OffsetDateTime,
-);
-
-/// The columns of [`Row`], of the move `move`.
+/// The columns of a [`Move`], of the table named `move`.
 macro_rules! columns {
     () => {
         "move.entry_id, move.to_entry_id, move.to_examination_id, move.to_title, move.reason,
@@ -97,74 +86,44 @@ macro_rules! columns {
     };
 }
 
-impl Move {
-    fn read(row: Row) -> Result<Self, sqlx::Error> {
-        let (entry, to_entry, to_examination, to_title, reason, attempt, actor, actor_id, at) = row;
-        Ok(Self {
-            entry: EntryId::from(entry),
-            to_entry: to_entry.map(EntryId::from),
-            to_examination: ExaminationId::from(to_examination),
-            to_title,
-            reason,
-            completed_attempt: attempt.map(AttemptId::from),
-            actor: Actor::read(&actor, Some(actor_id))?,
-            moved_at: at,
-        })
-    }
-}
-
 /// The moves of the entries of `examination`, of the organisation
 /// `transaction` acts for, in the order they were made.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<Move>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
         " JOIN entries AS moved ON moved.entry_id = move.entry_id
          WHERE moved.examination_id = $1 ORDER BY move.moved_at, move.entry_id"
     ))
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(Move::read).collect()
+    .await
 }
 
 /// The moves from and to `entry`, of the organisation `transaction` acts
 /// for, in the order they were made.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_of_entry(
+pub(crate) async fn list_of_entry(
     transaction: &mut PgConnection,
     entry: EntryId,
 ) -> Result<Vec<Move>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
         " WHERE move.entry_id = $1 OR move.to_entry_id = $1 ORDER BY move.moved_at"
     ))
-    .bind(entry.uuid())
+    .bind(entry)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(Move::read).collect()
+    .await
 }
 
 /// The title and the opening of the examination `entry`, of the
 /// organisation `transaction` acts for, was moved to, while it is that
 /// examination's: `None` once the entry the move added was deleted, from
 /// which on the entry may be reinstated, or moved again.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn moved_to(
+pub(crate) async fn moved_to(
     transaction: &mut PgConnection,
     entry: EntryId,
 ) -> Result<Option<(String, OffsetDateTime)>, sqlx::Error> {
@@ -175,14 +134,14 @@ pub async fn moved_to(
          JOIN examinations AS target ON target.examination_id = added.examination_id
          WHERE move.entry_id = $1",
     )
-    .bind(entry.uuid())
+    .bind(entry)
     .fetch_optional(transaction)
     .await
 }
 
 /// A request to move an entry to another examination.
 #[derive(Debug, ToSchema)]
-pub(crate) struct MoveEntry {
+struct MoveEntry {
     /// The examination it is moved to, of the organisation, which is not
     /// closed and has no entry of its candidate record.
     #[schema(value_type = ExaminationId)]
@@ -239,13 +198,9 @@ pub(crate) struct MovedEntry {
     request_body(content = MoveEntry, content_type = "application/json"),
     responses(
         (status = 200, description = "The entry, withdrawn, and the entry added", body = MovedEntry),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its examination is a draft: `examination_not_published`; it, or the other examination, is closed: `examination_closed`; or the candidate record has an entry in the other examination: `entry_exists`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The reason is missing or outside its bounds, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its examination is a draft: `examination_not_published`; it, or the other examination, is closed: `examination_closed`; or the candidate record has an entry in the other examination: `entry_exists`"),
+        (status = 422, description = "The reason is missing or outside its bounds, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -315,16 +270,7 @@ async fn complete(
     entry: EntryId,
     completion: &PersistentIntervention,
 ) {
-    let pool = state.pool();
-    let completed = async {
-        let client = state
-            .kernel
-            .client(pool, &state.secret_keys, organization)
-            .await?;
-        completion.carry_out(pool, &client, organization).await
-    }
-    .await;
-    if let Err::<(), TenantError>(error) = completed {
+    if let Err(error) = completion.carry_out(&state.tenant(organization)).await {
         log::warning(
             "the attempt of a moved entry was not completed, which the queue asks for again",
             [
@@ -396,9 +342,10 @@ async fn record(
     } else {
         EntryView::new(entered, None)
     };
-    let to = (added, target, other.title.as_str());
+    let title = String::from(other.settings.title);
+    let to = (added, target, title.as_str());
     insert(transaction, (entry, to), &request.reason, open, actor).await?;
-    // A withdrawn entry is not ranked (`specs/platform/results` "Rank").
+    // A withdrawn entry is not ranked (`specs/platform/ranks` "Rank").
     ranks::make_due(transaction, &[examination]).await?;
     let events = vec![
         Event {
@@ -424,10 +371,10 @@ async fn record(
     .notifying([Subject::Entry(entry)]))
 }
 
-/// The entry `entry`, of `examination` of the organisation `transaction`
-/// acts for, locked, once `actor` may move it as `request` asks
-/// (`specs/platform/examinations` "Move refused"), and the examination it is
-/// moved to.
+/// The entry `entry`, of `examination` of the organisation `transaction` acts
+/// for, locked, once `actor` may move it as `request` asks
+/// (`specs/platform/entries` "Move refused"), and the examination it is moved
+/// to.
 async fn movable(
     transaction: &mut PgConnection,
     actor: Actor,
@@ -472,8 +419,8 @@ async fn movable(
         "SELECT EXISTS (SELECT FROM entries
                         WHERE examination_id = $1 AND candidate_record_id = $2)",
     )
-    .bind(target.uuid())
-    .bind(locked.candidate_record.uuid())
+    .bind(target)
+    .bind(locked.candidate_record)
     .fetch_one(&mut *transaction)
     .await?;
     if entered {
@@ -498,9 +445,9 @@ async fn insert(
                                   moved_at)
          VALUES (provatia_current_organization(), $1, $2, $3, $4, $5, $6, $7, $8, now())",
     )
-    .bind(entry.uuid())
-    .bind(added.uuid())
-    .bind(target.uuid())
+    .bind(entry)
+    .bind(added)
+    .bind(target)
     .bind(title)
     .bind(reason)
     .bind(attempt.map(AttemptId::as_str))

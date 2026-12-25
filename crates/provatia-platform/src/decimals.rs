@@ -13,8 +13,7 @@ use serde_json::Value;
 
 /// `value` rounded to 8 decimals, which gives one float to every way of
 /// computing one score; 0 for a negative value that rounds to none.
-#[must_use]
-pub fn settled(value: f64) -> f64 {
+pub(crate) fn settled(value: f64) -> f64 {
     let scaled = value * 1e8;
     if scaled.is_finite() {
         scaled.round() / 1e8 + 0.0
@@ -26,8 +25,7 @@ pub fn settled(value: f64) -> f64 {
 /// `value` rounded to 2 decimals, halves away from zero, also where the
 /// float of a half lies a little below it; 0 for a negative value that
 /// rounds to none.
-#[must_use]
-pub fn hundredths(value: f64) -> f64 {
+pub(crate) fn hundredths(value: f64) -> f64 {
     settled(value * 100.0).round() / 100.0 + 0.0
 }
 
@@ -36,7 +34,7 @@ pub fn hundredths(value: f64) -> f64 {
 /// # Errors
 ///
 /// Returns what the value must be.
-pub fn of_hundredths(value: &Value) -> Result<f64, String> {
+pub(crate) fn of_hundredths(value: &Value) -> Result<f64, String> {
     value
         .as_f64()
         .map(|number| number + 0.0)

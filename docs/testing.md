@@ -28,7 +28,7 @@ On macOS, Chromium asks the system for a microphone even for its fake one, which
 | `pnpm -r test` | The npm packages' tests, but those against a running kernel |
 | `pnpm test-with-kernel` | Every suite [against a kernel](#suites-against-a-kernel), which it builds and serves; or those named after it, such as `pnpm test-with-kernel packages/player tools/end-to-end/launch`; or a command, such as `pnpm test-with-kernel bash`, a shell in which `PROVATIA_URL` names the kernel and `PROVATIA_CREDENTIAL` holds a credential with every scope |
 | `pnpm test-public-api` | The same suites, or those named after it, against the kernel's release image, whose database no address of the host reaches. Docker needs host networking |
-| `pnpm test-installation` | The three services installed from their release images, a learner's launch, the first sign-in of an administrator, the bounds of the proxy, and an upgrade and the loss of a database server while candidates answer ([Installation](kernel.md#installation), [Losing a machine](kernel.md#losing-a-machine)). Docker needs host networking |
+| `pnpm test-installation` | The three services installed from their release images, a learner's launch, the first sign-in of an administrator, the bounds of the proxy, and an upgrade and the loss of a database server while candidates answer ([On one machine](installing.md#on-one-machine), [Losing a machine](operating.md#losing-a-machine)). Docker needs host networking |
 | `pnpm test-local-start` | `pnpm serve-local` from a clean checkout, and what it prints, used in a browser |
 | `scripts/test-gallery.sh packages/player-components` | The [visual tests](../packages/player-components/README.md#tests) of a gallery, after `build-gallery` of the package, in the container image that took its screenshots, `scripts/gallery-image`; also of `packages/staff-interface`, with its [screens](../packages/staff-interface/README.md#tests), and of the [candidate pages](../packages/candidate-interface/README.md#tests), `packages/candidate-interface` |
 | `git ls-files -z '*.sh' \| xargs -0 docker compose --file scripts/compose.yaml run --rm --no-TTY shellcheck` | The shell scripts, by [ShellCheck](https://www.shellcheck.net/) |
@@ -137,7 +137,7 @@ The tests check everything Provatia controls. What only a person, or a device CI
 
 ### Safe Exam Browser
 
-The tests check the configuration, its Config Key against the example of Safe Exam Browser's developer page "Config Key", the keys of each request, and the links of each page. A run in the browser itself shows that it sends keys the platform accepts, gives the device check the microphone, closes at the quit link, and before that only with the quit password. It has not been made yet: what the platform writes was compared with the sources of Safe Exam Browser 3.7.2 for macOS and 3.10.3 for Windows. It needs the platform [served locally](platform.md#commands) and [Safe Exam Browser](https://safeexambrowser.org/download_en.html) installed.
+The tests check the configuration, its Config Key against the example of Safe Exam Browser's developer page "Config Key", the keys of each request, and the links of each page. A run in the browser itself shows that it sends keys the platform accepts, gives the device check the microphone, closes at the quit link, and before that only with the quit password. It has not been made yet: what the platform writes was compared with the sources of Safe Exam Browser 3.7.2 for macOS and 3.10.3 for Windows. It needs the platform [served locally](operating.md#commands) and [Safe Exam Browser](https://safeexambrowser.org/download_en.html) installed.
 
 An examination taken in [Safe Exam Browser](platform-api/examinations.md#safe-exam-browser) opens on the computer that serves them, whose browser reaches both services at `127.0.0.1`: the configuration allows the addresses of `PROVATIA_PLATFORM_PUBLIC_URL` and `PROVATIA_PLATFORM_KERNEL_URL` alone, so another computer needs both variables at addresses it reaches.
 
@@ -183,7 +183,7 @@ A test or a check compares each with what its command writes:
 
 | File | Command |
 |---|---|
-| `crates/provatia-platform/src/content/test_templates/written/`, `programmes/coverage-matrix.md` | `cargo run --package provatia-programmes -- write` |
+| `crates/provatia-authoring/src/templates/written/`, `programmes/coverage-matrix.md` | `cargo run --package provatia-programmes -- write` |
 | `docs/kernel-api/openapi.json` | `cargo run --package provatia-kernel -- openapi > docs/kernel-api/openapi.json` |
 | `docs/platform-api/openapi.json` | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json` |
 | `conformance/reports/` | [Conformance report](../conformance/README.md#conformance-report) |

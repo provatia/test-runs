@@ -82,7 +82,7 @@ Another number of tries than one, questions that must be answered, and answers t
 - **THEN** the assessment platform refuses with 422, naming `/parts/0/rules/tries`
 
 ### Requirement: Solutions of an assembled test
-Each test part of an assembled test SHALL let a review show its solutions and its feedback, unless its rules state otherwise, so that the examination alone states whether and when its candidates read them (`specs/platform/examinations` "When solutions are shown").
+Each test part of an assembled test SHALL let a review show its solutions and its feedback, unless its rules state otherwise, so that the examination alone states whether and when its candidates read them (`specs/platform/results-release` "When solutions are shown").
 
 #### Scenario: Practice test assembled in the item bank
 - **WHEN** a candidate completes an assembled test in an examination whose candidates read the solutions as each result is released
@@ -232,7 +232,7 @@ An assembly with the scale `out_of_100` SHALL be refused with 422 where an item 
 - **THEN** the assessment platform refuses with 422, naming `/score_scale`
 
 ### Requirement: Scores shown to candidates
-An assembly SHALL be able to state as `scores_shown` the label, of 1 to 100 characters, by which candidates read the test's score, and that they read after it that of each section, by its title, or of each topic. The test SHALL declare these for the view `candidate`, so interpreted, and every other score for no view (`specs/platform/examinations` "Outcomes candidates read"). Without it, candidates SHALL read the test's score alone, or, where it has a pass mark, whether they passed alone.
+An assembly SHALL be able to state as `scores_shown` the label, of 1 to 100 characters, by which candidates read the test's score, and that they read after it that of each section, by its title, or of each topic. The test SHALL declare these for the view `candidate`, so interpreted, and every other score for no view (`specs/platform/results-release` "Outcomes candidates read"). Without it, candidates SHALL read the test's score alone, or, where it has a pass mark, whether they passed alone.
 
 #### Scenario: Section scores shown
 - **WHEN** an author assembles one test part of the sections `TWK`, `TIU`, and `TKP`, stating the scores of the sections and the label "Total"
@@ -265,7 +265,7 @@ Where a test that states scores by topic holds an item without one, it SHALL dec
 - **THEN** the assessment platform refuses with 422, naming `/scores_shown/without_topic_label`
 
 ### Requirement: Number of scores candidates read
-An assembly by whose `scores_shown` candidates would read more than the 20 outcomes of `specs/platform/results` "Scores without a value" SHALL be refused with 422, naming `/scores_shown`.
+An assembly by whose `scores_shown` candidates would read more than the 20 outcomes of `specs/platform/results-release` "Scores without a value" SHALL be refused with 422, naming `/scores_shown`.
 
 #### Scenario: More topics than candidates read
 - **WHEN** an author assembles a test whose items have 21 topics and that states scores by topic

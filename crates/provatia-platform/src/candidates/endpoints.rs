@@ -28,11 +28,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, CandidatesReadAssignedProblems, CandidatesReadProblems,
-    CandidatesWriteAssignedChangeProblems, CandidatesWriteChangeProblems, Code, JsonProblems,
-    MergePatchProblems, Problem, ProblemEntry, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, ProblemEntry, RECORD_NOT_ASSIGNED};
 use crate::api::{Created, created, filter_text};
 use crate::database::Database;
 use crate::id::{CandidateRecordId, GroupId};
@@ -114,7 +110,7 @@ pub(crate) struct ListedCandidateRecord {
 
 /// A request to create a candidate record.
 #[derive(Debug, ToSchema)]
-pub(crate) struct CreateCandidateRecord {
+struct CreateCandidateRecord {
     /// The candidate's name, of 1 to 200 characters.
     #[schema(value_type = String, min_length = 1, max_length = 200)]
     name: CandidateName,
@@ -145,7 +141,7 @@ impl CreateCandidateRecord {
 
 /// A change to a candidate record, as a JSON merge patch.
 #[derive(Debug, ToSchema)]
-pub(crate) struct UpdateCandidateRecord {
+struct UpdateCandidateRecord {
     /// The candidate's name, of 1 to 200 characters; kept when omitted.
     #[schema(value_type = Option<String>, nullable = false, required = false, min_length = 1, max_length = 200)]
     name: Option<CandidateName>,
@@ -157,22 +153,11 @@ pub(crate) struct UpdateCandidateRecord {
     /// XML text of at most 65,536 bytes in the QTI 3 profile of
     /// AccessForAll PNP 3.0, or `null` for none.
     #[schema(value_type = Option<String>, required = false, max_length = 65536)]
-    pnp_document: PnpChange,
+    pnp_document: Option<member::Change<PnpDocumentText>>,
     /// The access needs from now on, whole, which are written into the PNP
     /// document; not beside a `pnp_document`.
     #[schema(nullable = false, required = false)]
     access_needs: Option<AccessNeeds>,
-}
-
-/// What a change does to a candidate record's PNP document.
-#[derive(Debug)]
-enum PnpChange {
-    /// Keeps it, the member being absent.
-    Kept,
-    /// Sets it, the member holding a document.
-    Set(PnpDocumentText),
-    /// Removes it, the member being `null`.
-    Removed,
 }
 
 impl UpdateCandidateRecord {
@@ -180,22 +165,16 @@ impl UpdateCandidateRecord {
     fn read(MergePatch(mut members): MergePatch<ApiError>) -> Result<Self, ApiError> {
         let name = members.optional("name", member::parsed);
         let reference = members.optional("reference", member::parsed);
-        let pnp_document = members.optional("pnp_document", |value| {
-            if value.is_null() {
-                Ok(None)
-            } else {
-                pnp_text(value).map(Some)
-            }
-        });
+        let pnp_document = members.optional("pnp_document", member::removable(pnp_text));
         let access_needs = AccessNeeds::of_member(&mut members, "access_needs");
         if pnp_document.is_some() && access_needs.is_some() {
             members.fault("access_needs", "must not be stated beside pnp_document");
         }
         members.finish(Some(()))?;
         let pnp_document = match pnp_document {
-            None => PnpChange::Kept,
-            Some(None) => PnpChange::Removed,
-            Some(Some(text)) => PnpChange::Set(checked(text)?),
+            None => None,
+            Some(member::Change::Removed) => Some(member::Change::Removed),
+            Some(member::Change::To(text)) => Some(member::Change::To(checked(text)?)),
         };
         Ok(Self {
             name,
@@ -217,12 +196,8 @@ impl UpdateCandidateRecord {
     request_body(content = CreateCandidateRecord, content_type = "application/json"),
     responses(
         (status = 201, description = "The candidate record", body = CandidateRecordView, headers(("Location" = String, description = "The path of the candidate record"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        CandidatesWriteChangeProblems,
-        JsonProblems,
-        (status = 409, description = "Another candidate record of the organisation has the reference: `reference_in_use`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The name or the reference is missing, of a length outside its bounds, holds a control character, or starts as a spreadsheet's formula, the PNP document is longer than 65,536 bytes or violates the profile, each violation named with its line and column, or declares additional testing time that adds none, or the idempotency key is not one: `invalid_request`; or the idempotency key was used for another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 409, description = "Another candidate record of the organisation has the reference: `reference_in_use`"),
+        (status = 422, description = "The name or the reference is missing, of a length outside its bounds, holds a control character, or starts as a spreadsheet's formula, the PNP document is longer than 65,536 bytes or violates the profile, each violation named with its line and column, or declares additional testing time that adds none: `invalid_request`"),
     ),
     security(("staff_session" = ["candidates:write"]), ("platform_credential" = ["candidates:write"])),
 )]
@@ -294,10 +269,7 @@ pub(crate) async fn create(
         (status = 200, description = "The candidate record", body = CandidateRecordView, headers(
             ("ETag" = String, description = "The entity tag of what a change of the candidate record changes"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        CandidatesReadAssignedProblems,
-        (status = 404, description = "No candidate record of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = RECORD_NOT_ASSIGNED),
     ),
     security(("staff_session" = ["candidates:read"]), ("platform_credential" = ["candidates:read"])),
 )]
@@ -366,10 +338,7 @@ impl CandidateFilter {
     params(CandidateFilter, PageQuery),
     responses(
         (status = 200, description = "A page of candidate records", body = Page<ListedCandidateRecord>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        CandidatesReadProblems,
-        (status = 422, description = "The group names no group of the organisation, `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 422, description = "The group names no group of the organisation, `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["candidates:read"]), ("platform_credential" = ["candidates:read"])),
 )]
@@ -444,13 +413,9 @@ pub(crate) async fn list(
         (status = 200, description = "The candidate record, changed", body = CandidateRecordView, headers(
             ("ETag" = String, description = "The entity tag of what a change of the candidate record changes"),
         )),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        CandidatesWriteAssignedChangeProblems,
-        (status = 404, description = "No candidate record of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "Another candidate record of the organisation has the reference: `reference_in_use`", body = Problem, content_type = "application/problem+json"),
-        MergePatchProblems,
-        (status = 422, description = "A member is unknown, the name or the reference is of a length outside its bounds, holds a control character, or starts as a spreadsheet's formula, or the PNP document is longer than 65,536 bytes or violates the profile, each violation named with its line and column, or declares additional testing time that adds none: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = RECORD_NOT_ASSIGNED),
+        (status = 409, description = "Another candidate record of the organisation has the reference: `reference_in_use`"),
+        (status = 422, description = "A member is unknown, the name or the reference is of a length outside its bounds, holds a control character, or starts as a spreadsheet's formula, or the PNP document is longer than 65,536 bytes or violates the profile, each violation named with its line and column, or declares additional testing time that adds none: `invalid_request`"),
     ),
     security(("staff_session" = ["candidates:write"]), ("platform_credential" = ["candidates:write"])),
 )]
@@ -487,16 +452,15 @@ pub(crate) async fn update(
             let pnp_document = match &request.access_needs {
                 None => request.pnp_document,
                 Some(needs) => match needs.written_into(held.pnp_document.as_deref()) {
-                    None => PnpChange::Removed,
-                    Some(text) => PnpChange::Set(written(text)?),
+                    None => Some(member::Change::Removed),
+                    Some(text) => Some(member::Change::To(written(text)?)),
                 },
             };
             let supported = match &pnp_document {
-                PnpChange::Kept => false,
-                PnpChange::Set(document) => {
-                    super::update_pnp_document(transaction, record, Some(document)).await?
+                None => false,
+                Some(document) => {
+                    super::update_pnp_document(transaction, record, document.value()).await?
                 }
-                PnpChange::Removed => super::update_pnp_document(transaction, record, None).await?,
             };
             let view = Tagged::of::<UpdateCandidateRecord>(found(transaction, record).await?);
             if !(named || supported) {

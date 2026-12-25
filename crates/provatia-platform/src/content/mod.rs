@@ -8,17 +8,16 @@ pub(crate) mod cat_engines;
 pub mod deletion;
 pub(crate) mod endpoints;
 pub(crate) mod exchange;
-pub mod outlines;
+pub(crate) mod outlines;
 pub(crate) mod packages;
 pub mod previews;
-pub mod question_kind;
-pub mod question_sets;
+pub(crate) mod question_sets;
 pub mod questions;
 pub(crate) mod readings;
 pub(crate) mod references;
 pub mod test_assembly;
 mod test_storing;
-pub mod test_templates;
+pub(crate) mod test_templates;
 pub(crate) mod topics;
 
 use std::str::FromStr;
@@ -31,7 +30,7 @@ use crate::api::problem::ApiError;
 provatia_api::named_values! {
     /// The kind of a content object.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum ContentKind("a kind of content", "The kind of a content object.") {
+    pub(crate) enum ContentKind("a kind of content", "The kind of a content object.") {
         /// An assessment item.
         Item = "item",
         /// An assessment test.
@@ -46,8 +45,7 @@ provatia_api::named_values! {
 impl ContentKind {
     /// The kind of the content object `content`, which the prefix of its
     /// identifier names, or `None` for an identifier of none.
-    #[must_use]
-    pub fn of(content: &ResourceId) -> Option<Self> {
+    pub(crate) fn of(content: &ResourceId) -> Option<Self> {
         match content.as_str().split_once('_')?.0 {
             "itm" => Some(Self::Item),
             "tst" => Some(Self::Test),
@@ -58,8 +56,7 @@ impl ContentKind {
     }
 
     /// The kind as the kernel's client names it.
-    #[must_use]
-    pub const fn of_kernel(self) -> provatia_kernel_client::ContentKind {
+    pub(crate) const fn of_kernel(self) -> provatia_kernel_client::ContentKind {
         match self {
             Self::Item => provatia_kernel_client::ContentKind::Item,
             Self::Test => provatia_kernel_client::ContentKind::Test,
@@ -70,8 +67,7 @@ impl ContentKind {
 
     /// The kind the kernel's client names `kind`, or `None` for one a later
     /// kernel added.
-    #[must_use]
-    pub const fn from_kernel(kind: provatia_kernel_client::ContentKind) -> Option<Self> {
+    pub(crate) const fn from_kernel(kind: provatia_kernel_client::ContentKind) -> Option<Self> {
         match kind {
             provatia_kernel_client::ContentKind::Item => Some(Self::Item),
             provatia_kernel_client::ContentKind::Test => Some(Self::Test),
@@ -84,10 +80,6 @@ impl ContentKind {
 
 /// The content object of `kind` whose QTI identifier is `identifier`, asked of
 /// the kernel with `client`; `None` where it holds none.
-///
-/// # Errors
-///
-/// Returns the failure of the kernel.
 async fn content_named<I: FromStr>(
     client: &Client,
     kind: ContentKind,

@@ -8,7 +8,7 @@ use provatia_test_cat_engine::{Injection, Operation, SectionSettings, TestCatEng
 use reqwest::{Method, StatusCode};
 use serde_json::json;
 
-use crate::support::{Client, create_section, settings};
+use crate::support::{Client, create_section, create_session, settings};
 
 /// How long a test waits for the engine to receive a request.
 const WAIT: Duration = Duration::from_secs(10);
@@ -186,14 +186,7 @@ async fn an_injected_answer_is_sent_with_the_status_of_success_and_changes_nothi
     let engine = TestCatEngine::start().await;
     let client = Client::of(&engine).await;
     let section = create_section(&client, &settings()).await;
-    let (_, created) = client
-        .send(
-            Method::POST,
-            &format!("sections/{section}/sessions"),
-            Some(json!({})),
-        )
-        .await;
-    let session = created["sessionIdentifier"].as_str().expect("a session");
+    let (session, state) = create_session(&client, &section).await;
     let outside = json!({ "nextItems": { "itemIdentifiers": ["Q9"] }, "sessionState": "state-9" });
     engine.inject(
         Operation::SubmitResults,
@@ -201,7 +194,7 @@ async fn an_injected_answer_is_sent_with_the_status_of_success_and_changes_nothi
     );
     let results = json!({
         "assessmentResult": { "itemResult": [] },
-        "sessionState": created["sessionState"],
+        "sessionState": state,
     });
     let path = format!("sections/{section}/sessions/{session}/results");
     let (status, answered) = client

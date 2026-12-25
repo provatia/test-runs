@@ -1,6 +1,8 @@
 //! The activity trail of an attempt: every action in it, appended in the
 //! transaction of the change it records, and read back in order.
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
@@ -15,12 +17,12 @@ use uuid::Uuid;
 use super::not_found;
 use super::plan::stored_key;
 use super::session::begin_reading;
-use crate::api::authentication::Credential;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::content::cache::ContentCache;
 use crate::database::Transaction;
 use crate::events::{ActorKind, EventActor};
 use crate::id::{AttemptId, TenantId};
-use crate::instance::Instance;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 use provatia_api::{Page, PageQuery};
 
@@ -232,19 +234,15 @@ pub(crate) struct TrailEntry {
 )]
 pub(crate) async fn get(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     attempt: Result<Path<String>, PathRejection>,
     page: Result<Query<PageQuery>, QueryRejection>,
 ) -> Result<Json<Page<TrailEntry>>, ApiError> {
     credential.require(Scope::AttemptsRead)?;
     let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
     let page = page?.0.validate()?;
-    let (mut transaction, _) = begin_reading(
-        &credential.database,
-        &instance.content_cache,
-        (credential.tenant, id),
-    )
-    .await?;
+    let (mut transaction, _) =
+        begin_reading(&credential.database, &cache, (credential.tenant, id)).await?;
     let exists: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM retrievable_attempts WHERE attempt_id = $1)",
     )

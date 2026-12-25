@@ -2,16 +2,15 @@
 //! delivery and results in the kernel, by an administrator alone, leaving
 //! its audit records, and settled by the queue when its answer was lost.
 
-use provatia_kernel_client::{AttemptId, AttemptState, KernelUrl, ProblemCode, RequestError};
+use provatia_kernel_client::{AttemptId, AttemptState, ProblemCode, RequestError};
 use provatia_platform::access::Role;
 use provatia_platform::examinations::deletion;
-use provatia_platform::kernel::Kernel;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::Value;
 use time::OffsetDateTime;
 
-use crate::instance::{Answer, SendChecked, sealing_key};
-use crate::support::{Published, read, send};
+use crate::instance::Answer;
+use crate::support::Published;
 
 /// An administrator's staff session in the organisation of `published`.
 async fn administrator(published: &Published) -> String {
@@ -25,12 +24,10 @@ async fn administrator(published: &Published) -> String {
 async fn delete(published: &Published, session: &str) -> Answer {
     published
         .instance
-        .with_session(
-            Method::DELETE,
+        .delete(
             &format!("/v1/examinations/{}", published.examination),
             session,
         )
-        .send_checked()
         .await
 }
 
@@ -41,17 +38,15 @@ pub(crate) async fn admitted_and_closed(published: &Published) -> Vec<AttemptId>
     for (entry, _) in &published.codes {
         published.started(*entry).await;
     }
-    send(
-        &published.instance,
-        &published.session,
-        (
-            Method::POST,
+    published
+        .instance
+        .post(
             &format!("/v1/examinations/{}/close", published.examination),
-        ),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+            &published.session,
+            None,
+        )
+        .await
+        .json_with(StatusCode::OK);
     let attempts: Vec<String> = sqlx::query_scalar("SELECT attempt_id FROM entry_attempts")
         .fetch_all(&published.instance.database.pool)
         .await
@@ -106,16 +101,9 @@ async fn settle(published: &Published) {
         .execute(pool)
         .await
         .expect("the deletions asked for earlier");
-    let kernel =
-        Kernel::new(KernelUrl::new(provatia_kernel_testing::kernel_url()).expect("a kernel URL"));
-    deletion::delete_due(
-        pool,
-        &kernel,
-        &sealing_key(),
-        published.organization().await,
-    )
-    .await
-    .expect("the deletions are settled");
+    deletion::delete_due(&published.tenant().await)
+        .await
+        .expect("the deletions are settled");
 }
 
 /// platform/examinations#Closed examination
@@ -159,12 +147,10 @@ async fn an_administrator_deletes_a_closed_examination_and_its_results_and_the_t
     for path in ["", "/entries"] {
         let gone = published
             .instance
-            .with_session(
-                Method::GET,
+            .get(
                 &format!("/v1/examinations/{}{path}", published.examination),
                 &administrator,
             )
-            .send_checked()
             .await;
         assert_eq!(gone.status(), StatusCode::NOT_FOUND, "{path}");
     }
@@ -181,9 +167,12 @@ async fn an_administrator_deletes_a_closed_examination_and_its_results_and_the_t
     }
     let candidate = records[0]["candidate_record"].as_str().expect("a record");
     let path = format!("/v1/candidate-records/{candidate}");
-    let kept = read(&published.instance, &administrator, &path).await;
+    let kept = published.instance.read(&path, &administrator).await;
     assert_eq!(kept["id"], candidate, "the candidate record stays");
-    let trail = read(&published.instance, &administrator, "/v1/audit-records").await;
+    let trail = published
+        .instance
+        .read("/v1/audit-records", &administrator)
+        .await;
     let count = |action: &str| {
         trail["data"]
             .as_array()

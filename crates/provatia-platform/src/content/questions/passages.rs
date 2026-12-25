@@ -4,11 +4,11 @@ use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{InvalidField, Members, RequestError};
+use provatia_authoring::questions::passage::{Passage, PassageReference};
 use provatia_kernel_client::{Client, ProblemCode, ResourceId, RootId as KernelRootId};
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use super::documents::passage::{Passage, PassageReference};
 use super::endpoints::VersionQuery;
 use super::places::{self, Place};
 use super::requests::{self, ChangedPassage, NewPassage, NewQuestion};
@@ -17,9 +17,7 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, ContentReadProblems, ContentWriteChangeProblems, KernelProblems, Problem,
-};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::content::test_assembly::qti_document;
 use crate::content::{ContentKind, content_named, readings};
@@ -72,12 +70,8 @@ impl StoredPassage {
     request_body(content = NewPassage, content_type = "application/json"),
     responses(
         (status = 201, description = "The passage, or the one the first request with the idempotency key created", body = StoredPassage, headers(("Location" = String, description = "The path of the passage"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "The passage an earlier request with the idempotency key created was deleted since: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body states no passage, each member at fault named: `invalid_request`; the kernel refused the document of the passage: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The passage an earlier request with the idempotency key created was deleted since: `not_found`"),
+        (status = 422, description = "The body states no passage, each member at fault named: `invalid_request`; the kernel refused the document of the passage: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -123,13 +117,9 @@ pub(crate) async fn create(
     request_body(content = ChangedPassage, content_type = "application/json"),
     responses(
         (status = 201, description = "The version, or the one the first request with the idempotency key stored", body = StoredPassage, headers(("Location" = String, description = "The path of the version"))),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "No stimulus of the item bank has the identifier, or it has no version of the number the request changes: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The version the request changes holds what a passage does not, which `errors` names: `question_not_editable`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body states no passage, each member at fault named: `invalid_request`; the kernel refused the document of the passage: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No stimulus of the item bank has the identifier, or it has no version of the number the request changes: `not_found`"),
+        (status = 409, description = "The version the request changes holds what a passage does not, which `errors` names: `question_not_editable`"),
+        (status = 422, description = "The body states no passage, each member at fault named: `invalid_request`; the kernel refused the document of the passage: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -153,8 +143,7 @@ pub(crate) async fn change(
     {
         read(&client, stimulus, Some(version)).await?
     } else {
-        let changed = (ContentKind::Stimulus, stimulus);
-        let (_, place, _) = places::read(&client, changed, Some(version), Passage::read).await?;
+        let (_, place, _) = places::read(&client, stimulus, Some(version), Passage::read).await?;
         let target = Target::NextVersion(stimulus, place);
         let written = (Written::Passage(&passage), target);
         let (version, place) =
@@ -179,11 +168,9 @@ pub(crate) async fn change(
     ),
     responses(
         (status = 200, description = "The version, as a passage", body = StoredPassage),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No stimulus of the item bank has the identifier, or it has no such version: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The version holds what a passage does not, which `errors` names: `question_not_editable`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No stimulus of the item bank has the identifier, or it has no such version: `not_found`"),
+        (status = 409, description = "The version holds what a passage does not, which `errors` names: `question_not_editable`"),
+        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -211,7 +198,6 @@ async fn read(
     stimulus: StimulusId,
     version: Option<u32>,
 ) -> Result<StoredPassage, ApiError> {
-    let stimulus = (ContentKind::Stimulus, stimulus);
     let held = places::read(client, stimulus, version, Passage::read).await?;
     Ok(StoredPassage::new(held))
 }
@@ -237,16 +223,13 @@ pub(crate) async fn place(
         return Ok((root, None));
     };
     let passage = ResourceId::from(passage.to_string());
-    let held = client
-        .get_content(ContentKind::Stimulus.of_kernel(), &passage)
-        .await
-        .map_err(|error| {
-            if error.is_refused_with(&ProblemCode::NotFound) {
-                refused("passage", "is no passage of the item bank")
-            } else {
-                kernel::failure(&error)
-            }
-        })?;
+    let held = client.get_content(&passage).await.map_err(|error| {
+        if error.is_refused_with(&ProblemCode::NotFound) {
+            refused("passage", "is no passage of the item bank")
+        } else {
+            kernel::failure(&error)
+        }
+    })?;
     let place = Place::of_kernel(held.root, held.path, held.qti_identifier)?;
     if root.is_some_and(|root| root != place.root) {
         return Err(refused("root", "must be the root of the passage"));
@@ -260,10 +243,6 @@ pub(crate) async fn place(
 
 /// The passage that `reference` names, asked of the kernel with `client`;
 /// `None` for one that is deleted.
-///
-/// # Errors
-///
-/// Returns the failure of the kernel.
 pub(super) async fn named(
     client: &Client,
     reference: &PassageReference,

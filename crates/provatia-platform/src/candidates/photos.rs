@@ -22,17 +22,13 @@ use provatia_service::sealing::OpenError;
 use provatia_service::sealing::SealingKeys;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use super::endpoints::{CandidateRecordView, found};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorize, change};
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{
-    AdmissionWriteAssignedProblems, ApiError, CandidatesWriteAssignedChangeProblems, Code, Problem,
-    ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED, RECORD_NOT_ASSIGNED};
 use crate::content::packages::room_for;
 use crate::content::questions::files::Format;
 use crate::database::{Database, organization_transaction};
@@ -50,10 +46,10 @@ use crate::state::ApiState;
 /// The pixels of the longer side of the copy stored at most.
 const STORED_SIDE_PIXELS: u32 = 400;
 /// The days of a retention, at least and at most.
-pub const RETENTION_DAYS: std::ops::RangeInclusive<i32> = 1..=1095;
+pub(crate) const RETENTION_DAYS: std::ops::RangeInclusive<i32> = 1..=1095;
 /// How long before its examination opens an entry's photo is shown, so that
 /// slips are printed the day before.
-pub const SHOWN_BEFORE_OPENING: time::Duration = time::Duration::hours(24);
+const SHOWN_BEFORE_OPENING: time::Duration = time::Duration::hours(24);
 /// The quality of the JPEG stored, of 100, whose bytes are about a third of
 /// those of 100.
 const JPEG_QUALITY: u8 = 85;
@@ -62,11 +58,9 @@ const ERASED_AT_ONCE: i64 = 1000;
 
 /// The days the organisation `transaction` acts for holds a photo, `None`
 /// when it holds none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_retention(transaction: &mut PgConnection) -> Result<Option<i32>, sqlx::Error> {
+pub(crate) async fn load_retention(
+    transaction: &mut PgConnection,
+) -> Result<Option<i32>, sqlx::Error> {
     sqlx::query_scalar("SELECT photo_retention_days FROM organizations")
         .fetch_one(transaction)
         .await
@@ -154,7 +148,7 @@ pub async fn upsert(
          DO UPDATE SET photo = EXCLUDED.photo, stored_at = EXCLUDED.stored_at,
                        due_at = EXCLUDED.due_at",
     )
-    .bind(record.uuid())
+    .bind(record)
     .bind(key.seal(photo, &sealing_context(organization, record)))
     .bind(now)
     .bind(due)
@@ -165,16 +159,12 @@ pub async fn upsert(
 
 /// Erases the photo of the candidate record `record`, of the organisation
 /// `transaction` acts for, and returns whether it held one.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(
+pub(crate) async fn delete(
     transaction: &mut PgConnection,
     record: CandidateRecordId,
 ) -> Result<bool, sqlx::Error> {
     let deleted = sqlx::query("DELETE FROM candidate_photos WHERE candidate_record_id = $1")
-        .bind(record.uuid())
+        .bind(record)
         .execute(transaction)
         .await?;
     Ok(deleted.rows_affected() > 0)
@@ -197,7 +187,7 @@ pub async fn load(
 ) -> Result<Option<Vec<u8>>, sqlx::Error> {
     let sealed: Option<Vec<u8>> =
         sqlx::query_scalar("SELECT photo FROM candidate_photos WHERE candidate_record_id = $1")
-            .bind(record.uuid())
+            .bind(record)
             .fetch_optional(transaction)
             .await?;
     let Some(sealed) = sealed else {
@@ -212,22 +202,17 @@ pub async fn load(
 
 /// Those of `records`, of the organisation `transaction` acts for, that hold
 /// a photo, which is not read.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_held(
+pub(crate) async fn list_held(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
 ) -> Result<HashSet<CandidateRecordId>, sqlx::Error> {
-    let records: Vec<Uuid> = records.iter().map(|record| record.uuid()).collect();
-    let held: Vec<Uuid> = sqlx::query_scalar(
+    let held: Vec<_> = sqlx::query_scalar(
         "SELECT candidate_record_id FROM candidate_photos WHERE candidate_record_id = ANY($1)",
     )
-    .bind(&records)
+    .bind(records)
     .fetch_all(transaction)
     .await?;
-    Ok(held.into_iter().map(CandidateRecordId::from).collect())
+    Ok(held.into_iter().collect())
 }
 
 /// When the first photo of the organisation `transaction` acts for may be
@@ -249,11 +234,7 @@ pub async fn load_due(
 /// with the entry `entry` alone when given: the examination or the entry is
 /// about to be deleted, or the draft's `closes_at` has moved, so that the
 /// photo's retention may end earlier than it was to be looked at.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_due(
+pub(crate) async fn update_due(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     entry: Option<EntryId>,
@@ -276,8 +257,8 @@ pub async fn update_due(
              RETURNING due_at)
          SELECT min(due_at) FROM looked_at",
     )
-    .bind(examination.uuid())
-    .bind(entry.map(EntryId::uuid))
+    .bind(examination)
+    .bind(entry)
     .fetch_one(&mut *transaction)
     .await?;
     if let Some(due) = due {
@@ -310,7 +291,12 @@ pub async fn erase_due(
     // The photos due, each with the latest close of its record's
     // examinations and whether one of them is published. One that another
     // transaction holds stays due, and is read again.
-    let due: Vec<(Uuid, OffsetDateTime, Option<OffsetDateTime>, bool)> = sqlx::query_as(
+    let due: Vec<(
+        CandidateRecordId,
+        OffsetDateTime,
+        Option<OffsetDateTime>,
+        bool,
+    )> = sqlx::query_as(
         "SELECT due.candidate_record_id, due.stored_at,
                 max(CASE examination.state WHEN 'draft' THEN examination.closes_at
                     ELSE examination.closed_at END),
@@ -343,7 +329,8 @@ pub async fn erase_due(
         .bind(&erased)
         .execute(&mut *transaction)
         .await?;
-    let (records, passes): (Vec<Uuid>, Vec<OffsetDateTime>) = later.into_iter().unzip();
+    let (records, passes): (Vec<CandidateRecordId>, Vec<OffsetDateTime>) =
+        later.into_iter().unzip();
     // Looks again at each other when its retention may have passed.
     sqlx::query(
         "UPDATE candidate_photos SET due_at = later.passes
@@ -382,16 +369,11 @@ pub(crate) fn sealing_context(organization: OrganizationId, record: CandidateRec
     request_body(content((Vec<u8> = "image/jpeg"), (Vec<u8> = "image/png")), description = "A JPEG or a PNG image of at most 10 MiB and 10,000 pixels on a side"),
     responses(
         (status = 200, description = "The candidate record, which holds the photo", body = CandidateRecordView),
-        (status = 400, description = "The path cannot be decoded, or the body cannot be read: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        CandidatesWriteAssignedChangeProblems,
-        (status = 404, description = "No candidate record of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The organisation holds no photos: `photos_off`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `image/jpeg` or `image/png`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is not a JPEG or a PNG image of at most 10 MiB and 10,000 pixels on a side, which `errors` names as `photo`: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
-        (status = 503, description = "The database did not answer in time, or other files leave no room for this one: `temporarily_unavailable`; the request may be repeated", body = Problem, content_type = "application/problem+json", headers(
-            ("Retry-After" = u64, description = "The seconds after which to repeat the request"),
-        )),
+        (status = 403, description = RECORD_NOT_ASSIGNED),
+        (status = 409, description = "The organisation holds no photos: `photos_off`"),
+        (status = 415, description = "The body is not `image/jpeg` or `image/png`: `unsupported_media_type`"),
+        (status = 422, description = "The body is not a JPEG or a PNG image of at most 10 MiB and 10,000 pixels on a side, which `errors` names as `photo`: `invalid_request`"),
+        (status = 503, description = "The database did not answer in time, or other files leave no room for this one: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = ["candidates:write"]), ("platform_credential" = ["candidates:write"])),
 )]
@@ -463,10 +445,7 @@ pub(crate) async fn store(
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     responses(
         (status = 200, description = "The candidate record, which holds no photo", body = CandidateRecordView),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        CandidatesWriteAssignedChangeProblems,
-        (status = 404, description = "No candidate record of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = RECORD_NOT_ASSIGNED),
     ),
     security(("staff_session" = ["candidates:write"]), ("platform_credential" = ["candidates:write"])),
 )]
@@ -510,11 +489,9 @@ pub(crate) async fn remove(
     ),
     responses(
         (status = 200, description = "The photo", content_type = "image/jpeg", body = Vec<u8>),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdmissionWriteAssignedProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers, or its candidate record holds no photo: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "It is earlier than 24 hours before the examination opens, or the examination is closed: `photo_not_shown`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 404, description = "No entry of an examination of the organisation has the identifiers, or its candidate record holds no photo: `not_found`"),
+        (status = 409, description = "It is earlier than 24 hours before the examination opens, or the examination is closed: `photo_not_shown`"),
     ),
     security(("staff_session" = ["admission:write"]), ("platform_credential" = ["admission:write"])),
 )]
@@ -537,7 +514,7 @@ pub(crate) async fn get_photo(
                 .ok_or_else(|| no_entry(examination, entry))?;
             assignments::require_entry(transaction, actor, &held).await?;
             let examination = found_examination(transaction, examination).await?;
-            let shown_from = examination.window.opens_at() - SHOWN_BEFORE_OPENING;
+            let shown_from = examination.settings.window.opens_at() - SHOWN_BEFORE_OPENING;
             if examination.state == ExaminationState::Closed
                 || OffsetDateTime::now_utc() < shown_from
             {

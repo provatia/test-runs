@@ -141,9 +141,9 @@ fn refuses_unbound_link_in(page: &Page) -> &'static str {
     }
 }
 
-/// lti/tool#Language of the launch
-/// lti/tool#Language of the browser
-/// lti/tool#Language the tool does not speak
+/// lti/launches#Language of the launch
+/// lti/launches#Language of the browser
+/// lti/launches#Language the tool does not speak
 #[tokio::test]
 async fn a_page_is_in_the_language_of_the_launch_or_else_of_the_browser_or_else_english() {
     let tool = Installation::start(KERNEL).await;
@@ -171,7 +171,7 @@ async fn a_page_is_in_the_language_of_the_launch_or_else_of_the_browser_or_else_
     }
 }
 
-/// lti/tool#Launch from an unregistered learning platform
+/// lti/registrations#Launch from an unregistered learning platform
 #[tokio::test]
 async fn a_login_from_an_unregistered_learning_platform_is_refused() {
     let tool = Installation::start(KERNEL).await;
@@ -184,7 +184,7 @@ async fn a_login_from_an_unregistered_learning_platform_is_refused() {
     assert_eq!(pending_logins(&tool).await, 0);
 }
 
-/// lti/tool#Login without a client identifier of an issuer registered twice
+/// lti/registrations#Login without a client identifier of an issuer registered twice
 #[tokio::test]
 async fn a_login_naming_no_client_identifier_of_an_issuer_registered_twice_is_refused() {
     let tool = Installation::start(KERNEL).await;
@@ -209,9 +209,9 @@ async fn a_login_naming_no_client_identifier_of_an_issuer_registered_twice_is_re
     assert_eq!(pending_logins(&tool).await, 0);
 }
 
-/// lti/tool#Link never bound
-/// lti/tool#Unbound link launched by an instructor
-/// lti/tool#Link that leads to no assessment
+/// lti/launches#Link never bound
+/// lti/launches#Unbound link launched by an instructor
+/// lti/launches#Link that leads to no assessment
 #[tokio::test]
 async fn a_launch_of_a_link_bound_to_no_delivery_is_refused_whatever_the_role() {
     // The tool's kernel is an unresolvable address, so a request reaching
@@ -234,7 +234,7 @@ async fn a_launch_of_a_link_bound_to_no_delivery_is_refused_whatever_the_role() 
     assert_eq!(recorded_attempts(&tool).await, 0);
 }
 
-/// lti/tool#Replayed launch
+/// lti/messages#Replayed launch
 #[tokio::test]
 async fn a_launch_posted_twice_at_once_is_accepted_once() {
     let tool = Installation::start(KERNEL).await;
@@ -268,7 +268,7 @@ async fn a_launch_posted_twice_at_once_is_accepted_once() {
     assert!(page.contains("No login is waiting"), "{page}");
 }
 
-/// lti/tool#Launch posted from another browser
+/// lti/messages#Launch posted from another browser
 #[tokio::test]
 async fn a_launch_posted_from_another_browser_is_refused_and_leaves_the_login_waiting() {
     let tool = Installation::start(KERNEL).await;
@@ -289,8 +289,8 @@ async fn a_launch_posted_from_another_browser_is_refused_and_leaves_the_login_wa
     assert_eq!(here.status, StatusCode::NOT_FOUND, "{}", here.body);
 }
 
-/// lti/tool#Unknown state
-/// lti/tool#Launch refused for its state
+/// lti/messages#Unknown state
+/// lti/messages#Launch refused for its state
 #[tokio::test]
 async fn a_launch_whose_state_the_tool_did_not_issue_is_refused_and_sets_no_cookie() {
     let tool = Installation::start(KERNEL).await;
@@ -359,7 +359,7 @@ async fn a_launch_whose_key_set_cannot_be_fetched_is_answered_as_a_bad_gateway()
     assert!(!page.body.contains(missing.as_str()), "{}", page.body);
 }
 
-/// lti/tool#Key set URL that never answers
+/// services/operations#Key set URL that never answers
 #[tokio::test]
 async fn a_launch_whose_key_set_url_never_answers_is_refused_after_30_seconds() {
     let tool = Installation::start(KERNEL).await;
@@ -383,10 +383,10 @@ async fn a_launch_whose_key_set_url_never_answers_is_refused_after_30_seconds() 
     );
 }
 
-/// lti/tool#Launch by an instructor
-/// lti/tool#Launch with only the institution learner role
-/// lti/tool#Instructor launch without a subject
-/// lti/tool#Titles of deliveries and tests
+/// lti/launches#Launch by an instructor
+/// lti/launches#Launch with only the institution learner role
+/// lti/launches#Instructor launch without a subject
+/// lti/deep-linking#Titles of deliveries and tests
 #[tokio::test]
 async fn a_launch_by_a_user_who_is_no_learner_shows_the_link_and_starts_no_attempt() {
     let kernel = StandIn::start(
@@ -459,7 +459,7 @@ async fn a_launch_by_a_user_who_is_no_learner_shows_the_link_and_starts_no_attem
     assert_eq!(recorded_attempts(&tool).await, 0);
 }
 
-/// lti/tool#Launch without a subject
+/// lti/launches#Launch without a subject
 #[tokio::test]
 async fn a_launch_without_a_subject_starts_no_attempt() {
     let kernel = unavailable_kernel().await;
@@ -483,7 +483,7 @@ async fn a_launch_without_a_subject_starts_no_attempt() {
     assert_eq!(recorded_attempts(&tool).await, 0);
 }
 
-/// lti/tool#Too many logins waiting
+/// lti/messages#Too many logins waiting
 #[tokio::test]
 async fn a_login_is_refused_while_100000_logins_of_its_learning_platform_wait() {
     let tool = Installation::start(KERNEL).await;
@@ -517,7 +517,7 @@ async fn a_login_is_refused_while_100000_logins_of_its_learning_platform_wait() 
     page.expect("the learning platform's form");
 }
 
-/// lti/tool#Login completed late
+/// lti/messages#Login completed late
 #[tokio::test]
 async fn a_launch_11_minutes_after_its_login_is_refused() {
     let tool = Installation::start(KERNEL).await;
@@ -537,7 +537,7 @@ async fn a_launch_11_minutes_after_its_login_is_refused() {
     assert!(late.body.contains("No login is waiting"), "{}", late.body);
 }
 
-/// lti/tool#Oversized launch request
+/// lti/messages#Oversized launch request
 #[tokio::test]
 async fn a_login_or_launch_body_over_64_kib_is_refused_before_it_is_read() {
     let tool = Installation::start(KERNEL).await;
@@ -573,7 +573,7 @@ async fn a_login_or_launch_body_over_64_kib_is_refused_before_it_is_read() {
     assert_eq!(states, [launch.field("state").expect("a state").to_owned()]);
 }
 
-/// lti/tool#Subject claim of the wrong type
+/// lti/operations#Subject claim of the wrong type
 #[tokio::test]
 async fn a_launch_whose_subject_claim_is_a_number_is_refused_and_logged_without_it() {
     let logs = LogCapture::start();
@@ -609,7 +609,7 @@ async fn a_launch_whose_subject_claim_is_a_number_is_refused_and_logged_without_
     assert_eq!(naming, Vec::<Value>::new());
 }
 
-/// lti/tool#Storage frame of a long name
+/// lti/messages#Storage frame of a long name
 #[tokio::test]
 async fn a_login_naming_a_storage_frame_of_more_than_255_bytes_is_refused() {
     let tool = Installation::start(KERNEL).await;
@@ -689,7 +689,7 @@ async fn a_login_offering_postmessage_storage_keeps_its_state_there_and_the_laun
     );
 }
 
-/// lti/tool#Launch in a tab of its own
+/// lti/messages#Launch in a tab of its own
 #[tokio::test]
 async fn a_login_offering_postmessage_storage_is_completed_by_the_browser_holding_its_cookie() {
     let tool = Installation::start(KERNEL).await;
@@ -704,7 +704,7 @@ async fn a_login_offering_postmessage_storage_is_completed_by_the_browser_holdin
     );
 }
 
-/// lti/tool#Stored state posted from another site
+/// lti/messages#Stored state posted from another site
 #[tokio::test]
 async fn a_stored_state_posted_from_another_site_is_refused_and_leaves_the_login_waiting() {
     let tool = Installation::start(KERNEL).await;

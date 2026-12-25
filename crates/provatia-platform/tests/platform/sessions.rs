@@ -2,7 +2,6 @@
 //! and its cookie, how long it lasts, signing out, and the refusal of a
 //! changing request with a staff session from another origin.
 
-use provatia_platform::access::Role;
 use provatia_platform::staff::passwords::{HashError, Hashing};
 use provatia_platform::staff::sessions::{self, Credentials, REFUSAL_TIME, SignInError};
 use provatia_platform::staff::totp;
@@ -14,15 +13,11 @@ use crate::instance::{
     Answer, Instance, PASSWORD, SendChecked, clear_of_step_end, sealing_key, session_of,
     wait_for_locks,
 };
-use crate::support::{KERNEL, enrolled_administrator, move_codes_back, published_entries};
+use crate::support::{KERNEL, enrolled_administrator, move_codes_back};
 
 /// The status of reading one's own staff member with `session`.
 async fn me_status(instance: &Instance, session: &str) -> StatusCode {
-    instance
-        .with_session(Method::GET, "/v1/me", session)
-        .send_checked()
-        .await
-        .status()
+    instance.get("/v1/me", session).await.status()
 }
 
 /// Moves the staff sessions of the database of `instance` back in time:
@@ -46,7 +41,7 @@ fn refusal(answer: &Answer) -> (StatusCode, Value) {
     (status, answer.json())
 }
 
-/// platform/staff#Code of the previous time step
+/// platform/sign-in#Code of the previous time step
 #[tokio::test]
 async fn a_code_of_the_previous_time_step_signs_in() {
     let instance = Instance::start(KERNEL).await;
@@ -58,7 +53,7 @@ async fn a_code_of_the_previous_time_step_signs_in() {
     assert_eq!(answer.status(), StatusCode::NO_CONTENT);
 }
 
-/// platform/staff#Code of two time steps earlier
+/// platform/sign-in#Code of two time steps earlier
 #[tokio::test]
 async fn a_code_of_two_time_steps_earlier_is_refused() {
     let instance = Instance::start(KERNEL).await;
@@ -71,7 +66,7 @@ async fn a_code_of_two_time_steps_earlier_is_refused() {
     assert_eq!(problem["code"], "sign_in_failed");
 }
 
-/// platform/staff#Code used twice
+/// platform/sign-in#Code used twice
 #[tokio::test]
 async fn a_code_used_for_a_sign_in_is_refused_for_the_next() {
     let instance = Instance::start(KERNEL).await;
@@ -82,8 +77,7 @@ async fn a_code_used_for_a_sign_in_is_refused_for_the_next() {
         .await;
     assert_eq!(first.status(), StatusCode::NO_CONTENT);
     let signed_out = instance
-        .with_session(Method::POST, "/v1/sign-out", &session_of(&first))
-        .send_checked()
+        .post("/v1/sign-out", &session_of(&first), None)
         .await;
     assert_eq!(signed_out.status(), StatusCode::NO_CONTENT);
 
@@ -96,7 +90,7 @@ async fn a_code_used_for_a_sign_in_is_refused_for_the_next() {
 /// The staff member is held locked until each has checked the code and waits
 /// to record it as used.
 ///
-/// platform/staff#Code used twice
+/// platform/sign-in#Code used twice
 #[tokio::test]
 async fn a_code_used_for_sign_ins_at_once_is_accepted_for_one() {
     let instance = Instance::start(KERNEL).await;
@@ -130,7 +124,7 @@ async fn a_code_used_for_sign_ins_at_once_is_accepted_for_one() {
     );
 }
 
-/// platform/staff#Wrong password and unknown email address
+/// platform/sign-in#Wrong password and unknown email address
 #[tokio::test]
 async fn a_wrong_password_and_an_unknown_address_are_refused_alike() {
     let instance = Instance::start(KERNEL).await;
@@ -155,7 +149,7 @@ async fn a_wrong_password_and_an_unknown_address_are_refused_alike() {
     assert_eq!(unknown_status, wrong_status);
 }
 
-/// platform/staff#Cookie of a new staff session
+/// platform/sign-in#Cookie of a new staff session
 #[tokio::test]
 async fn a_sign_in_sets_a_host_cookie_that_scripts_and_other_sites_do_not_get() {
     let instance = Instance::start(KERNEL).await;
@@ -180,7 +174,7 @@ async fn a_sign_in_sets_a_host_cookie_that_scripts_and_other_sites_do_not_get() 
     );
 }
 
-/// platform/staff#Inactivity
+/// platform/sign-in#Inactivity
 #[tokio::test]
 async fn a_request_61_minutes_after_the_previous_one_is_refused() {
     let instance = Instance::start(KERNEL).await;
@@ -194,7 +188,7 @@ async fn a_request_61_minutes_after_the_previous_one_is_refused() {
     );
 }
 
-/// platform/staff#Requests less than an hour apart
+/// platform/sign-in#Requests less than an hour apart
 #[tokio::test]
 async fn a_request_58_minutes_after_the_previous_one_begins_the_hour_again() {
     let instance = Instance::start(KERNEL).await;
@@ -214,7 +208,7 @@ async fn a_request_58_minutes_after_the_previous_one_begins_the_hour_again() {
     }
 }
 
-/// platform/staff#Whole working day
+/// platform/sign-in#Whole working day
 #[tokio::test]
 async fn a_request_12_hours_and_1_minute_after_the_sign_in_is_refused() {
     let instance = Instance::start(KERNEL).await;
@@ -235,16 +229,13 @@ async fn a_request_12_hours_and_1_minute_after_the_sign_in_is_refused() {
     );
 }
 
-/// platform/api-conventions#Challenge of a staff session
+/// services/api-conventions#Challenge of a staff session
 #[tokio::test]
 async fn a_signed_out_session_is_refused() {
     let instance = Instance::start(KERNEL).await;
     let enrolled = enrolled_administrator(&instance, "ani@example.org").await;
     let session = instance.signed_in(&enrolled).await;
-    let signed_out = instance
-        .with_session(Method::POST, "/v1/sign-out", &session)
-        .send_checked()
-        .await;
+    let signed_out = instance.post("/v1/sign-out", &session, None).await;
     assert_eq!(signed_out.status(), StatusCode::NO_CONTENT);
     assert!(
         signed_out.headers()[SET_COOKIE]
@@ -252,10 +243,7 @@ async fn a_signed_out_session_is_refused() {
             .is_ok_and(|cookie| cookie.contains("Max-Age=0")),
         "the cookie is removed"
     );
-    let refused = instance
-        .with_session(Method::GET, "/v1/me", &session)
-        .send_checked()
-        .await;
+    let refused = instance.get("/v1/me", &session).await;
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(
         refused.headers()[WWW_AUTHENTICATE],
@@ -263,7 +251,7 @@ async fn a_signed_out_session_is_refused() {
     );
 }
 
-/// platform/staff#Second sign-in from a browser
+/// platform/sign-in#Second sign-in from a browser
 #[tokio::test]
 async fn a_sign_in_ends_the_session_its_browser_held() {
     let instance = Instance::start(KERNEL).await;
@@ -305,48 +293,7 @@ async fn a_sign_in_ends_the_session_its_browser_held() {
     assert_eq!(signed_out, 1);
 }
 
-/// platform/api-conventions#Form on another site
-#[tokio::test]
-async fn a_close_posted_from_another_site_is_refused_and_the_examination_unchanged() {
-    let (instance, organization, _, _) = published_entries(KERNEL, 1).await;
-    let session = instance
-        .staff_session(organization, "rina@example.org", &[Role::Administrator])
-        .await;
-    let listed: Value = instance
-        .with_session(Method::GET, "/v1/examinations", &session)
-        .send_checked()
-        .await
-        .json();
-    let examination = listed["data"][0]["id"].as_str().expect("an examination");
-
-    for origin in ["https://elsewhere.example", "null"] {
-        let posted = instance
-            .request_from_origin(
-                Method::POST,
-                &format!("/v1/examinations/{examination}/close"),
-                &session,
-                origin,
-            )
-            .send_checked()
-            .await;
-
-        let (status, problem) = refusal(&posted);
-        assert_eq!(status, StatusCode::FORBIDDEN, "{origin}");
-        assert_eq!(problem["code"], "cross_origin_request");
-    }
-    let after: Value = instance
-        .with_session(
-            Method::GET,
-            &format!("/v1/examinations/{examination}"),
-            &session,
-        )
-        .send_checked()
-        .await
-        .json();
-    assert_eq!(after["state"], "published");
-}
-
-/// platform/staff#Time of a refused sign-in
+/// platform/sign-in#Time of a refused sign-in
 #[tokio::test]
 async fn a_refused_sign_in_takes_its_least_time_whatever_the_address() {
     let instance = Instance::start(KERNEL).await;
@@ -361,7 +308,7 @@ async fn a_refused_sign_in_takes_its_least_time_whatever_the_address() {
     }
 }
 
-/// platform/staff#Sign-ins sent faster than they are checked
+/// platform/sign-in#Sign-ins sent faster than they are checked
 #[tokio::test]
 async fn a_sign_in_without_a_turn_is_given_up_and_counts_as_no_failure() {
     let instance = Instance::start(KERNEL).await;

@@ -1,7 +1,7 @@
 //! Changes made on the resource as its client read it (RFC 9110, section
 //! 13.1.1): the entity tag a `GET` and a `PATCH` answer with, and the
-//! `If-Match` every `PATCH` carries (`specs/kernel/api-conventions` and
-//! `specs/platform/api-conventions` "Changes made on what was read").
+//! `If-Match` every `PATCH` carries (`specs/services/api-conventions`
+//! "Changes made on what was read").
 //!
 //! A tag is the digest of the members a `PATCH` of the resource changes, as
 //! its answer writes them, so that a member derived from other resources,

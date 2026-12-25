@@ -173,7 +173,7 @@ test("with a room chosen, a pause of the whole room suspends the attempts of tha
   ]);
 });
 
-/** platform/examinations#Room on the slip */
+/** platform/entries#Room on the slip */
 test("a room given on the candidates screen stands on the candidate's slip", async ({
   page,
 }) => {
@@ -198,7 +198,7 @@ test("a room given on the candidates screen stands on the candidate's slip", asy
   );
 });
 
-/** platform/api-conventions#Change without a tag */
+/** services/api-conventions#Change without a tag */
 test("a room is saved though the entry is read slowly, the change sent on what was read", async ({
   page,
 }) => {

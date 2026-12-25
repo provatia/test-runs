@@ -2,6 +2,7 @@
 //! its media.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -20,14 +21,15 @@ use super::changes::{
 };
 use super::portable::{self, MAX_STATE_BYTES};
 use super::rejections::{Input, input_rejected};
-use super::session::{AttemptSession, Following, Restored, timestamp};
+use super::session::{AttemptSession, Following, Restored};
 use super::submission::{answer_final, make_final};
 
-use crate::api::authentication::Candidate;
 use crate::api::body::{self, Members};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid, Problem};
+use crate::attempts::authentication::Candidate;
+use crate::content::cache::ContentCache;
 use crate::id::AttemptId;
-use crate::instance::Instance;
+use crate::timestamps::timestamp;
 use provatia_api::QtiValue;
 
 /// A save of responses to one item.
@@ -108,7 +110,7 @@ impl SaveResponses {
 )]
 pub(crate) async fn save(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     path: Result<Path<ItemPath>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<SavedResponses>, ApiError> {
@@ -116,7 +118,7 @@ pub(crate) async fn save(
         attempt,
         item_key: item,
     }) = path?;
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt)?;
     let item = path_item_key(&item)?;
     let request = SaveResponses::read(body)?;
@@ -125,13 +127,8 @@ pub(crate) async fn save(
         revision: request.revision,
         file: None,
     };
-    let restored = AttemptSession::begin_save(
-        verified.opening,
-        &instance.content_cache,
-        (candidate.tenant, id),
-        &item,
-    )
-    .await?;
+    let restored =
+        AttemptSession::begin_save(verified.opening, &cache, (candidate.tenant, id), &item).await?;
     let (transaction, saved) = match restored {
         (transaction, Restored::Item(attempt)) => {
             let (transaction, _, saved, _) = record_in(
@@ -345,7 +342,7 @@ impl PlayMedia {
 )]
 pub(crate) async fn play(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     path: Result<Path<ItemPath>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<SavedResponses>, ApiError> {
@@ -353,7 +350,7 @@ pub(crate) async fn play(
         attempt,
         item_key: item,
     }) = path?;
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt)?;
     let item = path_item_key(&item)?;
     let request = PlayMedia::read(body)?;
@@ -364,7 +361,7 @@ pub(crate) async fn play(
     };
     let (played, _) = record(
         &candidate,
-        &instance,
+        &cache,
         (verified.opening, id),
         item,
         change,

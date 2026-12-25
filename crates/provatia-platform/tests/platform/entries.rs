@@ -5,51 +5,39 @@ use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::examinations::{algebra, draft, invalid_fields, published, send};
+use crate::examinations::{algebra, draft, invalid_fields, published};
 use crate::instance::{Instance, SendChecked, wait_for_locks};
 use crate::support::{KERNEL, published_entries, signed_in};
 
-/// platform/examinations#Candidate added twice
+/// platform/entries#Candidate added twice
 #[tokio::test]
 async fn a_candidate_record_entered_twice_has_one_entry_listed_with_its_name() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let examination: Value = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({}))),
-    )
-    .await
-    .json();
-    let record: Value = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/candidate-records",
-        Some(&json!({ "name": "Budi Santoso", "reference": "2027-0042" })),
-    )
-    .await
-    .json();
+    let examination: Value = instance
+        .post("/v1/examinations", &session, &algebra(&json!({})))
+        .await
+        .json();
+    let record: Value = instance
+        .post(
+            "/v1/candidate-records",
+            &session,
+            &json!({ "name": "Budi Santoso", "reference": "2027-0042" }),
+        )
+        .await
+        .json();
     let entries = format!(
         "/v1/examinations/{}/entries",
         examination["id"].as_str().expect("an identifier")
     );
     let enter = json!({ "candidate_records": [record["id"]] });
 
-    let first: Value = send(&instance, &session, Method::POST, &entries, Some(&enter))
-        .await
-        .json();
-    let second: Value = send(&instance, &session, Method::POST, &entries, Some(&enter))
-        .await
-        .json();
+    let first: Value = instance.post(&entries, &session, &enter).await.json();
+    let second: Value = instance.post(&entries, &session, &enter).await.json();
 
     assert_eq!(first["added"].as_array().map(Vec::len), Some(1), "{first}");
     assert_eq!(first["added"][0]["state"], "absent");
     assert_eq!(second["added"], json!([]));
-    let listed: Value = send(&instance, &session, Method::GET, &entries, None)
-        .await
-        .json();
+    let listed: Value = instance.get(&entries, &session).await.json();
     let listed = listed["data"].as_array().expect("a page of entries");
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["candidate_record"], record["id"]);
@@ -57,7 +45,7 @@ async fn a_candidate_record_entered_twice_has_one_entry_listed_with_its_name() {
     assert_eq!(listed[0]["reference"], "2027-0042");
 }
 
-/// platform/examinations#Wrong candidate entered
+/// platform/entries#Wrong candidate entered
 #[tokio::test]
 async fn an_entry_deleted_from_a_draft_leaves_the_candidate_to_be_entered_again() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
@@ -66,7 +54,7 @@ async fn an_entry_deleted_from_a_draft_leaves_the_candidate_to_be_entered_again(
     let entries = format!("/v1/examinations/{examination}/entries");
     let enter = async || -> Value {
         let body = json!({ "candidate_records": records });
-        let added = send(&instance, &session, Method::POST, &entries, Some(&body)).await;
+        let added = instance.post(&entries, &session, &body).await;
         added.json::<Value>()["added"][0]["id"].clone()
     };
     let first = enter().await;
@@ -74,9 +62,9 @@ async fn an_entry_deleted_from_a_draft_leaves_the_candidate_to_be_entered_again(
     let entry = format!("{entries}/{first}");
     let withdrawal = format!("{entry}/withdrawal");
 
-    let withdrawn = send(&instance, &session, Method::POST, &withdrawal, None).await;
-    let deleted = send(&instance, &session, Method::DELETE, &entry, None).await;
-    let repeated = send(&instance, &session, Method::DELETE, &entry, None).await;
+    let withdrawn = instance.post(&withdrawal, &session, None).await;
+    let deleted = instance.delete(&entry, &session).await;
+    let repeated = instance.delete(&entry, &session).await;
 
     assert_eq!(withdrawn.status(), StatusCode::CONFLICT);
     assert_eq!(
@@ -85,9 +73,7 @@ async fn an_entry_deleted_from_a_draft_leaves_the_candidate_to_be_entered_again(
     );
     assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
     assert_eq!(repeated.status(), StatusCode::NOT_FOUND);
-    let listed: Value = send(&instance, &session, Method::GET, &entries, None)
-        .await
-        .json();
+    let listed: Value = instance.get(&entries, &session).await.json();
     assert_eq!(listed["data"], json!([]));
     let recorded: Vec<String> = sqlx::query_scalar(
         "SELECT action FROM audit_records WHERE resource = $1
@@ -106,66 +92,55 @@ async fn an_entry_deleted_from_a_draft_leaves_the_candidate_to_be_entered_again(
 async fn records(instance: &Instance, session: &str, count: usize) -> Vec<Value> {
     let mut records = Vec::with_capacity(count);
     for number in 1..=count {
-        let record: Value = send(
-            instance,
-            session,
-            Method::POST,
-            "/v1/candidate-records",
-            Some(&json!({
-                "name": format!("Candidate {number}"),
-                "reference": format!("2028-{number:04}"),
-            })),
-        )
-        .await
-        .json();
+        let record: Value = instance
+            .post(
+                "/v1/candidate-records",
+                session,
+                &json!({
+                    "name": format!("Candidate {number}"),
+                    "reference": format!("2028-{number:04}"),
+                }),
+            )
+            .await
+            .json();
         records.push(record["id"].clone());
     }
     records
 }
 
-/// platform/examinations#Member added after the group was entered
+/// platform/entries#Member added after the group was entered
 #[tokio::test]
 async fn a_group_enters_the_members_it_has_then_and_none_that_joins_it_later() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let examination = draft(&instance, &session).await;
-    let group: Value = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/groups",
-        Some(&json!({ "name": "Year 12" })),
-    )
-    .await
-    .json();
+    let group: Value = instance
+        .post("/v1/groups", &session, &json!({ "name": "Year 12" }))
+        .await
+        .json();
     let records = records(&instance, &session, 31).await;
     let join = async |records: &[Value]| {
-        let joined = send(
-            &instance,
-            &session,
-            Method::POST,
-            &format!(
-                "/v1/groups/{}/members",
-                group["id"].as_str().expect("an identifier")
-            ),
-            Some(&json!({ "candidate_records": records })),
-        )
-        .await;
+        let joined = instance
+            .post(
+                &format!(
+                    "/v1/groups/{}/members",
+                    group["id"].as_str().expect("an identifier")
+                ),
+                &session,
+                &json!({ "candidate_records": records }),
+            )
+            .await;
         assert_eq!(joined.status(), StatusCode::OK);
     };
     let entries = format!("/v1/examinations/{examination}/entries");
     let enter = json!({ "group": group["id"] });
     join(&records[..30]).await;
 
-    let added: Value = send(&instance, &session, Method::POST, &entries, Some(&enter))
-        .await
-        .json();
+    let added: Value = instance.post(&entries, &session, &enter).await.json();
     join(&records[30..]).await;
 
     assert_eq!(added["added"].as_array().map(Vec::len), Some(30));
     let entered = async || {
-        let listed: Value = send(&instance, &session, Method::GET, &entries, None)
-            .await
-            .json();
+        let listed: Value = instance.get(&entries, &session).await.json();
         listed["data"].as_array().expect("the entries").clone()
     };
     let before = entered().await;
@@ -175,14 +150,12 @@ async fn a_group_enters_the_members_it_has_then_and_none_that_joins_it_later() {
             .iter()
             .all(|entry| records[..30].contains(&entry["candidate_record"]))
     );
-    let again: Value = send(&instance, &session, Method::POST, &entries, Some(&enter))
-        .await
-        .json();
+    let again: Value = instance.post(&entries, &session, &enter).await.json();
     assert_eq!(again["added"].as_array().map(Vec::len), Some(1));
     assert_eq!(entered().await.len(), 31);
 }
 
-/// platform/examinations#Candidate added on the day
+/// platform/entries#Candidate added on the day
 #[tokio::test]
 async fn an_entry_added_to_a_published_examination_is_answered_with_its_code_once() {
     let (instance, session, examination) = published().await;
@@ -209,11 +182,7 @@ async fn an_entry_added_to_a_published_examination_is_answered_with_its_code_onc
     assert_eq!(repeated["added"][0]["id"], entry["id"]);
     assert_eq!(repeated["added"][0]["entry_number"], entry["entry_number"]);
     assert_eq!(repeated["added"][0].get("access_code"), None, "{repeated}");
-    let entered = instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": entry["access_code"] }))
-        .send_checked()
-        .await;
+    let entered = instance.enter(&entry["access_code"]).await;
     assert_eq!(entered.status(), StatusCode::CREATED, "{}", entered.text());
     let entered: Value = entered.json();
     assert_eq!(entered["candidate_entry"]["state"], "waiting");
@@ -238,10 +207,7 @@ async fn a_candidate_record_erased_as_it_is_entered_is_refused_by_its_position()
         erasure.commit().await.expect("the erasure");
     };
 
-    let (refused, ()) = tokio::join!(
-        send(&instance, &session, Method::POST, &entries, Some(&body)),
-        committed
-    );
+    let (refused, ()) = tokio::join!(instance.post(&entries, &session, &body), committed);
 
     assert_eq!(invalid_fields(&refused), ["/candidate_records/1"]);
 }
@@ -264,19 +230,18 @@ async fn entries_name_held_candidate_records_or_a_held_group() {
             "/group",
         ),
     ] {
-        let refused = send(
-            &instance,
-            &session,
-            Method::POST,
-            &format!("/v1/examinations/{examination}/entries"),
-            Some(&body),
-        )
-        .await;
+        let refused = instance
+            .post(
+                &format!("/v1/examinations/{examination}/entries"),
+                &session,
+                &body,
+            )
+            .await;
         assert_eq!(invalid_fields(&refused), [field], "{body}");
     }
 }
 
-/// platform/examinations#Entry read without the scope
+/// platform/entries#Entry read without the scope
 /// platform/access#Access codes with a read scope
 /// platform/examinations#Entries read by a proctoring service
 #[tokio::test]
@@ -290,11 +255,7 @@ async fn entries_are_listed_in_a_state_and_without_names_to_a_credential_that_re
         .platform_credential(&administrator, &["examinations:read"])
         .await;
     let (waiting, code) = &entries[1];
-    instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": code }))
-        .send_checked()
-        .await;
+    instance.enter(&code).await;
     let listed = async |query: &str| -> Vec<Value> {
         let answer = instance
             .request(
@@ -331,9 +292,9 @@ async fn entries_are_listed_in_a_state_and_without_names_to_a_credential_that_re
     assert_eq!(in_state[0]["state"], "waiting");
 }
 
-/// platform/examinations#Entry read alone
-/// platform/examinations#Entry of another organisation
-/// platform/examinations#Reading an entry
+/// platform/entries#Entry read alone
+/// platform/entries#Entry of another organisation
+/// platform/entries#Reading an entry
 #[tokio::test]
 async fn an_entry_is_read_as_its_list_gives_it_and_by_no_other_organisation() {
     let (instance, organization, examination, entries) = published_entries(KERNEL, 2).await;
@@ -346,18 +307,16 @@ async fn an_entry_is_read_as_its_list_gives_it_and_by_no_other_organisation() {
         .await;
     let (entry, _) = entries[1];
     let path = format!("/v1/examinations/{examination}/entries/{entry}");
-    let listed: Value = send(
-        &instance,
-        &invigilator,
-        Method::GET,
-        &format!("/v1/examinations/{examination}/entries"),
-        None,
-    )
-    .await
-    .json();
+    let listed: Value = instance
+        .get(
+            &format!("/v1/examinations/{examination}/entries"),
+            &invigilator,
+        )
+        .await
+        .json();
 
-    let read = send(&instance, &invigilator, Method::GET, &path, None).await;
-    let refused = send(&instance, &other, Method::GET, &path, None).await;
+    let read = instance.get(&path, &invigilator).await;
+    let refused = instance.get(&path, &other).await;
 
     assert_eq!(read.status(), StatusCode::OK, "{}", read.text());
     let read: Value = read.json();

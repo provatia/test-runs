@@ -247,6 +247,8 @@ async fn a_close_on_request_ends_the_attempts_and_lets_in_no_one_who_waits_or_ha
     assert_eq!(followed["attempt_end"], "delivery_ended");
 
     assert_eq!(examination_state(pool).await, "closed");
+    let delivery = published.kernel.get_delivery(&published.delivery).await;
+    assert_eq!(delivery.expect("the delivery").state, DeliveryState::Closed);
     assert_eq!(
         published.attempts(None).await,
         [AttemptState::Completed, AttemptState::Completed]

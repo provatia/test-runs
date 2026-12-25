@@ -9,28 +9,29 @@
 pub mod corrections;
 pub mod marks;
 pub(crate) mod progress;
-pub mod settings;
+pub(crate) mod settings;
 pub mod settlements;
 pub(crate) mod taking;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::num::TryFromIntError;
 use std::time::Duration;
 
 use provatia_api::PageRequest;
 use provatia_kernel_client::AttemptId;
 use serde_json::{Value, json};
-use sqlx::PgConnection;
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use crate::id::{EntryId, ExaminationId, OrganizationId, ResponseToMarkId};
 use crate::records::event_type::EventType;
 use crate::records::{Event, StaffActor};
 
 /// How long a taken response stays reserved to its marker.
-pub const RESERVATION: Duration = Duration::from_mins(30);
+pub(crate) const RESERVATION: Duration = Duration::from_mins(30);
 /// The characters a mark's comment holds at most.
-pub const MAX_COMMENT_CHARACTERS: usize = 2_000;
+pub(crate) const MAX_COMMENT_CHARACTERS: usize = 2_000;
 
 provatia_api::named_values! {
     /// Where a response to mark stands (`specs/platform/marking` "Marking
@@ -69,121 +70,96 @@ impl TakenFor {
 
 /// A response to mark as the assessment platform holds it: what the kernel
 /// reads it by, which the marker is never shown.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct HeldResponse {
     /// The response's identifier, the only one the marker is shown.
-    pub id: ResponseToMarkId,
+    #[sqlx(rename = "response_id")]
+    pub(crate) id: ResponseToMarkId,
     /// Its examination.
-    pub examination: ExaminationId,
+    #[sqlx(rename = "examination_id")]
+    pub(crate) examination: ExaminationId,
     /// The entry whose attempt it is of.
-    pub entry: EntryId,
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
     /// The attempt whose result holds it.
-    pub attempt: AttemptId,
+    #[sqlx(rename = "attempt_id", try_from = "String")]
+    pub(crate) attempt: AttemptId,
     /// The item's key, as the result names it.
-    pub key: String,
+    #[sqlx(rename = "item_key")]
+    pub(crate) key: String,
     /// The item's title.
-    pub title: String,
+    #[sqlx(rename = "item_title")]
+    pub(crate) title: String,
     /// The item's number in the test, unless each attempt may be given its
     /// items in an order of its own.
-    pub number: Option<u32>,
+    #[sqlx(rename = "item_number", try_from = "HeldNumber")]
+    pub(crate) number: Option<u32>,
     /// The outcomes to mark.
-    pub outcomes: Vec<String>,
+    pub(crate) outcomes: Vec<String>,
     /// Where it stands.
-    pub state: ResponseState,
+    pub(crate) state: ResponseState,
     /// The marker it is reserved to, and since when, if any.
+    #[sqlx(flatten, try_from = "Reservation")]
     pub reservation: Option<(StaffActor, OffsetDateTime)>,
     /// Whether that marker is told that the candidate may read their comment.
-    pub comment_shown: bool,
+    pub(crate) comment_shown: bool,
 }
 
-/// The columns of a response, as [`HeldResponse::read`] reads them.
-type Row = (
-    Uuid,
-    Uuid,
-    Uuid,
-    String,
-    String,
-    String,
-    Option<i32>,
-    Vec<String>,
-    String,
-    Option<String>,
-    Option<Uuid>,
-    Option<OffsetDateTime>,
-    bool,
-);
+/// The number of an item, or none, as an `integer` holds it.
+#[derive(sqlx::Type)]
+#[sqlx(transparent)]
+pub(crate) struct HeldNumber(Option<i32>);
 
-/// The columns of [`Row`], in its order.
+impl TryFrom<HeldNumber> for Option<u32> {
+    type Error = TryFromIntError;
+
+    fn try_from(HeldNumber(held): HeldNumber) -> Result<Self, Self::Error> {
+        held.map(u32::try_from).transpose()
+    }
+}
+
+/// The marker a response is reserved to, and since when, if any.
+struct Reservation(Option<(StaffActor, OffsetDateTime)>);
+
+impl FromRow<'_, PgRow> for Reservation {
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        let since: Option<OffsetDateTime> = row.try_get("reserved_at")?;
+        let reserved = since.map(|since| Ok((StaffActor::from_row(row)?, since)));
+        reserved.transpose().map(Self)
+    }
+}
+
+impl From<Reservation> for Option<(StaffActor, OffsetDateTime)> {
+    fn from(Reservation(reserved): Reservation) -> Self {
+        reserved
+    }
+}
+
+/// The columns of a [`HeldResponse`].
 macro_rules! response_columns {
     () => {
         "response_id, examination_id, entry_id, attempt_id, item_key, item_title,
-         item_number, outcomes, state, reserved_by, reserved_by_id, reserved_at,
-         comment_shown"
+         item_number, outcomes, state, reserved_by AS actor,
+         reserved_by_id AS actor_id, reserved_at, comment_shown"
     };
 }
 
 impl HeldResponse {
     /// Whether `marker` took the response, and no other marker has since,
     /// though the 30 minutes may have passed.
-    #[must_use]
-    pub fn is_reserved_to(&self, marker: StaffActor) -> bool {
+    pub(crate) fn is_reserved_to(&self, marker: StaffActor) -> bool {
         self.reservation.is_some_and(|(by, _)| by == marker)
     }
 
     /// The event of the type `kind` that the response records when it
     /// becomes `state`.
-    #[must_use]
-    pub fn event(&self, kind: EventType, state: ResponseState) -> Event {
+    pub(crate) fn event(&self, kind: EventType, state: ResponseState) -> Event {
         Event {
             kind,
             resource: self.id.to_string(),
             state: json!({ "examination": self.examination, "state": state }),
         }
     }
-
-    /// The response `row` holds.
-    fn read(
-        (
-            id,
-            examination,
-            entry,
-            attempt,
-            key,
-            title,
-            number,
-            outcomes,
-            state,
-            by,
-            by_id,
-            at,
-            comment_shown,
-        ): Row,
-    ) -> Result<Self, sqlx::Error> {
-        let reservation = match (by, by_id, at) {
-            (Some(by), Some(by_id), Some(at)) => Some((StaffActor::read(&by, by_id)?, at)),
-            _ => None,
-        };
-        Ok(Self {
-            id: ResponseToMarkId::from(id),
-            examination: ExaminationId::from(examination),
-            entry: EntryId::from(entry),
-            attempt: AttemptId::from(attempt),
-            key,
-            title,
-            number: number.map(counted),
-            outcomes,
-            state: state
-                .parse()
-                .expect("the database holds a state of a response to mark"),
-            reservation,
-            comment_shown,
-        })
-    }
-}
-
-/// The number `stored` the database holds of an item, which is above 0.
-fn counted(stored: i32) -> u32 {
-    u32::try_from(stored).expect("the number of an item is above 0")
 }
 
 /// Reserves to `marker` a response of the item `key` of `examination`,
@@ -210,12 +186,7 @@ pub async fn update_reservation(
     marker: StaffActor,
     taken_for: TakenFor,
 ) -> Result<Option<HeldResponse>, sqlx::Error> {
-    let states: Vec<&str> = taken_for
-        .states()
-        .iter()
-        .map(|state| state.name())
-        .collect();
-    let row: Option<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "UPDATE responses
          SET reserved_by = $3, reserved_by_id = $4,
              reserved_at = CASE
@@ -245,109 +216,84 @@ pub async fn update_reservation(
          RETURNING ",
         response_columns!()
     ))
-    .bind(examination.uuid())
+    .bind(examination)
     .bind(key)
     .bind(marker.kind())
     .bind(marker.uuid())
     .bind(RESERVATION.as_secs_f64())
-    .bind(states)
+    .bind(taken_for.states())
     .fetch_optional(transaction)
-    .await?;
-    row.map(HeldResponse::read).transpose()
+    .await
 }
 
 /// The response `response`, of the organisation `transaction` acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load(
+pub(crate) async fn load(
     transaction: &mut PgConnection,
     response: ResponseToMarkId,
 ) -> Result<Option<HeldResponse>, sqlx::Error> {
-    let row: Option<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         response_columns!(),
         " FROM responses WHERE response_id = $1"
     ))
-    .bind(response.uuid())
+    .bind(response)
     .fetch_optional(transaction)
-    .await?;
-    row.map(HeldResponse::read).transpose()
+    .await
 }
 
 /// The response `response`, of the organisation `transaction` acts for,
 /// locked until the transaction ends.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn lock(
+pub(crate) async fn lock(
     transaction: &mut PgConnection,
     response: ResponseToMarkId,
 ) -> Result<Option<HeldResponse>, sqlx::Error> {
-    let row: Option<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         response_columns!(),
         " FROM responses WHERE response_id = $1 FOR UPDATE"
     ))
-    .bind(response.uuid())
+    .bind(response)
     .fetch_optional(transaction)
-    .await?;
-    row.map(HeldResponse::read).transpose()
+    .await
 }
 
 /// The responses to mark of the result of `attempt`, of the organisation
 /// `transaction` acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_by_attempt(
+pub(crate) async fn list_by_attempt(
     transaction: &mut PgConnection,
     attempt: &AttemptId,
 ) -> Result<Vec<HeldResponse>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         response_columns!(),
         " FROM responses WHERE attempt_id = $1"
     ))
     .bind(attempt.as_str())
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(HeldResponse::read).collect()
+    .await
 }
 
 /// The responses to mark of the examination `examination`, of the
 /// organisation `transaction` acts for, that are not settled.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_unsettled(
+pub(crate) async fn list_unsettled(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<HeldResponse>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         response_columns!(),
         " FROM responses WHERE examination_id = $1 AND state <> 'settled'"
     ))
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(HeldResponse::read).collect()
+    .await
 }
 
 /// The attempts of the examination `examination`, of the organisation
 /// `transaction` acts for, of which a response to mark is not settled, whose
 /// result their candidate has not cancelled, and whose entry is not
 /// withdrawn, in order of identifier, `limit` of them at most when given.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_attempts_awaiting_marks(
+pub(crate) async fn list_attempts_awaiting_marks(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     limit: Option<i64>,
@@ -361,7 +307,7 @@ pub async fn list_attempts_awaiting_marks(
                              AND (attempt.chosen = 'cancelled' OR entry.state = 'withdrawn'))
          ORDER BY attempt_id LIMIT $2",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .bind(limit)
     .fetch_all(transaction)
     .await?;
@@ -370,11 +316,7 @@ pub async fn list_attempts_awaiting_marks(
 
 /// Those of `attempts`, of the organisation `transaction` acts for, of which
 /// a response to mark is not settled.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_unsettled_attempts(
+pub(crate) async fn list_unsettled_attempts(
     transaction: &mut PgConnection,
     attempts: &[&AttemptId],
 ) -> Result<BTreeSet<AttemptId>, sqlx::Error> {
@@ -391,10 +333,6 @@ pub async fn list_unsettled_attempts(
 
 /// The items of `attempts`, of the organisation `transaction` acts for, whose
 /// response to mark is settled, each by its attempt and its key.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list_settled_items(
     transaction: &mut PgConnection,
     attempts: &[&AttemptId],
@@ -416,55 +354,49 @@ pub(crate) async fn list_settled_items(
 /// The examinations in which a response to mark of one of `entries`, of the
 /// organisation `transaction` acts for, is not settled, in order of
 /// identifier.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list_examinations_awaiting(
     transaction: &mut PgConnection,
     entries: &[EntryId],
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
-    let entries: Vec<Uuid> = entries.iter().map(|entry| entry.uuid()).collect();
-    let awaiting: Vec<Uuid> = sqlx::query_scalar(
+    sqlx::query_scalar(
         "SELECT DISTINCT examination_id FROM responses
          WHERE entry_id = ANY($1) AND state <> 'settled' ORDER BY examination_id",
     )
-    .bind(&entries)
+    .bind(entries)
     .fetch_all(transaction)
-    .await?;
-    Ok(awaiting.into_iter().map(ExaminationId::from).collect())
+    .await
 }
 
 /// How many responses to mark of an item of an examination stand in one
 /// state.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CountedResponses {
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub(crate) struct CountedResponses {
     /// The examination.
-    pub examination: ExaminationId,
+    #[sqlx(rename = "examination_id")]
+    pub(crate) examination: ExaminationId,
     /// The item's key, as the results name it.
-    pub key: String,
+    #[sqlx(rename = "item_key")]
+    pub(crate) key: String,
     /// The item's title.
-    pub title: String,
+    #[sqlx(rename = "item_title")]
+    pub(crate) title: String,
     /// The item's number in the test, if it has one.
-    pub number: Option<u32>,
+    #[sqlx(rename = "item_number", try_from = "HeldNumber")]
+    pub(crate) number: Option<u32>,
     /// Where they stand.
-    pub state: ResponseState,
+    pub(crate) state: ResponseState,
     /// How many they are.
-    pub count: i64,
+    pub(crate) count: i64,
 }
 
 /// The examinations of the organisation `transaction` acts for of which a
 /// response to mark is not settled, in order of identifier: those of `page`
 /// and the first of the next, or every one without it.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_examinations_to_mark(
+pub(crate) async fn list_examinations_to_mark(
     transaction: &mut PgConnection,
     page: Option<PageRequest>,
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
-    let to_mark: Vec<Uuid> = sqlx::query_scalar(
+    sqlx::query_scalar(
         "SELECT DISTINCT examination_id FROM responses
          WHERE state <> 'settled' AND ($1::uuid IS NULL OR examination_id > $1)
          ORDER BY examination_id LIMIT $2",
@@ -472,84 +404,48 @@ pub async fn list_examinations_to_mark(
     .bind(page.and_then(PageRequest::after))
     .bind(page.map(PageRequest::rows_to_fetch))
     .fetch_all(transaction)
-    .await?;
-    Ok(to_mark.into_iter().map(ExaminationId::from).collect())
+    .await
 }
 
 /// How many responses to mark of each of `examinations`, of the organisation
 /// `transaction` acts for, are not settled; an examination of none is left
 /// out.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn count_unsettled(
+pub(crate) async fn count_unsettled(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
 ) -> Result<HashMap<ExaminationId, i64>, sqlx::Error> {
-    let examinations: Vec<Uuid> = examinations.iter().map(|named| named.uuid()).collect();
-    let rows: Vec<(Uuid, i64)> = sqlx::query_as(
+    let rows: Vec<(ExaminationId, i64)> = sqlx::query_as(
         "SELECT examination_id, count(*) FROM responses
          WHERE examination_id = ANY($1) AND state <> 'settled'
          GROUP BY examination_id",
     )
-    .bind(&examinations)
+    .bind(examinations)
     .fetch_all(transaction)
     .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(examination, count)| (ExaminationId::from(examination), count))
-        .collect())
+    Ok(rows.into_iter().collect())
 }
 
 /// The responses to mark of each of `examinations`, of the organisation
 /// `transaction` acts for, counted by examination, item, and state.
-///
-/// # Errors
-///
-/// Returns the database's error.
-///
-/// # Panics
-///
-/// Panics if the database holds a state no response to mark has.
-pub async fn list_counts(
+pub(crate) async fn list_counts(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
 ) -> Result<Vec<CountedResponses>, sqlx::Error> {
-    let examinations: Vec<Uuid> = examinations.iter().map(|named| named.uuid()).collect();
-    let rows: Vec<(Uuid, String, String, Option<i32>, String, i64)> = sqlx::query_as(
-        "SELECT examination_id, item_key, min(item_title), min(item_number), state, count(*)
+    sqlx::query_as(
+        "SELECT examination_id, item_key, min(item_title) AS item_title,
+                min(item_number) AS item_number, state, count(*)
          FROM responses
          WHERE examination_id = ANY($1)
          GROUP BY examination_id, item_key, state",
     )
-    .bind(&examinations)
+    .bind(examinations)
     .fetch_all(transaction)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(
-            |(examination, key, title, number, state, count)| CountedResponses {
-                examination: ExaminationId::from(examination),
-                key,
-                title,
-                number: number.map(counted),
-                state: state
-                    .parse()
-                    .expect("the database holds a state of a response to mark"),
-                count,
-            },
-        )
-        .collect())
+    .await
 }
 
 /// Renews the reservation of `response` to `marker` from now, when it is
 /// reserved to `marker`.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_reserved_at(
+pub(crate) async fn update_reserved_at(
     transaction: &mut PgConnection,
     response: ResponseToMarkId,
     marker: StaffActor,
@@ -558,7 +454,7 @@ pub async fn update_reserved_at(
         "UPDATE responses SET reserved_at = now()
          WHERE response_id = $1 AND reserved_by = $2 AND reserved_by_id = $3",
     )
-    .bind(response.uuid())
+    .bind(response)
     .bind(marker.kind())
     .bind(marker.uuid())
     .execute(transaction)
@@ -568,11 +464,7 @@ pub async fn update_reserved_at(
 
 /// Ends the reservation of `response` to `marker`, and whether it was
 /// reserved to them.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_reservation(
+pub(crate) async fn delete_reservation(
     transaction: &mut PgConnection,
     response: ResponseToMarkId,
     marker: StaffActor,
@@ -581,7 +473,7 @@ pub async fn delete_reservation(
         "UPDATE responses SET reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
          WHERE response_id = $1 AND reserved_by = $2 AND reserved_by_id = $3",
     )
-    .bind(response.uuid())
+    .bind(response)
     .bind(marker.kind())
     .bind(marker.uuid())
     .execute(transaction)
@@ -605,8 +497,8 @@ pub async fn update_state(
          SET state = $2, reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
          WHERE response_id = $1",
     )
-    .bind(response.uuid())
-    .bind(state.name())
+    .bind(response)
+    .bind(state)
     .execute(transaction)
     .await?;
     Ok(())
@@ -648,10 +540,12 @@ pub async fn insert(
     if responses.is_empty() {
         return Ok(Vec::new());
     }
-    let column = |value: fn(&NewResponse<'_>) -> Uuid| -> Vec<Uuid> {
-        responses.iter().map(value).collect()
-    };
-    let ids: Vec<Uuid> = column(|_| ResponseToMarkId::generate().uuid());
+    let ids: Vec<ResponseToMarkId> = responses
+        .iter()
+        .map(|_| ResponseToMarkId::generate())
+        .collect();
+    let examinations: Vec<ExaminationId> = responses.iter().map(|new| new.examination).collect();
+    let entries: Vec<EntryId> = responses.iter().map(|new| new.entry).collect();
     let attempts: Vec<&str> = responses.iter().map(|new| new.attempt.as_str()).collect();
     let keys: Vec<&str> = responses.iter().map(|new| new.key).collect();
     let titles: Vec<&str> = responses.iter().map(|new| new.title).collect();
@@ -662,7 +556,7 @@ pub async fn insert(
     // An array of arrays has one length in each dimension, so the outcomes
     // of each response are sent as a JSON array.
     let outcomes: Vec<Value> = responses.iter().map(|new| json!(new.outcomes)).collect();
-    let created: HashSet<Uuid> = sqlx::query_scalar(
+    let created: HashSet<ResponseToMarkId> = sqlx::query_scalar(
         "INSERT INTO responses
            (organization_id, response_id, examination_id, entry_id, attempt_id, item_key,
             item_title, item_number, outcomes)
@@ -675,10 +569,10 @@ pub async fn insert(
          ON CONFLICT (organization_id, attempt_id, item_key) DO NOTHING
          RETURNING response_id",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(&ids)
-    .bind(column(|new| new.examination.uuid()))
-    .bind(column(|new| new.entry.uuid()))
+    .bind(&examinations)
+    .bind(&entries)
     .bind(&attempts)
     .bind(&keys)
     .bind(&titles)
@@ -690,6 +584,6 @@ pub async fn insert(
     .collect();
     Ok(ids
         .into_iter()
-        .map(|id| created.contains(&id).then(|| ResponseToMarkId::from(id)))
+        .map(|id| created.contains(&id).then_some(id))
         .collect())
 }

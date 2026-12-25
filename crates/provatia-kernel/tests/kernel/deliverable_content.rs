@@ -2,7 +2,7 @@
 //! used, and those delivered.
 
 use reqwest::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::deliveries::{deliveries, imported, package_of_items};
 use crate::support::documents::{
@@ -51,43 +51,51 @@ fn custom_operator_item(identifier: &str) -> String {
     )
 }
 
+/// Imports `package` for a tenant of its own, whose delivery of the test it
+/// holds is refused as content the kernel does not deliver, and leaves none;
+/// returns the test and the problem.
+async fn refused(package: &[(String, Vec<u8>)]) -> (String, Value) {
+    let (tenant, test) = imported(package).await;
+    let request = json!({ "test": test, "test_version": 1 });
+    let response = tenant
+        .client
+        .post_json("/v1/deliveries", &request, None)
+        .await;
+    let answered = (response.status, response.code());
+    let expected = (
+        StatusCode::UNPROCESSABLE_ENTITY,
+        json!("content_not_deliverable"),
+    );
+    assert_eq!(answered, expected);
+    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
+    (test, response.json())
+}
+
 /// kernel/deliveries#Test without items
 #[tokio::test]
 async fn a_test_whose_only_section_references_no_item_is_refused() {
     let item_references = r#"<qti-assessment-item-ref identifier="I1" href="items/item-1.xml"/>
       <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>
       <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>"#;
-    let (tenant, test) = imported(&provatia_service_testing::content::edited(
+    let (_, problem) = refused(&provatia_service_testing::content::edited(
         "test.xml",
         item_references,
         "",
     ))
     .await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await;
-    assert_eq!(response.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(response.code(), "content_not_deliverable");
-    let problem = response.json();
     assert!(
         problem["detail"]
             .as_str()
             .is_some_and(|detail| detail.contains("no item")),
         "{problem}"
     );
-    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
 /// kernel/deliveries#Response pattern beyond the runtime's bounds
 #[tokio::test]
 async fn a_test_whose_item_has_a_pattern_longer_than_the_runtime_compiles_is_refused() {
     let mask = "a".repeat(1_025);
-    let (tenant, test) = imported(&package_of_items(&[
+    let (test, problem) = refused(&package_of_items(&[
         item("q1", "Red planet", None),
         item_of(
             "q3",
@@ -98,22 +106,6 @@ async fn a_test_whose_item_has_a_pattern_longer_than_the_runtime_compiles_is_ref
         ),
     ]))
     .await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await;
-    assert_eq!(
-        (response.status, response.code()),
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            json!("content_not_deliverable")
-        )
-    );
-    let problem = response.json();
     let detail = problem["detail"]
         .as_str()
         .expect("the problem has a detail");
@@ -125,7 +117,6 @@ async fn a_test_whose_item_has_a_pattern_longer_than_the_runtime_compiles_is_ref
             )),
         "{problem}"
     );
-    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
 /// An area mapping in percentages of an image whose item declares no size
@@ -202,13 +193,11 @@ async fn an_uploaded_image_gives_its_size_to_an_area_mapping_in_percentages() {
                </qti-set-outcome-value>"#,
         );
         let created = client
-            .post_document("/v1/items", &root, "items/centre.xml", &item, None)
+            .create_content(&root, "items/centre.xml", &item, None)
             .await;
         assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
         let test = client
-            .post_document(
-                "/v1/tests",
-                &root,
+            .create_content(&root,
                 "test.xml",
                 &test("centre", &item_ref("I1", "items/centre.xml")),
                 None,
@@ -242,29 +231,14 @@ async fn an_uploaded_image_gives_its_size_to_an_area_mapping_in_percentages() {
 /// kernel/deliveries#Vendor-defined interaction
 #[tokio::test]
 async fn a_test_whose_items_use_custom_interactions_is_refused_naming_each_use() {
-    let (tenant, test) = imported(&package_of_items(&[
+    let (_, problem) = refused(&package_of_items(&[
         item("q1", "Red planet", None),
         custom_interaction_item("q2"),
         custom_interaction_item("q7"),
     ]))
     .await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await;
     assert_eq!(
-        (response.status, response.code()),
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            json!("content_not_deliverable")
-        )
-    );
-    assert_eq!(
-        response.json()["errors"],
+        problem["errors"],
         json!([
             {
                 "file": "items/item-2.xml",
@@ -280,34 +254,18 @@ async fn a_test_whose_items_use_custom_interactions_is_refused_naming_each_use()
             }
         ])
     );
-    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
 /// kernel/deliveries#Vendor-defined operator
 #[tokio::test]
 async fn a_test_whose_item_scores_by_a_custom_operator_is_refused_naming_the_use() {
-    let (tenant, test) = imported(&package_of_items(&[
+    let (_, problem) = refused(&package_of_items(&[
         item("q1", "Red planet", None),
         custom_operator_item("q4"),
     ]))
     .await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await;
     assert_eq!(
-        (response.status, response.code()),
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            json!("content_not_deliverable")
-        )
-    );
-    assert_eq!(
-        response.json()["errors"],
+        problem["errors"],
         json!([{
             "file": "items/item-2.xml",
             "line": 12,
@@ -315,7 +273,6 @@ async fn a_test_whose_item_scores_by_a_custom_operator_is_refused_naming_the_use
             "detail": "the item q4 uses qti-custom-operator, whose behaviour QTI leaves to a vendor"
         }])
     );
-    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
 #[tokio::test]
@@ -327,7 +284,7 @@ async fn a_test_whose_section_document_uses_a_custom_operator_is_refused_naming_
         item_ref("q1", "items/q1.xml"),
         section_ref("M", "sections/moons.xml")
     );
-    let (tenant, test) = imported(&package(&[
+    let (_, problem) = refused(&package(&[
         (
             TEST_TYPE,
             "test.xml".to_owned(),
@@ -350,23 +307,8 @@ async fn a_test_whose_section_document_uses_a_custom_operator_is_refused_naming_
         ),
     ]))
     .await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await;
     assert_eq!(
-        (response.status, response.code()),
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            json!("content_not_deliverable")
-        )
-    );
-    assert_eq!(
-        response.json()["errors"],
+        problem["errors"],
         json!([{
             "file": "sections/moons.xml",
             "line": 2,
@@ -374,7 +316,6 @@ async fn a_test_whose_section_document_uses_a_custom_operator_is_refused_naming_
             "detail": "the section M uses qti-custom-operator, whose behaviour QTI leaves to a vendor"
         }])
     );
-    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
 /// kernel/deliveries#Test using elective features

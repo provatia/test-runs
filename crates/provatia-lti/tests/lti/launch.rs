@@ -149,7 +149,7 @@ fn each_login_has_its_own_state_and_nonce() {
     assert_eq!(first.nonce.len(), 64);
 }
 
-/// lti/tool#Valid launch
+/// lti/messages#Valid launch
 #[tokio::test]
 async fn a_launch_whose_id_token_passes_every_check_is_accepted() {
     let launch = launch_with(|_| {}).await.expect("an accepted launch");
@@ -237,11 +237,11 @@ type Change = fn(&mut Value);
 /// with.
 type Rejected = (&'static str, Change, fn(&LaunchError) -> bool);
 
-/// lti/tool#Wrong issuer
-/// lti/tool#Wrong audience
-/// lti/tool#Wrong nonce
-/// lti/tool#Unregistered deployment
-/// lti/tool#Expired ID token
+/// lti/messages#Wrong issuer
+/// lti/messages#Wrong audience
+/// lti/messages#Wrong nonce
+/// lti/messages#Unregistered deployment
+/// lti/messages#Expired ID token
 #[tokio::test]
 async fn an_id_token_that_breaks_a_rule_is_rejected_for_it() {
     use LaunchError as Launch;
@@ -333,10 +333,10 @@ async fn an_id_token_that_breaks_a_rule_is_rejected_for_it() {
     }
 }
 
-/// lti/tool#Line item without a path
-/// lti/tool#Line item over plain HTTP
-/// lti/tool#Return URL over plain HTTP
-/// lti/tool#Identifiers beyond their length
+/// lti/messages#Line item without a path
+/// lti/messages#Line item over plain HTTP
+/// lti/messages#Return URL over plain HTTP
+/// lti/messages#Identifiers beyond their length
 #[tokio::test]
 async fn a_launch_naming_a_url_or_an_identifier_the_tool_cannot_take_is_rejected() {
     let cases: [(&str, Change); 7] = [
@@ -373,7 +373,7 @@ async fn a_launch_naming_a_url_or_an_identifier_the_tool_cannot_take_is_rejected
     }
 }
 
-/// lti/tool#Launch with a blank subject
+/// lti/launches#Launch with a blank subject
 #[tokio::test]
 async fn a_launch_with_a_blank_subject_is_of_no_user() {
     for blank in ["", " "] {
@@ -384,7 +384,7 @@ async fn a_launch_with_a_blank_subject_is_of_no_user() {
     }
 }
 
-/// lti/tool#Identifiers of the longest length
+/// lti/messages#Identifiers of the longest length
 #[tokio::test]
 async fn a_launch_with_the_longest_identifiers_is_accepted() {
     let (subject, link) = ("s".repeat(255), "l".repeat(255));
@@ -409,7 +409,7 @@ async fn a_launch_with_the_longest_identifiers_is_accepted() {
     assert_eq!(line_item.map(String::from), Some(line_item_of(2_048)));
 }
 
-/// lti/tool#ID token expired within the leeway
+/// lti/messages#ID token expired within the leeway
 #[tokio::test]
 async fn an_id_token_is_accepted_at_the_edge_of_a_rule() {
     let cases: [(&str, Change); 2] = [
@@ -437,7 +437,7 @@ async fn an_id_token_is_accepted_at_the_edge_of_a_rule() {
 /// The tool knows both learning platforms, and has fetched the key set of
 /// each.
 ///
-/// lti/tool#Signature by another key
+/// lti/messages#Signature by another key
 #[tokio::test]
 async fn an_id_token_signed_with_the_key_of_another_learning_platform_is_rejected() {
     let [key, others] = &*KEYS;
@@ -464,7 +464,7 @@ async fn an_id_token_signed_with_the_key_of_another_learning_platform_is_rejecte
     );
 }
 
-/// lti/tool#Replayed launch
+/// lti/messages#Replayed launch
 #[tokio::test]
 async fn an_id_token_submitted_a_second_time_is_rejected() {
     let [key, _] = &*KEYS;
@@ -499,7 +499,7 @@ async fn an_id_token_submitted_a_second_time_is_rejected() {
     );
 }
 
-/// lti/tool#Subject claim of the wrong type
+/// lti/operations#Subject claim of the wrong type
 #[tokio::test]
 async fn a_subject_claim_of_the_wrong_type_is_rejected_without_its_value_in_the_error() {
     let error = launch_with(|claims| claims["sub"] = json!(73_510_294)).await;

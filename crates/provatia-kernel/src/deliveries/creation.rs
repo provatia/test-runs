@@ -1,22 +1,8 @@
 //! The creation of a delivery, with its adaptive sections on their engines.
 
-use super::schedules::{self, ScheduledPart};
-use super::{
-    Delivery, DeliveryState, ReviewPolicy, SafeExamBrowser, ends, future_time, load, not_found,
-};
-use crate::api::authentication::Credential;
-use crate::api::body::Members;
-use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiError, Code, ContentTurnProblems, Invalid, Problem};
-use crate::cat_engines::sections::{CreatedSection, Creation, EngineCredentials, SectionSource};
-use crate::cat_engines::{self, CredentialKeys, Credentials};
-use crate::content::test_content;
-use crate::database::locks::{self, LockMode};
-use crate::database::{Transaction, tenant_transaction};
-use crate::events::{self, EventActor, EventType, NewEvent, Resource};
-use crate::id::{DeliveryId, TenantId, TestId};
-use crate::instance::Instance;
-use crate::tenancy::scope::Scope;
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::State;
 use axum::http::{StatusCode, header};
@@ -26,9 +12,28 @@ use provatia_api::{fingerprint, member};
 use provatia_qti_runtime::ExposureLimit;
 use reqwest::Url;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
+
+use super::schedules::{self, ScheduledPart};
+use super::{
+    Delivery, DeliveryState, ReviewPolicy, SafeExamBrowser, ends, future_time, load, not_found,
+};
+use crate::api::body::Members;
+use crate::api::idempotency::{Claim, IdempotencyKey};
+use crate::api::problem::{ApiError, Code, ContentTurnProblems, Invalid, Problem};
+use crate::cat_engines::sections::{CreatedSection, Creation, EngineCredentials};
+use crate::cat_engines::{self, CatEngines, CredentialKeys, Credentials};
+use crate::content::cache::ContentCache;
+use crate::content::section_files::{self, SectionSource};
+use crate::content::test_content;
+use crate::database::locks::{self, LockMode};
+use crate::database::{Transaction, tenant_transaction};
+use crate::events::{self, EventActor, EventType, NewEvent, Resource};
+use crate::id::{DeliveryId, TenantId, TestId};
+use crate::storage::Storage;
+use crate::tenancy::authentication::Credential;
+use crate::tenancy::scope::Scope;
 
 /// The CAT engines a request may give credentials for, one entry each, a
 /// chosen value.
@@ -273,7 +278,10 @@ impl CreateDelivery {
 )]
 pub(crate) async fn create(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
+    State(engines): State<Arc<CatEngines>>,
+    State(keys): State<Option<CredentialKeys>>,
+    State(storage): State<Storage>,
     idempotency_key: IdempotencyKey,
     body: Result<Members, ApiError>,
 ) -> Result<Response, ApiError> {
@@ -292,10 +300,9 @@ pub(crate) async fn create(
         transaction.commit().await?;
         return Ok(created(delivery));
     }
-    let sources =
-        adaptive_sources(&mut transaction, &instance, credential.tenant, &request).await?;
+    let sources = adaptive_sources(&mut transaction, &cache, credential.tenant, &request).await?;
     transaction.commit().await?;
-    let key = match (&sources[..], &instance.cat_credential_keys) {
+    let key = match (&sources[..], &keys) {
         ([], _) => None,
         (_, Some(key)) => Some(key),
         (_, None) => {
@@ -318,8 +325,8 @@ pub(crate) async fn create(
                 key,
             };
             cat_engines::sections::create(
-                &instance.cat_engines,
-                (&instance.storage, creation),
+                &engines,
+                (&storage, creation),
                 (&sources, given),
                 &mut sections,
             )
@@ -368,14 +375,14 @@ fn created(delivery: Delivery) -> Response {
 /// is found to fit them.
 async fn adaptive_sources(
     transaction: &mut Transaction,
-    instance: &Instance,
+    cache: &ContentCache,
     tenant: TenantId,
     request: &CreateDelivery,
 ) -> Result<Vec<SectionSource>, ApiError> {
     test_title(transaction, request).await?;
     let content = test_content::content(
         transaction,
-        &instance.content_cache,
+        cache,
         tenant,
         request.test,
         request.test_version,
@@ -384,7 +391,7 @@ async fn adaptive_sources(
     if let Some(schedule) = &request.part_schedule {
         schedules::check(schedule, &content)?;
     }
-    cat_engines::sections::sources(transaction, content.adaptive_sections()).await
+    section_files::sources(transaction, content.adaptive_sections()).await
 }
 
 /// Stores the delivery `request` asks for, under the identifier `id`, as

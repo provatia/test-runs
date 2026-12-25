@@ -19,7 +19,7 @@ use super::REQUESTS_AT_ONCE;
 use crate::id::OrganizationId;
 
 /// An item and the number of its version.
-pub type ItemVersion = (ItemId, u32);
+pub(crate) type ItemVersion = (ItemId, u32);
 
 /// The bytes of descriptions an instance keeps: those of some 20,000 items
 /// of one interaction and 2 outcomes, at about 800 bytes each. Chosen, not
@@ -43,11 +43,7 @@ pub struct Descriptions(Cache<Key, Arc<ContentDescription>, Bytes>);
 impl Descriptions {
     /// The description of the version `version` of `test`, read with
     /// `client`, whose tenant is that of `organization`, unless it is kept.
-    ///
-    /// # Errors
-    ///
-    /// Returns the kernel's refusal, or the failure of the request.
-    pub async fn of_test(
+    pub(crate) async fn of_test(
         &self,
         client: &Client,
         organization: OrganizationId,
@@ -56,7 +52,7 @@ impl Descriptions {
         let key = (organization, test.as_str().to_owned(), version);
         let read = async {
             client
-                .describe_test_version(test, version)
+                .describe_content_version(test, version)
                 .await
                 .map(Arc::new)
         };
@@ -65,8 +61,7 @@ impl Descriptions {
 
     /// The description of the version `version` of `test`, of the tenant of
     /// `organization`, when it is kept.
-    #[must_use]
-    pub fn kept_of_test(
+    pub(crate) fn kept_of_test(
         &self,
         organization: OrganizationId,
         (test, version): (&TestId, u32),
@@ -81,7 +76,7 @@ impl Descriptions {
     /// # Errors
     ///
     /// As [`Self::of_test`].
-    pub async fn of_item(
+    pub(crate) async fn of_item(
         &self,
         client: &Client,
         organization: OrganizationId,
@@ -90,7 +85,7 @@ impl Descriptions {
         let key = (organization, item.as_str().to_owned(), version);
         let read = async {
             client
-                .describe_item_version(item, version)
+                .describe_content_version(item, version)
                 .await
                 .map(Arc::new)
         };
@@ -103,7 +98,7 @@ impl Descriptions {
     /// # Errors
     ///
     /// As [`Self::of_test`].
-    pub async fn of_items(
+    pub(crate) async fn of_items(
         &self,
         client: &Client,
         organization: OrganizationId,

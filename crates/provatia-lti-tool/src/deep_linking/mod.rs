@@ -274,11 +274,11 @@ async fn create_delivery(
     session_id: &str,
 ) -> Result<Delivery, Response> {
     let test = kernel
-        .get_test(test)
+        .get_content(test)
         .await
         .map_err(|error| kernel_failure(pages, &error))?;
     let description = kernel
-        .describe_test_version(&test.id, test.version)
+        .describe_content_version(&test.id, test.version)
         .await
         .map_err(|error| kernel_failure(pages, &error))?;
     if !description.adaptive_sections.is_empty() {
@@ -339,7 +339,7 @@ async fn respond(
         .await
         .map_err(|error| kernel_failure(pages, &error))?;
     let description = kernel
-        .describe_test_version(&delivery.test, delivery.test_version)
+        .describe_content_version(&delivery.test, delivery.test_version)
         .await
         .map_err(|error| kernel_failure(pages, &error))?;
     let item = ResourceLinkItem {

@@ -97,7 +97,7 @@ async fn readiness_answers_200_while_both_databases_and_the_object_store_answer(
     }
 }
 
-/// kernel/operations#Database unreachable
+/// services/operations#Database unreachable
 #[tokio::test]
 async fn readiness_answers_503_and_liveness_200_once_a_database_is_unreachable() {
     let eu2 = eu2();

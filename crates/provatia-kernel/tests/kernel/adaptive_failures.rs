@@ -12,7 +12,7 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::support::adaptive::{
     AdaptiveSection, adaptive_attempt, adaptive_delivery, adaptive_section, adaptive_tenant,
-    answer_and_move, assert_wait, awaiting_second_stage, due_now, presented, two_stages,
+    answer_and_move, awaiting_second_stage, due_now, presented, two_stages,
 };
 use crate::support::{
     CANDIDATE, CandidateAttempt, WAIT_SECONDS, attempt_uuid, poll, poll_within, seconds_left,
@@ -88,7 +88,7 @@ async fn a_failing_call_is_sent_again_after_1_2_4_8_16_and_30_seconds() {
     engine.hold(Operation::SubmitResults);
     let (attempt, _) = awaiting_second_stage(&engine, section).await;
     let database = attempt.tenant.database();
-    for (failures, wait) in (1..=6).zip([1.0, 2.0, 4.0, 8.0, 16.0, 30.0]) {
+    for (failures, seconds) in (1..=6).zip([1, 2, 4, 8, 16, 30]) {
         engine.release(Operation::SubmitResults);
         let (failed, due, _) = failed_call(&attempt, failures)
             .await
@@ -96,7 +96,11 @@ async fn a_failing_call_is_sent_again_after_1_2_4_8_16_and_30_seconds() {
         assert_eq!(failed, failures);
         // The failure is recorded on the trail at the time its wait counts
         // from.
-        assert_wait(due - last_failure(&attempt).await, wait, failures);
+        assert_eq!(
+            due - last_failure(&attempt).await,
+            time::Duration::seconds(seconds),
+            "after failure {failures}"
+        );
         due_now(&database).await;
     }
     assert_eq!(

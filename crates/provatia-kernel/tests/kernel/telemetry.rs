@@ -119,7 +119,7 @@ async fn save_a_response(client: &TenantClient) -> String {
 }
 
 /// kernel/operations#Authenticated request
-/// kernel/operations#Request record
+/// services/operations#Request record
 #[tokio::test(flavor = "multi_thread")]
 async fn a_configured_collector_receives_traces_and_metrics_of_a_request() {
     let mut kernel = ObservedKernel::start(configuration::OTLP_ENDPOINT, &["content:read"]).await;
@@ -172,7 +172,7 @@ async fn a_configured_collector_receives_traces_and_metrics_of_a_request() {
     );
 }
 
-/// kernel/operations#Request with a traceparent
+/// services/operations#Request with a traceparent
 #[tokio::test(flavor = "multi_thread")]
 async fn a_request_with_a_traceparent_is_logged_and_traced_in_its_trace() {
     // W3C Trace Context, section 3.2: version 00, a trace identifier, a
@@ -213,7 +213,7 @@ async fn a_request_with_a_traceparent_is_logged_and_traced_in_its_trace() {
     );
 }
 
-/// kernel/operations#Record of a refusal
+/// services/operations#Record of a refusal
 #[tokio::test(flavor = "multi_thread")]
 async fn a_refusal_is_logged_with_its_code_and_who_was_refused() {
     let mut kernel = ObservedKernel::start(configuration::OTLP_ENDPOINT, &SAVING).await;
@@ -261,7 +261,7 @@ async fn a_refusal_is_logged_with_its_code_and_who_was_refused() {
     );
 }
 
-/// kernel/operations#Collector configured
+/// services/operations#Collector configured
 ///
 /// The response save loads an asset first, whose path holds a signed grant,
 /// a bearer capability: neither the log nor the traces may hold it.
@@ -300,7 +300,7 @@ async fn a_configured_collector_receives_the_trace_and_metrics_of_a_response_sav
     );
 }
 
-/// kernel/operations#No endpoint configured
+/// services/operations#No endpoint configured
 #[tokio::test(flavor = "multi_thread")]
 async fn without_an_endpoint_a_collector_at_the_default_address_receives_nothing() {
     // Runs of the suite on one host take the address in turn, each holding
@@ -326,7 +326,7 @@ async fn without_an_endpoint_a_collector_at_the_default_address_receives_nothing
     );
 }
 
-/// kernel/operations#Only the standard endpoint variable set
+/// services/operations#Only the standard endpoint variable set
 #[tokio::test(flavor = "multi_thread")]
 async fn the_standard_endpoint_variable_alone_exports_nothing() {
     let mut kernel = ObservedKernel::start("OTEL_EXPORTER_OTLP_ENDPOINT", &["content:read"]).await;

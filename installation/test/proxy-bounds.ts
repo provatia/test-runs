@@ -1,6 +1,6 @@
 /**
  * Fails unless the proxy of installation/compose.proxy.yaml bounds
- * what docs/kernel.md, "In front of the services", says it bounds. Run as
+ * what docs/installing.md, "In front of the services", says it bounds. Run as
  * `node installation/test/proxy-bounds.ts <port> <domain> <certificate file>`,
  * with the proxy's HTTPS port on this computer.
  */

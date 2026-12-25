@@ -117,8 +117,7 @@ const COORDINATION: [Scope; 8] = [
 
 /// The scopes `roles` give together, each once, in the order of
 /// [`Scope::ALL`].
-#[must_use]
-pub fn scopes_of(roles: &[Role]) -> Vec<Scope> {
+pub(crate) fn scopes_of(roles: &[Role]) -> Vec<Scope> {
     Scope::ALL
         .into_iter()
         .filter(|scope| roles.iter().any(|role| role.scopes().contains(scope)))

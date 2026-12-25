@@ -59,7 +59,7 @@ The assessment platform SHALL record each version of a question, a passage, or a
 - **THEN** the audit trail holds, within 3 minutes, a record with that time, the actor `stf_02`, and the action `content.write_unconfirmed`
 
 ### Requirement: Sign-ins and refusals recorded
-The assessment platform SHALL record every successful sign-in, every failed sign-in for an email address of a staff member, every request to change one's own password with a wrong password or code, as a failed sign-in, and every request refused for a missing scope, each with its time and its actor. Sign-ins refused while `specs/platform/staff` "Failed sign-ins" refuses them SHALL leave one record for each period of refusal.
+The assessment platform SHALL record every successful sign-in, every failed sign-in for an email address of a staff member, every request to change one's own password with a wrong password or code, as a failed sign-in, and every request refused for a missing scope, each with its time and its actor. Sign-ins refused while `specs/platform/sign-in` "Failed sign-ins" refuses them SHALL leave one record for each period of refusal.
 
 #### Scenario: Failed sign-in
 - **WHEN** a sign-in for `ani@example.org` fails

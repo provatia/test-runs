@@ -12,14 +12,14 @@ use provatia_platform::id::ExaminationId;
 use provatia_platform::score_reports::{self, keys};
 use provatia_service::transactions::Transaction;
 use provatia_service_testing::content;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::cohort_scores::standardised;
 use crate::first_releases::keep;
-use crate::instance::{Answer, SendChecked, sealing_key, wait_for_locks};
+use crate::instance::{Answer, sealing_key, wait_for_locks};
 use crate::release_at_completion::started;
 use crate::score_reports::{issued, taken_and_ended, with_reports};
 use crate::support::{
@@ -200,8 +200,7 @@ async fn reports_checked(published: &Published) {
 async fn erase(published: &Published, administrator: &str) -> Answer {
     published
         .instance
-        .with_session(Method::DELETE, &record_path(published).await, administrator)
-        .send_checked()
+        .delete(&record_path(published).await, administrator)
         .await
 }
 

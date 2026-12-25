@@ -2,18 +2,17 @@
 //! adjudication of the responses no resolution settles, and a settlement
 //! the kernel carried out whose commit was lost.
 
-use provatia_kernel_client::{KernelUrl, QtiIdentifier, ResultStatus};
+use provatia_kernel_client::{QtiIdentifier, ResultStatus};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
-use provatia_platform::kernel::Kernel;
 use provatia_platform::marking::settlements;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use crate::instance::{Answer, SendChecked, sealing_key};
+use crate::instance::{Answer, SendChecked};
 use crate::support::{
-    Published, essay_package, essays_written, essays_written_through, names_any, read, the_attempt,
+    Published, essay_package, essays_written, essays_written_through, names_any, the_attempt,
 };
 
 /// The outcome of the essay a person scores, with its base type: `SCORE`
@@ -71,15 +70,14 @@ pub(crate) async fn take_and_mark(published: &Published, marker: &str, score: &V
 pub(crate) async fn take_adjudication(published: &Published, marker: &str) -> Answer {
     published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!(
                 "/v1/examinations/{}/items/ESSAY/next-adjudication",
                 published.examination
             ),
             marker,
+            None,
         )
-        .send_checked()
         .await
 }
 
@@ -152,16 +150,9 @@ pub(crate) async fn settle(published: &Published, minutes: i32) {
     .execute(pool)
     .await
     .expect("the marks given earlier");
-    let kernel =
-        Kernel::new(KernelUrl::new(provatia_kernel_testing::kernel_url()).expect("a kernel URL"));
-    settlements::settle_each(
-        pool,
-        &kernel,
-        &sealing_key(),
-        published.organization().await,
-    )
-    .await
-    .expect("the responses are settled");
+    settlements::settle_each(&published.tenant().await)
+        .await
+        .expect("the responses are settled");
 }
 
 /// The marks the database holds, recorded and pending.
@@ -313,13 +304,11 @@ async fn a_marker_who_gave_neither_mark_adjudicates_shown_both_without_their_mar
     let response = response["id"].as_str().expect("an identifier").to_owned();
     let noted = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/responses/{response}/marks"),
             &first,
+            &json!({ "values": { "SCORE": 2 }, "comment": "Names rust alone." }),
         )
-        .json(&json!({ "values": { "SCORE": 2 }, "comment": "Names rust alone." }))
-        .send_checked()
         .await;
     assert_eq!(noted.status(), StatusCode::CREATED);
     let early = take_adjudication(&published, &third).await;
@@ -347,8 +336,7 @@ async fn a_marker_who_gave_neither_mark_adjudicates_shown_both_without_their_mar
     );
     let again = published
         .instance
-        .with_session(Method::GET, &format!("/v1/responses/{response}"), &third)
-        .send_checked()
+        .get(&format!("/v1/responses/{response}"), &third)
         .await;
     assert_eq!(again.json::<Value>()["marks"], taken["marks"]);
     let decided = published
@@ -369,7 +357,7 @@ async fn a_marker_who_gave_neither_mark_adjudicates_shown_both_without_their_mar
         .await;
     let attempt = the_attempt(&published).await;
     let path = format!("/v1/attempts/{attempt}/result");
-    let result = read(&published.instance, &administrator, &path).await;
+    let result = published.instance.read(&path, &administrator).await;
     let comments: Vec<&Value> = result["items"]
         .as_array()
         .expect("the items")

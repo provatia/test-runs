@@ -23,16 +23,16 @@ import {
 import { sendToKernel } from "@provatia/kernel-testing/requests";
 
 /**
- * The key the platform seals its secrets with in the tests: the
- * development key of `docs/platform.md`, which a database records the
- * first time it is given one.
+ * The key the platform seals its secrets with in the tests: that of
+ * `scripts/serve-local.sh`, which a database records the first time it is
+ * given one.
  */
 const SECRET_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
 /** The variable through which the setup gives the tests the organisation. */
 const ORGANIZATION_VARIABLE = "PROVATIA_TEST_ORGANIZATION";
 
-/** The scopes of an organisation's API credential, as `docs/platform.md` lists them. */
+/** The scopes of an organisation's API credential, as `docs/installing.md` gives them. */
 export const CREDENTIAL_SCOPES = [
   "content:read",
   "content:write",

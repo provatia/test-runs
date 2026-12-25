@@ -1,27 +1,29 @@
-//! The supports an examination offers to every candidate: a PNP document
-//! that only offers supports as options, which each attempt starts with
-//! beside the candidate record's own (`specs/platform/examinations`
-//! "Supports offered to every candidate").
+//! The supports an examination offers to every candidate: a PNP document that
+//! only offers supports as options, which each attempt starts with beside the
+//! candidate record's own (`specs/platform/attempt-settings` "Supports offered
+//! to every candidate").
 
 use provatia_qti::DocumentError;
 use provatia_qti::pnp::{
     PnpDocument, PnpEntry, SetKind, SetMember, Support, SupportName, SupportSet,
 };
+use serde::Serialize;
 use thiserror::Error;
 
 use crate::access_needs::{AccessNeeds, SupportNeed};
 use crate::candidates::MAX_PNP_DOCUMENT_BYTES;
 
 /// The bytes of UTF-8 the document of the offered supports holds at most.
-pub const MAX_OFFERED_SUPPORTS_BYTES: usize = 8_192;
+const MAX_OFFERED_SUPPORTS_BYTES: usize = 8_192;
 
 /// A PNP document that offers supports as options and does nothing else.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OfferedSupports(String);
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::Type)]
+#[sqlx(transparent)]
+pub(crate) struct OfferedSupports(String);
 
 /// Why a document cannot be an examination's offered supports.
 #[derive(Debug, Error)]
-pub enum OfferedSupportsError {
+pub(crate) enum OfferedSupportsError {
     /// It is longer than [`MAX_OFFERED_SUPPORTS_BYTES`].
     #[error("is longer than {MAX_OFFERED_SUPPORTS_BYTES} bytes")]
     TooLong,
@@ -48,7 +50,7 @@ impl OfferedSupports {
     /// support, declares additional testing time, grants breaks, or
     /// gives a support that its `activate-as-option-set` does not name,
     /// naming the support.
-    pub fn read(text: String) -> Result<Self, OfferedSupportsError> {
+    pub(crate) fn read(text: String) -> Result<Self, OfferedSupportsError> {
         if text.len() > MAX_OFFERED_SUPPORTS_BYTES {
             return Err(OfferedSupportsError::TooLong);
         }
@@ -120,8 +122,7 @@ impl OfferedSupports {
     }
 
     /// The document's text.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 
@@ -135,8 +136,7 @@ impl OfferedSupports {
     ///
     /// Panics if `own` is no PNP document, which a candidate record never
     /// holds.
-    #[must_use]
-    pub fn added_to(&self, own: Option<&str>) -> String {
+    pub(crate) fn added_to(&self, own: Option<&str>) -> String {
         let offered = PnpDocument::read(&self.0).expect("offered supports were read");
         let mut document = own.map_or_else(
             || PnpDocument {
@@ -270,7 +270,7 @@ mod tests {
         assert_eq!(contrast_and_text().added_to(Some(&own)), own);
     }
 
-    /// platform/examinations#Candidate's document of the greatest length
+    /// platform/attempt-settings#Candidate's document of the greatest length
     #[test]
     fn a_document_the_supports_would_make_longer_than_the_kernel_takes_is_left_as_it_is() {
         let of = |note: usize| {

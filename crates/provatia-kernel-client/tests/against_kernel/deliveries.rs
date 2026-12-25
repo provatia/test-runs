@@ -23,7 +23,7 @@ async fn a_delivery_is_read_with_the_test_it_delivers() {
 async fn a_created_delivery_is_listed_among_the_open_ones_and_created_once_for_its_key() {
     let client = client();
     let test = client
-        .get_test(&planets_test().await)
+        .get_content(&planets_test().await)
         .await
         .expect("the test");
     let request = CreateDelivery {
@@ -72,12 +72,12 @@ async fn a_created_delivery_is_listed_among_the_open_ones_and_created_once_for_i
     }
 }
 
-/// kernel/api-conventions#Two clients change a delivery
+/// services/api-conventions#Another's change first
 #[tokio::test]
 async fn a_delivery_created_and_changed_carries_the_end_given() {
     let client = client();
     let test = client
-        .get_test(&planets_test().await)
+        .get_content(&planets_test().await)
         .await
         .expect("the test");
     let ends_at = (OffsetDateTime::now_utc() + Duration::HOUR)
@@ -152,7 +152,7 @@ async fn a_delivery_created_and_changed_carries_the_end_given() {
 async fn a_delivery_carries_the_schedule_given_which_changes_until_an_attempt_starts() {
     let client = client();
     let test = client
-        .get_test(&planets_test().await)
+        .get_content(&planets_test().await)
         .await
         .expect("the test");
     let now = OffsetDateTime::now_utc()

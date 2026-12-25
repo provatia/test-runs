@@ -323,7 +323,7 @@ impl Publisher {
                 let delivery = self.kernel.get_delivery(delivery).await?;
                 let description = self
                     .kernel
-                    .describe_test_version(&delivery.test, delivery.test_version)
+                    .describe_content_version(&delivery.test, delivery.test_version)
                     .await?;
                 Ok(published_score::maximum(&description))
             })
@@ -478,8 +478,8 @@ mod tests {
         }))
     }
 
-    /// lti/tool#Access token refused
-    /// lti/tool#API credential revoked
+    /// lti/score-publication#Access token refused
+    /// lti/score-publication#API credential revoked
     #[test]
     fn a_4xx_from_the_token_endpoint_or_the_kernel_is_logged_as_an_error() {
         assert!(token_refused(StatusCode::UNAUTHORIZED).needs_correction());
@@ -489,8 +489,8 @@ mod tests {
         );
     }
 
-    /// lti/tool#Token endpoint unavailable
-    /// lti/tool#Score service unavailable
+    /// lti/score-publication#Token endpoint unavailable
+    /// lti/score-publication#Score service unavailable
     #[test]
     fn a_5xx_from_the_token_endpoint_the_kernel_or_the_score_service_is_logged_as_a_warning() {
         let score_refused: PublicationError =

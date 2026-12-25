@@ -1,21 +1,25 @@
-//! The state the endpoints and score publication share.
+//! The state the endpoints and score publication share, and whether an
+//! instance with it can serve.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
+use axum::Router;
 use provatia_kernel_client::{ApiCredential, Client, HttpClient};
 use provatia_lti::{AccessTokenCache, KeySet, KeySetCache, SigningKey};
+use provatia_service::Service;
+use provatia_service::health::reachable;
 use provatia_service::sealing::SealingKeys;
 use sqlx::PgPool;
 
 use crate::configuration::Configuration;
+use crate::endpoints;
 use crate::id::RegistrationId;
 use crate::registrations::{self, Registration};
-use crate::signing_keys::{self, Insertion, ParsedKeys, SigningKeyError};
+use crate::signing_keys::{self, NewKey, ParsedKeys, SigningKeyError};
 
 /// The database, the configuration, the HTTP client, the learning
-/// platforms' key sets and access tokens, the signing keys this instance has
-/// parsed, and whether it has begun to stop.
+/// platforms' key sets and access tokens, and the signing keys this instance
+/// has parsed.
 #[derive(Debug, Clone)]
 pub struct ToolState {
     pub(crate) pool: PgPool,
@@ -29,8 +33,6 @@ pub struct ToolState {
     /// publication uses until they expire.
     pub(crate) access_tokens: Arc<AccessTokenCache>,
     parsed_keys: Arc<ParsedKeys>,
-    /// Set once a signal begins to stop the instance.
-    stopping: Arc<AtomicBool>,
 }
 
 impl ToolState {
@@ -45,7 +47,7 @@ impl ToolState {
     ///
     /// Panics if the TLS backend cannot be initialised.
     pub async fn load(pool: PgPool, configuration: Configuration) -> Result<Self, SigningKeyError> {
-        signing_keys::insert(&pool, &configuration.secret_keys, Insertion::First).await?;
+        signing_keys::insert(&pool, &configuration.secret_keys, NewKey::First).await?;
         let http = HttpClient::new();
         let state = Self {
             pool,
@@ -54,7 +56,6 @@ impl ToolState {
             access_tokens: Arc::default(),
             http,
             parsed_keys: Arc::default(),
-            stopping: Arc::default(),
         };
         state.signing_key().await?;
         Ok(state)
@@ -83,16 +84,6 @@ impl ToolState {
         registrations::load(&self.pool, self.secret_keys(), id).await
     }
 
-    /// Whether the instance serves as usual, and has not begun to stop.
-    pub(crate) fn serving(&self) -> bool {
-        !self.stopping.load(Ordering::Relaxed)
-    }
-
-    /// Begins to stop the instance: its readiness answers 503.
-    pub(crate) fn stop_serving(&self) {
-        self.stopping.store(true, Ordering::Relaxed);
-    }
-
     /// The key that signs the tool's messages now.
     pub(crate) async fn signing_key(&self) -> Result<Arc<SigningKey>, SigningKeyError> {
         signing_keys::load(&self.pool, self.secret_keys(), &self.parsed_keys).await
@@ -102,5 +93,21 @@ impl ToolState {
     pub(crate) async fn key_set(&self) -> Result<KeySet, SigningKeyError> {
         let keys = signing_keys::list(&self.pool, self.secret_keys(), &self.parsed_keys).await?;
         Ok(keys.iter().map(AsRef::as_ref).collect())
+    }
+}
+
+impl Service for ToolState {
+    fn router(&self) -> Router {
+        endpoints::router(self.clone())
+    }
+
+    fn pools(&self) -> Vec<(String, PgPool)> {
+        vec![("main".to_owned(), self.pool.clone())]
+    }
+
+    /// Whether the key that signs now is read from the tool's database, as
+    /// signing a message requires.
+    async fn ready(&self) -> bool {
+        reachable("signing key", self.signing_key()).await
     }
 }

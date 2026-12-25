@@ -12,20 +12,19 @@ use crate::support::{Tenant, TenantClient, assert_constant};
 
 const SCOPES: [&str; 2] = ["content:read", "content:write"];
 
-/// Stores `document` at `path` of `root` through `collection`, and returns
-/// the identifier of its content object.
-async fn stored(
-    client: &TenantClient,
-    root: &str,
-    collection: &str,
-    path: &str,
-    document: &str,
-) -> String {
-    let created = client
-        .post_document(collection, root, path, document, None)
-        .await;
-    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+/// Creates a content object from `document` at `path` of `root`, and returns
+/// its identifier.
+async fn create(client: &TenantClient, root: &str, path: &str, document: &str) -> String {
+    let created = client.create_content(root, path, document, None).await;
     created.created_id()
+}
+
+/// Stores `document` at `path` of `root` as the next version of `content`.
+async fn revise(client: &TenantClient, content: &str, root: &str, path: &str, document: &str) {
+    let stored = client
+        .create_version(content, root, path, document, None)
+        .await;
+    assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
 }
 
 /// The title, the version, and the versions it refers to of each content
@@ -62,24 +61,16 @@ async fn an_item_is_referred_to_by_the_tests_whose_latest_versions_pin_it() {
     let client = &tenant.client;
     let root = client.create_root().await;
     let q1 = item("q1", "Red planet", None);
-    let question = stored(client, &root, "/v1/items", "q1.xml", &q1).await;
+    let question = create(client, &root, "q1.xml", &q1).await;
     let other = item("q2", "Moons of Mars", None);
-    stored(client, &root, "/v1/items", "q2.xml", &other).await;
+    create(client, &root, "q2.xml", &other).await;
     let of_q1 = item_ref("I1", "q1.xml");
-    let first = stored(client, &root, "/v1/tests", "t1.xml", &test("t1", &of_q1)).await;
-    let left = stored(client, &root, "/v1/tests", "t3.xml", &test("t3", &of_q1)).await;
-    let versions = format!("/v1/items/{question}/versions");
-    stored(client, &root, &versions, "q1.xml", &q1).await;
-    let second = stored(client, &root, "/v1/tests", "t2.xml", &test("t2", &of_q1)).await;
+    let first = create(client, &root, "t1.xml", &test("t1", &of_q1)).await;
+    let left = create(client, &root, "t3.xml", &test("t3", &of_q1)).await;
+    revise(client, &question, &root, "q1.xml", &q1).await;
+    let second = create(client, &root, "t2.xml", &test("t2", &of_q1)).await;
     let without = test("t3", &item_ref("I1", "q2.xml"));
-    stored(
-        client,
-        &root,
-        &format!("/v1/tests/{left}/versions"),
-        "t3.xml",
-        &without,
-    )
-    .await;
+    revise(client, &left, &root, "t3.xml", &without).await;
 
     assert_eq!(
         referring(client, &question).await,
@@ -123,7 +114,7 @@ async fn a_stimulus_is_referred_to_by_the_items_that_present_it() {
     let (root, passage) = (&imported["root"], &imported["stimuli"][0]["id"]);
     let (root, passage) = (text(root), text(passage));
     let q3 = item("q3", "q3", Some("../stimuli/passage.xml"));
-    let third = stored(client, root, "/v1/items", "items/q3.xml", &q3).await;
+    let third = create(client, root, "items/q3.xml", &q3).await;
     let expected = |version: i32| {
         [
             &imported["items"][0]["id"],
@@ -135,15 +126,13 @@ async fn a_stimulus_is_referred_to_by_the_items_that_present_it() {
     assert_eq!(referring(client, passage).await, expected(1));
 
     let revised = stimulus("passage", "The rusty planet");
-    let versions = format!("/v1/stimuli/{passage}/versions");
-    stored(client, root, &versions, "stimuli/passage.xml", &revised).await;
+    revise(client, passage, root, "stimuli/passage.xml", &revised).await;
     assert_eq!(referring(client, passage).await, expected(2));
 
     let alone = item("q3", "q3", None);
-    let versions = format!("/v1/items/{third}/versions");
-    stored(client, root, &versions, "items/q3.xml", &alone).await;
+    revise(client, &third, root, "items/q3.xml", &alone).await;
     let deleted = text(&imported["items"][0]["id"]);
-    let deleted = client.delete(&format!("/v1/items/{deleted}")).await;
+    let deleted = client.delete(&format!("/v1/content/{deleted}")).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
     assert_eq!(referring(client, passage).await, expected(2)[1..2]);
 }
@@ -156,7 +145,7 @@ async fn an_item_is_referred_to_by_a_section_and_by_the_test_that_holds_it() {
     let client = &tenant.client;
     let root = client.create_root().await;
     let q1 = item("q1", "Red planet", None);
-    let question = stored(client, &root, "/v1/items", "q1.xml", &q1).await;
+    let question = create(client, &root, "q1.xml", &q1).await;
     let placed = client
         .post_json(
             "/v1/roots",
@@ -167,13 +156,12 @@ async fn an_item_is_referred_to_by_a_section_and_by_the_test_that_holds_it() {
         .json();
     let (other, path) = (&placed["id"], &placed["items"][0]["path"]);
     let (other, path) = (text(other), text(path));
-    let versions = format!("/v1/items/{question}/versions");
-    stored(client, &root, &versions, "q1.xml", &q1).await;
+    revise(client, &question, &root, "q1.xml", &q1).await;
 
     let planets = section("planets", "Planets", &item_ref("I1", path));
-    let planets = stored(client, other, "/v1/sections", "planets.xml", &planets).await;
+    let planets = create(client, other, "planets.xml", &planets).await;
     let of_section = test("t1", &section_ref("S", "planets.xml"));
-    let of_section = stored(client, other, "/v1/tests", "t1.xml", &of_section).await;
+    let of_section = create(client, other, "t1.xml", &of_section).await;
 
     let expected = json!([of_section, "test", 1, [1]]);
     assert_eq!(
@@ -190,7 +178,7 @@ async fn what_refers_to_an_object_of_another_tenant_is_not_found() {
     let other = tenant.other_tenant(&SCOPES).await;
     let root = other.create_root().await;
     let q1 = item("q1", "Red planet", None);
-    let question = stored(&other, &root, "/v1/items", "q1.xml", &q1).await;
+    let question = create(&other, &root, "q1.xml", &q1).await;
     let malformed = [root.as_str(), "itm_mars", "mars"];
     for id in [question.as_str()].into_iter().chain(malformed) {
         let path = format!("/v1/content/{id}/references");

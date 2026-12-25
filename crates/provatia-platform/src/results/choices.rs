@@ -1,18 +1,17 @@
 //! The choice to keep or cancel a result, where an examination offers it
-//! (`specs/platform/results` "Cancelling a result"): from the completion of
-//! an attempt until the close, its candidate reads its outcomes and keeps
-//! or cancels it, once. A result kept in an examination whose results are
-//! released as each attempt is completed releases its entry, and those not
-//! chosen by the close are kept, and released then, as work of the kind
-//! [`Kind::Releases`](crate::queue::Kind::Releases). A release changes the
-//! kernel first and records the release last (design decision "A result
-//! may be released when the attempt ends"). The module owns no table.
+//! (`specs/platform/results-release` "Cancelling a result"): from the
+//! completion of an attempt until the close, its candidate reads its outcomes
+//! and keeps or cancels it, once. A result kept in an examination whose
+//! results are released as each attempt is completed releases its entry, and
+//! those not chosen by the close are kept, and released then, as work of the
+//! kind [`Kind::Releases`]. A release changes the kernel first and records the
+//! release last (design decision "A result may be released when the attempt
+//! ends"). The module owns no table.
 
 use axum::Json;
 use axum::extract::State;
 use provatia_api::{Members, member};
-use provatia_kernel_client::{AttemptId, Client, ReviewPolicy};
-use provatia_service::sealing::SealingKeys;
+use provatia_kernel_client::{AttemptId, ReviewPolicy};
 use provatia_service::transactions::Transaction;
 use serde::Serialize;
 use serde_json::json;
@@ -27,17 +26,16 @@ use crate::admission::last_completed;
 use crate::api::change::{Changed, change_in};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, EntryTokenProblems, JsonProblems, KernelProblems, Problem,
-};
-use crate::database::{Database, organization_transaction};
+use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::database::organization_transaction;
 use crate::examinations::entries::{self, AdmittedAttempt, Choice};
 use crate::examinations::{
     self, CandidatesRead, Examination, ExaminationState, ResultsReleased, SolutionsShown,
 };
 use crate::id::{self, EntryId, ExaminationId, OrganizationId};
-use crate::kernel::{Kernel, TenantError, unless_refused};
+use crate::kernel::{Tenant, TenantError};
 use crate::notifications::Subject;
+use crate::queue::Kind;
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, Event};
 use crate::results::ranks;
@@ -47,7 +45,7 @@ use crate::state::ApiState;
 
 /// A request to keep or cancel the result of an attempt.
 #[derive(Debug, ToSchema)]
-pub(crate) struct ChooseResult {
+struct ChooseResult {
     /// `kept`, or `cancelled`, so that the result is never released.
     choice: Choice,
 }
@@ -82,8 +80,7 @@ pub(crate) struct ChosenResult {
                    before any release.",
     responses(
         (status = 200, description = "The result", body = CandidateResult),
-        (status = 409, description = "The candidate kept or cancelled the result already: `result_chosen`; or no result of the entry awaits a choice, as the examination offers none, has no completed attempt of the entry, or is closed: `choice_closed`", body = Problem, content_type = "application/problem+json"),
-        EntryTokenProblems,
+        (status = 409, description = "The candidate kept or cancelled the result already: `result_chosen`; or no result of the entry awaits a choice, as the examination offers none, has no completed attempt of the entry, or is closed: `choice_closed`"),
         KernelProblems,
     ),
     security(("entry_token" = [])),
@@ -98,7 +95,7 @@ pub(crate) async fn read(
     let entry = bearer.token.entry;
     let (examination, attempts) = attempts_of(&mut transaction, entry).await?;
     let last = last_completed(&attempts)
-        .filter(|_| examination.candidates_may_cancel)
+        .filter(|_| examination.settings.candidates_may_cancel)
         .ok_or_else(|| choice_closed(&examination))?;
     if last.chosen.is_some() {
         return Err(result_chosen());
@@ -132,12 +129,9 @@ pub(crate) async fn read(
     request_body(content = ChooseResult, content_type = "application/json"),
     responses(
         (status = 200, description = "The choice made", body = ChosenResult),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No completed attempt of the entry has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The candidate made the other choice already: `result_chosen`; or the examination offers no choice, or is closed: `choice_closed`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "`choice` is missing or invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        EntryTokenProblems,
+        (status = 404, description = "No completed attempt of the entry has the identifier: `not_found`"),
+        (status = 409, description = "The candidate made the other choice already: `result_chosen`; or the examination offers no choice, or is closed: `choice_closed`"),
+        (status = 422, description = "`choice` is missing or invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("entry_token" = [])),
@@ -212,7 +206,7 @@ async fn record_choice(
     if !examination.choosing() {
         return Err(choice_closed(&examination));
     }
-    if opened.is_some_and(|opened| opened != examination.candidates_read) {
+    if opened.is_some_and(|opened| opened != examination.settings.candidates_read) {
         return Ok(Changed::unchanged(None));
     }
     entries::update_chosen(transaction, attempt, asked).await?;
@@ -232,11 +226,11 @@ async fn record_choice(
     Ok(Changed::unrecorded(Some(asked), events).notifying([Subject::Entry(entry)]))
 }
 
-/// Has the kernel do what a release of `entry` of `examination` at the
-/// keeping of `attempt` needs: at the first of the examination's, or when
-/// asked `again`, give the delivery the review policy its candidates read
-/// (`specs/platform/results` "Review policy at the release"), and give the
-/// attempt the solutions where they are shown as each result is released
+/// Has the kernel do what a release of `entry` of `examination` at the keeping
+/// of `attempt` needs: at the first of the examination's, or when asked
+/// `again`, give the delivery the review policy its candidates read
+/// (`specs/platform/results-release` "Review policy at the release"), and give
+/// the attempt the solutions where they are shown as each result is released
 /// ("Solutions at completion"). Asked again, the kernel does what it did not
 /// do; a keeping then refused leaves the policies a release at completion
 /// would have given. What it needs is read in `transaction`; the change goes
@@ -264,35 +258,33 @@ async fn prepare_release(
         .await?
         .iter()
         .any(|made| &made.id == attempt && made.completed && made.chosen.is_none());
-    let client = kernel::client_in(state, &mut transaction, organization).await?;
+    let tenant = state.tenant(organization);
+    let client = tenant.client_in(&mut transaction).await?;
     transaction.commit().await?;
     let mut opened = None;
     if first && let Some(delivery) = &examination.delivery {
         // The choice is recorded only while they still read this.
         let of = (examination.id, delivery, false);
-        opened = releases::open_review_policy(state.pool(), &client, organization, of)
-            .await
-            .map_err(kernel::tenant_failure)?;
+        opened = releases::open_review_policy(&tenant, of).await?;
     }
-    if keeps && examination.solutions_shown == Some(SolutionsShown::AtCompletion) {
+    if keeps && examination.settings.solutions_shown == Some(SolutionsShown::AtCompletion) {
         client
             .set_attempt_review_policy(attempt, ReviewPolicy::ResponsesAndSolutions)
             .await
             .map_err(|error| kernel::failure(&error))?;
     }
-    let transaction = organization_transaction(state.pool(), organization).await?;
-    Ok((transaction, opened))
+    Ok((tenant.begin().await?, opened))
 }
 
 /// Whether keeping a result of `examination` releases its entry: it releases
 /// its results as each attempt is completed, and is open still.
 fn releases_at_keeping(examination: &Examination) -> bool {
-    examination.results_released == ResultsReleased::AtCompletion && examination.choosing()
+    examination.settings.results_released == ResultsReleased::AtCompletion && examination.choosing()
 }
 
 /// Releases `entry`, whose candidate kept a result of `examination`, of
 /// `organization`, when the examination releases its results as each attempt
-/// is completed (`specs/platform/results` "Release at completion").
+/// is completed (`specs/platform/results-release` "Release at completion").
 async fn release_kept(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -404,56 +396,28 @@ fn unknown(attempt: &AttemptId) -> ApiError {
     ApiError::not_found(format!("no completed attempt of the entry is {attempt}"))
 }
 
-/// Releases, in each closed examination of `organization` whose results are
-/// released as each attempt is completed and whose candidates may cancel
-/// them, the entries whose results were kept without a choice, once the
-/// kernel, asked with a client of the organisation's tenant from `kernel`,
-/// whose API credential opens with `key`, has done what a first release
-/// needs. An examination the kernel refuses that of is logged, and tried
-/// again by the next run.
+/// Releases, in each closed examination of `tenant` whose results are released
+/// as each attempt is completed and whose candidates may cancel them, the
+/// entries whose results were kept without a choice, once the kernel has done
+/// what a first release needs.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every release; what is left is released
-/// by the next run.
-pub async fn release_at_close(
-    database: &Database,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let pool = database.pool();
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let closed = examinations::list_kept_at_close(&mut transaction).await?;
-    transaction.commit().await?;
-    if closed.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for examination in closed {
-        let done = release_closed(database, &client, organization, examination).await;
-        unless_refused(
-            done,
-            "the kernel refused what a release at the close needs, which the next run asks again",
-            ("examination", json!(examination.to_string())),
-        )?;
-    }
-    Ok(())
+/// As [`Tenant::each`].
+pub async fn release_at_close(tenant: &Tenant) -> Result<(), TenantError> {
+    let closed = tenant.read(examinations::list_kept_at_close).await?;
+    tenant
+        .each(Kind::Releases, closed, ToString::to_string, release_closed)
+        .await
 }
 
 /// Releases the entries of `examination`, closed, whose results were kept
 /// without a choice, once the kernel has given its delivery the review policy
 /// of a first release after the close. A change of what its candidates read
 /// meanwhile leaves them to the next run.
-async fn release_closed(
-    database: &Database,
-    client: &Client,
-    organization: OrganizationId,
-    examination: ExaminationId,
-) -> Result<(), TenantError> {
-    let pool = database.pool();
-    let mut transaction = organization_transaction(pool, organization).await?;
+async fn release_closed(tenant: &Tenant, examination: &ExaminationId) -> Result<(), TenantError> {
+    let (organization, examination) = (tenant.organization, *examination);
+    let mut transaction = tenant.begin().await?;
     let first = entries::load_first_release(&mut transaction, examination)
         .await?
         .is_none();
@@ -465,16 +429,16 @@ async fn release_closed(
         .as_ref()
         .map(|delivery| (examination, delivery, true));
     let opened = if first && let Some(of) = of {
-        releases::open_review_policy(pool, client, organization, of).await?
+        releases::open_review_policy(tenant, of).await?
     } else {
         None
     };
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     let locked = examinations::lock(&mut transaction, examination).await?;
-    if first && locked.map(|locked| locked.candidates_read) != opened {
+    if first && locked.map(|locked| locked.settings.candidates_read) != opened {
         transaction.commit().await?;
         if let Some(of) = of {
-            releases::open_review_policy(pool, client, organization, of).await?;
+            releases::open_review_policy(tenant, of).await?;
         }
         return Ok(());
     }
@@ -483,16 +447,13 @@ async fn release_closed(
     write_release(&mut transaction, organization, examination, &released).await?;
     ranks::update_due(&mut transaction, examination).await?;
     transaction.commit().await?;
-    database.notify_committed(released.into_iter().map(Subject::Entry).collect());
+    let released = released.into_iter().map(Subject::Entry).collect();
+    tenant.database.notify_committed(released);
     Ok(())
 }
 
 /// When the release of results kept at the close of an examination of the
 /// organisation `transaction` acts for is due: now, while one is left.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {

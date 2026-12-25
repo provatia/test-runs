@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::instance::exports::{EXPORT_DEADLINE, collector, latest, latest_once};
 use crate::instance::{PUBLIC_URL, SendChecked, Served};
-use crate::support::{EXECUTABLE, Published, access_codes, end, send, within};
+use crate::support::{EXECUTABLE, Published, access_codes, end, within};
 
 /// The trace context of the admission, `specs/platform/operations`'s.
 const TRACEPARENT: &str = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
@@ -35,7 +35,7 @@ async fn entered(url: &reqwest::Url, codes: &[(EntryId, String)]) -> Vec<String>
 }
 
 /// platform/operations#Telemetry exported
-/// platform/operations#Trace reaches the kernel
+/// services/operations#Request a service makes
 #[tokio::test]
 async fn a_failed_sign_in_and_the_entries_waiting_are_exported_and_the_trace_of_a_start_reaches_the_kernel()
  {
@@ -134,24 +134,20 @@ async fn a_failed_sign_in_and_the_entries_waiting_are_exported_and_the_trace_of_
 /// Santoso, `2027-0042`, entered in `published`.
 async fn entry_of_budi_santoso(published: &Published) -> (EntryId, String) {
     let (instance, session) = (&published.instance, &published.session);
-    let budi = send(
-        instance,
-        session,
-        (Method::POST, "/v1/candidate-records"),
-        Some(&json!({ "name": "Budi Santoso", "reference": "2027-0042" })),
-        StatusCode::CREATED,
-    )
-    .await;
+    let budi = instance
+        .post(
+            "/v1/candidate-records",
+            session,
+            &json!({ "name": "Budi Santoso", "reference": "2027-0042" }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     let path = format!("/v1/examinations/{}/entries", published.examination);
     let entered = json!({ "candidate_records": [budi["id"]] });
-    send(
-        instance,
-        session,
-        (Method::POST, &path),
-        Some(&entered),
-        StatusCode::OK,
-    )
-    .await;
+    instance
+        .post(&path, session, &entered)
+        .await
+        .json_with(StatusCode::OK);
     // Budi's reference is the last.
     access_codes(instance, session, &published.examination)
         .await
@@ -167,14 +163,15 @@ async fn a_candidates_examination_leaves_no_code_token_name_or_reference_in_the_
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
-    let issued = send(
-        &published.instance,
-        &administrator,
-        (Method::POST, "/v1/platform-credentials"),
-        Some(&json!({ "name": "Proctoring", "scopes": ["admission:write"] })),
-        StatusCode::CREATED,
-    )
-    .await;
+    let issued = published
+        .instance
+        .post(
+            "/v1/platform-credentials",
+            &administrator,
+            &json!({ "name": "Proctoring", "scopes": ["admission:write"] }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     let platform_credential = issued["secret"].as_str().expect("a secret");
     let mut served = Served::start(
         &published.instance.database,

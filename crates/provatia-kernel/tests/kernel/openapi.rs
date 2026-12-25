@@ -86,7 +86,7 @@ async fn the_kernel_serves_the_committed_openapi_3_1_description() {
     );
 }
 
-/// kernel/api-conventions#Description matches behaviour
+/// services/api-conventions#Description matches behaviour
 ///
 /// The client of the tests, [`Api`], checks each response against the served
 /// description; here a stand-in kernel answers with a status the description

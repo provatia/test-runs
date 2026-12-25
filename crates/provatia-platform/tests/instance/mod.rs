@@ -26,14 +26,14 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use provatia_kernel_client::{ApiCredential, TenantId};
+use provatia_kernel_client::{ApiCredential, KernelUrl, TenantId};
 use provatia_platform::configuration::{self, Configuration};
-use provatia_platform::database;
+use provatia_platform::database::{self, DATABASE, Database};
 use provatia_platform::id::OrganizationId;
+use provatia_platform::kernel::{Kernel, Tenant};
 use provatia_platform::organizations::{self, OrganizationName};
 use provatia_platform::pages::Pages;
 use provatia_platform::score_reports::document::ReportFonts;
-use provatia_platform::serve;
 use provatia_platform::state::ApiState;
 use provatia_service::sealing::SealingKey;
 use provatia_service::sealing::SealingKeys;
@@ -104,6 +104,18 @@ pub(crate) fn command(executable: &str, url: &str, kernel_url: &str) -> Command 
 }
 
 impl PlatformDatabase {
+    /// `organization` with its tenant in the kernel at `kernel_url`, as the
+    /// worker of another instance reaches both.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `kernel_url` is not a kernel's base URL, or the database
+    /// cannot be reached.
+    pub(crate) async fn tenant(&self, organization: OrganizationId, kernel_url: &str) -> Tenant {
+        let database = Database::open(self.pool.clone()).await.expect("an outbox");
+        Tenant::new(database, kernel_at(kernel_url), organization)
+    }
+
     /// Creates a database and applies the assessment platform's migrations.
     ///
     /// # Panics
@@ -151,12 +163,14 @@ impl PlatformDatabase {
 
     /// `database` with the migrations applied, and `log`.
     async fn on(database: TestDatabase, log: Option<StatementLog>) -> Self {
-        let pool = database::connect(database.url())
-            .await
-            .expect("the test database is reachable");
-        database::migrate(&pool)
+        DATABASE
+            .migrate(database.url())
             .await
             .expect("the migrations apply");
+        let pool = DATABASE
+            .open(database.url())
+            .await
+            .expect("the test database is reachable");
         Self {
             pool,
             database,
@@ -172,7 +186,8 @@ impl PlatformDatabase {
     pub(crate) async fn restored(&self) -> Self {
         let database = self.database.restored().await;
         Self {
-            pool: database::connect(database.url())
+            pool: DATABASE
+                .open(database.url())
                 .await
                 .expect("the restored database is reachable"),
             database,
@@ -298,6 +313,16 @@ impl PlatformDatabase {
     }
 }
 
+/// The kernel at `url`, as an instance reaches it.
+///
+/// # Panics
+///
+/// Panics if `url` is not a kernel's base URL.
+pub(crate) fn kernel_at(url: &str) -> Kernel {
+    let url = KernelUrl::new(url.parse().expect("a URL")).expect("a kernel's base URL");
+    Kernel::new(url, sealing_key())
+}
+
 /// The key of [`SECRET_KEY`], with which an instance seals and digests.
 ///
 /// # Panics
@@ -401,7 +426,8 @@ impl Instance {
         let url = database.url().to_owned();
         let state = configuration.clone();
         let app = async move {
-            let pool = database::connect(&url)
+            let pool = DATABASE
+                .open(&url)
                 .await
                 .expect("the test database is reachable");
             let pages = Pages::read(
@@ -417,7 +443,7 @@ impl Instance {
             let state = ApiState::start(pool, &state, fonts)
                 .await
                 .expect("the instance listens for notifications");
-            serve::app(state, pages)
+            provatia_service::app(&provatia_platform::instance::Instance::new(state, pages))
         };
         let server = if test_clock {
             LocalServer::serve_with_test_clock(listener, app).await

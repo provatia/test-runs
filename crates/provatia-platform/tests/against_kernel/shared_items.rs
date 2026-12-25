@@ -2,13 +2,13 @@
 //! descriptions of their test versions, which a kernel gives.
 
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::support::{
-    examination_members, examination_with_entries, import_package, numbered_package, publish, read,
-    send, signed_in, written_window,
+    examination_members, examination_with_entries, import_package, numbered_package, publish,
+    signed_in, written_window,
 };
 
 /// The test, as an import of `files` with `session` answers with it.
@@ -48,14 +48,10 @@ async fn draft(
     for (name, value) in members.as_object().expect("members") {
         created[name] = value.clone();
     }
-    let created = send(
-        instance,
-        session,
-        (Method::POST, "/v1/examinations"),
-        Some(&created),
-        StatusCode::CREATED,
-    )
-    .await;
+    let created = instance
+        .post("/v1/examinations", session, &created)
+        .await
+        .json_with(StatusCode::CREATED);
     created["id"].as_str().expect("an identifier").to_owned()
 }
 
@@ -80,8 +76,8 @@ async fn a_draft_names_each_published_examination_that_shares_items_it_does_not_
         .await;
     let path = format!("/v1/examinations/{afternoon}");
 
-    let read_by_administrator = read(&instance, &administrator, &path).await;
-    let read_by_invigilator = read(&instance, &invigilator, &path).await;
+    let read_by_administrator = instance.read(&path, &administrator).await;
+    let read_by_invigilator = instance.read(&path, &invigilator).await;
 
     assert_eq!(
         read_by_administrator["shared_items"],
@@ -96,12 +92,9 @@ async fn a_draft_names_each_published_examination_that_shares_items_it_does_not_
     );
     // A draft can present nothing yet, so the morning examination is told
     // of no other.
-    let morning = read(
-        &instance,
-        &administrator,
-        &format!("/v1/examinations/{morning}"),
-    )
-    .await;
+    let morning = instance
+        .read(&format!("/v1/examinations/{morning}"), &administrator)
+        .await;
     assert_eq!(morning["shared_items"], json!([]));
 }
 
@@ -123,12 +116,9 @@ async fn an_examination_names_another_of_another_test_that_can_present_its_items
     .await;
     let examination = draft(&instance, &administrator, &tryout_3, &json!({})).await;
 
-    let read = read(
-        &instance,
-        &administrator,
-        &format!("/v1/examinations/{examination}"),
-    )
-    .await;
+    let read = instance
+        .read(&format!("/v1/examinations/{examination}"), &administrator)
+        .await;
 
     assert_eq!(
         read["shared_items"],

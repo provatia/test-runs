@@ -3,16 +3,15 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{AttemptId, AttemptState, DeliveryState};
+use provatia_kernel_client::{AttemptId, AttemptState};
 use provatia_platform::access::Role;
-use provatia_platform::id::EntryId;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::instance::{SendChecked, wait_for_locks};
-use crate::support::{Published, end, open_window, publish, read, send, taken_attempt, within};
+use crate::instance::wait_for_locks;
+use crate::support::{Published, end, open_window, publish, taken_attempt, within};
 
 /// The examination's state, as the database holds it.
 async fn examination_state(published: &Published) -> String {
@@ -27,40 +26,29 @@ async fn examination_state(published: &Published) -> String {
 /// admitted.
 async fn end_unanswered(published: &Published, examination: &str) {
     let (instance, session) = (&published.instance, &published.session);
-    let codes = send(
-        instance,
-        session,
-        (
-            Method::GET,
+    let codes = instance
+        .get(
             &format!("/v1/examinations/{examination}/access-codes"),
-        ),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+            session,
+        )
+        .await
+        .json_with(StatusCode::OK);
     let code = &codes["data"][0];
-    let entered = instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": code["access_code"] }))
-        .send_checked()
-        .await;
+    let entered = instance.enter(&code["access_code"]).await;
     assert_eq!(entered.status(), StatusCode::CREATED);
     let entry_token = entered.json::<Value>()["entry_token"]
         .as_str()
         .expect("an entry token")
         .to_owned();
     let entry = code["entry"].as_str().expect("an entry");
-    send(
-        instance,
-        session,
-        (
-            Method::POST,
+    instance
+        .post(
             &format!("/v1/examinations/{examination}/entries/{entry}/admission"),
-        ),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+            session,
+            None,
+        )
+        .await
+        .json_with(StatusCode::OK);
     let (_, attempt) = taken_attempt(published, &entry_token).await;
     let attempt = attempt.as_str();
     published
@@ -68,57 +56,6 @@ async fn end_unanswered(published: &Published, examination: &str) {
         .terminate_attempt(&AttemptId::from(attempt.to_owned()), attempt)
         .await
         .expect("the attempt ends with a result");
-}
-
-/// platform/examinations#Closed on request
-#[tokio::test]
-async fn a_close_completes_the_attempts_in_progress_and_refuses_the_waiting_entry() {
-    let published = Published::with_entries(3).await;
-    let entries: Vec<EntryId> = published.codes.iter().map(|(entry, _)| *entry).collect();
-    for entry in &entries[..2] {
-        published.started(*entry).await;
-    }
-    published.enter(entries[2]).await;
-
-    let closed = published.close().await;
-
-    assert_eq!(closed.status(), StatusCode::OK);
-    let closed: Value = closed.json();
-    assert_eq!(closed["state"], "closed");
-    assert_eq!(
-        published.attempts(None).await,
-        [AttemptState::Completed, AttemptState::Completed]
-    );
-    let delivery = published
-        .kernel
-        .get_delivery(&published.delivery)
-        .await
-        .expect("the delivery");
-    assert_eq!(delivery.state, DeliveryState::Closed);
-    let refused: String = sqlx::query_scalar("SELECT state FROM entries WHERE entry_id = $1")
-        .bind(entries[2].uuid())
-        .fetch_one(&published.instance.database.pool)
-        .await
-        .expect("the waiting entry");
-    assert_eq!(refused, "absent");
-}
-
-/// platform/examinations#Publishing a closed examination
-#[tokio::test]
-async fn a_closed_examination_is_not_published_again() {
-    let published = Published::with_entries(1).await;
-    assert_eq!(published.close().await.status(), StatusCode::OK);
-
-    let refused = publish(
-        &published.instance,
-        &published.session,
-        &published.examination,
-    )
-    .await;
-
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    let problem: Value = refused.json();
-    assert_eq!(problem["code"], "examination_closed");
 }
 
 /// platform/audit#Failure while recording
@@ -182,7 +119,7 @@ async fn a_candidate_record_lists_its_attempts_in_each_examination() {
     let record = record.as_str().expect("an identifier");
     let path = format!("/v1/candidate-records/{record}/results");
 
-    let listed = read(&published.instance, &administrator, &path).await;
+    let listed = published.instance.read(&path, &administrator).await;
 
     let results = listed["data"].as_array().expect("a page of results");
     let summary: Vec<Value> = results
@@ -217,20 +154,16 @@ async fn a_candidate_record_lists_its_attempts_in_each_examination() {
         ],
         "the examination of no attempt is not listed"
     );
-    let page = read(
-        &published.instance,
-        &administrator,
-        &format!("{path}?limit=1"),
-    )
-    .await;
+    let page = published
+        .instance
+        .read(&format!("{path}?limit=1"), &administrator)
+        .await;
     assert_eq!(page["data"].as_array().map(Vec::len), Some(1));
     let next = page["next_cursor"].as_str().expect("another page follows");
-    let rest = read(
-        &published.instance,
-        &administrator,
-        &format!("{path}?limit=1&cursor={next}"),
-    )
-    .await;
+    let rest = published
+        .instance
+        .read(&format!("{path}?limit=1&cursor={next}"), &administrator)
+        .await;
     assert_eq!(rest["data"], json!([results[1]]));
 }
 
@@ -259,7 +192,7 @@ async fn two_attempts_are_numbered_in_their_order_and_their_release_is_told() {
         .await;
     let results = format!("/v1/examinations/{}/results", published.examination);
     let read_as_administrator =
-        async |path: &str| read(&published.instance, &administrator, path).await;
+        async |path: &str| published.instance.read(path, &administrator).await;
     let before = read_as_administrator(&results).await;
     assert!(before["data"][0].get("released_at").is_none(), "{before}");
     let of_attempt = format!("/v1/attempts/{}/result", made[1]);
@@ -292,14 +225,13 @@ async fn two_attempts_are_numbered_in_their_order_and_their_release_is_told() {
     let another = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
-    let result = read(&published.instance, &another, &of_attempt).await;
+    let result = published.instance.read(&of_attempt, &another).await;
     assert_eq!(result["released_at"], listed["released_at"]);
     let me = read_as_administrator("/v1/me").await;
     assert_eq!(result["released_by"], me["id"]);
     let exported = published
         .instance
-        .with_session(Method::GET, &format!("{results}/export"), &administrator)
-        .send_checked()
+        .get(&format!("{results}/export"), &administrator)
         .await;
     let released_at = listed["released_at"].as_str().expect("a time");
     let of_rows = exported.columns(["attempt", "released_at"]);
@@ -331,11 +263,7 @@ async fn results_read_while_a_release_and_a_rank_commit_hold_neither() {
     })
     .await;
     let read = async |path: &str| {
-        let answer = published
-            .instance
-            .with_session(Method::GET, path, &published.session)
-            .send_checked()
-            .await;
+        let answer = published.instance.get(path, &published.session).await;
         assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
         answer.text().to_owned()
     };

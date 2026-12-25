@@ -43,20 +43,18 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
     let client = &tenant.client;
     let root = &client.create_root().await;
-    let post = async |collection: &str, name: &str, document: String| {
+    let post = async |name: &str, document: String| {
         let path = format!("{name}.xml");
         // One refused once it has waited for its turn is sent again.
         loop {
-            let response = client
-                .post_document(collection, root, &path, &document, None)
-                .await;
+            let response = client.create_content(root, &path, &document, None).await;
             if response.header("retry-after").is_empty() {
                 assert_eq!(response.status, StatusCode::CREATED, "{}", response.text());
                 break;
             }
         }
     };
-    post("/v1/items", "mars", item("mars", "Mars", None)).await;
+    post("mars", item("mars", "Mars", None)).await;
 
     // The construct that takes the most memory, up to the reader's limit, and
     // a test of as many references as fit within it.
@@ -70,11 +68,11 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     let items = (0..12).map(async |place| {
         let name = format!("item-{place}");
         let document = item(&name, "Mars", None).replace("<qti-item-body>", &tables);
-        post("/v1/items", &name, document).await;
+        post(&name, document).await;
     });
     let tests = (0..4).map(async |place| {
         let name = format!("test-{place}");
-        post("/v1/tests", &name, test(&name, &references)).await;
+        post(&name, test(&name, &references)).await;
     });
     let peak = peak_of(async { tokio::join!(join_all(items), join_all(tests)) }).await;
     assert!(peak < 272 * MIB, "16 documents took {} MiB", peak / MIB);
@@ -92,18 +90,18 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
         for place in 0..size {
             let name = format!("described-{size}-{place}");
             let document = item(&name, "Mars", None).replace("<qti-item-body>", &content);
-            post("/v1/items", &name, document).await;
+            post(&name, document).await;
             references.push_str(&item_ref(&format!("r{place}"), &format!("{name}.xml")));
         }
         let name = format!("described-{size}");
         let path = format!("{name}.xml");
         let created = client
-            .post_document("/v1/tests", root, &path, &test(&name, &references), None)
+            .create_content(root, &path, &test(&name, &references), None)
             .await;
         assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
         let created = created.json();
         let id = created["id"].as_str().expect("a test has an identifier");
-        let description = format!("/v1/tests/{id}/versions/1/description");
+        let description = format!("/v1/content/{id}/versions/1/description");
         described.push(
             peak_of(async {
                 let described = client.get(&description).await;

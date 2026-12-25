@@ -540,7 +540,7 @@ GRANT SELECT, INSERT,
               numeric_outcomes, awaiting_outcomes, processing_stopped, not_rescored)
     ON entry_attempts TO provatia_platform_organization;
 
--- The ranks of an examination that states a rank (`specs/platform/results`
+-- The ranks of an examination that states a rank (`specs/platform/ranks`
 -- "Rank"): how many of its entries are ranked, and the rank of each, by the
 -- attempt it is ranked by; where the rank states a cut ("Cut by rank"),
 -- whether each is within it and how many are, NULL otherwise. They were

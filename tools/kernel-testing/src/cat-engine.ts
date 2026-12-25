@@ -25,7 +25,7 @@ export function testCatEngineCredentials(): {
   const engine = testCatEngineUrl();
   return {
     engine,
-    client_id: "provatia-kernel",
+    client_id: "test-cat-client",
     client_secret: "s3cr3t+key/9",
     token_endpoint: `${engine}token`,
   };

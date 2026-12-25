@@ -16,7 +16,7 @@ use thiserror::Error;
 
 /// The media type of comma-separated values (RFC 7111, section 5): in
 /// UTF-8, with a first line that names the columns.
-pub const MEDIA_TYPE: &str = "text/csv; charset=utf-8; header=present";
+pub(crate) const MEDIA_TYPE: &str = "text/csv; charset=utf-8; header=present";
 
 /// A record of comma-separated values.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,7 +25,7 @@ pub struct Record {
     /// keep.
     pub fields: Vec<String>,
     /// How many fields it has.
-    pub field_count: usize,
+    pub(crate) field_count: usize,
 }
 
 /// The records of a text, in order, each read when it is asked for. A line
@@ -115,8 +115,7 @@ impl Iterator for Records<'_> {
 ///
 /// Panics if writing to memory fails, or text written is not UTF-8, which
 /// neither does.
-#[must_use]
-pub fn write(
+pub(crate) fn write(
     records: impl IntoIterator<Item = impl IntoIterator<Item = impl AsRef<str>>>,
 ) -> String {
     const WRITTEN: &str = "records are written to memory";

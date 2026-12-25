@@ -11,7 +11,7 @@ use reqwest::Method;
 
 use crate::support::{answer_and_end, deep_link, launch_learner_on, launch_of, recorded_scores_of};
 
-/// lti/tool#Requests made by the tool
+/// lti/operations#Requests made by the tool
 #[tokio::test]
 async fn every_request_of_the_tool_to_the_kernel_is_to_a_documented_endpoint_with_its_credential() {
     let proxy = RecordingProxy::start().await;

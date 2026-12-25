@@ -19,9 +19,7 @@ use axum::extract::State;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::fingerprint;
 use provatia_kernel_client::{Client, DeliveryId, DeliveryState, ProblemCode, RequestError};
-use provatia_service::sealing::SealingKeys;
-use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 
 use super::endpoints::{ExaminationView, current, found, not_published, unknown};
@@ -35,15 +33,11 @@ use crate::api::change::{Access, Changed, act_once};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, ExaminationsWriteWholeChangeProblems, KernelProblems, Problem,
-};
+use crate::api::problem::{ApiError, KernelProblems, ROOMS_NOT_ASSIGNED};
 use crate::cohort_scoring;
-use crate::database::{Database, organization_transaction};
-use crate::id::{EntryId, ExaminationId, OrganizationId};
-use crate::kernel::{
-    Kernel, REQUESTS_AT_ONCE, SETTLING_TIME, TenantError, open_attempts, unless_refused,
-};
+use crate::database::organization_transaction;
+use crate::id::{EntryId, ExaminationId};
+use crate::kernel::{REQUESTS_AT_ONCE, SETTLING_TIME, Tenant, TenantError, open_attempts};
 use crate::notifications::Subject;
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
@@ -63,10 +57,10 @@ pub(super) const ADMISSION_AT_WORK: Duration = Duration::from_secs(10);
 #[derive(Debug)]
 pub struct Closed {
     /// The examination, closed.
-    pub examination: Examination,
+    pub(crate) examination: Examination,
     /// The events of the close: the examination's, and one for each entry
     /// that waited or was admitted with no open attempt.
-    pub events: Vec<Event>,
+    pub(crate) events: Vec<Event>,
     /// The entries whose waiting requests the close wakes, whatever their
     /// state: each that a browser may be following.
     pub entries: Vec<EntryId>,
@@ -74,11 +68,7 @@ pub struct Closed {
 
 /// Has the kernel close `delivery`, the delivery of `examination`, which
 /// starts no attempt from then on, and terminate each attempt still open.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
-pub async fn ask(
+pub(crate) async fn ask(
     client: &Client,
     examination: ExaminationId,
     delivery: &DeliveryId,
@@ -140,9 +130,11 @@ pub async fn record(
     };
     kernel_requests::delete_by_examination(transaction, examination).await?;
     cohort_scoring::make_due(transaction, &[examination]).await?;
-    if closed.results_released == ResultsReleased::AtCompletion && closed.candidates_may_cancel {
+    if closed.settings.results_released == ResultsReleased::AtCompletion
+        && closed.settings.candidates_may_cancel
+    {
         // The results not chosen are kept, and released
-        // (`specs/platform/results` "Release at completion").
+        // (`specs/platform/results-release` "Release at completion").
         queue::insert(transaction, Kind::Releases, OffsetDateTime::now_utc()).await?;
     }
     let mut events = vec![closed.event(EventType::ExaminationClosed)];
@@ -172,58 +164,33 @@ async fn end_admission_of(
         .unzip())
 }
 
-/// Ends the admission of each examination of `organization` whose
-/// `closes_at` has passed, and carries out each close that is due: of one
-/// with no attempt open after it, and one a request asked for and did not
-/// record. The kernel is asked with a client of its tenant from `kernel`,
-/// whose API credential opens with `key`. A close the kernel refuses is
-/// logged, and tried again by the next run.
+/// Ends the admission of each examination of `tenant` whose `closes_at` has
+/// passed, and carries out each close that is due: of one with no attempt open
+/// after it, and one a request asked for and did not record.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every close.
-pub async fn close_due(
-    database: &Database,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let pool = database.pool();
+/// As [`Tenant::each`].
+pub async fn close_due(tenant: &Tenant) -> Result<(), TenantError> {
     let ended_by = OffsetDateTime::now_utc() - ADMISSION_AT_WORK;
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let ended = super::list_closing_by(&mut transaction, ended_by).await?;
-    transaction.commit().await?;
+    let ended = tenant
+        .read(async |transaction| super::list_closing_by(transaction, ended_by).await)
+        .await?;
     for examination in ended {
-        end_admission(database, organization, examination, ended_by).await?;
+        end_admission(tenant, examination, ended_by).await?;
     }
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let closes = kernel_requests::list(&mut transaction, Asked::Close).await?;
-    transaction.commit().await?;
-    if closes.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for close in &closes {
-        let done = settle(database, &client, organization, close).await;
-        unless_refused(
-            done,
-            "the kernel refused to close an examination, which the next run tries again",
-            ("examination", json!(close.examination.to_string())),
-        )?;
-    }
-    Ok(())
+    let closes = tenant
+        .read(async |transaction| kernel_requests::list(transaction, Asked::Close).await)
+        .await?;
+    let named = |close: &KernelRequest| close.examination.to_string();
+    tenant.each(Kind::Closes, closes, named, settle).await
 }
 
 /// When the first end of admission or close of the organisation
 /// `transaction` acts for is due, or `None` when none is. An examination
 /// whose admission has ended and an attempt of which is open is due once the
 /// last is completed, which the follower of the kernel's event log queues.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     let now = OffsetDateTime::now_utc();
@@ -248,11 +215,7 @@ pub async fn load_due(
 /// `transaction` acts for, an attempt of each of which is completed, when the
 /// admission to one of them has ended: the attempt may have been the last it
 /// waited for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn queue_after_completions(
+pub(crate) async fn queue_after_completions(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
 ) -> Result<(), sqlx::Error> {
@@ -267,16 +230,17 @@ pub async fn queue_after_completions(
 /// open attempt, when it is published and its `closes_at` is at or before
 /// `ended_by`, and asks for its close once none of its attempts is open.
 async fn end_admission(
-    database: &Database,
-    organization: OrganizationId,
+    tenant: &Tenant,
     examination: ExaminationId,
     ended_by: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
-    let mut transaction = organization_transaction(database.pool(), organization).await?;
+    let organization = tenant.organization;
+    let mut transaction = tenant.begin().await?;
     let ended = super::lock(&mut transaction, examination)
         .await?
         .is_some_and(|locked| {
-            locked.state == ExaminationState::Published && locked.window.closes_at() <= ended_by
+            locked.state == ExaminationState::Published
+                && locked.settings.window.closes_at() <= ended_by
         });
     if !ended {
         return Ok(());
@@ -297,7 +261,8 @@ async fn end_admission(
     let actor = Actor::AssessmentPlatform;
     records::write(&mut transaction, organization, actor, &[], &events).await?;
     transaction.commit().await?;
-    database.notify_committed(refused.into_iter().map(Subject::Entry).collect());
+    let refused = refused.into_iter().map(Subject::Entry).collect();
+    tenant.database.notify_committed(refused);
     Ok(())
 }
 
@@ -307,28 +272,26 @@ async fn end_admission(
 /// since the request was answered with a failure and changed nothing. An
 /// attempt still open in the kernel when none is in the assessment platform
 /// was started for a start that recorded none.
-async fn settle(
-    database: &Database,
-    client: &Client,
-    organization: OrganizationId,
-    close: &KernelRequest,
-) -> Result<(), TenantError> {
-    let pool = database.pool();
+async fn settle(tenant: &Tenant, close: &KernelRequest) -> Result<(), TenantError> {
     let asked_by_request = close.actor != Actor::AssessmentPlatform;
     if asked_by_request && close.asked_at + SETTLING_TIME > OffsetDateTime::now_utc() {
         return Ok(());
     }
-    let Some(delivery) = load_delivery(pool, organization, close.examination).await? else {
+    let found = tenant
+        .read(async |transaction| super::load(transaction, close.examination).await)
+        .await?;
+    let Some(delivery) = found.and_then(|found| found.delivery) else {
         return Ok(());
     };
+    let client = tenant.client().await?;
     if asked_by_request && client.get_delivery(&delivery).await?.state == DeliveryState::Open {
-        let mut transaction = organization_transaction(pool, organization).await?;
+        let mut transaction = tenant.begin().await?;
         kernel_requests::delete(&mut transaction, close.id).await?;
         transaction.commit().await?;
         return Ok(());
     }
     ask(client, close.examination, &delivery).await?;
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     let Some(closed) = record(&mut transaction, close.examination).await? else {
         return Ok(());
     };
@@ -336,27 +299,16 @@ async fn settle(
         asked_by_request.then(|| AuditRecord::new("examination.close", &close.examination));
     records::write(
         &mut transaction,
-        organization,
+        tenant.organization,
         close.actor,
         audited.as_slice(),
         &closed.events,
     )
     .await?;
     transaction.commit().await?;
-    database.notify_committed(closed.entries.into_iter().map(Subject::Entry).collect());
+    let entries = closed.entries.into_iter().map(Subject::Entry).collect();
+    tenant.database.notify_committed(entries);
     Ok(())
-}
-
-/// The delivery of `examination`, of `organization`, if it has one.
-async fn load_delivery(
-    pool: &PgPool,
-    organization: OrganizationId,
-    examination: ExaminationId,
-) -> Result<Option<DeliveryId>, sqlx::Error> {
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let found = super::load(&mut transaction, examination).await?;
-    transaction.commit().await?;
-    Ok(found.and_then(|found| found.delivery))
 }
 
 #[utoipa::path(
@@ -374,11 +326,8 @@ async fn load_delivery(
     params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey),
     responses(
         (status = 200, description = "The examination, closed", body = ExaminationView),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsWriteWholeChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = ROOMS_NOT_ASSIGNED),
+        (status = 409, description = "The examination is a draft: `examination_not_published`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),

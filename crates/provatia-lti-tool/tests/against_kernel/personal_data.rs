@@ -39,7 +39,7 @@ async fn database_contents(tool: &Installation) -> String {
     contents
 }
 
-/// lti/tool#Launch carrying a name and email
+/// lti/personal-data#Launch carrying a name and email
 #[tokio::test]
 async fn neither_the_name_nor_the_email_of_a_launch_is_stored() {
     let tool = bound_tool().await;
@@ -51,7 +51,7 @@ async fn neither_the_name_nor_the_email_of_a_launch_is_stored() {
     }
 }
 
-/// lti/tool#Launch and publication logged
+/// lti/operations#Launch and publication logged
 #[tokio::test]
 async fn no_log_record_holds_a_token_an_assertion_the_credential_or_the_learners_claims() {
     let credential = provatia_kernel_testing::credential();

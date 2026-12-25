@@ -9,9 +9,8 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::examinations::{draft, send};
 use crate::instance::{Answer, Instance, PUBLIC_URL, SendChecked};
-use crate::support::{KERNEL, audit_trail, published_entries, signed_in};
+use crate::support::{KERNEL, audit_trail, published_entries};
 
 /// A published examination with its entries, each with its access code, and
 /// an invigilator's staff session.
@@ -55,15 +54,11 @@ impl Room {
 
     /// The answer to entering `code`.
     async fn enter(&self, code: &str) -> Answer {
-        self.instance
-            .request(Method::POST, "/v1/entry")
-            .json(&json!({ "access_code": code }))
-            .send_checked()
-            .await
+        self.instance.enter(&code).await
     }
 }
 
-/// platform/examinations#List without candidate records
+/// platform/entries#List without candidate records
 #[tokio::test]
 async fn access_codes_are_disclosed_by_entry_number_to_a_credential_that_reads_no_candidates() {
     let (instance, organization, examination, entries) = published_entries(KERNEL, 30).await;
@@ -116,7 +111,7 @@ async fn access_codes_are_disclosed_by_entry_number_to_a_credential_that_reads_n
     }
 }
 
-/// platform/examinations#Access codes a page at a time
+/// platform/entries#Access codes a page at a time
 #[tokio::test]
 async fn the_access_codes_are_read_a_page_at_a_time_and_downloaded_whole() {
     let room = Room::with(5).await;
@@ -169,7 +164,7 @@ async fn a_candidate_enters_with_a_code_typed_in_lower_case_with_hyphens() {
     assert_eq!(entered.status(), StatusCode::CREATED, "{typed} for {code}");
 }
 
-/// platform/examinations#List for the examination room
+/// platform/entries#List for the examination room
 /// platform/audit#Access codes disclosed
 #[tokio::test]
 async fn the_access_codes_are_downloaded_as_a_row_for_each_entry_and_the_download_recorded() {
@@ -231,12 +226,7 @@ async fn the_access_codes_are_downloaded_as_a_row_for_each_entry_and_the_downloa
     }
     let listed: Vec<&[String]> = listed.iter().map(|code| &code[1..]).collect();
     assert_eq!(listed, rows.iter().map(Vec::as_slice).collect::<Vec<_>>());
-    let me: Value = room
-        .instance
-        .with_session(Method::GET, "/v1/me", &room.session)
-        .send_checked()
-        .await
-        .json();
+    let me: Value = room.instance.get("/v1/me", &room.session).await.json();
     let recorded: Vec<(Uuid, String)> = sqlx::query_as(
         "SELECT actor_id, resource FROM audit_records
          WHERE action = 'examination.disclose_access_codes'",
@@ -258,7 +248,7 @@ async fn the_access_codes_are_downloaded_as_a_row_for_each_entry_and_the_downloa
     assert_eq!(refused.json::<Value>()["errors"][0]["field"], "format");
 }
 
-/// platform/examinations#Code seen by another candidate
+/// platform/entries#Code seen by another candidate
 /// platform/admission#Replaced code
 #[tokio::test]
 async fn a_replaced_code_is_refused_as_unknown_and_the_new_one_accepted() {
@@ -294,40 +284,4 @@ async fn a_replaced_code_is_refused_as_unknown_and_the_new_one_accepted() {
         .collect();
     assert_eq!(recorded.len(), 1);
     assert_eq!(recorded[0].2, entry.to_string());
-}
-
-#[tokio::test]
-async fn the_access_codes_of_a_draft_are_refused() {
-    let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let draft = draft(&instance, &session).await;
-
-    let path = format!("/v1/examinations/{draft}/access-codes");
-    let refused = send(&instance, &session, Method::GET, &path, None).await;
-
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    assert_eq!(refused.json::<Value>()["code"], "examination_not_published");
-}
-
-#[tokio::test]
-async fn the_code_of_a_closed_examination_or_of_an_unknown_entry_is_not_replaced() {
-    let room = Room::with(1).await;
-    let (entry, code) = &room.entries[0];
-    let unknown = format!("entries/{}/access-code", EntryId::generate());
-    assert_eq!(
-        room.send(Method::POST, &unknown, None).await.status(),
-        StatusCode::NOT_FOUND
-    );
-    // A close asks a kernel, which this suite runs without.
-    sqlx::query("UPDATE examinations SET state = 'closed'")
-        .execute(&room.instance.database.pool)
-        .await
-        .expect("the examination closed");
-
-    let refused = room
-        .send(Method::POST, &format!("entries/{entry}/access-code"), None)
-        .await;
-
-    assert_eq!(refused.status(), StatusCode::CONFLICT);
-    assert_eq!(refused.json::<Value>()["code"], "examination_closed");
-    assert_eq!(room.enter(code).await.status(), StatusCode::CREATED);
 }

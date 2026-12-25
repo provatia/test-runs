@@ -18,7 +18,7 @@ const LAST_LINES = 50;
 /** The longest request that is not listed. */
 const PROMPT_MILLISECONDS = 1000;
 
-/** A service's record of a request, as `docs/kernel.md` describes it. */
+/** A service's record of a request, as `docs/operating.md` describes it. */
 interface RequestRecord {
   readonly time: string;
   readonly method: string;

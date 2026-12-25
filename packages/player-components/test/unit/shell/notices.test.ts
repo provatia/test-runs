@@ -240,7 +240,7 @@ test("5 minutes left in the test are told once, for a minute", async () => {
 
 /**
  * player/shell#Minute the delivery states
- * platform/examinations#Warning one minute before the end
+ * platform/attempt-settings#Warning one minute before the end
  */
 test("where the kernel gives 1 warning minute, nothing is told at 5 minutes, and 1 minute is told once", async () => {
   const notices = await placed(

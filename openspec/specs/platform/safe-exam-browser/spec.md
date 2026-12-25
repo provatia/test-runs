@@ -14,7 +14,7 @@ An examination SHALL state as `safe_exam_browser` whether its attempts are taken
 - **THEN** the kernel returns its delivery with the examination's Config Key and the two keys
 
 #### Scenario: Requirement changed after the publication
-- **WHEN** an invigilator sets `safe_exam_browser` false on a published examination
+- **WHEN** an invigilator changes `safe_exam_browser` of a published examination
 - **THEN** the assessment platform refuses with 409 and the code `examination_published`
 
 ### Requirement: Safe Exam Browser with an invigilator
@@ -25,7 +25,7 @@ The assessment platform SHALL refuse with 422, naming `safe_exam_browser`, an ex
 - **THEN** the assessment platform refuses with 422, naming `safe_exam_browser`
 
 ### Requirement: Browser Exam Keys of an examination
-An examination that requires Safe Exam Browser SHALL list as `browser_exam_keys` from 1 to 20 Browser Exam Keys of 64 hexadecimal digits, one for each version of the browser its candidates run, which a request with `examinations:write` SHALL change until the close, and its delivery's with them. A publication that lists none, and a change that would leave a published examination none, SHALL be refused with 422, naming `browser_exam_keys`.
+An examination that requires Safe Exam Browser SHALL list as `browser_exam_keys` from 1 to 20 Browser Exam Keys of 64 hexadecimal digits, one for each version of the browser its candidates run, which a request with `examinations:write` SHALL change until the close, and its delivery's with them. A publication that lists none, a change that would leave a published examination none, and a list of an examination that does not require the browser SHALL be refused with 422, naming `browser_exam_keys`.
 
 #### Scenario: Draft without a key
 - **WHEN** an invigilator creates an examination with `safe_exam_browser` true and no Browser Exam Key

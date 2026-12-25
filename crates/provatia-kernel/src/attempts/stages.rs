@@ -12,7 +12,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::completion;
-use super::session::{AttemptSession, Restore, timestamp};
+use super::session::{AttemptSession, Restore};
 use super::trail::{self, Action, TrailKind};
 use crate::api::problem::ApiError;
 use crate::cat_engines::calls::{self, NewCall};
@@ -23,6 +23,7 @@ use crate::database::Transaction;
 use crate::events::EventActor;
 use crate::id::{AttemptId, DeliveryId, TenantId};
 use crate::queue::Lease;
+use crate::timestamps::timestamp;
 
 /// Queues, for the attempt `attempt` of `delivery` of `tenant`, which has
 /// come to await the stage `request` asks for, the call to the section's

@@ -18,7 +18,7 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::authorized;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, MarksWriteProblems, Problem, ServiceProblems};
+use crate::api::problem::ApiError;
 use crate::examinations::endpoints::found;
 use crate::examinations::{self, ExaminationQuery};
 use crate::id::ExaminationId;
@@ -26,7 +26,7 @@ use crate::state::ApiState;
 
 /// Responses to mark, counted by where they stand.
 #[derive(Debug, Default, Serialize, ToSchema)]
-pub(crate) struct ResponseCounts {
+struct ResponseCounts {
     /// Those no marker has marked.
     #[schema(minimum = 0)]
     awaiting_first_mark: i64,
@@ -67,7 +67,7 @@ pub(crate) struct ExaminationToMark {
 
 /// An item of an examination that has responses to mark.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct ItemToMark {
+struct ItemToMark {
     /// The item's key in the examination's test, such as `ESSAY`, by which
     /// its next response is taken.
     item: String,
@@ -115,10 +115,7 @@ fn grouped<K: Ord>(
     params(PageQuery),
     responses(
         (status = 200, description = "A page of the examinations to mark", body = Page<ExaminationToMark>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        MarksWriteProblems,
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
 )]
@@ -151,7 +148,7 @@ pub(crate) async fn examinations_to_mark(
     let mut responses = grouped(&counted, |counted| counted.examination.uuid());
     let mut titles: BTreeMap<_, _> = examinations
         .into_iter()
-        .map(|examination| (examination.id, examination.title))
+        .map(|examination| (examination.id, examination.settings.title))
         .collect();
     Ok(Json(Page {
         data: to_mark
@@ -160,7 +157,7 @@ pub(crate) async fn examinations_to_mark(
             .filter_map(|id| {
                 Some(ExaminationToMark {
                     responses: responses.remove(&id.uuid())?,
-                    title: titles.remove(&id)?,
+                    title: titles.remove(&id)?.into(),
                     id,
                 })
             })
@@ -181,10 +178,6 @@ pub(crate) async fn examinations_to_mark(
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The progress of the examination's marking", body = MarkingProgress),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        MarksWriteProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
 )]
@@ -201,11 +194,11 @@ pub(crate) async fn marking_progress(
         Scope::MarksWrite,
     )
     .await?;
-    let title = found(&mut transaction, examination).await?.title;
-    let counted = super::list_counts(&mut transaction, &[examination]).await?;
+    let examination = found(&mut transaction, examination).await?;
+    let counted = super::list_counts(&mut transaction, &[examination.id]).await?;
     transaction.commit().await?;
     Ok(Json(MarkingProgress {
-        title,
+        title: examination.settings.title.into(),
         items: grouped(&counted, |counted| {
             (counted.number, counted.key.clone(), counted.title.clone())
         })

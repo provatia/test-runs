@@ -20,10 +20,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{
-    AdmissionWriteAssignedChangeProblems, AdmissionWriteChangeProblems, ApiError, Code,
-    EntryRefusal, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED, EntryRefusal};
 use crate::examinations::Examination;
 use crate::examinations::endpoints::published;
 use crate::examinations::entries::endpoints::{
@@ -44,7 +41,7 @@ const MAX_ENTRIES_NAMED: usize = 1000;
 /// A request to admit waiting entries; a request without a body admits every
 /// one of the examination.
 #[derive(Debug, Default, ToSchema)]
-pub(crate) struct AdmitEvery {
+struct AdmitEvery {
     /// The entries to admit, 1 to 1,000, such as those an invigilator sees
     /// waiting; every waiting entry when omitted.
     #[schema(min_items = 1, max_items = 1000, required = false, nullable = false)]
@@ -114,7 +111,7 @@ pub(crate) struct AdmittedEvery {
 }
 
 /// The refusal of an entry that is not waiting.
-pub(crate) fn not_waiting(entry: EntryId) -> ApiError {
+fn not_waiting(entry: EntryId) -> ApiError {
     ApiError::new(
         Code::EntryNotWaiting,
         format!("the entry {entry} is not waiting for admission"),
@@ -152,7 +149,7 @@ fn refusal(
     entry: &Entry,
     now: OffsetDateTime,
 ) -> Option<ApiError> {
-    (!entry.open_attempt && (closing || examination.window.closes_at() <= now))
+    (!entry.open_attempt && (closing || examination.settings.window.closes_at() <= now))
         .then(|| admission_closed(entry.id))
 }
 
@@ -195,12 +192,8 @@ fn admitted_event(examination: ExaminationId, entry: &Entry) -> Event {
     ),
     responses(
         (status = 200, description = "The entry, admitted", body = EntryView),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdmissionWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry is not waiting: `entry_not_waiting`; or the examination's `closes_at` has passed and the entry has no open attempt: `admission_closed`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The entry is not waiting: `entry_not_waiting`; or the examination's `closes_at` has passed and the entry has no open attempt: `admission_closed`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
     ),
     security(("staff_session" = ["admission:write"]), ("platform_credential" = ["admission:write"])),
 )]
@@ -268,14 +261,7 @@ pub(crate) async fn admit_entry(
     request_body(content = Option<AdmitEvery>, content_type = "application/json"),
     responses(
         (status = 200, description = "What the admission did", body = AdmittedEvery),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdmissionWriteChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`; or it is closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 409, description = "The examination is a draft: `examination_not_published`; or it is closed: `examination_closed`"),
     ),
     security(("staff_session" = ["admission:write"]), ("platform_credential" = ["admission:write"])),
 )]
@@ -365,12 +351,8 @@ pub(crate) async fn admit_every(
     ),
     responses(
         (status = 200, description = "The entry, refused", body = EntryView),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdmissionWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry is not waiting: `entry_not_waiting`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The entry is not waiting: `entry_not_waiting`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
     ),
     security(("staff_session" = ["admission:write"]), ("platform_credential" = ["admission:write"])),
 )]

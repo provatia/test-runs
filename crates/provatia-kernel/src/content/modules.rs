@@ -14,12 +14,12 @@ use provatia_qti_package::{ModuleLocations, ModuleResolution, PackagePath, packa
 use uuid::Uuid;
 
 use super::{Location, packages, parts, roots};
-use crate::api::authentication::Credential;
 use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ItemId, RootId, TenantId};
 use crate::storage::{AssetObject, Storage};
+use crate::tenancy::authentication::Credential;
 
 /// The size of a module resolution file an item created through the API
 /// names: 1 MiB, far above the few lines of JSON that locate an

@@ -78,8 +78,8 @@ problem_codes! {
     PathInUse = "path_in_use",
     /// Content of the same kind already has the QTI identifier.
     QtiIdentifierInUse = "qti_identifier_in_use",
-    /// The version of the test to store follows one that is no longer its
-    /// latest.
+    /// The version to store follows one that is no longer the latest of its
+    /// content object.
     StaleVersion = "stale_version",
     /// A delivery or a test version references a version of the content to
     /// delete, which `referenced_by` lists, or a delivery whose removal is in

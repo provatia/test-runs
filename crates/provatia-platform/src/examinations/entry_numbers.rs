@@ -1,6 +1,6 @@
 //! The numbers of the entries of an examination, drawn at random so that the
 //! order of a class list does not tell who holds which
-//! (`specs/platform/examinations` "Entry numbers").
+//! (`specs/platform/entries` "Entry numbers").
 
 use std::collections::HashSet;
 
@@ -133,7 +133,7 @@ mod tests {
         (numbers, lookups)
     }
 
-    /// platform/examinations#Last numbers of an examination
+    /// platform/entries#Last numbers of an examination
     #[test]
     fn the_last_numbers_are_found_within_a_few_lookups_and_none_beyond_them() {
         let mut held: HashSet<i32> = (1..=1000).collect();

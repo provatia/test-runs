@@ -329,7 +329,7 @@ mod tests {
         Body::from_stream(half.chain(stream::pending()))
     }
 
-    /// kernel/api-conventions#Body that stops arriving
+    /// services/api-conventions#Body that stops arriving
     #[tokio::test(start_paused = true)]
     async fn a_document_that_stops_arriving_is_refused_after_a_minute() {
         let began = Instant::now();
@@ -338,7 +338,7 @@ mod tests {
         assert_eq!(refused.to_string(), "the body was not received within 60 s");
     }
 
-    /// kernel/api-conventions#Package that stops arriving
+    /// services/api-conventions#Package that stops arriving
     #[tokio::test(start_paused = true)]
     async fn a_package_that_stops_arriving_is_refused_after_ten_minutes() {
         let began = Instant::now();

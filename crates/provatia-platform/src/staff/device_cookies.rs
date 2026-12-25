@@ -25,7 +25,7 @@ use crate::id::{OrganizationId, StaffMemberId};
 use crate::queue::{self, Kind};
 
 /// How long a device cookie is valid: 90 days.
-pub const LIFETIME: Duration = Duration::from_hours(90 * 24);
+pub(crate) const LIFETIME: Duration = Duration::from_hours(90 * 24);
 
 /// The failures in a row after each multiple of which a count's sign-ins
 /// are refused for [`REFUSAL`].
@@ -84,7 +84,7 @@ pub async fn update_failed_sign_ins(
          WHERE staff_member_id = $1 AND device_cookie_digest = $2 AND expires_at > now()
          FOR UPDATE",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(presented.map(secret_digest))
     .fetch_optional(&mut *transaction)
     .await?;
@@ -97,7 +97,7 @@ pub async fn update_failed_sign_ins(
              FROM sign_in_counts
              WHERE staff_member_id = $1 AND device_cookie_digest = $2",
         )
-        .bind(staff_member.uuid())
+        .bind(staff_member)
         .bind(&device)
     } else {
         sqlx::query_as(
@@ -108,8 +108,8 @@ pub async fn update_failed_sign_ins(
              RETURNING failed_sign_ins, coalesce(sign_ins_refused_until > now(), false),
                        refusal_recorded",
         )
-        .bind(staff_member.uuid())
-        .bind(organization.uuid())
+        .bind(staff_member)
+        .bind(organization)
     };
     let (failed, refused, recorded): (i32, bool, bool) =
         counted.fetch_one(&mut *transaction).await?;
@@ -118,7 +118,7 @@ pub async fn update_failed_sign_ins(
             "UPDATE sign_in_counts SET refusal_recorded = true
              WHERE staff_member_id = $1 AND device_cookie_digest IS NOT DISTINCT FROM $2",
         )
-        .bind(staff_member.uuid())
+        .bind(staff_member)
         .bind(&device)
         .execute(transaction)
         .await?;
@@ -134,7 +134,7 @@ pub async fn update_failed_sign_ins(
              refusal_recorded = refusal_recorded AND (failed_sign_ins + 1) % $3 <> 0
          WHERE staff_member_id = $1 AND device_cookie_digest IS NOT DISTINCT FROM $2",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(&device)
     .bind(FAILURES_BEFORE_REFUSAL)
     .bind(REFUSAL.as_secs_f64())
@@ -147,11 +147,7 @@ pub async fn update_failed_sign_ins(
 /// for, after an accepted sign-in: the device cookie it counted is deleted,
 /// since the sign-in gives the browser another, or the count of the
 /// browsers that present none starts again.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_counted(
+pub(crate) async fn delete_counted(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
     count: &Count,
@@ -160,7 +156,7 @@ pub async fn delete_counted(
         "DELETE FROM sign_in_counts
          WHERE staff_member_id = $1 AND device_cookie_digest IS NOT DISTINCT FROM $2",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(&count.device)
     .execute(transaction)
     .await?;
@@ -170,11 +166,7 @@ pub async fn delete_counted(
 /// Starts `count`, of `staff_member` of the organisation `transaction` acts
 /// for, again after a password and a code accepted outside a sign-in, which
 /// leaves the browser the device cookie it has.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_accepted(
+pub(crate) async fn update_accepted(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
     count: &Count,
@@ -184,7 +176,7 @@ pub async fn update_accepted(
          SET failed_sign_ins = 0, sign_ins_refused_until = NULL, refusal_recorded = false
          WHERE staff_member_id = $1 AND device_cookie_digest IS NOT DISTINCT FROM $2",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(&count.device)
     .execute(transaction)
     .await?;
@@ -208,8 +200,8 @@ pub async fn insert(
          (organization_id, staff_member_id, device_cookie_digest, expires_at)
          VALUES ($1, $2, $3, now() + make_interval(secs => $4))",
     )
-    .bind(organization.uuid())
-    .bind(staff_member.uuid())
+    .bind(organization)
+    .bind(staff_member)
     .bind(secret_digest(&secret))
     .bind(LIFETIME.as_secs_f64())
     .execute(&mut *transaction)
@@ -222,16 +214,12 @@ pub async fn insert(
 /// Deletes every device cookie of `staff_member`, of the organisation
 /// `transaction` acts for, with its count, and their count of the browsers
 /// that present none, as a reset does.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(
+pub(crate) async fn delete(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM sign_in_counts WHERE staff_member_id = $1")
-        .bind(staff_member.uuid())
+        .bind(staff_member)
         .execute(transaction)
         .await?;
     Ok(())
@@ -239,11 +227,7 @@ pub async fn delete(
 
 /// Deletes the expired device cookies of the organisation `transaction`
 /// acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
+pub(crate) async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM sign_in_counts WHERE expires_at <= now()")
         .execute(transaction)
         .await?;
@@ -252,11 +236,7 @@ pub async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::
 
 /// When the first of the device cookies of the organisation `transaction` acts
 /// for expires, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_first_expiry(
+pub(crate) async fn load_first_expiry(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar("SELECT min(expires_at) FROM sign_in_counts")

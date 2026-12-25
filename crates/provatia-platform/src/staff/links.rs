@@ -19,7 +19,6 @@ use reqwest::Url;
 use sqlx::PgConnection;
 use thiserror::Error;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use super::totp::{self, TotpSecret};
 use super::{device_cookies, sessions};
@@ -44,7 +43,7 @@ const RESET_PAGE: &str = "reset";
 provatia_api::named_values! {
     /// The kind of a sign-in link.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum LinkKind("a kind of sign-in link", "The kind of a sign-in link.") {
+    pub(crate) enum LinkKind("a kind of sign-in link", "The kind of a sign-in link.") {
         /// An invitation, issued with the staff member.
         Invitation = "invitation",
         /// A reset, issued later.
@@ -64,11 +63,7 @@ impl LinkKind {
 
 /// Issues an invitation for `staff_member` of the organisation
 /// `transaction` acts for, and returns its secret.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn issue_invitation(
+pub(crate) async fn issue_invitation(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     staff_member: StaffMemberId,
@@ -85,10 +80,6 @@ pub async fn issue_invitation(
 /// Issues an invitation for each of `staff_members` of the organisation
 /// `transaction` acts for, none of whom has a sign-in link, and returns
 /// their secrets.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(super) async fn issue_invitations(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -109,31 +100,25 @@ pub(super) async fn issue_invitations(
 /// Takes back the sign-in links of those of `staff_members`, of the
 /// organisation `transaction` acts for, who have not enrolled, with a
 /// password set through one, and returns these staff members.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(super) async fn take_back(
     transaction: &mut PgConnection,
     staff_members: &[StaffMemberId],
 ) -> Result<Vec<StaffMemberId>, sqlx::Error> {
-    let staff_members: Vec<Uuid> = staff_members.iter().map(|member| member.uuid()).collect();
     // Waits for an enrolment under way, which locks its link, and leaves no
     // link to another, so that whoever is not enrolled now stays so. Who is
     // enrolled has no link.
     sqlx::query("DELETE FROM sign_in_links WHERE staff_member_id = ANY($1)")
-        .bind(&staff_members)
+        .bind(staff_members)
         .execute(&mut *transaction)
         .await?;
-    let taken_back: Vec<Uuid> = sqlx::query_scalar(
+    sqlx::query_scalar(
         "UPDATE staff_members SET password_hash = NULL
          WHERE staff_member_id = ANY($1) AND totp_secret IS NULL
          RETURNING staff_member_id",
     )
-    .bind(&staff_members)
+    .bind(staff_members)
     .fetch_all(transaction)
-    .await?;
-    Ok(taken_back.into_iter().map(StaffMemberId::from).collect())
+    .await
 }
 
 /// Issues a reset link for `staff_member` of the organisation
@@ -155,7 +140,7 @@ pub async fn issue_reset(
         "UPDATE staff_members SET password_hash = NULL, totp_secret = NULL, totp_last_step = NULL
          WHERE staff_member_id = $1",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .execute(&mut *transaction)
     .await?;
     if cleared.rows_affected() == 0 {
@@ -185,8 +170,7 @@ pub fn reset_url(public_url: &Url, secret: &str) -> Url {
 
 /// The organisation the sign-in link of `secret` belongs to, if `secret`
 /// is of the form of one.
-#[must_use]
-pub fn organization_of(secret: &str) -> Option<OrganizationId> {
+pub(crate) fn organization_of(secret: &str) -> Option<OrganizationId> {
     secret_owner::<resource::Organization>(secret)
 }
 
@@ -198,11 +182,11 @@ pub fn organization_of(secret: &str) -> Option<OrganizationId> {
 ///
 /// Returns that `secret` is no sign-in link that can be used, or the
 /// database's error.
-pub async fn usable(
+pub(crate) async fn usable(
     transaction: &mut PgConnection,
     secret: &str,
 ) -> Result<StaffMemberId, LinkError> {
-    let staff_member: Option<Uuid> = sqlx::query_scalar(
+    let staff_member = sqlx::query_scalar(
         "SELECT staff_member_id FROM sign_in_links
          WHERE secret_digest = $1 AND expires_at > now()
          FOR UPDATE",
@@ -210,9 +194,7 @@ pub async fn usable(
     .bind(secret_digest(secret))
     .fetch_optional(transaction)
     .await?;
-    staff_member
-        .map(StaffMemberId::from)
-        .ok_or(LinkError::Unusable)
+    staff_member.ok_or(LinkError::Unusable)
 }
 
 /// Stores `hash`, the hash of a password, as the password of the staff
@@ -223,14 +205,14 @@ pub async fn usable(
 ///
 /// Returns that `secret` is no sign-in link that can be used, or the
 /// database's error.
-pub async fn store_password(
+pub(crate) async fn store_password(
     transaction: &mut PgConnection,
     secret: &str,
     hash: &str,
 ) -> Result<(), LinkError> {
     let staff_member = usable(transaction, secret).await?;
     sqlx::query("UPDATE staff_members SET password_hash = $2 WHERE staff_member_id = $1")
-        .bind(staff_member.uuid())
+        .bind(staff_member)
         .bind(hash)
         .execute(transaction)
         .await?;
@@ -247,7 +229,7 @@ pub async fn store_password(
 ///
 /// Returns that `secret` is no sign-in link that can be used, that no
 /// password was set through it, or the database's error.
-pub async fn start_enrollment(
+pub(crate) async fn start_enrollment(
     transaction: &mut PgConnection,
     key: &SealingKeys,
     organization: OrganizationId,
@@ -258,7 +240,7 @@ pub async fn start_enrollment(
         "SELECT email_address, password_hash IS NOT NULL FROM staff_members
          WHERE staff_member_id = $1",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .fetch_one(&mut *transaction)
     .await?;
     if !has_password {
@@ -285,7 +267,7 @@ pub async fn start_enrollment(
 /// enrolment was started through it, that `code` is not a code of its
 /// secret now, that the secret does not open with `key`, or the
 /// database's error.
-pub async fn confirm_enrollment(
+pub(crate) async fn confirm_enrollment(
     transaction: &mut PgConnection,
     key: &SealingKeys,
     organization: OrganizationId,
@@ -311,7 +293,7 @@ pub async fn confirm_enrollment(
     sqlx::query(
         "UPDATE staff_members SET totp_secret = $2, totp_last_step = $3 WHERE staff_member_id = $1",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(&sealed)
     .bind(accepted)
     .execute(&mut *transaction)
@@ -325,16 +307,12 @@ pub async fn confirm_enrollment(
 
 /// Deletes the sign-in link of `staff_member`, of the organisation
 /// `transaction` acts for, if they have one.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(
+pub(crate) async fn delete(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM sign_in_links WHERE staff_member_id = $1")
-        .bind(staff_member.uuid())
+        .bind(staff_member)
         .execute(transaction)
         .await?;
     Ok(())
@@ -342,11 +320,7 @@ pub async fn delete(
 
 /// Deletes the expired sign-in links of the organisation `transaction`
 /// acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
+pub(crate) async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM sign_in_links WHERE expires_at <= now()")
         .execute(transaction)
         .await?;
@@ -355,11 +329,7 @@ pub async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::
 
 /// When the first of the sign-in links of the organisation `transaction` acts
 /// for expires, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_first_expiry(
+pub(crate) async fn load_first_expiry(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar("SELECT min(expires_at) FROM sign_in_links")
@@ -369,7 +339,7 @@ pub async fn load_first_expiry(
 
 /// A sign-in link that cannot be used, or a use of one that failed.
 #[derive(Debug, Error)]
-pub enum LinkError {
+pub(crate) enum LinkError {
     /// The text is no sign-in link, or the link expired or was used.
     #[error("the sign-in link cannot be used")]
     Unusable,
@@ -416,7 +386,7 @@ async fn insert_each(
     links: &[(StaffMemberId, String)],
     kind: LinkKind,
 ) -> Result<Vec<OffsetDateTime>, sqlx::Error> {
-    let staff_members: Vec<Uuid> = links.iter().map(|(member, _)| member.uuid()).collect();
+    let staff_members: Vec<StaffMemberId> = links.iter().map(|(member, _)| *member).collect();
     let digests: Vec<_> = links
         .iter()
         .map(|(_, secret)| secret_digest(secret))
@@ -429,8 +399,8 @@ async fn insert_each(
          FROM unnest($4::uuid[], $5::bytea[]) AS given (staff_member_id, secret_digest)
          RETURNING expires_at",
     )
-    .bind(organization.uuid())
-    .bind(kind.name())
+    .bind(organization)
+    .bind(kind)
     .bind(kind.validity().as_secs_f64())
     .bind(&staff_members)
     .bind(&digests)

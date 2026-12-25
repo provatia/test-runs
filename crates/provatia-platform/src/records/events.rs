@@ -17,7 +17,7 @@ use super::{LogReadError, RecordedEvent};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::authorized;
-use crate::api::problem::{ApiError, EventsReadProblems, Problem, ServiceProblems};
+use crate::api::problem::ApiError;
 use crate::organizations;
 
 /// The position to read after, and how many events to read.
@@ -116,11 +116,8 @@ impl EventView {
     params(EventQuery),
     responses(
         (status = 200, description = "The events after the position", body = EventPage),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        EventsReadProblems,
-        (status = 410, description = "Events after the position are deleted; `position` is the one to read after once the resources are read again: `position_expired`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The position is none of the organisation's log, or the limit is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 410, description = "Events after the position are deleted; `position` is the one to read after once the resources are read again: `position_expired`"),
+        (status = 422, description = "The position is none of the organisation's log, or the limit is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["events:read"]), ("platform_credential" = ["events:read"])),
 )]

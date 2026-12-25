@@ -4,6 +4,7 @@
 //! and by clients holding `results:read`.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use axum::Json;
 use axum::body::Body;
@@ -23,18 +24,21 @@ use uuid::Uuid;
 use super::AttemptState;
 use super::changes::{Change, ItemPath, SavedResponses, applies, path_item_key, record};
 use super::rejections::{Input, input_rejected};
-use super::session::{AttemptSession, Following, suspended, timestamp};
+use super::session::{AttemptSession, Following, suspended};
 use super::trail::TrailKind;
-use crate::api::authentication::{Candidate, Credential};
 use crate::api::problem::{
     ApiCredentialProblems, ApiError, CandidateSessionTokenProblems, Code, Invalid, Problem,
 };
+use crate::attempts::authentication::Candidate;
 use crate::content::assets::{self, declared_media_type};
+use crate::content::cache::ContentCache;
 use crate::database::{Opening, Transaction, tenant_transaction};
 use crate::id::{AttemptId, FileId, TenantId};
-use crate::instance::Instance;
+use crate::storage::Storage;
 use crate::storage::{Naming, StoredAsset};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
+use crate::timestamps::timestamp;
 
 /// The largest candidate file, in bytes: 20 MB, which the 750 kbit/s upload
 /// of `specs/player/performance` "Reference device" sends in 3.6 minutes
@@ -161,7 +165,8 @@ fn kept<T>(errors: &mut Vec<Invalid>, checked: Result<T, Invalid>) -> Option<T> 
 )]
 pub(crate) async fn upload(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
+    State(storage): State<Storage>,
     path: Result<Path<ItemPath>, PathRejection>,
     query: Result<Query<UploadQuery>, QueryRejection>,
     headers: HeaderMap,
@@ -172,13 +177,13 @@ pub(crate) async fn upload(
             attempt,
             item_key: item,
         }) = path?;
-        let verified = candidate.verify(&instance).await?;
+        let verified = candidate.verify(&cache).await?;
         let target = (verified.attempt(&attempt)?, path_item_key(&item)?);
         let upload = query?.0.validate()?;
         let opening = verified.opening;
         receive(
             &candidate,
-            &instance,
+            (&cache, &storage),
             (opening, target),
             upload,
             &headers,
@@ -222,10 +227,11 @@ pub(crate) async fn upload(
 )]
 pub(crate) async fn download_by_candidate(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
+    State(storage): State<Storage>,
     path: Result<Path<(String, String)>, PathRejection>,
 ) -> Result<Response, ApiError> {
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let Path((attempt, file)) = path?;
     let attempt = verified.attempt(&attempt)?;
     let file: FileId = provatia_api::from_path(&file)?;
@@ -249,7 +255,7 @@ pub(crate) async fn download_by_candidate(
     if is_suspended {
         return Err(suspended());
     }
-    downloaded(&instance, candidate.tenant, file, stored).await
+    downloaded(&storage, candidate.tenant, file, stored).await
 }
 
 #[utoipa::path(
@@ -279,7 +285,7 @@ pub(crate) async fn download_by_candidate(
 )]
 pub(crate) async fn download(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(storage): State<Storage>,
     file: Result<Path<String>, PathRejection>,
 ) -> Result<Response, ApiError> {
     credential.require(Scope::ResultsRead)?;
@@ -289,7 +295,7 @@ pub(crate) async fn download(
         .await?
         .ok_or_else(|| not_found(file))?;
     transaction.commit().await?;
-    downloaded(&instance, credential.tenant, file, stored).await
+    downloaded(&storage, credential.tenant, file, stored).await
 }
 
 /// Stores `file`, a candidate file of `attempt`, whose bytes are in the
@@ -383,7 +389,7 @@ pub(super) async fn delete(
 /// record is removed.
 async fn receive(
     candidate: &Candidate,
-    instance: &Instance,
+    (cache, storage): (&Arc<ContentCache>, &Storage),
     (opening, (id, item)): (Opening<'_>, (AttemptId, ItemKey)),
     upload: Upload,
     headers: &HeaderMap,
@@ -413,20 +419,16 @@ async fn receive(
         revision: upload.revision,
         file: None,
     };
-    if !check(candidate, instance, (opening, id), &item, &change, respond).await? {
+    if !check(candidate, cache, (opening, id), &item, &change, respond).await? {
         // An upload sent again is acknowledged without its file, which the
         // first stored.
         let target = (Opening::from(&candidate.database), id);
-        let (acknowledgment, _) =
-            record(candidate, instance, target, item, change, respond).await?;
+        let (acknowledgment, _) = record(candidate, cache, target, item, change, respond).await?;
         return Ok(acknowledgment);
     }
     mark_uploaded(candidate, id).await?;
     let naming = Naming::begin();
-    let written = instance
-        .storage
-        .begin_file(candidate.tenant, id, file)
-        .await?;
+    let written = storage.begin_file(candidate.tenant, id, file).await?;
     let size = assets::write(written, body, MAX_FILE_BYTES, |_| {}).await?;
     change.file = Some(NewFile {
         id: file,
@@ -436,7 +438,7 @@ async fn receive(
     let recorded = naming
         .within(Box::pin(record(
             candidate,
-            instance,
+            cache,
             (Opening::from(&candidate.database), id),
             item,
             change,
@@ -451,7 +453,7 @@ async fn receive(
         Err(problem) => !problem.is_service_failure(),
     };
     if unrecorded {
-        discard(instance, candidate.tenant, id, file).await;
+        discard(storage, candidate.tenant, id, file).await;
     }
     Ok(recorded?.0)
 }
@@ -516,7 +518,7 @@ fn declared_type(headers: &HeaderMap) -> Result<(String, MimeType), ApiError> {
 /// the attempt's lock.
 async fn check(
     candidate: &Candidate,
-    instance: &Instance,
+    cache: &Arc<ContentCache>,
     (opening, id): (Opening<'_>, AttemptId),
     item: &ItemKey,
     change: &Change<'_>,
@@ -526,13 +528,8 @@ async fn check(
         OffsetDateTime,
     ) -> Result<(), ApiError>,
 ) -> Result<bool, ApiError> {
-    let (mut transaction, mut attempt) = AttemptSession::begin_item(
-        opening,
-        &instance.content_cache,
-        (candidate.tenant, id),
-        item,
-    )
-    .await?;
+    let (mut transaction, mut attempt) =
+        AttemptSession::begin_item(opening, cache, (candidate.tenant, id), item).await?;
     let (_, applied) = applies(
         &mut transaction,
         &attempt,
@@ -551,8 +548,8 @@ async fn check(
 /// Removes the bytes of `file`, an upload of `attempt` that no row names
 /// since the save that would have recorded it refused it, or found it
 /// applied by a concurrent repeat.
-async fn discard(instance: &Instance, tenant: TenantId, attempt: AttemptId, file: FileId) {
-    if let Err(error) = instance.storage.delete_file(tenant, attempt, file).await {
+async fn discard(storage: &Storage, tenant: TenantId, attempt: AttemptId, file: FileId) {
+    if let Err(error) = storage.delete_file(tenant, attempt, file).await {
         // The object stays, which no row names.
         log::error(
             "a refused upload's file was not removed",
@@ -593,15 +590,12 @@ fn not_found(file: FileId) -> ApiError {
 /// rather than showing it as a page of the kernel's origin, and one that
 /// opens it all the same runs it sandboxed, with no access to that origin.
 async fn downloaded(
-    instance: &Instance,
+    storage: &Storage,
     tenant: TenantId,
     file: FileId,
     stored: StoredFile,
 ) -> Result<Response, ApiError> {
-    let StoredAsset { size, body } = instance
-        .storage
-        .load_file(tenant, stored.attempt, file)
-        .await?;
+    let StoredAsset { size, body } = storage.load_file(tenant, stored.attempt, file).await?;
     Ok((
         [
             (header::CONTENT_TYPE, stored.media_type),

@@ -4,22 +4,20 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::KernelUrl;
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
-use provatia_platform::kernel::Kernel;
 use provatia_platform::results::rescorings;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::instance::{Answer, SendChecked, sealing_key, wait_for_locks};
+use crate::instance::{Answer, SendChecked, wait_for_locks};
 use crate::release_at_completion::answer;
 use crate::score_board::{board_once, started, with_board};
 use crate::support::{
     LateFollower, Published, end, essay_package, import_package, marked_by_one, open_window,
-    package_of, read, respond, taken_attempt, the_attempt, within,
+    package_of, respond, taken_attempt, the_attempt, within,
 };
 
 /// The planets package's item, whose right answer is `ChoiceB`.
@@ -156,34 +154,39 @@ impl Rescored {
 
     /// The examination, as an administrator reads it.
     async fn examination(&self) -> Value {
-        read(
-            &self.published.instance,
-            &self.administrator,
-            &format!("/v1/examinations/{}", self.published.examination),
-        )
-        .await
+        self.published
+            .instance
+            .read(
+                &format!("/v1/examinations/{}", self.published.examination),
+                &self.administrator,
+            )
+            .await
     }
 
     /// The `SCORE` of each attempt, in order of entry, with the number of
     /// its result's revisions.
     async fn scores(&self) -> Vec<(f64, usize)> {
-        let listed = read(
-            &self.published.instance,
-            &self.administrator,
-            &format!("/v1/examinations/{}/results", self.published.examination),
-        )
-        .await;
+        let listed = self
+            .published
+            .instance
+            .read(
+                &format!("/v1/examinations/{}/results", self.published.examination),
+                &self.administrator,
+            )
+            .await;
         let mut scores = Vec::new();
         for entry in listed["data"].as_array().expect("the results") {
             let attempt = entry["attempts"][0]["attempt"]
                 .as_str()
                 .expect("an attempt");
-            let result = read(
-                &self.published.instance,
-                &self.administrator,
-                &format!("/v1/attempts/{attempt}/result"),
-            )
-            .await;
+            let result = self
+                .published
+                .instance
+                .read(
+                    &format!("/v1/attempts/{attempt}/result"),
+                    &self.administrator,
+                )
+                .await;
             scores.push((
                 result["outcomes"][0]["value"]["base"]["float"]
                     .as_f64()
@@ -236,18 +239,9 @@ impl Rescored {
 
     /// Settles the rescorings that are due.
     async fn settle_due(&self) {
-        let pool = &self.published.instance.database.pool;
-        let kernel = Kernel::new(
-            KernelUrl::new(provatia_kernel_testing::kernel_url()).expect("a kernel URL"),
-        );
-        rescorings::settle_each(
-            pool,
-            &kernel,
-            &sealing_key(),
-            self.published.organization().await,
-        )
-        .await
-        .expect("the rescorings are settled");
+        rescorings::settle_each(&self.published.tenant().await)
+            .await
+            .expect("the rescorings are settled");
     }
 }
 
@@ -377,13 +371,11 @@ pub(crate) async fn rescore_with(
         .expect("the item");
     let rescored = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/rescoring", published.examination),
             administrator,
+            &json!({ "item": item["id"], "version": item["version"] }),
         )
-        .json(&json!({ "item": item["id"], "version": item["version"] }))
-        .send_checked()
         .await;
     assert_eq!(
         rescored.status(),
@@ -415,10 +407,10 @@ async fn essay_score(published: &Published) -> Option<f64> {
 /// Two instances read the kernel's event of the end, of which nothing but the
 /// position each read it after says that it is applied.
 ///
-/// platform/results#Wrong answer key
-/// platform/results#Replacements listed
-/// platform/results#Examination never rescored
-/// platform/results#Rescoring ended
+/// platform/rescoring#Wrong answer key
+/// platform/rescoring#Replacements listed
+/// platform/rescoring#Examination never rescored
+/// platform/rescoring#Rescoring ended
 /// platform/operations#Event read twice
 #[tokio::test]
 async fn a_corrected_answer_key_changes_each_score_it_decides_and_ends_with_one_event() {
@@ -491,15 +483,20 @@ async fn a_corrected_answer_key_changes_each_score_it_decides_and_ends_with_one_
     assert_eq!(rescored.ended().await.len(), 1);
 }
 
-/// platform/results#Item tried more than once
-/// platform/results#Item scored again by a later rescoring
-/// platform/results#Results with a score left counted and found
+/// platform/rescoring#Item tried more than once
+/// platform/rescoring#Item scored again by a later rescoring
+/// platform/rescoring#Results with a score left counted and found
 #[tokio::test]
 async fn a_score_that_a_rescoring_left_is_named_counted_and_found_until_a_later_one_replaces_it() {
     let (rescored, [twice, once, cancelled]) = tried().await;
     let examination = format!("/v1/examinations/{}", rescored.published.examination);
-    let get =
-        async |path: &str| read(&rescored.published.instance, &rescored.administrator, path).await;
+    let get = async |path: &str| {
+        rescored
+            .published
+            .instance
+            .read(path, &rescored.administrator)
+            .await
+    };
     // The entries a list holds, each with whether its attempt says that a
     // score was left, its one item's score, and what the item says.
     let results = async |filter: &str| {
@@ -563,12 +560,10 @@ async fn a_score_that_a_rescoring_left_is_named_counted_and_found_until_a_later_
     let refused = rescored
         .published
         .instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("{examination}/results?not_rescored=some"),
             &rescored.administrator,
         )
-        .send_checked()
         .await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(
@@ -598,7 +593,7 @@ async fn a_score_that_a_rescoring_left_is_named_counted_and_found_until_a_later_
     assert_eq!(counted().await, 0);
 }
 
-/// platform/results#Item the version shows otherwise
+/// platform/rescoring#Item the version shows otherwise
 #[tokio::test]
 async fn a_score_left_since_the_version_shows_another_number_is_named_with_the_reason() {
     let printing = |value: &str| {
@@ -649,12 +644,14 @@ async fn a_score_left_since_the_version_shows_another_number_is_named_with_the_r
         !rescored.ended().await.is_empty()
     })
     .await;
-    let result = read(
-        &rescored.published.instance,
-        &rescored.administrator,
-        &format!("/v1/attempts/{attempt}/result"),
-    )
-    .await;
+    let result = rescored
+        .published
+        .instance
+        .read(
+            &format!("/v1/attempts/{attempt}/result"),
+            &rescored.administrator,
+        )
+        .await;
     let item = &result["items"][0];
     assert_eq!(
         (&item["outcomes"]["SCORE"], &item["not_rescored"]),
@@ -665,7 +662,7 @@ async fn a_score_left_since_the_version_shows_another_number_is_named_with_the_r
     );
 }
 
-/// platform/results#Final result that awaits its score again
+/// platform/rescoring#Final result that awaits its score again
 #[tokio::test]
 async fn a_result_whose_rescoring_stops_has_no_rank_and_no_release_until_a_later_one_scores_it() {
     let rescored = Rescored::new().await;
@@ -682,12 +679,13 @@ async fn a_result_whose_rescoring_stops_has_no_rank_and_no_release_until_a_later
         })
         .await;
         published.compute_ranks().await;
-        let listed = read(
-            &published.instance,
-            &rescored.administrator,
-            &format!("/v1/examinations/{}/results", published.examination),
-        )
-        .await;
+        let listed = published
+            .instance
+            .read(
+                &format!("/v1/examinations/{}/results", published.examination),
+                &rescored.administrator,
+            )
+            .await;
         let entry = listed["data"]
             .as_array()
             .into_iter()
@@ -752,7 +750,7 @@ async fn a_board_counts_a_result_whose_rescoring_stops_among_those_that_await_a_
     shows(1, Value::Null).await;
 }
 
-/// platform/results#Replacement the kernel refuses
+/// platform/rescoring#Replacement the kernel refuses
 #[tokio::test]
 async fn a_version_that_declares_another_response_is_refused_and_changes_no_result() {
     let rescored = Rescored::new().await;
@@ -813,7 +811,7 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_for_who_asked_when_the_ker
 /// The kernel lists the version of a rescoring it never received, once for
 /// an earlier one that is recorded.
 ///
-/// platform/results#Rescoring the kernel never received
+/// platform/rescoring#Rescoring the kernel never received
 #[tokio::test]
 async fn a_rescoring_the_kernel_never_received_is_not_recorded() {
     let rescored = Rescored::new().await;
@@ -846,7 +844,7 @@ async fn a_rescoring_the_kernel_never_received_is_not_recorded() {
 /// The kernel lists another version in the place of the one whose answer
 /// was lost, since a second rescoring followed.
 ///
-/// platform/results#Answer of the kernel lost
+/// platform/rescoring#Answer of the kernel lost
 #[tokio::test]
 async fn a_rescoring_whose_answer_is_lost_is_recorded_once_another_has_replaced_it() {
     let mut rescored = Rescored::new().await;
@@ -883,7 +881,7 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_once_another_has_replaced_
 /// and once the next correction makes it 20, an administrator gives 15, which
 /// stays when a last one makes it 12.
 ///
-/// platform/results#Mark above what the version allows
+/// platform/rescoring#Mark above what the version allows
 #[tokio::test]
 async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
     let (published, marker) = marked_by_one(1).await;
@@ -896,7 +894,7 @@ async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
     let path = format!("/v1/responses/{response}");
 
     rescore_essay(&published, &administrator, 10).await;
-    let shown = read(&published.instance, &marker, &path).await;
+    let shown = published.instance.read(&path, &marker).await;
     let recorded = published
         .mark(&marker, response, &json!({ "SCORE": 8 }))
         .await;
@@ -913,9 +911,11 @@ async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
     rescore_essay(&published, &administrator, 20).await;
     let corrected = published
         .instance
-        .with_session(Method::POST, &format!("{path}/corrections"), &administrator)
-        .json(&json!({ "outcome": "SCORE", "value": 15, "reason": "Appeal 2027-014 upheld" }))
-        .send_checked()
+        .post(
+            &format!("{path}/corrections"),
+            &administrator,
+            &json!({ "outcome": "SCORE", "value": 15, "reason": "Appeal 2027-014 upheld" }),
+        )
         .await;
 
     assert_eq!(
@@ -928,12 +928,10 @@ async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
 
     rescore_essay(&published, &administrator, 12).await;
     let attempt = the_attempt(&published).await;
-    let result = read(
-        &published.instance,
-        &administrator,
-        &format!("/v1/attempts/{attempt}/result"),
-    )
-    .await;
+    let result = published
+        .instance
+        .read(&format!("/v1/attempts/{attempt}/result"), &administrator)
+        .await;
     let essay = result["items"]
         .as_array()
         .into_iter()

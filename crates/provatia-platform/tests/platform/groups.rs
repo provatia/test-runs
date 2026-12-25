@@ -4,37 +4,21 @@
 
 use provatia_platform::access::Role;
 use provatia_platform::candidates::groups::{self, GroupName, Member, StorageError};
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
+use crate::instance::{Instance, wait_for_locks};
 use crate::support::{audit_trail, signed_in, transaction_of_the_organization};
-
-/// The answer to a request with `session` to `path`, with `body` if any.
-async fn send(
-    instance: &Instance,
-    session: &str,
-    (method, path): (Method, &str),
-    body: Option<Value>,
-) -> Answer {
-    let request = instance.with_session(method, path, session);
-    match body {
-        Some(body) => request.json(&body),
-        None => request,
-    }
-    .send_checked()
-    .await
-}
 
 /// The identifier of the candidate record of `name` and `reference`.
 async fn record(instance: &Instance, session: &str, name: &str, reference: &str) -> String {
-    let created = send(
-        instance,
-        session,
-        (Method::POST, "/v1/candidate-records"),
-        Some(json!({ "name": name, "reference": reference })),
-    )
-    .await;
+    let created = instance
+        .post(
+            "/v1/candidate-records",
+            session,
+            &json!({ "name": name, "reference": reference }),
+        )
+        .await;
     assert_eq!(created.status(), StatusCode::CREATED);
     created.json::<Value>()["id"]
         .as_str()
@@ -44,13 +28,9 @@ async fn record(instance: &Instance, session: &str, name: &str, reference: &str)
 
 /// The identifier of the group `name`.
 async fn group(instance: &Instance, session: &str, name: &str) -> String {
-    let created = send(
-        instance,
-        session,
-        (Method::POST, "/v1/groups"),
-        Some(json!({ "name": name })),
-    )
-    .await;
+    let created = instance
+        .post("/v1/groups", session, &json!({ "name": name }))
+        .await;
     assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
     created.json::<Value>()["id"]
         .as_str()
@@ -61,13 +41,9 @@ async fn group(instance: &Instance, session: &str, name: &str) -> String {
 /// The references of the candidate records `/v1/candidate-records?query`
 /// lists.
 async fn listed(instance: &Instance, session: &str, query: &str) -> Vec<String> {
-    let answer = send(
-        instance,
-        session,
-        (Method::GET, &format!("/v1/candidate-records?{query}")),
-        None,
-    )
-    .await;
+    let answer = instance
+        .get(&format!("/v1/candidate-records?{query}"), session)
+        .await;
     assert_eq!(answer.status(), StatusCode::OK, "{query}");
     answer.json::<Value>()["data"]
         .as_array()
@@ -92,22 +68,22 @@ async fn a_record_in_two_groups_is_listed_with_the_members_of_either() {
     let resit = group(&instance, &session, "Resit").await;
 
     for (group, members) in [(&year, json!([budi, ani])), (&resit, json!([budi]))] {
-        let added = send(
-            &instance,
-            &session,
-            (Method::POST, &format!("/v1/groups/{group}/members")),
-            Some(json!({ "candidate_records": members })),
-        )
-        .await;
+        let added = instance
+            .post(
+                &format!("/v1/groups/{group}/members"),
+                &session,
+                &json!({ "candidate_records": members }),
+            )
+            .await;
         assert_eq!(added.status(), StatusCode::OK, "{}", added.text());
     }
-    let repeated = send(
-        &instance,
-        &session,
-        (Method::POST, &format!("/v1/groups/{resit}/members")),
-        Some(json!({ "candidate_records": [budi] })),
-    )
-    .await;
+    let repeated = instance
+        .post(
+            &format!("/v1/groups/{resit}/members"),
+            &session,
+            &json!({ "candidate_records": [budi] }),
+        )
+        .await;
 
     assert_eq!(repeated.json::<Value>()["added"], json!([]));
     let mut year_members = listed(&instance, &session, &format!("group={year}")).await;
@@ -145,13 +121,9 @@ async fn a_group_is_renamed_and_deleted_and_its_members_stay() {
     group(&instance, &session, "Resit").await;
     let path = format!("/v1/groups/{year}");
     let members = format!("{path}/members");
-    let added = send(
-        &instance,
-        &session,
-        (Method::POST, &members),
-        Some(json!({ "candidate_records": [budi] })),
-    )
-    .await;
+    let added = instance
+        .post(&members, &session, &json!({ "candidate_records": [budi] }))
+        .await;
     assert_eq!(added.status(), StatusCode::OK, "{}", added.text());
     let year_12 = json!({ "name": "Year 12" });
 
@@ -165,8 +137,8 @@ async fn a_group_is_renamed_and_deleted_and_its_members_stay() {
         .patch_tagged(&path, &session, read.as_deref(), &json!({ "name": "X" }))
         .await;
     let while_renamed = listed(&instance, &session, &format!("group={year}")).await;
-    let deleted = send(&instance, &session, (Method::DELETE, &path), None).await;
-    let again = send(&instance, &session, (Method::DELETE, &path), None).await;
+    let deleted = instance.delete(&path, &session).await;
+    let again = instance.delete(&path, &session).await;
 
     assert_eq!(in_use.status(), StatusCode::CONFLICT);
     assert_eq!(in_use.json::<Value>()["code"], "group_name_in_use");
@@ -199,18 +171,11 @@ async fn members_added_to_a_group_that_is_being_deleted_are_refused() {
         .expect("the group is deleted");
     let path = format!("/v1/groups/{year}/members");
 
-    let (added, ()) = tokio::join!(
-        send(
-            &instance,
-            &session,
-            (Method::POST, &path),
-            Some(json!({ "candidate_records": [budi] })),
-        ),
-        async {
-            wait_for_locks(&instance.database.pool, 1).await;
-            deleting.commit().await.expect("the deletion");
-        },
-    );
+    let budi = json!({ "candidate_records": [budi] });
+    let (added, ()) = tokio::join!(instance.post(&path, &session, &budi), async {
+        wait_for_locks(&instance.database.pool, 1).await;
+        deleting.commit().await.expect("the deletion");
+    },);
 
     assert_eq!(added.status(), StatusCode::NOT_FOUND, "{}", added.text());
 }
@@ -233,13 +198,9 @@ async fn two_requests_that_add_the_same_records_in_opposite_orders_both_succeed(
         .await
         .expect("the membership");
     let path = format!("/v1/groups/{year}/members");
-    let add = |records: [&String; 3]| {
-        send(
-            &instance,
-            &session,
-            (Method::POST, &path),
-            Some(json!({ "candidate_records": records })),
-        )
+    let add = async |records: [&String; 3]| {
+        let records = json!({ "candidate_records": records });
+        instance.post(&path, &session, &records).await
     };
 
     let (first, second, ()) = tokio::join!(
@@ -324,24 +285,20 @@ async fn records_are_listed_by_the_start_of_their_reference_or_name() {
 async fn names_and_references_spelled_with_a_combining_accent_are_the_same() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     group(&instance, &session, "Caf\u{e9}").await;
-    let again = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/groups"),
-        Some(json!({ "name": "Cafe\u{301}" })),
-    )
-    .await;
+    let again = instance
+        .post("/v1/groups", &session, &json!({ "name": "Cafe\u{301}" }))
+        .await;
     assert_eq!(again.status(), StatusCode::CONFLICT, "{}", again.text());
     assert_eq!(again.json::<Value>()["code"], "group_name_in_use");
 
     record(&instance, &session, "Rene\u{301}e", "e\u{301}-1").await;
-    let again = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/candidate-records"),
-        Some(json!({ "name": "Budi", "reference": "\u{e9}-1" })),
-    )
-    .await;
+    let again = instance
+        .post(
+            "/v1/candidate-records",
+            &session,
+            &json!({ "name": "Budi", "reference": "\u{e9}-1" }),
+        )
+        .await;
     assert_eq!(again.status(), StatusCode::CONFLICT, "{}", again.text());
     for written in ["ren%C3%A9", "rene%CC%81"] {
         assert_eq!(
@@ -356,30 +313,22 @@ async fn a_group_name_in_use_and_an_unknown_record_are_refused() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let year = group(&instance, &session, "Year 12").await;
 
-    let named_twice = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/groups"),
-        Some(json!({ "name": "Year 12" })),
-    )
-    .await;
-    let unknown = send(
-        &instance,
-        &session,
-        (Method::POST, &format!("/v1/groups/{year}/members")),
-        Some(json!({ "candidate_records": ["cnd_01m92q79rwft48nwwxbdjt2j29"] })),
-    )
-    .await;
-    let unknown_group = send(
-        &instance,
-        &session,
-        (
-            Method::GET,
+    let named_twice = instance
+        .post("/v1/groups", &session, &json!({ "name": "Year 12" }))
+        .await;
+    let unknown = instance
+        .post(
+            &format!("/v1/groups/{year}/members"),
+            &session,
+            &json!({ "candidate_records": ["cnd_01m92q79rwft48nwwxbdjt2j29"] }),
+        )
+        .await;
+    let unknown_group = instance
+        .get(
             "/v1/candidate-records?group=grp_01m92q79rwft48nwwxbdjt2j29",
-        ),
-        None,
-    )
-    .await;
+            &session,
+        )
+        .await;
 
     assert_eq!(named_twice.status(), StatusCode::CONFLICT);
     assert_eq!(named_twice.json::<Value>()["code"], "group_name_in_use");
@@ -402,17 +351,17 @@ async fn a_removed_member_is_no_longer_listed_with_its_group() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let budi = record(&instance, &session, "Budi Santoso", "2027-0042").await;
     let year = group(&instance, &session, "Year 12").await;
-    send(
-        &instance,
-        &session,
-        (Method::POST, &format!("/v1/groups/{year}/members")),
-        Some(json!({ "candidate_records": [budi] })),
-    )
-    .await;
+    instance
+        .post(
+            &format!("/v1/groups/{year}/members"),
+            &session,
+            &json!({ "candidate_records": [budi] }),
+        )
+        .await;
     let path = format!("/v1/groups/{year}/members/{budi}");
 
-    let removed = send(&instance, &session, (Method::DELETE, &path), None).await;
-    let again = send(&instance, &session, (Method::DELETE, &path), None).await;
+    let removed = instance.delete(&path, &session).await;
+    let again = instance.delete(&path, &session).await;
 
     assert_eq!(removed.status(), StatusCode::NO_CONTENT);
     assert_eq!(again.status(), StatusCode::NOT_FOUND);

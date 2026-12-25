@@ -11,8 +11,7 @@ use crate::assembled_tests::{assemble, assembled, imported_items};
 use crate::pass_marks::{scored_package, values};
 use crate::support::questions_of_each_kind::question;
 use crate::support::{
-    Published, end, examination_of, open_window, publish, read, respond, send, signed_in,
-    taken_attempt, within,
+    Published, end, examination_of, open_window, publish, respond, signed_in, taken_attempt, within,
 };
 
 /// An assembly of a test part of `sections`, whose score is out of 100.
@@ -31,14 +30,14 @@ async fn a_result_out_of_100_waits_for_the_mark_of_an_essay() {
     let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
     let mut items =
         imported_items(&instance, &session, &scored_package(&[(2, "A"), (2, "A")])).await;
-    let essay = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/questions"),
-        Some(&question("essay", &json!({ "points": 6 }))),
-        StatusCode::CREATED,
-    )
-    .await;
+    let essay = instance
+        .post(
+            "/v1/questions",
+            &session,
+            &question("essay", &json!({ "points": 6 })),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     items.push(essay["id"].as_str().expect("an identifier").to_owned());
     let items: Vec<Value> = items.iter().map(|item| json!({ "item": item })).collect();
     let mut stated = out_of_100(&json!([{ "title": "Questions", "items": items }]));
@@ -71,7 +70,7 @@ async fn a_result_out_of_100_waits_for_the_mark_of_an_essay() {
         .await;
     let held = async || {
         let path = format!("/v1/examinations/{}/results", published.examination);
-        let results = read(&published.instance, &administrator, &path).await;
+        let results = published.instance.read(&path, &administrator).await;
         let status = results["data"][0]["attempts"][0]["status"].clone();
         let outcomes = ["SCORE", "PASS"];
         let values = values(&published.instance, &administrator, &attempt, &outcomes).await;
@@ -130,14 +129,14 @@ async fn questions_without_a_share_of_100_are_refused_by_their_place() {
     let [one, five, none, unbounded] = [0, 1, 2, 3].map(|place| json!({ "item": items[place] }));
     let section = |items: Value| json!({ "title": "Questions", "items": items });
     let selecting = |items: Value| json!({ "title": "Questions", "select": 1, "items": items });
-    let set = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/question-sets"),
-        Some(&json!({ "title": "Set", "items": [five, unbounded] })),
-        StatusCode::CREATED,
-    )
-    .await;
+    let set = instance
+        .post(
+            "/v1/question-sets",
+            &session,
+            &json!({ "title": "Set", "items": [five, unbounded] }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
 
     for (sections, field) in [
         (

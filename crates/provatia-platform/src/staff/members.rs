@@ -24,10 +24,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized_administrator, change, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    AdministratorChangeProblems, AdministratorProblems, ApiError, Code, ConfirmedChangeProblems,
-    JsonProblems, MergePatchProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR};
 use crate::api::{Created, created};
 use crate::database::Database;
 use crate::id::{ExaminationId, OrganizationId, StaffMemberId};
@@ -64,7 +61,7 @@ pub(crate) struct ResetStaffMember {
 
 /// A request to create a staff member.
 #[derive(Debug, ToSchema)]
-pub(crate) struct CreateStaffMember {
+struct CreateStaffMember {
     /// The email address they sign in with, of at most 254 characters,
     /// unique among the installation's staff members without regard to
     /// case.
@@ -97,7 +94,7 @@ impl CreateStaffMember {
 /// A change to a staff member, as a JSON merge patch: each member given
 /// replaces theirs.
 #[derive(Debug, ToSchema)]
-pub(crate) struct UpdateStaffMember {
+struct UpdateStaffMember {
     /// The email address they sign in with, of at most 254 characters,
     /// unique among the installation's staff members without regard to
     /// case; kept when omitted.
@@ -167,12 +164,9 @@ impl UpdateStaffMember {
     request_body(content = CreateStaffMember, content_type = "application/json"),
     responses(
         (status = 201, description = "The staff member, with their invitation link", body = InvitedStaffMember, headers(("Location" = String, description = "The path of the staff member"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ConfirmedChangeProblems,
-        (status = 409, description = "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "A member is missing or invalid, or unknown: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
+        (status = 409, description = "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`"),
+        (status = 422, description = "A member is missing or invalid, or unknown: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -250,10 +244,8 @@ pub(crate) async fn create(
     params(PageQuery),
     responses(
         (status = 200, description = "A page of staff members", body = Page<StaffMember>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdministratorProblems,
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -283,10 +275,7 @@ pub(crate) async fn list(
         (status = 200, description = "The staff member", body = StaffMember, headers(
             ("ETag" = String, description = "The entity tag of what a change of the staff member changes"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdministratorProblems,
-        (status = 404, description = "No staff member of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
     ),
     security(("staff_session" = [])),
 )]
@@ -322,13 +311,9 @@ pub(crate) async fn get(
         (status = 200, description = "The staff member, changed", body = StaffMember, headers(
             ("ETag" = String, description = "The entity tag of what a change of the staff member changes"),
         )),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ConfirmedChangeProblems,
-        (status = 404, description = "No staff member of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`; the roles would leave the organisation without an active administrator: `last_administrator`; or the staff member's name is removed: `former_staff_member`", body = Problem, content_type = "application/problem+json"),
-        MergePatchProblems,
-        (status = 422, description = "A member is invalid or unknown, or an assignment names an examination the organisation does not hold: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
+        (status = 409, description = "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`; the roles would leave the organisation without an active administrator: `last_administrator`; or the staff member's name is removed: `former_staff_member`"),
+        (status = 422, description = "A member is invalid or unknown, or an assignment names an examination the organisation does not hold: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -407,12 +392,8 @@ pub(crate) async fn update(
     params(("staff_member" = StaffMemberId, Path, description = "The staff member"), IdempotencyKey),
     responses(
         (status = 200, description = "The staff member, with their reset link", body = ResetStaffMember),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ConfirmedChangeProblems,
-        (status = 404, description = "No staff member of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The staff member's name is removed: `former_staff_member`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
+        (status = 409, description = "The staff member's name is removed: `former_staff_member`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -480,12 +461,8 @@ pub(crate) async fn reset(
     params(("staff_member" = StaffMemberId, Path, description = "The staff member"), IdempotencyKey),
     responses(
         (status = 200, description = "The staff member, deactivated", body = StaffMember),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdministratorChangeProblems,
-        (status = 404, description = "No staff member of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The staff member is the organisation's last active administrator: `last_administrator`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
+        (status = 409, description = "The staff member is the organisation's last active administrator: `last_administrator`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -509,12 +486,8 @@ pub(crate) async fn deactivate(
     params(("staff_member" = StaffMemberId, Path, description = "The staff member"), IdempotencyKey),
     responses(
         (status = 200, description = "The staff member, active", body = StaffMember),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdministratorChangeProblems,
-        (status = 404, description = "No staff member of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The staff member's name is removed: `former_staff_member`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
+        (status = 409, description = "The staff member's name is removed: `former_staff_member`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -590,11 +563,8 @@ async fn set_deactivated(
     params(("staff_member" = StaffMemberId, Path, description = "The staff member")),
     responses(
         (status = 200, description = "The staff member, without a name", body = StaffMember),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdministratorChangeProblems,
-        (status = 404, description = "No staff member of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The staff member is active: `staff_member_active`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
+        (status = 409, description = "The staff member is active: `staff_member_active`"),
     ),
     security(("staff_session" = [])),
 )]

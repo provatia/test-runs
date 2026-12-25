@@ -42,9 +42,7 @@ async fn create_item(
 ) -> Checked {
     let path = format!("items/{identifier}.xml");
     let document = item(identifier, "Red planet", None);
-    client
-        .post_document("/v1/items", root, &path, &document, key)
-        .await
+    client.create_content(root, &path, &document, key).await
 }
 
 /// Creates the test `planets` at `test.xml` of `root`, of one reference to
@@ -52,7 +50,7 @@ async fn create_item(
 async fn create_test(client: &TenantClient, root: &str, item: &str) -> String {
     let document = test("planets", &item_ref("I1", &format!("items/{item}.xml")));
     client
-        .post_document("/v1/tests", root, "test.xml", &document, None)
+        .create_content(root, "test.xml", &document, None)
         .await
         .created_id()
 }
@@ -81,8 +79,8 @@ async fn refused(client: &TenantClient, path: &str) -> Value {
     // An event becomes visible once every event recorded before it is, so
     // a deletion recorded before this creation would be visible with it.
     let root = client.create_root().await;
-    let kind = path.split('/').nth(2).unwrap_or_default();
-    let after = create_item(client, &root, &format!("after-{kind}"), None)
+    let after = path.replace('/', "-");
+    let after = create_item(client, &root, &format!("after{after}"), None)
         .await
         .created_id();
     let events = client
@@ -128,7 +126,7 @@ async fn a_section_and_a_stimulus_a_test_version_pins_are_deleted_only_once_the_
     let import = import.json();
     let path = |kind: &str| {
         let id = import[kind][0]["id"].as_str().expect("an identifier");
-        format!("/v1/{kind}/{id}")
+        format!("/v1/content/{id}")
     };
     let pinned = json!({
         "deliveries": [],
@@ -158,7 +156,7 @@ async fn an_item_a_delivery_references_is_not_deleted_and_the_delivery_is_named(
         .as_str()
         .expect("the import holds an item");
     let test = import["tests"][0]["id"].clone();
-    let referenced_by = refused(client, &format!("/v1/items/{item}")).await;
+    let referenced_by = refused(client, &format!("/v1/content/{item}")).await;
     assert_eq!(
         referenced_by,
         json!({ "deliveries": [delivery], "test_versions": [{ "test": test, "version": 1 }] })
@@ -180,7 +178,7 @@ async fn an_item_an_attempt_delivers_is_not_deleted_once_its_delivery_is_closed(
     let item = import["items"][0]["id"]
         .as_str()
         .expect("the import holds an item");
-    let referenced_by = refused(client, &format!("/v1/items/{item}")).await;
+    let referenced_by = refused(client, &format!("/v1/content/{item}")).await;
     assert_eq!(referenced_by["deliveries"], json!([delivery]));
 
     let database = tenant.database();
@@ -214,22 +212,16 @@ async fn an_item_nothing_references_is_deleted_with_every_version() {
     let root = client.create_root().await;
     let id = create_item(client, &root, "q1", None).await.created_id();
     let revised = client
-        .post_document(
-            &format!("/v1/items/{id}/versions"),
-            &root,
-            "items/q1.xml",
-            &item("q1", "Mars", None),
-            None,
-        )
+        .create_version(&id, &root, "items/q1.xml", &item("q1", "Mars", None), None)
         .await;
     assert_eq!(revised.status, StatusCode::CREATED);
 
-    let response = client.delete(&format!("/v1/items/{id}")).await;
+    let response = client.delete(&format!("/v1/content/{id}")).await;
     assert_eq!(response.status, StatusCode::NO_CONTENT);
     for path in [
-        format!("/v1/items/{id}"),
-        format!("/v1/items/{id}/versions/1"),
-        format!("/v1/items/{id}/versions/2"),
+        format!("/v1/content/{id}"),
+        format!("/v1/content/{id}/versions/1"),
+        format!("/v1/content/{id}/versions/2"),
     ] {
         let response = client.get(&path).await;
         assert_eq!(response.status, StatusCode::NOT_FOUND, "{path}");
@@ -259,20 +251,26 @@ async fn an_item_a_test_version_pins_is_deleted_only_once_the_test_is() {
     let item_id = create_item(client, &root, "q1", None).await.created_id();
     let test_id = create_test(client, &root, "q1").await;
 
-    let referenced_by = refused(client, &format!("/v1/items/{item_id}")).await;
+    let referenced_by = refused(client, &format!("/v1/content/{item_id}")).await;
     assert_eq!(
         referenced_by,
         json!({ "deliveries": [], "test_versions": [{ "test": test_id, "version": 1 }] })
     );
     assert_eq!(
-        client.delete(&format!("/v1/tests/{test_id}")).await.status,
+        client
+            .delete(&format!("/v1/content/{test_id}"))
+            .await
+            .status,
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        client.delete(&format!("/v1/items/{item_id}")).await.status,
+        client
+            .delete(&format!("/v1/content/{item_id}"))
+            .await
+            .status,
         StatusCode::NO_CONTENT
     );
-    let missing = client.delete(&format!("/v1/items/{item_id}")).await;
+    let missing = client.delete(&format!("/v1/content/{item_id}")).await;
     assert_eq!(
         (missing.status, missing.code()),
         (StatusCode::NOT_FOUND, json!("not_found"))
@@ -287,15 +285,14 @@ async fn a_refusal_lists_the_first_100_test_versions_and_counts_the_rest() {
     let item_id = create_item(client, &root, "q1", None).await.created_id();
     let test_id = create_test(client, &root, "q1").await;
     let document = test("planets", &item_ref("I1", "items/q1.xml"));
-    let versions = format!("/v1/tests/{test_id}/versions");
     for _ in 2..=103 {
         let added = client
-            .post_document(&versions, &root, "test.xml", &document, None)
+            .create_version(&test_id, &root, "test.xml", &document, None)
             .await;
         assert_eq!(added.status, StatusCode::CREATED, "{}", added.text());
     }
 
-    let refused = client.delete(&format!("/v1/items/{item_id}")).await;
+    let refused = client.delete(&format!("/v1/content/{item_id}")).await;
 
     assert_eq!(refused.code(), json!("content_in_use"));
     let problem = refused.json();
@@ -319,7 +316,7 @@ async fn a_delivered_test_is_not_deleted() {
     let test = import["tests"][0]["id"]
         .as_str()
         .expect("the import holds a test");
-    let referenced_by = refused(client, &format!("/v1/tests/{test}")).await;
+    let referenced_by = refused(client, &format!("/v1/content/{test}")).await;
     assert_eq!(
         referenced_by,
         json!({ "deliveries": [delivery], "test_versions": [] })
@@ -340,7 +337,7 @@ async fn a_test_of_a_delivery_being_removed_is_refused_without_listing_it() {
         .execute(&tenant.database())
         .await
         .expect("the delivery is being removed");
-    let path = format!("/v1/tests/{test}");
+    let path = format!("/v1/content/{test}");
     let referenced_by = refused(client, &path).await;
     assert_eq!(
         referenced_by,
@@ -386,7 +383,7 @@ async fn a_deletion_waits_for_a_test_version_pinning_the_item_and_then_refuses()
     .execute(&mut *pinning)
     .await
     .expect("q1 is pinned");
-    let path = format!("/v1/items/{item_id}");
+    let path = format!("/v1/content/{item_id}");
     let ended = AtomicBool::new(false);
     let (response, waited) = tokio::join!(
         async {
@@ -423,7 +420,7 @@ async fn a_creation_repeated_after_its_item_was_deleted_answers_not_found() {
         .await
         .created_id();
     assert_eq!(
-        client.delete(&format!("/v1/items/{id}")).await.status,
+        client.delete(&format!("/v1/content/{id}")).await.status,
         StatusCode::NO_CONTENT
     );
     let repeated = create_item(client, &root, "q1", Some("create-q1")).await;
@@ -445,10 +442,10 @@ async fn an_item_is_created_at_a_path_whose_item_is_deleted_at_that_moment() {
     let holder = hold_after_insertion(&database, "root_paths").await;
     let document = item("q2", "Moons of Mars", None);
     let (created, ()) = tokio::join!(
-        client.post_document("/v1/items", &root, "items/q1.xml", &document, None),
+        client.create_content(&root, "items/q1.xml", &document, None),
         async {
             wait_for_locks(&database, 1).await;
-            let deletion = client.delete(&format!("/v1/items/{deleted}")).await;
+            let deletion = client.delete(&format!("/v1/content/{deleted}")).await;
             assert_eq!(deletion.status, StatusCode::NO_CONTENT);
             holder.commit().await.expect("the creation goes on");
         }

@@ -669,7 +669,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/tests/$assembled_id?version=1" \
 
 ## Test templates
 
-A template is the test of a testing programme without its questions: its test parts, times, rules, and scores, which an author fills with questions of their own (`specs/platform/test-templates`). The templates come with the release, the same for every organisation. `GET /v1/test-templates`, with `content:read`, lists them all at once, each with its `id`, its `group`, such as `civil_service` or `english`, its `name` and `description` in English and in Indonesian, and `search_words` by which it is found besides:
+A template is the test of a testing programme without its questions: its test parts, times, rules, and scores, which an author fills with questions of their own (`specs/platform/test-templates`). The templates come with the release, the same for every organisation, and are written from the [format sheets](../../programmes/README.md#test-templates) of the testing programmes. A test made from one is a document of its own, which a later release that changes the template does not change; a new examination of it takes its cohort scores as the release that runs states them. `GET /v1/test-templates`, with `content:read`, lists them all at once, each with its `id`, its `group`, such as `civil_service` or `english`, its `name` and `description` in English and in Indonesian, and `search_words` by which it is found besides:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/test-templates" | jq '.templates[0] | {id, group, name}'

@@ -8,7 +8,7 @@ use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
-use provatia_platform::content::test_templates::TemplateId;
+use provatia_authoring::templates::TemplateId;
 use provatia_qti::{AssessmentTest, Cardinality, binding};
 use provatia_qti_runtime::{TestContent, TestSession, Timestamp};
 use provatia_runtime_adapter::{Applied, OpenSession, apply, open, parse_timestamp};

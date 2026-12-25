@@ -186,7 +186,7 @@ async fn a_credential_is_not_issued_with_an_expiry_time_that_has_passed() {
 /// The challenge names no error when the request carried no bearer token
 /// (RFC 6750, section 3.1).
 ///
-/// kernel/api-conventions#Request without a credential
+/// services/api-conventions#Request without a credential
 #[tokio::test]
 async fn a_request_without_a_credential_is_challenged_for_one() {
     let installation = Installation::new().await;
@@ -269,7 +269,7 @@ async fn a_credential_s_secret_is_in_the_issuing_response_alone() {
     );
 }
 
-/// kernel/api-conventions#Repeated API credential issue
+/// services/api-conventions#Repeated issue of a secret
 #[tokio::test]
 async fn a_repeated_issue_returns_the_same_credential_without_its_secret() {
     let (_installation, _server, operator, tenant) = operator_and_tenant().await;

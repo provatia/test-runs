@@ -2323,12 +2323,31 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "sqlx",
  "thiserror",
  "time",
  "tokio",
  "utoipa",
  "utoipa-axum",
  "uuid",
+]
+
+[[package]]
+name = "provatia-authoring"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "base16ct",
+ "proptest",
+ "provatia-api",
+ "provatia-qti",
+ "provatia-qti-runtime",
+ "provatia-service-testing",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "utoipa",
 ]
 
 [[package]]
@@ -2508,6 +2527,7 @@ dependencies = [
  "peak_alloc",
  "proptest",
  "provatia-api",
+ "provatia-authoring",
  "provatia-kernel-client",
  "provatia-kernel-testing",
  "provatia-qti",
@@ -2544,8 +2564,8 @@ dependencies = [
  "base16ct",
  "clap",
  "jsonschema",
+ "provatia-authoring",
  "provatia-conformance",
- "provatia-platform",
  "provatia-qti",
  "provatia-qti-runtime",
  "provatia-runtime-adapter",

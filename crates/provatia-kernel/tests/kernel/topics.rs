@@ -4,7 +4,7 @@ use provatia_service_testing::wait_for_locks;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::support::documents::item;
+use crate::support::documents::{item, item_ref, test};
 use crate::support::{Checked, Tenant, TenantClient, lock_table};
 
 const SCOPES: [&str; 2] = ["content:read", "content:write"];
@@ -12,16 +12,10 @@ const SCOPES: [&str; 2] = ["content:read", "content:write"];
 /// Creates an item of the QTI identifier `name`, and returns its path.
 async fn created(client: &TenantClient, root: &str, name: &str) -> String {
     let created = client
-        .post_document(
-            "/v1/items",
-            root,
-            &format!("{name}.xml"),
-            &item(name, name, None),
-            None,
-        )
+        .create_content(root, &format!("{name}.xml"), &item(name, name, None), None)
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-    format!("/v1/items/{}", created.created_id())
+    format!("/v1/content/{}", created.created_id())
 }
 
 /// The files of a package of the item `document`, whose resource classifies
@@ -78,6 +72,29 @@ async fn the_items_of_a_topic_are_listed_with_it_and_have_no_new_version() {
     assert_eq!(client.get(&q1).await.json()["topic"], "Ratios");
     let none = client.get("/v1/content?topic=ratio").await.json();
     assert_eq!(none["data"], json!([]));
+}
+
+/// kernel/content-repository#Topic of a test
+#[tokio::test]
+async fn an_object_that_is_no_item_is_refused_a_topic() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let q1 = ("q1.xml", item("q1", "Red planet", None));
+    let of_q1 = ("test.xml", test("planets", &item_ref("I1", "q1.xml")));
+    let created = client.create_each(&root, [q1, of_q1]).await;
+    let object = format!("/v1/content/{}", created[1]);
+    let before = client.get(&object).await;
+    for topic in [json!("Ratios"), Value::Null] {
+        let body = json!({ "topic": topic });
+        let refused = client.merge_patch(&object, &body).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
+        );
+        assert_eq!(refused.json()["errors"][0]["field"], "/topic");
+    }
+    assert_eq!(client.get(&object).await.json(), before.json());
 }
 
 /// kernel/content-repository#Accent given as a character of its own

@@ -7,6 +7,7 @@
   "exports": {
     "./authenticator": "./src/authenticator.ts",
     "./candidates": "./src/candidates.ts",
+    "./examinations": "./src/examinations.ts",
     "./packages": "./src/packages.ts",
     "./platform": "./src/platform.ts",
     "./portable-answer": "./src/portable-answer.ts",

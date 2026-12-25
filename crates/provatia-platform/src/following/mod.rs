@@ -34,16 +34,15 @@ use provatia_kernel_client::{
     ReviewPolicy, ScoredItem,
 };
 use provatia_service::log;
-use provatia_service::sealing::SealingKeys;
 use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use tokio::task::{AbortHandle, Id, JoinSet};
 
 use crate::admission;
 use crate::candidates::erasures;
 use crate::cohort_scoring;
-use crate::database::{Database, in_background, organization_transaction};
+use crate::database::{Database, in_background};
 use crate::examinations::closing::{self, Closed};
 use crate::examinations::entries::{self, Entry, ReadOutcomes};
 use crate::examinations::kernel_requests::{self, Asked};
@@ -52,7 +51,7 @@ use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::breaks::{self, Break};
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::numbering::Numberings;
-use crate::kernel::{Kernel, REQUESTS_AT_ONCE, TenantError};
+use crate::kernel::{Kernel, REQUESTS_AT_ONCE, Tenant, TenantError};
 use crate::marking::{self, NewResponse};
 use crate::metrics::Lags;
 use crate::notifications::Subject;
@@ -85,14 +84,11 @@ const FOLLOWED: [EventType; 6] = [
     EventType::ResultRevised,
 ];
 
-/// What following needs: the database, the key the organisations' API
-/// credentials are sealed under, and the kernel.
+/// What following needs.
 #[derive(Debug, Clone)]
 pub struct Following {
     /// The database, with its outbox.
     pub database: Database,
-    /// The key of `PROVATIA_PLATFORM_SECRET_KEY`.
-    pub secret_keys: SealingKeys,
     /// The kernel.
     pub kernel: Kernel,
     /// The descriptions of content the instance keeps.
@@ -236,8 +232,8 @@ async fn follow(following: Following, organization: OrganizationId) {
 /// one read to the next, so that a log with no event costs the database
 /// nothing.
 struct Reader {
-    /// A client with the organisation's API credential.
-    client: Client,
+    /// The organisation, with a client that carries its API credential.
+    tenant: Tenant,
     /// The position up to which the organisation's events are applied.
     position: Option<EventPosition>,
 }
@@ -249,15 +245,11 @@ impl Reader {
         following: &Following,
         organization: OrganizationId,
     ) -> Result<Self, TenantError> {
-        let pool = following.database.pool();
-        let mut transaction = organization_transaction(pool, organization).await?;
-        let position = load(&mut transaction).await?;
-        transaction.commit().await?;
-        let client = following
-            .kernel
-            .client(pool, &following.secret_keys, organization)
-            .await?;
-        Ok(Self { client, position })
+        let database = following.database.clone();
+        let tenant = Tenant::new(database, following.kernel.clone(), organization);
+        let position = tenant.read(load).await?;
+        tenant.client().await?;
+        Ok(Self { tenant, position })
     }
 }
 
@@ -272,10 +264,11 @@ async fn read_and_apply(
     organization: OrganizationId,
     reader: Option<Reader>,
 ) -> Result<Option<Reader>, TenantError> {
-    let Reader { client, position } = match reader {
+    let Reader { tenant, position } = match reader {
         Some(reader) => reader,
-        None => in_background(Reader::load(following, organization)).await?,
+        None => Box::pin(in_background(Reader::load(following, organization))).await?,
     };
+    let client = tenant.client().await?;
     let query = EventQuery {
         after: position.as_ref(),
         types: &FOLLOWED,
@@ -287,7 +280,7 @@ async fn read_and_apply(
             let (Some(expired), Some(latest)) = (&position, error.position_to_go_on_after()) else {
                 return Err(error.into());
             };
-            recovery::read_again(following, &client, organization, (expired, latest)).await?;
+            recovery::read_again(following, &tenant, (expired, latest)).await?;
             return Ok(None);
         }
     };
@@ -299,7 +292,7 @@ async fn read_and_apply(
             .first()
             .map_or_else(OffsetDateTime::now_utc, |event| event.occurred_at),
     );
-    let (effects, failure) = effects(following, &client, organization, &page.data).await?;
+    let (effects, failure) = effects(following, &tenant, &page.data).await?;
     // A read that skips events of types not followed moves the position on
     // past the last event it returned.
     let read = if effects.len() == page.data.len() {
@@ -312,24 +305,17 @@ async fn read_and_apply(
     };
     let moved = read.filter(|read| Some(read) != position.as_ref());
     if let Some(read) = &moved
-        && !in_background(apply(
-            following,
-            organization,
-            (position.as_ref(), read),
-            &effects,
-        ))
-        .await?
+        && !in_background(apply(&tenant, (position.as_ref(), read), &effects)).await?
     {
         // What the candidates of a first release read may have changed, and
         // the policy given for it may be the last the kernel took.
         for examination in opened(&effects).into_keys() {
-            let pool = following.database.pool();
-            let mut transaction = organization_transaction(pool, organization).await?;
-            let found = examinations::load(&mut transaction, examination).await?;
-            transaction.commit().await?;
+            let found = tenant
+                .read(async |transaction| examinations::load(transaction, examination).await)
+                .await?;
             if let Some(delivery) = found.and_then(|found| found.delivery) {
                 let of = (examination, &delivery, false);
-                releases::open_review_policy(pool, &client, organization, of).await?;
+                releases::open_review_policy(&tenant, of).await?;
             }
         }
         return Ok(None);
@@ -337,24 +323,23 @@ async fn read_and_apply(
     match failure {
         Some(error) => Err(error),
         None => Ok(Some(Reader {
-            client,
+            tenant,
             position: moved.or(position),
         })),
     }
 }
 
-/// Applies `effects`, those of the events after the first position of
-/// `moved` up to the second, in the log of `organization`, and whether it
-/// did: `false` when another instance has moved the position since, or when
-/// the candidates of an examination it would release the first result of
-/// read something else since.
+/// Applies `effects`, those of the events after the first position of `moved`
+/// up to the second, in the log of `tenant`, and whether it did: `false` when
+/// another instance has moved the position since, or when the candidates of an
+/// examination it would release the first result of read something else since.
 async fn apply(
-    following: &Following,
-    organization: OrganizationId,
+    tenant: &Tenant,
     (from, to): (Option<&EventPosition>, &EventPosition),
     effects: &[Effect],
 ) -> Result<bool, TenantError> {
-    let mut transaction = organization_transaction(following.database.pool(), organization).await?;
+    let organization = tenant.organization;
+    let mut transaction = tenant.begin().await?;
     if !update(&mut transaction, organization, from, to).await? {
         return Ok(false);
     }
@@ -440,13 +425,13 @@ async fn apply(
     }
     ranks::make_due(&mut transaction, &revised).await?;
     transaction.commit().await?;
-    following.database.notify_committed(changed);
+    tenant.database.notify_committed(changed);
     Ok(true)
 }
 
 /// Locks, before anything `effects` change, the examinations they release a
 /// first result of, close, or rescore, and then the entries they name, as
-/// every change of an entry does (`docs/platform.md` "Locks"), and returns
+/// every change of an entry does (the crate's README, "Locks"), and returns
 /// whether the candidates of each first release still read what they did.
 async fn lock(transaction: &mut PgConnection, effects: &[Effect]) -> Result<bool, sqlx::Error> {
     let opened = opened(effects);
@@ -605,27 +590,25 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
     }
 }
 
-/// The effects of `events` on `organization`, in order, up to the first that
+/// The effects of `events` on `tenant`, in order, up to the first that
 /// [`named`] leaves for the next read, or for which the kernel failed, with
 /// that failure. The kernel is asked for what [`REQUESTS_AT_ONCE`] events need
 /// at once.
 async fn effects(
     following: &Following,
-    client: &Client,
-    organization: OrganizationId,
+    tenant: &Tenant,
     events: &[Event],
 ) -> Result<(Vec<Effect>, Option<TenantError>), TenantError> {
     if events.is_empty() {
         return Ok((Vec::new(), None));
     }
-    let pool = following.database.pool();
-    let (named, events, failure) = named(pool, client, organization, events).await?;
+    let client = tenant.client().await?;
+    let (named, events, failure) = named(tenant, client, events).await?;
     let asking = Asking {
-        pool,
+        tenant,
         client,
         descriptions: &following.descriptions,
         numberings: &following.numberings,
-        organization,
     };
     let mut found = pin!(
         stream::iter(0..events.len())
@@ -658,19 +641,18 @@ struct Named {
     closed: BTreeSet<DeliveryId>,
 }
 
-/// What `events` name in `organization`, once the start of each attempt they
-/// complete in an examination's delivery and no entry has is recorded, as
-/// that of its candidate's entry; with the events this covers, those up to
-/// the first whose attempt the kernel failed to give, and that failure, or up
-/// to the first such attempt completed after its delivery closed: whether an
-/// entry has it is known once the close is applied.
+/// What `events` name in `tenant`, read with `client`, once the start of each
+/// attempt they complete in an examination's delivery and no entry has is
+/// recorded, as that of its candidate's entry; with the events this covers,
+/// those up to the first whose attempt the kernel failed to give, and that
+/// failure, or up to the first such attempt completed after its delivery
+/// closed: whether an entry has it is known once the close is applied.
 async fn named<'a>(
-    pool: &PgPool,
+    tenant: &Tenant,
     client: &Client,
-    organization: OrganizationId,
     events: &'a [Event],
 ) -> Result<(Named, &'a [Event], Option<TenantError>), sqlx::Error> {
-    let named = in_background(load_named(pool, organization, events)).await?;
+    let named = in_background(load_named(tenant, events)).await?;
     let mut covered = events;
     let mut closed = BTreeSet::new();
     let mut unrecorded = Vec::new();
@@ -702,7 +684,7 @@ async fn named<'a>(
     while let Some((index, examination, attempt)) = started.next().await {
         match attempt {
             Ok(attempt) => {
-                in_background(record_start(pool, organization, examination, &attempt)).await?;
+                in_background(record_start(tenant, examination, &attempt)).await?;
             }
             // Erased in the kernel since.
             Err(error) if error.is_refused_with(&ProblemCode::NotFound) => {}
@@ -713,19 +695,19 @@ async fn named<'a>(
             }
         }
     }
-    let named = in_background(load_named(pool, organization, covered)).await?;
+    let named = in_background(load_named(tenant, covered)).await?;
     Ok((named, covered, failure))
 }
 
 /// Records the start of `attempt`, completed in the delivery of
 /// `examination`, unless the request that started it has recorded it since.
 async fn record_start(
-    pool: &PgPool,
-    organization: OrganizationId,
+    tenant: &Tenant,
     examination: ExaminationId,
     attempt: &Attempt,
 ) -> Result<(), sqlx::Error> {
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let organization = tenant.organization;
+    let mut transaction = tenant.begin().await?;
     let started =
         admission::start_completed(&mut transaction, organization, examination, attempt).await?;
     records::write(
@@ -739,12 +721,8 @@ async fn record_start(
     transaction.commit().await
 }
 
-/// What `events` name, as `organization` holds it now.
-async fn load_named(
-    pool: &PgPool,
-    organization: OrganizationId,
-    events: &[Event],
-) -> Result<Named, sqlx::Error> {
+/// What `events` name, as `tenant` holds it now.
+async fn load_named(tenant: &Tenant, events: &[Event]) -> Result<Named, sqlx::Error> {
     let attempts: Vec<AttemptId> = events
         .iter()
         .filter_map(|event| completed_attempt(event).or_else(|| event.state.attempt.clone()))
@@ -757,7 +735,7 @@ async fn load_named(
                 .or_else(|| event.state.delivery.clone())
         })
         .collect();
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     let mut examinations =
         examinations::list_by_delivery(&mut transaction, &deliveries, &[]).await?;
     let held: Vec<ExaminationId> = examinations
@@ -809,11 +787,10 @@ fn named_by(event: &Event, kind: &EventType) -> Option<String> {
 
 /// What the effect of an event is asked of the kernel with.
 struct Asking<'a> {
-    pool: &'a PgPool,
+    tenant: &'a Tenant,
     client: &'a Client,
     descriptions: &'a Descriptions,
     numberings: &'a Numberings,
-    organization: OrganizationId,
 }
 
 /// The effect of `event`, which names what `named` holds. An attempt
@@ -855,22 +832,17 @@ async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Eff
                 .revoke_candidate_session_tokens(&attempt)
                 .await?;
             // The first release opens the reviews its candidates read
-            // (`specs/platform/results` "Review policy at the release").
+            // (`specs/platform/results-release` "Review policy at the
+            // release").
             if let Some((delivery, delivered)) = releasing
                 && !delivered.released
             {
                 let closed = named.closed.contains(delivery);
                 let of = (delivered.examination, delivery, closed);
-                opened = releases::open_review_policy(
-                    asking.pool,
-                    asking.client,
-                    asking.organization,
-                    of,
-                )
-                .await?;
+                opened = releases::open_review_policy(asking.tenant, of).await?;
             }
             // Solutions as each result is released, to its candidate alone
-            // (`specs/platform/results` "Solutions at completion").
+            // (`specs/platform/results-release` "Solutions at completion").
             if let Some((_, delivered)) = releasing
                 && delivered.solutions_shown == Some(SolutionsShown::AtCompletion)
             {
@@ -895,7 +867,7 @@ async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Eff
             }
             let breaks = if named.granting_breaks.contains(&attempt) {
                 let of = (entry.id, &attempt);
-                breaks::read(asking.pool, asking.client, asking.organization, of).await?
+                breaks::read(asking.tenant, of).await?
             } else {
                 Vec::new()
             };
@@ -1087,7 +1059,7 @@ async fn items_awaiting_scores(
         let version = (&item.item, item.scored_version);
         let described = asking
             .descriptions
-            .of_item(client, asking.organization, version)
+            .of_item(client, asking.tenant.organization, version)
             .await?;
         if described
             .outcomes
@@ -1117,7 +1089,12 @@ async fn items_awaiting_scores(
         let test = (&delivered.test, delivered.test_version);
         let numbering = asking
             .numberings
-            .of_test(client, asking.descriptions, asking.organization, test)
+            .of_test(
+                client,
+                asking.descriptions,
+                asking.tenant.organization,
+                test,
+            )
             .await?;
         for item in &mut awaiting {
             item.number = numbering.get(&item.key);
@@ -1181,7 +1158,7 @@ async fn complete(
         .map(|one| (one.entry.id, &one.attempt, one.breaks.as_slice()))
         .collect();
     breaks::insert(transaction, organization, &breaks).await?;
-    // Released as each attempt is completed (`specs/platform/results`
+    // Released as each attempt is completed (`specs/platform/results-release`
     // "Release at completion").
     let releasing: Vec<EntryId> = completions
         .iter()
@@ -1247,7 +1224,7 @@ async fn update(
                 "INSERT INTO kernel_positions (organization_id, position) VALUES ($1, $2)
                  ON CONFLICT (organization_id) DO NOTHING",
             )
-            .bind(organization.uuid())
+            .bind(organization)
             .bind(to.as_str())
             .execute(transaction)
             .await?
@@ -1257,7 +1234,7 @@ async fn update(
                 "UPDATE kernel_positions SET position = $2, advanced_at = now()
                  WHERE organization_id = $1 AND position = $3",
             )
-            .bind(organization.uuid())
+            .bind(organization)
             .bind(to.as_str())
             .bind(from.as_str())
             .execute(transaction)

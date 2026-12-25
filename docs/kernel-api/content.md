@@ -20,14 +20,14 @@ A path is relative, uses `/` between segments, and is canonical: no empty, `.`, 
 
 ## Documents
 
-A test, a section document, an item, or a stimulus is created from its QTI document at a root and path, and becomes the first version of a new content object:
+A test, a section document, an item, or a stimulus is created from its QTI document at a root and path, and becomes the first version of a new content object, of the kind that the root element of the document says:
 
-| Kind | Collection | Identifier prefix | Document |
-|---|---|---|---|
-| Test | `/v1/tests` | `tst` | `qti-assessment-test` |
-| Section | `/v1/sections` | `sec` | `qti-assessment-section`, the document a test's `qti-assessment-section-ref` names |
-| Item | `/v1/items` | `itm` | `qti-assessment-item` |
-| Stimulus | `/v1/stimuli` | `stm` | `qti-assessment-stimulus` |
+| `kind` | Identifier prefix | Root element |
+|---|---|---|
+| `test` | `tst` | `qti-assessment-test` |
+| `section` | `sec` | `qti-assessment-section`, the document a test's `qti-assessment-section-ref` names |
+| `item` | `itm` | `qti-assessment-item` |
+| `stimulus` | `stm` | `qti-assessment-stimulus` |
 
 An item that presents a shared stimulus refers to it by its path:
 
@@ -55,21 +55,21 @@ cat >/tmp/provatia-practice.xml <<'EOF'
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>
 EOF
-api "$PROVATIA_URL/v1/stimuli?root=$root&path=stimuli/passage.xml" \
+api "$PROVATIA_URL/v1/content?root=$root&path=stimuli/passage.xml" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
   --header "Content-Type: application/xml" \
   --data-binary @/tmp/provatia-passage.xml >/dev/null
-practice=$(api "$PROVATIA_URL/v1/items?root=$root&path=items/practice.xml" \
+practice=$(api "$PROVATIA_URL/v1/content?root=$root&path=items/practice.xml" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
   --header "Content-Type: application/xml" \
   --data-binary @/tmp/provatia-practice.xml)
 practice_id=$(jq --raw-output '.id' <<<"$practice")
 ```
 
-The answer is `201 Created`, with `Location: /v1/items/<item>` and the item as of its latest version:
+The answer is `201 Created`, with `Location: /v1/content/<item>` and the item as of its latest version:
 
 ```json
-{ "id": "itm_01m92q1x32e5arepndyjrxcwge", "qti_identifier": "practice-red-planet", "title": "Red planet, practice", "version": 1, "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "items/practice.xml", "created_at": "2026-12-05T09:02:40.226871Z" }
+{ "id": "itm_01m92q1x32e5arepndyjrxcwge", "qti_identifier": "practice-red-planet", "title": "Red planet, practice", "version": 1, "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "items/practice.xml", "created_at": "2026-12-05T09:02:40.226871Z", "kind": "item" }
 ```
 
 A refusal names what is at fault:
@@ -90,15 +90,15 @@ A delivery would not run the last four, so that creating one refuses only what [
 
 ## Versions
 
-Every change is a new version, which leaves the earlier ones as they were. A document posted to an object's `versions` becomes its next version, at the path it is posted with, the object's own or one that holds nothing, and declares the object's QTI identifier; the answer is `201 Created`, with the object as of its latest version. A version of a test may name with `follows=<n>` the version its document was written from, and is refused with `stale_version` once the test has a later one:
+Every change is a new version, which leaves the earlier ones as they were. A document posted to an object's `versions` becomes its next version, at the path it is posted with, the object's own or one that holds nothing. It is of the object's kind and declares its QTI identifier; the answer is `201 Created`, with the object as of its latest version. A version may name with `follows=<n>` the one its document was written from, and is refused with `stale_version` once the object has a later one:
 
 ```sh
 sed 's/title="Red planet, practice"/title="Red planet, revised"/' /tmp/provatia-practice.xml >/tmp/provatia-practice-2.xml
-api "$PROVATIA_URL/v1/items/$practice_id/versions?root=$root&path=items/practice.xml" \
+api "$PROVATIA_URL/v1/content/$practice_id/versions?root=$root&path=items/practice.xml&follows=1" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
   --header "Content-Type: application/xml" \
   --data-binary @/tmp/provatia-practice-2.xml | jq '{id, version, title}'
-api "$PROVATIA_URL/v1/items/$practice_id/versions/1" \
+api "$PROVATIA_URL/v1/content/$practice_id/versions/1" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" | grep --quiet 'title="Red planet, practice"'
 ```
 
@@ -106,7 +106,7 @@ api "$PROVATIA_URL/v1/items/$practice_id/versions/1" \
 { "id": "itm_01m92q1x32e5arepndyjrxcwge", "version": 2, "title": "Red planet, revised" }
 ```
 
-`GET <collection>/<id>` returns the object in the same representation, and `GET <collection>/<id>/versions/<n>` returns version `n` as `application/xml`, byte for byte as it was submitted, through the API or in a package, its inclusions and template location as written.
+`GET /v1/content/<id>` returns the object in the same representation, or with `?version=<n>` as of an earlier version, and `GET /v1/content/<id>/versions/<n>` returns version `n` as `application/xml`, byte for byte as it was submitted, through the API or in a package, its inclusions and template location as written.
 
 ## Parts
 
@@ -167,7 +167,7 @@ api "$PROVATIA_URL/v1/content?kind=item&title=red%20planet&interactions=qti-choi
 An item may have a topic, which says where a tenant files it. It belongs to the item and to none of its versions, so that giving it one stores no version. It is a [change](conventions.md#changes) of the item as it was read:
 
 ```sh
-change "$PROVATIA_URL/v1/items/$practice_id" --data '{ "topic": "Planets" }' | jq '{version, topic}'
+change "$PROVATIA_URL/v1/content/$practice_id" --data '{ "topic": "Planets" }' | jq '{version, topic}'
 api "$PROVATIA_URL/v1/topics" --header "Authorization: Bearer $PROVATIA_CREDENTIAL"
 ```
 
@@ -215,7 +215,7 @@ cat >/tmp/provatia-practice-test.xml <<'EOF'
   </qti-test-part>
 </qti-assessment-test>
 EOF
-practice_test=$(api "$PROVATIA_URL/v1/tests?root=$root&path=test.xml" \
+practice_test=$(api "$PROVATIA_URL/v1/content?root=$root&path=test.xml" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
   --header "Content-Type: application/xml" \
   --data-binary @/tmp/provatia-practice-test.xml)
@@ -223,10 +223,10 @@ practice_test_id=$(jq --raw-output '.id' <<<"$practice_test")
 jq --exit-status '.items[0].version == 2 and (.stimuli | length) == 1' <<<"$practice_test" >/dev/null
 ```
 
-A test is represented as of its latest version, or with `?version=<n>` of an earlier one, with what that version pins: the item version of each item reference, the section versions, each with the `path` at which the root of the test holds it, and the stimulus versions.
+A test is represented with what its version pins: the item version of each item reference, the section versions, each with the `path` at which the root of the test holds it, and the stimulus versions.
 
 ```json
-{ "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "items": [ { "reference": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3", "version": 1 }, { "reference": "I2", "item": "itm_01m92px12vfn7bbw0f26cw8ms9", "version": 1 }, { "reference": "I3", "item": "itm_01m92px12wew8b2brayzn6by49", "version": 1 } ], "sections": [], "stimuli": [], "created_at": "2026-12-05T09:00:00.481207Z" }
+{ "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "created_at": "2026-12-05T09:00:00.481207Z", "kind": "test", "items": [ { "reference": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3", "version": 1 }, { "reference": "I2", "item": "itm_01m92px12vfn7bbw0f26cw8ms9", "version": 1 }, { "reference": "I3", "item": "itm_01m92px12wew8b2brayzn6by49", "version": 1 } ], "sections": [], "stimuli": [] }
 ```
 
 A test with a reference that names no path within the root, or a path that holds no document of the kind it names, is refused with `invalid_content`, and `errors` names each such reference by the path of the document that holds it:
@@ -238,7 +238,7 @@ A test with a reference that names no path within the root, or a path that holds
 The test is then read with the section documents and the items its references resolve to, and refused with `invalid_content`, each violation at its line and column in `errors`, where it reads a variable its item does not declare as the expression needs, maps a response that declares no mapping, reads the `duration` of an item that is not time-dependent, or names in a template default no template variable of its item:
 
 ```json
-{ "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_content", "detail": "the document is not a valid QTI 3.0.1 test; errors lists each violation", "errors": [ { "line": 4, "column": 100, "detail": "qti-variable names I1.NOPE, which item I1 does not declare" } ] }
+{ "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_content", "detail": "the document is not valid QTI 3.0.1; errors lists each violation", "errors": [ { "line": 4, "column": 100, "detail": "qti-variable names I1.NOPE, which item I1 does not declare" } ] }
 ```
 
 A test whose adaptive section names in its `qti-adaptive-selection` a file that is not an asset of the root, or an asset larger than 16 MiB, is refused with `invalid_content`, as "Adaptive section files are stored" in `specs/kernel/content-repository` requires, since a delivery would send the file to the section's CAT engine; `errors` names each such file by the `href` that names it and the path of the document that holds the section:
@@ -278,7 +278,7 @@ combined=$(api "$PROVATIA_URL/v1/roots" \
     '{items: [{item: $practice, version: 1}, {item: .items[0].id}]}' <<<"$import")")
 references=$(jq --raw-output '.items | to_entries[]
   | "<qti-assessment-item-ref identifier=\"I\(.key + 1)\" href=\"\(.value.path)\"/>"' <<<"$combined")
-combined_test=$(api "$PROVATIA_URL/v1/tests?root=$(jq --raw-output '.id' <<<"$combined")&path=test.xml" \
+combined_test=$(api "$PROVATIA_URL/v1/content?root=$(jq --raw-output '.id' <<<"$combined")&path=test.xml" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
   --header "Content-Type: application/xml" \
   --data-binary "<qti-assessment-test xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"combined-planets\" title=\"Planets, combined\">
@@ -308,7 +308,7 @@ The path of an item is a directory named for the root that stored the version, f
 A content package is imported whole: the kernel creates a root and places the package's tests, sections, items, stimuli, and assets in it at their paths in the package, so a reference such as `../images/mars.png` in `items/item-1.xml` resolves to `images/mars.png` of the same package. A document whose kind and QTI identifier the tenant holds becomes that object's next version, and any other a new object. Everything is stored in one transaction, or nothing is. The [start page](README.md#import-a-content-package) imports the planets package; the answer is `201 Created` with the root and what it holds, each list ordered by path:
 
 ```json
-{ "root": "rot_01m92px12qfcma3avvey6jgs5a", "tests": [ { "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "items": [ ... ], "sections": [], "stimuli": [], "created_at": "2026-12-05T09:00:00.481207Z" } ], "sections": [], "items": [ ... ], "stimuli": [], "assets": [ { "id": "ast_01m92px12rfymsb2z43pw7tw2n", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "images/mars.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:00:00.481207Z" }, ... ] }
+{ "root": "rot_01m92px12qfcma3avvey6jgs5a", "tests": [ { "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "created_at": "2026-12-05T09:00:00.481207Z", "kind": "test", "items": [ ... ], "sections": [], "stimuli": [] } ], "sections": [], "items": [ ... ], "stimuli": [], "assets": [ { "id": "ast_01m92px12rfymsb2z43pw7tw2n", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "images/mars.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:00:00.481207Z" }, ... ] }
 ```
 
 A test pins what [Tests](#tests) states. Each file the manifest declares is stored at its path in the root, as the package holds it:
@@ -380,10 +380,10 @@ image/png
 
 ## Descriptions
 
-`GET <collection>/<id>/versions/<n>/description` describes a version of any kind without executing it, as "Content description" in `specs/kernel/content-repository` requires. A client reads a test's score range here instead of parsing QTI:
+`GET /v1/content/<id>/versions/<n>/description` describes a version of any kind without executing it, as "Content description" in `specs/kernel/content-repository` requires. A client reads a test's score range here instead of parsing QTI:
 
 ```sh
-api "$PROVATIA_URL/v1/tests/$test_id/versions/1/description" \
+api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL"
 ```
 
@@ -408,7 +408,7 @@ api "$PROVATIA_URL/v1/tests/$test_id/versions/1/description" \
 
 ## Deletion
 
-`DELETE <collection>/<id>` deletes a content object and every version of it, permanently, and answers `204 No Content`. Content that a delivery or a test version references is refused with `content_in_use`, whose `referenced_by` lists up to 100 deliveries and 100 test versions, `detail` counting the rest. A [deleted delivery](deliveries.md#deleting-a-delivery) references the content until `delivery.removed` is recorded. It is not listed: when only such deliveries are left, `referenced_by` is empty and `detail` says that their removal is in progress:
+`DELETE /v1/content/<id>` deletes a content object and every version of it, permanently, and answers `204 No Content`. Content that a delivery or a test version references is refused with `content_in_use`, whose `referenced_by` lists up to 100 deliveries and 100 test versions, `detail` counting the rest. A [deleted delivery](deliveries.md#deleting-a-delivery) references the content until `delivery.removed` is recorded. It is not listed: when only such deliveries are left, `referenced_by` is empty and `detail` says that their removal is in progress:
 
 ```json
 { "type": "about:blank", "title": "Conflict", "status": 409, "code": "content_in_use", "detail": "the item itm_01m92px12tetsrnqd61a3davm3 is referenced by the deliveries and test versions referenced_by lists, so it stays", "referenced_by": { "deliveries": ["dlv_01m92q79rwft48nwwxbdjt2j29"], "test_versions": [ { "test": "tst_01m92px12yf8qvgv88322cfnjs", "version": 1 } ] } }
@@ -417,10 +417,8 @@ api "$PROVATIA_URL/v1/tests/$test_id/versions/1/description" \
 A deletion and a request that adds a version of the object, or a test version or a delivery that references one, are made one after the other, so the deletion either sees the reference and is refused or removes the object before the other request finds it. A test is deleted with what its versions pin, and an item it pinned can then be deleted. The paths that held the object, and its QTI identifier, are free again; the parts and assets of its roots stay, since other documents may use them. A root that holds no version of any content object is deleted with its parts and assets once 30 days have passed since it and its last asset were created:
 
 ```sh
-api --request DELETE "$PROVATIA_URL/v1/tests/$practice_test_id" \
-  --header "Authorization: Bearer $PROVATIA_CREDENTIAL"
-api --request DELETE "$PROVATIA_URL/v1/tests/$combined_test_id" \
-  --header "Authorization: Bearer $PROVATIA_CREDENTIAL"
-api --request DELETE "$PROVATIA_URL/v1/items/$practice_id" \
-  --header "Authorization: Bearer $PROVATIA_CREDENTIAL"
+for content in "$practice_test_id" "$combined_test_id" "$practice_id"; do
+  api --request DELETE "$PROVATIA_URL/v1/content/$content" \
+    --header "Authorization: Bearer $PROVATIA_CREDENTIAL"
+done
 ```

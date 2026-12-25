@@ -448,22 +448,11 @@ async fn an_item_created_through_the_api_resolves_its_modules_from_its_root_on_e
             let client = &tenant.client;
             let root = upload_files(client).await;
             let documents = [
-                ("/v1/items", "items/graph.xml", graph_item()),
-                ("/v1/items", "items/moons.xml", item("moons", "Moons", None)),
-                ("/v1/tests", "test.xml", test("")),
+                ("items/graph.xml", graph_item()),
+                ("items/moons.xml", item("moons", "Moons", None)),
+                ("test.xml", test("")),
             ];
-            let mut created = Value::Null;
-            for (collection, path, document) in documents {
-                let response = client
-                    .post_document(collection, &root, path, &document, None)
-                    .await;
-                assert_eq!(response.status, StatusCode::CREATED, "{}", response.text());
-                created = response.json();
-            }
-            created["id"]
-                .as_str()
-                .expect("the test has an identifier")
-                .to_owned()
+            client.create_each(&root, documents).await[2].clone()
         })
         .await;
         let view = attempt.item().await.json();
@@ -485,7 +474,7 @@ async fn an_item_naming_a_module_its_root_does_not_resolve_is_refused() {
     let client = &tenant.client;
     let root = client.create_root().await;
     let refused = client
-        .post_document("/v1/items", &root, "items/graph.xml", &graph_item(), None)
+        .create_content(&root, "items/graph.xml", &graph_item(), None)
         .await;
     assert_eq!(
         (refused.status, refused.code()),
@@ -509,7 +498,7 @@ async fn an_item_is_deleted_with_its_module_locations() {
     let client = &tenant.client;
     let root = upload_files(client).await;
     let created = client
-        .post_document("/v1/items", &root, "items/graph.xml", &graph_item(), None)
+        .create_content(&root, "items/graph.xml", &graph_item(), None)
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
     let item = created.json()["id"]
@@ -527,7 +516,7 @@ async fn an_item_is_deleted_with_its_module_locations() {
     };
     assert_eq!(locations().await, 2, "each module's location is stored");
     let deleted = client
-        .send(client.request(Method::DELETE, &format!("/v1/items/{item}")))
+        .send(client.request(Method::DELETE, &format!("/v1/content/{item}")))
         .await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
     assert_eq!(locations().await, 0);
@@ -554,7 +543,7 @@ async fn an_item_naming_a_resolution_file_over_1_mib_is_refused() {
         .await;
     assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
     let refused = client
-        .post_document("/v1/items", &root, "items/graph.xml", &graph_item(), None)
+        .create_content(&root, "items/graph.xml", &graph_item(), None)
         .await;
     assert_eq!(
         (refused.status, refused.code()),

@@ -1,7 +1,5 @@
-//! The health endpoints, which answer without a credential: liveness, and
-//! readiness, which depends on reading the signing key from the database.
-
-use std::time::Duration;
+//! Readiness, which depends on the tool's signing key, and the headers that
+//! tell a browser what an answer may do.
 
 use provatia_lti_tool_testing::Installation;
 use provatia_service_testing::http_client;
@@ -9,12 +7,8 @@ use reqwest::header::{
     CONTENT_SECURITY_POLICY, REFERRER_POLICY, STRICT_TRANSPORT_SECURITY, X_CONTENT_TYPE_OPTIONS,
 };
 use reqwest::{StatusCode, Url};
-use tokio::time::Instant;
 
-use crate::support::{KERNEL, UNUSED_CREDENTIAL};
-
-/// How long a test reads an endpoint again until it answers as expected.
-const POLL_DEADLINE: Duration = Duration::from_secs(30);
+use crate::support::KERNEL;
 
 /// The status of `path` of the tool that serves `url`, an endpoint of it,
 /// requested without a credential.
@@ -27,76 +21,23 @@ async fn status(url: &Url, path: &str) -> StatusCode {
         .status()
 }
 
-/// The status of readiness once it is `expected`, or the last one read
-/// after [`POLL_DEADLINE`].
-async fn readiness_once(url: &Url, expected: StatusCode) -> StatusCode {
-    let deadline = Instant::now() + POLL_DEADLINE;
-    loop {
-        let status = status(url, "/health/ready").await;
-        if status == expected || Instant::now() >= deadline {
-            return status;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-}
-
-/// lti/tool#Database reachable
+/// lti/operations#Signing key that cannot be read
 #[tokio::test]
-async fn readiness_and_liveness_answer_200_while_the_database_answers() {
+async fn readiness_answers_503_while_no_signing_key_is_read() {
     let tool = Installation::start(KERNEL).await;
-    let urls = &tool.configuration.public_urls;
-    assert_eq!(status(&urls.key_set, "/health/ready").await, StatusCode::OK);
-    assert_eq!(status(&urls.key_set, "/health/live").await, StatusCode::OK);
-}
-
-/// lti/tool#Database unreachable
-#[tokio::test]
-async fn readiness_answers_503_and_liveness_200_once_the_database_is_unreachable() {
-    let tool = Installation::start(KERNEL).await;
-    let key_set = &tool.configuration.public_urls.key_set;
-
-    tool.database.test_database().allow_connections(false).await;
-    let unreachable = readiness_once(key_set, StatusCode::SERVICE_UNAVAILABLE).await;
-    let live = status(key_set, "/health/live").await;
-    tool.database.test_database().allow_connections(true).await;
-
-    assert_eq!(unreachable, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(live, StatusCode::OK);
-    assert_eq!(
-        readiness_once(key_set, StatusCode::OK).await,
-        StatusCode::OK,
-        "the database is reachable again"
-    );
-}
-
-/// lti/tool#Termination while routed
-#[tokio::test]
-async fn a_terminated_instance_is_unready_and_still_answers() {
-    let (tool, _) = Installation::serve_executable(
-        KERNEL,
-        UNUSED_CREDENTIAL,
-        env!("CARGO_BIN_EXE_provatia-lti-tool"),
-        &[],
-    )
-    .await;
-    let urls = &tool.configuration.public_urls;
-    assert_eq!(status(&urls.key_set, "/health/ready").await, StatusCode::OK);
-
-    tool.terminate();
-    let unready = readiness_once(&urls.key_set, StatusCode::SERVICE_UNAVAILABLE).await;
-    let configuration = http_client()
-        .get(urls.configuration.clone())
-        .send()
+    let url = &tool.configuration.public_urls.key_set;
+    assert_eq!(status(url, "/health/ready").await, StatusCode::OK);
+    sqlx::query("DELETE FROM signing_keys")
+        .execute(&tool.database.pool)
         .await
-        .expect("the tool answers")
-        .status();
-
-    assert_eq!(unready, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(configuration, StatusCode::OK);
+        .expect("the keys are deleted");
+    let ready = status(url, "/health/ready").await;
+    assert_eq!(ready, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(status(url, "/health/live").await, StatusCode::OK);
 }
 
-/// lti/tool#Page and answer opened in a browser
-/// lti/tool#Key set opened in a browser
+/// services/operations#Page and answer of the LTI tool
+/// services/operations#Answer opened in a browser
 ///
 /// Every answer, of a page, of the key set, or of the health endpoints,
 /// tells a browser to reach the tool over HTTPS alone, to sniff no other

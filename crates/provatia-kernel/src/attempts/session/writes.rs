@@ -1,6 +1,13 @@
 //! The writes of an attempt's session: its record, its plan as a stage
 //! extends it, and its item sessions.
 
+use std::collections::BTreeMap;
+
+use provatia_qti::Identifier;
+use provatia_qti_runtime::{ItemKey, ItemState, Plan, TestContent, TestSession};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
 use super::super::following::AwaitedTestPart;
 use super::super::interaction_states::InteractionStates;
 use super::super::plan::{self, DeliveredItem, PlannedItem};
@@ -14,11 +21,6 @@ use crate::content::pins::PinnedItem;
 use crate::database::Transaction;
 use crate::database::notifications::Subject;
 use crate::id::AttemptId;
-use provatia_qti::Identifier;
-use provatia_qti_runtime::{ItemKey, ItemState, Plan, TestContent, TestSession};
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
-use uuid::Uuid;
 
 impl AttemptSession {
     /// Writes the attempt record as [`AttemptSession::write_record`] writes

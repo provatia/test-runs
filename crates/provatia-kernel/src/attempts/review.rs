@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -22,21 +23,23 @@ use super::candidate::{AssetGrant, last_number, read_stored};
 use super::following::AttemptStatus;
 use super::plan::DeliveredItem;
 use super::portable::{self, PortableInteraction};
+use super::presentation::{self, CardDocument, CatalogCard, Catalogs, PresentedStimulus};
 use super::recorded;
 use super::session::{AttemptSession, begin_reading};
 use super::{AttemptState, not_found};
-use crate::api::authentication::{Candidate, Credential};
 use crate::api::body::Members;
 use crate::api::problem::{
     ApiCredentialProblems, ApiError, CandidateSessionTokenProblems, Code, Problem,
 };
 use crate::asset_urls;
+use crate::asset_urls::AssetUrls;
+use crate::attempts::authentication::Candidate;
+use crate::content::cache::ContentCache;
 use crate::content::cached_test::{CachedItem, CachedTest};
-use crate::content::presentation::{self, CardDocument, CatalogCard, Catalogs, PresentedStimulus};
 use crate::database::Transaction;
 use crate::deliveries::ReviewPolicy;
 use crate::id::AttemptId;
-use crate::instance::Instance;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 use provatia_api::QtiValue;
 
@@ -151,25 +154,23 @@ struct ReviewedItem {
 )]
 pub(crate) async fn review(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
+    State(asset_urls): State<AssetUrls>,
     attempt: Result<Path<String>, PathRejection>,
 ) -> Result<Json<AttemptReview>, ApiError> {
-    let verified = candidate.verify_in_snapshot(&instance).await?;
+    let verified = candidate.verify_in_snapshot(&cache).await?;
     let id = verified.attempt(&attempt?.0)?;
-    let (mut transaction, attempt) = AttemptSession::begin_completed(
-        verified.opening,
-        &instance.content_cache,
-        (candidate.tenant, id),
-    )
-    .await?
-    .ok_or_else(|| {
-        ApiError::new(
-            Code::AttemptNotCompleted,
-            "the attempt is not completed, so it has no review",
-        )
-    })?;
+    let (mut transaction, attempt) =
+        AttemptSession::begin_completed(verified.opening, &cache, (candidate.tenant, id))
+            .await?
+            .ok_or_else(|| {
+                ApiError::new(
+                    Code::AttemptNotCompleted,
+                    "the attempt is not completed, so it has no review",
+                )
+            })?;
     let policy = attempt.record.review_policy;
-    let grant = AssetGrant::current(&mut transaction, &instance, &attempt).await?;
+    let grant = AssetGrant::current(&mut transaction, &asset_urls, &attempt).await?;
     let at_end = attempt
         .session
         .feedback(&attempt.record.content)
@@ -189,7 +190,7 @@ pub(crate) async fn review(
     } else {
         let delivered = attempt.delivered_content(&mut transaction).await?;
         let reviewed = Reviewed {
-            instance: &instance,
+            cache: &cache,
             candidate: &candidate,
             attempt: &attempt,
             delivered: &delivered,
@@ -208,7 +209,7 @@ pub(crate) async fn review(
         items: reviewed.items,
         not_presented: reviewed.not_presented,
         not_reviewable: reviewed.not_reviewable,
-        asset_urls_valid_seconds: grant.seconds_valid(&instance, attempt.record.now),
+        asset_urls_valid_seconds: grant.seconds_valid(&asset_urls, attempt.record.now),
     }))
 }
 
@@ -223,7 +224,7 @@ struct ReviewedItems {
 
 /// What the review of an attempt's items is made with.
 struct Reviewed<'a> {
-    instance: &'a Instance,
+    cache: &'a ContentCache,
     candidate: &'a Candidate,
     attempt: &'a AttemptSession,
     /// The content the attempt was delivered, whose markup the candidate
@@ -276,7 +277,7 @@ impl Reviewed<'_> {
             let markup = self.markup(planned, delivered, &mut catalogs)?;
             let stimuli = presentation::stimuli(
                 transaction,
-                (&self.instance.content_cache, self.candidate.tenant),
+                (self.cache, self.candidate.tenant),
                 (self.delivered, delivered),
                 self.grant.signed(),
                 &mut catalogs,
@@ -416,7 +417,7 @@ impl AttemptReviewPolicy {
 )]
 pub(crate) async fn set_review_policy(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     attempt: Result<Path<String>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<StatusCode, ApiError> {
@@ -424,12 +425,8 @@ pub(crate) async fn set_review_policy(
     let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
     let request = AttemptReviewPolicy::read(body)?;
     // A time limit or an end that has passed completes the attempt first.
-    let (mut transaction, _) = begin_reading(
-        &credential.database,
-        &instance.content_cache,
-        (credential.tenant, id),
-    )
-    .await?;
+    let (mut transaction, _) =
+        begin_reading(&credential.database, &cache, (credential.tenant, id)).await?;
     let state: AttemptState = sqlx::query_scalar(
         "UPDATE retrievable_attempts SET review_policy = $2 WHERE attempt_id = $1 RETURNING state",
     )

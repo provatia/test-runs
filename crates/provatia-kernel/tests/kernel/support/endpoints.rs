@@ -1,5 +1,5 @@
 //! Every endpoint the description lists, called against the conventions of
-//! `specs/kernel/api-conventions`: its kind of credential, its versioned
+//! `specs/services/api-conventions`: its kind of credential, its versioned
 //! path, its typed identifiers, its problem documents, the limits of its
 //! body, and the pages of its list, as the test of the conventions and the
 //! scan of the event log call them.
@@ -12,7 +12,7 @@ use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::documents::{IMAGE, item, item_ref, section, stimulus, test};
+use super::documents::{IMAGE, item, item_ref, section};
 use super::operations::{Body, EVERY_SCOPE, Kind, OPERATIONS};
 use super::{
     Api, CANDIDATE, CONFIGURED_OPERATOR_CREDENTIAL, Checked, OperatorClient, TenantClient,
@@ -43,23 +43,23 @@ impl Secret {
 /// conventions` "Request size").
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 /// The deepest nesting of a JSON body's arrays and objects
-/// (`specs/kernel/api-conventions` "JSON nesting").
+/// (`specs/services/api-conventions` "JSON nesting").
 const MAX_NESTING: usize = 32;
-/// The most results on a page (`specs/kernel/api-conventions` "Page
+/// The most results on a page (`specs/services/api-conventions` "Page
 /// size").
 const MAX_LIMIT: usize = 100;
-/// The QTI identifier of the item of [`content_of_a_root`], which no other
+/// The QTI identifier of the item of [`root_with_an_item`], which no other
 /// content holds.
 pub(crate) const ROOT_ITEM_QTI_IDENTIFIER: &str = "moons-of-mars";
 
 /// An operation of the description.
 struct Operation {
     method: Method,
-    /// Its path template, such as `/v1/items/{item}`.
+    /// Its path template, such as `/v1/content/{content}`.
     path: String,
-    /// The prefix of each of its path parameters that is an identifier, by
-    /// the parameter's name, read from its schema's pattern.
-    identifiers: BTreeMap<String, String>,
+    /// The prefixes that each of its path parameters that is an identifier
+    /// may have, by the parameter's name, read from its schema's pattern.
+    identifiers: BTreeMap<String, Vec<String>>,
     /// Its query parameters, by name.
     query: BTreeSet<String>,
     /// The media types of its request body.
@@ -112,15 +112,15 @@ impl Setup {
                 if let Some((_, value)) = replaced.filter(|(replaced, _)| *replaced == name) {
                     return value.to_owned();
                 }
-                if let Some(prefix) = operation.identifiers.get(name) {
+                if let Some(prefixes) = operation.identifiers.get(name) {
+                    let prefix = prefixes[0].as_str();
                     return self
                         .resources
-                        .get(prefix.as_str())
+                        .get(prefix)
                         .cloned()
                         .unwrap_or_else(|| format!("{prefix}_01m92px12tetsrnqd61a3davm3"));
                 }
                 match name {
-                    "content" => self.resources["itm"].clone(),
                     "item_key" => "I1".to_owned(),
                     "version" | "revision" => "1".to_owned(),
                     "grant" => self.asset.0.clone(),
@@ -146,8 +146,7 @@ impl Setup {
             "list_content_references" => {
                 let name = format!("added-{number}");
                 self.client
-                    .post_document(
-                        "/v1/sections",
+                    .create_content(
                         &self.resources["rot"],
                         &format!("added/{number}.xml"),
                         &section(&name, "Added", &item_ref("M1", "../items/moons.xml")),
@@ -159,7 +158,7 @@ impl Setup {
                 let item = self.add_item(number).await.created_id();
                 self.client
                     .merge_patch(
-                        &format!("/v1/items/{item}"),
+                        &format!("/v1/content/{item}"),
                         &json!({ "topic": format!("Topic {number}") }),
                     )
                     .await
@@ -227,8 +226,7 @@ impl Setup {
     /// Creates an item, the `number`th resource added.
     async fn add_item(&self, number: usize) -> Checked {
         self.client
-            .post_document(
-                "/v1/items",
+            .create_content(
                 &self.resources["rot"],
                 &format!("added/{number}.xml"),
                 &item(&format!("added-{number}"), "Added", None),
@@ -303,8 +301,12 @@ fn operations(description: &Value) -> BTreeMap<String, Operation> {
                         None => &parameter["schema"],
                     };
                     let pattern = schema["pattern"].as_str()?;
-                    let prefix = pattern.strip_prefix('^')?.split('_').next()?;
-                    Some((parameter["name"].as_str()?.to_owned(), prefix.to_owned()))
+                    let (prefixes, _) = pattern.strip_prefix('^')?.split_once('_')?;
+                    let prefixes = prefixes.trim_matches(['(', ')']).split('|');
+                    Some((
+                        parameter["name"].as_str()?.to_owned(),
+                        prefixes.map(str::to_owned).collect(),
+                    ))
                 })
                 .collect();
             let query = operation["parameters"]
@@ -344,8 +346,7 @@ fn operations(description: &Value) -> BTreeMap<String, Operation> {
 }
 
 /// The installation of the calls: a tenant holding the planets test, a
-/// delivery of it, an attempt, and a root holding an item, a section, and a
-/// stimulus.
+/// delivery of it, an attempt, and a root holding an item.
 async fn set_up(url: &Url) -> Setup {
     let operator = OperatorClient::new(url).await;
     let tenant = operator.create_tenant("Northfield", "main").await["id"]
@@ -375,7 +376,7 @@ async fn set_up(url: &Url) -> Setup {
         panic!("an asset URL is /v1/assets/<grant>/<root>/<path>: {asset}")
     };
 
-    let [root, item, section, stimulus] = content_of_a_root(&client).await;
+    let (root, item) = root_with_an_item(&client).await;
     let credentials = operator
         .get(&format!("/v1/tenants/{tenant}/credentials"))
         .await
@@ -391,8 +392,6 @@ async fn set_up(url: &Url) -> Setup {
         ),
         ("rot", root),
         ("itm", item),
-        ("sec", section),
-        ("stm", stimulus),
         ("tst", test),
         ("dlv", delivery),
         ("att", attempt),
@@ -434,10 +433,10 @@ async fn fill_lists(setup: &Setup) {
     }
 }
 
-/// A new root of `client`'s tenant holding an image, an item of the QTI
-/// identifier [`ROOT_ITEM_QTI_IDENTIFIER`], a section, and a stimulus, and
-/// the identifiers of the root and of the content.
-pub(crate) async fn content_of_a_root(client: &TenantClient) -> [String; 4] {
+/// The identifiers of a new root of `client`'s tenant that holds an image,
+/// and of the item in it, whose QTI identifier is
+/// [`ROOT_ITEM_QTI_IDENTIFIER`].
+pub(crate) async fn root_with_an_item(client: &TenantClient) -> (String, String) {
     let root = client.create_root().await;
     let image = client
         .upload(
@@ -449,35 +448,12 @@ pub(crate) async fn content_of_a_root(client: &TenantClient) -> [String; 4] {
         )
         .await;
     assert_eq!(image.status, StatusCode::CREATED);
-    let created = async |collection: &str, at: &str, document: String| {
-        client
-            .post_document(collection, &root, at, &document, None)
-            .await
-            .created_id()
-    };
-    let item = created(
-        "/v1/items",
-        "items/moons.xml",
-        item(ROOT_ITEM_QTI_IDENTIFIER, "Moons", None),
-    )
-    .await;
-    let section = created(
-        "/v1/sections",
-        "sections/moons.xml",
-        section(
-            "moons-section",
-            "Moons",
-            &item_ref("M1", "../items/moons.xml"),
-        ),
-    )
-    .await;
-    let stimulus = created(
-        "/v1/stimuli",
-        "stimuli/moons.xml",
-        stimulus("moons-stimulus", "Moons"),
-    )
-    .await;
-    [root, item, section, stimulus]
+    let item = item(ROOT_ITEM_QTI_IDENTIFIER, "Moons", None);
+    let item = client
+        .create_content(&root, "items/moons.xml", &item, None)
+        .await
+        .created_id();
+    (root, item)
 }
 
 /// Fails unless `response` is a problem document with `status` and `code`,
@@ -598,8 +574,9 @@ async fn check_versioned_path(setup: &Setup, endpoint: &Endpoint<'_>) {
 /// Typed identifiers: an identifier of another type in the endpoint's path
 /// is not found, with the type expected stated.
 async fn check_typed_identifiers(setup: &Setup, endpoint: &Endpoint<'_>) {
-    for (parameter, prefix) in &endpoint.operation.identifiers {
-        let other = if prefix == "att" { "dlv" } else { "att" };
+    for (parameter, prefixes) in &endpoint.operation.identifiers {
+        let last = prefixes.last().expect("an identifier has a prefix");
+        let other = if last == "att" { "dlv" } else { "att" };
         let wrong = format!("{other}_01m92px12tetsrnqd61a3davm3");
         let path = setup.path(endpoint.operation, Some((parameter, &wrong)));
         let response = setup
@@ -612,7 +589,7 @@ async fn check_typed_identifiers(setup: &Setup, endpoint: &Endpoint<'_>) {
         assert!(
             detail.as_str().is_some_and(|detail| {
                 detail.starts_with("expected the identifier of")
-                    && detail.ends_with(&format!("{prefix}_"))
+                    && detail.ends_with(&format!("{last}_"))
             }),
             "{context} states the type expected: {detail}"
         );
@@ -1005,7 +982,7 @@ impl EveryEndpoint {
             .await;
         assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
         for (key, code) in [
-            ("k".repeat(256).as_str(), "invalid_request"),
+            ("another request", "invalid_request"),
             (used, "idempotency_key_reused"),
         ] {
             for (name, operation) in &self.operations {
@@ -1092,63 +1069,30 @@ impl EveryEndpoint {
     /// `request` of the operation `name`, with a body and a query that it
     /// accepts.
     fn served(&self, name: &str, request: RequestBuilder) -> RequestBuilder {
-        let resources = &self.setup.resources;
-        let placed = |document: String| {
-            let place = [("root", resources["rot"].as_str()), ("path", "new.xml")];
-            (place, document)
+        let placed = |request: RequestBuilder, path: &str| {
+            let root = self.setup.resources["rot"].as_str();
+            request.query(&[("root", root), ("path", path)])
         };
-        // New content has a QTI identifier of its own, and a new version that
-        // of the content.
-        let identified = |held: &'static str| {
-            if name.ends_with("_version") {
-                held
-            } else {
-                "new"
-            }
-        };
-        let ((place, document), body) = match name {
-            "create_asset" => {
-                return request
-                    .query(&[("root", resources["rot"].as_str()), ("path", "new.png")])
-                    .header("content-type", "image/png")
-                    .body(provatia_service_testing::content::file(IMAGE));
-            }
-            "import_package" => {
-                return request
-                    .header("content-type", "application/zip")
-                    .body(archive(&files()));
-            }
-            "create_item" | "create_item_version" => (
-                placed(item(identified(ROOT_ITEM_QTI_IDENTIFIER), "New", None)),
-                None,
-            ),
-            "create_section" | "create_section_version" => (
-                placed(section(
-                    identified("moons-section"),
-                    "New",
-                    &item_ref("M1", "items/moons.xml"),
-                )),
-                None,
-            ),
-            "create_stimulus" | "create_stimulus_version" => {
-                (placed(stimulus(identified("moons-stimulus"), "New")), None)
-            }
-            "create_test" | "create_test_version" => (
-                placed(test(
-                    identified("planets"),
-                    &item_ref("M1", "items/moons.xml"),
-                )),
-                None,
-            ),
-            _ => (placed(String::new()), Some(self.members(name))),
-        };
-        match body {
-            Some(Value::Null) => request,
-            Some(members) => request.json(&members),
-            None => request
-                .query(&place)
+        let document = |request, identifier: &str| {
+            placed(request, "new.xml")
                 .header("content-type", "application/xml")
-                .body(document),
+                .body(item(identifier, "New", None))
+        };
+        match name {
+            "create_asset" => placed(request, "new.png")
+                .header("content-type", "image/png")
+                .body(provatia_service_testing::content::file(IMAGE)),
+            "import_package" => request
+                .header("content-type", "application/zip")
+                .body(archive(&files())),
+            // New content has a QTI identifier of its own, and a new version
+            // that of the content.
+            "create_content" => document(request, "new"),
+            "create_content_version" => document(request, ROOT_ITEM_QTI_IDENTIFIER),
+            _ => match self.members(name) {
+                Value::Null => request,
+                members => request.json(&members),
+            },
         }
     }
 

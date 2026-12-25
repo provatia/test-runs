@@ -5,35 +5,29 @@
 use std::sync::Arc;
 
 use provatia_kernel_client::{
-    AttemptId, CandidateId, EventQuery, EventType, EventWait, KernelUrl, StartAttempt,
+    AttemptId, CandidateId, EventQuery, EventType, EventWait, StartAttempt,
 };
 use provatia_kernel_testing::{IssuedCredential, candidate_status};
 use provatia_platform::access::Role;
 use provatia_platform::database::Database;
 use provatia_platform::following::{Follower, Following};
-use provatia_platform::kernel::Kernel;
 use provatia_platform::metrics::Lags;
-use provatia_platform::queue::{Work, Worker};
+use provatia_platform::worker::Worker;
 use provatia_service_testing::free_address;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, SendChecked, sealing_key};
+use crate::instance::{Answer, Instance, SendChecked, kernel_at};
 use crate::support::{
-    Published, SCOPES, erasure_completed, every_row, kernel, marked_by_one, send, taken_attempt,
+    Published, SCOPES, erasure_completed, every_row, kernel, marked_by_one, taken_attempt,
 };
 
 /// The answer to an erasure of the candidate record `record`.
 async fn erase(instance: &Instance, session: &str, record: &str) -> Answer {
     instance
-        .with_session(
-            Method::DELETE,
-            &format!("/v1/candidate-records/{record}"),
-            session,
-        )
-        .send_checked()
+        .delete(&format!("/v1/candidate-records/{record}"), session)
         .await
 }
 
@@ -44,14 +38,14 @@ async fn record_of(published: &Published, entry: usize) -> Value {
     let record = entries[entry]["candidate_record"]
         .as_str()
         .expect("a record");
-    send(
-        &published.instance,
-        &published.session,
-        (Method::GET, &format!("/v1/candidate-records/{record}")),
-        None,
-        StatusCode::OK,
-    )
-    .await
+    published
+        .instance
+        .get(
+            &format!("/v1/candidate-records/{record}"),
+            &published.session,
+        )
+        .await
+        .json_with(StatusCode::OK)
 }
 
 /// The text of the member `name` of `value`.
@@ -81,23 +75,21 @@ async fn erased_without_a_kernel() -> (Instance, IssuedCredential, Value) {
     let session = instance
         .staff_session(organization, "dewi@example.org", &[Role::Administrator])
         .await;
-    let record = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/candidate-records"),
-        Some(&json!({ "name": "Budi Santoso", "reference": "NISN-0042" })),
-        StatusCode::CREATED,
-    )
-    .await;
+    let record = instance
+        .post(
+            "/v1/candidate-records",
+            &session,
+            &json!({ "name": "Budi Santoso", "reference": "NISN-0042" }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     let accepted = erase(&instance, &session, text(&record, "id")).await;
     assert_eq!(accepted.status(), StatusCode::ACCEPTED);
     let gone = instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("/v1/candidate-records/{}", text(&record, "id")),
             &session,
         )
-        .send_checked()
         .await;
     assert_eq!(gone.status(), StatusCode::NOT_FOUND);
     (instance, credential, record)
@@ -109,22 +101,15 @@ async fn reaching_the_kernel(instance: &Instance) -> (Follower, Worker) {
     let database = Database::open(instance.database.pool.clone())
         .await
         .expect("the outbox of another instance");
-    let kernel =
-        Kernel::new(KernelUrl::new(provatia_kernel_testing::kernel_url()).expect("a kernel URL"));
+    let kernel = kernel_at(provatia_kernel_testing::kernel_url().as_str());
     let follower = Follower::start(Following {
         database: database.clone(),
-        secret_keys: sealing_key(),
         kernel: kernel.clone(),
         descriptions: Arc::default(),
         numberings: Arc::default(),
         lags: Lags::default(),
     });
-    let worker = Worker::start(Work {
-        database,
-        kernel,
-        secret_keys: sealing_key(),
-    });
-    (follower, worker)
+    (follower, Worker::start(database, kernel))
 }
 
 /// Returns once the erasure of `record`, made to have been accepted long
@@ -181,14 +166,10 @@ async fn an_erased_record_takes_its_entries_and_its_result_and_leaves_the_others
     let first_entries = format!("/v1/examinations/{}/entries", published.examination);
     let results = format!("/v1/examinations/{}/results", published.examination);
     for path in [first_entries, second_entries, results] {
-        let listed = send(
-            instance,
-            &administrator,
-            (Method::GET, &path),
-            None,
-            StatusCode::OK,
-        )
-        .await;
+        let listed = instance
+            .get(&path, &administrator)
+            .await
+            .json_with(StatusCode::OK);
         assert_eq!(listed["data"].as_array().map(Vec::len), Some(1), "{listed}");
         assert!(!listed.to_string().contains(text(&budi, "reference")));
         assert!(
@@ -253,17 +234,15 @@ async fn a_completed_erasure_leaves_the_candidate_in_no_row() {
         .await;
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
     let taken: Value = published.take(&marker).await.json();
-    send(
-        &published.instance,
-        &marker,
-        (
-            Method::POST,
+    published
+        .instance
+        .post(
             &format!("/v1/responses/{}/marks", text(&taken, "id")),
-        ),
-        Some(&json!({ "values": { "SCORE": 4 }, "comment": "Names the oxide" })),
-        StatusCode::CREATED,
-    )
-    .await;
+            &marker,
+            &json!({ "values": { "SCORE": 4 }, "comment": "Names the oxide" }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;

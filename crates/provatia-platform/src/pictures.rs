@@ -25,7 +25,7 @@ use crate::api::problem::ApiError;
 use crate::turns::{TURN_WAIT, turn};
 
 /// The bytes of a picture's file at most: 10 MiB.
-pub const MAX_PICTURE_BYTES: usize = 10 * 1024 * 1024;
+pub(crate) const MAX_PICTURE_BYTES: usize = 10 * 1024 * 1024;
 /// The pixels of a picture on a side at most.
 const MAX_SIDE_PIXELS: u32 = 10_000;
 /// The bytes held of a picture while it is decoded at most: 96 MiB.
@@ -92,7 +92,7 @@ fn within_bounds(width: u32, height: u32, held: u64) -> Result<(), PictureError>
 /// The turn of the picture an instance makes: one at a time, since one takes
 /// more memory than anything else a request asks for.
 #[derive(Debug, Clone)]
-pub struct Making(Arc<Semaphore>);
+pub(crate) struct Making(Arc<Semaphore>);
 
 impl Default for Making {
     fn default() -> Self {
@@ -136,10 +136,6 @@ pub(crate) async fn made(
 }
 
 /// `picture` as a JPEG of the `quality`, of 100, without its transparency.
-///
-/// # Errors
-///
-/// Returns the encoder's error.
 pub(crate) fn jpeg_of(picture: DynamicImage, quality: u8) -> Result<Vec<u8>, PictureError> {
     let mut file = Vec::new();
     JpegEncoder::new_with_quality(&mut file, quality).encode_image(&picture.into_rgb8())?;
@@ -147,10 +143,6 @@ pub(crate) fn jpeg_of(picture: DynamicImage, quality: u8) -> Result<Vec<u8>, Pic
 }
 
 /// `picture` as a PNG, with its transparency.
-///
-/// # Errors
-///
-/// Returns the encoder's error.
 pub(crate) fn png_of(picture: &DynamicImage) -> Result<Vec<u8>, PictureError> {
     let mut file = Vec::new();
     picture.write_with_encoder(PngEncoder::new(&mut file))?;

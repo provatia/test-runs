@@ -42,6 +42,7 @@ pub const EVENT_LIFETIME: Duration = Duration::from_hours(90 * 24);
 /// assert_eq!(of_another.read(&written), None);
 /// ```
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::Type), sqlx(transparent))]
 pub struct EventPosition(i64);
 
 impl EventPosition {

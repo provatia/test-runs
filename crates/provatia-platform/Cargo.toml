@@ -24,7 +24,8 @@ image.workspace = true
 jiff.workspace = true
 krilla.workspace = true
 opentelemetry = { workspace = true, features = ["metrics"] }
-provatia-api.workspace = true
+provatia-api = { workspace = true, features = ["sqlx"] }
+provatia-authoring.workspace = true
 provatia-kernel-client.workspace = true
 provatia-qti.workspace = true
 provatia-qti-package.workspace = true

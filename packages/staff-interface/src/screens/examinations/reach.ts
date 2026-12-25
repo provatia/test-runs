@@ -1,7 +1,7 @@
 /**
  * Whether a staff member acts on the whole of an examination, or on the
  * candidates of the rooms they are assigned to alone
- * (`specs/platform/access` "Operations on the whole of an examination").
+ * (`specs/platform/assignments` "Operations on the whole of an examination").
  */
 import type { ExaminationInFull, Me } from "@provatia/platform-client";
 

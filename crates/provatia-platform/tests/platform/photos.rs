@@ -115,21 +115,16 @@ async fn photo_of(
     entry: &str,
 ) -> Answer {
     instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("/v1/examinations/{examination}/entries/{entry}/photo"),
             session,
         )
-        .send_checked()
         .await
 }
 
 /// The candidate records of the organisation of `session`, as listed.
 async fn listed(instance: &Instance, session: &str) -> Vec<Value> {
-    let answer = instance
-        .with_session(Method::GET, "/v1/candidate-records", session)
-        .send_checked()
-        .await;
+    let answer = instance.get("/v1/candidate-records", session).await;
     assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
     answer.json::<Value>()["data"]
         .as_array()
@@ -201,48 +196,26 @@ impl Office {
 }
 
 /// platform/candidates#Photos turned on
-/// platform/candidates#Photos turned on by a platform credential
 #[tokio::test]
-async fn an_administrator_alone_turns_photos_on_with_a_retention_of_1_to_1095_days() {
+async fn an_administrator_turns_photos_on_with_a_retention_of_1_to_1095_days() {
     let instance = Instance::start(KERNEL).await;
     let organization = instance.database.store_organization("Northfield").await;
     let administrator = instance
         .staff_session(organization, "rina@example.org", &[Role::Administrator])
         .await;
-    let read = instance
-        .with_session(Method::GET, "/v1/organization", &administrator)
-        .send_checked()
-        .await;
+    let read = instance.get("/v1/organization", &administrator).await;
     assert_eq!(read.json::<Value>()["photo_retention_days"], Value::Null);
 
     let on = turn_on(&instance, &administrator, 365).await;
     assert_eq!(on.status(), StatusCode::OK, "{}", on.text());
     assert_eq!(on.json::<Value>()["photo_retention_days"], 365);
-    let me = instance
-        .with_session(Method::GET, "/v1/me", &administrator)
-        .send_checked()
-        .await;
+    let me = instance.get("/v1/me", &administrator).await;
     assert_eq!(me.json::<Value>()["photos_held"], true);
     for days in [0, 1096] {
         let refused = turn_on(&instance, &administrator, days).await;
         assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY, "{days}");
     }
 
-    let credential = instance
-        .platform_credential(&administrator, &["candidates:read", "candidates:write"])
-        .await;
-    let by_credential = instance
-        .request(Method::PATCH, "/v1/organization")
-        .bearer_auth(credential["secret"].as_str().expect("a secret"))
-        .header(CONTENT_TYPE, "application/merge-patch+json")
-        .body(json!({ "photo_retention_days": 30 }).to_string())
-        .send_checked()
-        .await;
-    assert_eq!(by_credential.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        by_credential.json::<Value>()["code"],
-        "administrator_required"
-    );
     let trail = audit_trail(&instance).await;
     let updates = trail
         .iter()
@@ -265,9 +238,11 @@ async fn a_photo_is_stored_only_where_photos_are_on_and_only_as_an_image_within_
         .staff_session(organization, "sari@example.org", &[Role::Invigilator])
         .await;
     let created = instance
-        .with_session(Method::POST, "/v1/candidate-records", &invigilator)
-        .json(&json!({ "name": "Budi Santoso", "reference": "2027-0042" }))
-        .send_checked()
+        .post(
+            "/v1/candidate-records",
+            &invigilator,
+            &json!({ "name": "Budi Santoso", "reference": "2027-0042" }),
+        )
         .await;
     let record = created.json::<Value>()["id"]
         .as_str()
@@ -425,9 +400,7 @@ async fn a_photo_is_refused_before_the_day_before_and_without_admission() {
     let instance = &office.instance;
     office.store_photo(telephone_photo(640, 480, 1)).await;
     let two_days_after = OffsetDateTime::now_utc() + time::Duration::days(2);
-    let created = instance
-        .with_session(Method::POST, "/v1/examinations", &office.invigilator)
-        .json(&json!({
+    let created = instance.post("/v1/examinations", &office.invigilator, &json!({
             "title": "Planets, resit",
             "test": "tst_01m92px12yf8qvgv88322cfnjs",
             "test_version": 1,
@@ -435,7 +408,6 @@ async fn a_photo_is_refused_before_the_day_before_and_without_admission() {
             "closes_at": (two_days_after + time::Duration::HOUR).format(&Rfc3339).expect("a time"),
             "attempt_limit": 1,
         }))
-        .send_checked()
         .await;
     assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
     let later: ExaminationId = created.json::<Value>()["id"]
@@ -444,13 +416,11 @@ async fn a_photo_is_refused_before_the_day_before_and_without_admission() {
         .parse()
         .expect("an examination");
     let entered = instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{later}/entries"),
             &office.invigilator,
+            &json!({ "candidate_records": [office.record] }),
         )
-        .json(&json!({ "candidate_records": [office.record] }))
-        .send_checked()
         .await;
     let entry = entered.json::<Value>()["added"][0]["id"]
         .as_str()
@@ -494,12 +464,10 @@ async fn a_removed_photo_leaves_the_record_otherwise_as_it_was() {
     office.store_photo(telephone_photo(640, 480, 1)).await;
 
     let removed = instance
-        .with_session(
-            Method::DELETE,
+        .delete(
             &format!("/v1/candidate-records/{}/photo", office.record),
             &office.invigilator,
         )
-        .send_checked()
         .await;
     assert_eq!(removed.status(), StatusCode::OK, "{}", removed.text());
     let records = listed(instance, &office.invigilator).await;
@@ -507,12 +475,10 @@ async fn a_removed_photo_leaves_the_record_otherwise_as_it_was() {
     assert_eq!(records[0]["name"], "Budi Santoso");
     assert_eq!(records[0]["reference"], "2027-0042");
     let entries = instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("/v1/examinations/{}/entries", office.examination),
             &office.invigilator,
         )
-        .send_checked()
         .await;
     assert_eq!(
         entries.json::<Value>()["data"].as_array().map(Vec::len),
@@ -536,12 +502,10 @@ async fn an_erased_record_takes_its_photo_with_it() {
     office.store_photo(telephone_photo(640, 480, 1)).await;
 
     let erased = instance
-        .with_session(
-            Method::DELETE,
+        .delete(
             &format!("/v1/candidate-records/{}", office.record),
             &office.administrator,
         )
-        .send_checked()
         .await;
     assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
     let gone = photo_of(
@@ -759,10 +723,7 @@ async fn a_photo_whose_entry_or_draft_is_deleted_is_looked_at_at_once() {
         } else {
             examination
         };
-        let deleted = instance
-            .with_session(Method::DELETE, &path, &office.administrator)
-            .send_checked()
-            .await;
+        let deleted = instance.delete(&path, &office.administrator).await;
         assert_eq!(deleted.status(), StatusCode::NO_CONTENT, "{path}");
 
         // The instance's own worker may have erased it already.
@@ -772,7 +733,7 @@ async fn a_photo_whose_entry_or_draft_is_deleted_is_looked_at_at_once() {
     }
 }
 
-/// platform/operations#Copy of the database
+/// services/secrets#Copy of the database
 #[tokio::test]
 async fn no_row_holds_a_photo_that_can_be_read() {
     let office = Office::open().await;

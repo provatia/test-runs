@@ -33,10 +33,7 @@ async fn an_examination_without_an_open_attempt_is_observed_without_the_kernel_a
         .bearer_auth(issued["secret"].as_str().expect("a secret"))
         .send_checked()
         .await;
-    let by_invigilator = instance
-        .with_session(Method::GET, &path, &session)
-        .send_checked()
-        .await;
+    let by_invigilator = instance.get(&path, &session).await;
 
     assert_eq!(by_service.status(), StatusCode::OK);
     let by_service: Value = by_service.json();
@@ -62,31 +59,16 @@ async fn an_entry_is_observed_with_the_time_it_last_began_to_wait_until_it_is_re
         .await;
     let path = format!("/v1/examinations/{examination}");
     let enter = async || {
-        let entered = instance
-            .request(Method::POST, "/v1/entry")
-            .json(&json!({ "access_code": code }))
-            .send_checked()
-            .await;
+        let entered = instance.enter(&code).await;
         assert_eq!(entered.status(), StatusCode::CREATED);
     };
     let refuse = async || {
         let refused = instance
-            .with_session(
-                Method::POST,
-                &format!("{path}/entries/{entry}/refusal"),
-                &session,
-            )
-            .send_checked()
+            .post(&format!("{path}/entries/{entry}/refusal"), &session, None)
             .await;
         assert_eq!(refused.status(), StatusCode::OK);
     };
-    let observe = async |path: String| -> Value {
-        instance
-            .with_session(Method::GET, &path, &session)
-            .send_checked()
-            .await
-            .json()
-    };
+    let observe = async |path: String| -> Value { instance.get(&path, &session).await.json() };
 
     let pool = &instance.database.pool;
     enter().await;

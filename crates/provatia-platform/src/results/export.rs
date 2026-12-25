@@ -23,7 +23,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, KernelProblems, Problem, ResultsReadProblems};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::candidates::CandidateRecord;
 use crate::csv;
 use crate::database::{organization_snapshot, organization_transaction};
@@ -77,10 +77,7 @@ const COLUMNS: [&str; 9] = [
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The results", body = String, content_type = "text/csv"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsReadProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
@@ -96,7 +93,7 @@ pub(crate) async fn export(
     let turn = results::turn(&state, organization).await?;
     let (mut transaction, mut found, _) =
         published_or_closed(&state, organization, actor, read).await?;
-    if found.rank.is_some() {
+    if found.settings.rank.is_some() {
         // Before the snapshot the export reads, which writes nothing.
         transaction.commit().await?;
         let mut computing = organization_transaction(state.pool(), organization).await?;
@@ -115,7 +112,7 @@ pub(crate) async fn export(
                 ranked: None,
             })
             .collect();
-    let ranking = match &found.rank {
+    let ranking = match &found.settings.rank {
         Some(rank) => Some(Ranking::load(&mut transaction, rank, &mut entries).await?),
         None => None,
     };
@@ -235,10 +232,6 @@ impl Ranking {
     /// That of an examination that ranks by `rank`, each of whose entries
     /// `entries`, of the organisation `transaction` acts for, is given its
     /// rank.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error.
     async fn load(
         transaction: &mut PgConnection,
         rank: &Rank,

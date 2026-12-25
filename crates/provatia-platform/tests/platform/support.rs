@@ -1,23 +1,25 @@
 //! The kernel the tests configure the assessment platform with, the staff
-//! members they create, enrol, and sign in, the audit trail they read, and
-//! an examination published without a kernel.
+//! members they create, enrol, and sign in, the audit trail they read, an
+//! examination published without a kernel, and a question and a passage.
 
 use std::process::Output;
 
+use provatia_authoring::questions::look::Look;
+use provatia_authoring::questions::passage::Passage;
+use provatia_authoring::questions::points::Points;
+use provatia_authoring::questions::typed::{Accepted, Typed};
+use provatia_authoring::questions::{Answers, Asked, Common, Question};
 use provatia_kernel_client::DeliveryId;
 use provatia_platform::access::Role;
 use provatia_platform::candidates::{self, NewCandidateRecord};
 use provatia_platform::database::organization_transaction;
 use provatia_platform::endpoints::DESCRIPTION;
-use provatia_platform::examinations::context::ContextValues;
-use provatia_platform::examinations::linking::LinkingItems;
 use provatia_platform::examinations::window::Window;
 use provatia_platform::examinations::{
-    self, Admission, CandidatesRead, DeviceCheck, NewExamination, ResultsReleased, access_codes,
-    entries,
+    self, CandidatesRead, ExaminationSettings, access_codes, entries,
 };
 use provatia_platform::id::{EntryId, ExaminationId, OrganizationId, StaffMemberId, TestId};
-use provatia_platform::marking::settings::MarkingSettings;
+use provatia_qti::Identifier;
 use provatia_service::transactions::Transaction;
 use reqwest::Url;
 use serde_json::{Value, json};
@@ -223,44 +225,16 @@ fn numbered_down(entries: &[EntryId]) -> Vec<(EntryId, i32)> {
     entries.iter().copied().zip((1..=count).rev()).collect()
 }
 
-/// "Planets, January", open from a minute before `now` for an hour.
-fn january(now: OffsetDateTime) -> NewExamination {
-    NewExamination {
-        title: "Planets, January".parse().expect("a title"),
-        test: TestId::from(Uuid::from_u128(2)),
-        test_version: 1,
-        window: Window::new(
-            now - time::Duration::MINUTE,
-            now + time::Duration::HOUR,
-            None,
-        )
-        .expect("a window"),
-        attempt_limit: 1,
-        marking: MarkingSettings::OneMarker,
-        candidates_read: CandidatesRead::Score,
-        admission: Admission::Invigilator,
-        device_check: DeviceCheck::None,
-        end_waits_for_answers: false,
-        answers_final_when_chosen: false,
-        exposure_limit_percent: None,
-        break_minutes: None,
-        start_code_minutes: None,
-        part_schedule: Vec::new(),
-        linking_items: LinkingItems::new(),
-        time_warning_minutes: 5,
-        offered_supports: None,
-        results_released: ResultsReleased::ByStaff,
-        solutions_shown: None,
-        candidates_may_cancel: false,
-        context_values: ContextValues::default(),
-        cohort_scores: Vec::new(),
-        rank: None,
-        score_board: false,
-        score_reports: false,
-        marker_comments_shown: false,
-        safe_exam_browser: false,
-        browser_exam_keys: Vec::new(),
-    }
+/// "Planets, January", open from a minute before `now` for an hour, whose
+/// candidates read their score.
+fn january(now: OffsetDateTime) -> ExaminationSettings {
+    let title = "Planets, January".parse().expect("a title");
+    let test = (TestId::from(Uuid::from_u128(2)), 1);
+    let (opens_at, closes_at) = (now - time::Duration::MINUTE, now + time::Duration::HOUR);
+    let window = Window::new(opens_at, closes_at, None).expect("a window");
+    let mut settings = ExaminationSettings::new(title, test, window);
+    settings.candidates_read = CandidatesRead::Score;
+    settings
 }
 
 /// As [`published_entries`], on `instance`.
@@ -346,4 +320,47 @@ pub(crate) async fn published_on(
         })
         .collect();
     (instance, organization, examination.id, opened)
+}
+
+/// The QTI identifier `text`.
+pub(crate) fn identifier(text: &str) -> Identifier {
+    text.parse().expect("an identifier")
+}
+
+/// The question "Which?", whose answer "Mars" is typed.
+pub(crate) fn question() -> Question {
+    Question {
+        common: Common {
+            title: "Mars".to_owned(),
+            language: "en".parse().expect("a language"),
+            passage: None,
+            sounds: Vec::new(),
+            videos: Vec::new(),
+            help: Vec::new(),
+            instructions: None,
+            explanation: None,
+            questions: None,
+        },
+        asked: Asked {
+            text: "<p>Which?</p>".parse().expect("a text"),
+            points: Some(Points::ONE),
+            look: Look::default(),
+        },
+        answers: Answers::Typed(Typed {
+            accepted: Accepted::Text(vec!["Mars".to_owned()]),
+            wrong_costs: Points::ZERO,
+        }),
+    }
+}
+
+/// The passage "Which?".
+pub(crate) fn passage() -> Passage {
+    Passage {
+        title: "Mars".to_owned(),
+        language: "en".parse().expect("a language"),
+        text: "<p>Which?</p>".parse().expect("a text"),
+        sounds: Vec::new(),
+        videos: Vec::new(),
+        help: Vec::new(),
+    }
 }

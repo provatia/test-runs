@@ -16,6 +16,7 @@ getrandom.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+sqlx = { workspace = true, optional = true, features = ["derive", "uuid"] }
 thiserror.workspace = true
 time = { workspace = true, features = ["parsing"] }
 tokio = { workspace = true, features = ["rt", "time"] }
@@ -27,6 +28,11 @@ uuid.workspace = true
 futures-util.workspace = true
 peak_alloc.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+
+[features]
+# Reads and writes identifiers and the values of enumerations as PostgreSQL
+# holds them, for the services.
+sqlx = ["dep:sqlx"]
 
 [lints]
 workspace = true

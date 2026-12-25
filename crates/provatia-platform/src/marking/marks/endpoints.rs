@@ -25,10 +25,7 @@ use crate::api::change::{Access, Changed, authorized, change_once};
 use crate::api::idempotency::{IdempotencyKey, Once, recorded};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, JsonProblems, KernelProblems, MarksReadProblems, MarksWriteChangeProblems,
-    Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::cohort_scoring;
 use crate::database::organization_transaction;
 use crate::examinations;
@@ -41,11 +38,10 @@ use crate::marking::{self, HeldResponse, MAX_COMMENT_CHARACTERS, ResponseState};
 use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, StaffActor};
 use crate::state::ApiState;
-use crate::text::bounded_lines;
 
 /// A request to record a mark.
 #[derive(Debug, ToSchema)]
-pub(crate) struct RecordMark {
+struct RecordMark {
     /// A value for each outcome to mark, by its identifier: a number of the
     /// outcome's type within its range.
     #[schema(value_type = Object)]
@@ -67,8 +63,7 @@ impl RecordMark {
                 .ok_or_else(|| "must be an object".to_owned())
         });
         let comment = members.optional("comment", |value| {
-            bounded_lines(&member::string(value)?, MAX_COMMENT_CHARACTERS)
-                .map_err(|error| error.to_string())
+            member::lines(value, MAX_COMMENT_CHARACTERS)
         });
         members.finish(values.map(|values| Self { values, comment }))
     }
@@ -278,12 +273,8 @@ fn reserved_to(
     request_body(content = RecordMark, content_type = "application/json"),
     responses(
         (status = 201, description = "The mark", body = RecordedMark),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        MarksWriteChangeProblems,
-        (status = 404, description = "No response of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The response is not reserved to the marker: `response_not_reserved`; or the kernel holds other scores for it, from an earlier mark: `response_scored`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The response is not reserved to the marker: `response_not_reserved`; or the kernel holds other scores for it, from an earlier mark: `response_scored`"),
+        (status = 422, description = "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
@@ -465,7 +456,7 @@ async fn reserved(
     transaction.commit().await?;
     Ok(Reserved {
         held,
-        settings: examination.marking,
+        settings: examination.settings.marking,
         marks,
         pending,
     })
@@ -574,7 +565,7 @@ fn scored_otherwise(response: ResponseToMarkId) -> ApiError {
 /// A mark, as the API writes it.
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(as = Mark)]
-pub(crate) struct MarkView {
+struct MarkView {
     /// Its identifier.
     id: MarkId,
     /// Who gave it: the identifier of a staff member or of a platform
@@ -668,10 +659,6 @@ impl MarksOfResponse {
     params(("response" = ResponseToMarkId, Path, description = "The response, which the result of its attempt names")),
     responses(
         (status = 200, description = "The marks and the corrections", body = MarksOfResponse),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        MarksReadProblems,
-        (status = 404, description = "No response of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
     ),
     security(("staff_session" = ["marks:read"]), ("platform_credential" = ["marks:read"])),
 )]

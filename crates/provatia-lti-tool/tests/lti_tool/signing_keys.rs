@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use provatia_lti_tool::signing_keys::{self, Insertion, ParsedKeys};
+use provatia_lti_tool::signing_keys::{self, NewKey, ParsedKeys};
 use provatia_lti_tool_testing::{Installation, ToolDatabase, secret_keys};
 use provatia_service_testing::http_client;
 use serde_json::Value;
@@ -59,7 +59,7 @@ async fn an_instance_starting_while_another_stores_a_key_waits_and_stores_none()
     let pool = database.pool.clone();
     let starting =
         tokio::spawn(
-            async move { signing_keys::insert(&pool, &secret_keys(), Insertion::First).await },
+            async move { signing_keys::insert(&pool, &secret_keys(), NewKey::First).await },
         );
     waiting_locks(&database.pool, 1).await;
     storing.commit().await.expect("the other instance's commit");
@@ -165,7 +165,7 @@ async fn a_rotated_key_is_published_at_once_and_signs_from_a_minute_later() {
     assert_eq!(signing(&tool).await, rotated);
 }
 
-/// lti/tool#Message signed before rotation
+/// lti/messages#Message signed before rotation
 #[tokio::test]
 async fn the_previous_key_is_published_a_minute_after_a_rotation() {
     let tool = Installation::start(KERNEL).await;
@@ -175,7 +175,7 @@ async fn the_previous_key_is_published_a_minute_after_a_rotation() {
     assert!(published(&tool).await.contains(&previous));
 }
 
-/// lti/tool#Previous key withdrawn
+/// lti/messages#Previous key withdrawn
 #[tokio::test]
 async fn the_previous_key_is_withdrawn_11_minutes_after_a_rotation_and_deleted_by_the_next() {
     let tool = Installation::start(KERNEL).await;

@@ -2,7 +2,7 @@
 //! creation of an administrator by the operator, their passwords, and the
 //! sign-in links with which they set one.
 
-pub mod assignments;
+pub(crate) mod assignments;
 pub mod device_cookies;
 pub(crate) mod import;
 pub mod links;
@@ -13,7 +13,8 @@ pub mod sessions;
 pub(crate) mod sign_in;
 pub mod totp;
 
-use serde::Serialize;
+use provatia_api::text::{TextError, bounded};
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::slice;
 use std::str::FromStr;
@@ -23,9 +24,8 @@ use utoipa::ToSchema;
 use provatia_api::PageRequest;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
-use uuid::Uuid;
 
-use self::assignments::{Assignment, Room, StoredAssignment, assignments_column};
+use self::assignments::{Assignment, Room, assignments_column};
 use self::links::LinkKind;
 use self::passwords::Password;
 use crate::access::Role;
@@ -33,7 +33,7 @@ use crate::api::problem::{ApiError, Code};
 use crate::database::{directory_transaction, organization_transaction};
 use crate::id::{ExaminationId, OrganizationId, StaffMemberId};
 use crate::organizations;
-use crate::text::{TextError, bounded, composed};
+use crate::text::composed;
 
 /// The characters a display name holds at most.
 const MAX_DISPLAY_NAME_CHARACTERS: usize = 200;
@@ -91,8 +91,7 @@ pub struct DisplayName(String);
 
 impl DisplayName {
     /// The name as given.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -108,7 +107,7 @@ impl FromStr for DisplayName {
 provatia_api::named_values! {
     /// The locale the staff interface shows a staff member.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Locale("a locale", "A locale of the staff interface.") {
+    pub(crate) enum Locale("a locale", "A locale of the staff interface.") {
         /// English, `en`.
         English = "en",
         /// Indonesian, `id`.
@@ -123,13 +122,13 @@ provatia_api::named_values! {
 ///
 /// Returns the database's error, or that a role stored is none of this
 /// release's, as a decode error.
-pub async fn roles(
+pub(crate) async fn roles(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
 ) -> Result<Vec<Role>, sqlx::Error> {
     let roles: Vec<String> =
         sqlx::query_scalar("SELECT roles FROM staff_members WHERE staff_member_id = $1")
-            .bind(staff_member.uuid())
+            .bind(staff_member)
             .fetch_one(transaction)
             .await?;
     roles
@@ -141,11 +140,7 @@ pub async fn roles(
 /// Sets the locale `staff_member`, of the organisation `transaction` acts
 /// for, chose, or removes their choice when `locale` is `None`, and returns
 /// whether that changed it.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_locale(
+pub(crate) async fn update_locale(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
     locale: Option<Locale>,
@@ -154,8 +149,8 @@ pub async fn update_locale(
         "UPDATE staff_members SET locale = $2
          WHERE staff_member_id = $1 AND locale IS DISTINCT FROM $2",
     )
-    .bind(staff_member.uuid())
-    .bind(locale.map(Locale::name))
+    .bind(staff_member)
+    .bind(locale)
     .execute(transaction)
     .await?;
     Ok(updated.rows_affected() == 1)
@@ -164,145 +159,83 @@ pub async fn update_locale(
 /// Locks `staff_member`, of the organisation `transaction` acts for, until
 /// the transaction ends, so that a change read before it is made is not
 /// overtaken by another.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn lock(
+pub(crate) async fn lock(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT FROM staff_members WHERE staff_member_id = $1 FOR NO KEY UPDATE")
-        .bind(staff_member.uuid())
+        .bind(staff_member)
         .execute(transaction)
         .await?;
     Ok(())
 }
 
 /// A staff member, as an administrator reads them.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct StaffMember {
     /// Their identifier.
+    #[sqlx(rename = "staff_member_id")]
     pub id: StaffMemberId,
     /// The email address they sign in with, as it was given; `null` once it
     /// is removed.
     #[schema(required = true)]
-    pub email_address: Option<String>,
+    pub(crate) email_address: Option<String>,
     /// Their display name; `null` once it is removed.
     #[schema(required = true)]
-    pub display_name: Option<String>,
+    pub(crate) display_name: Option<String>,
     /// Their roles, one or more.
-    pub roles: Vec<Role>,
+    pub(crate) roles: Vec<Role>,
     /// The locale they chose, which they alone read.
     #[serde(skip)]
-    pub locale: Option<Locale>,
+    pub(crate) locale: Option<Locale>,
     /// Whether they hold a two-step verification secret, which an
     /// enrolment through a sign-in link gives and a reset removes.
-    pub enrolled: bool,
+    pub(crate) enrolled: bool,
     /// Whether they are active: a deactivated staff member cannot sign in.
-    pub active: bool,
+    pub(crate) active: bool,
     /// The sign-in link of theirs that awaits use, without the link, which
     /// only the response that issued it discloses; `null` when none has
     /// been issued, or it was used or expired.
+    #[sqlx(json(nullable))]
     #[schema(required = true)]
-    pub sign_in_link: Option<AwaitedLink>,
+    pub(crate) sign_in_link: Option<AwaitedLink>,
     /// The examinations, or rooms of them, they are assigned to, which an
     /// administrator gives: in an examination one of whose entries has a
     /// room, an invigilator or a coordinator who is not an administrator
     /// acts on the entries these cover alone.
-    pub assignments: Vec<Assignment>,
+    #[sqlx(json)]
+    pub(crate) assignments: Vec<Assignment>,
     /// When they were created.
     #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub(crate) created_at: OffsetDateTime,
 }
 
-/// The columns of a staff member, as [`StaffMember::read`] reads them.
-type Row = (
-    Uuid,
-    Option<String>,
-    Option<String>,
-    Vec<String>,
-    Option<String>,
-    bool,
-    bool,
-    Option<String>,
-    Option<OffsetDateTime>,
-    sqlx::types::Json<Vec<StoredAssignment>>,
-    OffsetDateTime,
-);
-
-/// The columns [`Row`] holds, in its order, of a staff member of the table
-/// `staff_members`; a sign-in link is read only while it can be used.
+/// The columns of a [`StaffMember`], of the table `staff_members`; a sign-in
+/// link is read only while it can be used.
 macro_rules! staff_member_columns {
     () => {
         concat!(
-        "staff_member_id, email_address, display_name, roles, locale, totp_secret IS NOT NULL,
-         deactivated_at IS NULL,
-         (SELECT link.kind FROM sign_in_links AS link
-          WHERE link.staff_member_id = staff_members.staff_member_id AND link.expires_at > now()),
-         (SELECT link.expires_at FROM sign_in_links AS link
-          WHERE link.staff_member_id = staff_members.staff_member_id AND link.expires_at > now()),
-         ", assignments_column!(), ",
-         created_at"
+            "staff_member_id, email_address, display_name, roles, locale,
+             totp_secret IS NOT NULL AS enrolled, deactivated_at IS NULL AS active,
+             (SELECT jsonb_build_object('kind', link.kind, 'expires_at', link.expires_at)
+              FROM sign_in_links AS link
+              WHERE link.staff_member_id = staff_members.staff_member_id
+                AND link.expires_at > now()) AS sign_in_link, ",
+            assignments_column!(),
+            " AS assignments, created_at"
         )
     };
 }
 
-impl StaffMember {
-    /// The staff member `row` holds.
-    fn read(
-        (
-            id,
-            email_address,
-            display_name,
-            roles,
-            locale,
-            enrolled,
-            active,
-            link_kind,
-            link_expires_at,
-            assignments,
-            created_at,
-        ): Row,
-    ) -> Result<Self, sqlx::Error> {
-        let sign_in_link = match link_kind.zip(link_expires_at) {
-            Some((kind, expires_at)) => Some(AwaitedLink {
-                kind: kind
-                    .parse()
-                    .map_err(|_| unknown("kind of sign-in link", &kind))?,
-                expires_at,
-            }),
-            None => None,
-        };
-        Ok(Self {
-            id: StaffMemberId::from(id),
-            email_address,
-            display_name,
-            roles: roles
-                .iter()
-                .map(|role| role.parse().map_err(|_| unknown("role", role)))
-                .collect::<Result<_, _>>()?,
-            locale: locale
-                .map(|locale| locale.parse().map_err(|_| unknown("locale", &locale)))
-                .transpose()?,
-            enrolled,
-            active,
-            sign_in_link,
-            assignments: assignments.0.into_iter().map(Assignment::from).collect(),
-            created_at,
-        })
-    }
-}
-
 /// A sign-in link that awaits use, as the API writes it.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[schema(as = AwaitedSignInLink)]
-pub struct AwaitedLink {
+pub(crate) struct AwaitedLink {
     /// Whether it is an invitation or a reset.
-    pub kind: LinkKind,
+    pub(crate) kind: LinkKind,
     /// When it expires.
     #[serde(with = "time::serde::rfc3339")]
-    pub expires_at: OffsetDateTime,
+    pub(crate) expires_at: OffsetDateTime,
 }
 
 /// The staff member `staff_member` of the organisation `transaction` acts
@@ -312,19 +245,18 @@ pub struct AwaitedLink {
 ///
 /// Returns the database's error, or that a role stored is none of this
 /// release's.
-pub async fn load(
+pub(crate) async fn load(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
 ) -> Result<Option<StaffMember>, sqlx::Error> {
-    let row: Option<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         staff_member_columns!(),
         " FROM staff_members WHERE staff_member_id = $1"
     ))
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .fetch_optional(transaction)
-    .await?;
-    row.map(StaffMember::read).transpose()
+    .await
 }
 
 /// A page of the staff members of the organisation `transaction` acts for,
@@ -334,11 +266,11 @@ pub async fn load(
 ///
 /// Returns the database's error, or that a role stored is none of this
 /// release's.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     page: PageRequest,
 ) -> Result<Vec<StaffMember>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         staff_member_columns!(),
         " FROM staff_members
@@ -348,8 +280,7 @@ pub async fn list(
     .bind(page.after().unwrap_or_default())
     .bind(page.rows_to_fetch())
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(StaffMember::read).collect()
+    .await
 }
 
 /// The organisation and the identifier of the staff member of the
@@ -364,7 +295,7 @@ pub async fn load_by_email_address(
     email_address: &EmailAddress,
 ) -> Result<Option<(OrganizationId, StaffMemberId)>, sqlx::Error> {
     let mut directory = directory_transaction(pool).await?;
-    let found: Option<(Uuid, Uuid)> = sqlx::query_as(
+    let found = sqlx::query_as(
         "SELECT organization_id, staff_member_id FROM staff_members
          WHERE lower(email_address) = lower($1)",
     )
@@ -372,12 +303,7 @@ pub async fn load_by_email_address(
     .fetch_optional(&mut *directory)
     .await?;
     directory.commit().await?;
-    Ok(found.map(|(organization, staff_member)| {
-        (
-            OrganizationId::from(organization),
-            StaffMemberId::from(staff_member),
-        )
-    }))
+    Ok(found)
 }
 
 /// A change to a staff member: each field given replaces theirs.
@@ -418,7 +344,7 @@ pub async fn update(
          AND (display_name, roles)
              IS DISTINCT FROM (coalesce($2, display_name), coalesce($3, roles))",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(change.display_name.map(DisplayName::as_str))
     .bind(roles)
     .execute(&mut *transaction)
@@ -449,7 +375,7 @@ pub async fn update(
 ///
 /// Returns that another staff member of the installation has the email
 /// address, or the database's error.
-pub async fn update_email_address(
+pub(crate) async fn update_email_address(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
     email_address: &EmailAddress,
@@ -458,7 +384,7 @@ pub async fn update_email_address(
         "UPDATE staff_members SET email_address = $2
          WHERE staff_member_id = $1 AND email_address <> $2",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(email_address.as_str())
     .execute(&mut *transaction)
     .await?;
@@ -477,7 +403,7 @@ async fn exists(
     staff_member: StaffMemberId,
 ) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar("SELECT EXISTS (SELECT FROM staff_members WHERE staff_member_id = $1)")
-        .bind(staff_member.uuid())
+        .bind(staff_member)
         .fetch_one(transaction)
         .await
 }
@@ -500,22 +426,21 @@ pub async fn update_deactivated(
     deactivated: bool,
 ) -> Result<Option<(StaffMember, bool)>, ChangeError> {
     lock_administration(transaction, organization).await?;
-    let changed: Option<Row> = sqlx::query_as(concat!(
+    let changed: Option<StaffMember> = sqlx::query_as(concat!(
         "UPDATE staff_members SET deactivated_at = CASE WHEN $2 THEN now() END
          WHERE staff_member_id = $1 AND (deactivated_at IS NOT NULL) <> $2
          RETURNING ",
         staff_member_columns!()
     ))
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .bind(deactivated)
     .fetch_optional(&mut *transaction)
     .await?;
-    let Some(changed) = changed else {
+    let Some(mut changed) = changed else {
         return Ok(load(transaction, staff_member)
             .await?
             .map(|unchanged| (unchanged, false)));
     };
-    let mut changed = StaffMember::read(changed)?;
     if deactivated {
         sessions::delete(transaction, staff_member).await?;
         links::delete(transaction, staff_member).await?;
@@ -547,7 +472,7 @@ pub async fn remove_name(
              password_hash = NULL, totp_secret = NULL, totp_last_step = NULL
          WHERE staff_member_id = $1 AND deactivated_at IS NOT NULL AND display_name IS NOT NULL",
     )
-    .bind(staff_member.uuid())
+    .bind(staff_member)
     .execute(&mut *transaction)
     .await?
     .rows_affected()
@@ -646,7 +571,7 @@ async fn lock_administration(
     sqlx::query(
         "SELECT organization_id FROM organizations WHERE organization_id = $1 FOR NO KEY UPDATE",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .execute(transaction)
     .await?;
     Ok(())
@@ -680,10 +605,8 @@ async fn insert_each(
     organization: OrganizationId,
     members: &[NewStaffMember<'_>],
 ) -> Result<Vec<Option<StaffMemberId>>, sqlx::Error> {
-    let identifiers: Vec<Uuid> = members
-        .iter()
-        .map(|_| StaffMemberId::generate().uuid())
-        .collect();
+    let identifiers: Vec<StaffMemberId> =
+        members.iter().map(|_| StaffMemberId::generate()).collect();
     let addresses: Vec<&str> = members
         .iter()
         .map(|member| member.email_address.as_str())
@@ -703,7 +626,7 @@ async fn insert_each(
                 .join(" ")
         })
         .collect();
-    let inserted: HashSet<Uuid> = sqlx::query_scalar(
+    let inserted: HashSet<StaffMemberId> = sqlx::query_scalar(
         "INSERT INTO staff_members
            (organization_id, staff_member_id, email_address, display_name, roles)
          SELECT $1, given.staff_member_id, given.email_address, given.display_name,
@@ -714,7 +637,7 @@ async fn insert_each(
          ON CONFLICT DO NOTHING
          RETURNING staff_member_id",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(&identifiers)
     .bind(&addresses)
     .bind(&names)
@@ -725,7 +648,7 @@ async fn insert_each(
     .collect();
     Ok(identifiers
         .into_iter()
-        .map(|identifier| inserted.contains(&identifier).then(|| identifier.into()))
+        .map(|identifier| inserted.contains(&identifier).then_some(identifier))
         .collect())
 }
 
@@ -775,7 +698,7 @@ async fn refuse_guessed(
 mod tests {
     use super::*;
 
-    use crate::text::TextError;
+    use provatia_api::text::TextError;
 
     /// platform/staff#Email address of 255 characters
     #[test]

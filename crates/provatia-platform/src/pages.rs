@@ -82,19 +82,19 @@ impl Pages {
     /// The router of the pages: the candidate interface under `candidate/`,
     /// the lookup page of a score report under `reports/`, and the staff
     /// interface for every other path.
-    pub fn router<S: Clone + Send + Sync + 'static>(self) -> Router<S> {
+    pub(crate) fn router(&self) -> Router {
         Router::new()
-            .nest_service(REPORTS_PATH, self.candidate.page::<()>(REPORT_PAGE))
+            .nest_service(REPORTS_PATH, self.candidate.page(REPORT_PAGE))
             .nest_service(
                 CANDIDATE_PATH,
                 self.candidate
-                    .router::<()>(None)
+                    .router(None)
                     .layer(SetResponseHeaderLayer::overriding(
                         CANDIDATE_PERMISSIONS.0,
                         CANDIDATE_PERMISSIONS.1,
                     )),
             )
-            .fallback_service(self.staff.router::<()>(Some(PAGE)))
+            .fallback_service(self.staff.router(Some(PAGE)))
     }
 }
 
@@ -117,7 +117,7 @@ impl Bundle {
     }
 
     /// The bundle's page `page` at every path, with the policy.
-    fn page<S: Clone + Send + Sync + 'static>(&self, page: &str) -> Router<S> {
+    fn page(&self, page: &str) -> Router {
         bundle::page(&self.directory, page).layer(SetResponseHeaderLayer::overriding(
             header::CONTENT_SECURITY_POLICY,
             self.policy.clone(),
@@ -126,10 +126,10 @@ impl Bundle {
 
     /// The bundle's files, every response with the policy; a path that
     /// names none shows `page`, if given.
-    fn router<S: Clone + Send + Sync + 'static>(self, page: Option<&str>) -> Router<S> {
+    fn router(&self, page: Option<&str>) -> Router {
         bundle::router(&self.directory, page).layer(SetResponseHeaderLayer::overriding(
             header::CONTENT_SECURITY_POLICY,
-            self.policy,
+            self.policy.clone(),
         ))
     }
 }

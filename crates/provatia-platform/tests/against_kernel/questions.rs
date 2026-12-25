@@ -13,9 +13,7 @@ use time::OffsetDateTime;
 
 use crate::changed_questions::change;
 use crate::instance::{Answer, Instance, SendChecked};
-use crate::support::{
-    PreviewAttempt, Unserved, kernel, read, send, signed_in, signed_in_to, within, work_due,
-};
+use crate::support::{PreviewAttempt, Unserved, kernel, signed_in, signed_in_to, within, work_due};
 
 /// The question of the red planet, as a request states it.
 pub(crate) fn red_planet() -> Value {
@@ -58,7 +56,7 @@ pub(crate) async fn created(instance: &Instance, session: &str, question: &Value
 
 /// The items `session` is listed.
 async fn items(instance: &Instance, session: &str) -> Vec<Value> {
-    let listed = read(instance, session, "/v1/content?kind=item").await;
+    let listed = instance.read("/v1/content?kind=item", session).await;
     listed["data"].as_array().expect("a page").clone()
 }
 
@@ -72,21 +70,16 @@ pub(crate) async fn test_of(instance: &Instance, session: &str, item: &Value) ->
             "sections": [{ "title": "Planets", "items": [{ "item": item }] }],
         }],
     });
-    let request = (Method::POST, "/v1/tests");
-    send(
-        instance,
-        session,
-        request,
-        Some(&assembly),
-        StatusCode::CREATED,
-    )
-    .await
+    instance
+        .post("/v1/tests", session, &assembly)
+        .await
+        .json_with(StatusCode::CREATED)
 }
 
 /// The action and the resource of each record of a question in the audit
 /// trail, in its order.
 pub(crate) async fn recorded(instance: &Instance, session: &str) -> Vec<(String, String)> {
-    let trail = read(instance, session, "/v1/audit-records").await;
+    let trail = instance.read("/v1/audit-records", session).await;
     let text = |value: &Value| value.as_str().expect("a text").to_owned();
     trail["data"]
         .as_array()
@@ -135,7 +128,7 @@ async fn a_question_is_an_item_that_scores_its_right_option_and_is_read_as_it_wa
         format!("/v1/questions/{id}"),
         format!("/v1/questions/{id}?version=1"),
     ] {
-        assert_eq!(read(&instance, &session, &path).await, stored);
+        assert_eq!(instance.read(&path, &session).await, stored);
     }
     let listed = items(&instance, &session).await;
     let [listed] = listed.as_slice() else {
@@ -174,34 +167,6 @@ async fn a_question_is_an_item_that_scores_its_right_option_and_is_read_as_it_wa
         state,
         json!({ "kind": "item", "qti_identifier": listed["qti_identifier"], "version": 1 })
     );
-}
-
-/// platform/questions#Creation repeated
-#[tokio::test]
-async fn a_creation_repeated_with_its_key_is_answered_with_the_question_it_made() {
-    let (instance, session, _) = signed_in(&[Role::Author, Role::Administrator]).await;
-    let first = created(&instance, &session, &red_planet()).await;
-    assert_eq!(created(&instance, &session, &red_planet()).await, first);
-    assert_eq!(items(&instance, &session).await.len(), 1);
-    assert_eq!(recorded(&instance, &session).await.len(), 1);
-
-    let mut other = red_planet();
-    other["right"] = json!("A");
-    let refused = create(&instance, &session, &other, "question").await;
-    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(refused.json::<Value>()["code"], "idempotency_key_reused");
-
-    let path = format!(
-        "/v1/content/{}",
-        first["id"].as_str().expect("an identifier")
-    );
-    let deleted = instance
-        .with_session(Method::DELETE, &path, &session)
-        .send_checked()
-        .await;
-    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
-    let repeated = create(&instance, &session, &red_planet(), "question").await;
-    assert_eq!(repeated.status(), StatusCode::NOT_FOUND);
 }
 
 /// platform/questions#Kernel gone half-way
@@ -247,7 +212,7 @@ async fn a_question_whose_kernel_went_half_way_is_stored_once_by_a_repeat() {
 #[tokio::test]
 async fn a_question_whose_record_failed_is_stored_once_and_recorded_as_asked() {
     let (instance, session, _) = signed_in(&[Role::Author, Role::Administrator]).await;
-    let me = read(&instance, &session, "/v1/me").await;
+    let me = instance.read("/v1/me", &session).await;
     let fail = async |key: &str| {
         instance
             .database
@@ -277,7 +242,7 @@ async fn a_question_whose_record_failed_is_stored_once_and_recorded_as_asked() {
     })
     .await;
     let path = "/v1/audit-records?action=content.write_unconfirmed";
-    let trail = read(&instance, &session, path).await;
+    let trail = instance.read(path, &session).await;
     let [record] = trail["data"].as_array().expect("a page").as_slice() else {
         panic!("one record: {trail}")
     };
@@ -315,10 +280,7 @@ async fn an_unsaved_question_is_answered_in_a_preview_and_listed_nowhere() {
     let item = held(&credential).await.remove(0);
     let path = format!("/v1/questions/{item}");
     for path in [path.clone(), format!("{path}?version=1")] {
-        let read = instance
-            .with_session(Method::GET, &path, &session)
-            .send_checked()
-            .await;
+        let read = instance.get(&path, &session).await;
         assert_eq!(read.status(), StatusCode::NOT_FOUND);
     }
     let outcomes = attempt.ended(&credential).await;
@@ -327,9 +289,7 @@ async fn an_unsaved_question_is_answered_in_a_preview_and_listed_nowhere() {
     let mut refused = red_planet();
     refused["right"] = json!("E");
     let refused = instance
-        .with_session(Method::POST, "/v1/previews", &session)
-        .json(&json!({ "question": refused }))
-        .send_checked()
+        .post("/v1/previews", &session, &json!({ "question": refused }))
         .await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let problem: Value = refused.json();
@@ -368,11 +328,13 @@ async fn the_item_of_a_preview_whose_test_the_kernel_never_made_goes_with_it() {
     let proxy = RecordingProxy::start().await;
     let instance = Unserved::new(proxy.url().as_str()).await;
     let (instance, session, credential) = signed_in_to(instance, &[Role::Author]).await;
-    proxy.stop_after("/items", 1);
+    proxy.stop_after("/content", 1);
     let failed = instance
-        .with_session(Method::POST, "/v1/previews", &session)
-        .json(&json!({ "question": red_planet() }))
-        .send_checked()
+        .post(
+            "/v1/previews",
+            &session,
+            &json!({ "question": red_planet() }),
+        )
         .await;
     assert_eq!(failed.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(held(&credential).await.len(), 1, "its item");

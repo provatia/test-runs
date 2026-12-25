@@ -10,8 +10,8 @@ secret() {
   od -An -N32 -tx1 /dev/urandom | tr -d ' \n'
 }
 
-# Prints 32 random bytes in base64, as a key the LTI tool or the assessment
-# platform seals its secrets with.
+# Prints 32 random bytes in base64, as a key that a service seals its
+# secrets with.
 sealing_key() {
   node --eval 'process.stdout.write(crypto.randomBytes(32).toString("base64"))'
 }

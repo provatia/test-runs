@@ -2,10 +2,7 @@
  * A request to the assessment platform's API from a page on its origin,
  * answered as a value or a refusal, never by a rejected promise.
  */
-import type { components } from "./openapi.js";
-
-/** A refusal's problem document. */
-type Problem = components["schemas"]["Problem"];
+import type { Problem } from "./openapi.js";
 
 /** What the API answered to a request. */
 export type Answer<Value> =

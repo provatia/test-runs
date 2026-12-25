@@ -1,6 +1,6 @@
 //! The assessment platform's HTTP endpoints: the router of every endpoint
-//! under `/v1`, its OpenAPI description, the health endpoints outside it, and
-//! a problem document with `not_found` for every other path.
+//! under `/v1`, its OpenAPI description, and a problem document with
+//! `not_found` for every other path under it.
 //!
 //! The router and the description are built from one list of handlers, so
 //! an endpoint under `/v1` is served exactly when it is described.
@@ -24,8 +24,8 @@ use utoipa::{Modify, OpenApi};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::api::problem::{ApiError, Problem, describe_suspension};
-use crate::api::{completion, health, session};
+use crate::api::problem::{ApiError, Problem, describe_problems};
+use crate::api::{completion, session};
 use crate::id::{FileId, OrganizationId};
 use crate::state::ApiState;
 use crate::{
@@ -56,9 +56,8 @@ pub static DESCRIPTION: LazyLock<String> = LazyLock::new(|| {
 });
 
 /// The HTTP API, with `state`: its endpoints under `/v1`, which answer a
-/// path of no endpoint with a problem document, and the health endpoints,
-/// each recording the route it matched for [`app`](crate::serve::app).
-pub fn router(state: ApiState) -> Router {
+/// path of no endpoint with a problem document.
+pub(crate) fn router(state: ApiState) -> Router {
     let router = router_and_description()
         .0
         .route(
@@ -67,7 +66,6 @@ pub fn router(state: ApiState) -> Router {
                 ApiError::not_found(format!("no endpoint of the API is at {}", uri.path()))
             }),
         )
-        .merge(health::router())
         .layer(middleware::from_fn(refuse_method::<ApiError>))
         .route_layer(middleware::from_fn(telemetry::record_route))
         .layer(middleware::from_fn(|request, next| {
@@ -83,7 +81,7 @@ pub fn router(state: ApiState) -> Router {
 fn router_and_description() -> (Router<ApiState>, Description) {
     let (router, mut description) =
         described(OpenApiRouter::with_openapi(Api::openapi()).nest("/v1", endpoints()));
-    describe_suspension(&mut description);
+    describe_problems(&mut description);
     (router, description)
 }
 

@@ -2,8 +2,8 @@
 # Installs the kernel, the LTI tool, and the assessment platform from their
 # release images on one machine, as an operator does, and tries what such an
 # installation promises. The end of the file lists the steps, each of which
-# goes on with what those before it left. docs/kernel.md#installation states
-# what it needs.
+# goes on with what those before it left. docs/installing.md states what it
+# needs.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # shellcheck source=SCRIPTDIR/../../scripts/lib/services.sh
@@ -12,10 +12,13 @@ source scripts/lib/services.sh
 # The bound of each command of Docker but the images' build.
 COMMAND_SECONDS=120
 # The bound of the administrator's first sign-in, which waits up to 10 s for
-# the authenticator's next time step.
-SIGN_IN_SECONDS=120
-# The bound of each step of an upgrade, whose wait for a kernel is of 30 s.
-UPGRADE_SECONDS=300
+# the authenticator's next time step, and of the examination they publish.
+ADMINISTRATOR_SECONDS=120
+# Its candidates: more than start while the installation is backed up.
+CANDIDATES=600
+# The bound of a block of the guide's commands, whose longest wait, for the
+# kernel of an upgrade, is of 30 s.
+BLOCK_SECONDS=300
 
 work=$(mktemp -d)
 root=$PWD
@@ -44,11 +47,11 @@ platform=$PROVATIA_PLATFORM_PUBLIC_URL
 certificate=$PROVATIA_CERTIFICATE_DIRECTORY/fullchain.pem
 
 installation() {
-  docker compose --file installation/compose.yaml --file installation/compose.host-network.yaml \
+  docker compose --file "$root/installation/compose.yaml" --file "$root/installation/compose.host-network.yaml" \
     --project-name "provatia-installation-test-$$" "$@"
 }
 published() {
-  docker compose --file installation/compose.yaml --file installation/compose.proxy.yaml \
+  docker compose --file "$root/installation/compose.yaml" --file "$root/installation/compose.proxy.yaml" \
     --project-name "provatia-installation-test-$$" "$@"
 }
 cleanup() {
@@ -119,30 +122,35 @@ stop_candidates() {
   tail -n 1 "$work/candidates"
 }
 
-# Prints the commands of a shell block of docs/kernel.md: the second argument
-# is its number under the heading of the first.
+# Prints the commands of a shell block of the operator's guide, which is
+# docs/installing.md and docs/operating.md: the second argument is its number
+# under the heading of the first.
 commands_of() {
   awk -v heading="$1" -v block="$2" '
     /^#+ / { here = $0 == heading }
     /^ *```$/ { inside = 0 }
     here && inside && count == block { print; found = 1 }
     here && /^ *```sh$/ { inside = 1; count++ }
-    END { if (!found) { print "docs/kernel.md gives no block " block " of " heading > "/dev/stderr"; exit 1 } }
-  ' docs/kernel.md
+    END { if (!found) { print "the guide gives no block " block " of " heading > "/dev/stderr"; exit 1 } }
+  ' "$root/docs/installing.md" "$root/docs/operating.md"
 }
+
+# Runs the commands of a shell block of the guide, given by its heading and
+# its number, in the test's own directory, to which their files go.
+follow() (
+  commands=$(commands_of "$1" "$2") || exit 1
+  cd "$work"
+  eval "$commands"
+)
 
 # The kernel is ready, and lists the content of a tenant whose API credential
 # its image issued.
 #
-# kernel/operations#Installation from the image
+# services/operations#Kernel run from its image
 install_services() {
-  local service tenant listed
+  local tenant listed
   build_images kernel lti-tool platform
-  bounded "$COMMAND_SECONDS" installation up --detach --wait postgres </dev/null
-  for service in kernel lti-tool platform; do
-    run_image "$service" migrate </dev/null
-  done
-  bounded "$COMMAND_SECONDS" installation up --detach </dev/null
+  bounded "$BLOCK_SECONDS" follow "## On one machine" 5 </dev/null
   wait_for 60 probe --fail "$kernel/health/ready"
 
   tenant=$(run_image kernel tenant create --name "Example School" </dev/null)
@@ -155,7 +163,7 @@ install_services() {
 # A learner's launch from the test learning platform shows the player, whose
 # bundle and stylesheets the tool serves.
 #
-# lti/tool#Installation from the image
+# services/operations#LTI tool run from its image
 launch_learner() {
   local issuer form player file
   cargo build --locked --package provatia-test-learning-platform
@@ -187,24 +195,49 @@ launch_learner() {
   done
 }
 
-# An administrator whom the platform's image created opens their invitation
-# link at the platform's address, and signs in to the staff interface.
+# The administrator of the first organisation opens their invitation link at
+# the platform's address, signs in to the staff interface, and publishes an
+# examination.
 #
-# platform/operations#Installation from the image
+# services/operations#Assessment platform run from its image
 sign_administrator_in() {
-  local organization invitation signed_in
-  organization=$(run_image --interactive platform organization create --name "Example School" <<<"$credential")
-  invitation=$(run_image platform staff create-administrator --organization "$organization" \
-    --email-address rina@example.org --display-name "Rina Halim" </dev/null)
+  local invitation
+  invitation=$(bounded "$BLOCK_SECONDS" follow "### The first organisation" 1 </dev/null)
   wait_for 60 probe --fail "${platform}health/ready"
-  signed_in=$(bounded "$SIGN_IN_SECONDS" node installation/test/administrator-sign-in.ts "$invitation" rina@example.org </dev/null)
-  [ "$signed_in" = "Rina Halim" ] || fail "the administrator signed in as no staff member of theirs: $signed_in"
+  bounded "$ADMINISTRATOR_SECONDS" node installation/test/administrator.ts "$invitation" rina@example.org \
+    "$CANDIDATES" </dev/null >"$work/administrator"
+  [ "$(head -n 1 "$work/administrator")" = "Rina Halim" ] ||
+    fail "the administrator signed in as no staff member of theirs: $(head -n 1 "$work/administrator")"
+  tail -n +2 "$work/administrator" >"$work/access-codes"
+}
+
+# While candidates start their examination, the commands of the guide back the
+# installation up. They restore it once everything it held is deleted, and
+# each candidate goes on.
+#
+# services/operations#Installation backed up during an examination
+restore_backup() {
+  node installation/test/examination-candidates.ts "$platform" start <"$work/access-codes" >"$work/started" &
+  candidates_pid=$!
+  wait_for 60 test -s "$work/started"
+  bounded "$BLOCK_SECONDS" follow "## Backup" 1 </dev/null
+  kill -TERM "$candidates_pid"
+  wait "$candidates_pid" || fail "a candidate did not start while the installation was backed up"
+  candidates_pid=
+  tail -n 1 "$work/started"
+
+  bounded "$COMMAND_SECONDS" installation down --volumes </dev/null
+  bounded "$BLOCK_SECONDS" follow "## Backup" 2 </dev/null
+  bounded "$COMMAND_SECONDS" installation up --detach </dev/null
+  wait_for 60 probe --fail "$kernel/health/ready"
+  wait_for 60 probe --fail "${platform}health/ready"
+  bounded "$COMMAND_SECONDS" node installation/test/examination-candidates.ts "$platform" finish <"$work/access-codes"
 }
 
 # The kernel, told to stop, answers an import whose archive's last byte is
 # sent 15 s after the rest, past the 10 s that Docker grants by default.
 #
-# kernel/operations#Shutdown during a response save
+# services/operations#Termination during a save
 stop_during_import() {
   local archive=$work/planets.zip size import_pid containers container status
   size=$(wc -c <"$archive")
@@ -230,8 +263,10 @@ stop_during_import() {
 
 # The proxy publishes the three over HTTPS, and sends no page, no credential,
 # and no launch on that came without it. Docker is told to start again
-# whichever container stops by itself. Inside the services' network, the
-# kernel is reached by its public name.
+# whichever container stops by itself, and to bound its log. Inside the
+# services' network, the kernel is reached by its public name.
+#
+# services/operations#Installation left to itself
 publish_services() {
   local expected name path status answered containers container
   mkdir "$PROVATIA_CERTIFICATE_DIRECTORY"
@@ -249,8 +284,9 @@ publish_services() {
   done
   containers=$(published ps --all --quiet </dev/null)
   for container in $containers; do
-    [ "$(docker inspect --format '{{.HostConfig.RestartPolicy.Name}}' "$container")" = unless-stopped ] ||
-      fail "Docker does not start again $(docker inspect --format '{{.Name}}' "$container"), once it stops by itself"
+    [ "$(docker inspect --format '{{.HostConfig.RestartPolicy.Name}} {{.HostConfig.LogConfig.Type}}' "$container")" = \
+      "unless-stopped local" ] ||
+      fail "Docker does not start $(docker inspect --format '{{.Name}}' "$container") again, or keeps its whole log"
   done
   bounded "$COMMAND_SECONDS" published exec --no-TTY proxy curl --silent --show-error --fail --output /dev/null \
     --cacert /etc/provatia/certificates/fullchain.pem "https://kernel.$PROVATIA_DOMAIN/health/ready" </dev/null
@@ -303,17 +339,15 @@ runs_newest() {
   done
 }
 
-# Runs the commands of the argument's shell block of docs/kernel.md, "An
-# installation by Compose", whose dumps go to the test's own directory.
+# Follows the argument's shell block of "An installation by Compose" on the
+# installation that the proxy publishes.
 upgrade() (
   # The commands of the guide call it.
   # shellcheck disable=SC2329
   installation() {
-    (cd "$root" && published "$@")
+    published "$@"
   }
-  commands=$(commands_of "### An installation by Compose" "$1") || exit 1
-  cd "$work"
-  eval "$commands"
+  follow "### An installation by Compose" "$1"
 )
 REPLACE_KERNEL=2
 UPGRADE_OTHERS=3
@@ -332,35 +366,35 @@ upgrade_during_examination() {
 
   earlier=$(published ps --quiet kernel </dev/null)
   release_next kernel 'CMD ["--version"]'
-  if bounded "$UPGRADE_SECONDS" upgrade "$REPLACE_KERNEL" </dev/null; then
+  if bounded "$BLOCK_SECONDS" upgrade "$REPLACE_KERNEL" </dev/null; then
     fail "the upgrade went on with a kernel that does not start"
   fi
   serving=$(published ps --quiet kernel </dev/null)
   grep --quiet "$earlier" <<<"$serving" || fail "the upgrade stopped the earlier kernel for one that does not start"
   docker rm --force "$(grep --invert-match "$earlier" <<<"$serving")" >/dev/null
   release_next kernel 'CMD ["serve"]'
-  bounded "$UPGRADE_SECONDS" upgrade "$REPLACE_KERNEL" </dev/null
+  bounded "$BLOCK_SECONDS" upgrade "$REPLACE_KERNEL" </dev/null
   runs_newest kernel
 
   earlier_lti_tool=$(docker image inspect --format '{{.Id}}' "$(image_of lti-tool)")
   earlier_platform=$(docker image inspect --format '{{.Id}}' "$(image_of platform)")
   release_next lti-tool 'CMD ["serve"]'
   release_next platform 'ENTRYPOINT ["/none"]'
-  if bounded "$UPGRADE_SECONDS" upgrade "$UPGRADE_OTHERS" </dev/null; then
+  if bounded "$BLOCK_SECONDS" upgrade "$UPGRADE_OTHERS" </dev/null; then
     fail "the upgrade went on with a platform whose migration failed"
   fi
-  bounded "$UPGRADE_SECONDS" upgrade "$RESTORE_OTHERS" </dev/null
+  bounded "$BLOCK_SECONDS" upgrade "$RESTORE_OTHERS" </dev/null
   bounded "$COMMAND_SECONDS" published start lti-tool platform </dev/null
   wait_behind_proxy lti exams
   release_next platform 'ENTRYPOINT ["/usr/local/bin/provatia-platform"]' 'CMD ["serve"]'
-  bounded "$UPGRADE_SECONDS" upgrade "$UPGRADE_OTHERS" </dev/null
+  bounded "$BLOCK_SECONDS" upgrade "$UPGRADE_OTHERS" </dev/null
   runs_newest kernel lti-tool platform
   wait_behind_proxy kernel lti exams
 
   # Back from the new two once they have started. The images of the earlier
   # release get their names again, as a build from its checkout gives them.
   bounded "$COMMAND_SECONDS" published stop lti-tool platform </dev/null
-  bounded "$UPGRADE_SECONDS" upgrade "$RESTORE_OTHERS" </dev/null
+  bounded "$BLOCK_SECONDS" upgrade "$RESTORE_OTHERS" </dev/null
   for service in lti-tool platform; do
     earlier_images+=("$(docker image inspect --format '{{.Id}}' "$(image_of "$service")")")
   done
@@ -397,7 +431,7 @@ server() {
 }
 
 # Runs, as the user postgres on the server of the first argument, the commands
-# of a shell block of docs/kernel.md: the heading and the number that follow.
+# of a shell block of the guide: the heading and the number that follow.
 on_server() {
   local container commands
   container=$(server "$1")
@@ -413,7 +447,7 @@ is_followed_by() {
 }
 
 # While candidates answer, PostgreSQL loses its primary, and then the standby
-# left. The commands of docs/kernel.md, "Losing a machine", go on with a
+# left. The commands of docs/operating.md, "Losing a machine", go on with a
 # standby, to which the services' name of PostgreSQL moves, and no answer
 # acknowledged before is missing.
 #
@@ -479,6 +513,7 @@ stop_services() {
 install_services
 launch_learner
 sign_administrator_in
+restore_backup
 stop_during_import
 publish_services
 exceed_bounds

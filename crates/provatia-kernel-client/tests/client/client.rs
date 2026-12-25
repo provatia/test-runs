@@ -295,7 +295,7 @@ async fn an_import_and_a_description_over_a_mebibyte_are_read() {
     assert!(description.len() > 1024 * 1024);
     let kernel = StandIn::start(StatusCode::OK, "application/json", description).await;
     let described = client_of(&kernel, "")
-        .describe_test_version(
+        .describe_content_version(
             &TestId::from("tst_01m92px12yf8qvgv88322cfnjs".to_owned()),
             1,
         )
@@ -554,7 +554,7 @@ async fn a_problem_with_a_code_the_client_does_not_know_keeps_the_code() {
     );
 }
 
-/// platform/operations#Kernel that redirects
+/// services/operations#Kernel that redirects
 #[tokio::test]
 async fn a_redirect_is_not_followed() {
     let elsewhere = StandIn::start(StatusCode::OK, "application/json", DELIVERY.as_bytes()).await;
@@ -653,7 +653,7 @@ async fn an_answer_declared_longer_than_its_bound_is_not_read() {
             .map(drop),
         declaring(300_000_001)
             .await
-            .describe_item_version(&item(), 1)
+            .describe_content_version(&item(), 1)
             .await
             .map(drop),
         declaring(1_073_741_825)

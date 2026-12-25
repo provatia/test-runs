@@ -10,7 +10,7 @@ pub(crate) use stand_in_kernel::{
     served_delivery, served_description, served_result,
 };
 
-use provatia_lti_tool::signing_keys::{self, Insertion};
+use provatia_lti_tool::signing_keys::{self, NewKey};
 use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation};
 use sqlx::PgPool;
 use tokio::task::JoinHandle;
@@ -29,7 +29,7 @@ pub(crate) async fn rotate(tool: &Installation) -> String {
     signing_keys::insert(
         &tool.database.pool,
         &tool.configuration.secret_keys,
-        Insertion::Rotation,
+        NewKey::Rotation,
     )
     .await
     .expect("a rotation")

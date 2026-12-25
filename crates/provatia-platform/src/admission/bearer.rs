@@ -166,7 +166,7 @@ pub(super) fn outside_safe_exam_browser(
 ) -> bool {
     matches!(token.standing, Standing::Waiting | Standing::Admitted)
         && matches!(entry.state, EntryState::Waiting | EntryState::Admitted)
-        && examination.safe_exam_browser
+        && examination.settings.safe_exam_browser
         && !hashes.verified(examination)
 }
 
@@ -191,17 +191,12 @@ pub(super) async fn refuse_outside_safe_exam_browser(
         return refusal;
     };
     let suspended = async {
-        let pool = state.pool();
-        let mut transaction = organization_transaction(pool, organization).await?;
+        let mut transaction = organization_transaction(state.pool(), organization).await?;
         let of = (examination.id, entry.id, attempt);
         let suspension =
             PersistentIntervention::suspension(&mut transaction, organization, of).await?;
         transaction.commit().await?;
-        let client = state
-            .kernel
-            .client(pool, &state.secret_keys, organization)
-            .await?;
-        suspension.carry_out(pool, &client, organization).await
+        suspension.carry_out(&state.tenant(organization)).await
     }
     .await;
     if let Err::<(), TenantError>(error) = suspended {

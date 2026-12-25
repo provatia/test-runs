@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use provatia_kernel_client::{ContentKind, ResourceId};
+use provatia_kernel_client::ItemId;
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::content::deletion::lock_test;
@@ -26,8 +26,7 @@ use crate::questions::created;
 use crate::support::questions_of_each_kind::marked_kinds;
 use crate::support::{
     Published, Unserved, examination_members, import_package, kernel, numbered_package,
-    open_window, package_of, read, send, signed_in, signed_in_to, with_test_parts, within,
-    work_due,
+    open_window, package_of, signed_in, signed_in_to, with_test_parts, within, work_due,
 };
 
 /// The answer to an import of the planets package with `session`.
@@ -44,18 +43,13 @@ async fn import_planets(instance: &Instance, session: &str) -> Answer {
 /// `session`.
 async fn delete(instance: &Instance, session: &str, content: &str) -> Answer {
     instance
-        .with_session(Method::DELETE, &format!("/v1/content/{content}"), session)
-        .send_checked()
+        .delete(&format!("/v1/content/{content}"), session)
         .await
 }
 
 /// The answer to an export of `body` with `session`.
 async fn export(instance: &Instance, session: &str, body: &Value) -> Answer {
-    instance
-        .with_session(Method::POST, "/v1/exports", session)
-        .json(body)
-        .send_checked()
-        .await
+    instance.post("/v1/exports", session, body).await
 }
 
 /// The number of audit records of `action`, and of events of `kind`.
@@ -75,7 +69,9 @@ async fn recorded(instance: &Instance, action: &str, kind: &str) -> (i64, i64) {
 
 /// The identifiers of the content objects of `kind` the item bank lists.
 async fn listed(instance: &Instance, session: &str, kind: &str) -> Vec<String> {
-    read(instance, session, &format!("/v1/content?kind={kind}")).await["data"]
+    instance
+        .read(&format!("/v1/content?kind={kind}"), session)
+        .await["data"]
         .as_array()
         .expect("a page of content")
         .iter()
@@ -118,11 +114,7 @@ async fn the_planets_package_is_imported_and_its_test_listed() {
         "{imported}"
     );
 
-    let tests: Value = instance
-        .with_session(Method::GET, "/v1/content?kind=test", &session)
-        .send_checked()
-        .await
-        .json();
+    let tests: Value = instance.get("/v1/content?kind=test", &session).await.json();
     let listed = tests["data"].as_array().expect("a page of tests");
     assert_eq!(listed.len(), 1, "{tests}");
     assert_eq!(listed[0]["qti_identifier"], "planets");
@@ -226,7 +218,7 @@ async fn a_package_with_an_undeclared_response_is_refused_at_the_interaction() {
                     .is_some_and(|detail| detail.contains("RESPONSE_2"))),
         "{problem}"
     );
-    let content = read(&instance, &session, "/v1/content").await;
+    let content = instance.read("/v1/content", &session).await;
     assert_eq!(content["data"], json!([]), "the item bank is unchanged");
 }
 
@@ -246,8 +238,8 @@ async fn content_of_the_kind_test_lists_the_tests_with_their_versions() {
     let revised = import_package(&instance, &session, &numbered_package("second", 16..=30)).await;
     assert_eq!(revised.status(), StatusCode::CREATED, "{}", revised.text());
 
-    let tests = read(&instance, &session, "/v1/content?kind=test").await;
-    let items = read(&instance, &session, "/v1/content?kind=item").await;
+    let tests = instance.read("/v1/content?kind=test", &session).await;
+    let items = instance.read("/v1/content?kind=item", &session).await;
 
     let listed: Vec<(&str, &str, u64)> = tests["data"]
         .as_array()
@@ -278,18 +270,20 @@ async fn a_content_object_is_read_by_its_identifier_as_the_list_shows_it() {
             imported.text()
         );
     }
-    let page = read(&instance, &session, "/v1/content").await;
+    let page = instance.read("/v1/content", &session).await;
     let listed = page["data"].as_array().expect("a page of content");
     assert_eq!(listed.len(), 4, "{page}");
-    let first = read(&instance, &session, "/v1/content?limit=3").await;
+    let first = instance.read("/v1/content?limit=3", &session).await;
     assert_eq!(first["data"].as_array(), Some(&listed[..3].to_vec()));
     let cursor = first["next_cursor"].as_str().expect("another page");
-    let last = read(&instance, &session, &format!("/v1/content?cursor={cursor}")).await;
+    let last = instance
+        .read(&format!("/v1/content?cursor={cursor}"), &session)
+        .await;
     assert_eq!(last["data"].as_array(), Some(&listed[3..].to_vec()));
 
     for content in listed {
         let id = content["id"].as_str().expect("an identifier");
-        let found = read(&instance, &session, &format!("/v1/content/{id}")).await;
+        let found = instance.read(&format!("/v1/content/{id}"), &session).await;
         let mut shown = content.clone();
         // What a kind of question is found by, which the list alone gives.
         let shown_members = shown.as_object_mut().expect("a content object");
@@ -302,8 +296,7 @@ async fn a_content_object_is_read_by_its_identifier_as_the_list_shows_it() {
         "dlv_01m92q79rwft48nwwxbdjt2j29",
     ] {
         let refused = instance
-            .with_session(Method::GET, &format!("/v1/content/{missing}"), &session)
-            .send_checked()
+            .get(&format!("/v1/content/{missing}"), &session)
             .await;
         assert_eq!(refused.status(), StatusCode::NOT_FOUND, "{missing}");
         assert_eq!(refused.json::<Value>()["code"], "not_found", "{missing}");
@@ -322,23 +315,20 @@ async fn an_essay_items_description_lists_its_score_as_scored_by_a_person() {
         "{}",
         imported.text()
     );
-    let items = read(&instance, &session, "/v1/content?kind=item&title=essay").await;
+    let items = instance
+        .read("/v1/content?kind=item&title=essay", &session)
+        .await;
     let essay = items["data"][0]["id"].as_str().expect("the essay");
 
     let document = instance
-        .with_session(
-            Method::GET,
-            &format!("/v1/content/{essay}/versions/1"),
+        .get(&format!("/v1/content/{essay}/versions/1"), &session)
+        .await;
+    let description = instance
+        .read(
+            &format!("/v1/content/{essay}/versions/1/description"),
             &session,
         )
-        .send_checked()
         .await;
-    let description = read(
-        &instance,
-        &session,
-        &format!("/v1/content/{essay}/versions/1/description"),
-    )
-    .await;
 
     assert_eq!(document.status(), StatusCode::OK);
     assert_eq!(document.content_type(), "application/xml");
@@ -374,14 +364,16 @@ async fn a_description_names_the_rule_that_never_sets_its_items_score() {
         "{}",
         imported.text()
     );
-    let items = read(&instance, &session, "/v1/content?kind=item&title=red").await;
+    let items = instance
+        .read("/v1/content?kind=item&title=red", &session)
+        .await;
     let item = items["data"][0]["id"].as_str().expect("the item");
-    let description = read(
-        &instance,
-        &session,
-        &format!("/v1/content/{item}/versions/1/description"),
-    )
-    .await;
+    let description = instance
+        .read(
+            &format!("/v1/content/{item}/versions/1/description"),
+            &session,
+        )
+        .await;
     assert_eq!(
         description["misfit_rules"],
         json!([{
@@ -407,7 +399,7 @@ async fn a_description_names_each_element_left_to_a_vendor_and_where_it_is() {
     let items = imported_items(&instance, &session, &files).await;
 
     let path = format!("/v1/content/{}/versions/1/description", items[0]);
-    let description = read(&instance, &session, &path).await;
+    let description = instance.read(&path, &session).await;
 
     assert_eq!(
         description["vendor_extensions"],
@@ -453,12 +445,12 @@ async fn an_imported_tests_description_gives_its_test_parts_and_sections() {
         .expect("the package holds a test")["id"]
         .clone();
     let test = test.as_str().expect("an identifier");
-    let description = read(
-        &instance,
-        &session,
-        &format!("/v1/content/{test}/versions/1/description"),
-    )
-    .await;
+    let description = instance
+        .read(
+            &format!("/v1/content/{test}/versions/1/description"),
+            &session,
+        )
+        .await;
     let section = |identifier: &str, items: u32| {
         json!({
             "depth": 0,
@@ -499,15 +491,17 @@ async fn an_item_with_a_portable_custom_interaction_asks_a_question_of_another_k
         "{}",
         imported.text()
     );
-    let items = read(&instance, &session, "/v1/content?kind=item&title=moon").await;
+    let items = instance
+        .read("/v1/content?kind=item&title=moon", &session)
+        .await;
     let moon = items["data"][0]["id"].as_str().expect("the item");
 
-    let description = read(
-        &instance,
-        &session,
-        &format!("/v1/content/{moon}/versions/1/description"),
-    )
-    .await;
+    let description = instance
+        .read(
+            &format!("/v1/content/{moon}/versions/1/description"),
+            &session,
+        )
+        .await;
 
     assert_eq!(description["question_kinds"], json!(["other"]));
 }
@@ -525,10 +519,7 @@ async fn a_version_the_item_bank_does_not_hold_is_not_found() {
         "/v1/content/dlv_01m92q79rwft48nwwxbdjt2j29/versions/1".to_owned(),
         "/v1/content/itm_01m92q79rwft48nwwxbdjt2j29/versions/1/description".to_owned(),
     ] {
-        let answer = instance
-            .with_session(Method::GET, &path, &session)
-            .send_checked()
-            .await;
+        let answer = instance.get(&path, &session).await;
         assert_eq!(
             (answer.status(), answer.json::<Value>()["code"].clone()),
             (StatusCode::NOT_FOUND, json!("not_found")),
@@ -549,7 +540,7 @@ async fn content_another_client_of_the_tenant_imported_is_in_the_item_bank() {
         )
         .await
         .expect("the kernel imports the package");
-    let items = read(&instance, &session, "/v1/content?kind=item").await;
+    let items = instance.read("/v1/content?kind=item", &session).await;
 
     let identifiers: Vec<&str> = items["data"]
         .as_array()
@@ -570,7 +561,7 @@ async fn an_exported_test_version_imported_elsewhere_creates_the_test_and_its_it
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     let imported: Value = import_planets(&instance, &session).await.json();
     let test = imported["content"][0]["id"].as_str().expect("the test");
-    let author = read(&instance, &session, "/v1/me").await;
+    let author = instance.read("/v1/me", &session).await;
     let (elsewhere, elsewhere_session, _) = signed_in(&[Role::Author]).await;
 
     let exported = export(
@@ -757,14 +748,14 @@ async fn content_a_draft_offers_is_refused_naming_the_draft() {
     let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
     let imported: Value = import_planets(&instance, &session).await.json();
     let test = &imported["content"][0];
-    let draft = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/examinations"),
-        Some(&examination_members(test, &open_window())),
-        StatusCode::CREATED,
-    )
-    .await;
+    let draft = instance
+        .post(
+            "/v1/examinations",
+            &session,
+            &examination_members(test, &open_window()),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     let item = imported["content"][1]["id"].as_str().expect("an item");
 
     let refused_test = delete(&instance, &session, test["id"].as_str().expect("the test")).await;
@@ -803,14 +794,14 @@ async fn a_test_given_to_a_draft_as_it_is_deleted_is_refused_naming_the_draft() 
         .find(|content| content["kind"] == "test")
         .expect("the other test")
         .clone();
-    let draft = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/examinations"),
-        Some(&examination_members(&other, &open_window())),
-        StatusCode::CREATED,
-    )
-    .await;
+    let draft = instance
+        .post(
+            "/v1/examinations",
+            &session,
+            &examination_members(&other, &open_window()),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     let draft_id: ExaminationId = draft["id"]
         .as_str()
         .expect("the draft")
@@ -870,14 +861,14 @@ async fn an_examination_is_not_given_a_test_whose_deletion_is_asked_for() {
         .find(|content| content["kind"] == "test")
         .expect("the other test")
         .clone();
-    let draft = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/examinations"),
-        Some(&examination_members(&other, &open_window())),
-        StatusCode::CREATED,
-    )
-    .await;
+    let draft = instance
+        .post(
+            "/v1/examinations",
+            &session,
+            &examination_members(&other, &open_window()),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
     sqlx::query(
         "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
          SELECT organization_id, $1, 'staff_member', staff_member_id, $2 FROM staff_members",
@@ -889,9 +880,11 @@ async fn an_examination_is_not_given_a_test_whose_deletion_is_asked_for() {
     .expect("the deletion asked for");
 
     let created = instance
-        .with_session(Method::POST, "/v1/examinations", &session)
-        .json(&examination_members(&planets, &open_window()))
-        .send_checked()
+        .post(
+            "/v1/examinations",
+            &session,
+            &examination_members(&planets, &open_window()),
+        )
         .await;
     let changed = instance
         .patch(
@@ -1024,7 +1017,7 @@ async fn a_deletion_the_kernel_did_not_answer_is_recorded_when_it_took_effect_an
         .expect("the deletion asked for");
     }
     kernel(&credential)
-        .delete_content(ContentKind::Item, &ResourceId::from(items[0].clone()))
+        .delete_content(&ItemId::from(items[0].clone()))
         .await
         .expect("the kernel deletes the first item");
 

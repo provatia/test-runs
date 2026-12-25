@@ -22,9 +22,7 @@ use super::{CandidateName, CandidateReference, NewCandidateRecord};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorize, change};
-use crate::api::problem::{
-    ApiError, CandidatesWriteAssignedChangeProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, RECORD_NOT_ASSIGNED};
 use crate::database::Database;
 use crate::id::{CandidateRecordId, GroupId, OrganizationId};
 use crate::imports::{self, ImportError, MAX_ROWS};
@@ -33,12 +31,12 @@ use crate::records::{Actor, AuditRecord, Event};
 use crate::score_reports;
 
 /// The groups a file names at most, each counted once.
-pub const MAX_GROUPS: usize = 1_000;
+const MAX_GROUPS: usize = 1_000;
 
 /// The memberships a file gives at most, those of each row counted: 10 for
 /// each of [`MAX_ROWS`]. One takes some 350 bytes while the import is made,
 /// and the 580,000 that 1.3 MB of `A;B;…` gives took 201 MiB.
-pub const MAX_MEMBERSHIPS: usize = 10 * MAX_ROWS;
+const MAX_MEMBERSHIPS: usize = 10 * MAX_ROWS;
 
 /// The column of references.
 const REFERENCE: &str = "reference";
@@ -51,13 +49,13 @@ const COLUMNS: [&str; 3] = [REFERENCE, NAME, GROUPS];
 
 /// A candidate record as a row of a file gives it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ImportRow {
+pub(crate) struct ImportRow {
     /// The candidate's reference, which no other row of the file has.
-    pub reference: CandidateReference,
+    pub(crate) reference: CandidateReference,
     /// The candidate's name.
-    pub name: CandidateName,
+    pub(crate) name: CandidateName,
     /// The names of the groups the candidate record belongs to.
-    pub groups: BTreeSet<GroupName>,
+    pub(crate) groups: BTreeSet<GroupName>,
 }
 
 /// The rows of the file `text`, in order.
@@ -67,7 +65,7 @@ pub struct ImportRow {
 /// As [`imports::read`]; the row whose groups pass [`MAX_GROUPS`] or
 /// [`MAX_MEMBERSHIPS`] is invalid, and the groups of no row after it are
 /// read.
-pub fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
+pub(crate) fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
     let mut held: HashMap<String, usize> = HashMap::new();
     let mut named = NamedGroups::default();
     imports::read(text, COLUMNS, |number, [reference, name, groups], fault| {
@@ -174,13 +172,11 @@ pub(crate) struct ImportedCandidateRecords {
     request_body(content = String, content_type = "text/csv", description = "Comma-separated values in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together"),
     responses(
         (status = 200, description = "What the import did with the rows", body = ImportedCandidateRecords),
-        (status = 400, description = "The body cannot be read, or is not UTF-8: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        CandidatesWriteAssignedChangeProblems,
-        (status = 409, description = "Another request created a candidate record with a reference of the file meanwhile: `reference_in_use`, or a group with a name of it: `group_name_in_use`; the request may be repeated", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The file is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `text/csv`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The first line does not name the columns, or rows are invalid, which `errors` names, the row that passes the groups of a file among them: `invalid_request`; or the file holds more than 10,000 rows: `too_many_rows`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = RECORD_NOT_ASSIGNED),
+        (status = 409, description = "Another request created a candidate record with a reference of the file meanwhile: `reference_in_use`, or a group with a name of it: `group_name_in_use`; the request may be repeated"),
+        (status = 413, description = "The file is longer than 2 MiB: `body_too_large`"),
+        (status = 415, description = "The body is not `text/csv`: `unsupported_media_type`"),
+        (status = 422, description = "The first line does not name the columns, or rows are invalid, which `errors` names, the row that passes the groups of a file among them: `invalid_request`; or the file holds more than 10,000 rows: `too_many_rows`"),
     ),
     security(("staff_session" = ["candidates:write"]), ("platform_credential" = ["candidates:write"])),
 )]

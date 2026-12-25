@@ -18,9 +18,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::authorized;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, ExaminationsReadProblems, KernelProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::database::organization_transaction;
 use crate::examinations::endpoints::found;
 use crate::examinations::offered_test::described;
@@ -53,10 +51,7 @@ const ADDRESS_LIFETIME: Duration = Duration::minutes(10);
         (status = 200, description = "The configuration file", content_type = "application/seb", body = Vec<u8>, headers(
             ("Content-Disposition" = String, description = "`attachment`, with the file's name"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsReadProblems,
-        (status = 404, description = "No examination of the organisation has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is not taken in Safe Exam Browser, it is closed, or its `closes_at` has passed; or, to a request without `examinations:write`, it is a draft, or it opens more than 30 minutes later: `configuration_not_served`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The examination is not taken in Safe Exam Browser, it is closed, or its `closes_at` has passed; or, to a request without `examinations:write`, it is a draft, or it opens more than 30 minutes later: `configuration_not_served`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
@@ -76,18 +71,19 @@ pub(crate) async fn download(
     .await?;
     let read = found(&mut transaction, examination).await?;
     // `not_found` would say that the examination is another organisation's.
-    if !read.safe_exam_browser {
+    if !read.settings.safe_exam_browser {
         return Err(ApiError::new(
             Code::ConfigurationNotServed,
             format!("the examination {examination} is not taken in Safe Exam Browser"),
         ));
     }
     let now = OffsetDateTime::now_utc();
-    let in_room =
-        (read.window.opens_at() - SERVED_TO_STAFF_BEFORE..read.window.closes_at()).contains(&now);
+    let in_room = (read.settings.window.opens_at() - SERVED_TO_STAFF_BEFORE
+        ..read.settings.window.closes_at())
+        .contains(&now);
     let served = match read.state {
         ExaminationState::Closed => false,
-        _ if held.contains(&Scope::ExaminationsWrite) => now < read.window.closes_at(),
+        _ if held.contains(&Scope::ExaminationsWrite) => now < read.settings.window.closes_at(),
         ExaminationState::Draft => false,
         ExaminationState::Published => in_room,
     };
@@ -138,8 +134,9 @@ pub(crate) async fn download(
         (status = 200, description = "The configuration file", content_type = "application/seb", body = Vec<u8>, headers(
             ("Content-Disposition" = String, description = "`attachment`, with the file's name"),
         )),
-        (status = 404, description = "No refusal gave the address, or gave it more than 10 minutes ago: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        // An address that cannot be decoded is one that no refusal gave.
+        (status = 400, description = ""),
+        (status = 404, description = "No refusal gave the address, or gave it more than 10 minutes ago: `not_found`"),
     ),
 )]
 pub(crate) async fn read(
@@ -164,7 +161,6 @@ pub(crate) async fn read(
 /// # Panics
 ///
 /// Panics if the path does not join the public URL, which it does.
-#[must_use]
 pub(crate) fn address(
     state: &ApiState,
     (organization, examination): (OrganizationId, &Examination),

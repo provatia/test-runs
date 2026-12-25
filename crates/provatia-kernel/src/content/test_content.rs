@@ -18,11 +18,10 @@ use provatia_qti_runtime::{
 use provatia_service::log;
 use uuid::Uuid;
 
-use super::cache::{ContentCache, DeliveredRoots, held_by};
+use super::cache::{CachedStimulus, ContentCache, DeliveredRoots, held_by};
 use super::cached_test::{CachedItem, CachedTest, HeldSection};
 use super::modules::{self, StoredLocations};
 use super::pins::{self, PinnedItem};
-use super::presentation::stimulus_paths;
 use super::{Location, parts, versions};
 use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
@@ -301,6 +300,42 @@ async fn section_documents(
             (path, held)
         })
         .collect())
+}
+
+/// The shared stimuli `item`, a version `test` pins, refers to, in the order
+/// of its references. Each is read from its QTI document only when `cache`,
+/// the cache of `tenant`'s content, lacks it.
+///
+/// # Errors
+///
+/// Answers 500 when a stimulus the item refers to is not pinned, since
+/// creating the test version resolved each.
+pub(crate) async fn stimuli(
+    transaction: &mut Transaction,
+    (cache, tenant): (&ContentCache, TenantId),
+    (test, item): (&CachedTest, &CachedItem),
+) -> Result<Vec<Arc<CachedStimulus>>, ApiError> {
+    let unusable = |detail| ApiError::unusable_stored("content", detail);
+    let mut stimuli = Vec::new();
+    for path in item.stimulus_paths() {
+        let (stimulus, version) = path
+            .and_then(|path| test.stimuli.get(&(item.location.root, path)))
+            .copied()
+            .ok_or_else(|| unusable("a stimulus an item refers to is not pinned"))?;
+        let read = async {
+            let stored = versions::load_located(transaction, stimulus.uuid(), version)
+                .await?
+                .ok_or_else(|| unusable("a pinned stimulus is not stored"))?;
+            let stimulus =
+                parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
+            Ok(CachedStimulus {
+                stimulus,
+                location: stored.location,
+            })
+        };
+        stimuli.push(cache.stimulus(tenant, stimulus, version, read).await?);
+    }
+    Ok(stimuli)
 }
 
 /// Version `version` of `item` as the runtime runs it, read with its parts
@@ -592,7 +627,7 @@ async fn pinned_stimuli(
     let wanted: BTreeSet<(RootId, String)> = items
         .values()
         .flat_map(|item| {
-            stimulus_paths(item)
+            item.stimulus_paths()
                 .flatten()
                 .map(|path| (item.location.root, path))
         })

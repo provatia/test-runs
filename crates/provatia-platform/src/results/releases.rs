@@ -23,20 +23,15 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorized};
 use crate::api::idempotency::IdempotencyKey;
-use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, KernelProblems, Problem, ResultsReadProblems, ResultsReleaseChangeProblems,
-    ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::cohort_scoring;
-use crate::database::organization_transaction;
 use crate::examinations::endpoints::found;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
 use crate::examinations::{self, CandidatesRead, ExaminationState};
-use crate::id::{EntryId, ExaminationId, OrganizationId};
+use crate::id::{EntryId, ExaminationId};
 use crate::kernel::REQUESTS_AT_ONCE;
-use crate::kernel::TenantError;
+use crate::kernel::{Tenant, TenantError};
 use crate::marking;
 use crate::records::event_type::EventType;
 use crate::records::{AuditRecord, Event};
@@ -45,7 +40,7 @@ use crate::state::ApiState;
 /// The entries of an examination that have made an attempt, but those whose
 /// every completed attempt has its result cancelled.
 #[derive(Debug)]
-pub(crate) struct Attempted {
+struct Attempted {
     /// Those whose attempts all have a final result, which a release takes.
     pub(crate) releasable: Vec<Entry>,
     /// The others.
@@ -66,11 +61,7 @@ pub(crate) struct Attempted {
 /// settled, a computation has written the examination's cohort scores, if it
 /// states any, and no result awaits another outcome of the test; a cancelled
 /// result counts as final.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub(crate) async fn attempted(
+async fn attempted(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Attempted, sqlx::Error> {
@@ -84,7 +75,7 @@ pub(crate) async fn attempted(
     .await?;
     let every = entries::list_attempts_of_examination(transaction, examination).await?;
     // A withdrawn entry, as one moved to a make-up examination, is neither
-    // released nor named (`specs/platform/results` "Release").
+    // released nor named (`specs/platform/results-release` "Release").
     let withdrawn: HashSet<EntryId> = entries
         .extract_if(.., |entry| entry.state == EntryState::Withdrawn)
         .map(|entry| entry.id)
@@ -134,35 +125,33 @@ pub(crate) async fn attempted(
     })
 }
 
-/// Has the kernel, through `client`, hold back what a first release of the
-/// examination `of` names, of `organization`, does not release: revokes the
-/// candidate session tokens of each of `attempts`, all those of its delivery,
-/// and then gives the delivery its review policy as [`open_review_policy`]
-/// does, so that a review needs a token issued after the release.
+/// Has the kernel hold back what a first release of the examination `of`
+/// names, of `tenant`, does not release: revokes the candidate session tokens
+/// of each of `attempts`, all those of its delivery, and then gives the
+/// delivery its review policy as [`open_review_policy`] does, so that a review
+/// needs a token issued after the release.
 ///
 /// # Errors
 ///
 /// Returns the database's error, the kernel's refusal, or the failure of a
 /// request to it. Asked again, the kernel does what it did not do.
 async fn open_reviews(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
+    tenant: &Tenant,
     of: (ExaminationId, &DeliveryId, bool),
     attempts: Vec<AttemptId>,
 ) -> Result<Option<CandidatesRead>, TenantError> {
+    let client = tenant.client().await?;
     stream::iter(attempts)
         .map(async |attempt| client.revoke_candidate_session_tokens(&attempt).await)
         .buffer_unordered(REQUESTS_AT_ONCE)
         .try_collect::<()>()
         .await?;
-    open_review_policy(pool, client, organization, of).await
+    open_review_policy(tenant, of).await
 }
 
-/// Has the kernel, through `client`, give `delivery`, that of `examination`
-/// of `organization`, the review policy of what its candidates read, before
-/// its first release, and returns what they read; `None` when the
-/// examination is gone.
+/// Has the kernel give `delivery`, that of `examination` of `tenant`, the
+/// review policy of what its candidates read, before its first release, and
+/// returns what they read; `None` when the examination is gone.
 ///
 /// What they read may change while the kernel is asked, and another release
 /// may give the policy of the new choice before this request arrives. The
@@ -179,23 +168,22 @@ async fn open_reviews(
 /// Returns the database's error, the kernel's refusal, or the failure of a
 /// request to it.
 pub(crate) async fn open_review_policy(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
+    tenant: &Tenant,
     (examination, delivery, closed): (ExaminationId, &DeliveryId, bool),
 ) -> Result<Option<CandidatesRead>, TenantError> {
+    let client = tenant.client().await?;
     loop {
         let tag = client.get_tagged_delivery(delivery).await?.tag;
-        let mut transaction = organization_transaction(pool, organization).await?;
-        let found = examinations::load(&mut transaction, examination).await?;
-        transaction.commit().await?;
+        let found = tenant
+            .read(async |transaction| examinations::load(transaction, examination).await)
+            .await?;
         let Some(found) = found else {
             return Ok(None);
         };
         let closed = closed || found.state == ExaminationState::Closed;
-        let policy = review_policy(found.candidates_read, closed);
+        let policy = review_policy(found.settings.candidates_read, closed);
         match set_review_policy(client, delivery, policy, &tag).await {
-            Ok(()) => return Ok(Some(found.candidates_read)),
+            Ok(()) => return Ok(Some(found.settings.candidates_read)),
             // Changed since, as by another release.
             Err(error) if error.is_refused_with(&ProblemCode::PreconditionFailed) => {}
             Err(error) => return Err(error.into()),
@@ -203,12 +191,11 @@ pub(crate) async fn open_review_policy(
     }
 }
 
-/// The review policy of the delivery of an examination whose candidates
-/// read `candidates_read`, once it has released a result: the solutions
-/// only once it is `closed`, so that no candidate still answering learns
-/// them from one who has finished (`specs/platform/results` "Solutions after
-/// the close").
-#[must_use]
+/// The review policy of the delivery of an examination whose candidates read
+/// `candidates_read`, once it has released a result: the solutions only once
+/// it is `closed`, so that no candidate still answering learns them from one
+/// who has finished (`specs/platform/results-release` "Solutions after the
+/// close").
 pub(crate) const fn review_policy(candidates_read: CandidatesRead, closed: bool) -> ReviewPolicy {
     match candidates_read {
         CandidatesRead::Nothing | CandidatesRead::Score => ReviewPolicy::None,
@@ -221,10 +208,6 @@ pub(crate) const fn review_policy(candidates_read: CandidatesRead, closed: bool)
 
 /// Gives `delivery`, as it was at the tag `if_match`, or whatever it is with
 /// [`ANY_TAG`](provatia_kernel_client::ANY_TAG), the review policy `policy`.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of the request.
 pub(crate) async fn set_review_policy(
     client: &Client,
     delivery: &DeliveryId,
@@ -247,7 +230,7 @@ const MAX_ENTRIES_NAMED: usize = 1000;
 /// A request to release results; a request without a body releases those of
 /// every entry whose results are final.
 #[derive(Debug, Default, ToSchema)]
-pub(crate) struct ReleaseResults {
+struct ReleaseResults {
     /// The entries whose results to release, 1 to 1,000; every entry whose
     /// results are final when omitted.
     #[schema(min_items = 1, max_items = 1000, required = false, nullable = false)]
@@ -364,7 +347,7 @@ fn faults(named: &[EntryId], fault: impl Fn(&EntryId) -> Option<String>) -> Vec<
 
 /// An entry a release did not release, and why.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct NotReleased {
+struct NotReleased {
     /// The entry.
     entry: EntryId,
     /// Why: `result_not_final`.
@@ -444,10 +427,6 @@ pub(crate) struct ReleaseCounts {
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The counts", body = ReleaseCounts),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsReadProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
 )]
@@ -509,13 +488,8 @@ pub(crate) async fn count(
     request_body(content = Option<ReleaseResults>, content_type = "application/json"),
     responses(
         (status = 200, description = "What the release did", body = Released),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsReleaseChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is not closed: `examination_not_closed`, or a draft: `examination_not_published`; or an entry the request names has no final result, each named: `result_not_final`; or what its candidates read was changed while the kernel was asked: `examination_changed`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, or names an entry the examination does not have: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The examination is not closed: `examination_not_closed`, or a draft: `examination_not_published`; or an entry the request names has no final result, each named: `result_not_final`; or what its candidates read was changed while the kernel was asked: `examination_changed`"),
+        (status = 422, description = "The body is invalid, or names an entry the examination does not have: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:release"]), ("platform_credential" = ["results:release"])),
@@ -556,18 +530,16 @@ pub(crate) async fn release(
         .await?
         .is_none();
     let attempts = entries::list_attempts(&mut transaction, examination).await?;
-    let client = if first {
-        Some(kernel::client_in(&state, &mut transaction, organization).await?)
-    } else {
-        None
-    };
+    let tenant = state.tenant(organization);
+    if first {
+        tenant.client_in(&mut transaction).await?;
+    }
     transaction.commit().await?;
     let of = (examination, &delivery, true);
-    let opened = match &client {
-        Some(client) => open_reviews(state.pool(), client, organization, of, attempts)
-            .await
-            .map_err(kernel::tenant_failure)?,
-        None => None,
+    let opened = if first {
+        open_reviews(&tenant, of, attempts).await?
+    } else {
+        None
     };
     let mut read_differently = false;
     let answered = act_once(
@@ -581,7 +553,7 @@ pub(crate) async fn release(
             // A change of what candidates read, refused once results are
             // released, is made before the release or after it.
             let locked = examinations::lock(transaction, examination).await?;
-            if first && locked.map(|locked| locked.candidates_read) != opened {
+            if first && locked.map(|locked| locked.settings.candidates_read) != opened {
                 read_differently = true;
                 return Err(ApiError::new(
                     Code::ExaminationChanged,
@@ -615,10 +587,8 @@ pub(crate) async fn release(
         async |transaction| request.released(transaction, examination).await.map(Json),
     )
     .await;
-    if let Some(client) = client.filter(|_| read_differently) {
-        open_review_policy(state.pool(), &client, organization, of)
-            .await
-            .map_err(kernel::tenant_failure)?;
+    if read_differently {
+        open_review_policy(&tenant, of).await?;
     }
     answered
 }

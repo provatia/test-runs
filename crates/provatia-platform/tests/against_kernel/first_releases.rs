@@ -1,7 +1,7 @@
 //! The first release of an examination while what its candidates read is
 //! changed: whatever order the requests to the kernel arrive in, the
 //! delivery's review policy is the one of what they read once it is made
-//! (`specs/platform/results` "Review policy at the release").
+//! (`specs/platform/results-release` "Review policy at the release").
 
 use provatia_kernel_client::ReviewPolicy;
 use provatia_kernel_testing::recording::{Held, RecordingProxy};
@@ -79,7 +79,7 @@ pub(crate) async fn keep(published: &Published, token: &str, attempt: &str) -> A
         .await
 }
 
-/// platform/results#Slower of two first releases
+/// platform/results-release#Slower of two first releases
 #[tokio::test]
 async fn a_slower_first_release_leaves_the_policy_of_the_one_that_released() {
     let proxy = RecordingProxy::start().await;
@@ -105,7 +105,7 @@ async fn a_slower_first_release_leaves_the_policy_of_the_one_that_released() {
 /// up on its answer, and another release was made meanwhile with what its
 /// candidates read since.
 ///
-/// platform/results#First release whose answer came too late
+/// platform/results-release#First release whose answer came too late
 #[tokio::test]
 async fn a_first_release_whose_answer_was_lost_gives_no_policy_after_another_released() {
     let proxy = RecordingProxy::start().await;
@@ -140,7 +140,7 @@ async fn a_first_release_whose_answer_was_lost_gives_no_policy_after_another_rel
 /// released, shown, reported, or recorded until it is repeated, and then
 /// once.
 ///
-/// platform/results#First release cut off half-way
+/// platform/results-release#First release cut off half-way
 #[tokio::test]
 async fn a_first_release_cut_off_between_its_requests_releases_once_repeated() {
     let proxy = RecordingProxy::start().await;
@@ -200,7 +200,7 @@ async fn a_first_release_cut_off_between_its_requests_releases_once_repeated() {
     .await;
 }
 
-/// platform/results#What candidates read changed during a first release
+/// platform/results-release#What candidates read changed during a first release
 #[tokio::test]
 async fn a_result_kept_as_what_candidates_read_changes_opens_what_they_read_then() {
     let proxy = RecordingProxy::start().await;
@@ -263,7 +263,7 @@ async fn a_first_release_as_what_candidates_read_changes_is_refused_and_made_aga
     assert_eq!(results["reviewable"], true, "{results}");
 }
 
-/// platform/results#Slower of two first releases
+/// platform/results-release#Slower of two first releases
 #[tokio::test]
 async fn a_slower_keeping_leaves_the_policy_of_the_one_that_released() {
     let proxy = RecordingProxy::start().await;
@@ -288,7 +288,7 @@ async fn a_slower_keeping_leaves_the_policy_of_the_one_that_released() {
     assert_eq!(policy(&published).await, ReviewPolicy::Responses);
 }
 
-/// platform/results#What candidates read changed during a first release
+/// platform/results-release#What candidates read changed during a first release
 #[tokio::test]
 async fn a_completion_released_as_what_candidates_read_changes_opens_what_they_read_then() {
     let proxy = RecordingProxy::start().await;
@@ -307,7 +307,7 @@ async fn a_completion_released_as_what_candidates_read_changes_opens_what_they_r
     assert_eq!(policy(&published).await, ReviewPolicy::None);
 }
 
-/// platform/results#What candidates read changed during a first release
+/// platform/results-release#What candidates read changed during a first release
 #[tokio::test]
 async fn a_completion_waits_for_a_change_of_what_candidates_read() {
     let proxy = RecordingProxy::start().await;
@@ -332,7 +332,7 @@ async fn a_completion_waits_for_a_change_of_what_candidates_read() {
     assert_eq!(policy(&published).await, ReviewPolicy::None);
 }
 
-/// platform/results#First release as the delivery closes
+/// platform/results-release#First release as the delivery closes
 #[tokio::test]
 async fn solutions_are_shown_when_the_first_release_and_the_close_are_learnt_of_together() {
     let proxy = RecordingProxy::start().await;

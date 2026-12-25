@@ -1,7 +1,7 @@
 //! The operations of the API, which the scope, isolation, and convention
 //! tests each call: each with the kind of secret it takes, the scope an API
 //! credential needs for it, its body, and whether it lists resources a page
-//! at a time, as `specs/kernel/api-conventions`, `specs/kernel/access`
+//! at a time, as `specs/services/api-conventions`, `specs/kernel/access`
 //! "Read scopes" and "Write scopes", and the specs of each resource give
 //! them.
 
@@ -77,151 +77,43 @@ pub(crate) const OPERATIONS: &[Operation] = &[
         false,
     ),
     operation(
-        "create_item",
+        "create_content",
         Kind::Management("content:write"),
         Body::Document,
         false,
     ),
     operation(
-        "get_item",
+        "get_content",
         Kind::Management("content:read"),
         Body::Empty,
         false,
     ),
     operation(
-        "update_item",
+        "update_content",
         Kind::Management("content:write"),
         Body::MergePatch,
         false,
     ),
     operation(
-        "delete_item",
+        "delete_content",
         Kind::Management("content:write"),
         Body::Empty,
         false,
     ),
     operation(
-        "create_item_version",
-        Kind::Management("content:write"),
-        Body::Document,
-        false,
-    ),
-    operation(
-        "get_item_version",
-        Kind::Management("content:read"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "describe_item_version",
-        Kind::Management("content:read"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "create_test",
+        "create_content_version",
         Kind::Management("content:write"),
         Body::Document,
         false,
     ),
     operation(
-        "get_test",
+        "get_content_version",
         Kind::Management("content:read"),
         Body::Empty,
         false,
     ),
     operation(
-        "delete_test",
-        Kind::Management("content:write"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "create_test_version",
-        Kind::Management("content:write"),
-        Body::Document,
-        false,
-    ),
-    operation(
-        "get_test_version",
-        Kind::Management("content:read"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "describe_test_version",
-        Kind::Management("content:read"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "create_section",
-        Kind::Management("content:write"),
-        Body::Document,
-        false,
-    ),
-    operation(
-        "get_section",
-        Kind::Management("content:read"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "delete_section",
-        Kind::Management("content:write"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "create_section_version",
-        Kind::Management("content:write"),
-        Body::Document,
-        false,
-    ),
-    operation(
-        "get_section_version",
-        Kind::Management("content:read"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "describe_section_version",
-        Kind::Management("content:read"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "create_stimulus",
-        Kind::Management("content:write"),
-        Body::Document,
-        false,
-    ),
-    operation(
-        "get_stimulus",
-        Kind::Management("content:read"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "delete_stimulus",
-        Kind::Management("content:write"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "create_stimulus_version",
-        Kind::Management("content:write"),
-        Body::Document,
-        false,
-    ),
-    operation(
-        "get_stimulus_version",
-        Kind::Management("content:read"),
-        Body::Empty,
-        false,
-    ),
-    operation(
-        "describe_stimulus_version",
+        "describe_content_version",
         Kind::Management("content:read"),
         Body::Empty,
         false,

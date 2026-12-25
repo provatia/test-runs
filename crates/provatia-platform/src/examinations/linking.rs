@@ -12,7 +12,6 @@ use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgConnection;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use crate::id::{ExaminationId, OrganizationId};
 
@@ -24,7 +23,7 @@ const MAX_LINKING_ITEMS: usize = 1000;
 
 /// The QTI identifiers of the items an examination shares with others on
 /// purpose, each once, in order.
-pub type LinkingItems = BTreeSet<Identifier>;
+pub(crate) type LinkingItems = BTreeSet<Identifier>;
 
 /// The linking items `value` lists: an array of at most 1,000 QTI
 /// identifiers, an identifier listed twice being listed once.
@@ -39,28 +38,6 @@ pub(crate) fn read(value: &Value) -> Result<LinkingItems, String> {
         .map(|item| item.as_str().and_then(|item| item.parse().ok()))
         .collect::<Option<_>>()
         .ok_or_else(refused)
-}
-
-/// The linking items `held`, as the database holds them.
-///
-/// # Panics
-///
-/// Panics if one is not a QTI identifier, which only a request's are,
-/// each read as one.
-#[must_use]
-pub fn from_database(held: Vec<String>) -> LinkingItems {
-    held.into_iter()
-        .map(|item| {
-            item.parse()
-                .expect("the database holds QTI identifiers of linking items")
-        })
-        .collect()
-}
-
-/// `items` as the database holds them.
-#[must_use]
-pub fn to_database(items: &LinkingItems) -> Vec<&str> {
-    items.iter().map(Identifier::as_str).collect()
 }
 
 /// Another examination that can present items of an examination, which it
@@ -83,10 +60,6 @@ pub(crate) struct SharedItems {
 /// Records the items of `described`, the description of the test version
 /// of `examination`, of `organization`, which is published now, so that an
 /// examination read alone finds it among those that can present its items.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -98,8 +71,8 @@ pub(crate) async fn insert(
         "INSERT INTO examination_items (organization_id, examination_id, qti_identifier)
          SELECT $1, $2, item FROM unnest($3::text[]) AS item",
     )
-    .bind(organization.uuid())
-    .bind(examination.uuid())
+    .bind(organization)
+    .bind(examination)
     .bind(&items)
     .execute(transaction)
     .await?;
@@ -110,10 +83,6 @@ pub(crate) async fn insert(
 /// `described`, the description of the test version of `examination`, that
 /// `linking` does not list, in order of identifier, with the identifiers of
 /// those items where `identified`.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -130,7 +99,7 @@ pub(crate) async fn list(
         .map(QtiIdentifier::as_str)
         .filter(|item| !linked.contains(item))
         .collect();
-    let shared: Vec<(Uuid, String, i64, Vec<String>)> = sqlx::query_as(
+    let shared: Vec<(ExaminationId, String, i64, Vec<String>)> = sqlx::query_as(
         "SELECT item.examination_id, examination.title, count(*),
                 array_agg(item.qti_identifier ORDER BY item.qti_identifier)
          FROM examination_items AS item
@@ -139,14 +108,14 @@ pub(crate) async fn list(
          GROUP BY item.examination_id, examination.title
          ORDER BY item.examination_id",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .bind(&items)
     .fetch_all(transaction)
     .await?;
     Ok(shared
         .into_iter()
         .map(|(other, title, items, identifiers)| SharedItems {
-            examination: ExaminationId::from(other),
+            examination: other,
             title,
             items,
             qti_identifiers: identified.then_some(identifiers),
@@ -163,8 +132,8 @@ mod tests {
     #[test]
     fn linking_items_are_qti_identifiers_each_listed_once() {
         assert_eq!(
-            read(&json!(["q2", "q1", "q2"])).map(|items| to_database(&items).join(" ")),
-            Ok("q1 q2".to_owned())
+            read(&json!(["q2", "q1", "q2"])).map(|items| json!(items)),
+            Ok(json!(["q1", "q2"]))
         );
         assert!(read(&json!(["2q"])).is_err());
         assert!(read(&json!("q1")).is_err());

@@ -2,7 +2,7 @@
 # tool, and assessment platform share the host's network, so that they
 # reach PostgreSQL, each other, and learning platforms at the addresses of
 # the host's loopback interface, as browsers on the host do;
-# docs/kernel.md#installation runs it after compose.yaml.
+# docs/installing.md#on-one-machine runs it after compose.yaml.
 services:
   postgres:
     ports:

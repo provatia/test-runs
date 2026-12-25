@@ -54,10 +54,10 @@ where
 }
 
 /// Runs `command` as the binary `program`, with the configuration it takes,
-/// read from the environment, on a multi-threaded runtime. A failure is written to
-/// standard error after the program's name, and the exit status is 2 for a
-/// configuration refused or a [`RefusalError`], 1 for a runtime that cannot
-/// start or a command that fails otherwise, and 0 otherwise.
+/// read from the environment, on a multi-threaded runtime. A failure is
+/// written to standard error after the program's name, and the exit status is
+/// 2 for a configuration refused or a [`RefusalError`], 1 for a runtime that
+/// cannot start or a command that fails otherwise, and 0 otherwise.
 pub fn run_command<C, F>(program: &str, command: impl FnOnce(C) -> F) -> ExitCode
 where
     C: Configured,
@@ -90,14 +90,21 @@ where
     }
 }
 
-/// The first line of standard input, trimmed, where a secret given to a
-/// command enters neither the shell's history nor the process list.
+/// What `parse` makes of the first line of standard input, trimmed, where a
+/// secret given to a command enters neither the shell's history nor the
+/// process list.
 ///
 /// # Errors
 ///
-/// Returns why standard input cannot be read, or the refusal `missing` when
-/// the line is empty.
-pub fn read_secret_line(missing: &'static str) -> Result<String, Box<dyn Error>> {
+/// Returns why standard input cannot be read, or a refusal: `missing` when
+/// the line is empty, and the error of `parse` when it takes it for none.
+pub fn read_secret_line<T, E>(
+    missing: &'static str,
+    parse: impl FnOnce(String) -> Result<T, E>,
+) -> Result<T, Box<dyn Error>>
+where
+    E: Error + Send + Sync + 'static,
+{
     let mut line = String::new();
     std::io::stdin()
         .lock()
@@ -105,6 +112,6 @@ pub fn read_secret_line(missing: &'static str) -> Result<String, Box<dyn Error>>
         .map_err(|error| format!("cannot read standard input: {}", log::chain(&error)))?;
     match line.trim() {
         "" => Err(RefusalError::new(missing).into()),
-        secret => Ok(secret.to_owned()),
+        secret => Ok(parse(secret.to_owned()).map_err(RefusalError::new)?),
     }
 }

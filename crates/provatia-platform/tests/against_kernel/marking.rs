@@ -174,13 +174,11 @@ async fn a_comment_of_two_lines_is_recorded_as_given() {
 
     let recorded = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/responses/{response}/marks"),
             &marker,
+            &json!({ "values": { "SCORE": 3 }, "comment": comment }),
         )
-        .json(&json!({ "values": { "SCORE": 3 }, "comment": comment }))
-        .send_checked()
         .await;
 
     assert_eq!(recorded.status(), StatusCode::CREATED);
@@ -239,8 +237,7 @@ async fn a_settling_mark_repeated_after_a_failed_commit_scores_the_result_once()
 async fn read_again(published: &Published, marker: &str, response: &str) -> Answer {
     published
         .instance
-        .with_session(Method::GET, &format!("/v1/responses/{response}"), marker)
-        .send_checked()
+        .get(&format!("/v1/responses/{response}"), marker)
         .await
 }
 
@@ -324,12 +321,7 @@ async fn a_returned_response_awaits_a_mark_again_and_another_marker_takes_it() {
     let taken: Value = published.take(&first).await.json();
     let response = taken["id"].as_str().expect("an identifier");
     let path = format!("/v1/responses/{response}/reservation");
-    let give_back = |marker: &str| {
-        published
-            .instance
-            .with_session(Method::DELETE, &path, marker)
-            .send_checked()
-    };
+    let give_back = async |marker: &str| published.instance.delete(&path, marker).await;
 
     let not_theirs = give_back(&second).await;
     let returned = give_back(&first).await;

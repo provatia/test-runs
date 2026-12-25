@@ -45,6 +45,23 @@ impl SecretKeyVariables {
         SealingKeys::new(first, second).ok_or_else(invalid)
     }
 
+    /// The keys `variables` hold, of a service that seals nothing until it
+    /// has one: none when neither variable is set.
+    ///
+    /// # Errors
+    ///
+    /// Returns what [`Self::read`] does, once either is set.
+    pub fn read_if_set(
+        &self,
+        variables: &Variables,
+    ) -> Result<Option<SealingKeys>, ConfigurationError> {
+        [self.first, self.second]
+            .iter()
+            .any(|variable| variables.value(variable).is_some())
+            .then(|| self.read(variables))
+            .transpose()
+    }
+
     /// The second of `keys`, which the first is to replace.
     ///
     /// # Errors
@@ -166,6 +183,19 @@ mod tests {
         let two = read(&[("FIRST", SEVENS), ("SECOND", NINES)]).expect("two keys");
         assert_eq!(ids(&two), [sevens, nines]);
         assert_eq!(VARIABLES.replaced(&two).expect("a key").id(), nines);
+    }
+
+    #[test]
+    fn a_service_may_do_without_keys_but_not_with_a_second_alone() {
+        let read = |variables: &[(&str, &str)]| {
+            VARIABLES
+                .read_if_set(&variables.iter().copied().collect())
+                .map(|keys| keys.is_some())
+        };
+        assert!(!read(&[]).expect("no keys"));
+        assert!(read(&[("FIRST", SEVENS)]).expect("a key"));
+        let error = read(&[("SECOND", SEVENS)]).expect_err("no first key");
+        assert_eq!(error.variable, "FIRST");
     }
 
     #[test]

@@ -13,10 +13,10 @@ use std::time::{Duration, Instant};
 use provatia_kernel_client::ApiCredential;
 use provatia_lti::Platform;
 use provatia_lti_tool::configuration::{self, Configuration};
+use provatia_lti_tool::database::DATABASE;
 use provatia_lti_tool::id::RegistrationId;
 use provatia_lti_tool::registrations::{self, Registration};
 use provatia_lti_tool::state::ToolState;
-use provatia_lti_tool::{database, endpoints};
 use provatia_service::sealing::{KEY_BYTES, SealingKey, SealingKeys};
 use provatia_service::{Configured, Variables};
 use provatia_service_testing::{LocalServer, TestDatabase, free_address, http_client};
@@ -75,12 +75,14 @@ impl ToolDatabase {
 
     /// `database` with the migrations applied.
     async fn on(database: TestDatabase) -> Self {
-        let pool = database::connect(database.url())
-            .await
-            .expect("the test database is reachable");
-        database::migrate(&pool)
+        DATABASE
+            .migrate(database.url())
             .await
             .expect("the migrations apply");
+        let pool = DATABASE
+            .open(database.url())
+            .await
+            .expect("the test database is reachable");
         Self { pool, database }
     }
 
@@ -145,13 +147,14 @@ impl Installation {
         let app = {
             let (url, configuration) = (database.url().to_owned(), configuration.clone());
             async move {
-                let pool = database::connect(&url)
+                let pool = DATABASE
+                    .open(&url)
                     .await
                     .expect("the test database is reachable");
                 let state = ToolState::load(pool, configuration)
                     .await
                     .expect("a signing key");
-                endpoints::router(state)
+                provatia_service::app(&state)
             }
         };
         let server = LocalServer::serve(listener, app)

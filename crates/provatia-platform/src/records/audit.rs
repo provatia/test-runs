@@ -16,7 +16,7 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::authorized;
 use crate::api::filter_text;
-use crate::api::problem::{ApiError, AuditReadProblems, Problem, ServiceProblems};
+use crate::api::problem::ApiError;
 use crate::id::{PlatformCredentialId, StaffMemberId};
 
 /// The audit records a list is limited to.
@@ -116,10 +116,7 @@ fn time(name: &'static str, value: &str) -> Result<OffsetDateTime, InvalidField>
     params(AuditFilter, PageQuery),
     responses(
         (status = 200, description = "A page of audit records", body = Page<RecordedAudit>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AuditReadProblems,
-        (status = 422, description = "The actor, a time, the limit, or the cursor is invalid, or the action or the resource holds a control character: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 422, description = "The actor, a time, the limit, or the cursor is invalid, or the action or the resource holds a control character: `invalid_request`"),
     ),
     security(("staff_session" = ["audit:read"]), ("platform_credential" = ["audit:read"])),
 )]

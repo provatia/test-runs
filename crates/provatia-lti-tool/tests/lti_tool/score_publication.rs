@@ -292,7 +292,7 @@ async fn a_follower_ends_once_its_learning_platform_is_no_longer_registered() {
 /// The stand-in kernel answers the first read with no event and the
 /// position `4`, and keeps the next waiting, as no event comes.
 ///
-/// lti/tool#Read past events of other types
+/// lti/score-publication#Read past events of other types
 #[tokio::test]
 async fn a_read_with_no_event_stores_the_position_it_returns_and_reads_after_it() {
     let (sender, mut nexts) = tokio::sync::mpsc::unbounded_channel();
@@ -340,7 +340,7 @@ async fn a_published_score_is_recorded_and_no_longer_pending() {
     );
 }
 
-/// lti/tool#Result awaiting external scoring
+/// lti/score-publication#Result awaiting external scoring
 #[tokio::test]
 async fn a_result_created_awaiting_external_scoring_is_published_pending_manual_grading() {
     let created = event(
@@ -385,7 +385,7 @@ async fn a_result_created_awaiting_external_scoring_is_published_pending_manual_
     );
 }
 
-/// lti/tool#Kernel temporarily unavailable
+/// lti/score-publication#Kernel temporarily unavailable
 #[tokio::test]
 async fn a_score_whose_result_the_kernel_cannot_serve_now_is_published_after_the_retry() {
     let result_status = ResultStatus::new(Mutex::new(StatusCode::SERVICE_UNAVAILABLE));
@@ -409,7 +409,7 @@ async fn a_score_whose_result_the_kernel_cannot_serve_now_is_published_after_the
     );
 }
 
-/// lti/tool#Attempt erased before publication
+/// lti/score-publication#Attempt erased before publication
 #[tokio::test]
 async fn a_score_of_an_attempt_the_kernel_has_no_result_of_is_deleted_with_a_warning() {
     let logs = LogCapture::start();
@@ -421,7 +421,7 @@ async fn a_score_of_an_attempt_the_kernel_has_no_result_of_is_deleted_with_a_war
     assert_eq!(message, "a score is refused and not published");
 }
 
-/// lti/tool#Score refused by the learning platform
+/// lti/score-publication#Score refused by the learning platform
 #[tokio::test]
 async fn a_score_the_score_service_refuses_is_deleted_with_a_warning() {
     let logs = LogCapture::start();
@@ -435,7 +435,7 @@ async fn a_score_the_score_service_refuses_is_deleted_with_a_warning() {
     assert_eq!(message, "a score is refused and not published");
 }
 
-/// lti/tool#Score service that takes no access token
+/// lti/score-publication#Score service that takes no access token
 #[tokio::test]
 async fn a_score_whose_access_token_the_score_service_refuses_stays_pending_with_an_error() {
     let logs = LogCapture::start();
@@ -450,7 +450,7 @@ async fn a_score_whose_access_token_the_score_service_refuses_stays_pending_with
     }
 }
 
-/// lti/tool#Score service that redirects
+/// services/operations#Score service that redirects
 #[tokio::test]
 async fn a_score_the_score_service_redirects_stays_pending_with_an_error() {
     let logs = LogCapture::start();
@@ -470,7 +470,7 @@ async fn a_score_the_score_service_redirects_stays_pending_with_an_error() {
     assert_eq!(message, "a score cannot be published now; it is retried");
 }
 
-/// lti/tool#Score service unavailable
+/// lti/score-publication#Score service unavailable
 #[tokio::test]
 async fn a_score_the_score_service_cannot_take_now_stays_pending_with_a_warning() {
     let logs = LogCapture::start();
@@ -484,7 +484,7 @@ async fn a_score_the_score_service_cannot_take_now_stays_pending_with_a_warning(
     assert_eq!(message, "a score cannot be published now; it is retried");
 }
 
-/// lti/tool#Learning platform temporarily unavailable
+/// lti/score-publication#Learning platform temporarily unavailable
 #[tokio::test]
 async fn a_score_the_score_service_takes_after_four_failures_is_sent_again_on_the_schedule() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
@@ -527,8 +527,8 @@ async fn a_score_the_score_service_takes_after_four_failures_is_sent_again_on_th
 /// platform end. The waits are of 2 seconds in place of the minutes of the
 /// schedule, which are longer than a test may wait.
 ///
-/// lti/tool#Learning platform temporarily unavailable
-/// lti/tool#Learning platform that does not answer
+/// lti/score-publication#Learning platform temporarily unavailable
+/// lti/score-publication#Learning platform that does not answer
 #[tokio::test]
 async fn a_score_is_sent_again_when_its_wait_ends_though_no_event_comes() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
@@ -553,7 +553,7 @@ async fn a_score_is_sent_again_when_its_wait_ends_though_no_event_comes() {
     assert!(elapsed >= Duration::from_secs(3), "sent after {elapsed:?}");
 }
 
-/// lti/tool#Learning platform down for a week
+/// lti/score-publication#Learning platform down for a week
 #[tokio::test]
 async fn a_score_whose_score_service_fails_for_a_week_is_deleted_with_an_error() {
     let logs = LogCapture::start();
@@ -579,7 +579,7 @@ async fn a_score_whose_score_service_fails_for_a_week_is_deleted_with_an_error()
     );
 }
 
-/// lti/tool#Score service that accepts no connection
+/// services/operations#Score service that accepts no connection
 #[tokio::test]
 async fn a_score_service_that_accepts_no_connection_fails_after_10_seconds_and_the_score_waits() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
@@ -638,7 +638,7 @@ async fn follow_until(
     stop(follower).await;
 }
 
-/// lti/tool#Learning platform that does not answer
+/// lti/score-publication#Learning platform that does not answer
 #[tokio::test]
 async fn a_learning_platform_that_does_not_answer_is_asked_for_one_of_its_scores_a_wait() {
     let logs = LogCapture::start();
@@ -677,7 +677,7 @@ async fn a_learning_platform_that_does_not_answer_is_asked_for_one_of_its_scores
 /// A learning platform that answered no publication for a week loses every
 /// score that waited so long, tried or not, and no other.
 ///
-/// lti/tool#Learning platform down for a week
+/// lti/score-publication#Learning platform down for a week
 #[tokio::test]
 async fn the_scores_of_a_learning_platform_that_does_not_answer_for_a_week_are_deleted() {
     let logs = LogCapture::start();
@@ -808,7 +808,7 @@ async fn an_answer_of_the_learning_platform_ends_the_hold_on_its_scores() {
     assert_eq!(holds, 0);
 }
 
-/// lti/tool#Access token refused
+/// lti/score-publication#Access token refused
 #[tokio::test]
 async fn a_score_whose_access_token_is_refused_stays_pending_with_an_error() {
     let logs = LogCapture::start();
@@ -832,7 +832,7 @@ async fn a_score_whose_access_token_is_refused_stays_pending_with_an_error() {
     );
 }
 
-/// lti/tool#Token endpoint unavailable
+/// lti/score-publication#Token endpoint unavailable
 #[tokio::test]
 async fn a_score_whose_token_endpoint_is_unavailable_stays_pending_with_a_warning() {
     let logs = LogCapture::start();
@@ -851,7 +851,7 @@ async fn a_score_whose_token_endpoint_is_unavailable_stays_pending_with_a_warnin
     );
 }
 
-/// lti/tool#API credential revoked
+/// lti/score-publication#API credential revoked
 #[tokio::test]
 async fn a_score_whose_result_the_kernel_refuses_the_credential_for_stays_pending_with_an_error() {
     let logs = LogCapture::start();
@@ -871,7 +871,7 @@ async fn a_score_whose_result_the_kernel_refuses_the_credential_for_stays_pendin
     );
 }
 
-/// lti/tool#Score that waits through a suspension
+/// lti/score-publication#Score that waits through a suspension
 #[tokio::test]
 async fn a_score_that_failed_a_week_ago_waits_for_the_end_of_its_tenant_s_suspension() {
     let logs = LogCapture::start();
@@ -910,7 +910,7 @@ async fn a_score_that_failed_a_week_ago_waits_for_the_end_of_its_tenant_s_suspen
     assert_eq!(scores.expect("the score is published").len(), 1);
 }
 
-/// lti/tool#No alarm for a suspended tenant
+/// lti/score-publication#No alarm for a suspended tenant
 #[tokio::test]
 async fn a_suspension_is_logged_once_and_without_an_alarm() {
     let logs = LogCapture::start();
@@ -942,7 +942,7 @@ async fn a_suspension_is_logged_once_and_without_an_alarm() {
     );
 }
 
-/// lti/tool#Negative test score
+/// lti/score-publication#Negative test score
 #[tokio::test]
 async fn a_negative_score_is_published_as_0() {
     let kernel = kernel(StatusCode::OK, -2.0, 10.0).await;
@@ -972,7 +972,7 @@ async fn no_score_is_published_for_a_test_whose_maximum_is_0() {
     assert_eq!(tool.platform.scores("link-1"), Vec::<Value>::new());
 }
 
-/// lti/tool#Later score while one waits
+/// lti/score-publication#Later score while one waits
 #[tokio::test]
 async fn a_later_score_replaces_one_waiting_for_its_retry() {
     // The kernel's result is the rescored one.
@@ -1021,8 +1021,8 @@ async fn a_later_score_replaces_one_waiting_for_its_retry() {
 /// The attempt was launched through a second link as well, before its result
 /// was revised.
 ///
-/// lti/tool#Result revised after launches through two links
-/// lti/tool#One of two line items deleted
+/// lti/score-publication#Result revised after launches through two links
+/// lti/score-publication#One of two line items deleted
 #[tokio::test]
 async fn a_result_goes_to_each_line_item_of_its_attempt_that_the_learning_platform_holds() {
     for is_held in [true, false] {
@@ -1072,7 +1072,7 @@ async fn a_result_goes_to_each_line_item_of_its_attempt_that_the_learning_platfo
     }
 }
 
-/// lti/tool#Score sent again after a failure
+/// lti/score-publication#Score sent again after a failure
 #[tokio::test]
 async fn a_score_sent_again_after_a_failure_carries_a_later_timestamp() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
@@ -1096,7 +1096,7 @@ async fn a_score_sent_again_after_a_failure_carries_a_later_timestamp() {
     );
 }
 
-/// lti/tool#Score sent again after a stop
+/// lti/score-publication#Score sent again after a stop
 #[tokio::test]
 async fn a_score_sent_again_after_a_stop_carries_a_later_timestamp() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
@@ -1122,7 +1122,7 @@ async fn a_score_sent_again_after_a_stop_carries_a_later_timestamp() {
     );
 }
 
-/// lti/tool#Result revised within a second
+/// lti/score-publication#Result revised within a second
 #[tokio::test]
 async fn a_score_of_a_revision_within_a_second_carries_a_timestamp_of_the_next() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
@@ -1169,7 +1169,7 @@ async fn a_score_carries_a_later_timestamp_than_that_of_the_learners_other_attem
     );
 }
 
-/// lti/tool#Candidate erased
+/// lti/personal-data#Candidate erased
 #[tokio::test]
 async fn an_erasure_read_from_the_log_deletes_its_attempt_with_its_score_and_timestamp() {
     let erased = event("1", "candidate.erased", &erasure_of(&[ATTEMPT]));
@@ -1213,7 +1213,7 @@ async fn an_erasure_read_from_the_log_deletes_its_attempt_with_its_score_and_tim
 /// never answers, so a publication waits for its timeout, longer than the
 /// test.
 ///
-/// lti/tool#Candidate erased while the learning platform does not answer
+/// lti/score-publication#Candidate erased while the learning platform does not answer
 #[tokio::test]
 async fn an_erasure_is_applied_while_the_learning_platform_does_not_answer() {
     const ERASED: &str = "att_01m92qk88xekcvsskd1yrmwf2e";
@@ -1254,7 +1254,7 @@ async fn an_erasure_is_applied_while_the_learning_platform_does_not_answer() {
     stop(follower).await;
 }
 
-/// lti/tool#Candidate without attempts erased
+/// lti/personal-data#Candidate without attempts erased
 #[tokio::test]
 async fn an_erasure_of_no_attempt_read_from_the_log_deletes_nothing_and_logs_no_error() {
     let logs = LogCapture::start();
@@ -1283,7 +1283,7 @@ async fn an_erasure_of_no_attempt_read_from_the_log_deletes_nothing_and_logs_no_
     assert_eq!(errors, Vec::<Value>::new());
 }
 
-/// lti/tool#Candidate erased while a score is published
+/// lti/personal-data#Candidate erased while a score is published
 #[tokio::test]
 async fn a_score_whose_candidate_is_erased_while_it_is_published_is_neither_recorded_nor_sent() {
     // The tool and its registration, which the stand-in kernel's answer
@@ -1315,7 +1315,7 @@ async fn a_score_whose_candidate_is_erased_while_it_is_published_is_neither_reco
             .route("/v1/attempts/{attempt}/result", get(result))
             .route("/v1/deliveries/{delivery}", get(delivery))
             .route(
-                "/v1/tests/{test}/versions/{version}/description",
+                "/v1/content/{test}/versions/{version}/description",
                 get(description),
             ),
     ))
@@ -1383,12 +1383,12 @@ fn kernel_past(results: &'static [(&str, &str)], open: &'static str) -> Router {
             get(|Path(delivery): Path<String>| async move { Json(served_delivery(&delivery)) }),
         )
         .route(
-            "/v1/tests/{test}/versions/{version}/description",
+            "/v1/content/{test}/versions/{version}/description",
             get(|| async { Json(served_description(3.0)) }),
         )
 }
 
-/// lti/tool#Events deleted before they are read
+/// lti/score-publication#Events deleted before they are read
 #[tokio::test]
 async fn the_attempts_are_read_again_when_the_events_after_the_position_are_deleted() {
     const UNSENT: &str = "att_01m92qk88xekcvsskd1yrmwf2a";
@@ -1463,7 +1463,7 @@ async fn the_attempts_are_read_again_when_the_events_after_the_position_are_dele
 /// Whose attempt a result not recorded is of is asked only while a launch
 /// may have started it.
 ///
-/// lti/tool#No launch under way
+/// lti/score-publication#No launch under way
 #[tokio::test]
 async fn a_result_of_another_client_s_attempt_is_asked_about_only_while_a_launch_is_under_way() {
     const FOREIGN: &str = "att_01m92qk88xekcvsskd1yrmwf3a";
@@ -1551,7 +1551,7 @@ async fn a_result_of_a_learner_elsewhere_leaves_their_launch_under_way() {
     assert_eq!(under_way, 1);
 }
 
-/// lti/tool#Claim without the score scope
+/// lti/score-publication#Claim without the score scope
 #[tokio::test]
 async fn a_result_of_an_attempt_launched_without_a_line_item_is_read_and_logs_nothing() {
     // An attempt of its own, which no record of another test names.

@@ -4,12 +4,12 @@
  */
 import { setTimeout as sleep } from "node:timers/promises";
 import { readEvents } from "@provatia/kernel-testing/event-log";
+import { forEachOf } from "@provatia/platform-testing/examinations";
 
 import type { Check } from "../lib/check.ts";
 import { ADDRESSES, query } from "../lib/environment.ts";
 import {
   type Delivery,
-  forEachOf,
   issueCredential,
   prepareDelivery,
   send,

@@ -163,7 +163,7 @@ The settings of an examination SHALL offer supports to every candidate by the fi
 - **THEN** each support the form of a candidate offers stands there in the same words, and no field for time, breaks, or the language of the interface does
 
 ### Requirement: Limit of breaks on the examination's form
-The form of an examination SHALL offer the limit of breaks beside its times, saying whom it concerns, and the page of a draft, which publishes it, SHALL show what "Breaks that do not fit before the end" of `specs/platform/examinations` tells, with the earliest end that would be enough.
+The form of an examination SHALL offer the limit of breaks beside its times, saying whom it concerns, and the page of a draft, which publishes it, SHALL show what "Breaks that do not fit before the end" of `specs/platform/attempt-settings` tells, with the earliest end that would be enough.
 
 #### Scenario: Later end taken
 - **WHEN** staff are told that 1 entry may not finish before 11:00 and would by 11:15, and take the end offered
@@ -253,7 +253,7 @@ Where the organisation holds photos, a slip printed by a staff member whose role
 - **THEN** each slip says that the photo is printed from 07:00 the day before the examination, and holds none
 
 ### Requirement: Own time of a candidate in the entries
-The row of an entry SHALL offer, until the examination is closed, a control named for the candidate's own time, which takes additional time for each part and section of the test (`specs/platform/examinations` "Additional time of an entry") and asks for nothing else. Once the attempt has started, it SHALL show the time given and SHALL take no other.
+The row of an entry SHALL offer, until the examination is closed, a control named for the candidate's own time, which takes additional time for each part and section of the test (`specs/platform/entries` "Additional time of an entry") and asks for nothing else. Once the attempt has started, it SHALL show the time given and SHALL take no other.
 
 #### Scenario: Seven and a half minutes more for one candidate
 - **WHEN** an invigilator presses Time of their own in the row of Ani, enters 7:30 for the part "Moons", and saves it
@@ -275,7 +275,7 @@ The screen of a staff member SHALL offer the rooms an examination has when it as
 - **THEN** the screen says beside "Lab 3" that nobody is assigned, and leads to the staff members
 
 ### Requirement: A move is an action of its own
-The screen of an entry neither waiting nor withdrawn, of a published examination, SHALL offer a staff member whose roles give `examinations:write` to move it to another examination (`specs/platform/examinations` "Moving an entry to another examination") as an action of its own, beside pausing and ending its attempt, whether or not an attempt is open, so that a candidate taken ill is moved without first choosing to end their attempt.
+The screen of an entry neither waiting nor withdrawn, of a published examination, SHALL offer a staff member whose roles give `examinations:write` to move it to another examination (`specs/platform/entries` "Moving an entry to another examination") as an action of its own, beside pausing and ending its attempt, whether or not an attempt is open, so that a candidate taken ill is moved without first choosing to end their attempt.
 
 #### Scenario: Candidate taken ill moved from their screen
 - **WHEN** an invigilator opens the screen of a candidate taken ill during their attempt and chooses to move them

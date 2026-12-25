@@ -3,7 +3,6 @@
 use std::num::NonZero;
 use std::ops::Deref;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use axum::extract::FromRef;
 use axum::http::HeaderValue;
@@ -17,16 +16,18 @@ use tokio::sync::Semaphore;
 use crate::configuration::Configuration;
 use crate::database::Database;
 use crate::following::{Follower, Following};
-use crate::kernel::Kernel;
+use crate::id::OrganizationId;
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::numbering::Numberings;
 use crate::kernel::open_attempts::Readings;
+use crate::kernel::{Kernel, Tenant};
 use crate::metrics::{Gauges, Lags};
 use crate::notifications::Subject;
 use crate::score_reports::document::ReportFonts;
 use crate::staff::passwords::Hashing;
 use crate::turns::SharedTurns;
-use crate::{pictures, queue, results};
+use crate::worker::Worker;
+use crate::{pictures, results};
 
 /// What the endpoints share: the database and its outbox, the requests
 /// waiting for its changes and the listener that wakes them, the follower
@@ -48,10 +49,8 @@ pub struct Shared {
     pub(crate) waiting: Arc<Waiting<Subject>>,
     _listener: Listener,
     _follower: Follower,
-    _worker: queue::Worker,
+    _worker: Worker,
     _gauges: Option<Gauges>,
-    /// Set once a signal stops the instance, from when it answers unready.
-    stopping: AtomicBool,
     pub(crate) secret_keys: SealingKeys,
     pub(crate) origin: HeaderValue,
     pub(crate) public_url: PublicUrl,
@@ -107,7 +106,10 @@ impl ApiState {
         let waiting = Arc::default();
         let listener = Listener::start(&pool, Subject::CHANNELS, Arc::clone(&waiting)).await?;
         let database = Database::open(pool).await?;
-        let kernel = Kernel::new(configuration.kernel_url.clone());
+        let kernel = Kernel::new(
+            configuration.kernel_url.clone(),
+            configuration.secret_keys.clone(),
+        );
         let lags = Lags::default();
         let descriptions = Arc::new(Descriptions::default());
         let numberings = Arc::new(Numberings::default());
@@ -118,17 +120,12 @@ impl ApiState {
             .map(|_| Gauges::start(database.pool().clone(), lags.clone()));
         let follower = Follower::start(Following {
             database: database.clone(),
-            secret_keys: configuration.secret_keys.clone(),
             kernel: kernel.clone(),
             descriptions: Arc::clone(&descriptions),
             numberings: Arc::clone(&numberings),
             lags,
         });
-        let worker = queue::Worker::start(queue::Work {
-            database: database.clone(),
-            kernel: kernel.clone(),
-            secret_keys: configuration.secret_keys.clone(),
-        });
+        let worker = Worker::start(database.clone(), kernel.clone());
         Ok(Self(Arc::new(Shared {
             database,
             waiting,
@@ -136,7 +133,6 @@ impl ApiState {
             _follower: follower,
             _worker: worker,
             _gauges: gauges,
-            stopping: AtomicBool::default(),
             secret_keys: configuration.secret_keys.clone(),
             origin: HeaderValue::try_from(configuration.public_url.origin().ascii_serialization())
                 .expect("an origin is a header value"),
@@ -157,30 +153,24 @@ impl ApiState {
         })))
     }
 
-    /// Begins to stop the instance, as a signal does: its readiness
-    /// answers 503 from now on.
-    pub fn begin_stopping(&self) {
-        self.stopping.store(true, Ordering::Relaxed);
-    }
-
     /// The pool of connections to the database.
     pub(crate) fn pool(&self) -> &PgPool {
         self.database.pool()
     }
 
-    /// Whether the instance serves as usual, and has not begun to stop.
-    pub(crate) fn serving(&self) -> bool {
-        !self.stopping.load(Ordering::Relaxed)
+    /// The organisation `organization` with its tenant in the kernel.
+    pub(crate) fn tenant(&self, organization: OrganizationId) -> Tenant {
+        Tenant::new(self.database.clone(), self.kernel.clone(), organization)
     }
 
     /// Stops the wait of every waiting request, which answers with the
     /// state it reads, as when the instance stops serving.
-    pub fn stop_waiting(&self) {
+    pub(crate) fn stop_waiting(&self) {
         self.waiting.stop();
     }
 
     /// Waits until every change notified so far is sent to every instance.
-    pub async fn notifications_sent(&self) {
+    pub(crate) async fn notifications_sent(&self) {
         self.database.notifications_sent().await;
     }
 }

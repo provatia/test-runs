@@ -12,13 +12,13 @@ pub use client::{
     ContextVariableDescription, CreateDelivery, Delivery, DeliveryEnd, DeliveryQuery,
     DeliveryState, Download, EarlierTokens, Erasure, Event, EventActor, EventPage, EventQuery,
     EventResource, EventState, EventType, EventWait, ExportContent, ExportedItem, ExternalScored,
-    HttpClient, Import, Imported, ItemProcessing, ItemScores, ItemToPlace, ItemVersion, LeftOut,
+    HttpClient, Import, ItemProcessing, ItemScores, ItemToPlace, ItemVersion, LeftOut,
     LeftOutReason, ListQuery, MisfitRuleDescription, NavigationMode, OutcomeDescription,
     OutcomeScore, PartStructure, PinnedItem, PlacedItem, PlacedSection, PresentedStimulus,
     QtiValue, RecordedItem, ReferringContent, RemainingTime, RequestCredential, RescoringProgress,
     ResultItem, ResultQuery, ResultStatus, ReviewPolicy, RevisionReason, Root, SafeExamBrowserKeys,
     ScheduledPart, Scope, ScoredItem, SectionStructure, SectionToPlace, StartAttempt,
-    StartedAttempt, SubmissionMode, SupplyScores, SuspensionReason, Tagged, Test, TestQuery,
+    StartedAttempt, SubmissionMode, SupplyScores, SuspensionReason, Tagged, TestQuery,
     TestStructure, TestSummary, TimeLimits, Topic, TrailActor, TrailEntry, TrailKind,
     UpdateDelivery, VendorExtensionDescription,
 };
@@ -27,6 +27,7 @@ pub use error::{
     PinningTestVersion, Problem, ProblemCode, ProblemEntry, ReferencedBy, RequestError,
 };
 pub use identifiers::{
-    AttemptId, CandidateId, CredentialId, Cursor, DeliveryId, ErasureId, EventPosition, FileId,
-    ItemId, Page, QtiIdentifier, ResourceId, RootId, SectionId, StimulusId, TenantId, TestId,
+    AttemptId, CandidateId, ContentIdentifier, CredentialId, Cursor, DeliveryId, ErasureId,
+    EventPosition, FileId, ItemId, Page, QtiIdentifier, ResourceId, RootId, SectionId, StimulusId,
+    TenantId, TestId,
 };

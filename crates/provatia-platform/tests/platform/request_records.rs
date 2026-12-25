@@ -2,13 +2,13 @@
 
 use provatia_platform::access::Role;
 use provatia_service_testing::http_client;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::instance::{SendChecked, Served};
 use crate::support::{KERNEL, published_entries, staff_member_id};
 
-/// platform/operations#Who was refused
+/// services/operations#Refusal of staff
 #[tokio::test]
 async fn a_request_is_logged_with_who_made_it_and_the_code_of_its_refusal() {
     let (instance, organization, _, entries) = published_entries(KERNEL, 1).await;
@@ -21,12 +21,7 @@ async fn a_request_is_logged_with_who_made_it_and_the_code_of_its_refusal() {
     let issued = instance
         .platform_credential(&administrator, &["examinations:read"])
         .await;
-    let entered: Value = instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": entries[0].1 }))
-        .send_checked()
-        .await
-        .json();
+    let entered: Value = instance.enter(&entries[0].1).await.json();
     let served = Served::start(
         &instance.database,
         env!("CARGO_BIN_EXE_provatia-platform"),

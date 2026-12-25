@@ -3,6 +3,7 @@
 //! whose entries the tenant directory on `main` holds.
 
 use std::str::FromStr;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
@@ -20,7 +21,6 @@ use uuid::Uuid;
 use super::Directory;
 use provatia_api::member;
 
-use crate::api::authentication::Operator;
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiError, Code, OperatorCredentialProblems, Problem};
@@ -30,8 +30,8 @@ use crate::database::{
     Database, Transaction, directory_transaction, tenant_transaction, uninterrupted,
 };
 use crate::id::TenantId;
-use crate::instance::Instance;
 use crate::secret;
+use crate::tenancy::authentication::Operator;
 use provatia_api::{Page, PageQuery, fingerprint};
 
 /// The columns of a tenant's directory entry, as [`Tenant`] reads them.
@@ -64,7 +64,7 @@ pub struct Tenant {
 
 impl Tenant {
     /// Whether its requests are accepted.
-    pub(super) fn state(&self) -> TenantState {
+    pub(crate) fn state(&self) -> TenantState {
         self.state
     }
 }
@@ -297,17 +297,18 @@ impl CreateTenant {
 )]
 pub(crate) async fn create_tenant(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     idempotency_key: IdempotencyKey,
     body: Result<Members, ApiError>,
 ) -> Result<Response, ApiError> {
-    let (request, database) = CreateTenant::read(body, instance.directory())?;
+    let (request, database) = CreateTenant::read(body, &directory)?;
     // Two databases commit, so a client that leaves between them ends neither
     // the placement nor what a failed one is followed by.
-    let tenant = uninterrupted(async move {
-        provision(instance.directory(), &idempotency_key, &request, &database).await
-    })
-    .await?;
+    let tenant =
+        uninterrupted(
+            async move { provision(&directory, &idempotency_key, &request, &database).await },
+        )
+        .await?;
     Ok((
         StatusCode::CREATED,
         [(header::LOCATION, format!("/v1/tenants/{}", tenant.id))],
@@ -334,11 +335,11 @@ pub(crate) async fn create_tenant(
 )]
 pub(crate) async fn list_tenants(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     page: Result<Query<PageQuery>, QueryRejection>,
 ) -> Result<Json<Page<Tenant>>, ApiError> {
     let page = page?.0.validate()?;
-    let tenants = list(instance.directory(), page.after(), page.rows_to_fetch()).await?;
+    let tenants = list(&directory, page.after(), page.rows_to_fetch()).await?;
     Ok(Json(
         page.page(tenants, |tenant| tenant.id.uuid().as_u128()),
     ))
@@ -362,14 +363,11 @@ pub(crate) async fn list_tenants(
 )]
 pub(crate) async fn get_tenant(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     tenant: Result<Path<String>, PathRejection>,
 ) -> Result<Json<Tenant>, ApiError> {
     let id: TenantId = provatia_api::from_path(&tenant?.0)?;
-    get(instance.directory(), id)
-        .await
-        .map(Json)
-        .map_err(problem)
+    get(&directory, id).await.map(Json).map_err(problem)
 }
 
 #[utoipa::path(
@@ -396,12 +394,12 @@ pub(crate) async fn get_tenant(
 )]
 pub(crate) async fn suspend_tenant(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     tenant: Result<Path<String>, PathRejection>,
     idempotency_key: IdempotencyKey,
 ) -> Result<Json<Tenant>, ApiError> {
     let id: TenantId = provatia_api::from_path(&tenant?.0)?;
-    change_state(&instance, id, &idempotency_key, TenantState::Suspended).await
+    change_state(&directory, id, &idempotency_key, TenantState::Suspended).await
 }
 
 #[utoipa::path(
@@ -427,12 +425,12 @@ pub(crate) async fn suspend_tenant(
 )]
 pub(crate) async fn reinstate_tenant(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     tenant: Result<Path<String>, PathRejection>,
     idempotency_key: IdempotencyKey,
 ) -> Result<Json<Tenant>, ApiError> {
     let id: TenantId = provatia_api::from_path(&tenant?.0)?;
-    change_state(&instance, id, &idempotency_key, TenantState::Active).await
+    change_state(&directory, id, &idempotency_key, TenantState::Active).await
 }
 
 /// The tenant `id`'s directory entry, read in `transaction` on the tenant
@@ -566,12 +564,11 @@ async fn provision(
 /// of the change from a notification, or else when it next reads the
 /// directory; this one records it at once.
 async fn change_state(
-    instance: &Instance,
+    directory: &Directory,
     id: TenantId,
     idempotency_key: &IdempotencyKey,
     state: TenantState,
 ) -> Result<Json<Tenant>, ApiError> {
-    let directory = instance.directory();
     let mut transaction = directory_transaction(directory.databases.directory()).await?;
     let operation = match state {
         TenantState::Active => "reinstate tenant",

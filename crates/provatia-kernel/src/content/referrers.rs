@@ -13,19 +13,19 @@ use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::not_found;
 use super::versions::{self, NumberedVersion};
-use super::{ContentKind, no_content_object};
-use crate::api::authentication::Credential;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::database::{Transaction, tenant_transaction};
-use crate::id::{RootId, TenantId};
+use crate::id::{ContentId, ContentKind, RootId, TenantId};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// A content object whose latest version refers to another.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct ReferringContent {
-    /// The identifier, with the prefix of its kind.
-    id: String,
+    /// Its identifier.
+    id: ContentId,
     /// The kind of content.
     kind: ContentKind,
     /// The `identifier` of its documents.
@@ -51,7 +51,7 @@ pub(crate) struct ReferringContent {
     description = "The content objects whose latest versions refer to a version of the content object, oldest first, a \
                    page at a time: the tests that pin it, also through a section document or an item, the sections \
                    that hold a reference to an item or a section, and the items that present a stimulus.",
-    params(("content" = String, Path, description = "The identifier of an item, a test, a section, or a stimulus"), PageQuery),
+    params(("content" = ContentId, Path, description = "The content object"), PageQuery),
     responses(
         (status = 200, description = "A page of the content objects that refer to it", body = Page<ReferringContent>),
         (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
@@ -67,13 +67,12 @@ pub(crate) async fn list(
     page: Result<Query<PageQuery>, QueryRejection>,
 ) -> Result<Json<Page<ReferringContent>>, ApiError> {
     credential.require(Scope::ContentRead)?;
-    let written = content?.0;
-    let (kind, id) = ContentKind::of_identifier(&written)?;
+    let id: ContentId = provatia_api::from_path(&content?.0)?;
     let page = page?.0.validate()?;
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    versions::load_qti_identifier(&mut transaction, kind, id)
+    versions::load_qti_identifier(&mut transaction, id)
         .await?
-        .ok_or_else(|| no_content_object(&written))?;
+        .ok_or_else(|| not_found(id))?;
     let rows: Vec<Referrer> = sqlx::query_as(
         "SELECT o.content_id AS id, o.kind, o.qti_identifier, o.title, latest.version,
                 array_agg(DISTINCT referring.referenced ORDER BY referring.referenced) AS referenced_versions
@@ -102,7 +101,7 @@ pub(crate) async fn list(
          GROUP BY o.content_id, o.kind, o.qti_identifier, o.title, latest.version
          ORDER BY o.content_id LIMIT $3",
     )
-    .bind(id)
+    .bind(id.uuid)
     .bind(page.after())
     .bind(page.rows_to_fetch())
     .fetch_all(&mut *transaction)
@@ -181,7 +180,10 @@ struct Referrer {
 impl From<Referrer> for ReferringContent {
     fn from(row: Referrer) -> Self {
         Self {
-            id: row.kind.identifier(row.id),
+            id: ContentId {
+                kind: row.kind,
+                uuid: row.id,
+            },
             kind: row.kind,
             qti_identifier: row.qti_identifier,
             title: row.title,

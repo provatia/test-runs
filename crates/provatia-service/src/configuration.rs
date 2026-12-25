@@ -418,9 +418,9 @@ mod tests {
         );
     }
 
-    /// kernel/operations#Database on another machine
-    /// lti/tool#Database on another machine
-    /// platform/operations#Database on another machine
+    /// services/operations#Database on another machine
+    /// services/operations#Database on another machine
+    /// services/operations#Database on another machine
     #[test]
     fn a_database_on_another_machine_is_refused_until_its_url_states_an_sslmode() {
         let read = |url: &str| {

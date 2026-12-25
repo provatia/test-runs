@@ -43,7 +43,7 @@ impl IntoResponses for ApiCredentialProblems {
 }
 
 /// The problem responses of the endpoints whose requests wait for a turn of
-/// [`Turns`](crate::content::turns::Turns): those of
+/// [`Turns`](crate::turns::Turns): those of
 /// [`ApiCredentialProblems`], and for a 503 that the turn did not come.
 #[derive(Debug)]
 pub(crate) struct ContentTurnProblems;

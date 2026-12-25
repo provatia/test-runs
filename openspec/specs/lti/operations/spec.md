@@ -1,0 +1,46 @@
+# lti/operations Specification
+
+## Purpose
+
+Defines how the LTI tool is run beside what every service does (`specs/services/operations`, `specs/services/secrets`): what it is built on, its readiness, what its logs and telemetry hold, and the loss of its key.
+
+## Requirements
+
+### Requirement: Built on the public API
+The tool SHALL reach the kernel only through the public HTTP API, including its event log, authenticated with an API credential of the tenant.
+
+#### Scenario: Requests made by the tool
+- **WHEN** the tool handles a deep linking request, a learner launch, and a score publication
+- **THEN** every request it made to the kernel was to a documented public endpoint with its API credential
+
+### Requirement: Readiness of the tool
+Beside its database, an instance of the tool SHALL be ready ("Health reporting" in `specs/services/operations`) only when it reads the key it signs with.
+
+#### Scenario: Signing key that cannot be read
+- **WHEN** the tool's database answers and holds no signing key that the instance can read
+- **THEN** `/health/ready` answers 503 and `/health/live` still answers 200
+
+### Requirement: Metrics of the tool
+The tool SHALL export its launches and score publications by outcome, the number of scores waiting to be published, and the age of the oldest.
+
+#### Scenario: Telemetry exported
+- **WHEN** the tool exports to a collector, a learner's launch is validated, and a waiting score's publication fails
+- **THEN** the collector receives the launch counted as accepted, the publication counted as retried, the duration of the request to `/launch`, and the gauges of the scores waiting
+
+### Requirement: Log contents
+The tool's log SHALL NOT contain an ID token, an access token, a client assertion, a candidate session token, an API credential, a subject claim, or a name or email claim.
+
+#### Scenario: Launch and publication logged
+- **WHEN** a learner with subject claim `a6d5c443` launches, completes an attempt whose score is published, and the tool logs each step at every level
+- **THEN** no log record contains the ID token, the access token, the client assertion, the candidate session token, the tenant's API credential, or `a6d5c443`
+
+#### Scenario: Subject claim of the wrong type
+- **WHEN** a launch's ID token carries the subject claim as the number `73510294`
+- **THEN** the tool refuses the launch, and the reason it logs does not contain `73510294`
+
+### Requirement: Loss of the key
+The tool SHALL record, at the operator's command `provatia-lti-tool replace-lost-key`, the key of `PROVATIA_LTI_SECRET_KEY` in the place of one that is lost, and SHALL then start with it and a new signing key. A learning platform SHALL be served again, with its links and attempts, once its registration is given a new API credential.
+
+#### Scenario: Tool that goes on under another key
+- **WHEN** an operator who has lost the key records another, starts the tool, and gives a registration a new API credential
+- **THEN** the tool serves with a signing key of its own, and the registration's logins, refused before its credential was given, are sent to its learning platform

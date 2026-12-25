@@ -3,7 +3,7 @@
 //! attempt alone: the additional testing time it declares, whether it grants
 //! breaks, and the supports it names in its support sets. The catalog cards
 //! it selects are collected as the candidate is shown each document
-//! ([`crate::content::presentation::Catalogs`]).
+//! ([`super::presentation::Catalogs`]).
 
 use std::collections::BTreeMap;
 use std::time::Duration;

@@ -45,13 +45,13 @@ pem = "4.0.0"
 proptest = "1.12.0"
 prost = "0.14.6"
 provatia-api = { path = "crates/provatia-api" }
+provatia-authoring = { path = "crates/provatia-authoring" }
 provatia-conformance = { path = "tools/provatia-conformance" }
 provatia-kernel-client = { path = "crates/provatia-kernel-client" }
 provatia-kernel-testing = { path = "tools/provatia-kernel-testing" }
 provatia-lti = { path = "crates/provatia-lti" }
 provatia-lti-tool = { path = "crates/provatia-lti-tool" }
 provatia-lti-tool-testing = { path = "tools/provatia-lti-tool-testing" }
-provatia-platform = { path = "crates/provatia-platform" }
 provatia-qti = { path = "crates/provatia-qti" }
 provatia-qti-package = { path = "crates/provatia-qti-package" }
 provatia-qti-runtime = { path = "crates/provatia-qti-runtime" }

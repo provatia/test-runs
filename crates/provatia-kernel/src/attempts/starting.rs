@@ -1,6 +1,7 @@
 //! Starting an attempt of a delivery for a candidate.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -28,11 +29,10 @@ use super::following::{AwaitedTestPart, NamedTestPart, PositionChange};
 use super::observation::{Attempt, load};
 use super::plan::{DeliveredItem, PlannedItem};
 use super::rescoring::Refused;
-use super::session::{AttemptSession, Restore, moment, stored_index, timestamp};
+use super::session::{AttemptSession, Restore, stored_index};
 use super::timers::Timers;
 use super::{AttemptState, accommodations, deadlines, not_found, plan, rescoring, stages};
 
-use crate::api::authentication::Credential;
 use crate::api::blocking;
 use crate::api::body::Members;
 use crate::api::idempotency::{self, Claim, IdempotencyKey};
@@ -45,9 +45,10 @@ use crate::database::{Transaction, read_time};
 use crate::deliveries::{self, schedules};
 use crate::events::{self, EventType, NewEvent, Resource};
 use crate::id::{AttemptId, DeliveryId, TenantId};
-use crate::instance::Instance;
 use crate::secret;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
+use crate::timestamps::{moment, timestamp};
 use provatia_api::QtiValue;
 
 /// The context variable whose fields the kernel sets: the test's QTI
@@ -157,7 +158,7 @@ pub(crate) struct StartedAttempt {
 )]
 pub(crate) async fn start(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     idempotency_key: IdempotencyKey,
     delivery: Result<Path<String>, PathRejection>,
     body: Result<Members, ApiError>,
@@ -184,7 +185,7 @@ pub(crate) async fn start(
         drop(transaction);
         (transaction, _) = AttemptSession::begin(
             &credential.database,
-            &instance.content_cache,
+            &cache,
             (tenant, open),
             Restore::Current,
         )
@@ -219,7 +220,7 @@ pub(crate) async fn start(
         Claim::New if open.is_none() => {
             insert(
                 &mut transaction,
-                &instance.content_cache,
+                &cache,
                 &credential,
                 delivery,
                 id,
@@ -231,14 +232,7 @@ pub(crate) async fn start(
         }
         Claim::New => {
             if let Some(seconds) = &request.additional_seconds {
-                require_units(
-                    &mut transaction,
-                    &instance.content_cache,
-                    tenant,
-                    delivery,
-                    seconds,
-                )
-                .await?;
+                require_units(&mut transaction, &cache, tenant, delivery, seconds).await?;
             }
             (id, StatusCode::OK)
         }

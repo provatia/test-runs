@@ -643,7 +643,7 @@ async fn an_upload_named_by_its_save_alone_after_the_end_is_acknowledged_with_it
     );
 }
 
-/// kernel/api-conventions#Attempt read in a browser
+/// services/operations#Attempt read in a browser
 ///
 /// The computer may be one that candidates share.
 #[tokio::test]

@@ -1,21 +1,9 @@
 //! The rows an attempt's session is restored from: its record, and the plan
 //! rows and item sessions of the items a change needs.
 
-use super::super::breaks::Breaks;
-use super::super::following::{NamedTestPart, PositionChange};
-use super::super::interaction_states::InteractionStates;
-use super::super::plan::{self, DeliveredItem, Rows};
-use super::super::rescoring::{LeftOut, Refused};
-use super::super::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
-use super::super::{AttemptState, not_found, rescoring};
-use super::{AttemptSession, ItemRow, stored_index, timestamp};
-use crate::api::problem::ApiError;
-use crate::content::cache::ContentCache;
-use crate::content::cached_test::CachedTest;
-use crate::content::test_content::{self, Replacements};
-use crate::database::{Opening, Transaction, tenant_snapshot, tenant_transaction};
-use crate::deliveries::ReviewPolicy;
-use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
 use provatia_qti::Identifier;
 use provatia_qti_runtime::{
     HeldKeys, ItemKey, ItemsNeeded, Move, Plan, RestoreError, Restored, SavedItem,
@@ -23,10 +11,25 @@ use provatia_qti_runtime::{
 };
 use provatia_service::log;
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
+
+use super::super::breaks::Breaks;
+use super::super::following::{NamedTestPart, PositionChange};
+use super::super::interaction_states::InteractionStates;
+use super::super::plan::{self, DeliveredItem, Rows};
+use super::super::rescoring::{LeftOut, Refused};
+use super::super::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
+use super::super::{AttemptState, not_found, rescoring};
+use super::{AttemptSession, ItemRow, stored_index};
+use crate::api::problem::ApiError;
+use crate::content::cache::ContentCache;
+use crate::content::cached_test::CachedTest;
+use crate::content::test_content::{self, Replacements};
+use crate::database::{Opening, Transaction, tenant_snapshot, tenant_transaction};
+use crate::deliveries::ReviewPolicy;
+use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
+use crate::timestamps::timestamp;
 
 /// Which items a change restores with the attempt, their plan rows and
 /// item sessions: those it reads or changes, so that its cost does not

@@ -61,7 +61,7 @@ test("a closed examination shows released results, and that it is closed otherwi
   expect(released.token()).toBeUndefined();
 });
 
-/** platform/results#Choice made in another browser */
+/** platform/results-release#Choice made in another browser */
 test("the access code of an entry whose result awaits its choice offers the result to keep or cancel, and that of a cancelled one says it is cancelled", async () => {
   const held = tab();
   const completed = { ...CANCELLING, state: "completed" } as const;
@@ -92,7 +92,7 @@ test("the access code of an entry whose result awaits its choice offers the resu
   });
 });
 
-/** platform/results#Code entered again after the attempt */
+/** platform/results-release#Code entered again after the attempt */
 test("the access code of an entry whose result was released as its last attempt ended shows the result before the close", async () => {
   const held = tab();
   held.endpoints.enter.mockResolvedValueOnce(

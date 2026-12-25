@@ -21,6 +21,7 @@ use super::change;
 use super::idempotency::reused;
 use super::problem::{ApiError, Code, ProblemEntry};
 use crate::access::Scope;
+use crate::database::organization_transaction;
 use crate::id::OrganizationId;
 use crate::kernel::TenantError;
 use crate::organizations::CredentialError;
@@ -37,11 +38,8 @@ pub(crate) async fn client(
     state: &ApiState,
     organization: OrganizationId,
 ) -> Result<Client, ApiError> {
-    state
-        .kernel
-        .client(state.pool(), &state.secret_keys, organization)
-        .await
-        .map_err(credential_failure)
+    let transaction = organization_transaction(state.pool(), organization).await?;
+    committed_client(state, transaction, organization).await
 }
 
 /// As [`client`], the credential read in `transaction`, which acts for
@@ -55,11 +53,7 @@ pub(crate) async fn client_in(
     transaction: &mut PgConnection,
     organization: OrganizationId,
 ) -> Result<Client, ApiError> {
-    state
-        .kernel
-        .client_in(transaction, &state.secret_keys, organization)
-        .await
-        .map_err(credential_failure)
+    Ok(state.kernel.client_in(transaction, organization).await?)
 }
 
 /// As [`client`], once the roles of `actor` give `scope`, the credential
@@ -170,17 +164,19 @@ pub(crate) fn failure(error: &RequestError) -> ApiError {
     }
 }
 
-/// The answer to work on the organisation and its tenant that failed with
-/// `error`: the database's error, or as [`failure`] answers.
-pub(crate) fn tenant_failure(error: TenantError) -> ApiError {
-    match error {
-        TenantError::Database(error) => error.into(),
-        TenantError::Credential(error) => credential_failure(error),
-        TenantError::Kernel(error) => failure(&error),
-        TenantError::ReportKey(error) => ApiError::internal(
-            "no report key signs",
-            [("error", json!(log::chain(error.as_ref())))],
-        ),
+/// The answer to work on the organisation and its tenant that failed: the
+/// database's error, or as [`failure`] answers.
+impl From<TenantError> for ApiError {
+    fn from(error: TenantError) -> Self {
+        match error {
+            TenantError::Database(error) => error.into(),
+            TenantError::Credential(error) => error.into(),
+            TenantError::Kernel(error) => failure(&error),
+            TenantError::ReportKey(error) => Self::internal(
+                "no report key signs",
+                [("error", json!(log::chain(error.as_ref())))],
+            ),
+        }
     }
 }
 
@@ -264,11 +260,13 @@ pub(crate) fn invalid_fields(problem: &Problem) -> Vec<InvalidField> {
 
 /// The answer to a request whose organisation's API credential cannot be
 /// read.
-fn credential_failure(error: CredentialError) -> ApiError {
-    match error {
-        CredentialError::Database(error) => error.into(),
-        CredentialError::Sealed(_) | CredentialError::Unreadable => {
-            ApiError::internal(&error.to_string(), [("error", json!(log::chain(&error)))])
+impl From<CredentialError> for ApiError {
+    fn from(error: CredentialError) -> Self {
+        match error {
+            CredentialError::Database(error) => error.into(),
+            CredentialError::Sealed(_) | CredentialError::Unreadable => {
+                Self::internal(&error.to_string(), [("error", json!(log::chain(&error)))])
+            }
         }
     }
 }

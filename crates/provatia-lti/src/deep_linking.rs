@@ -268,7 +268,7 @@ mod tests {
         }
     }
 
-    /// lti/tool#Deep linking response
+    /// lti/messages#Deep linking response
     #[test]
     fn a_response_expires_5_minutes_after_it_is_issued() {
         let claims = response_claims(

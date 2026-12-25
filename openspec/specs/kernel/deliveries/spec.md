@@ -59,7 +59,7 @@ The kernel SHALL return a delivery with its title, pinned test version, state (o
 - **THEN** the delivery carries that `ends_at`
 
 ### Requirement: Updating a delivery
-The kernel SHALL let a client change a delivery's title, review policy, `ends_at`, `part_schedule` ("Schedule changed before the first start"), and keys of Safe Exam Browser (`specs/kernel/safe-exam-browser` "Keys of a delivery"), and nothing else of it, each change made on the delivery as it was read (`specs/kernel/api-conventions` "Changes made on what was read").
+The kernel SHALL let a client change a delivery's title, review policy, `ends_at`, `part_schedule` ("Schedule changed before the first start"), and keys of Safe Exam Browser (`specs/kernel/safe-exam-browser` "Keys of a delivery"), and nothing else of it, each change made on the delivery as it was read (`specs/services/api-conventions` "Changes made on what was read").
 
 #### Scenario: Changing the title
 - **WHEN** a client changes a delivery's title

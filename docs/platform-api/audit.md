@@ -1,6 +1,6 @@
 # Audit trail
 
-How a client reads the audit trail, which `specs/platform/audit` requires: a record of each change to the organisation's data, made with a staff session, a platform credential, or the operator's command, in the transaction of the change, and of each sign-in and each request refused for a missing scope ([Assessment platform](../platform.md#audit-records-and-events)).
+How a client reads the audit trail, which `specs/platform/audit` requires: a record of each change to the organisation's data, made with a staff session, a platform credential, or the operator's command, in the transaction of the change, and of each sign-in and each request refused for a missing scope. [What is recorded](#what-is-recorded) lists them.
 
 ## Reading the trail
 
@@ -42,3 +42,65 @@ An actor that names neither a staff member nor a platform credential, nor `opera
 refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/audit-records?actor=rina" \
   --cookie "__Host-provatia-staff-session=$session"
 ```
+
+## What is recorded
+
+Every change to an organisation's data writes its audit record and its events in its own transaction, and a change that fails, or changes nothing, leaves none. Those whose outcome the platform may never learn are recorded before the kernel is asked, and enter the trail as an `_unconfirmed` one when it does not. A request that changes data runs to its end though its client leaves once the platform has begun it; one whose connection closes before then may never begin.
+
+| Subject | Audit record | Event |
+|---|---|---|
+| Organisation, by a command | `organization.create`, `organization.rename`, `organization.replace_credential`, `organization.rotate_report_key`, `organization.revoke_report_key` | |
+| Staff member, by an administrator or a command | `staff.create`, `staff.update`, `staff.change_email_address`, `staff.reset`, `staff.deactivate`, `staff.activate`, `staff.remove_name` | |
+| Staff member, by themselves | `staff.sign_in`, `staff.sign_out`, `staff.set_password`, `staff.change_password`, `staff.start_enrollment`, `staff.enroll`, `staff.set_locale`, `staff.confirm`, and `staff.end_session`, whose resource is the staff session, for each one ended from another | |
+| Sign-in, change of one's own password, or [confirmation](staff.md#confirming-who-one-is), with a wrong password or code; the first refused in each period of refused [sign-ins](staff.md#sign-in) | `staff.sign_in_failed`; `staff.sign_in_refused` | |
+| Request without its scope, which is the resource | `access.refused` | |
+| Platform credential | `platform_credential.issue`, `platform_credential.revoke` | |
+| Package imported | `content.import` | `content.versioned` for each content object |
+| Test assembled, revised, or made from a template | `content.assemble` | `content.versioned` |
+| Question, passage, or question set written, or questions of a test exchanged | `content.write` | `content.versioned` |
+| Any of these asked for, its outcome not known | `content.import_unconfirmed`, `content.assemble_unconfirmed`, `content.write_unconfirmed`, `content.classify_unconfirmed`, with the time it was asked for; the resource is the content object that is to have another version, the item whose topic changes, or the organisation | |
+| Content version exported | `content.export` for each | |
+| Question or passage of the item bank read, in its document, in a result, to mark a response, or in a preview | `content.read`, which stands an hour for that version and that actor | |
+| Topic of an item stated, changed, or removed | `content.classify` | |
+| Content object deleted | `content.delete` | `content.deleted` |
+| Preview | `preview.start`, `preview.end` | |
+| Candidate record | `candidate.create`, `candidate.update` | `candidate.created`, `candidate.changed` |
+| Candidate's photo stored, removed | `candidate.store_photo`, `candidate.remove_photo` | |
+| Photos of the organisation's candidates turned on or off, or their retention changed | `organization.set_photo_retention` | |
+| Retention of closed examinations given, changed, or taken away | `organization.set_examination_retention` | |
+| Candidate record erased, by a request or with the last examination a retention deletes | `candidate.erase`; `candidate.expire` | `candidate.erased`, once the kernel has removed the data |
+| Group | `group.create`, `group.update`, `group.delete`, `group.add_members`, `group.remove_members` | |
+| Examination | `examination.create`, `examination.update`, `examination.delete` | `examination.created`, `examination.changed`, `examination.deleted` |
+| Closed examination deleted once its retention has passed | `examination.expire` | `examination.deleted` |
+| Examination published | `examination.publish` | `examination.published`, with the delivery |
+| Examination closed | `examination.close`, when a request asked for it | `examination.closed`, and `entry.refused` or `entry.completed` for each entry that waits, or is admitted with no open attempt |
+| End of admission | | `entry.refused` for each entry that waits, or is admitted, with no open attempt |
+| Examination rescored | `examination.rescore`, when the kernel accepts it | `examination.rescored`, when it has ended |
+| Cohort scores computed again on request | `examination.compute_cohort_scores` | |
+| Access codes disclosed, or one replaced | `examination.disclose_access_codes`, `entry.replace_access_code` | |
+| Start code released, the first time or after the loss of the key | `examination.release_start_code` | |
+| Quit password of Safe Exam Browser disclosed | `examination.disclose_quit_password` | |
+| Photo of an entry's candidate returned | `entry.view_photo` | |
+| Candidates entered | `entry.add` | `entry.added` for each |
+| Access code accepted | | `entry.waiting`, or `entry.admitted` where the examination [admits automatically](admission.md#automatic-admission) |
+| Waiting entry admitted, refused | `entry.admit`, `entry.refuse` | `entry.admitted`, with the open attempt it goes on with, if any; `entry.refused` |
+| Attempt started by the candidate | | `attempt.started`, with the attempt, once however often the start is repeated |
+| Entry of a draft deleted | `entry.delete` | `entry.deleted` |
+| Entry withdrawn, reinstated | `entry.withdraw`, `entry.reinstate` | `entry.withdrawn`, `entry.reinstated` |
+| Entry moved to another examination | `entry.move` | `entry.withdrawn`, and `entry.added` for the entry added |
+| Report of an examination signed | `examination.sign_report` | |
+| Context values, additional seconds, or room of an entry changed | `entry.update` | |
+| Attempt | `attempt.suspend`, `attempt.resume`, `attempt.grant_time` | `attempt.suspended`, `attempt.resumed`, `attempt.time_granted` |
+| Attempt terminated | `attempt.terminate` | `entry.completed`, as for any attempt completed |
+| Attempt completed | | `entry.completed`, and `response.created` for each response to mark |
+| Incident | `incident.record` | `incident.recorded` |
+| Response | `response.take`, `response.return` | |
+| Mark | `mark.record` | `response.settled` or `response.awaiting_adjudication`, when it leads to either |
+| Score corrected | `score.correct` | `score.corrected` |
+| Outcome a CAT engine left out given | `outcome.supply`; `outcome.supply_unconfirmed`, with the time it was asked for, when what came of it is not known | |
+| Result final, as at the last score of its responses | | `result.finalized` |
+| Results | `results.release`, `examination.export_results` | `results.released`, with the entries |
+| Result released at completion | | `results.released`, with the entry |
+| Result cancelled by its candidate | | `result.cancelled`, with the entry and the attempt |
+
+The actor is the staff member or the platform credential of the request, `operator` for a command, the administrator who last set the retention for what it deletes, `assessment_platform` for what else no request asked for, and `candidate` for an access code, a start, and a choice of a result. Nothing changes a record or an event. A record goes with its organisation, and an event after [90 days](events.md#how-long-events-are-kept). An event's position is encrypted under the organisation's `event_key`, so that it shows nothing of how many events others record.

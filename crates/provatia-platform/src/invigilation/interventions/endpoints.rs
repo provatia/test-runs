@@ -20,10 +20,7 @@ use crate::api::change::{Access, Changed, act_once, authorize};
 use crate::api::idempotency::{IdempotencyKey, Once};
 use crate::api::kernel;
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{
-    ApiError, Code, EntryRefusal, InvigilationWriteAssignedChangeProblems,
-    InvigilationWriteChangeProblems, JsonProblems, KernelProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED, EntryRefusal, KernelProblems};
 use crate::database::organization_transaction;
 use crate::examinations::endpoints::{found, published};
 use crate::examinations::entries::endpoints::{EntryView, no_entry};
@@ -72,7 +69,7 @@ impl GrantTime {
 /// A request to intervene in every attempt of an examination; a request
 /// without a body acts on every room.
 #[derive(Debug, Default, ToSchema)]
-pub(crate) struct InterveneInEvery {
+struct InterveneInEvery {
     /// The room whose attempts alone to act on, of 1 to 100 characters;
     /// those of every room when omitted.
     #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 100)]
@@ -92,7 +89,7 @@ impl InterveneInEvery {
 
 /// A request to grant time to every open attempt of an examination.
 #[derive(Debug, ToSchema)]
-pub(crate) struct GrantTimeToEvery {
+struct GrantTimeToEvery {
     /// The seconds added to the unit's maximum time of each attempt, on top
     /// of any granted before.
     #[schema(value_type = i32, minimum = 1, maximum = 86400)]
@@ -517,11 +514,8 @@ async fn act_on_each(
     ),
     responses(
         (status = 200, description = "The entry, whose attempt is suspended", body = EntryView),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or it is suspended already: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or it is suspended already: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
@@ -558,11 +552,8 @@ pub(crate) async fn suspend(
     ),
     responses(
         (status = 200, description = "The entry, whose attempt is in progress", body = EntryView),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or it is not suspended: `attempt_not_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or it is not suspended: `attempt_not_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
@@ -600,12 +591,8 @@ pub(crate) async fn resume(
     request_body(content = GrantTime, content_type = "application/json"),
     responses(
         (status = 200, description = "The entry, whose attempt has the time granted", body = EntryView),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or the request names no timed unit of the test with a time limit: `no_time_limit`; or one whose time is over for the attempt: `timed_unit_ended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The body is invalid, or the `Idempotency-Key` header is: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or the request names no timed unit of the test with a time limit: `no_time_limit`; or one whose time is over for the attempt: `timed_unit_ended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
@@ -645,11 +632,8 @@ pub(crate) async fn grant_time(
     ),
     responses(
         (status = 200, description = "The entry, whose attempt stays `attempt_open` until the assessment platform follows the kernel's event of its completion", body = EntryView),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
@@ -691,14 +675,7 @@ pub(crate) async fn terminate(
     request_body(content = Option<InterveneInEvery>, content_type = "application/json"),
     responses(
         (status = 200, description = "What the suspension did", body = Intervened),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationWriteChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`; or closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 409, description = "The examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
 )]
@@ -739,13 +716,7 @@ pub(crate) async fn suspend_each(
     request_body(content = Option<InterveneInEvery>, content_type = "application/json"),
     responses(
         (status = 200, description = "What the resumption did", body = Intervened),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationWriteChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`; or closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
@@ -787,12 +758,7 @@ pub(crate) async fn resume_each(
     request_body(content = GrantTimeToEvery, content_type = "application/json"),
     responses(
         (status = 200, description = "What the grant did", body = Intervened),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationWriteChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The request names no timed unit of the test with a time limit: `no_time_limit`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The body is invalid, or the `Idempotency-Key` header is: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The request names no timed unit of the test with a time limit: `no_time_limit`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),

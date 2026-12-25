@@ -6,7 +6,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{kernel, send};
+use super::kernel;
 use crate::instance::Instance;
 
 /// A preview attempt of a version of a test, taken as its candidate.
@@ -29,14 +29,10 @@ impl PreviewAttempt {
 
     /// Starts the preview `previewed` asks for with `session`.
     pub(crate) async fn of(instance: &Instance, session: &str, previewed: &Value) -> Self {
-        let access = send(
-            instance,
-            session,
-            (Method::POST, "/v1/previews"),
-            Some(previewed),
-            StatusCode::CREATED,
-        )
-        .await;
+        let access = instance
+            .post("/v1/previews", session, previewed)
+            .await
+            .json_with(StatusCode::CREATED);
         let member = |name: &str| access[name].as_str().expect("a member").to_owned();
         Self {
             attempt: member("attempt"),

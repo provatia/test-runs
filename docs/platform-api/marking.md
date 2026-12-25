@@ -124,7 +124,7 @@ What the mark does to its response depends on the [marking settings](#the-markin
 | 2 | The second, when for each outcome the two values differ by no more than the tolerance, and the resolution gives a score | Settled with those scores: the common value, the higher, the lower, or the mean |
 | 2 | The second, when two values differ by more, or when their mean is not a whole number and the outcome's type is `integer` | Awaits adjudication |
 
-The kernel receives nothing until the response is settled, and then a score for each outcome ([Assessment platform](../platform.md#requests-to-the-kernel)). `settled` tells whether it is:
+The kernel receives nothing until the response is settled, and then a score for each outcome. `settled` tells whether it is:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \

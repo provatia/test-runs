@@ -48,9 +48,7 @@ async fn an_incident_that_states_no_time_names_the_attempt_open_as_it_is_recorde
         );
 
         let recorded = instance
-            .with_session(Method::POST, &path, &session)
-            .json(&json!({ "text": "Nosebleed" }))
-            .send_checked()
+            .post(&path, &session, &json!({ "text": "Nosebleed" }))
             .await;
 
         assert_eq!(recorded.status(), StatusCode::CREATED, "{shift}");
@@ -91,7 +89,7 @@ async fn an_event_is_kept_90_days_by_the_clock_that_gave_its_time() {
     assert_eq!(kept, 1);
 }
 
-/// platform/examinations#Change during the start
+/// platform/entries#Change during the start
 #[tokio::test]
 async fn a_start_holds_the_additional_seconds_while_the_kernel_is_asked() {
     for shift in SHIFTS {
@@ -106,11 +104,7 @@ async fn a_start_holds_the_additional_seconds_while_the_kernel_is_asked() {
         let session = instance
             .staff_session(organization, "rina@example.org", &[Role::Administrator])
             .await;
-        let entered = instance
-            .request(Method::POST, "/v1/entry")
-            .json(&json!({ "access_code": access_code }))
-            .send_checked()
-            .await;
+        let entered = instance.enter(&access_code).await;
         let entered: Value = entered.json();
         let entry_token = entered["entry_token"].as_str().expect("an entry token");
         let mut transaction = organization_transaction(&instance.database.pool, organization)

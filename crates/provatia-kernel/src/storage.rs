@@ -532,7 +532,7 @@ impl Storage {
     /// object followed by `#` and a number, which it renames once complete
     /// and which listing leaves out (`object_store` 0.14, `LocalFileSystem`).
     /// A bucket keeps such parts for a multipart upload, which its lifecycle
-    /// rule aborts (`docs/kernel.md`, "Storage backends"), so this removes
+    /// rule aborts (`docs/installing.md`, "Object store"), so this removes
     /// none from a bucket.
     ///
     /// # Errors

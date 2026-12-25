@@ -56,18 +56,13 @@ impl Room {
     /// The answer to the invigilator's `action` on the entry.
     pub(crate) async fn act(&self, action: &str) -> Answer {
         self.instance
-            .with_session(Method::POST, &self.path(action), &self.session)
-            .send_checked()
+            .post(&self.path(action), &self.session, None)
             .await
     }
 
     /// The answer to entering the access code.
     pub(crate) async fn enter(&self) -> Answer {
-        self.instance
-            .request(Method::POST, "/v1/entry")
-            .json(&json!({ "access_code": self.code }))
-            .send_checked()
-            .await
+        self.instance.enter(&self.code).await
     }
 
     /// The entry token of the access code, entered.
@@ -299,7 +294,7 @@ async fn a_refused_entry_returns_to_the_state_its_attempts_give_it() {
     }
 }
 
-/// platform/examinations#Candidate who will not sit
+/// platform/entries#Candidate who will not sit
 #[tokio::test]
 async fn a_withdrawn_entry_is_listed_so_and_its_access_code_is_refused_as_withdrawn() {
     let room = Room::new().await;
@@ -312,12 +307,10 @@ async fn a_withdrawn_entry_is_listed_so_and_its_access_code_is_refused_as_withdr
     assert_eq!(repeated.status(), StatusCode::OK);
     let read = async |path: &str| -> Value {
         room.instance
-            .with_session(
-                Method::GET,
+            .get(
                 &format!("/v1/examinations/{}/{path}", room.examination),
                 &room.session,
             )
-            .send_checked()
             .await
             .json()
     };
@@ -332,7 +325,7 @@ async fn a_withdrawn_entry_is_listed_so_and_its_access_code_is_refused_as_withdr
 }
 
 /// An entry token that reads the entry after the end of admission ends with
-/// the withdrawal too (`specs/platform/examinations` "Withdrawing an entry").
+/// the withdrawal too (`specs/platform/entries` "Withdrawing an entry").
 #[tokio::test]
 async fn a_withdrawal_ends_the_entry_token_that_reads_the_entry() {
     let room = Room::new().await;
@@ -355,9 +348,9 @@ async fn a_withdrawal_ends_the_entry_token_that_reads_the_entry() {
     assert_eq!(told["ended"], "completed");
 }
 
-/// A move withdraws its entry as a withdrawal does, the entry token that
-/// reads the entry included (`specs/platform/examinations` "Moving an entry
-/// to another examination").
+/// A move withdraws its entry as a withdrawal does, the entry token that reads
+/// the entry included (`specs/platform/entries` "Moving an entry to another
+/// examination").
 #[tokio::test]
 async fn a_move_ends_the_entry_token_that_reads_the_entry() {
     let room = Room::new().await;
@@ -384,12 +377,14 @@ async fn a_move_ends_the_entry_token_that_reads_the_entry() {
 
     let moved = room
         .instance
-        .with_session(Method::POST, &room.path("move"), &room.session)
-        .json(&json!({
-            "examination": ExaminationId::from(make_up),
-            "reason": "Taken ill, 09:20",
-        }))
-        .send_checked()
+        .post(
+            &room.path("move"),
+            &room.session,
+            &json!({
+                "examination": ExaminationId::from(make_up),
+                "reason": "Taken ill, 09:20",
+            }),
+        )
         .await;
 
     assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
@@ -397,7 +392,7 @@ async fn a_move_ends_the_entry_token_that_reads_the_entry() {
     assert_eq!(told["ended"], "completed");
 }
 
-/// platform/examinations#Withdrawn by mistake
+/// platform/entries#Withdrawn by mistake
 #[tokio::test]
 async fn a_reinstated_entry_is_absent_and_its_access_code_is_accepted_again() {
     let room = Room::new().await;
@@ -418,7 +413,7 @@ async fn a_reinstated_entry_is_absent_and_its_access_code_is_accepted_again() {
     assert_eq!(room.enter().await.status(), StatusCode::CREATED);
 }
 
-/// platform/examinations#Reinstated after an attempt
+/// platform/entries#Reinstated after an attempt
 #[tokio::test]
 async fn an_entry_reinstated_after_an_attempt_is_completed_and_keeps_it() {
     let room = Room::new().await;
@@ -432,29 +427,27 @@ async fn an_entry_reinstated_after_an_attempt_is_completed_and_keeps_it() {
     assert_eq!(reinstated["attempt_count"], 1);
 }
 
-/// platform/examinations#Published meanwhile
+/// platform/entries#Published meanwhile
 #[tokio::test]
 async fn an_entry_of_a_published_examination_is_not_deleted() {
     let room = Room::new().await;
 
     let refused = room
         .instance
-        .with_session(
-            Method::DELETE,
+        .delete(
             &format!(
                 "/v1/examinations/{}/entries/{}",
                 room.examination, room.entry
             ),
             &room.session,
         )
-        .send_checked()
         .await;
 
     assert_eq!(conflict(&refused), "examination_published");
     assert_eq!(room.enter().await.status(), StatusCode::CREATED);
 }
 
-/// platform/examinations#Entry waiting
+/// platform/entries#Entry waiting
 #[tokio::test]
 async fn a_waiting_entry_is_withdrawn_only_once_it_is_refused() {
     let room = Room::new().await;
@@ -468,7 +461,7 @@ async fn a_waiting_entry_is_withdrawn_only_once_it_is_refused() {
     assert_eq!(refused.status(), StatusCode::OK);
 }
 
-/// platform/examinations#Attempt in progress
+/// platform/entries#Attempt in progress
 #[tokio::test]
 async fn an_entry_whose_attempt_is_open_is_not_withdrawn() {
     let room = Room::new().await;
@@ -510,7 +503,7 @@ async fn while_starting<T>(room: &Room, request: impl Future<Output = T>) -> T {
     tokio::join!(request, started).0
 }
 
-/// platform/examinations#Withdrawing an entry
+/// platform/entries#Withdrawing an entry
 #[tokio::test]
 async fn an_entry_whose_candidate_starts_as_it_is_withdrawn_is_not_withdrawn() {
     let room = Room::new().await;
@@ -659,7 +652,7 @@ async fn an_entry_without_an_open_attempt_is_not_intervened_in() {
     assert_eq!(audited, 0);
 }
 
-/// platform/examinations#Entry admitted before its start
+/// platform/entries#Entry admitted before its start
 #[tokio::test]
 async fn an_admitted_entry_whose_candidate_has_not_started_is_withdrawn_and_starts_nothing() {
     let room = Room::new().await;
@@ -687,9 +680,9 @@ async fn an_admitted_entry_whose_candidate_has_not_started_is_withdrawn_and_star
 /// that was undone completed that of the third, and the last two, which
 /// ended as any attempt does, have one score in two floats.
 ///
-/// platform/results#Withdrawn entry left out
-/// platform/results#Entry terminated for misconduct
-/// platform/results#One score computed in two ways
+/// platform/ranks#Withdrawn entry left out
+/// platform/ranks#Entry terminated for misconduct
+/// platform/ranks#One score computed in two ways
 #[tokio::test]
 async fn a_withdrawn_and_a_terminated_entry_have_no_rank_and_one_a_move_completed_has() {
     let (instance, organization, examination, entries) = published_entries(KERNEL, 5).await;
@@ -719,10 +712,7 @@ async fn a_withdrawn_and_a_terminated_entry_have_no_rank_and_one_a_move_complete
         "/v1/examinations/{examination}/entries/{}/withdrawal",
         entries[0].0
     );
-    let withdrawn = instance
-        .with_session(Method::POST, &path, &session)
-        .send_checked()
-        .await;
+    let withdrawn = instance.post(&path, &session, None).await;
 
     assert_eq!(withdrawn.status(), StatusCode::OK, "{}", withdrawn.text());
     ranks::compute_due(
@@ -760,7 +750,7 @@ async fn a_withdrawn_and_a_terminated_entry_have_no_rank_and_one_a_move_complete
     assert_eq!(counted, 3);
 }
 
-/// platform/results#Changes in a short time
+/// platform/ranks#Changes in a short time
 #[tokio::test]
 async fn changes_in_a_short_time_are_ranked_together_15_seconds_after_the_last_computation() {
     let (instance, organization, examination, entries) = published_entries(KERNEL, 4).await;
@@ -772,10 +762,7 @@ async fn changes_in_a_short_time_are_ranked_together_15_seconds_after_the_last_c
     let withdraw = async |position: usize| {
         let entry = entries[position].0;
         let path = format!("/v1/examinations/{examination}/entries/{entry}/withdrawal");
-        let withdrawn = instance
-            .with_session(Method::POST, &path, &session)
-            .send_checked()
-            .await;
+        let withdrawn = instance.post(&path, &session, None).await;
         assert_eq!(withdrawn.status(), StatusCode::OK, "{}", withdrawn.text());
     };
     // How many entries are ranked, and when that was computed, once what is

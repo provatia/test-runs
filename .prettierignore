@@ -5,7 +5,7 @@ pnpm-lock.yaml
 # Generated files: docs/testing.md#generated-files.
 docs/kernel-api/openapi.json
 docs/platform-api/openapi.json
-crates/provatia-platform/src/content/test_templates/written/
+crates/provatia-authoring/src/templates/written/
 crates/provatia-qti-runtime/tests/qti_runtime/corpus/
 # The files of a package fixture, kept as the package's archive holds them.
 /conformance/fixtures/package/*/package/

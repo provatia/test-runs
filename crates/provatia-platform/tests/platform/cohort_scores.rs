@@ -8,13 +8,13 @@ use provatia_platform::cohort_scoring;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::id::{CandidateRecordId, EntryId, ExaminationId, ResponseToMarkId};
 use provatia_platform::marking::{self, NewResponse, ResponseState};
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
+use crate::instance::{Answer, Instance, wait_for_locks};
 use crate::support::{KERNEL, published_entries, transaction_of_the_organization};
 
 /// The attempt of each entry, as a kernel would name it.
@@ -68,12 +68,11 @@ async fn closed_awaiting_marks() -> (Instance, String, String) {
 /// `examination` again.
 async fn compute(instance: &Instance, session: &str, examination: &str) -> Answer {
     instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{examination}/cohort-scoring"),
             session,
+            None,
         )
-        .send_checked()
         .await
 }
 
@@ -241,10 +240,7 @@ async fn a_computation_is_due_once_the_last_response_to_mark_is_erased_with_its_
     let erase = async |record: Uuid| -> i64 {
         let record = CandidateRecordId::from(record);
         let path = format!("/v1/candidate-records/{record}");
-        let erased = instance
-            .with_session(Method::DELETE, &path, &session)
-            .send_checked()
-            .await;
+        let erased = instance.delete(&path, &session).await;
         assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
         let due = "WITH due AS (DELETE FROM cohort_computations RETURNING 1)
                    SELECT count(*) FROM due";
@@ -298,9 +294,11 @@ async fn a_withdrawal_and_a_reinstatement_make_a_computation_due_only_where_scor
     let act = async |entry: EntryId, action: &str| {
         let path = format!("/v1/examinations/{examination}/entries/{entry}/{action}");
         let made = instance
-            .with_session(Method::POST, &path, &session)
-            .json(&json!({ "reason": "Another person in the recording" }))
-            .send_checked()
+            .post(
+                &path,
+                &session,
+                &json!({ "reason": "Another person in the recording" }),
+            )
             .await;
         assert_eq!(made.status(), StatusCode::OK, "{}", made.text());
     };

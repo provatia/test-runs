@@ -29,7 +29,7 @@ In an examination whose `score_reports` is true, the assessment platform SHALL i
 - **THEN** no report exists for the 2 hours, and one is issued within 60 seconds of the mark
 
 ### Requirement: What a report holds
-A report SHALL hold its number, the organisation's name, the examination's title, the candidate's name and reference, the entry number, the date the attempt was completed, the outcomes a candidate reads of the result (`specs/platform/results` "Scores without a value") with their labels, values, and maxima, and the time it was issued, and nothing else of the result.
+A report SHALL hold its number, the organisation's name, the examination's title, the candidate's name and reference, the entry number, the date the attempt was completed, the outcomes a candidate reads of the result (`specs/platform/results-release` "Scores without a value") with their labels, values, and maxima, and the time it was issued, and nothing else of the result.
 
 #### Scenario: Report of SKD CPNS
 - **WHEN** the entry numbered 4817 of Budi Santoso, reference `2027-0042`, is released with `SCORE` 412 of 550, `TWK` 95 of 150, `TIU` 115 of 175, and `TKP` 202 of 225, all final
@@ -59,7 +59,7 @@ The assessment platform SHALL issue no report for an attempt that a request of `
 - **THEN** a report of that attempt is issued
 
 ### Requirement: Report numbers
-A report number SHALL be 16 symbols of the alphabet of access codes (`specs/platform/examinations` "Access codes"), drawn at random, unique among the reports of the installation, and printed in four groups of four. It SHALL be read without regard to case, spaces, or hyphens, as an access code is.
+A report number SHALL be 16 symbols of the alphabet of access codes (`specs/platform/entries` "Access codes"), drawn at random, unique among the reports of the installation, and printed in four groups of four. It SHALL be read without regard to case, spaces, or hyphens, as an access code is.
 
 #### Scenario: Number typed in lower case
 - **WHEN** a report's number is `7K3M9QX2T4HW8RNC` and a person types `7k3m-9qx2-t4hw-8rnc` into the lookup page
@@ -105,7 +105,7 @@ The assessment platform SHALL create an organisation's first report key as it is
 - **THEN** the organisation's key set holds one key, whose `kid` the report's signature names
 
 ### Requirement: Report key rotation
-The assessment platform SHALL rotate an organisation's report key when an operator runs the command of `provatia-platform` that stores a new report key for it, as the LTI tool's key is (`specs/lti/tool` "Signing key rotation"): it SHALL publish the new key once the command completes, and sign with it on every instance from 1 minute after, withdrawing no key that signed a report still issued.
+The assessment platform SHALL rotate an organisation's report key when an operator runs the command of `provatia-platform` that stores a new report key for it, as the LTI tool's key is (`specs/lti/messages` "Signing key rotation"): it SHALL publish the new key once the command completes, and sign with it on every instance from 1 minute after, withdrawing no key that signed a report still issued.
 
 #### Scenario: Report issued after a rotation
 - **WHEN** an operator rotates an organisation's report key, and a report is issued 2 minutes later

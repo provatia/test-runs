@@ -7,6 +7,7 @@
 use std::str::FromStr;
 
 use provatia_api::EVENT_LIFETIME;
+use provatia_api::text::{TextError, bounded};
 use provatia_kernel_client::{ApiCredential, Client, KernelUrl, RequestError, Scope, TenantId};
 use provatia_service::sealing::OpenError;
 use provatia_service::sealing::SealingKeys;
@@ -23,7 +24,6 @@ use crate::examinations;
 use crate::id::{ExaminationId, OrganizationId};
 use crate::queue::{self, Kind};
 use crate::records::{self, Actor, AuditRecord};
-use crate::text::{TextError, bounded};
 
 /// The bytes of the key that encrypts the positions of an organisation's
 /// event log, those of AES-256's.
@@ -53,8 +53,7 @@ pub struct OrganizationName(String);
 
 impl OrganizationName {
     /// The name as given.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -73,12 +72,12 @@ pub struct ListedOrganization {
     /// Its identifier.
     pub id: OrganizationId,
     /// Its name.
-    pub name: String,
+    pub(crate) name: String,
     /// The tenant it is bound to.
-    pub tenant: TenantId,
+    pub(crate) tenant: TenantId,
     /// When it was created.
     #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub(crate) created_at: OffsetDateTime,
 }
 
 /// The tenant of `credential`, read from the kernel at `kernel_url`, once
@@ -132,7 +131,7 @@ pub async fn create(
         "INSERT INTO organization_directory (organization_id, name, tenant_id) VALUES ($1, $2, $3)
          ON CONFLICT (tenant_id) DO NOTHING",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(name.as_str())
     .bind(tenant.as_str())
     .execute(&mut *transaction)
@@ -152,7 +151,7 @@ pub async fn create(
     sqlx::query(
         "INSERT INTO organizations (organization_id, api_credential, event_key) VALUES ($1, $2, $3)",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(key.seal(
         credential.secret().as_bytes(),
         &api_credential_context(organization),
@@ -193,7 +192,7 @@ pub async fn load_tenant(
     let tenant: Option<String> = sqlx::query_scalar(
         "SELECT tenant_id FROM organization_directory WHERE organization_id = $1",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .fetch_optional(&mut *transaction)
     .await?;
     transaction.commit().await?;
@@ -201,11 +200,7 @@ pub async fn load_tenant(
 }
 
 /// The name of the organisation `transaction` acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_name(transaction: &mut PgConnection) -> Result<String, sqlx::Error> {
+pub(crate) async fn load_name(transaction: &mut PgConnection) -> Result<String, sqlx::Error> {
     sqlx::query_scalar("SELECT name FROM organization_directory")
         .fetch_one(transaction)
         .await
@@ -213,11 +208,7 @@ pub async fn load_name(transaction: &mut PgConnection) -> Result<String, sqlx::E
 
 /// The bytes of the key that encrypts the positions of the event log of
 /// the organisation `transaction` acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_event_key(transaction: &mut PgConnection) -> Result<Vec<u8>, sqlx::Error> {
+pub(crate) async fn load_event_key(transaction: &mut PgConnection) -> Result<Vec<u8>, sqlx::Error> {
     sqlx::query_scalar("SELECT event_key FROM organizations")
         .fetch_one(transaction)
         .await
@@ -238,7 +229,7 @@ pub async fn update_api_credential(
 ) -> Result<(), sqlx::Error> {
     let mut transaction = organization_transaction(pool, organization).await?;
     sqlx::query("UPDATE organizations SET api_credential = $2 WHERE organization_id = $1")
-        .bind(organization.uuid())
+        .bind(organization)
         .bind(key.seal(
             credential.secret().as_bytes(),
             &api_credential_context(organization),
@@ -275,7 +266,7 @@ pub async fn rename(
     let held: String = sqlx::query_scalar(
         "SELECT name FROM organization_directory WHERE organization_id = $1 FOR UPDATE",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .fetch_optional(&mut *transaction)
     .await?
     .ok_or(RenamingError::Unknown)?;
@@ -283,7 +274,7 @@ pub async fn rename(
         return Ok(());
     }
     sqlx::query("UPDATE organization_directory SET name = $2 WHERE organization_id = $1")
-        .bind(organization.uuid())
+        .bind(organization)
         .bind(name.as_str())
         .execute(&mut *transaction)
         .await?;
@@ -320,7 +311,7 @@ pub async fn delete(
     // organisation takes, so no examination is created, and so published,
     // until the removal ends; the examinations held are then locked too.
     sqlx::query("SELECT organization_id FROM organizations WHERE organization_id = $1 FOR UPDATE")
-        .bind(organization.uuid())
+        .bind(organization)
         .execute(&mut *transaction)
         .await?;
     if !even_if_published {
@@ -333,7 +324,7 @@ pub async fn delete(
     let tenant: Option<String> = sqlx::query_scalar(
         "DELETE FROM organization_directory WHERE organization_id = $1 RETURNING tenant_id",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .fetch_optional(&mut *transaction)
     .await?;
     let tenant = tenant.ok_or(RemovalError::Unknown)?;
@@ -348,14 +339,14 @@ pub async fn delete(
 ///
 /// Returns the database's error, or that the credential stored does not
 /// open with `key` or is not an API credential.
-pub async fn api_credential(
+pub(crate) async fn api_credential(
     transaction: &mut PgConnection,
     key: &SealingKeys,
     organization: OrganizationId,
 ) -> Result<ApiCredential, CredentialError> {
     let sealed: Vec<u8> =
         sqlx::query_scalar("SELECT api_credential FROM organizations WHERE organization_id = $1")
-            .bind(organization.uuid())
+            .bind(organization)
             .fetch_one(transaction)
             .await
             .map_err(CredentialError::Database)?;
@@ -375,7 +366,7 @@ pub async fn api_credential(
 /// Returns the database's error.
 pub async fn list(pool: &PgPool) -> Result<Vec<ListedOrganization>, sqlx::Error> {
     let mut transaction = directory_transaction(pool).await?;
-    let rows: Vec<(Uuid, String, String, OffsetDateTime)> = sqlx::query_as(
+    let rows: Vec<(OrganizationId, String, String, OffsetDateTime)> = sqlx::query_as(
         "SELECT organization_id, name, tenant_id, created_at FROM organization_directory
          ORDER BY created_at, organization_id",
     )
@@ -385,7 +376,7 @@ pub async fn list(pool: &PgPool) -> Result<Vec<ListedOrganization>, sqlx::Error>
     Ok(rows
         .into_iter()
         .map(|(id, name, tenant, created_at)| ListedOrganization {
-            id: OrganizationId::from(id),
+            id,
             name,
             tenant: TenantId::from(tenant),
             created_at,
@@ -458,7 +449,7 @@ pub enum RemovalError {
 pub enum CredentialError {
     /// The database failed.
     #[error("the organisation's API credential cannot be read")]
-    Database(#[source] sqlx::Error),
+    Database(#[from] sqlx::Error),
     /// The credential stored does not open with the key.
     #[error("the organisation's API credential does not open")]
     Sealed(#[source] OpenError),
@@ -477,7 +468,7 @@ pub(crate) fn api_credential_context(organization: OrganizationId) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    use crate::text::TextError;
+    use provatia_api::text::TextError;
 
     #[test]
     fn a_name_has_1_to_200_characters() {

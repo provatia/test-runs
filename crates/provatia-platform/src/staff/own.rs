@@ -27,10 +27,7 @@ use super::{Locale, totp};
 use crate::access::{Role, Scope, scopes_of};
 use crate::api::change::{Access, Changed, change};
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, JsonProblems, MergePatchProblems, Problem, ServiceProblems,
-    StaffSessionProblems,
-};
+use crate::api::problem::{ApiError, Code};
 use crate::api::session::{StaffSession, device_cookie, require_confirmation, set_cookie};
 use crate::candidates::photos;
 use crate::database::{Database, organization_transaction};
@@ -96,42 +93,17 @@ async fn own(transaction: &mut PgConnection, signed_in: SignedIn) -> Result<Me, 
 
 /// A change to one's own staff member, as a JSON merge patch.
 #[derive(Debug, ToSchema)]
-pub(crate) struct UpdateOwnStaffMember {
+struct UpdateOwnStaffMember {
     /// The locale the staff interface shows, or `null`, which removes the
     /// choice; kept when omitted.
     #[schema(value_type = Option<Locale>, required = false)]
-    locale: Option<LocaleChange>,
-}
-
-/// A change of the locale a staff member chose.
-#[derive(Debug, Clone, Copy)]
-enum LocaleChange {
-    /// They choose this locale.
-    To(Locale),
-    /// They no longer have a choice.
-    Removed,
-}
-
-impl LocaleChange {
-    /// The locale they have chosen after the change, if any.
-    fn chosen(self) -> Option<Locale> {
-        match self {
-            LocaleChange::To(locale) => Some(locale),
-            LocaleChange::Removed => None,
-        }
-    }
+    locale: Option<member::Change<Locale>>,
 }
 
 impl UpdateOwnStaffMember {
     /// The change `members` hold.
     fn read(MergePatch(mut members): MergePatch<ApiError>) -> Result<Self, ApiError> {
-        let locale = members.optional("locale", |value| {
-            if value.is_null() {
-                Ok(LocaleChange::Removed)
-            } else {
-                member::enumerated(value).map(LocaleChange::To)
-            }
-        });
+        let locale = members.optional("locale", member::removable(member::enumerated));
         members.finish(Some(Self { locale }))
     }
 }
@@ -139,7 +111,7 @@ impl UpdateOwnStaffMember {
 /// A change of one's own password, with the current password and a
 /// one-time password. Its `Debug` form shows none of them.
 #[derive(ToSchema)]
-pub(crate) struct ChangePassword {
+struct ChangePassword {
     /// The password the staff member has now.
     current_password: String,
     /// The new password: any text of 15 to 128 characters but a commonly
@@ -184,8 +156,6 @@ impl fmt::Debug for ChangePassword {
         (status = 200, description = "The staff member", body = Me, headers(
             ("ETag" = String, description = "The entity tag of what a change of the staff member changes"),
         )),
-        StaffSessionProblems,
-        ServiceProblems,
     ),
     security(("staff_session" = [])),
 )]
@@ -211,12 +181,7 @@ pub(crate) async fn read(
         (status = 200, description = "The staff member, changed", body = Me, headers(
             ("ETag" = String, description = "The entity tag of what a change of the staff member changes"),
         )),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        StaffSessionProblems,
-        (status = 403, description = "The request comes from another origin than the assessment platform's: `cross_origin_request`", body = Problem, content_type = "application/problem+json"),
-        MergePatchProblems,
-        (status = 422, description = "The locale is not `en` or `id`, or a member is unknown: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 422, description = "The locale is not `en` or `id`, or a member is unknown: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -241,7 +206,7 @@ pub(crate) async fn update(
             ))?;
             let changed = match asked.locale {
                 Some(locale) => {
-                    super::update_locale(transaction, staff_member, locale.chosen()).await?
+                    super::update_locale(transaction, staff_member, locale.into_value()).await?
                 }
                 None => false,
             };
@@ -269,15 +234,9 @@ pub(crate) async fn update(
     request_body(content = ChangePassword, content_type = "application/json"),
     responses(
         (status = 204, description = "The password is changed, and the staff member's other staff sessions ended", headers(("Set-Cookie" = String, description = "The staff session's cookie from now on; the former one ends"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        StaffSessionProblems,
-        (status = 403, description = "The current password or the code is wrong: `reauthentication_failed`; or the request comes from another origin than the assessment platform's: `cross_origin_request`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "A member is missing, or the new password has fewer than 15 characters or more than 128: `invalid_request`; or the new password is a commonly used one, or made of names known of the staff member: `password_too_common`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
-        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated", body = Problem, content_type = "application/problem+json", headers(
-            ("Retry-After" = u64, description = "The seconds after which to repeat the request"),
-        )),
+        (status = 403, description = "the current password or the code is wrong: `reauthentication_failed`"),
+        (status = 422, description = "A member is missing, or the new password has fewer than 15 characters or more than 128: `invalid_request`; or the new password is a commonly used one, or made of names known of the staff member: `password_too_common`"),
+        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = [])),
 )]
@@ -395,15 +354,9 @@ impl fmt::Debug for Confirm {
     request_body(content = Confirm, content_type = "application/json"),
     responses(
         (status = 204, description = "The staff member confirmed who they are", headers(("Set-Cookie" = String, description = "The staff session's cookie from now on; the former one ends"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        StaffSessionProblems,
-        (status = 403, description = "The password or the code is wrong: `reauthentication_failed`; or the request comes from another origin than the assessment platform's: `cross_origin_request`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "A member is missing, unknown, or no string: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
-        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated", body = Problem, content_type = "application/problem+json", headers(
-            ("Retry-After" = u64, description = "The seconds after which to repeat the request"),
-        )),
+        (status = 403, description = "the password or the code is wrong: `reauthentication_failed`"),
+        (status = 422, description = "A member is missing, unknown, or no string: `invalid_request`"),
+        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = [])),
 )]
@@ -481,10 +434,7 @@ pub(crate) struct OwnStaffSession {
     params(PageQuery),
     responses(
         (status = 200, description = "A page of staff sessions", body = Page<OwnStaffSession>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        StaffSessionProblems,
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -527,11 +477,8 @@ pub(crate) async fn list_sessions(
     params(("staff_session" = StaffSessionId, Path, description = "The staff session")),
     responses(
         (status = 204, description = "The staff session ended"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        StaffSessionProblems,
-        (status = 403, description = "The staff member did not confirm who they are within the last 10 minutes: `confirmation_required`; or the request comes from another origin than the assessment platform's: `cross_origin_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "The staff member has no staff session with the identifier that has not ended, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = "the staff member did not confirm who they are within the last 10 minutes: `confirmation_required`"),
+        (status = 404, description = "The staff member has no staff session with the identifier that has not ended, or it names another type: `not_found`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -579,9 +526,7 @@ pub(crate) struct EndedStaffSessions {
     description = "Ends every staff session of the staff member of the request's staff session but that one.",
     responses(
         (status = 200, description = "How many ended", body = EndedStaffSessions),
-        StaffSessionProblems,
-        (status = 403, description = "The staff member did not confirm who they are within the last 10 minutes: `confirmation_required`; or the request comes from another origin than the assessment platform's: `cross_origin_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = "the staff member did not confirm who they are within the last 10 minutes: `confirmation_required`"),
     ),
     security(("staff_session" = [])),
 )]

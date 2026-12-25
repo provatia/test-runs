@@ -9,36 +9,35 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::instance::{Answer, SendChecked};
-use crate::support::{Published, every_row, read, taken_attempt};
+use crate::support::{Published, every_row, taken_attempt};
 
 /// The answer to recording `incident` of `entry`, as the invigilator.
 async fn record(published: &Published, entry: EntryId, incident: &Value) -> Answer {
     published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!(
                 "/v1/examinations/{}/entries/{entry}/incidents",
                 published.examination
             ),
             &published.session,
+            incident,
         )
-        .json(incident)
-        .send_checked()
         .await
 }
 
 /// The incidents the invigilator lists with `query`.
 async fn listed(published: &Published, query: &str) -> Value {
-    read(
-        &published.instance,
-        &published.session,
-        &format!(
-            "/v1/examinations/{}/incidents{query}",
-            published.examination
-        ),
-    )
-    .await
+    published
+        .instance
+        .read(
+            &format!(
+                "/v1/examinations/{}/incidents{query}",
+                published.examination
+            ),
+            &published.session,
+        )
+        .await
 }
 
 /// The text of each incident of `page`, in its order.
@@ -108,7 +107,7 @@ async fn an_incident_names_its_recorder_and_the_attempt_open_when_it_occurred() 
         recorded.text()
     );
     let recorded: Value = recorded.json();
-    let me = read(&published.instance, &published.session, "/v1/me").await;
+    let me = published.instance.read("/v1/me", &published.session).await;
     assert_eq!(recorded["text"], "Mobile telephone on the desk");
     let parsed = |time: &Value| {
         OffsetDateTime::parse(time.as_str().expect("a time"), &Rfc3339).expect("an RFC 3339 time")
@@ -248,15 +247,16 @@ async fn incidents_are_listed_by_the_time_they_occurred_a_correction_besides_the
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
 
-    let of_first = read(
-        &published.instance,
-        &administrator,
-        &format!(
-            "/v1/examinations/{}/incidents?entry={first}",
-            published.examination
-        ),
-    )
-    .await;
+    let of_first = published
+        .instance
+        .read(
+            &format!(
+                "/v1/examinations/{}/incidents?entry={first}",
+                published.examination
+            ),
+            &administrator,
+        )
+        .await;
     let page = listed(&published, "?limit=3").await;
     let cursor = page["next_cursor"].as_str().expect("a cursor").to_owned();
     let rest = listed(&published, &format!("?limit=3&cursor={cursor}")).await;
@@ -311,12 +311,10 @@ async fn an_incident_of_a_closed_examination_is_recorded_and_goes_with_the_exami
         .await;
     let deleted = published
         .instance
-        .with_session(
-            Method::DELETE,
+        .delete(
             &format!("/v1/examinations/{}", published.examination),
             &administrator,
         )
-        .send_checked()
         .await;
     assert_eq!(
         deleted.status(),
@@ -353,15 +351,13 @@ async fn an_erasure_removes_the_incidents_of_the_candidate() {
 
     let answer = published
         .instance
-        .with_session(
-            Method::DELETE,
+        .delete(
             &format!(
                 "/v1/candidate-records/{}",
                 erased.as_str().expect("a record")
             ),
             &administrator,
         )
-        .send_checked()
         .await;
 
     assert!(answer.status().is_success(), "{}", answer.text());
@@ -374,15 +370,13 @@ async fn an_erasure_removes_the_incidents_of_the_candidate() {
     );
     let refused = published
         .instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!(
                 "/v1/examinations/{}/incidents?cursor={cursor}",
                 published.examination
             ),
             &published.session,
         )
-        .send_checked()
         .await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(refused.json::<Value>()["errors"][0]["field"], "cursor");

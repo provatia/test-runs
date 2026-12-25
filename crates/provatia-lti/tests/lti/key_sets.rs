@@ -39,7 +39,7 @@ async fn a_token_signed_with_a_published_key_verifies_with_its_claims() {
     assert_eq!(verified, claims);
 }
 
-/// lti/tool#Signature by another key
+/// lti/messages#Signature by another key
 #[tokio::test]
 async fn a_token_signed_with_a_key_absent_from_the_fetched_key_set_fails_verification() {
     let [published, absent] = &*KEYS;
@@ -204,7 +204,7 @@ async fn a_key_set_is_fetched_once_while_fresh() {
 
 /// The browser of each launch leaves as soon as the key set is asked for.
 ///
-/// lti/tool#Unknown key within 30 seconds of a fetch
+/// lti/messages#Unknown key within 30 seconds of a fetch
 #[tokio::test]
 async fn a_key_set_is_fetched_once_though_those_who_asked_for_it_leave() {
     let [published, absent] = &*KEYS;

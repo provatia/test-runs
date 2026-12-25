@@ -77,15 +77,7 @@ pub fn challenged(
 /// ```
 #[must_use]
 pub fn unavailable(description: &str) -> (String, RefOr<Response>) {
-    let wait = Header::builder()
-        .schema(Some(u64::schema()))
-        .description(Some("The seconds after which to repeat the request"))
-        .build();
-    let response = problem(description).header("Retry-After", wait).build();
-    (
-        StatusCode::SERVICE_UNAVAILABLE.as_str().to_owned(),
-        RefOr::T(response),
-    )
+    described(StatusCode::SERVICE_UNAVAILABLE, description)
 }
 
 /// The 415 response of an endpoint that takes a JSON merge patch, whose
@@ -130,10 +122,30 @@ pub fn not_a_merge_patch() -> (String, RefOr<Response>) {
 /// ```
 #[must_use]
 pub fn described(status: StatusCode, description: &str) -> (String, RefOr<Response>) {
-    (
-        status.as_str().to_owned(),
-        RefOr::T(problem(description).build()),
-    )
+    let mut response = Response::new(description);
+    hold_problem(status.as_str(), &mut response);
+    (status.as_str().to_owned(), RefOr::T(response))
+}
+
+/// Gives `response`, with `status`, the problem document as its body where it
+/// states none, and a 503 its `Retry-After`.
+pub(crate) fn hold_problem(status: &str, response: &mut Response) {
+    if response.content.is_empty() {
+        let problem = Content::new(Some(Ref::from_schema_name(PROBLEM_SCHEMA)));
+        response
+            .content
+            .insert(PROBLEM_MEDIA_TYPE.to_owned(), problem.into());
+    }
+    if status == "503" {
+        let wait = Header::builder()
+            .schema(Some(u64::schema()))
+            .description(Some("The seconds after which to repeat the request"))
+            .build();
+        response
+            .headers
+            .entry("Retry-After".to_owned())
+            .or_insert_with(|| wait.into());
+    }
 }
 
 /// A response described by `description`, whose body is a problem details

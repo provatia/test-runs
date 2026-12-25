@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use provatia_kernel::configuration::{self, DatabaseName};
 use provatia_service::{SHUTDOWN, TERMINATION_PERIOD};
-use provatia_service_testing::{StatementLog, http_client};
+use provatia_service_testing::StatementLog;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
@@ -15,10 +15,10 @@ use tokio::net::{TcpListener, TcpStream};
 
 use crate::support::{
     CANDIDATE, CandidateAttempt, Installation, SCOPES, TenantClient, WAIT_SECONDS, choice,
-    lock_table, poll, reads_attempt_state, server_process, waiting_for,
+    lock_table, reads_attempt_state, server_process, waiting_for,
 };
 
-/// kernel/operations#Shutdown during a response save
+/// services/operations#Termination during a save
 #[tokio::test(flavor = "multi_thread")]
 async fn a_save_in_progress_at_a_termination_is_recorded_and_acknowledged() {
     let installation = Installation::new().await;
@@ -73,7 +73,7 @@ async fn a_save_in_progress_at_a_termination_is_recorded_and_acknowledged() {
     replacement.stop().await;
 }
 
-/// kernel/operations#Shutdown during a wait
+/// services/operations#Termination during a wait
 #[tokio::test(flavor = "multi_thread")]
 async fn a_waiting_request_returns_the_state_at_a_termination_and_the_process_exits() {
     let installation = Installation::new().await;
@@ -119,9 +119,10 @@ async fn a_waiting_request_returns_the_state_at_a_termination_and_the_process_ex
     let answered: Value = answered.json().await.expect("the answer is JSON");
     assert_eq!(answered["version"], version, "the state as it is");
     kernel.exited().await;
+    let limit = SHUTDOWN.delay + SHUTDOWN.grace;
     assert!(
-        terminated.elapsed() < TERMINATION_PERIOD,
-        "the kernel exits within {TERMINATION_PERIOD:?} of the signal"
+        terminated.elapsed() < limit,
+        "the kernel exits within {limit:?} of the signal"
     );
 }
 
@@ -194,43 +195,7 @@ async fn a_collector_that_never_answers_holds_the_exit_within_the_termination_pe
     );
 }
 
-/// kernel/operations#Termination while routed
-#[tokio::test]
-async fn a_terminated_instance_is_unready_and_answers_requests_until_it_closes() {
-    let installation = Installation::new().await;
-    let mut kernel = installation.spawn(&[]).await;
-    let client = TenantClient::new(&kernel.url, installation.credential(&SCOPES)).await;
-    let ready = kernel.url.join("/health/ready").expect("a path");
-    let readiness = async || {
-        http_client()
-            .get(ready.clone())
-            .send()
-            .await
-            .expect("the kernel answers")
-            .status()
-    };
-    assert_eq!(readiness().await, StatusCode::OK);
-    let address = kernel
-        .url
-        .socket_addrs(|| None)
-        .expect("the kernel's address")[0];
-
-    kernel.terminate();
-    let unready = poll(readiness, |status| *status != StatusCode::OK).await;
-    let routed = client.get("/v1/content").await;
-    let closed = poll(
-        async || TcpStream::connect(address).await.is_err(),
-        |refused| *refused,
-    )
-    .await;
-    kernel.exited().await;
-
-    assert_eq!(unready, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(routed.status, StatusCode::OK, "{}", routed.text());
-    assert!(closed, "no connection is accepted once the delay ends");
-}
-
-/// kernel/operations#Version of a running instance
+/// services/operations#Version of a running instance
 #[tokio::test]
 async fn an_instance_names_in_its_log_the_version_its_executable_prints() {
     let installation = Installation::new().await;

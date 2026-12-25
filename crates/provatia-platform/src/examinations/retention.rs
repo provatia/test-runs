@@ -12,7 +12,6 @@ use serde::Serialize;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use crate::id::{ExaminationId, StaffMemberId};
 use crate::queue::{self, Kind};
@@ -20,11 +19,11 @@ use crate::queue::{self, Kind};
 /// The days of a retention, at least and at most: a month, in which a
 /// result is marked, released, and asked about, and ten years, beyond which
 /// one that is meant to end is a slip of the keyboard. Chosen.
-pub const DAYS: std::ops::RangeInclusive<i32> = 30..=3650;
+pub(crate) const DAYS: std::ops::RangeInclusive<i32> = 30..=3650;
 
 /// How long after the last change of the retention the first examination is
 /// deleted at the earliest.
-pub const NOTICE: time::Duration = time::Duration::days(7);
+const NOTICE: time::Duration = time::Duration::days(7);
 
 /// The time from the first deletion within which others are counted with it.
 const COUNTED_WITH_THE_FIRST: time::Duration = time::Duration::days(1);
@@ -61,7 +60,7 @@ pub async fn update(
     )
     .bind(days)
     .bind(OffsetDateTime::now_utc())
-    .bind(set_by.uuid())
+    .bind(set_by)
     .execute(&mut *transaction)
     .await?
     .rows_affected()
@@ -76,11 +75,7 @@ pub async fn update(
 /// `transaction` acts for whose retention passes first, if they have one.
 /// The retention stays until the transaction ends, so that a change of it
 /// finds an examination `transaction` closes, or is found here.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn queue_first(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
+pub(crate) async fn queue_first(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT FROM organizations FOR SHARE")
         .execute(&mut *transaction)
         .await?;
@@ -115,11 +110,7 @@ pub async fn load_due(
 
 /// When the retention of the examination `examination`, of the organisation
 /// `transaction` acts for, passes, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_passing(
+pub(crate) async fn load_passing(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
@@ -131,7 +122,7 @@ pub async fn load_passing(
               AND examination_retention_days IS NOT NULL"
     ))
     .bind(NOTICE.as_seconds_f64())
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_optional(transaction)
     .await
 }
@@ -148,7 +139,7 @@ pub async fn list_passed(
     now: OffsetDateTime,
     limit: i64,
 ) -> Result<Vec<(ExaminationId, StaffMemberId)>, sqlx::Error> {
-    let passed: Vec<(Uuid, Uuid)> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT examination_id, examination_retention_set_by
          FROM organizations,
               (SELECT examination_id, closed_at FROM examinations
@@ -167,16 +158,7 @@ pub async fn list_passed(
     .bind(now)
     .bind(limit)
     .fetch_all(transaction)
-    .await?;
-    Ok(passed
-        .into_iter()
-        .map(|(examination, set_by)| {
-            (
-                ExaminationId::from(examination),
-                StaffMemberId::from(set_by),
-            )
-        })
-        .collect())
+    .await
 }
 
 /// The closed examination that is deleted first, once its retention has
@@ -199,14 +181,10 @@ pub(crate) struct NextExaminationDeletion {
 /// The first deletion of a closed examination of the organisation
 /// `transaction` acts for, or `None` when they have no retention or none is
 /// closed.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn load_next(
     transaction: &mut PgConnection,
 ) -> Result<Option<NextExaminationDeletion>, sqlx::Error> {
-    let next: Option<(OffsetDateTime, Uuid, String, i64)> = sqlx::query_as(concat!(
+    let next: Option<(OffsetDateTime, ExaminationId, String, i64)> = sqlx::query_as(concat!(
         "WITH closed AS (
              SELECT examination_id, title, closed_at, ",
         passes_at!(),
@@ -225,7 +203,7 @@ pub(crate) async fn load_next(
     Ok(next.map(
         |(deletes_at, examination, title, count)| NextExaminationDeletion {
             deletes_at,
-            examination: ExaminationId::from(examination),
+            examination,
             title,
             count,
         },

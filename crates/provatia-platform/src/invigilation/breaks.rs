@@ -6,17 +6,16 @@
 
 use std::fmt;
 
-use provatia_kernel_client::{
-    AttemptId, Client, SuspensionReason, TrailActor, TrailEntry, TrailKind,
-};
-use sqlx::{PgConnection, PgPool};
+use provatia_kernel_client::{AttemptId, SuspensionReason, TrailActor, TrailEntry, TrailKind};
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::interventions;
-use crate::database::{in_background, organization_transaction};
+use crate::database::in_background;
 use crate::id::{EntryId, ExaminationId, OrganizationId};
-use crate::kernel::TenantError;
+use crate::kernel::{Tenant, TenantError};
 use crate::records::Actor;
 
 /// What ended a break.
@@ -37,49 +36,55 @@ impl fmt::Display for EndedBy {
     }
 }
 
+impl FromRow<'_, PgRow> for EndedBy {
+    /// What the columns `actor` and `actor_id` hold.
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        match row.try_get("actor")? {
+            "kernel" => Ok(Self::Kernel),
+            _ => Actor::from_row(row).map(Self::Actor),
+        }
+    }
+}
+
 /// A break a candidate took.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
 pub(crate) struct Break {
     /// When it started.
-    pub started_at: OffsetDateTime,
+    pub(crate) started_at: OffsetDateTime,
     /// When it ended.
-    pub ended_at: OffsetDateTime,
+    pub(crate) ended_at: OffsetDateTime,
     /// What ended it.
-    pub ended_by: EndedBy,
+    #[sqlx(flatten)]
+    pub(crate) ended_by: EndedBy,
 }
 
 /// A break of an entry of an examination.
-#[derive(Debug)]
+#[derive(Debug, sqlx::FromRow)]
 pub(crate) struct EntryBreak {
     /// The entry.
-    pub entry: EntryId,
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
     /// The attempt.
-    pub attempt: AttemptId,
+    #[sqlx(rename = "attempt_id", try_from = "String")]
+    pub(crate) attempt: AttemptId,
     /// The break.
-    pub taken: Break,
+    #[sqlx(flatten)]
+    pub(crate) taken: Break,
 }
 
-/// The breaks of `attempt`, a completed attempt of `entry` of the
-/// organisation `organization`, as the kernel's trail holds them, read with
-/// `client`.
+/// The breaks of `attempt`, a completed attempt of `entry` of `tenant`, as the
+/// kernel's trail holds them.
 ///
 /// # Errors
 ///
 /// Returns the failure of the database, or of a request to the kernel.
 pub(crate) async fn read(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
+    tenant: &Tenant,
     (entry, attempt): (EntryId, &AttemptId),
 ) -> Result<Vec<Break>, TenantError> {
-    let trail = interventions::trail(client, attempt).await?;
-    let asked = in_background(async {
-        let mut transaction = organization_transaction(pool, organization).await?;
-        let asked = interventions::list(&mut transaction, entry).await?;
-        transaction.commit().await?;
-        Ok::<_, sqlx::Error>(asked)
-    })
-    .await?;
+    let trail = interventions::trail(tenant.client().await?, attempt).await?;
+    let list = async |transaction: &mut _| interventions::list(transaction, entry).await;
+    let asked = in_background(tenant.read(list)).await?;
     let asked_by = interventions::asked_by(attempt, &trail, &asked);
     Ok(taken(&trail, |entry| {
         asked_by
@@ -126,16 +131,12 @@ fn taken(trail: &[TrailEntry], asked_by: impl Fn(&TrailEntry) -> Actor) -> Vec<B
 /// Stores the breaks of each of `attempts`, of an entry of the organisation
 /// `organization`, which `transaction` acts for, but those it stores
 /// already, as when a completion is applied again.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     attempts: &[(EntryId, &AttemptId, &[Break])],
 ) -> Result<(), sqlx::Error> {
-    let mut entries: Vec<Uuid> = Vec::new();
+    let mut entries: Vec<EntryId> = Vec::new();
     let mut identifiers: Vec<&str> = Vec::new();
     let mut started: Vec<OffsetDateTime> = Vec::new();
     let mut ended: Vec<OffsetDateTime> = Vec::new();
@@ -143,7 +144,7 @@ pub(crate) async fn insert(
     let mut ended_by_id: Vec<Option<Uuid>> = Vec::new();
     for (entry, attempt, breaks) in attempts {
         for taken in *breaks {
-            entries.push(entry.uuid());
+            entries.push(*entry);
             identifiers.push(attempt.as_str());
             started.push(taken.started_at);
             ended.push(taken.ended_at);
@@ -165,7 +166,7 @@ pub(crate) async fn insert(
                                         $5::timestamptz[], $6::text[], $7::uuid[]) AS taken
          ON CONFLICT DO NOTHING",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(entries)
     .bind(identifiers)
     .bind(started)
@@ -179,49 +180,20 @@ pub(crate) async fn insert(
 
 /// The breaks taken in `examination`, of the organisation `transaction`
 /// acts for, in no order.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<EntryBreak>, sqlx::Error> {
-    type Row = (
-        Uuid,
-        String,
-        OffsetDateTime,
-        OffsetDateTime,
-        String,
-        Option<Uuid>,
-    );
-    let rows: Vec<Row> = sqlx::query_as(
+    sqlx::query_as(
         "SELECT taken.entry_id, taken.attempt_id, taken.started_at, taken.ended_at,
-                taken.ended_by, taken.ended_by_id
+                taken.ended_by AS actor, taken.ended_by_id AS actor_id
          FROM entry_breaks AS taken
          JOIN entries AS entry USING (organization_id, entry_id)
          WHERE entry.examination_id = $1",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter()
-        .map(|(entry, attempt, started_at, ended_at, ended_by, id)| {
-            Ok(EntryBreak {
-                entry: EntryId::from(entry),
-                attempt: AttemptId::from(attempt),
-                taken: Break {
-                    started_at,
-                    ended_at,
-                    ended_by: if ended_by == "kernel" {
-                        EndedBy::Kernel
-                    } else {
-                        EndedBy::Actor(Actor::read(&ended_by, id)?)
-                    },
-                },
-            })
-        })
-        .collect()
+    .await
 }
 
 #[cfg(test)]

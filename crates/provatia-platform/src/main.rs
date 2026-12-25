@@ -1,8 +1,8 @@
 //! The Provatia assessment platform: `provatia-platform serve` serves it on
 //! a database `provatia-platform migrate` has migrated, and the other
 //! commands administer organisations, staff members, and keys. Each command
-//! reads the environment variables it uses; `docs/platform.md` lists the
-//! commands and the variables.
+//! reads the environment variables it uses, which `docs/installing.md`
+//! lists, as `docs/operating.md` the commands.
 
 use std::error::Error;
 use std::process::ExitCode;
@@ -12,11 +12,10 @@ use provatia_kernel_client::ApiCredential;
 use provatia_platform::access::Role;
 use provatia_platform::configuration::{
     Configuration, DatabaseConfiguration, KernelConfiguration, KeyConfiguration, LinkConfiguration,
-    SECRET_KEYS,
 };
-use provatia_platform::database::{self, organization_transaction};
+use provatia_platform::database::{DATABASE, organization_transaction};
 use provatia_platform::id::OrganizationId;
-use provatia_platform::key_replacement;
+use provatia_platform::instance::Instance;
 use provatia_platform::organizations::{
     self, BindingError, OrganizationName, RemovalError, RenamingError,
 };
@@ -25,12 +24,12 @@ use provatia_platform::records::{self, Actor, AuditRecord};
 use provatia_platform::score_reports::document::ReportFonts;
 use provatia_platform::score_reports::keys::{self, ReportKeyError};
 use provatia_platform::staff::{self, DisplayName, EmailAddress, NewStaffMember, links};
-use provatia_platform::{endpoints, serve};
-use provatia_service::schema::SchemaError;
-use provatia_service::sealing::SealingKeys;
-use provatia_service::secret_key::SecretKeyError;
-use provatia_service::{RefusalError, log, read_secret_line, refused_if, run_command};
-use sqlx::PgPool;
+use provatia_platform::state::ApiState;
+use provatia_platform::{endpoints, key_replacement};
+use provatia_service::{
+    Process, RefusalError, log, read_secret_line, refused_if, run_command, secret_key,
+};
+use serde_json::json;
 
 /// The executable's name, which its messages begin with.
 const PROGRAM: &str = "provatia-platform";
@@ -160,7 +159,7 @@ fn main() -> ExitCode {
             println!("{}", endpoints::DESCRIPTION.as_str());
             ExitCode::SUCCESS
         }
-        Command::Serve => run_command(PROGRAM, serve_platform),
+        Command::Serve => run_command(PROGRAM, serve),
         Command::Migrate => run_command(PROGRAM, migrate),
         Command::ReplaceKey => run_command(PROGRAM, replace_key),
         Command::ReplaceLostKey => run_command(PROGRAM, replace_lost_key),
@@ -218,7 +217,7 @@ fn main() -> ExitCode {
     }
 }
 
-async fn serve_platform(configuration: Configuration) -> Result<(), Box<dyn Error>> {
+async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
     let pages = Pages::read(
         &configuration.staff_interface_directory,
         &configuration.candidate_interface_directory,
@@ -229,32 +228,55 @@ async fn serve_platform(configuration: Configuration) -> Result<(), Box<dyn Erro
     let report_fonts = ReportFonts::read(&configuration.font_directory)
         .await
         .map_err(RefusalError::new)?;
-    let pool = open_sealed(&configuration.database_url, &configuration.secret_keys).await?;
-    Ok(serve::serve(configuration, pool, pages, report_fonts).await?)
+    let pool = DATABASE
+        .open_sealed(&configuration.database_url, &configuration.secret_keys)
+        .await?;
+    let process = Process::start(PROGRAM, configuration.otlp_endpoint.as_deref())?;
+    let state = ApiState::start(pool, &configuration, report_fonts)
+        .await
+        .map_err(|error| {
+            format!(
+                "the database cannot be listened on for notifications: {}",
+                log::chain(&error)
+            )
+        })?;
+    let kernel_url = json!(configuration.kernel_url.as_url().as_str());
+    Ok(process
+        .serve(
+            Instance::new(state, pages),
+            configuration.listen_address,
+            [("kernel_url", kernel_url)],
+        )
+        .await?)
 }
 
 async fn migrate(configuration: DatabaseConfiguration) -> Result<(), Box<dyn Error>> {
-    let pool = connect(&configuration.database_url).await?;
-    database::migrate(&pool)
-        .await
-        .map_err(|error| format!("migration failed: {}", log::chain(&error)))?;
+    DATABASE.migrate(&configuration.database_url).await?;
     println!("migrated");
     Ok(())
 }
 
 async fn replace_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
     let keys = &configuration.secret_keys;
-    let second = SECRET_KEYS.replaced(keys)?;
-    let pool = open_sealed(&configuration.database_url, keys).await?;
-    let replaced = key_replacement::replace(&pool, keys, second).await?;
-    database::update_sealing_key(&pool, keys.first()).await?;
+    let replaced = DATABASE
+        .replace_key(&configuration.database_url, keys, async |pool, second| {
+            key_replacement::replace(pool, keys, second).await
+        })
+        .await?;
     println!("{replaced}");
     Ok(())
 }
 
 async fn replace_lost_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url).await?;
-    database::update_sealing_key(&pool, configuration.secret_keys.first()).await?;
+    let pool = DATABASE.open(&configuration.database_url).await?;
+    // The secrets sealed under the lost key no longer open: each is stored
+    // again once the operator, an administrator, or an invigilator replaces
+    // it.
+    secret_key::record(
+        &mut *pool.acquire().await?,
+        configuration.secret_keys.first(),
+    )
+    .await?;
     Ok(())
 }
 
@@ -262,10 +284,13 @@ async fn create_organization(
     name: OrganizationName,
     configuration: KernelConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open_sealed(&configuration.database_url, &configuration.secret_keys).await?;
-    let credential = ApiCredential::new(read_secret_line(
+    let pool = DATABASE
+        .open_sealed(&configuration.database_url, &configuration.secret_keys)
+        .await?;
+    let credential = read_secret_line(
         "give the API credential of the organisation's tenant on standard input",
-    )?)?;
+        ApiCredential::new,
+    )?;
     let tenant = organizations::bound_tenant(configuration.kernel_url, credential.clone())
         .await
         .map_err(|error| refused_if(BindingError::is_refusal, error))?;
@@ -291,13 +316,16 @@ async fn replace_credential(
     organization: OrganizationId,
     configuration: KernelConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open_sealed(&configuration.database_url, &configuration.secret_keys).await?;
+    let pool = DATABASE
+        .open_sealed(&configuration.database_url, &configuration.secret_keys)
+        .await?;
     let bound = organizations::load_tenant(&pool, organization)
         .await?
         .ok_or_else(|| unknown_organization(organization))?;
-    let credential = ApiCredential::new(read_secret_line(
+    let credential = read_secret_line(
         "give the new API credential of the organisation's tenant on standard input",
-    )?)?;
+        ApiCredential::new,
+    )?;
     let tenant = organizations::bound_tenant(configuration.kernel_url, credential.clone())
         .await
         .map_err(|error| refused_if(BindingError::is_refusal, error))?;
@@ -321,7 +349,9 @@ async fn rotate_report_key(
     organization: OrganizationId,
     configuration: KeyConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open_sealed(&configuration.database_url, &configuration.secret_keys).await?;
+    let pool = DATABASE
+        .open_sealed(&configuration.database_url, &configuration.secret_keys)
+        .await?;
     organizations::load_tenant(&pool, organization)
         .await?
         .ok_or_else(|| unknown_organization(organization))?;
@@ -335,7 +365,9 @@ async fn revoke_report_key(
     key: uuid::Uuid,
     configuration: KeyConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open_sealed(&configuration.database_url, &configuration.secret_keys).await?;
+    let pool = DATABASE
+        .open_sealed(&configuration.database_url, &configuration.secret_keys)
+        .await?;
     keys::revoke(&pool, &configuration.secret_keys, organization, key)
         .await
         .map_err(|error| {
@@ -357,7 +389,7 @@ async fn rename_organization(
     name: OrganizationName,
     configuration: DatabaseConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url).await?;
+    let pool = DATABASE.open(&configuration.database_url).await?;
     organizations::rename(&pool, organization, &name)
         .await
         .map_err(|error| refused_if(|error| matches!(error, RenamingError::Unknown), error))?;
@@ -369,7 +401,7 @@ async fn remove_organization(
     even_if_published: bool,
     configuration: DatabaseConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url).await?;
+    let pool = DATABASE.open(&configuration.database_url).await?;
     let tenant = organizations::delete(&pool, organization, even_if_published)
         .await
         .map_err(|error| {
@@ -383,7 +415,7 @@ async fn remove_organization(
 }
 
 async fn list_organizations(configuration: DatabaseConfiguration) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url).await?;
+    let pool = DATABASE.open(&configuration.database_url).await?;
     for organization in organizations::list(&pool).await? {
         println!("{}", serde_json::to_string(&organization)?);
     }
@@ -395,7 +427,7 @@ async fn create_administrator(
     member: &NewStaffMember<'_>,
     configuration: LinkConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url).await?;
+    let pool = DATABASE.open(&configuration.database_url).await?;
     let mut transaction = organization_transaction(&pool, organization).await?;
     let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM organizations)")
         .fetch_one(&mut *transaction)
@@ -431,7 +463,7 @@ async fn reset_staff_member(
     email_address: EmailAddress,
     configuration: LinkConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url).await?;
+    let pool = DATABASE.open(&configuration.database_url).await?;
     let (organization, staff_member) = staff::load_by_email_address(&pool, &email_address)
         .await?
         .ok_or_else(|| {
@@ -461,32 +493,4 @@ async fn reset_staff_member(
 /// as its identifier.
 fn unknown_organization(organization: OrganizationId) -> RefusalError {
     RefusalError::new(format!("no organisation has the identifier {organization}"))
-}
-
-/// A pool of connections to the assessment platform's database at `url`,
-/// whichever migrations it holds.
-async fn connect(url: &str) -> Result<PgPool, Box<dyn Error>> {
-    Ok(database::connect(url)
-        .await
-        .map_err(|error| format!("cannot connect to the database: {}", log::chain(&error)))?)
-}
-
-/// A pool of connections to the assessment platform's database at `url`,
-/// which this release may serve.
-async fn open(url: &str) -> Result<PgPool, Box<dyn Error>> {
-    let pool = connect(url).await?;
-    database::check_schema(&pool)
-        .await
-        .map_err(|error| refused_if(SchemaError::is_refusal, error))?;
-    Ok(pool)
-}
-
-/// A pool of connections as [`open`] gives, to a database whose secrets are
-/// sealed under one of `keys`.
-async fn open_sealed(url: &str, keys: &SealingKeys) -> Result<PgPool, Box<dyn Error>> {
-    let pool = open(url).await?;
-    database::check_sealing_key(&pool, keys)
-        .await
-        .map_err(|error| refused_if(SecretKeyError::is_refusal, error))?;
-    Ok(pool)
 }

@@ -9,6 +9,8 @@ use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{Members, Page, PageQuery, member};
+use provatia_authoring::questions::texts::Text;
+use provatia_authoring::templates::TemplateId;
 use provatia_kernel_client::{Client, Cursor, ProblemCode, ResourceId, TestQuery};
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
@@ -26,23 +28,18 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::authorize;
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, ContentReadProblems, ContentWriteChangeProblems, KernelProblems, Problem,
-    TestsReadProblems,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, filter_text, kernel};
 use crate::content::endpoints::{Content, latest_of, version};
 use crate::content::outlines::{self, Outline, TestVersion};
-use crate::content::questions::documents::texts::Text;
 use crate::content::questions::endpoints::VersionQuery;
 use crate::content::test_storing::{MAX_ITEMS, MAX_SECTIONS};
-use crate::content::test_templates::{TemplateId, made_tests};
+use crate::content::test_templates::made_tests;
 use crate::content::{ContentKind, previews};
 use crate::database::organization_transaction;
 use crate::decimals::of_hundredths;
 use crate::id::{ItemId, OrganizationId, SectionId, TestId};
 use crate::state::ApiState;
-use crate::text::bounded;
 
 /// The characters the title of a test, a test part, or a section holds at
 /// most.
@@ -105,9 +102,7 @@ pub(crate) struct TestFilter {
     params(TestFilter, PageQuery),
     responses(
         (status = 200, description = "A page of the tests", body = Page<Test>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        TestsReadProblems,
-        (status = 422, description = "The title holds a control character, or the limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The title holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(
@@ -167,10 +162,8 @@ pub(crate) async fn list(
     params(("test" = TestId, Path, description = "The test's identifier in the kernel"), VersionQuery),
     responses(
         (status = 200, description = "The test, with its latest version's title and number, and the outline of the version named", body = Test),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        TestsReadProblems,
-        (status = 404, description = "No test of the item bank has the identifier, or it has no such version: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No test of the item bank has the identifier, or it has no such version: `not_found`"),
+        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(
@@ -210,10 +203,7 @@ pub(in crate::content) async fn read(
 ) -> Result<Test, ApiError> {
     let not_found = || ApiError::not_found(format!("no test is {test}"));
     let held = client
-        .get_content(
-            provatia_kernel_client::ContentKind::Test,
-            &ResourceId::from(test.to_string()),
-        )
+        .get_content(&ResourceId::from(test.to_string()))
         .await
         .map_err(|error| match error.problem() {
             Some(problem) if problem.code == ProblemCode::NotFound => not_found(),
@@ -295,7 +285,7 @@ async fn outlined(
 
 /// A request to assemble a test.
 #[derive(Debug, ToSchema)]
-pub(crate) struct AssembleTest {
+struct AssembleTest {
     /// The test's QTI identifier; one the assessment platform generates
     /// when absent.
     #[schema(value_type = Option<String>, nullable = false)]
@@ -357,13 +347,9 @@ impl From<(TestId, AssembledVersion)> for AssembledTest {
     request_body(content = AssembleTest, content_type = "application/json"),
     responses(
         (status = 201, description = "The test, at version 1, or the one the first request with the idempotency key assembled, as of its latest version; `GET /v1/tests/{test}/assembly` reads what it was assembled from", body = Test, headers(("Location" = String, description = "The path of the test"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "The test an earlier request with the idempotency key assembled was deleted since: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "Another test of the item bank has the QTI identifier: `qti_identifier_in_use`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The test an earlier request with the idempotency key assembled was deleted since: `not_found`"),
+        (status = 409, description = "Another test of the item bank has the QTI identifier: `qti_identifier_in_use`"),
+        (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -400,10 +386,7 @@ pub(crate) async fn create(
     params(("test" = TestId, Path, description = "The test's identifier in the kernel")),
     responses(
         (status = 200, description = "The test, as of its latest assembled version", body = AssembledTest),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No test of the item bank has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The test was imported or made from a template, not assembled: `test_not_assembled`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The test was imported or made from a template, not assembled: `test_not_assembled`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -447,10 +430,7 @@ pub(crate) struct ItemsOfAssembly {
     params(("test" = TestId, Path, description = "The test's identifier in the kernel")),
     responses(
         (status = 200, description = "The items and the question sets", body = ItemsOfAssembly),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No test of the item bank has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The test was imported or made from a template, so it has no assembly: `test_not_assembled`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The test was imported or made from a template, so it has no assembly: `test_not_assembled`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -492,13 +472,8 @@ pub(crate) async fn list_assembly_items(
     request_body(content = Assembly, content_type = "application/json"),
     responses(
         (status = 201, description = "The test, as of its latest version, the one created by this request or the first with the idempotency key unless another was created since", body = Test, headers(("Location" = String, description = "The path of the version created"))),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "No test of the item bank has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The test was imported or made from a template, not assembled: `test_not_assembled`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The test was imported or made from a template, not assembled: `test_not_assembled`"),
+        (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -553,7 +528,7 @@ async fn latest(
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let held = client
-        .get_test(&provatia_kernel_client::TestId::from(test.to_string()))
+        .get_content(&provatia_kernel_client::TestId::from(test.to_string()))
         .await;
     Err(match held {
         Ok(_) => ApiError::new(
@@ -835,10 +810,10 @@ fn time_limit(value: &Value) -> Result<i32, String> {
 
 /// The label by which candidates read a score or whether they passed.
 fn candidate_label(value: &Value) -> Result<String, String> {
-    bounded(&member::string(value)?, MAX_LABEL_CHARACTERS).map_err(|error| error.to_string())
+    member::line(value, MAX_LABEL_CHARACTERS)
 }
 
 /// A title of a test, a test part, a section, or a question set.
 pub(in crate::content) fn title(value: &Value) -> Result<String, String> {
-    bounded(&member::string(value)?, MAX_TITLE_CHARACTERS).map_err(|error| error.to_string())
+    member::line(value, MAX_TITLE_CHARACTERS)
 }

@@ -9,7 +9,6 @@ use provatia_platform::id::EntryId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::SendChecked;
 use crate::support::{Published, end, taken_attempt, timed_package};
 
 /// How long a request waits for a change of the entry.
@@ -224,12 +223,7 @@ async fn an_entry_with_an_attempt_left_is_admitted_to_a_second() {
     );
     end(&token, &second_attempt).await;
     published.completed(1).await;
-    let refused = published
-        .instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": published.codes[0].1 }))
-        .send_checked()
-        .await;
+    let refused = published.instance.enter(&published.codes[0].1).await;
     assert_eq!(refused.status(), StatusCode::CONFLICT, "both are made");
 }
 

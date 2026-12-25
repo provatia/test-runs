@@ -1,0 +1,361 @@
+# platform/results-release Specification
+
+## Purpose
+
+Defines when the results of an examination reach its candidates: how they are held back until they are released, by staff or at completion, what a candidate then reads of scores, responses, solutions, and comments, and how a candidate may cancel a result.
+
+## Requirements
+
+### Requirement: When results are released
+An examination SHALL state when its results are released as `results_released`: `by_staff`, by the release of "Release", or `at_completion`, as "Release at completion" states. It SHALL be `by_staff` unless the request states another, and SHALL be `by_staff` in an examination that states a `standardised` cohort score.
+
+#### Scenario: Results released at completion
+- **WHEN** an administrator creates an examination whose candidates read `score`, with `results_released` `at_completion`
+- **THEN** the examination is returned with `results_released` `at_completion`
+
+#### Scenario: Released at completion with a standardised score
+- **WHEN** an administrator creates an examination with `results_released` `at_completion` and a `standardised` cohort score
+- **THEN** the assessment platform refuses with 422, naming `results_released`
+
+#### Scenario: Ability released at completion
+- **WHEN** an administrator creates an examination with `results_released` `at_completion` and one `irt_2pl` cohort score
+- **THEN** the examination is returned with both
+
+### Requirement: Results are held back
+Until an entry's results are released, the assessment platform SHALL give the candidate no outcome and no review of any of its attempts, except the outcomes that "Cancelling a result" gives before the choice.
+
+#### Scenario: Access code entered after the examination
+- **WHEN** a candidate enters the access code the day after the examination closed and the entry's results are not released
+- **THEN** the assessment platform answers that the results are not released, and returns no outcome
+
+#### Scenario: Outcomes before the choice
+- **WHEN** a candidate of an examination whose results are released by staff and whose candidates may cancel a result ends the attempt, keeps the result, and enters the access code after the close, before the release
+- **THEN** the candidate read the outcomes before the choice, and the access code entered after the close is answered that the results are not released, with no outcome
+
+### Requirement: Release
+A request with `results:release` SHALL release the results of a closed examination, for every entry that is not withdrawn and has a completed attempt that is not cancelled and whose attempts all have the status `final` or `cancelled`, or for the entries it names, and SHALL be answered with the entries released. A release SHALL NOT be withdrawn, and SHALL release no cancelled result and no withdrawn entry.
+
+#### Scenario: Releasing every final result
+- **WHEN** an administrator releases the results of a closed examination in which 29 entries have final results and 1 awaits marking
+- **THEN** 29 entries are released and the response names the 1 that was not, with the code `result_not_final`
+
+#### Scenario: Absent entry
+- **WHEN** an administrator releases the results of a closed examination in which 1 entry made no attempt
+- **THEN** that entry is not released and the response does not name it
+
+#### Scenario: Cancelled result left out of the release
+- **WHEN** an administrator releases the results of a closed examination in which 29 entries have final results and the candidate of 1 cancelled the result of its only attempt
+- **THEN** 29 entries are released, the response does not name the cancelled one, and its candidate reads no outcome
+
+#### Scenario: Entry moved before the release
+- **WHEN** an administrator releases the results of a closed examination in which 29 entries have final results and a 30th, with a completed attempt, was moved to the make-up examination
+- **THEN** 29 entries are released, and the moved one is neither released nor named
+
+#### Scenario: Result under investigation
+- **WHEN** an administrator releases the results of 28 named entries, leaving out one with an incident under investigation
+- **THEN** the 28 are released and the candidate of the one left out is still answered that the results are not released
+
+#### Scenario: Examination still published
+- **WHEN** an administrator releases the results of a published examination
+- **THEN** the assessment platform refuses with 409 and the code `examination_not_closed`
+
+### Requirement: Counting a release
+The assessment platform SHALL return to a request with `results:read`, how many entries of an examination a release of every entry would release, and which they are, how many it would leave out since an attempt of theirs has a status other than `final` or `cancelled`, and how many are released, so that a release is confirmed with its count and releases those it counted. An entry whose every completed attempt is cancelled SHALL be counted in none of the three.
+
+#### Scenario: Counted before and after
+- **WHEN** a request counts the release of an examination of three completed entries, two of them marked, before its release and after it
+- **THEN** the counts are 2 to release, named, 1 left out, and 0 released before, and 0, 1, and 2 after
+
+#### Scenario: Counted with a cancelled result
+- **WHEN** a request counts the release of an examination of three completed entries, all final, the only attempt of one of them cancelled
+- **THEN** the counts are 2 to release, 0 left out, and 0 released
+
+#### Scenario: Counted while cohort scores are awaited
+- **WHEN** a request counts the release of an examination of 30 completed entries whose results await only their cohort scores
+- **THEN** the counts are 0 to release, 30 left out, and 0 released
+
+### Requirement: Naming an entry that cannot be released
+A release that names an entry whose attempt has a status other than `final` or `cancelled`, or that has no completed attempt that is not cancelled, SHALL release none of the entries it names and SHALL name each such entry.
+
+#### Scenario: Named entry awaiting marking
+- **WHEN** an administrator releases 3 named entries of which 1 awaits marking
+- **THEN** the assessment platform refuses with 409, naming that entry with `result_not_final`, and none of the 3 is released
+
+#### Scenario: Named entry whose result was cancelled
+- **WHEN** an administrator releases 3 named entries, the only attempt of one of which was cancelled
+- **THEN** the assessment platform refuses with 409, naming that entry, and none of the 3 is released
+
+#### Scenario: Named entry awaiting a cohort score
+- **WHEN** an administrator releases 3 named entries of an examination whose cohort scores are not computed
+- **THEN** the assessment platform refuses with 409, naming the 3 with `result_not_final`, and none is released
+
+### Requirement: Release at completion
+In an examination whose results are released `at_completion` ("When results are released"), the assessment platform SHALL release an entry, whatever its result's status, within 10 seconds after the kernel records the completion of its attempt, or, in one whose candidates may cancel a result, when the candidate keeps it or, without a choice, at the close ("Cancelling a result").
+
+#### Scenario: Score at the end
+- **WHEN** a candidate of an examination whose results are released `at_completion` ends the attempt at 10:15:00 while 30 other attempts are in progress, and the result holds `SCORE` 412
+- **THEN** by 10:15:10 the entry is released and its candidate reads 412, and the 30 attempts are still in progress
+
+#### Scenario: Result released before its mark
+- **WHEN** an attempt of that examination whose essay awaits a mark is completed, and the essay is marked an hour later
+- **THEN** the entry is released at the completion with the status `awaiting_marking`, and after the mark its candidate reads the outcomes the mark changed, with the status `final`
+
+### Requirement: Result read before the close
+In an examination whose results are released `at_completion`, an access code of a released entry that has no open attempt and no attempt left SHALL be accepted before the close, SHALL leave the entry's state as it is, and SHALL return an entry token with which the candidate reads what "What a candidate reads" gives.
+
+#### Scenario: Code entered again after the attempt
+- **WHEN** a candidate whose only attempt, of an attempt limit of 1, was completed and released at 10:15 enters the access code at 10:40, in an examination whose `closes_at` is 12:00
+- **THEN** the candidate reads the result, and the entry is still `completed`
+
+### Requirement: First release of an examination
+With one examination read alone, the assessment platform SHALL return when its first result was released, `first_released_at`, once one is, after which what its candidates read, its cohort scores, and its rank do not change, so that a screen offers no change it would refuse.
+
+#### Scenario: Settings fixed by the first release
+- **WHEN** an administrator reads an examination before and after its first result is released at 12:05
+- **THEN** the first read has no `first_released_at`, and the second has 12:05
+
+### Requirement: Outcomes candidates read
+The outcomes an examination's candidates read SHALL be the outcome variables of single cardinality its test version declares at test level whose `view` names `candidate`, in the order of their declaration, each labelled by its `interpretation`, or by its identifier where it declares none, as entry INT-102 of the interpretation record reads QTI. Of a test version that declares none for `candidate`, the candidates SHALL read `SCORE` alone, labelled in the candidate's locale.
+
+#### Scenario: Section scores of SKD CPNS
+- **WHEN** the test version of an examination declares `SCORE`, `TWK`, `TIU`, and `TKP` for the view `candidate`, interpreted as "Total", "Tes Wawasan Kebangsaan", "Tes Intelegensia Umum", and "Tes Karakteristik Pribadi", and `RAW` with no view
+- **THEN** its candidates read those four outcomes with those labels, in that order, and not `RAW`
+
+#### Scenario: Test that declares no outcome for candidates
+- **WHEN** the test version of an examination declares `SCORE` and `LULUS_PG`, neither with a view
+- **THEN** its candidates read `SCORE` alone
+
+### Requirement: What a candidate is told
+From the acceptance of their access code on, the entry SHALL tell a candidate what they will read, and when.
+
+#### Scenario: Told before the release
+- **WHEN** a candidate enters an examination whose candidates read `score`, and whose results are released by staff
+- **THEN** the entry says that they read the score once it is released
+
+#### Scenario: Told of the score at the end
+- **WHEN** a candidate enters an examination whose candidates read `score`, and whose results are released `at_completion`
+- **THEN** the entry says that they read the score as the attempt ends
+
+### Requirement: What a candidate reads
+An access code of a released entry, where candidates read anything but `nothing`, SHALL be accepted after the close, and SHALL give, for each completed attempt not cancelled, the examination's title, the completion time, the result's status, and the outcomes its candidates read ("Outcomes candidates read") with labels and maxima, as the kernel's result holds them then. Where candidates read `nothing`, an access code SHALL give no part of a result, released or not.
+
+#### Scenario: Released result
+- **WHEN** a candidate whose attempt scored 32 of a declared maximum of 40 enters the access code after the release, of a test that declares no outcome for candidates
+- **THEN** the candidate reads the examination's title, the completion time, and `SCORE` 32 of 40
+
+#### Scenario: Section scores
+- **WHEN** an examination's candidates read `SCORE`, `TWK`, `TIU`, and `TKP`, labelled "Total", "Tes Wawasan Kebangsaan", "Tes Intelegensia Umum", and "Tes Karakteristik Pribadi", and a released result holds 412 of 550, 95 of 150, 115 of 175, and 202 of 225
+- **THEN** the candidate reads the four, in that order, each with its label, its value, and its maximum, and no other outcome of the test
+
+#### Scenario: Score corrected after release
+- **WHEN** an administrator corrects a score of a released result so that its `SCORE` becomes 33, and the candidate enters the access code again
+- **THEN** the candidate reads 33 of 40
+
+#### Scenario: Test without a declared maximum
+- **WHEN** the test declares `SCORE` without a maximum and the attempt scored 32
+- **THEN** the candidate reads 32 and no maximum
+
+#### Scenario: Examination whose candidates read nothing
+- **WHEN** an entry of an examination whose candidates read `nothing` is released, and a person enters its access code
+- **THEN** the person is answered that the examination is closed, as for an entry that is not released, and reads no score
+
+### Requirement: Scores without a value
+A result SHALL give the outcomes its candidates read that hold a value or rest on a score still awaited (`specs/kernel/results` "Outcomes not yet settled"), the first 20 of them, so that a candidate reads no score of a part they did not take, and SHALL give no value of one that rests on such a score.
+
+#### Scenario: Subjects a candidate chose
+- **WHEN** a test declares for candidates the scores of 3 compulsory subjects and of 20 to choose from, and a result is released of a candidate who took the 3 and the last 2 of the 20
+- **THEN** the candidate reads those five, in the order the test declares them, and none of the other 18
+
+#### Scenario: Score that awaits its mark
+- **WHEN** a result released at completion holds `READING` 5 and awaits the mark that gives `WRITING`, which counts as 0 until then, and the mark is then given
+- **THEN** the candidate reads both labels at first, `WRITING` without a value, and its value after the mark
+
+### Requirement: Comments of markers shown
+An examination SHALL state as `marker_comments_shown` whether its candidates read the comments of their markers ("Comment of a marker"), `false` unless the request states otherwise. It MAY be `true` only where its candidates read anything but `nothing`, and a request with `examinations:write` MAY change it in any state.
+
+#### Scenario: Comments where candidates read nothing
+- **WHEN** an administrator creates an examination whose candidates read `nothing`, with `marker_comments_shown` true
+- **THEN** the assessment platform refuses with 422, naming `marker_comments_shown`
+
+#### Scenario: Candidates who come to read nothing
+- **WHEN** an administrator sets `candidates_read` to `nothing` on a draft examination whose `marker_comments_shown` is true
+- **THEN** the assessment platform refuses with 422, naming `candidates_read`, and the examination is as before
+
+#### Scenario: Comments turned off after the release
+- **WHEN** an administrator sets `marker_comments_shown` to false on a closed examination, one of whose candidates has read a comment with their released result
+- **THEN** the candidate reads the result without the comment
+
+### Requirement: Comment of a marker
+In an examination whose `marker_comments_shown` is true, a released result SHALL give its candidate, in the order of the questions, the comment of the last mark of each settled response, where its marker was told so (`specs/platform/marking` "Marker told who reads the comment"), with the question's number where every attempt has one order, and whether a score of the response was corrected since. It SHALL give no marker, no other mark, and no reason of a correction.
+
+#### Scenario: Essay with a comment
+- **WHEN** a marker records 4 for an essay, the third question, with the comment "Names the oxide, not how it formed.", and the result is released
+- **THEN** the candidate reads the comment for question 3 with their score, and nothing that names the marker
+
+#### Scenario: Comments of two markers and an adjudicator
+- **WHEN** two markers record 2 and 5 for a response, a third settles it with 4, and each writes a comment
+- **THEN** the candidate reads the third comment alone
+
+#### Scenario: Score corrected after the comment
+- **WHEN** an administrator corrects the score 3 of a released result to 4, with a reason
+- **THEN** the candidate reads the comment, that the score was corrected after it, and not the reason
+
+#### Scenario: Comment written before the choice
+- **WHEN** two essays of an examination are marked with comments, one before `marker_comments_shown` is set to true and one after, and their results are released
+- **THEN** the first candidate reads no comment, and the second reads theirs
+
+#### Scenario: Practice essay marked after the end
+- **WHEN** an attempt of a practice examination ends, the candidate reads the result, and a marker then marks the essay with a comment
+- **THEN** the result holds no comment at first, and the comment once the mark is recorded
+
+#### Scenario: Comment in no document
+- **WHEN** the result of an attempt with a comment its candidate reads is read as a QTI document, and its score report is downloaded and looked up
+- **THEN** none of them holds the comment
+
+### Requirement: Review policy at the release
+At the first release of an examination whose candidates read `score_and_responses` or `score_responses_and_solutions`, the assessment platform SHALL give its delivery the review policy `responses`, until "Solutions after the close" gives another. It SHALL otherwise leave the delivery's review policy `none`. At the first release, whatever the examination's candidates read, it SHALL first have the kernel revoke the candidate session tokens of every completed attempt of the examination.
+
+#### Scenario: Examination whose candidates read the score alone
+- **WHEN** an examination whose candidates read `score` releases an entry, and the candidate enters the access code
+- **THEN** the delivery's review policy is still `none` and the candidate receives no candidate session token
+
+#### Scenario: Examination whose candidates read their responses
+- **WHEN** an examination whose candidates read `score_and_responses` makes its first release
+- **THEN** its delivery's review policy is `responses`
+
+#### Scenario: Release while a completion is not applied
+- **WHEN** an attempt was completed while the assessment platform was stopped, the examination is then closed, and its first release leaves that entry out
+- **THEN** the kernel refuses, as unauthenticated, a review requested with the candidate session token that entry's candidate held
+
+#### Scenario: First release at completion
+- **WHEN** an examination whose results are released `at_completion` and whose candidates read `score_and_responses` releases its first entry while 30 attempts are in progress
+- **THEN** its delivery's review policy is `responses`, and the 30 candidates' next saves are recorded
+
+### Requirement: Review policy while what candidates read changes
+Once an examination has released a result, its delivery SHALL have the review policy of what its candidates read then, whatever a change of `candidates_read` or another first release did while the kernel was asked for the first. A first release that finds `candidates_read` changed since it asked the kernel SHALL release nothing before the kernel has given the policy of the new value.
+
+#### Scenario: Slower of two first releases
+- **WHEN** a first release of an examination whose candidates read the solutions waits for the kernel, `candidates_read` is changed to `score_and_responses`, another request makes the first release, and the kernel then answers the first
+- **THEN** the delivery's review policy is `responses`
+
+#### Scenario: First release whose answer came too late
+- **WHEN** a first release of an examination whose candidates read the solutions waits for the kernel and gives up on its answer, `candidates_read` is changed to `score_and_responses`, another request makes the first release, and what the first asked then reaches the kernel
+- **THEN** the delivery's review policy is `responses`
+
+#### Scenario: First release cut off half-way
+- **WHEN** the kernel stops once it has revoked the candidate session tokens for a first release, and the release is repeated when the kernel answers again
+- **THEN** no result is released, shown, or reported before the repeat, and each is released once by it
+
+#### Scenario: What candidates read changed during a first release
+- **WHEN** `candidates_read` is changed while the kernel is asked for the release of an entry whose attempt is completed, or whose candidate keeps their result, in an examination whose results are released `at_completion`
+- **THEN** the entry is released with the review policy of the new value
+
+#### Scenario: First release as the delivery closes
+- **WHEN** the assessment platform learns at once of the completion that makes the first release of an examination whose candidates read the solutions, and of the close of its delivery by the kernel
+- **THEN** the delivery's review policy is `responses_and_solutions`
+
+### Requirement: Review after release
+A candidate session token for a review SHALL be issued only for a completed attempt, whose result is not cancelled, of a released entry of an examination whose candidates read their responses, so that, with the revocation of `specs/platform/admission` "Completion", the candidate of an unreleased entry holds none the kernel accepts.
+
+#### Scenario: Review of responses
+- **WHEN** an examination whose candidates read `score_and_responses` releases an entry, and the candidate enters the access code
+- **THEN** the candidate receives a candidate session token with which the kernel returns each item with the candidate's response
+
+#### Scenario: Open attempt asked for as a review
+- **WHEN** an entry whose first attempt is released has a second in progress, and a browser in which its access code was entered, and which waits for admission, asks to review the second
+- **THEN** the assessment platform refuses with 404, and reviews the first when asked
+
+#### Scenario: Unreleased entry of a released examination
+- **WHEN** 28 entries of an examination are released and the candidate of an unreleased entry uses a candidate session token issued during the examination
+- **THEN** the kernel refuses the request as unauthenticated
+
+### Requirement: When solutions are shown
+An examination whose candidates read `score_responses_and_solutions` SHALL state as `solutions_shown` when they read the solutions and the explanations: `at_close`, for every candidate from the close, or `at_completion`, for each candidate as their result is released. It SHALL be `at_close` unless the request states another, SHALL be refused, naming it, in an examination whose candidates read no solutions, and is set to `at_completion` only with `results:release`.
+
+#### Scenario: Solutions as each result is released
+- **WHEN** a staff member creates an examination whose results are released `at_completion`, whose candidates read `score_responses_and_solutions`, and whose `solutions_shown` is `at_completion`
+- **THEN** the examination is created with those settings
+
+#### Scenario: Solutions where candidates read none
+- **WHEN** an administrator creates an examination whose candidates read `score` and whose `solutions_shown` is `at_close`
+- **THEN** the assessment platform refuses with 422, naming `solutions_shown`
+
+### Requirement: Solutions after the close
+Where an examination's candidates read `score_responses_and_solutions` and its `solutions_shown` is `at_close`, the assessment platform SHALL give its delivery the review policy `responses_and_solutions` from the later of its first release and its close, and not before, so that no candidate still answering learns a solution from one who has finished.
+
+#### Scenario: First release at completion with solutions
+- **WHEN** a candidate of an examination whose results are released `at_completion` and whose candidates read `score_responses_and_solutions` ends their attempt at 10:20, the first of the examination, while 40 others are still answering, and the examination closes at 11:40
+- **THEN** from 10:20 the delivery's review policy is `responses` and the candidate reads their responses without the solutions, and from 11:40 it is `responses_and_solutions` and they read the solutions too
+
+#### Scenario: Release by staff with solutions
+- **WHEN** an examination whose results are released by staff and whose candidates read `score_responses_and_solutions` makes its first release after its close
+- **THEN** its delivery's review policy is `responses_and_solutions`
+
+### Requirement: Solutions at completion alone
+An examination whose `solutions_shown` is `at_completion` SHALL have its results released `at_completion`, an attempt limit of 1, no rank, and its score board off, so that no candidate takes the items again, or is ranked or shown, after reading their solutions; a request that would break this SHALL be refused with 422, naming the member it sets.
+
+#### Scenario: Solutions at completion with a release by staff
+- **WHEN** a request creates an examination whose results are released `by_staff` and whose `solutions_shown` is `at_completion`
+- **THEN** the assessment platform refuses it with 422 and the code `invalid_request`, naming `solutions_shown`
+
+#### Scenario: Solutions at completion with a second attempt
+- **WHEN** an administrator creates an examination whose `solutions_shown` is `at_completion` and whose attempt limit is 2
+- **THEN** the assessment platform refuses with 422, naming `solutions_shown`
+
+#### Scenario: Rank stated after solutions at completion
+- **WHEN** an administrator states a rank for an examination whose `solutions_shown` is `at_completion`
+- **THEN** the assessment platform refuses with 422, naming `rank`
+
+### Requirement: Solutions at completion
+Where an examination's `solutions_shown` is `at_completion`, the assessment platform SHALL give each attempt the review policy `responses_and_solutions` of `specs/kernel/review` "Review policy of an attempt" as its entry is released, and SHALL leave the delivery's own policy `responses` until the close, and `responses_and_solutions` from it.
+
+#### Scenario: Window open for a month
+- **WHEN** a candidate of such an examination, open from 1 to 31 March, ends their attempt on 2 March while others have not begun
+- **THEN** on 2 March they read their responses, the solutions, and each question's explanation, and a candidate who has not finished reads none
+
+### Requirement: Cancelling offered
+An examination SHALL state as `candidates_may_cancel` whether its candidates may cancel a result, as "Cancelling a result" states. It SHALL be `false` unless the request states otherwise, SHALL be `false` in an examination whose candidates read `nothing`, and is set to `true` only with `results:release` (`specs/platform/access` "Write scopes of results and records").
+
+#### Scenario: Cancelling offered
+- **WHEN** an administrator creates an examination whose candidates read `score` and may cancel a result
+- **THEN** the examination is returned with cancelling offered
+
+#### Scenario: Cancelling where candidates read nothing
+- **WHEN** an administrator creates an examination whose candidates read `nothing` and may cancel a result
+- **THEN** the assessment platform refuses with 422, naming `candidates_may_cancel`
+
+### Requirement: Cancelling a result
+In an examination whose candidates may cancel a result, from the completion of an attempt until its candidate chooses or the examination closes, whichever is first, an entry token of the entry SHALL read the outcomes of "What a candidate reads" of that attempt, as its result holds them, and SHALL keep or cancel that result. A result not chosen by the close SHALL be kept.
+
+#### Scenario: Result kept
+- **WHEN** a candidate of an examination whose results are released `at_completion` keeps the result at the end of the attempt
+- **THEN** the entry is released within 10 seconds, and the candidate reads the result
+
+#### Scenario: No choice by the close
+- **WHEN** a candidate closes the end page without choosing, and the examination closes at 12:00
+- **THEN** the result is kept, and a choice made at 12:05 is refused with 409 and the code `choice_closed`
+
+### Requirement: Access code while the choice is open
+While a choice of "Cancelling a result" is open, an access code of the entry SHALL be accepted, SHALL leave the entry's state as it is, and SHALL return an entry token that makes the choice.
+
+#### Scenario: Choice made in another browser
+- **WHEN** a candidate whose only attempt, of an attempt limit of 1, ends at 10:20 closes the end page without choosing, and enters the access code in another browser at 10:30, before the close at 12:00
+- **THEN** the candidate reads the outcomes with the choice to keep or cancel them, and the entry is still `completed`
+
+### Requirement: Choice of a result is final
+A choice to keep or cancel a result SHALL NOT change: the same choice repeated SHALL have the effect of one, the other choice SHALL be refused with 409 and the code `result_chosen`, also after the close, and a first choice after the close with 409 and the code `choice_closed`.
+
+#### Scenario: Choice repeated and changed
+- **WHEN** a candidate cancels a result, the request is repeated, and the candidate then keeps it
+- **THEN** the result is cancelled once, and the keeping is refused with 409 and the code `result_chosen`
+
+#### Scenario: Cancel after a kept result is released
+- **WHEN** a candidate of an examination whose results are released `at_completion` keeps the result, the entry is released, and the candidate then cancels it
+- **THEN** the cancel is refused with 409 and the code `result_chosen`, and the result stays released
+
+### Requirement: Cancelled result
+A cancelled result SHALL never be released, SHALL keep its outcomes with the status `cancelled` for staff, and SHALL be left out of `specs/platform/ranks` "Rank", of the values of `specs/platform/score-board`, and of `specs/platform/cohort-scoring`. Its candidate SHALL be told, with the access code, that the result was cancelled, and SHALL read no outcome of it.
+
+#### Scenario: Result cancelled at the end
+- **WHEN** a candidate of the reference simulation of TOEFL iBT reads `READING` 4.5 and `LISTENING` 5.0 at the end of the attempt, and cancels the result
+- **THEN** an administrator reads the result with the status `cancelled` and those outcomes, and the candidate who enters the access code after the close is told that the result was cancelled and reads no outcome

@@ -66,10 +66,7 @@ async fn quit_passwords(instance: &Instance, session: &str) -> [(String, String)
     assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
     let read = async |examination: String| {
         let path = format!("/v1/examinations/{examination}/safe-exam-browser-quit-password");
-        let answer = instance
-            .with_session(Method::GET, &path, session)
-            .send_checked()
-            .await;
+        let answer = instance.get(&path, session).await;
         assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
         (path, answer.text().to_owned())
     };
@@ -89,12 +86,11 @@ async fn an_installation_whose_key_is_lost_admits_a_candidate_under_another() {
     let published = publish(&instance, &session, &examination).await;
     assert_eq!(published.status(), StatusCode::OK);
     let released = instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{examination}/start-code"),
             &session,
+            None,
         )
-        .send_checked()
         .await;
     assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
     let [(of_draft, before), (of_published, _)] = quit_passwords(&instance, &session).await;

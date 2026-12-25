@@ -3,6 +3,7 @@
 use std::borrow::Borrow;
 use std::fmt;
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 /// Defines an identifier type: text the kernel or the client wrote, opaque
@@ -111,6 +112,16 @@ identifier!(
     /// The position of a page in a list, after which the next page starts.
     Cursor
 );
+
+/// The identifier of a content object: that of its kind, such as a
+/// [`TestId`], or a [`ResourceId`] of whichever kind it is.
+pub trait ContentIdentifier: Borrow<str> + DeserializeOwned {}
+
+impl ContentIdentifier for ItemId {}
+impl ContentIdentifier for TestId {}
+impl ContentIdentifier for SectionId {}
+impl ContentIdentifier for StimulusId {}
+impl ContentIdentifier for ResourceId {}
 
 /// A page of a list, oldest first.
 #[derive(Debug, Deserialize)]

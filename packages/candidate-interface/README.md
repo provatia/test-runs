@@ -4,7 +4,7 @@ The candidate interface of the assessment platform: the pages on which a candida
 
 ## Use
 
-With the assessment platform served locally as [Assessment platform](../../docs/platform.md#commands) describes:
+With the [whole system served locally](../../README.md#run-the-whole-system-locally):
 
 ```sh
 pnpm --filter @provatia/candidate-interface serve

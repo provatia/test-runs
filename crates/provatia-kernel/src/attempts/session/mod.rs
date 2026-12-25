@@ -10,7 +10,7 @@ use std::sync::Arc;
 use provatia_qti::{Identifier, NavigationMode};
 use provatia_qti_runtime::{
     HeldKeys, ItemContent, ItemKey, ItemSession, ItemState, Move, Plan, StageRequest, TestContent,
-    TestSession, TestState, Timestamp, WholePlan,
+    TestSession, TestState, WholePlan,
 };
 use provatia_service::log;
 use serde_json::json;
@@ -43,6 +43,7 @@ use crate::database::{Opening, Transaction};
 use crate::deliveries::ReviewPolicy;
 use crate::events::EventActor;
 use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
+use crate::timestamps::{moment, timestamp};
 
 /// What an attempt whose session knows its plan follows of the session's
 /// adaptive sections.
@@ -859,22 +860,6 @@ fn next_deadline<P: Plan>(
 ) -> Option<OffsetDateTime> {
     let expiry = session.next_expiry(content).and_then(moment);
     expiry.into_iter().chain(breaks.limit_reached_at()).min()
-}
-
-/// The time the runtime counts as `at`, which falls after the Unix epoch, or
-/// `None` past the end of the year 9999, the latest an `OffsetDateTime`
-/// holds without the `time` crate's `large-dates` feature: a moment the
-/// kernel's clock never reaches.
-pub(super) fn moment(at: Timestamp) -> Option<OffsetDateTime> {
-    let since_epoch = at.since(Timestamp::from_unix_milliseconds(0));
-    OffsetDateTime::UNIX_EPOCH.checked_add(since_epoch.try_into().ok()?)
-}
-
-/// The time `at`, as the runtime counts time: milliseconds since the Unix
-/// epoch.
-pub(crate) fn timestamp(at: OffsetDateTime) -> Timestamp {
-    Timestamp::from_unix_nanoseconds(at.unix_timestamp_nanos())
-        .expect("an OffsetDateTime is within 9999 years of year 0, whose milliseconds fit an i64")
 }
 
 /// What an item session's row records beside the session.

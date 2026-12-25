@@ -2,7 +2,7 @@
 //! next version, which differs in the places named alone, what an exchange
 //! refuses, and the tests whose questions cannot be exchanged.
 
-use provatia_kernel_client::{ContentKind, ItemToPlace, ResourceId, SectionToPlace};
+use provatia_kernel_client::{ItemToPlace, ResourceId, SectionToPlace, TestId};
 use provatia_kernel_testing::IssuedCredential;
 use provatia_platform::access::Role;
 use provatia_test_cat_engine::TestCatEngine;
@@ -15,7 +15,7 @@ use crate::pass_marks::scored_package;
 use crate::questions::recorded;
 use crate::support::{
     PreviewAttempt, Published, Unserved, adaptive_package, import_package, kernel, open_window,
-    read, send, signed_in, taken_attempt, with_test_parts,
+    signed_in, taken_attempt, with_test_parts,
 };
 use crate::tests_from_templates::{filled, made};
 
@@ -50,7 +50,7 @@ pub(crate) fn package(within: &str) -> Vec<(String, Vec<u8>)> {
 
 /// The identifier of the item whose title is `title`.
 async fn item(instance: &Instance, session: &str, title: &str) -> Value {
-    let listed = read(instance, session, "/v1/content?kind=item").await;
+    let listed = instance.read("/v1/content?kind=item", session).await;
     let items = listed["data"].as_array().expect("a page");
     let titled = items.iter().find(|item| item["title"] == title);
     titled.expect("an item of the title")["id"].clone()
@@ -87,7 +87,9 @@ pub(crate) async fn exchange(
 
 /// The questions of `test`, as `session` reads them.
 async fn questions(instance: &Instance, session: &str, test: &str) -> Value {
-    read(instance, session, &format!("/v1/tests/{test}/questions")).await
+    instance
+        .read(&format!("/v1/tests/{test}/questions"), session)
+        .await
 }
 
 /// The version of `test` and the title in each of its places.
@@ -190,7 +192,7 @@ async fn a_question_exchanged_stands_in_the_next_version_and_not_in_an_open_exam
     );
     let records = recorded(instance, session).await;
     assert_eq!(records, [("content.write".to_owned(), second)]);
-    let events = read(instance, session, "/v1/events").await;
+    let events = instance.read("/v1/events", session).await;
     let events = events["data"].as_array().expect("the events").iter();
     let last = events
         .rev()
@@ -336,15 +338,10 @@ async fn with_question_set(
     let second = json!({ "item": titled("Question 1").await });
     let store = async |path: &str, items: Value| {
         let stated = json!({ "title": "Ratios", "shuffle": false, "items": items });
-        let request = (Method::POST, path);
-        let stored = send(
-            instance,
-            session,
-            request,
-            Some(&stated),
-            StatusCode::CREATED,
-        )
-        .await;
+        let stored = instance
+            .post(path, session, &stated)
+            .await
+            .json_with(StatusCode::CREATED);
         stored["id"].as_str().expect("an identifier").to_owned()
     };
     let set = store("/v1/question-sets", json!([first, second])).await;
@@ -374,14 +371,14 @@ async fn with_question_set(
         root.items[0].path, root.items[1].path, root.sections[0].path,
     );
     let path = "tests/ratios.xml";
-    let test = kernel.create_test(&root.id, path, document, "test").await;
+    let test = kernel.create_content::<TestId>((&root.id, path), document, "test");
+    let test = test.await;
     store(&format!("/v1/question-sets/{set}/versions"), json!([first])).await;
     let mut files = package("").into_iter();
     let same = files.find(|(path, _)| path == "items/q2.xml");
     let (_, same) = same.expect("the third item");
     let same = String::from_utf8(same).expect("the item is UTF-8");
-    let second = ResourceId::from(items[1].item.to_string());
-    let next = (ContentKind::Item, &second, None);
+    let next = (&items[1].item, None);
     let next = kernel.create_content_version(next, (&root.id, "same.xml"), same, "same");
     next.await.expect("the later version is stored");
     test.expect("a test").id.to_string()
@@ -552,10 +549,7 @@ async fn a_test_whose_next_version_would_lack_what_it_uses_is_refused_and_so_is_
         let answer = exchange(&instance, &session, (&test, 1), &first, &test).await;
         assert_eq!(refusal(&answer), expected);
         let content = format!("/v1/content/{test}");
-        assert_eq!(
-            crate::support::read(&instance, &session, &content).await["version"],
-            1
-        );
+        assert_eq!(instance.read(&content, &session).await["version"], 1);
     }
 }
 
@@ -572,16 +566,13 @@ async fn with_section_of_a_package(credential: &IssuedCredential) -> String {
     let section = format!(
         r#"<qti-assessment-section {QTI} identifier="SECTION" title="Brought" visible="true"><qti-assessment-item-ref identifier="I1" href="item.xml"/></qti-assessment-section>"#
     );
-    for (kind, path, document) in [
-        (ContentKind::Item, "item.xml", item),
-        (ContentKind::Section, "section.xml", section),
-    ] {
-        let stored = kernel.create_content(kind, (&root, path), document, path);
+    for (path, document) in [("item.xml", item), ("section.xml", section)] {
+        let stored = kernel.create_content::<ResourceId>((&root, path), document, path);
         stored.await.expect("the document is stored");
     }
     let test = format!(
         r#"<qti-assessment-test {QTI} identifier="brought" title="Brought"><qti-test-part identifier="P" navigation-mode="nonlinear" submission-mode="individual"><qti-assessment-section-ref identifier="S" href="section.xml"/></qti-test-part></qti-assessment-test>"#
     );
-    let test = kernel.create_test(&root, "test.xml", test, "test").await;
-    test.expect("a test").id.to_string()
+    let test = kernel.create_content::<TestId>((&root, "test.xml"), test, "test");
+    test.await.expect("a test").id.to_string()
 }

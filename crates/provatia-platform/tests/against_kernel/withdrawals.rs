@@ -9,12 +9,12 @@ use serde_json::{Value, json};
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
 
-use crate::instance::{Answer, SendChecked};
+use crate::instance::Answer;
 use crate::moves::sign;
 use crate::release_at_completion::answer;
 use crate::result_documents::exported;
 use crate::score_reports::{issued, look_up, reports_once, with_reports};
-use crate::support::{Published, end, open_window, read, taken_attempt};
+use crate::support::{Published, end, open_window, taken_attempt};
 
 /// Why an entry is withdrawn here.
 const REASON: &str = "Another person in the recording of 09:14";
@@ -53,9 +53,7 @@ async fn act(published: &Published, session: &str, entry: EntryId, action: &str,
     );
     let made = published
         .instance
-        .with_session(Method::POST, &path, session)
-        .json(&json!({ "reason": reason }))
-        .send_checked()
+        .post(&path, session, &json!({ "reason": reason }))
         .await;
     assert_eq!(made.status(), StatusCode::OK, "{}", made.text());
 }
@@ -64,7 +62,7 @@ async fn act(published: &Published, session: &str, entry: EntryId, action: &str,
 /// of its entries.
 async fn listed(published: &Published, session: &str, member: &str) -> Vec<Value> {
     let path = format!("/v1/examinations/{}/results", published.examination);
-    let results = read(&published.instance, session, &path).await;
+    let results = published.instance.read(&path, session).await;
     published
         .codes
         .iter()
@@ -81,16 +79,11 @@ async fn listed(published: &Published, session: &str, member: &str) -> Vec<Value
 
 /// The answer to entering the access code of the first entry.
 async fn enter_first(published: &Published) -> Answer {
-    published
-        .instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": published.codes[0].1 }))
-        .send_checked()
-        .await
+    published.instance.enter(&published.codes[0].1).await
 }
 
-/// platform/examinations#Cheating found in a recording
-/// platform/examinations#Suspicion refuted
+/// platform/entries#Cheating found in a recording
+/// platform/entries#Suspicion refuted
 /// platform/admission#Result withdrawn after the candidate read it
 #[tokio::test]
 async fn a_result_withdrawn_after_its_release_has_no_rank_or_report_until_it_is_given_back() {
@@ -144,7 +137,7 @@ async fn a_result_withdrawn_after_its_release_has_no_rank_or_report_until_it_is_
 /// platform/results#Withdrawn entry among the results
 /// platform/results#Export with a withdrawn entry
 /// platform/results-documents#Withdrawn entry left out of the archive
-/// platform/examinations#Report signed before the withdrawal
+/// platform/entries#Report signed before the withdrawal
 #[tokio::test]
 async fn the_results_of_a_withdrawn_entry_say_so_and_the_signed_report_names_the_withdrawal() {
     let (published, session) = closed(&open_window()).await;
@@ -161,8 +154,7 @@ async fn the_results_of_a_withdrawn_entry_say_so_and_the_signed_report_names_the
     let path = format!("/v1/examinations/{}", published.examination);
     let export = published
         .instance
-        .with_session(Method::GET, &format!("{path}/results/export"), &session)
-        .send_checked()
+        .get(&format!("{path}/results/export"), &session)
         .await;
     let rows = export.columns(["reference", "status", "withdrawn"]);
     assert_eq!(
@@ -173,15 +165,16 @@ async fn the_results_of_a_withdrawn_entry_say_so_and_the_signed_report_names_the
             ["2027-0003", "final", "false"],
         ]
     );
-    let counted = read(&published.instance, &session, &format!("{path}/release")).await;
+    let counted = published
+        .instance
+        .read(&format!("{path}/release"), &session)
+        .await;
     assert_eq!(counted["results"], 2);
     assert_eq!(exported(&published, &session).await.len(), 2);
-    let report = read(
-        &published.instance,
-        &published.session,
-        &format!("{path}/report"),
-    )
-    .await;
+    let report = published
+        .instance
+        .read(&format!("{path}/report"), &published.session)
+        .await;
     assert_eq!(report["signatures"][0]["current"], false);
     let named = report["happenings"]
         .as_array()
@@ -193,23 +186,23 @@ async fn the_results_of_a_withdrawn_entry_say_so_and_the_signed_report_names_the
     assert_eq!(named["stated_reason"], REASON);
 }
 
-/// platform/examinations#Who took a result away
+/// platform/entries#Who took a result away
 #[tokio::test]
 async fn a_result_and_the_record_of_its_entry_name_who_withdrew_and_reinstated_it_and_why() {
     let (published, session) = closed(&open_window()).await;
     let (first, _) = published.codes[0];
-    let own = read(&published.instance, &session, "/v1/me").await;
+    let own = published.instance.read("/v1/me", &session).await;
     let colleague = own["id"].clone();
     assert!(colleague.is_string(), "{own}");
     let attempts = listed(&published, &session, "attempts").await;
     let attempt = attempts[0][0]["attempt"].as_str().expect("an attempt");
     let result = format!("/v1/attempts/{attempt}/result");
     act(&published, &session, first, "withdrawal", REASON).await;
-    let withdrawn = read(&published.instance, &published.session, &result).await;
+    let withdrawn = published.instance.read(&result, &published.session).await;
 
     act(&published, &session, first, "reinstatement", REFUTED).await;
 
-    let reinstated = read(&published.instance, &published.session, &result).await;
+    let reinstated = published.instance.read(&result, &published.session).await;
     assert_eq!(
         (&withdrawn["withdrawn"], &reinstated["withdrawn"]),
         (&json!(true), &json!(false))
@@ -232,14 +225,15 @@ async fn a_result_and_the_record_of_its_entry_name_who_withdrew_and_reinstated_i
     ];
     assert_eq!(told(&withdrawn["withdrawals"], "reason"), both[..1]);
     assert_eq!(told(&reinstated["withdrawals"], "reason"), both);
-    let record = read(
-        &published.instance,
-        &published.session,
-        &format!(
-            "/v1/examinations/{}/entries/{first}/record",
-            published.examination
-        ),
-    )
-    .await;
+    let record = published
+        .instance
+        .read(
+            &format!(
+                "/v1/examinations/{}/entries/{first}/record",
+                published.examination
+            ),
+            &published.session,
+        )
+        .await;
     assert_eq!(told(&record["happenings"], "stated_reason"), both);
 }

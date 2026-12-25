@@ -15,7 +15,6 @@ use object_store::{ClientOptions, ObjectStore, ObjectStoreExt};
 use provatia_kernel::collection::{self, Collected};
 use provatia_kernel::configuration::{self, Configuration, DatabaseName};
 use provatia_kernel::database::Databases;
-use provatia_kernel::endpoints;
 use provatia_kernel::instance::Instance;
 use provatia_kernel::storage::Storage;
 use provatia_kernel::tenancy::Directory;
@@ -150,7 +149,7 @@ impl Installation {
     }
 
     /// An installation with the one database `main`, whose user is no
-    /// superuser, as `docs/kernel.md#installation` has it.
+    /// superuser, as `docs/installing.md#on-one-machine` has it.
     pub(crate) async fn without_superuser() -> Self {
         // The server has the kernel's roles from here on.
         drop(Self::new().await);
@@ -188,7 +187,7 @@ impl Installation {
 
     /// The installation as its backup restores it on other databases and
     /// another object store: each database dumped, and then every object
-    /// copied, as `docs/kernel.md#backup` describes.
+    /// copied, as `docs/operating.md#backup` describes.
     pub(crate) async fn restored(&self) -> Self {
         let mut databases = Vec::with_capacity(self.databases.len());
         for installed in &self.databases {
@@ -490,7 +489,7 @@ impl Installation {
             let instance = Instance::new(databases, storage, &configuration)
                 .await
                 .expect("the kernel instance starts on the test databases");
-            endpoints::router(instance)
+            provatia_service::app(&instance)
         })
         .await;
         self.sensitive.serve(server.url());

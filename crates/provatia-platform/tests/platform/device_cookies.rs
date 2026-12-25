@@ -109,20 +109,22 @@ async fn pass_minutes(instance: &Instance, minutes: i32) {
 /// by the administrator of `session`.
 async fn invited(instance: &Instance, session: &str, email_address: &str) -> String {
     let created: Value = instance
-        .with_session(Method::POST, "/v1/staff-members", session)
-        .json(&json!({
-            "email_address": email_address,
-            "display_name": "Ani Wijaya",
-            "roles": ["marker"],
-        }))
-        .send_checked()
+        .post(
+            "/v1/staff-members",
+            session,
+            &json!({
+                "email_address": email_address,
+                "display_name": "Ani Wijaya",
+                "roles": ["marker"],
+            }),
+        )
         .await
         .json();
     let link = created["invitation_link"].as_str().expect("a link");
     link.split_once('#').expect("a secret").1.to_owned()
 }
 
-/// platform/staff#Device cookie without a staff session
+/// platform/sign-in#Device cookie without a staff session
 #[tokio::test]
 async fn a_device_cookie_authorizes_no_request() {
     let instance = Instance::start(KERNEL).await;
@@ -163,7 +165,7 @@ async fn a_device_cookie_authorizes_no_request() {
     assert_eq!(listed.json::<Value>()["code"], "unauthenticated");
 }
 
-/// platform/staff#Eleventh attempt
+/// platform/sign-in#Eleventh attempt
 #[tokio::test]
 async fn the_eleventh_sign_in_is_refused_as_a_wrong_password_until_15_minutes_pass() {
     let instance = Instance::start(KERNEL).await;
@@ -223,7 +225,7 @@ async fn the_eleventh_sign_in_is_refused_as_a_wrong_password_until_15_minutes_pa
     assert_eq!(at_15_minutes.status(), StatusCode::NO_CONTENT);
 }
 
-/// platform/staff#Failures from elsewhere on the day of an examination
+/// platform/sign-in#Failures from elsewhere on the day of an examination
 #[tokio::test]
 async fn failures_from_browsers_without_a_device_cookie_leave_the_staff_members_browser() {
     let instance = Instance::start(KERNEL).await;
@@ -390,7 +392,7 @@ async fn a_sign_in_beside_an_accepted_one_starts_the_count_again() {
     assert_eq!(failures(&instance, count).await, 1);
 }
 
-/// platform/staff#Hundredth failure
+/// platform/sign-in#Hundredth failure
 #[tokio::test]
 async fn the_hundredth_failure_refuses_sign_ins_until_a_reset() {
     let instance = Instance::start(KERNEL).await;
@@ -431,12 +433,7 @@ async fn the_hundredth_failure_refuses_sign_ins_until_a_reset() {
 
     let ani_id = staff_member_id(&instance, "ani@example.org").await;
     let reset: Value = instance
-        .with_session(
-            Method::POST,
-            &format!("/v1/staff-members/{ani_id}/reset"),
-            &session,
-        )
-        .send_checked()
+        .post(&format!("/v1/staff-members/{ani_id}/reset"), &session, None)
         .await
         .json();
     let link = reset["reset_link"].as_str().expect("a reset link");
@@ -454,7 +451,7 @@ async fn the_hundredth_failure_refuses_sign_ins_until_a_reset() {
     assert_eq!(after_reset.status(), StatusCode::NO_CONTENT);
 }
 
-/// platform/staff#Lost computer
+/// platform/sign-in#Lost computer
 #[tokio::test]
 async fn a_device_cookie_a_reset_ended_is_counted_with_the_browsers_that_present_none() {
     let instance = Instance::start(KERNEL).await;
@@ -467,12 +464,7 @@ async fn a_device_cookie_a_reset_ended_is_counted_with_the_browsers_that_present
     let ani_id = staff_member_id(&instance, "ani@example.org").await;
 
     let reset: Value = instance
-        .with_session(
-            Method::POST,
-            &format!("/v1/staff-members/{ani_id}/reset"),
-            &session,
-        )
-        .send_checked()
+        .post(&format!("/v1/staff-members/{ani_id}/reset"), &session, None)
         .await
         .json();
     let link = reset["reset_link"].as_str().expect("a reset link");

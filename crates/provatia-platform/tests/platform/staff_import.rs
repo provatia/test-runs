@@ -78,8 +78,7 @@ async fn staff(
     session: &str,
 ) -> BTreeMap<String, (String, Value, Vec<String>)> {
     let listed: Value = instance
-        .with_session(Method::GET, "/v1/staff-members?limit=100", session)
-        .send_checked()
+        .get("/v1/staff-members?limit=100", session)
         .await
         .json();
     let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
@@ -101,16 +100,18 @@ async fn staff(
 /// The identifier of an examination `title`, a draft.
 async fn examination(instance: &Instance, session: &str, title: &str) -> String {
     let created = instance
-        .with_session(Method::POST, "/v1/examinations", session)
-        .json(&json!({
-            "title": title,
-            "test": "tst_01m92px12yf8qvgv88322cfnjs",
-            "test_version": 1,
-            "opens_at": "2047-01-11T08:00:00Z",
-            "closes_at": "2047-01-11T10:00:00Z",
-            "attempt_limit": 1,
-        }))
-        .send_checked()
+        .post(
+            "/v1/examinations",
+            session,
+            &json!({
+                "title": title,
+                "test": "tst_01m92px12yf8qvgv88322cfnjs",
+                "test_version": 1,
+                "opens_at": "2047-01-11T08:00:00Z",
+                "closes_at": "2047-01-11T10:00:00Z",
+                "attempt_limit": 1,
+            }),
+        )
         .await;
     assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
     created.json::<Value>()["id"]
@@ -119,9 +120,9 @@ async fn examination(instance: &Instance, session: &str, title: &str) -> String 
         .to_owned()
 }
 
-/// platform/access#Invigilator of two rooms
-/// platform/access#File imported again with another room
-/// platform/access#Links handed out before a second import
+/// platform/staff#Invigilator of two rooms
+/// platform/staff#File imported again with another room
+/// platform/staff#Links handed out before a second import
 #[tokio::test]
 async fn rows_with_one_address_are_one_staff_member_whom_a_second_import_assigns_more() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
@@ -176,10 +177,10 @@ async fn rows_with_one_address_are_one_staff_member_whom_a_second_import_assigns
     assert_eq!(set.status(), StatusCode::NO_CONTENT, "{}", set.text());
 }
 
-/// platform/access#Unknown role in one row
-/// platform/access#Another name and another role
-/// platform/access#Deactivated staff member in a file
-/// platform/access#Address of another organisation in a file
+/// platform/staff#Unknown role in one row
+/// platform/staff#Another name and another role
+/// platform/staff#Deactivated staff member in a file
+/// platform/staff#Address of another organisation in a file
 #[tokio::test]
 async fn an_import_with_a_row_that_is_refused_changes_nothing() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
@@ -245,8 +246,8 @@ async fn an_import_with_a_row_that_is_refused_changes_nothing() {
     assert_ne!(staff(&instance, &session).await["Eka Putra"].0, removed);
 }
 
-/// platform/access#Two examinations of one title
-/// platform/access#Closed examination in a file
+/// platform/staff#Two examinations of one title
+/// platform/staff#Closed examination in a file
 #[tokio::test]
 async fn a_row_names_an_examination_of_the_organization_that_is_not_closed() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
@@ -293,12 +294,7 @@ async fn a_row_names_an_examination_of_the_organization_that_is_not_closed() {
 
     let member = staff_member_id(&instance, "sari@example.org").await;
     let sari: Value = instance
-        .with_session(
-            Method::GET,
-            &format!("/v1/staff-members/{member}"),
-            &session,
-        )
-        .send_checked()
+        .get(&format!("/v1/staff-members/{member}"), &session)
         .await
         .json();
     assert_eq!(
@@ -307,7 +303,7 @@ async fn a_row_names_an_examination_of_the_organization_that_is_not_closed() {
     );
 }
 
-/// platform/access#Answer that was lost
+/// platform/staff#Answer that was lost
 #[tokio::test]
 async fn new_links_replace_those_of_the_staff_members_who_have_not_enrolled() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
@@ -354,7 +350,7 @@ async fn new_links_replace_those_of_the_staff_members_who_have_not_enrolled() {
 /// Both wait for the organisation, so that neither has read what the other
 /// writes.
 ///
-/// platform/access#File sent twice at once
+/// platform/staff#File sent twice at once
 #[tokio::test]
 async fn a_file_sent_twice_at_once_creates_each_staff_member_once() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;

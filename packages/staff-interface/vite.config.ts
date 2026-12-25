@@ -10,8 +10,7 @@ import { RESOLVED_TOKENS } from "../../scripts/bundles/resolved-tokens.ts";
 
 /**
  * The assessment platform the development server sends the API's requests
- * to: `PROVATIA_PLATFORM_URL`, or one served locally as `docs/platform.md`
- * describes. Through it the staff interface and the API share an origin,
+ * to: `PROVATIA_PLATFORM_URL`, or that of `pnpm serve-local`. Through it the staff interface and the API share an origin,
  * which the staff session cookie and the refusal of a changing request
  * from another origin require, as they do when the platform serves the
  * build.

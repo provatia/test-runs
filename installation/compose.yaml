@@ -1,7 +1,6 @@
 # A kernel installation from the release images, with the LTI tool and the
-# assessment platform beside it; docs/kernel.md#installation and
-# docs/platform.md#installation run it. The services share a network of
-# their own, on which each reaches another by its service's name, and the
+# assessment platform beside it, which docs/installing.md#on-one-machine
+# runs. The services share a network of their own, on which each reaches another by its service's name, and the
 # kernel, the tool, and the platform are published on the host's loopback
 # interface alone, which no other address reaches: compose.proxy.yaml
 # publishes them further. Each of them connects to PostgreSQL as a role of
@@ -9,8 +8,17 @@
 # a privilege, or writes outside its volume and its temporary directories.
 # Docker starts again a service that stops by itself, and each one after the
 # host has started again, and grants the three the 30 s in which they stop
-# (docs/kernel.md#stopping), where its default ends them after 10 s.
+# (docs/operating.md#stopping), where its default ends them after 10 s.
 name: provatia-installation
+
+# Of the log of each service, Docker keeps the last 1.9 GB or more, each full
+# file compressed. By default it keeps all, until the disk is full, and
+# PostgreSQL stops with it.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 100m
+    max-file: "20"
 
 services:
   postgres:
@@ -20,7 +28,9 @@ services:
     user: postgres
     # The three services hold up to 61 connections, a second kernel during an
     # upgrade 39 more, and the default is 100, 3 of them for superusers alone.
-    command: [postgres, -c, max_connections=150]
+    # The write-ahead log kept is what may be written during a backup, which
+    # needs all of it (docs/operating.md#backup); by default none is.
+    command: [postgres, -c, max_connections=150, -c, wal_keep_size=2GB]
     environment:
       POSTGRES_PASSWORD: ${PROVATIA_POSTGRES_PASSWORD:?set the password of the superuser postgres}
       PROVATIA_KERNEL_DATABASE_PASSWORD: ${PROVATIA_KERNEL_DATABASE_PASSWORD:?set the password of the kernel's role provatia}
@@ -35,6 +45,7 @@ services:
       - /var/run/postgresql
       - /tmp
     restart: unless-stopped
+    logging: *logging
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -62,6 +73,7 @@ services:
       - 127.0.0.1:${PROVATIA_KERNEL_PORT:-8080}:8080
     stop_grace_period: 30s
     restart: unless-stopped
+    logging: *logging
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -85,6 +97,7 @@ services:
       - 127.0.0.1:${PROVATIA_LTI_PORT:-8081}:8081
     stop_grace_period: 30s
     restart: unless-stopped
+    logging: *logging
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -110,6 +123,7 @@ services:
     mem_limit: 1g
     stop_grace_period: 30s
     restart: unless-stopped
+    logging: *logging
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

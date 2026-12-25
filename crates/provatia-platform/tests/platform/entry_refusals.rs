@@ -8,12 +8,11 @@ use axum::Router;
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
 use provatia_service_testing::{LocalServer, LogCapture};
+use reqwest::StatusCode;
 use reqwest::header::CONTENT_TYPE;
-use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::instance::{Instance, SendChecked};
 use crate::support::{KERNEL, published_entries, staff_member_id};
 
 /// The detail of the kernel's refusals.
@@ -25,17 +24,6 @@ async fn run(pool: &PgPool, statements: &'static str) {
         .execute(pool)
         .await
         .expect("the rows are changed");
-}
-
-/// The answer to `body` posted to `path` with `session`.
-async fn post(instance: &Instance, session: &str, path: &str, body: &Value) -> Value {
-    let answer = instance
-        .with_session(Method::POST, path, session)
-        .json(body)
-        .send_checked()
-        .await;
-    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
-    answer.json()
 }
 
 /// The refusal of `entry` for `reason`, as `detail` says.
@@ -98,7 +86,10 @@ async fn an_admission_says_of_each_entry_it_leaves_why_and_no_more() {
 
     let path = format!("/v1/examinations/{examination}/admission");
     let named = json!({ "entries": [absent, elsewhere, writing, late] });
-    let answer = post(&instance, &session, &path, &named).await;
+    let answer = instance
+        .post(&path, &session, &named)
+        .await
+        .json_with(StatusCode::OK);
 
     assert_eq!(answer["admitted"], 0);
     let left = answer["not_admitted"].as_array().expect("the refusals");
@@ -167,7 +158,10 @@ async fn an_intervention_says_of_each_entry_it_leaves_why_and_no_more() {
         (StatusCode::FORBIDDEN, "missing_scope", "internal_error"),
     ] {
         *answered.lock().expect("the answer") = (status, code);
-        let answer = post(&instance, &session, &path, &time).await;
+        let answer = instance
+            .post(&path, &session, &time)
+            .await
+            .json_with(StatusCode::OK);
         let left = &answer["not_changed"][0];
         let detail = left["detail"].as_str().expect("a detail");
         assert!(!detail.contains(DETAIL), "{detail}");

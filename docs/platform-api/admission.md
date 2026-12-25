@@ -267,7 +267,7 @@ sequenceDiagram
 | `GET /v1/examinations/{examination}/start-code` | `invigilation:read`, after the first release; before it, 409 and `start_code_not_released` | The same |
 | `POST /v1/entry/attempts` with `{"start_code": "k7m2qx"}` | The code of the current period or of the one before, read as an access code is, without regard to case | The attempt; a code of neither is refused with 422 and `start_code_wrong`, and starts nothing |
 
-The code changes every `start_code_minutes`, counted from the first release, and the code of the period before stays accepted, so that a candidate who types the code just announced as it changes still starts. A start that takes an open attempt, as after a [readmission](#readmission-and-further-attempts), needs no code. Each code is drawn from a secret of 32 random bytes, sealed under the key of `PROVATIA_PLATFORM_SECRET_KEY` and drawn again at the first release after the [loss of the key](../platform.md#losing-the-key), and the period's number; no code is stored. The setting changes only while the examination is a draft.
+The code changes every `start_code_minutes`, counted from the first release, and the code of the period before stays accepted, so that a candidate who types the code just announced as it changes still starts. A start that takes an open attempt, as after a [readmission](#readmission-and-further-attempts), needs no code. Each code is drawn from a secret of 32 random bytes, sealed under the key of `PROVATIA_PLATFORM_SECRET_KEY` and drawn again at the first release after the [loss of the key](../operating.md#losing-a-key), and the period's number; no code is stored. The setting changes only while the examination is a draft.
 
 ## Candidate session token
 
@@ -298,7 +298,7 @@ refused 409 entry_not_admitted "$PROVATIA_PLATFORM_URL/v1/entry/candidate-sessio
 
 ## Completion
 
-The platform follows the kernel's event log ([Following the kernel](../platform.md#following-the-kernel)). Once the kernel completes an entry's attempt, the entry becomes `completed`, the attempt's candidate session tokens are revoked, and each item whose outcomes await a score becomes a [response to mark](marking.md):
+The platform [follows the kernel's event log](../platform.md#following-the-kernel). Once the kernel completes an entry's attempt, the entry becomes `completed`, the attempt's candidate session tokens are revoked, and each item whose outcomes await a score becomes a [response to mark](marking.md):
 
 ```sh
 sit "$ani_token"

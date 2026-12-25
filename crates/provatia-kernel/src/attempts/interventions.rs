@@ -9,6 +9,7 @@
 //! nothing and returns the attempt as it stands.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Json;
@@ -24,19 +25,20 @@ use utoipa::ToSchema;
 
 use super::following::PositionChange;
 use super::observation::{self, Attempt};
-use super::session::{AttemptSession, Restore, timestamp};
+use super::session::{AttemptSession, Restore};
 use super::trail::{Action, SuspensionReason, TrailKind};
 use super::{AttemptState, completion, not_found};
 
-use crate::api::authentication::Credential;
 use crate::api::body::{self, Members};
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
+use crate::content::cache::ContentCache;
 use crate::database::{Database, Transaction};
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{AttemptId, TenantId};
-use crate::instance::Instance;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
+use crate::timestamps::timestamp;
 
 /// The limit on the seconds one request grants a timed unit: a day, a
 /// chosen value; a longer extension takes several grants, which add up.
@@ -113,7 +115,7 @@ impl SuspendAttempt {
 )]
 pub(crate) async fn suspend(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     idempotency_key: IdempotencyKey,
     attempt: Result<Path<String>, PathRejection>,
     body: Result<Option<Members>, ApiError>,
@@ -130,7 +132,7 @@ pub(crate) async fn suspend(
         restore: Restore::Current,
     };
     intervention
-        .apply((&credential, &instance), idempotency_key, id, |attempt| {
+        .apply((&credential, &cache), idempotency_key, id, |attempt| {
             // The suspension of an attempt on a break takes it over: the
             // break ends, and the attempt stays suspended.
             if !attempt.record.breaks.end(attempt.record.now) {
@@ -167,7 +169,7 @@ pub(crate) async fn suspend(
 )]
 pub(crate) async fn resume(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     idempotency_key: IdempotencyKey,
     attempt: Result<Path<String>, PathRejection>,
 ) -> Result<Json<Attempt>, ApiError> {
@@ -179,7 +181,7 @@ pub(crate) async fn resume(
         restore: Restore::Resumed,
     };
     intervention
-        .apply((&credential, &instance), idempotency_key, id, |attempt| {
+        .apply((&credential, &cache), idempotency_key, id, |attempt| {
             attempt.require_open()?;
             if attempt.record.state == AttemptState::InProgress {
                 return Err(ApiError::new(
@@ -250,7 +252,7 @@ impl GrantTime {
 )]
 pub(crate) async fn grant_time(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     idempotency_key: IdempotencyKey,
     attempt: Result<Path<String>, PathRejection>,
     body: Result<Members, ApiError>,
@@ -267,7 +269,7 @@ pub(crate) async fn grant_time(
         restore: Restore::Granted(&request.unit),
     };
     intervention
-        .apply((&credential, &instance), idempotency_key, id, |attempt| {
+        .apply((&credential, &cache), idempotency_key, id, |attempt| {
             attempt.require_open()?;
             let now = attempt.record.now;
             let time = Duration::from_secs(u64::from(request.seconds.cast_unsigned()));
@@ -344,7 +346,7 @@ pub(crate) async fn grant_time(
 )]
 pub(crate) async fn terminate(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     idempotency_key: IdempotencyKey,
     attempt: Result<Path<String>, PathRejection>,
 ) -> Result<Json<Attempt>, ApiError> {
@@ -356,7 +358,7 @@ pub(crate) async fn terminate(
         restore: Restore::All,
     };
     intervention
-        .apply((&credential, &instance), idempotency_key, id, |attempt| {
+        .apply((&credential, &cache), idempotency_key, id, |attempt| {
             attempt.require_open()?;
             attempt.record.change = PositionChange::Terminated;
             attempt
@@ -405,19 +407,14 @@ impl Intervention<'_> {
     /// the attempt as it then stands.
     async fn apply<'r>(
         self,
-        (credential, instance): (&Credential, &Instance),
+        (credential, cache): (&Credential, &Arc<ContentCache>),
         idempotency_key: IdempotencyKey,
         id: AttemptId,
         change: impl FnOnce(&mut AttemptSession) -> Result<Effect<'r>, ApiError>,
     ) -> Result<Json<Attempt>, ApiError> {
         let tenant = credential.tenant;
-        let (mut transaction, mut attempt) = AttemptSession::begin(
-            &credential.database,
-            &instance.content_cache,
-            (tenant, id),
-            self.restore,
-        )
-        .await?;
+        let (mut transaction, mut attempt) =
+            AttemptSession::begin(&credential.database, cache, (tenant, id), self.restore).await?;
         let written = id.to_string();
         let parts: Vec<&[u8]> = std::iter::once(written.as_bytes())
             .chain(self.request.iter().map(Vec::as_slice))
@@ -519,17 +516,12 @@ pub(super) async fn write(
 ///
 /// Returns the problem of a database or content failure.
 pub(crate) async fn suspend_for(
-    (database, instance): (&Database, &Instance),
+    (database, cache): (&Database, &Arc<ContentCache>),
     (tenant, id): (TenantId, AttemptId),
     reason: SuspensionReason,
 ) -> Result<(), ApiError> {
-    let (mut transaction, mut attempt) = AttemptSession::begin(
-        database,
-        &instance.content_cache,
-        (tenant, id),
-        Restore::Current,
-    )
-    .await?;
+    let (mut transaction, mut attempt) =
+        AttemptSession::begin(database, cache, (tenant, id), Restore::Current).await?;
     if attempt.record.state == AttemptState::InProgress {
         let presented = attempt.presented();
         let before = attempt.item_sessions();

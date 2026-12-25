@@ -10,6 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use provatia_qti::xml::Element;
 use provatia_qti::{
     AssessmentItem, AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentTest,
     DeclaredVariables, Description, Identifier,
@@ -17,17 +18,17 @@ use provatia_qti::{
 use provatia_qti_package::{reading_bytes, resolve_href};
 use uuid::Uuid;
 
-use super::documents::{self, QtiDocument, Submitted};
+use super::documents::{self, Document};
 use super::packages::batches;
 use super::pins::{self, PinnedItem, Pins};
 use super::test_content::{AdaptiveSection, adaptive_sections_among};
 use super::versions::{self, StoredVersion};
-use super::{ContentKind, Location, parts};
+use super::{Location, parts};
 use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::Transaction;
 use crate::database::locks::{self, LockMode};
-use crate::id::{ItemId, RootId, TestId};
+use crate::id::{ContentKind, ItemId, RootId, TestId};
 
 /// The memory for the documents a test sent alone refers to, read: 128 MiB,
 /// as [`reading_bytes`] counts it. Its section documents are held together,
@@ -48,11 +49,11 @@ pub(super) struct Referenced {
     pub(super) items: BTreeMap<String, Description>,
 }
 
-/// What the test `submitted` pins, its references resolved by path within
-/// the root it is placed in, and its adaptive sections, as
-/// [`adaptive_sections_among`] lists them. The test is read again with the
-/// section documents and the items its references resolve to, which reading
-/// checks with it.
+/// What the test `test`, whose tree is `tree`, pins when it is stored at
+/// `location`, its references resolved by path within the root it is placed
+/// in, and its adaptive sections, as [`adaptive_sections_among`] lists them.
+/// The test is read again with the section documents and the items its
+/// references resolve to, which reading checks with it.
 ///
 /// # Errors
 ///
@@ -62,18 +63,18 @@ pub(super) struct Referenced {
 /// take more than [`MAX_REFERENCED_BYTES`].
 pub(super) async fn resolve(
     transaction: &mut Transaction,
-    submitted: &Submitted<AssessmentTest>,
+    location: &Location,
+    test: &AssessmentTest,
+    tree: &Element,
 ) -> Result<(Pins, Vec<AdaptiveSection>), ApiError> {
-    let location = &submitted.location;
     let mut resolution = Resolution::within(MAX_REFERENCED_BYTES);
     let holder = (location.path.as_str(), location);
-    let section_refs = submitted.document.section_refs().into_iter();
+    let section_refs = test.section_refs().into_iter();
     let section_refs = section_refs.map(|section_ref| section_reference(holder, section_ref));
     let sections = resolution
         .sections(transaction, section_refs.collect())
         .await?;
-    let mut item_refs: Vec<(Identifier, Reference)> = submitted
-        .document
+    let mut item_refs: Vec<(Identifier, Reference)> = test
         .item_refs()
         .map(|item_ref| item_reference(holder, item_ref))
         .collect();
@@ -91,7 +92,9 @@ pub(super) async fn resolve(
     // A test may refer to thousands of items, so each is dropped once read,
     // but for what the test is checked and pinned with.
     let keep = |item: AssessmentItem| (DeclaredVariables::of(&item), item.stimulus_refs);
-    let read_items = resolution.read(transaction, &items, keep).await?;
+    let read_items = resolution
+        .read(transaction, ContentKind::Item, &items, keep)
+        .await?;
     let mut variables = BTreeMap::new();
     let mut stimulus_refs = Vec::new();
     for (path, named) in held(&references) {
@@ -118,7 +121,7 @@ pub(super) async fn resolve(
         )
         .with_errors(resolution.unresolved));
     }
-    check_with_documents(submitted, &sections, variables).await?;
+    check_with_documents(&location.path, tree, &sections, variables).await?;
 
     // Every reference resolved, so each item reference finds its item.
     let pinned_items = item_refs
@@ -138,7 +141,7 @@ pub(super) async fn resolve(
         let stimulus = stimuli.get(&named)?;
         Some((path, (stimulus.id, stimulus.version)))
     });
-    let adaptive = adaptive_sections_among(location, &submitted.document, |path| {
+    let adaptive = adaptive_sections_among(location, test, |path| {
         let resolved = sections.get(path)?;
         Some((resolved.location.clone(), &resolved.section))
     });
@@ -185,8 +188,9 @@ pub(super) async fn resolve_section(
     let items = resolution
         .load(transaction, ContentKind::Item, &references)
         .await?;
+    let describe = |item: AssessmentItem| item.describe();
     let items = resolution
-        .read(transaction, &items, |item: AssessmentItem| item.describe())
+        .read(transaction, ContentKind::Item, &items, describe)
         .await?;
     Ok(Referenced {
         sections: sections
@@ -218,11 +222,13 @@ pub(super) async fn read_pinned(
         of_kind.insert((held.held_root, held.held_path), held.stored);
     }
     let mut resolution = Resolution::within(u64::MAX);
+    let whole = |section: AssessmentSection| section;
     let sections = resolution
-        .read(transaction, &sections, |section: AssessmentSection| section)
+        .read(transaction, ContentKind::Section, &sections, whole)
         .await?;
+    let describe = |item: AssessmentItem| item.describe();
     let items = resolution
-        .read(transaction, &items, |item: AssessmentItem| item.describe())
+        .read(transaction, ContentKind::Item, &items, describe)
         .await?;
     // Each is named by the test's root and the path at which it holds it.
     let by_path = |((_, path), document)| (path, document);
@@ -341,20 +347,25 @@ impl Resolution {
         }
     }
 
-    /// What `keep` keeps of each of `stored`, versions by the root and the
-    /// path that hold them, read with its parts. Section documents are held
+    /// What `keep` keeps of each of `stored`, versions of `kind` by the root
+    /// and the path that hold them, read with its parts. Section documents are held
     /// together, and take from what is left for the others; an item is
     /// dropped before the next.
     ///
     /// # Errors
     ///
     /// Refuses a document that takes more memory than is left.
-    async fn read<D: QtiDocument, T: Send + 'static>(
+    async fn read<D, T>(
         &mut self,
         transaction: &mut Transaction,
+        kind: ContentKind,
         stored: &BTreeMap<(RootId, String), StoredVersion>,
         keep: fn(D) -> T,
-    ) -> Result<BTreeMap<(RootId, String), T>, ApiError> {
+    ) -> Result<BTreeMap<(RootId, String), T>, ApiError>
+    where
+        D: TryFrom<Document> + 'static,
+        T: Send + 'static,
+    {
         let held: Vec<(&(RootId, String), &StoredVersion)> = stored.iter().collect();
         let size = |stored: &StoredVersion| u64::try_from(stored.bytes).unwrap_or(u64::MAX);
         let mut read = BTreeMap::new();
@@ -378,7 +389,7 @@ impl Resolution {
                     .ok_or_else(|| ApiError::unusable_stored("content", "a version is gone"))?;
                 let left = self.left.checked_sub(reading_bytes(&text));
                 let left = left.ok_or_else(|| too_large(path))?;
-                if D::KIND == ContentKind::Section {
+                if kind == ContentKind::Section {
                     self.left = left;
                 }
                 documents.push((stored.location.clone(), text));
@@ -414,8 +425,9 @@ impl Resolution {
             });
             let new: Vec<&Reference> = pending.iter().collect();
             let stored = self.load(transaction, ContentKind::Section, &new).await?;
+            let whole = |section: AssessmentSection| section;
             let read = self
-                .read(transaction, &stored, |section: AssessmentSection| section)
+                .read(transaction, ContentKind::Section, &stored, whole)
                 .await?;
             let mut met = BTreeSet::new();
             let mut next = Vec::new();
@@ -519,19 +531,20 @@ fn too_large(path: &str) -> ApiError {
     .with_errors([Invalid::file(path, None, detail)])
 }
 
-/// Refuses the test `submitted` when it is invalid read with `sections`,
-/// the section documents its references resolve to, and `items`, the variables
-/// of the items they resolve to, each named by its path.
+/// Refuses the test at `path` whose tree is `tree` when it is invalid read
+/// with `sections`, the section documents its references resolve to, and
+/// `items`, the variables of the items they resolve to, each named by its
+/// path.
 async fn check_with_documents(
-    submitted: &Submitted<AssessmentTest>,
+    path: &str,
+    tree: &Element,
     sections: &BTreeMap<String, ResolvedSection>,
     items: BTreeMap<String, DeclaredVariables>,
 ) -> Result<(), ApiError> {
     if sections.is_empty() && items.is_empty() {
         return Ok(());
     }
-    let tree = submitted.tree.clone();
-    let path = submitted.location.path.clone();
+    let (path, tree) = (path.to_owned(), tree.clone());
     let sections: BTreeMap<String, AssessmentSection> = sections
         .iter()
         .map(|(path, resolved)| (path.clone(), resolved.section.clone()))
@@ -548,7 +561,7 @@ async fn check_with_documents(
             |referrer, href| items.get(resolve(referrer, href)?.as_str()),
         )
         .map(drop)
-        .map_err(|diagnostics| documents::invalid(ContentKind::Test, diagnostics))
+        .map_err(documents::invalid)
     })
     .await
 }

@@ -6,8 +6,7 @@ use provatia_platform::id::EntryId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::SendChecked;
-use crate::support::{Published, access_codes, end, open_window, publish, send, taken_attempt};
+use crate::support::{Published, access_codes, end, open_window, publish, taken_attempt};
 
 /// The answer to the admission of `entry` of `examination`, with the
 /// session of `published`.
@@ -18,12 +17,11 @@ async fn admit(
 ) -> crate::instance::Answer {
     published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{examination}/entries/{entry}/admission"),
             &published.session,
+            None,
         )
-        .send_checked()
         .await
 }
 
@@ -148,11 +146,7 @@ async fn a_candidate_takes_two_examinations_under_the_candidate_identifier_of_th
         .expect("the entry of the second examination");
 
     first.started(first.entry()).await;
-    let entered = instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": second_code }))
-        .send_checked()
-        .await;
+    let entered = instance.enter(&second_code).await;
     assert_eq!(entered.status(), StatusCode::CREATED);
     let admitted = admit(&first, &second, second_entry).await;
     assert_eq!(admitted.status(), StatusCode::OK);
@@ -162,20 +156,16 @@ async fn a_candidate_takes_two_examinations_under_the_candidate_identifier_of_th
         .to_owned();
     assert_eq!(first.start(&second_token).await.status(), StatusCode::OK);
 
-    let read = send(
-        instance,
-        session,
-        (
-            Method::GET,
+    let read = instance
+        .get(
             &format!(
                 "/v1/candidate-records/{}",
                 record.as_str().expect("a record")
             ),
-        ),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+            session,
+        )
+        .await
+        .json_with(StatusCode::OK);
     let candidate = CandidateId::from(
         read["candidate"]
             .as_str()
@@ -214,7 +204,7 @@ async fn offering(offered: &str, entries: usize) -> Published {
     .await
 }
 
-/// platform/examinations#Contrast and text size for every candidate
+/// platform/attempt-settings#Contrast and text size for every candidate
 #[tokio::test]
 async fn a_candidate_without_a_document_is_offered_the_supports_the_examination_offers() {
     let published = offering(CONTRAST_AND_TEXT, 1).await;
@@ -234,7 +224,7 @@ async fn a_candidate_without_a_document_is_offered_the_supports_the_examination_
     assert!(document.contains("<font-size>18</font-size>"), "{document}");
 }
 
-/// platform/examinations#Candidate's own document kept
+/// platform/attempt-settings#Candidate's own document kept
 #[tokio::test]
 async fn a_support_the_candidates_own_document_names_is_kept_as_it_states_it() {
     let published = offering(CONTRAST_AND_TEXT, 1).await;
@@ -253,7 +243,7 @@ async fn a_support_the_candidates_own_document_names_is_kept_as_it_states_it() {
     );
 }
 
-/// platform/examinations#Supports changed during the window
+/// platform/attempt-settings#Supports changed during the window
 #[tokio::test]
 async fn supports_offered_during_the_window_reach_the_attempts_started_after() {
     let published = Published::of_members(

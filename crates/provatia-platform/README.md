@@ -9,7 +9,7 @@ cargo run --package provatia-platform -- migrate
 cargo run --package provatia-platform -- serve
 ```
 
-[Assessment platform](../../docs/platform.md) gives the configuration, the commands, and the reasons; the [API guide](../../docs/platform-api/README.md) the HTTP API.
+[Assessment platform](../../docs/platform.md) gives the configuration and the commands, the [API guide](../../docs/platform-api/README.md) the HTTP API.
 
 ## Exports
 
@@ -21,10 +21,10 @@ A subject is a module whose storage, rules, and endpoints stand together, with t
 | `api` | The router and its description, and what every endpoint shares: who asks, the change and its records, idempotency keys, and problem documents |
 | `access` | The scopes, and the roles that give them |
 | `kernel` | The client of an organisation's tenant, and what is kept of the kernel's answers |
-| `following`, `queue`, `expiry` | What no request triggers: the kernel's events, the queue and its worker, and the deletion of expired records |
+| `following`, `queue`, `worker`, `expiry` | What no request triggers: the kernel's events, the queue of due work, the worker that does it, and the deletion of expired records |
 | `database`, `notifications` | The migrations, the transactions of the two roles, and the notifications of changes |
-| `configuration`, `serve`, `pages`, `metrics` | Serving |
-| `id`, `text`, `csv` | Identifiers, bounded text, and comma-separated values |
+| `configuration`, `instance`, `pages`, `metrics` | Serving |
+| `id`, `text`, `csv` | Identifiers, text that a spreadsheet takes for no formula, and comma-separated values |
 
 `fonts/` holds `fetch-fonts.sh`, which fetches the fonts that the documents of score reports are drawn in to `fetched/` beside it, which git ignores, each against its checksum in `fonts.sha256`; `--record` adds a checksum that file lacks, for review in the commit that adds it.
 
@@ -49,13 +49,13 @@ flowchart TB
 
 | In | Add |
 |---|---|
-| The subject's module | The handler, with its OpenAPI description |
+| The subject's module | The handler, with its OpenAPI description. Of the problems it states those of its own: `describe_problems` of `api/problem/responses.rs` adds those that follow from its parameters, its body, and its security, and, where it lists `KernelProblems`, from asking the kernel |
 | `endpoints` of `src/endpoints.rs` | The handler, in the router |
 | `docs/platform-api/openapi.json`, from which the client's build writes its types | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json` |
 | The subject's page of `docs/platform-api/` | What it does, with a request the guide runs; a new code goes in the table of `conventions.md` |
 | `tests/platform/operations.rs` | The scope it needs, in a table of its own that the description is held to |
 | `body` of `tests/instance/staff_operations.rs`, when it takes a body | One it accepts, with which the tests of scopes and of isolation send it |
-| For a new action or event type: `records/event_type.rs`, [Audit records and events](../../docs/platform.md#audit-records-and-events), and the names of `auditTrail.actions` in both locales of the staff interface | Its name |
+| For a new action or event type: `records/event_type.rs`, [What is recorded](../../docs/platform-api/audit.md#what-is-recorded), and the names of `auditTrail.actions` in both locales of the staff interface | Its name |
 
 An array of objects in a body is read with `Members::required_each` or `optional_each`, so that a fault is named as `/sections/1/items`.
 

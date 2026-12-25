@@ -23,16 +23,15 @@ console.log(greeting, refused);
 | `requestFile` | The answer to a request answered with a file, such as an exported package, as a `Blob`, or the refusal |
 | `Answer`, `RequestOptions` | The answer a request gives, and the body, media type, file, bearer token, idempotency key, abort signal, and longest time it takes |
 | `whenShownAfter` | Calls a function once a time has passed while the page is shown, and at once when a page hidden meanwhile is shown again or the device of a shown one comes online, so that a hidden page asks for nothing on a timer |
-| `paths`, `operations`, `components` | The types openapi-typescript generates from `docs/platform-api/openapi.json` |
-| `Me`, `Examination`, `ObservedEntry`, `ProblemCode`, and the others of `src/index.ts` | The requests and answers of the API by the names of its description, each with what it holds |
+| `Me`, `Examination`, `ObservedEntry`, `ProblemCode`, and every other schema of `docs/platform-api/openapi.json` | The requests and answers of the API, each under its schema's name |
 
 ## How it works
 
 ```mermaid
 flowchart LR
   handlers["provatia-platform's handlers"] -- "provatia-platform openapi" --> description["docs/platform-api/openapi.json"]
-  description -- "openapi-typescript" --> generated["src/openapi.ts"]
-  generated --> index["src/index.ts<br/>the schemas by name"]
+  description -- "openapi-typescript" --> generated["src/openapi.ts<br/>the schemas by name"]
+  generated --> index["src/index.ts"]
 ```
 
 The description is generated from the handlers that serve the API, and the types from the description, so a type names exactly what an endpoint takes or returns. A test of `provatia-platform` fails when the committed description differs from the handlers'. The build writes the types, which are not committed.

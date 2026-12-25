@@ -87,7 +87,7 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
         )
         .route("/v1/content", get(move || future::ready(Json(tests))))
         .route(
-            "/v1/tests/{test}",
+            "/v1/content/{test}",
             get(|| {
                 future::ready(Json(json!({
                     "id": TEST,
@@ -104,7 +104,7 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
             }),
         )
         .route(
-            "/v1/tests/{test}/versions/{version}/description",
+            "/v1/content/{test}/versions/{version}/description",
             get(move || {
                 future::ready(Json(json!({
                     "kind": "test",
@@ -167,7 +167,7 @@ fn created_a_delivery(requests: &Requests) -> bool {
         .any(|request| request == "POST /v1/deliveries")
 }
 
-/// lti/tool#Titles of deliveries and tests
+/// lti/deep-linking#Titles of deliveries and tests
 #[tokio::test]
 async fn the_picker_lists_the_tenants_open_deliveries_and_tests_by_titles_of_no_stated_language() {
     let (kernel, _) = kernel().await;
@@ -204,7 +204,7 @@ async fn an_attempt_limit_can_be_set_for_an_open_delivery_and_for_a_new_one() {
 
 /// The instructor's browser prefers English.
 ///
-/// lti/tool#Picker in the language of the launch
+/// lti/launches#Picker in the language of the launch
 #[tokio::test]
 async fn the_picker_and_what_answers_its_choice_are_in_the_language_of_the_launch() {
     let (kernel, _) = kernel().await;
@@ -266,7 +266,7 @@ async fn a_picker_asked_for_a_page_the_kernel_refuses_says_so_and_logs_no_error(
 /// The stand-in kernel gives a list's second page for its cursor, and names
 /// the title it was asked for in the tests it lists.
 ///
-/// lti/tool#Test on a later page
+/// lti/deep-linking#Test on a later page
 #[tokio::test]
 async fn the_picker_leads_to_the_next_page_of_the_tests_a_title_finds() {
     let listed = |uri: Uri| async move {
@@ -318,7 +318,7 @@ async fn the_picker_leads_to_the_next_page_of_the_tests_a_title_finds() {
     assert!(!last.contains("More tests"), "{last}");
 }
 
-/// lti/tool#Existing delivery linked by an instructor
+/// lti/deep-linking#Existing delivery linked by an instructor
 #[tokio::test]
 async fn an_existing_delivery_with_an_adaptive_section_is_linked_without_creating_one() {
     let (kernel, requests) = kernel().await;
@@ -338,7 +338,7 @@ async fn an_existing_delivery_with_an_adaptive_section_is_linked_without_creatin
     assert!(!created_a_delivery(&requests));
 }
 
-/// lti/tool#Test with adaptive sections
+/// lti/deep-linking#Test with adaptive sections
 #[tokio::test]
 async fn a_test_with_adaptive_sections_is_explained_and_creates_nothing() {
     let (kernel, requests) = kernel().await;
@@ -361,7 +361,7 @@ async fn a_test_with_adaptive_sections_is_explained_and_creates_nothing() {
     assert_eq!(deep_links(&tool).await, 0);
 }
 
-/// lti/tool#Learning platform accepting no resource link
+/// lti/deep-linking#Learning platform accepting no resource link
 #[tokio::test]
 async fn a_deep_linking_request_accepting_no_resource_link_is_refused_and_keeps_no_session() {
     let (kernel, _) = kernel().await;
@@ -389,7 +389,7 @@ async fn a_deep_linking_request_accepting_no_resource_link_is_refused_and_keeps_
     assert_eq!(sessions, 0);
 }
 
-/// lti/tool#Picker of a tenant without tests
+/// lti/launches#Picker of a tenant without tests
 #[tokio::test]
 async fn a_picker_without_tests_says_whether_there_are_none_or_none_matches() {
     let (kernel, _requests) = kernel_listing(json!([]), json!([])).await;
@@ -405,7 +405,7 @@ async fn a_picker_without_tests_says_whether_there_are_none_or_none_matches() {
     }
 }
 
-/// lti/tool#Deep linking request of a learner
+/// lti/deep-linking#Deep linking request of a learner
 #[tokio::test]
 async fn a_learners_deep_linking_request_is_refused_and_shows_nothing_of_the_tenant() {
     let (kernel, requests) = kernel().await;
@@ -434,7 +434,7 @@ async fn a_learners_deep_linking_request_is_refused_and_shows_nothing_of_the_ten
     assert_eq!(requested, Vec::<String>::new());
 }
 
-/// lti/tool#Choice cancelled
+/// lti/deep-linking#Choice cancelled
 #[tokio::test]
 async fn a_cancelled_choice_returns_a_response_that_links_nothing() {
     let (kernel, _) = kernel().await;
@@ -453,14 +453,14 @@ async fn a_cancelled_choice_returns_a_response_that_links_nothing() {
     assert_eq!(deep_links(&tool).await, 0);
 }
 
-/// lti/tool#Test with a declared maximum score
+/// lti/deep-linking#Test with a declared maximum score
 #[tokio::test]
 async fn a_link_to_a_test_declaring_a_score_maximum_carries_a_line_item_out_of_it() {
     let (kernel, _) = kernel().await;
     assert_eq!(line_item_maximum(&kernel).await, Some(40.0));
 }
 
-/// lti/tool#Test without a declared maximum score
+/// lti/deep-linking#Test without a declared maximum score
 #[tokio::test]
 async fn a_link_to_a_test_declaring_no_score_maximum_carries_no_line_item() {
     let (kernel, _) = kernel_declaring(
@@ -470,7 +470,7 @@ async fn a_link_to_a_test_declaring_no_score_maximum_carries_no_line_item() {
     assert_eq!(line_item_maximum(&kernel).await, None);
 }
 
-/// lti/tool#Test with a declared maximum of 0
+/// lti/deep-linking#Test with a declared maximum of 0
 #[tokio::test]
 async fn a_link_to_a_test_declaring_a_score_maximum_of_0_carries_no_line_item() {
     let (kernel, _) = kernel_declaring(json!([{ "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 0.0 }])).await;
@@ -500,7 +500,7 @@ async fn an_attempt_limit_that_is_not_a_whole_number_of_1_or_more_is_refused() {
     assert_eq!(deep_links(&tool).await, 0);
 }
 
-/// lti/tool#Message signed after rotation
+/// lti/messages#Message signed after rotation
 #[tokio::test]
 async fn a_deep_linking_response_signed_2_minutes_after_a_rotation_names_the_new_key() {
     let (kernel, _) = kernel().await;
@@ -560,7 +560,7 @@ async fn a_choice_the_database_cannot_keep_says_to_try_again() {
     );
 }
 
-/// lti/tool#Choice posted twice
+/// lti/deep-linking#Choice posted twice
 #[tokio::test]
 async fn a_choice_posted_twice_at_once_makes_one_deep_link() {
     let (kernel, _) = kernel().await;
@@ -574,7 +574,7 @@ async fn a_choice_posted_twice_at_once_makes_one_deep_link() {
     assert_eq!(deep_links(&tool).await, 1);
 }
 
-/// lti/tool#Choice after an hour
+/// lti/deep-linking#Choice after an hour
 #[tokio::test]
 async fn a_choice_an_hour_after_the_request_is_refused() {
     let (kernel, _) = kernel().await;
@@ -597,7 +597,7 @@ async fn a_choice_an_hour_after_the_request_is_refused() {
     assert_eq!(deep_links(&tool).await, 0);
 }
 
-/// lti/tool#Choice posted twice
+/// lti/deep-linking#Choice posted twice
 #[tokio::test]
 async fn a_choice_posted_again_returns_the_deep_link_of_the_first() {
     let (kernel, _) = kernel().await;
@@ -638,7 +638,7 @@ async fn a_choice_posted_again_returns_the_deep_link_of_the_first() {
     assert_eq!(picker.status(), StatusCode::NOT_FOUND);
 }
 
-/// lti/tool#Link chosen after the backup
+/// lti/launches#Link chosen after the backup
 #[tokio::test]
 async fn a_launch_naming_a_deep_link_the_tool_does_not_hold_says_to_choose_again() {
     let (kernel, requests) = kernel().await;

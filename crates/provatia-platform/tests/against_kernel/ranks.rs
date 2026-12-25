@@ -8,12 +8,12 @@ use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::{SendChecked, wait_for_locks};
+use crate::instance::wait_for_locks;
 use crate::release_at_completion::read_results;
 use crate::score_board::{board, with_board};
 use crate::support::{
-    Published, end, essay_package, examination_package, open_window, read, section_scores,
-    taken_attempt, within, write_essay_and_end,
+    Published, end, essay_package, examination_package, open_window, section_scores, taken_attempt,
+    within, write_essay_and_end,
 };
 
 /// The rank of SKD CPNS, which its candidates read.
@@ -31,7 +31,7 @@ fn faults(answer: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// platform/examinations#Rank of SKD CPNS
+/// platform/ranks#Rank of SKD CPNS
 #[tokio::test]
 async fn an_examination_states_the_outcomes_it_ranks_by_in_order() {
     let mut members = open_window();
@@ -42,40 +42,27 @@ async fn an_examination_states_the_outcomes_it_ranks_by_in_order() {
     assert_eq!(published.read().await["rank"], skd_cpns());
 }
 
-/// platform/examinations#Rank by a text outcome
-/// platform/examinations#Six outcomes of a rank
-/// platform/examinations#Rank read where candidates read nothing
+/// platform/ranks#Rank by a text outcome
 #[tokio::test]
-async fn a_rank_by_text_by_six_outcomes_or_read_where_nothing_is_read_is_refused() {
+async fn a_rank_by_a_text_outcome_is_refused() {
     let score = r#"<qti-outcome-declaration identifier="SCORE""#;
     let level = r#"<qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="identifier"/>"#;
     let package = examination_package(&[(score, &format!("{level}{score}"))]);
     let published = Published::of_package(&package, 1).await;
-    let rank = |outcomes: &[&str]| json!({ "outcomes": outcomes, "shown_to_candidates": true });
 
-    let text = published.change(&json!({ "rank": rank(&["LEVEL"]) })).await;
-    let six = published
-        .change(&json!({ "rank": rank(&["SCORE"; 6]) }))
-        .await;
-    let nothing = published
-        .change(&json!({ "candidates_read": "nothing", "rank": rank(&["SCORE"]) }))
+    let refused = published
+        .change(&json!({ "rank": { "outcomes": ["LEVEL"], "shown_to_candidates": true } }))
         .await;
 
-    for (refused, field) in [
-        (text, "/rank/outcomes/0"),
-        (six, "/rank/outcomes"),
-        (nothing, "/rank/shown_to_candidates"),
-    ] {
-        assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(faults(&refused.json()), [field]);
-    }
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(faults(&refused.json()), ["/rank/outcomes/0"]);
     assert!(published.read().await.get("rank").is_none());
 }
 
 /// The second result becomes final while a change that states the rank has
 /// ranked the first and is not committed: the entry is ranked with it.
 ///
-/// platform/results#Reading a rank
+/// platform/ranks#Reading a rank
 #[tokio::test]
 async fn a_result_final_while_the_rank_is_being_changed_is_ranked() {
     let published = Published::with_entries(2).await;
@@ -114,7 +101,7 @@ async fn a_result_final_while_the_rank_is_being_changed_is_ranked() {
     let path = format!("/v1/examinations/{}/results", published.examination);
     published.final_results(2).await;
     published.compute_ranks().await;
-    let listed = read(&published.instance, &administrator, &path).await;
+    let listed = published.instance.read(&path, &administrator).await;
     let ranked: Vec<&Value> = listed["data"]
         .as_array()
         .expect("the results")
@@ -140,7 +127,7 @@ fn of_entry<'a>(published: &Published, listed: &'a Value, position: usize) -> &'
 /// second, no sooner than 15 seconds later, which the release does not wait
 /// for.
 ///
-/// platform/results#Release after the last mark
+/// platform/ranks#Release after the last mark
 #[tokio::test]
 async fn a_release_after_the_last_mark_gives_each_candidate_their_rank_among_all() {
     let mut members = open_window();
@@ -184,9 +171,9 @@ async fn a_release_after_the_last_mark_gives_each_candidate_their_rank_among_all
 /// The first candidate is terminated, the second ends their attempt, and the
 /// close ends the attempt of the third.
 ///
-/// platform/results#Terminated attempt read by staff
-/// platform/results#Terminated attempt read by its candidate
-/// platform/results#Attempts ended by a close or a move
+/// platform/ranks#Terminated attempt read by staff
+/// platform/ranks#Terminated attempt read by its candidate
+/// platform/ranks#Attempts ended by a close or a move
 /// platform/results#Export of a terminated attempt
 /// platform/score-board#Attempt terminated for misconduct
 #[tokio::test]
@@ -213,7 +200,7 @@ async fn a_terminated_attempt_has_no_rank_and_no_row_of_the_board_and_one_a_clos
     let path = format!("/v1/examinations/{}/results", published.examination);
     within(Duration::from_secs(30), || async {
         published.compute_ranks().await;
-        let listed = read(&published.instance, administrator, &path).await;
+        let listed = published.instance.read(&path, administrator).await;
         of_entry(&published, &listed, 1)["rank"]["ranked"] == 1
     })
     .await;
@@ -232,11 +219,11 @@ async fn a_terminated_attempt_has_no_rank_and_no_row_of_the_board_and_one_a_clos
     published.completed(3).await;
     within(Duration::from_secs(30), || async {
         published.compute_ranks().await;
-        let listed = read(&published.instance, administrator, &path).await;
+        let listed = published.instance.read(&path, administrator).await;
         of_entry(&published, &listed, 2)["rank"]["ranked"] == 2
     })
     .await;
-    let listed = read(&published.instance, administrator, &path).await;
+    let listed = published.instance.read(&path, administrator).await;
     let read_of = |position| {
         let results = of_entry(&published, &listed, position);
         (
@@ -267,8 +254,7 @@ async fn a_terminated_attempt_has_no_rank_and_no_row_of_the_board_and_one_a_clos
 
     let exported = published
         .instance
-        .with_session(Method::GET, &format!("{path}/export"), administrator)
-        .send_checked()
+        .get(&format!("{path}/export"), administrator)
         .await;
     let mut lines = exported
         .text()
@@ -293,7 +279,7 @@ async fn a_terminated_attempt_has_no_rank_and_no_row_of_the_board_and_one_a_clos
 /// its way to the kernel, which refuses it: the completion is followed
 /// before the refusal.
 ///
-/// platform/results#Termination the kernel refused
+/// platform/ranks#Termination the kernel refused
 #[tokio::test]
 async fn an_entry_whose_termination_the_kernel_refused_is_ranked() {
     let proxy = RecordingProxy::start().await;

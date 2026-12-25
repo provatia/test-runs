@@ -4,12 +4,12 @@
 use provatia_platform::access::Role;
 use provatia_platform::id::{ExaminationId, TestId};
 use provatia_service_testing::http_client;
+use reqwest::StatusCode;
 use reqwest::header::CONTENT_TYPE;
-use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
+use crate::instance::{Answer, Instance, wait_for_locks};
 use crate::support::{KERNEL, audit_trail, published_entries, signed_in};
 
 /// A test the kernel would hold, which no request of these tests reaches.
@@ -32,20 +32,21 @@ pub(crate) fn algebra(changes: &Value) -> Value {
     examination
 }
 
-/// The answer to a request with `session` to `path`, with `body` if any.
-pub(crate) async fn send(
-    instance: &Instance,
-    session: &str,
-    method: Method,
-    path: &str,
-    body: Option<&Value>,
-) -> Answer {
-    let request = instance.with_session(method, path, session);
-    let request = match body {
-        Some(body) => request.json(body),
-        None => request,
-    };
-    request.send_checked().await
+/// The answer to the creation of "Algebra 1, January", changed by `changes`.
+async fn create(instance: &Instance, session: &str, changes: &Value) -> Answer {
+    let stated = algebra(changes);
+    let path = "/v1/examinations";
+    instance.post(path, session, &stated).await
+}
+
+/// What `algebra` takes for an examination whose candidates read the
+/// solutions as they end their attempt.
+fn solved_at_completion() -> Value {
+    json!({
+        "results_released": "at_completion",
+        "candidates_read": "score_responses_and_solutions",
+        "solutions_shown": "at_completion",
+    })
 }
 
 /// The answer to a change of the examination `examination` by `patch`.
@@ -57,14 +58,7 @@ async fn patch(instance: &Instance, session: &str, examination: &str, patch: &Va
 
 /// The identifier of a new draft of "Algebra 1, January".
 pub(crate) async fn draft(instance: &Instance, session: &str) -> String {
-    let created = send(
-        instance,
-        session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({}))),
-    )
-    .await;
+    let created = create(instance, session, &json!({})).await;
     assert_eq!(created.status(), StatusCode::CREATED);
     created.json::<Value>()["id"]
         .as_str()
@@ -84,15 +78,10 @@ pub(crate) async fn published() -> (Instance, String, String) {
 
 /// The examination `examination`, as an invigilator reads it.
 async fn read(instance: &Instance, session: &str, examination: &str) -> Value {
-    send(
-        instance,
-        session,
-        Method::GET,
-        &format!("/v1/examinations/{examination}"),
-        None,
-    )
-    .await
-    .json()
+    instance
+        .get(&format!("/v1/examinations/{examination}"), session)
+        .await
+        .json()
 }
 
 /// The examination `answered`, as the request that created or changed it
@@ -146,19 +135,13 @@ pub(crate) fn invalid_fields(answer: &Answer) -> Vec<String> {
 }
 
 /// platform/examinations#Examination created
-/// platform/examinations#Admission not stated
+/// platform/admission#Admission not stated
+/// platform/score-board#Board not stated
 #[tokio::test]
 async fn an_examination_is_created_as_a_draft_whose_candidates_read_nothing() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
 
-    let created = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({}))),
-    )
-    .await;
+    let created = create(&instance, &session, &json!({})).await;
 
     assert_eq!(created.status(), StatusCode::CREATED);
     let created: Value = created.json();
@@ -187,9 +170,7 @@ async fn an_examination_is_created_as_a_draft_whose_candidates_read_nothing() {
         read(&instance, &session, id).await,
         retrieved(created.clone())
     );
-    let listed: Value = send(&instance, &session, Method::GET, "/v1/examinations", None)
-        .await
-        .json();
+    let listed: Value = instance.get("/v1/examinations", &session).await.json();
     let as_listed = json!({
         "id": id,
         "title": created["title"],
@@ -203,46 +184,163 @@ async fn an_examination_is_created_as_a_draft_whose_candidates_read_nothing() {
     assert_eq!(listed["data"], json!([as_listed]));
 }
 
-/// platform/examinations#Comments where candidates read nothing
-/// platform/examinations#Candidates who come to read nothing
+/// platform/results-release#Released at completion with a standardised score
+/// platform/results-release#Cancelling where candidates read nothing
+/// platform/ranks#Rank read where candidates read nothing
+/// platform/results-release#Solutions where candidates read none
+/// platform/results-release#Solutions at completion with a release by staff
+/// platform/results-release#Solutions at completion with a second attempt
+/// platform/score-board#Board of an examination whose candidates read nothing
+/// platform/score-board#Board of results released by staff
+/// platform/results-release#Comments where candidates read nothing
+/// platform/score-reports#Reports where candidates read nothing
+/// platform/safe-exam-browser#Safe Exam Browser without an invigilator
 #[tokio::test]
-async fn comments_of_markers_are_refused_where_candidates_read_nothing() {
-    let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let stated =
-        |read: &str| algebra(&json!({ "candidates_read": read, "marker_comments_shown": true }));
-    let path = "/v1/examinations";
-
-    let nothing = stated("nothing");
-    let refused = send(&instance, &session, Method::POST, path, Some(&nothing)).await;
-    assert_eq!(invalid_fields(&refused), ["/marker_comments_shown"]);
-    let score = stated("score");
-    let created = send(&instance, &session, Method::POST, path, Some(&score)).await;
-    assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
-    let created: Value = created.json();
-    assert_eq!(created["marker_comments_shown"], true);
-    let id = created["id"].as_str().expect("an identifier");
-    let reads_nothing = json!({ "candidates_read": "nothing" });
-    let refused = patch(&instance, &session, id, &reads_nothing).await;
-
-    assert_eq!(invalid_fields(&refused), ["/candidates_read"]);
-    assert_eq!(read(&instance, &session, id).await, retrieved(created));
+async fn settings_that_do_not_go_together_are_refused_naming_the_member() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let standardised = json!([{
+        "method": "standardised", "source": "SCORE", "mean": 500.0,
+        "standard_deviation": 100.0, "target": "PU_STD",
+    }]);
+    let ranked = json!({ "outcomes": ["SCORE"], "shown_to_candidates": true });
+    let solved = |changes: Value| {
+        let mut stated = solved_at_completion();
+        for (name, value) in changes.as_object().expect("members") {
+            stated[name] = value.clone();
+        }
+        stated
+    };
+    for (stated, refused) in [
+        (
+            json!({ "results_released": "at_completion", "cohort_scores": standardised }),
+            "/results_released",
+        ),
+        (
+            json!({ "candidates_may_cancel": true }),
+            "/candidates_may_cancel",
+        ),
+        (json!({ "rank": ranked }), "/rank/shown_to_candidates"),
+        (
+            json!({ "candidates_read": "score", "solutions_shown": "at_close" }),
+            "/solutions_shown",
+        ),
+        (
+            solved(json!({ "results_released": "by_staff" })),
+            "/solutions_shown",
+        ),
+        (solved(json!({ "attempt_limit": 2 })), "/solutions_shown"),
+        (solved(json!({ "score_board": true })), "/solutions_shown"),
+        (
+            json!({ "results_released": "at_completion", "score_board": true }),
+            "/score_board",
+        ),
+        (
+            json!({ "candidates_read": "score", "score_board": true }),
+            "/score_board",
+        ),
+        (
+            json!({ "marker_comments_shown": true }),
+            "/marker_comments_shown",
+        ),
+        (json!({ "score_reports": true }), "/score_reports"),
+        (
+            json!({ "safe_exam_browser": true, "admitted_by": "automatic" }),
+            "/safe_exam_browser",
+        ),
+        (
+            json!({ "browser_exam_keys": ["d".repeat(64)] }),
+            "/browser_exam_keys",
+        ),
+    ] {
+        let answer = create(&instance, &session, &stated).await;
+        assert_eq!(invalid_fields(&answer), [refused], "{stated}");
+    }
 }
 
-/// platform/examinations#Start code of an examination
-/// platform/examinations#Start code setting
+/// The kernel, which this suite runs without, is not asked about the rank.
+///
+/// platform/results-release#Candidates who come to read nothing
+/// platform/results-release#Rank stated after solutions at completion
+/// platform/score-reports#What candidates read changed to nothing
+#[tokio::test]
+async fn a_change_that_does_not_go_with_a_setting_is_refused_naming_what_it_sets() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let nothing = json!({ "candidates_read": "nothing" });
+    for (stated, change, refused) in [
+        (
+            json!({ "candidates_read": "score", "marker_comments_shown": true }),
+            &nothing,
+            "/candidates_read",
+        ),
+        (
+            json!({ "candidates_read": "score", "score_reports": true }),
+            &nothing,
+            "/candidates_read",
+        ),
+        (
+            solved_at_completion(),
+            &json!({ "rank": { "outcomes": ["SCORE"], "shown_to_candidates": false } }),
+            "/rank",
+        ),
+    ] {
+        let created = create(&instance, &session, &stated).await;
+        assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
+        let created: Value = created.json();
+        let id = created["id"].as_str().expect("an identifier");
+        let before = read(&instance, &session, id).await;
+
+        let answer = patch(&instance, &session, id, change).await;
+
+        assert_eq!(invalid_fields(&answer), [refused], "{stated}");
+        assert_eq!(read(&instance, &session, id).await, before);
+    }
+}
+
+/// platform/examinations#Release at completion set by an invigilator
+/// platform/access#Cancelling offered by an invigilator
+/// platform/access#Score board turned on by an invigilator
+/// platform/score-reports#Reports set by an invigilator
+#[tokio::test]
+async fn what_discloses_results_is_set_by_who_may_release_them_alone() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let stated = json!({ "candidates_read": "score" });
+    let draft = create(&instance, &session, &stated).await;
+    assert_eq!(draft.status(), StatusCode::CREATED, "{}", draft.text());
+    let draft = draft.json::<Value>()["id"].clone();
+    let draft = draft.as_str().expect("an identifier");
+    for setting in [
+        json!({ "results_released": "at_completion" }),
+        json!({ "candidates_may_cancel": true }),
+        json!({ "results_released": "at_completion", "score_board": true }),
+        json!({ "score_reports": true }),
+    ] {
+        let mut stated = setting.clone();
+        stated["candidates_read"] = json!("score");
+        for answer in [
+            create(&instance, &session, &stated).await,
+            patch(&instance, &session, draft, &setting).await,
+        ] {
+            assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{setting}");
+            let problem: Value = answer.json();
+            assert_eq!(problem["code"], "missing_scope");
+            let detail = problem["detail"].as_str().expect("a detail");
+            assert!(detail.contains("results:release"), "{detail}");
+        }
+    }
+    let listed = instance.get("/v1/examinations", &session).await;
+    let listed: Value = listed.json();
+    assert_eq!(listed["data"].as_array().map(Vec::len), Some(1));
+}
+
+/// platform/admission#Start code of an examination
+/// platform/admission#Start code setting
 #[tokio::test]
 async fn an_examination_states_the_minutes_its_start_code_changes_after_until_published() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
 
-    let created: Value = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({ "start_code_minutes": 15 }))),
-    )
-    .await
-    .json();
+    let created: Value = create(&instance, &session, &json!({ "start_code_minutes": 15 }))
+        .await
+        .json();
     let id = created["id"].as_str().expect("an identifier");
     let removed = patch(
         &instance,
@@ -262,20 +360,13 @@ async fn an_examination_states_the_minutes_its_start_code_changes_after_until_pu
 #[tokio::test]
 async fn a_list_of_examinations_reads_no_context_values() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let created = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({}))),
-    )
-    .await;
+    let created = create(&instance, &session, &json!({})).await;
     assert_eq!(created.status(), StatusCode::CREATED);
     sqlx::query("UPDATE examinations SET context_values = 'unread'")
         .execute(&instance.database.pool)
         .await
         .expect("values that do not read");
-    let listed = send(&instance, &session, Method::GET, "/v1/examinations", None).await;
+    let listed = instance.get("/v1/examinations", &session).await;
     assert_eq!(listed.status(), StatusCode::OK, "{}", listed.text());
     assert_eq!(
         listed.json::<Value>()["data"].as_array().map(Vec::len),
@@ -285,27 +376,20 @@ async fn a_list_of_examinations_reads_no_context_values() {
 
 /// platform/examinations#Window that closes before it opens
 /// platform/examinations#End before the end of admission
-/// platform/examinations#Warning out of range
-/// platform/examinations#Examination that activates a support
-/// platform/examinations#Supports document too long
-/// platform/examinations#Exposure limit out of range
-/// platform/examinations#Period out of range
-/// platform/api-conventions#Validation failure
+/// platform/attempt-settings#Warning out of range
+/// platform/attempt-settings#Examination that activates a support
+/// platform/attempt-settings#Supports document too long
+/// platform/attempt-settings#Exposure limit out of range
+/// platform/admission#Period out of range
+/// platform/ranks#Six outcomes of a rank
+/// platform/safe-exam-browser#Key that is not a hash
+/// services/api-conventions#Validation failure
 #[tokio::test]
 async fn a_creation_is_refused_naming_each_member_outside_its_bounds() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let within = json!({ "title": "a".repeat(200), "attempt_limit": 10, "time_warning_minutes": 60, "exposure_limit_percent": 99, "break_minutes": 1440, "start_code_minutes": 120 });
-    let create = async |changes: &Value| {
-        send(
-            &instance,
-            &session,
-            Method::POST,
-            "/v1/examinations",
-            Some(&algebra(changes)),
-        )
-        .await
-    };
-    assert_eq!(create(&within).await.status(), StatusCode::CREATED);
+    let created = create(&instance, &session, &within).await;
+    assert_eq!(created.status(), StatusCode::CREATED);
     for (changes, refused) in [
         (
             json!({ "closes_at": "2047-01-11T07:00:00Z" }),
@@ -359,27 +443,33 @@ async fn a_creation_is_refused_naming_each_member_outside_its_bounds() {
             &["/offered_supports"],
         ),
         (
+            json!({ "rank": { "outcomes": vec!["SCORE"; 6], "shown_to_candidates": false } }),
+            &["/rank/outcomes"],
+        ),
+        (
+            json!({ "safe_exam_browser": true, "browser_exam_keys": ["d".repeat(63)] }),
+            &["/browser_exam_keys/0"],
+        ),
+        (
             json!({ "title": "", "attempt_limit": 0 }),
             &["/attempt_limit", "/title"],
         ),
     ] {
-        let mut fields = invalid_fields(&create(&changes).await);
+        let mut fields = invalid_fields(&create(&instance, &session, &changes).await);
         fields.sort();
         assert_eq!(fields, refused, "{changes}");
     }
 }
 
-/// platform/examinations#Check of a test with spoken answers
+/// platform/admission#Check of a test with spoken answers
 #[tokio::test]
 async fn an_examination_is_created_with_the_device_check_it_states_and_refused_one_of_no_kind() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let create = async |device_check: &str| {
-        send(
+        create(
             &instance,
             &session,
-            Method::POST,
-            "/v1/examinations",
-            Some(&algebra(&json!({ "device_check": device_check }))),
+            &json!({ "device_check": device_check }),
         )
         .await
     };
@@ -398,20 +488,13 @@ async fn an_examination_is_created_with_the_device_check_it_states_and_refused_o
     assert_eq!(invalid_fields(&refused), ["/device_check"]);
 }
 
-/// platform/examinations#Breaks among the supports offered
+/// platform/attempt-settings#Breaks among the supports offered
 #[tokio::test]
 async fn breaks_are_refused_among_the_supports_offered_to_every_candidate() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let offered = r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><environment><breaks>true</breaks></environment></access-for-all-pnp>"#;
 
-    let refused = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({ "offered_supports": offered }))),
-    )
-    .await;
+    let refused = create(&instance, &session, &json!({ "offered_supports": offered })).await;
 
     assert_eq!(invalid_fields(&refused), ["/offered_supports"]);
     assert!(refused.text().contains("breaks"), "{}", refused.text());
@@ -423,14 +506,7 @@ async fn linking_items_are_listed_and_read_only_with_content_read() {
     let (instance, invigilator) = signed_in(&[Role::Invigilator]).await;
     let examination = draft(&instance, &invigilator).await;
     let listing = json!({ "linking_items": ["q2", "q1", "q2"] });
-    let created = send(
-        &instance,
-        &invigilator,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&listing)),
-    )
-    .await;
+    let created = create(&instance, &invigilator, &listing).await;
     let changed = patch(&instance, &invigilator, &examination, &listing).await;
     for refused in [created, changed] {
         let problem: Value = refused.json();
@@ -461,12 +537,10 @@ async fn linking_items_are_listed_and_read_only_with_content_read() {
     assert_eq!(read_by_administrator["linking_items"], json!(["q1", "q2"]));
     let read_by_invigilator = read(&instance, &invigilator, &examination).await;
     assert_eq!(read_by_invigilator.get("linking_items"), None);
-    let refused = send(
+    let refused = create(
         &instance,
         &administrator,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({ "linking_items": ["2q"] }))),
+        &json!({ "linking_items": ["2q"] }),
     )
     .await;
     assert_eq!(invalid_fields(&refused), ["/linking_items"]);
@@ -500,20 +574,18 @@ async fn a_published_examination_keeps_its_linking_items() {
     assert_eq!(kept.status(), StatusCode::OK, "{}", kept.text());
 }
 
-/// platform/examinations#Supports offered without a document
+/// platform/attempt-settings#Supports offered without a document
 #[tokio::test]
 async fn supports_are_offered_as_needs_and_the_rest_of_the_document_stays() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let braille = r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><activate-as-option-set><braille/></activate-as-option-set></access-for-all-pnp>"#;
-    let created: Value = send(
+    let created: Value = create(
         &instance,
         &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({
+        &json!({
             "offered_supports": braille,
             "offered_needs": [{ "support": "high-contrast" }],
-        }))),
+        }),
     )
     .await
     .json();
@@ -549,18 +621,11 @@ async fn supports_are_offered_as_needs_and_the_rest_of_the_document_stays() {
     assert_eq!(invalid_fields(&twice), ["/offered_needs/1/support"]);
 }
 
-/// platform/examinations#Examination that activates a support
+/// platform/attempt-settings#Examination that activates a support
 #[tokio::test]
 async fn offered_supports_that_activate_a_support_are_refused_naming_it() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let refused = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({ "offered_supports": r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><magnification/><activate-at-initialization-set><magnification/></activate-at-initialization-set></access-for-all-pnp>"# }))),
-    )
-    .await;
+    let refused = create(&instance, &session, &json!({ "offered_supports": r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><magnification/><activate-at-initialization-set><magnification/></activate-at-initialization-set></access-for-all-pnp>"# })).await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let problem: Value = refused.json();
     let detail = problem["errors"][0]["detail"].as_str().unwrap_or_default();
@@ -568,35 +633,37 @@ async fn offered_supports_that_activate_a_support_are_refused_naming_it() {
     assert!(detail.contains("magnification"), "{problem}");
 }
 
-/// platform/api-conventions#Identifier of another type
+/// services/api-conventions#Identifier of the wrong type
 #[tokio::test]
 async fn an_examination_is_not_found_by_the_identifier_of_a_candidate_record() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let record: Value = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/candidate-records",
-        Some(&json!({ "name": "Budi Santoso", "reference": "2027-0042" })),
-    )
-    .await
-    .json();
-    let refused = send(
-        &instance,
-        &session,
-        Method::GET,
-        &format!(
-            "/v1/examinations/{}",
-            record["id"].as_str().expect("an identifier")
-        ),
-        None,
-    )
-    .await;
+    let record: Value = instance
+        .post(
+            "/v1/candidate-records",
+            &session,
+            &json!({ "name": "Budi Santoso", "reference": "2027-0042" }),
+        )
+        .await
+        .json();
+    let refused = instance
+        .get(
+            &format!(
+                "/v1/examinations/{}",
+                record["id"].as_str().expect("an identifier")
+            ),
+            &session,
+        )
+        .await;
     assert_eq!(refused.status(), StatusCode::NOT_FOUND);
-    assert_eq!(refused.json::<Value>()["code"], "not_found");
+    let refused: Value = refused.json();
+    assert_eq!(refused["code"], "not_found");
+    assert_eq!(
+        refused["detail"],
+        "expected the identifier of an examination, which begins with exm_"
+    );
 }
 
-/// platform/api-conventions#Unversioned path
+/// services/api-conventions#Unversioned path
 #[tokio::test]
 async fn examinations_are_listed_under_v1_and_at_no_path_outside_it() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
@@ -693,7 +760,8 @@ async fn a_change_that_makes_no_window_or_names_no_member_of_one_is_refused() {
 
 /// platform/examinations#Test version changed
 /// platform/examinations#Admission changed after publication
-/// platform/examinations#Limit changed after the publication
+/// platform/attempt-settings#Limit changed after the publication
+/// platform/safe-exam-browser#Requirement changed after the publication
 #[tokio::test]
 async fn a_published_examination_keeps_its_test_version_its_attempt_limit_and_its_marking() {
     let (instance, organization, examination, entries) = published_entries(KERNEL, 1).await;
@@ -702,11 +770,7 @@ async fn a_published_examination_keeps_its_test_version_its_attempt_limit_and_it
         .staff_session(organization, "rina@example.org", &[Role::Invigilator])
         .await;
     let (entry, code) = &entries[0];
-    let entered = instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": code }))
-        .send_checked()
-        .await;
+    let entered = instance.enter(&code).await;
     assert_eq!(entered.status(), StatusCode::CREATED);
     let before = read(&instance, &session, &examination).await;
     for change in [
@@ -717,6 +781,7 @@ async fn a_published_examination_keeps_its_test_version_its_attempt_limit_and_it
         json!({ "admitted_by": "automatic" }),
         json!({ "device_check": "sound" }),
         json!({ "break_minutes": 10 }),
+        json!({ "safe_exam_browser": true, "browser_exam_keys": ["d".repeat(64)] }),
     ] {
         let refused = patch(&instance, &session, &examination, &change).await;
         assert_eq!(conflict(&refused), "examination_published", "{change}");
@@ -724,9 +789,7 @@ async fn a_published_examination_keeps_its_test_version_its_attempt_limit_and_it
     assert_eq!(read(&instance, &session, &examination).await, before);
     assert_eq!(changes_recorded(&instance).await, (0, 0));
     let path = format!("/v1/examinations/{examination}/entries/{entry}");
-    let waiting: Value = send(&instance, &session, Method::GET, &path, None)
-        .await
-        .json();
+    let waiting: Value = instance.get(&path, &session).await.json();
     assert_eq!(waiting["state"], "waiting");
 
     let changed = patch(
@@ -744,7 +807,7 @@ async fn a_published_examination_keeps_its_test_version_its_attempt_limit_and_it
     assert_eq!(changes_recorded(&instance).await, (1, 1));
 }
 
-/// platform/examinations#Board turned on after the close
+/// platform/score-board#Board turned on after the close
 #[tokio::test]
 async fn a_score_board_is_not_turned_on_once_its_examination_is_closed() {
     let (instance, organization, examination, _) = published_entries(KERNEL, 1).await;
@@ -840,14 +903,12 @@ async fn a_published_examination_keeps_what_candidates_read_after_its_first_rele
     assert_eq!(changes_recorded(&instance).await, (0, 0));
 }
 
-/// platform/examinations#Settings fixed by the first release
+/// platform/results-release#Settings fixed by the first release
 #[tokio::test]
 async fn an_examination_is_read_with_when_its_first_result_was_released() {
     let (instance, session, examination) = published().await;
     let path = format!("/v1/examinations/{examination}");
-    let before: Value = send(&instance, &session, Method::GET, &path, None)
-        .await
-        .json();
+    let before: Value = instance.get(&path, &session).await.json();
     // A release reads the results of a kernel, which this suite runs without.
     sqlx::query(
         "UPDATE entries SET released_at = '2047-01-11T12:05:00Z', released_by = 'staff_member',
@@ -857,9 +918,7 @@ async fn an_examination_is_read_with_when_its_first_result_was_released() {
     .await
     .expect("the result released");
 
-    let after: Value = send(&instance, &session, Method::GET, &path, None)
-        .await
-        .json();
+    let after: Value = instance.get(&path, &session).await.json();
 
     assert_eq!(before.get("first_released_at"), None, "{before}");
     assert_eq!(after["first_released_at"], "2047-01-11T12:05:00Z");
@@ -869,28 +928,25 @@ async fn an_examination_is_read_with_when_its_first_result_was_released() {
 #[tokio::test]
 async fn an_examination_whose_admission_has_ended_is_not_published() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let past: Value = send(
+    let past: Value = create(
         &instance,
         &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({
+        &json!({
             "opens_at": "2026-01-12T08:00:00Z",
             "closes_at": "2026-01-12T12:00:00Z",
-        }))),
+        }),
     )
     .await
     .json();
     let past = past["id"].as_str().expect("an identifier");
 
-    let refused = send(
-        &instance,
-        &session,
-        Method::POST,
-        &format!("/v1/examinations/{past}/publication"),
-        None,
-    )
-    .await;
+    let refused = instance
+        .post(
+            &format!("/v1/examinations/{past}/publication"),
+            &session,
+            None,
+        )
+        .await;
 
     assert_eq!(conflict(&refused), "admission_closed");
     assert_eq!(read(&instance, &session, past).await["state"], "draft");
@@ -925,14 +981,9 @@ async fn examinations_are_listed_in_the_state_asked_for() {
         examinations.push(examination);
     }
     let listed = async |query: &str| {
-        send(
-            &instance,
-            &session,
-            Method::GET,
-            &format!("/v1/examinations{query}"),
-            None,
-        )
-        .await
+        instance
+            .get(&format!("/v1/examinations{query}"), &session)
+            .await
     };
     let ids = |answer: Answer| ids(&answer.json());
 
@@ -960,9 +1011,7 @@ async fn examinations_are_listed_newest_first_a_page_after_another() {
     examinations.reverse();
     let page = async |query: &str| -> Value {
         let path = format!("/v1/examinations?order=newest&limit=2{query}");
-        send(&instance, &session, Method::GET, &path, None)
-            .await
-            .json()
+        instance.get(&path, &session).await.json()
     };
 
     let first = page("").await;
@@ -997,7 +1046,7 @@ async fn the_examinations_that_offer_a_test_are_listed_in_whichever_version_they
     }
 
     let path = format!("/v1/examinations?test={test}");
-    let listed = send(&instance, &session, Method::GET, &path, None).await;
+    let listed = instance.get(&path, &session).await;
 
     assert_eq!(
         ids(&listed.json()),
@@ -1089,23 +1138,19 @@ async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_
     .expect("the responses");
     let listed = async |session: &str, query: &str| -> Value {
         let path = format!("/v1/examinations?{query}");
-        send(&instance, session, Method::GET, &path, None)
-            .await
-            .json()
+        instance.get(&path, session).await.json()
     };
 
     let awaiting = listed(&administrator, "awaiting=true").await;
     let others = listed(&administrator, "awaiting=false&state=closed").await;
     let told = listed(&invigilator, "awaiting=true").await;
-    let alone: Value = send(
-        &instance,
-        &administrator,
-        Method::GET,
-        &format!("/v1/examinations/{}", examinations[2]),
-        None,
-    )
-    .await
-    .json();
+    let alone: Value = instance
+        .get(
+            &format!("/v1/examinations/{}", examinations[2]),
+            &administrator,
+        )
+        .await
+        .json();
 
     assert_eq!(ids(&awaiting), examinations[..3]);
     let counts: Vec<_> = awaiting["data"]
@@ -1140,14 +1185,9 @@ async fn a_published_examination_is_not_deleted_and_a_draft_is_by_an_invigilator
         .await;
     let drafted = draft(&instance, &invigilator).await;
     let delete = async |session: &str, examination: &str| {
-        send(
-            &instance,
-            session,
-            Method::DELETE,
-            &format!("/v1/examinations/{examination}"),
-            None,
-        )
-        .await
+        instance
+            .delete(&format!("/v1/examinations/{examination}"), session)
+            .await
     };
 
     let refused = delete(&administrator, &published).await;
@@ -1182,14 +1222,7 @@ async fn a_published_examination_is_not_deleted_and_a_draft_is_by_an_invigilator
 async fn a_draft_states_the_context_of_its_attempts_and_takes_it_back() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let cohort = json!({ "base": { "string": "B2" } });
-    let created = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&algebra(&json!({}))),
-    )
-    .await;
+    let created = create(&instance, &session, &json!({})).await;
     assert_eq!(created.status(), StatusCode::CREATED);
     let mut created: Value = created.json();
     let examination = created["id"].as_str().expect("an identifier").to_owned();
@@ -1237,7 +1270,7 @@ async fn a_draft_states_the_context_of_its_attempts_and_takes_it_back() {
     assert_eq!(changes_recorded(&instance).await, (2, 2));
 }
 
-/// platform/examinations#Context too long
+/// platform/attempt-settings#Context too long
 #[tokio::test]
 async fn a_context_that_is_no_value_or_too_long_is_refused_naming_it() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
@@ -1253,14 +1286,7 @@ async fn a_context_that_is_no_value_or_too_long_is_refused_naming_it() {
             "/context_values",
         ),
     ] {
-        let created = send(
-            &instance,
-            &session,
-            Method::POST,
-            "/v1/examinations",
-            Some(&algebra(&members)),
-        )
-        .await;
+        let created = create(&instance, &session, &members).await;
         assert_eq!(invalid_fields(&created), [field]);
         let changed = patch(&instance, &session, &examination, &members).await;
         assert_eq!(invalid_fields(&changed), [field]);
@@ -1283,15 +1309,10 @@ async fn a_draft_published_while_its_deletion_begins_is_not_deleted() {
         .expect("the draft is published");
     let path = format!("/v1/examinations/{examination}");
 
-    let (refused, ()) = tokio::join!(
-        instance
-            .with_session(Method::DELETE, &path, &session)
-            .send_checked(),
-        async {
-            wait_for_locks(pool, 1).await;
-            publication.commit().await.expect("the publication commits");
-        }
-    );
+    let (refused, ()) = tokio::join!(instance.delete(&path, &session), async {
+        wait_for_locks(pool, 1).await;
+        publication.commit().await.expect("the publication commits");
+    });
 
     assert_eq!(refused.status(), StatusCode::CONFLICT, "{}", refused.text());
     assert_eq!(refused.json::<Value>()["code"], "examination_published");
@@ -1312,14 +1333,7 @@ async fn an_examination_that_ranks_is_refused_for_its_scope_before_its_test_is_r
     let ranked =
         algebra(&json!({ "rank": { "outcomes": ["SCORE"], "shown_to_candidates": false } }));
 
-    let refused = send(
-        &instance,
-        &session,
-        Method::POST,
-        "/v1/examinations",
-        Some(&ranked),
-    )
-    .await;
+    let refused = instance.post("/v1/examinations", &session, &ranked).await;
 
     assert_eq!(
         refused.status(),

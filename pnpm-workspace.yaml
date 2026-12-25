@@ -6,7 +6,7 @@ packages:
 # The version of each dependency more than one manifest names, which those
 # manifests take as "catalog:".
 catalog:
-  # The root manifest's playwright and the Playwright images of ci.yml and
+  # The root manifest's playwright and the Playwright image of
   # scripts/gallery-image/Dockerfile carry the version of @playwright/test,
   # whose browsers another image lacks.
   "@axe-core/playwright": 4.14.1
