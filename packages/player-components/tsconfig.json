@@ -1,0 +1,26 @@
+{
+  // Type-checks the sources, the bootstrap of the frame of a portable custom
+  // interaction, scripts, tests, samples, gallery, and the
+  // configurations of Storybook, Vitest, and Playwright;
+  // tsconfig.build.json emits the sources.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": ["node", "vite/client"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // The declarations of Storybook, which the gallery is built with, refer
+    // to React's types without depending on them.
+    "skipLibCheck": true
+  },
+  "include": [
+    "src",
+    "frame",
+    "scripts",
+    "test",
+    "samples",
+    "gallery",
+    ".storybook/*.ts",
+    "vitest.config.ts"
+  ]
+}

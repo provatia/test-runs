@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="presented-param-variable" title="Orbit of Phobos" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="RADIUS" cardinality="single" base-type="integer" param-variable="true"/>
+  <qti-template-declaration identifier="PERIOD" cardinality="single" base-type="float"/>
+  <qti-template-processing>
+    <qti-set-template-value identifier="RADIUS">
+      <qti-base-value base-type="integer">9376</qti-base-value>
+    </qti-set-template-value>
+    <qti-set-template-value identifier="PERIOD">
+      <qti-base-value base-type="float">0.32</qti-base-value>
+    </qti-set-template-value>
+  </qti-template-processing>
+  <qti-item-body>
+    <div>
+      <object id="orbit" data="orbit.svg" type="image/svg+xml">
+        <param name="radius" value="RADIUS" valuetype="DATA"/>
+        <param name="period" value="PERIOD" valuetype="DATA"/>
+        <param name="label" value="Phobos" valuetype="DATA"/>
+      </object>
+    </div>
+  </qti-item-body>
+</qti-assessment-item>

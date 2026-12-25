@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Starts a local installation: the local services; the kernel serving a
+# tenant whose API credential it prints, with a delivery of the sample test
+# of content/sample/, which covers every standard interaction; the example
+# host page, which runs an attempt of the sample test in the complete
+# player; and the assessment platform, with an organisation bound to the
+# tenant and its first administrator, whose invitation link it prints. The
+# three serve until interrupted, the logs of the kernel and of the
+# assessment platform written to target/provatia-kernel.log and
+# target/provatia-platform.log. docs/kernel.md#local-start states what it
+# needs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# shellcheck source=SCRIPTDIR/lib/bounds.sh
+source scripts/lib/bounds.sh
+# shellcheck source=SCRIPTDIR/lib/delivery.sh
+source scripts/lib/delivery.sh
+# shellcheck source=SCRIPTDIR/lib/secret.sh
+source scripts/lib/secret.sh
+
+# A variable already set keeps its value, so that another database, object
+# store, address, or port can be named. The secret key is the development
+# key of docs/platform.md, since the database records the first it is given.
+: "${PROVATIA_DATABASE_URL:=postgres://provatia:provatia@127.0.0.1:5433/provatia_kernel_1}"
+: "${PROVATIA_OBJECT_STORE_URL:=file://$PWD/target/objects}"
+: "${PROVATIA_LISTEN_ADDRESS:=127.0.0.1:8080}"
+: "${PROVATIA_PAGE_PORT:=8081}"
+: "${PROVATIA_PLATFORM_DATABASE_URL:=postgres://provatia:provatia@127.0.0.1:5433/provatia_platform}"
+: "${PROVATIA_PLATFORM_SECRET_KEY:=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}"
+: "${PROVATIA_PLATFORM_LISTEN_ADDRESS:=127.0.0.1:8082}"
+kernel=http://$PROVATIA_LISTEN_ADDRESS
+page=http://127.0.0.1:$PROVATIA_PAGE_PORT/
+platform=http://$PROVATIA_PLATFORM_LISTEN_ADDRESS/
+export PROVATIA_DATABASE_URL PROVATIA_OBJECT_STORE_URL PROVATIA_LISTEN_ADDRESS
+export PROVATIA_PLATFORM_DATABASE_URL PROVATIA_PLATFORM_SECRET_KEY PROVATIA_PLATFORM_LISTEN_ADDRESS
+export PROVATIA_PLATFORM_KERNEL_URL=$kernel PROVATIA_PLATFORM_PUBLIC_URL=$platform
+export PROVATIA_PLATFORM_STAFF_INTERFACE_DIRECTORY=$PWD/packages/staff-interface/dist
+export PROVATIA_PLATFORM_CANDIDATE_INTERFACE_DIRECTORY=$PWD/packages/candidate-interface/dist
+export PROVATIA_PLATFORM_FONT_DIRECTORY=$PWD/crates/provatia-platform/fonts/fetched
+
+work=$(mktemp -d)
+kernel_pid=
+page_pid=
+platform_pid=
+cleanup() {
+  local pid
+  for pid in $platform_pid $page_pid $kernel_pid; do
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+# The services are started as a convenience beside the local start, which
+# leaves those already running as they are: started from another checkout,
+# their bind mounts name other paths, and compose would recreate them under
+# the runs that use them. A change of compose.yaml reaches them by the
+# start of local-services/README.md.
+docker compose --file local-services/compose.yaml up --detach --wait --no-recreate
+cargo build --quiet --locked --package provatia-kernel --package provatia-platform
+crates/provatia-platform/fonts/fetch-fonts.sh >/dev/null
+pnpm --silent install --frozen-lockfile
+pnpm --silent --filter "@provatia/staff-interface..." --filter "@provatia/candidate-interface..." build >/dev/null
+if [[ $PROVATIA_OBJECT_STORE_URL == file://* ]]; then
+  mkdir -p "${PROVATIA_OBJECT_STORE_URL#file://}"
+fi
+target/debug/provatia-kernel migrate >/dev/null
+target/debug/provatia-platform migrate >/dev/null
+tenant=$(target/debug/provatia-kernel tenant create --name "Sample School")
+credential=$(target/debug/provatia-kernel credential issue --tenant "$tenant" --scope content:read \
+  --scope content:write --scope deliveries:read --scope deliveries:write --scope attempts:read \
+  --scope attempts:write --scope events:read --scope results:read --scope results:score)
+target/debug/provatia-kernel serve >target/provatia-kernel.log &
+kernel_pid=$!
+# The page, with the player bundle under /bundle/, served compressed as a
+# production server serves them.
+node packages/player/scripts/serve-page.ts scripts/example-host-page.html "$PROVATIA_PAGE_PORT" >/dev/null &
+page_pid=$!
+wait_for 60 probe --fail "$kernel/health/ready"
+wait_for 60 probe --fail "$page"
+
+delivery=$(deliver_package content/sample "$kernel" "$credential" "$work" test.xml)
+token=$(api --header "Authorization: Bearer $credential" "$kernel/v1/deliveries/$delivery/attempts" \
+  --json '{ "candidate": "candidate-sample" }' | jq --raw-output '.candidate_session_token.token')
+query=$(jq --null-input --raw-output --arg base "$kernel" --arg token "$token" \
+  '"base=\($base | @uri)&token=\($token | @uri)"')
+
+organization=$(target/debug/provatia-platform organization create --name "Sample School" <<<"$credential")
+# An email address belongs to one staff member of the installation, and the
+# database keeps those of earlier runs.
+administrator=administrator-$(secret | cut -c 1-8)@example.org
+invitation=$(target/debug/provatia-platform staff create-administrator --organization "$organization" \
+  --email-address "$administrator" --display-name "Sample Administrator")
+target/debug/provatia-platform serve >target/provatia-platform.log &
+platform_pid=$!
+wait_for 60 probe --fail "${platform}health/ready"
+
+cat <<EOF
+kernel: $kernel
+API credential: $credential
+delivery of the sample test: $delivery
+example host page: $page?$query
+staff interface: $platform
+administrator's email address: $administrator
+administrator's invitation link: $invitation
+logs: target/provatia-kernel.log, target/provatia-platform.log
+EOF
+wait "$kernel_pid"

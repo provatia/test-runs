@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-layout-columns-stacked" title="Moons of Mars" adaptive="false" time-dependent="false">
+  <qti-item-body>
+    <div class="qti-width-96">
+      <div class="qti-layout-row">
+        <div id="first" class="qti-layout-col3 qti-layout-offset3">Phobos</div>
+        <div id="second" class="qti-layout-col6">Deimos</div>
+      </div>
+    </div>
+  </qti-item-body>
+</qti-assessment-item>

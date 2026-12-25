@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="examination-drawing" title="Orbits, uploaded" adaptive="false" time-dependent="false" xml:lang="en">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" external-scored="human"
+      normal-minimum="0" normal-maximum="5"/>
+  <qti-item-body>
+    <qti-rubric-block view="scorer" use="scoring">
+      <qti-content-body>
+        <p>Give 5 for both orbits, Phobos's the closer, and 0 otherwise.</p>
+      </qti-content-body>
+    </qti-rubric-block>
+    <qti-upload-interaction response-identifier="RESPONSE" type="application/pdf image/png">
+      <qti-prompt>Upload a drawing of the orbits of Phobos and Deimos as a PDF document or a PNG image.</qti-prompt>
+    </qti-upload-interaction>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,76 @@
+{
+  "title": "The stylesheets a rubric block, a modal feedback, and a test feedback declare style each its own content, the later after the earlier, and nothing of the item",
+  "features": ["I-6", "S-5", "T-3", "I-10", "T-10", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-10 Modal Feedback"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.5 Formatting Items with Stylesheets",
+      "quote": "Stylesheets are applicable to the content in the following classes"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.93.6 \"qti-stylesheet\" Attribute Description",
+      "quote": "Permits the identification of the stylesheets that are to be use to define the styling of the content."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.157.7 \"qti-stylesheet\" Attribute Description",
+      "quote": "The order of definition is significant."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.120.3 \"qti-stylesheet\" Attribute Description",
+      "quote": "The stylesheet is used to format just the contents of the rubricBlock."
+    }
+  ],
+  "scenarios": ["player/rendering#Stylesheet of feedback"],
+  "subject": {
+    "item": "item.xml",
+    "test": "test.xml",
+    "testFeedback": [
+      {
+        "access": "atEnd",
+        "outcome": "RESULT",
+        "identifier": "complete"
+      }
+    ]
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Use a pencil.",
+        "style": {
+          "background-color": "rgb(255, 240, 200)"
+        }
+      },
+      {
+        "text": "A car travels 100 km in 2 hours.",
+        "style": {
+          "background-color": "rgba(0, 0, 0, 0)"
+        }
+      },
+      {
+        "text": "Review the units of your answer.",
+        "style": {
+          "background-color": "rgb(200, 240, 255)"
+        }
+      },
+      {
+        "text": "Then answer again.",
+        "style": {
+          "background-color": "rgba(0, 0, 0, 0)"
+        }
+      },
+      {
+        "text": "You have answered every question.",
+        "style": {
+          "background-color": "rgb(210, 255, 210)"
+        }
+      }
+    ]
+  }
+}

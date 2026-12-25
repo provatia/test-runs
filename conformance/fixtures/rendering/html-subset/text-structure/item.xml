@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-html-subset" title="The inner planets" adaptive="false" time-dependent="false">
+  <qti-item-body>
+    <h2>The inner planets</h2>
+    <p>Mercury, Venus, Earth, and Mars are the planets <em>nearest</em> the Sun, and <strong>each</strong> has a rocky surface.</p>
+    <ul>
+      <li>Mercury has no moon.</li>
+      <li>Mars has two.</li>
+    </ul>
+    <table>
+      <caption>Moons of the inner planets</caption>
+      <thead>
+        <tr><th scope="col">Planet</th><th scope="col">Moons</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Earth</td><td>1</td></tr>
+        <tr><td>Mars</td><td>2</td></tr>
+      </tbody>
+    </table>
+  </qti-item-body>
+</qti-assessment-item>

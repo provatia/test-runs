@@ -1,0 +1,351 @@
+{
+  "title": "A right answer of PEKA scores 4, a wrong one −1, and a blank one 0; one of English 1, and a wrong one 0; each subtest the sum of its questions, and the total theirs",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-06-07T08:30:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-06-07T08:30:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VERBAL-02"
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kuantitatif",
+            "item": "KUANTITATIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "KUANTITATIF-02"
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:31:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "input": {
+        "type": "begin"
+      },
+      "at": "2026-06-07T08:31:05+07:00"
+    },
+    {
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      },
+      "at": "2026-06-07T08:31:10+07:00"
+    },
+    {
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LOGIKA-02"
+        }
+      },
+      "at": "2026-06-07T08:31:15+07:00"
+    },
+    {
+      "input": {
+        "type": "begin"
+      },
+      "at": "2026-06-07T08:31:20+07:00"
+    },
+    {
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      },
+      "at": "2026-06-07T08:31:25+07:00"
+    },
+    {
+      "at": "2026-06-07T08:31:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-06-07T08:31:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-07T08:31:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:31:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "STRUCTURE-02"
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:31:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-07T08:31:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:32:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-06-07T08:32:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-07T08:32:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:32:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-02"
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:32:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-07T08:32:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:32:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "VERBAL": {
+              "base": {
+                "float": 3
+              }
+            },
+            "KUANTITATIF": {
+              "base": {
+                "float": 3
+              }
+            },
+            "LOGIKA": {
+              "base": {
+                "float": 3
+              }
+            },
+            "STRUCTURE": {
+              "base": {
+                "float": 1
+              }
+            },
+            "READING": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 11
+              }
+            }
+          },
+          "items": {
+            "VERBAL-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 4
+                  }
+                }
+              }
+            },
+            "VERBAL-02": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": -1
+                  }
+                }
+              }
+            },
+            "VERBAL-03": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

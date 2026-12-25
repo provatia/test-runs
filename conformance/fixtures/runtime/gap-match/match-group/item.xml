@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="gap-match-match-group" title="Rocky and gas planets" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"/>
+  <qti-item-body>
+    <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
+      <qti-prompt>Complete the sentence.</qti-prompt>
+      <qti-gap-text identifier="Mars" match-max="1">Mars</qti-gap-text>
+      <qti-gap-text identifier="Jupiter" match-max="1" match-group="Gas">Jupiter</qti-gap-text>
+      <qti-gap-text identifier="Venus" match-max="1">Venus</qti-gap-text>
+      <p>A rocky planet is <qti-gap identifier="Rocky"/>, and a gas giant is <qti-gap identifier="Gas" match-group="Jupiter"/>.</p>
+    </qti-gap-match-interaction>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,42 @@
+{
+  "title": "The QTI metadata a resource declares is read with the item it describes",
+  "features": ["P-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-7 Resource Metadata (QTI)",
+      "quote": "Information about an Item, Section, Test, etc. is described as part of the resources specifically and is based upon the 1EdTech QTI-specific metadata."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2.1 Simple Packaging Example",
+      "quote": "Firstly there is QTI metadata, which provides QTI specific metadata"
+    },
+    {
+      "document": "QTI 3 content package manifest XSD, the QTI 3 profile of IMS Content Packaging 1.2",
+      "section": "ResourceMetadata.Type"
+    }
+  ],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "uranus",
+        "kind": "item",
+        "path": "uranus.xml",
+        "identifier": "uranus",
+        "qtiMetadata": {
+          "timeDependent": false,
+          "composite": false,
+          "interactionType": ["choiceInteraction"],
+          "feedbackType": "none",
+          "solutionAvailable": true,
+          "scoringMode": ["responseprocessing"],
+          "toolName": "Hand written",
+          "toolVersion": "1",
+          "toolVendor": "Provatia"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "title": "A package of items and no test yields each item with the files it loads",
+  "features": ["P-4"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-4 Item Instances",
+      "quote": "The package contains qti-assessment-item instances."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2.2 Shared Image Example",
+      "quote": "a dependency can be used to enable the object to be represented by its own resource element within the manifest."
+    }
+  ],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "jupiter",
+        "kind": "item",
+        "path": "jupiter.xml",
+        "identifier": "jupiter",
+        "references": {
+          "images/jupiter.svg": "images/jupiter.svg"
+        }
+      },
+      {
+        "resource": "saturn",
+        "kind": "item",
+        "path": "saturn.xml",
+        "identifier": "saturn",
+        "references": {
+          "images/saturn.svg": "images/saturn.svg"
+        }
+      }
+    ]
+  }
+}

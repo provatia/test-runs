@@ -1,0 +1,428 @@
+{
+  "title": "An operator given NULL for an operand it computes with is NULL, but for qti-is-null, which is true, and qti-container-size, which is 0; a container made of NULLs alone, an empty container, and an empty string are NULL",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2 Item Variables",
+      "quote": "Empty containers and empty strings are always treated as NULL values."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.3 Equal Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.4 Equal Rounded Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.6 Index Expression",
+      "quote": "If n exceeds the number of values in the container (or the sub-expression is NULL) then the result of the index operator is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.7 Inside Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.8 Multiple Expression",
+      "quote": "If no sub-expressions are given (or all are NULL) then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.9 Ordered Expression",
+      "quote": "If no sub-expressions are given (or all are NULL) then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.11 GCD Expression",
+      "quote": "If any of the sub-expressions is NULL, the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.12 LCM Expression",
+      "quote": "If any of the sub-expressions is NULL, the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.13 Min Expression",
+      "quote": "If any of the sub-expressions is NULL, the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.14 Max Expression",
+      "quote": "If any of the sub-expressions is NULL, the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.16 Product Expression",
+      "quote": "If any of the sub-expressions are NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.17 Contains Expression",
+      "quote": "If either sub-expression is NULL then the result of the operator is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.18 Delete Expression",
+      "quote": "If either sub-expression is NULL the result of the operator is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.19 Divide Expression",
+      "quote": "If either of the sub-expressions is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.20 Duration Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.21 Duration LT Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.22 GT Expression",
+      "quote": "If either sub-expression is NULL"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.23 GTE Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.24 Integer Divide Expression",
+      "quote": "If y is 0, or if either of the sub-expressions is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.25 Integer Modulus Expression",
+      "quote": "If y is 0, or if either of the sub-expressions is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.26 LT Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.27 LTE Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.28 Match Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.29 Member Expression",
+      "quote": "If either sub-expression is NULL then the result of the operator is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.30 Power Expression",
+      "quote": "If either or the sub-expressions is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.31 Subtract Expression",
+      "quote": "If either of the sub-expressions is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.32 ContainerSize Expression",
+      "quote": "If the sub-expression is NULL the result is 0."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.33 Integer to Float Expression",
+      "quote": "If the sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.34 IsNull Expression",
+      "quote": "Note that empty containers and empty strings are both treated as NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.35 Not Expression",
+      "quote": "If the sub-expression is NULL then the qti-not operator also results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.36 Random Expression",
+      "quote": "If the sub-expression is NULL then the result is also NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.37 Round Expression",
+      "quote": "If the sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.38 Truncate Expression",
+      "quote": "If the sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.39 Math Operator Expression",
+      "quote": "If any of the sub-expressions is NULL, the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.40 Sum Expression",
+      "quote": "If any of the sub-expressions are NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.41 Pattern Match Expression",
+      "quote": "If the sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.42 Repeat Expression",
+      "quote": "If all sub-expressions are NULL then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.43 RoundTo Expression",
+      "quote": "If the sub-expression is NULL, then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.44 Stats Operator Expression",
+      "quote": "If the sub-expression or any value contained therein is NULL, the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.45 String Match Expression",
+      "quote": "If either sub-expression is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.46 Substring Expression",
+      "quote": "If either sub-expression is NULL then the result of the operator is NULL."
+    }
+  ],
+  "scenarios": ["qti/item-processing#NULL operand"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "EQUAL_FIRST": {
+              "base": null
+            },
+            "EQUAL_SECOND": {
+              "base": null
+            },
+            "GT_FIRST": {
+              "base": null
+            },
+            "GT_SECOND": {
+              "base": null
+            },
+            "GTE_FIRST": {
+              "base": null
+            },
+            "GTE_SECOND": {
+              "base": null
+            },
+            "LT_FIRST": {
+              "base": null
+            },
+            "LT_SECOND": {
+              "base": null
+            },
+            "LTE_FIRST": {
+              "base": null
+            },
+            "LTE_SECOND": {
+              "base": null
+            },
+            "MATCH_FIRST": {
+              "base": null
+            },
+            "MATCH_SECOND": {
+              "base": null
+            },
+            "DURATION_GTE_FIRST": {
+              "base": null
+            },
+            "DURATION_GTE_SECOND": {
+              "base": null
+            },
+            "DURATION_LT_FIRST": {
+              "base": null
+            },
+            "DURATION_LT_SECOND": {
+              "base": null
+            },
+            "SUBTRACT_FIRST": {
+              "base": null
+            },
+            "SUBTRACT_SECOND": {
+              "base": null
+            },
+            "DIVIDE_FIRST": {
+              "base": null
+            },
+            "DIVIDE_SECOND": {
+              "base": null
+            },
+            "POWER_FIRST": {
+              "base": null
+            },
+            "POWER_SECOND": {
+              "base": null
+            },
+            "INTEGER_DIVIDE_FIRST": {
+              "base": null
+            },
+            "INTEGER_DIVIDE_SECOND": {
+              "base": null
+            },
+            "INTEGER_MODULUS_FIRST": {
+              "base": null
+            },
+            "INTEGER_MODULUS_SECOND": {
+              "base": null
+            },
+            "EQUAL_ROUNDED": {
+              "base": null
+            },
+            "STRING_MATCH": {
+              "base": null
+            },
+            "SUBSTRING": {
+              "base": null
+            },
+            "PATTERN_MATCH": {
+              "base": null
+            },
+            "CONTAINS_FIRST": {
+              "base": null
+            },
+            "CONTAINS_SECOND": {
+              "base": null
+            },
+            "MEMBER_VALUE": {
+              "base": null
+            },
+            "MEMBER_CONTAINER": {
+              "base": null
+            },
+            "INSIDE": {
+              "base": null
+            },
+            "NOT": {
+              "base": null
+            },
+            "SUM": {
+              "base": null
+            },
+            "PRODUCT": {
+              "base": null
+            },
+            "MIN": {
+              "base": null
+            },
+            "MAX": {
+              "base": null
+            },
+            "GCD": {
+              "base": null
+            },
+            "LCM": {
+              "base": null
+            },
+            "ROUND": {
+              "base": null
+            },
+            "TRUNCATE": {
+              "base": null
+            },
+            "INTEGER_TO_FLOAT": {
+              "base": null
+            },
+            "ROUND_TO": {
+              "base": null
+            },
+            "ABSOLUTE": {
+              "base": null
+            },
+            "MEAN": {
+              "base": null
+            },
+            "RANDOM": {
+              "base": null
+            },
+            "INDEX": {
+              "base": null
+            },
+            "REPEAT_IS_NULL": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "MULTIPLE_IS_NULL": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ORDERED_IS_NULL": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "DELETE_IS_NULL": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "EMPTY_STRING_IS_NULL": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "EMPTY_STRINGS_MATCH": {
+              "base": null
+            },
+            "SIZE_OF_NULL": {
+              "base": {
+                "integer": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

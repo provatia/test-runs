@@ -1,0 +1,133 @@
+import { activate, MODALITIES } from "@provatia/browser-testing/modalities";
+import type { QtiValue, ResponseId } from "@provatia/kernel-client";
+import { expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
+
+import { itemMarkup } from "../samples/items.ts";
+import { accessibleNodes, labelsOf } from "./accessibility-tree.ts";
+import { placeInteraction, type Placement } from "./placed-item.ts";
+
+/** An inline choice of the moons of Mars, its interaction carrying `attributes`. */
+function moons(attributes = ""): string {
+  return itemMarkup(
+    `<p>Mars has <qti-inline-choice-interaction response-identifier="RESPONSE"${attributes}><qti-inline-choice identifier="X">one moon</qti-inline-choice><qti-inline-choice identifier="Y" xml:lang="en">two  moons</qti-inline-choice></qti-inline-choice-interaction>.</p>`,
+    '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>',
+  );
+}
+
+/**
+ * The list of the inline choice the item renderer shows for `markup`,
+ * placed as `shown` asks.
+ */
+async function placeList(markup: string, shown?: Placement) {
+  const placed = await placeInteraction(
+    markup,
+    "provatia-inline-choice-interaction",
+    shown,
+  );
+  const list = placed.component.shadowRoot?.querySelector("select");
+  if (!list) {
+    throw new Error("the inline choice shows no list");
+  }
+  return { ...placed, list };
+}
+
+test("the interaction's label is shown before the list and names it, and each option carries the id and language of its choice", async () => {
+  const { component, list } = await placeList(
+    itemMarkup(
+      '<p>Mars has <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-label>Number of moons</qti-label><qti-inline-choice identifier="X" id="two" lang="en">two moons</qti-inline-choice></qti-inline-choice-interaction>.</p>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>',
+    ),
+  );
+  expect(component.querySelector('[slot="label"]')?.textContent).toBe(
+    "Number of moons",
+  );
+  const option = list.querySelector('[data-choice-identifier="X"]');
+  expect(["id", "lang"].map((name) => option?.getAttribute(name))).toEqual([
+    "two",
+    "en",
+  ]);
+  expect(await accessibleNodes()).toContainEqual(
+    expect.objectContaining({ role: "combobox", name: "Number of moons" }),
+  );
+});
+
+/**
+ * player/rendering#Inline choice
+ */
+test("picking an option records it, and picking the first option, which stands for no choice, records NULL", async () => {
+  const { list, reported } = await placeList(moons());
+  expect([...list.options].map((option) => option.text)).toEqual([
+    "Choose an answer",
+    "one moon",
+    "two moons",
+  ]);
+  expect(list.options[2]?.lang).toBe("en");
+  await userEvent.selectOptions(list, "Y");
+  expect(reported.get("RESPONSE")).toEqual({
+    base: { identifier: "Y" },
+  });
+  await userEvent.selectOptions(list, "");
+  expect(reported.get("RESPONSE")).toEqual({ base: null });
+});
+
+test("read-only, the list is marked aria-readonly and an option picked with the pointer, touch, or the keyboard gives way to the one recorded", async () => {
+  const responses = { RESPONSE: { base: { identifier: "Y" } } };
+  const { component, list, reported } = await placeList(moons(), {
+    responses,
+    readOnly: true,
+  });
+  const option = list.querySelector<HTMLOptionElement>(
+    '[data-choice-identifier="X"]',
+  );
+  for (const modality of MODALITIES) {
+    await activate(option ?? list, modality);
+  }
+  expect(list.value).toBe("Y");
+  expect(component.response).toEqual(responses.RESPONSE);
+  expect(reported).toEqual(new Map());
+  expect(list.getAttribute("aria-readonly")).toBe("true");
+});
+
+test("the first option shows the interaction's data-prompt, and the list the response recorded", async () => {
+  const { item, list } = await placeList(moons(' data-prompt="Pick one"'));
+  expect(list.options[0]?.text).toBe("Pick one");
+  expect(labelsOf(list)).toEqual([{ text: "Answer", language: "en" }]);
+  const recorded: Record<string, QtiValue> = {
+    RESPONSE: { base: { identifier: "X" } },
+  };
+  item.responses = recorded;
+  await item.updateComplete;
+  expect(list.value).toBe("X");
+});
+
+test("a minimum the kernel names marks the list invalid until a choice is picked", async () => {
+  const { item, list } = await placeList(moons(' min-choices="1"'));
+  item.brokenConstraints = { ["RESPONSE" as ResponseId]: ["min_choices"] };
+  await item.updateComplete;
+  expect(list.getAttribute("aria-invalid")).toBe("true");
+  await userEvent.selectOptions(list, "two moons");
+  expect(list.hasAttribute("aria-invalid")).toBe(false);
+});
+
+test("a class qti-input-width-<n> makes the list at least n characters wide", async () => {
+  const { list } = await placeList(moons(' class="qti-input-width-20"'));
+  const characters = document.createElement("span");
+  characters.style.cssText = "display: inline-block; width: 20ch";
+  list.after(characters);
+  expect(list.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+    characters.getBoundingClientRect().width,
+  );
+});
+
+test("an option holding an image shows its alternative text, and the first option is marked with the locale's language", async () => {
+  const { list } = await placeList(
+    itemMarkup(
+      '<p>The red planet is <qti-inline-choice-interaction response-identifier="RESPONSE" aria-owns="elsewhere"><qti-inline-choice identifier="M"><img src="mars.png" alt="Mars"/></qti-inline-choice></qti-inline-choice-interaction>.</p><p id="elsewhere">Elsewhere</p>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>',
+    ),
+  );
+  expect(list.options[1]?.text).toBe("Mars");
+  expect(list.options[0]?.lang).toBe("en");
+  expect(list.hasAttribute("aria-owns")).toBe(false);
+});

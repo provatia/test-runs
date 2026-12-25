@@ -1,0 +1,30 @@
+/*
+ * The ring of the part `focus`, where the control that the keyboard is on
+ * cannot wear it: around the `provatia-frame` of a control that is not seen;
+ * around the positioned element of a `provatia-cover`, whose link a press
+ * anywhere in that element follows; around the `provatia-text-frame` of a
+ * text and the buttons that change it, which wear a ring of their own; and
+ * around a control that a page places in a component's slot.
+ */
+/* A gap past the element on each side, where the ring touches no text. */
+.provatia-cover > a::after {
+  position: absolute;
+  inset: 0 calc(-1 * var(--provatia-semantic-space-gap-small));
+  border-radius: var(--provatia-semantic-radius-control);
+  content: "";
+}
+
+::slotted(:focus-visible),
+.provatia-frame:has(:focus-visible),
+.provatia-text-frame:has([role="textbox"]:focus-visible),
+.provatia-cover > a:focus-visible::after {
+  outline: var(--provatia-semantic-size-focus-width) solid
+    var(--provatia-semantic-color-focus);
+  outline-offset: var(--provatia-semantic-size-focus-offset);
+}
+
+.provatia-frame :focus-visible,
+.provatia-text-frame [role="textbox"]:focus-visible,
+.provatia-cover > a:focus-visible {
+  outline: none;
+}

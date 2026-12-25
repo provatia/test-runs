@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="tbs-lpdp" title="TBS LPDP">
+  <qti-outcome-declaration identifier="VERBAL" view="candidate" interpretation="Penalaran Verbal, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="23"/>
+  <qti-outcome-declaration identifier="KUANTITATIF" view="candidate" interpretation="Penalaran Kuantitatif, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="25"/>
+  <qti-outcome-declaration identifier="MASALAH" view="candidate" interpretation="Pemecahan Masalah, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="12"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="60"/>
+  <qti-test-part identifier="verbal" title="Penalaran Verbal" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60" max-time="1800"/>
+    <qti-assessment-section identifier="VERBAL" title="Penalaran Verbal" visible="true">
+      <qti-assessment-item-ref identifier="VERBAL-01" href="items/VERBAL-01.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-02" href="items/VERBAL-02.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-03" href="items/VERBAL-03.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-04" href="items/VERBAL-04.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-05" href="items/VERBAL-05.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-06" href="items/VERBAL-06.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-07" href="items/VERBAL-07.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-08" href="items/VERBAL-08.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-09" href="items/VERBAL-09.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-10" href="items/VERBAL-10.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-11" href="items/VERBAL-11.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-12" href="items/VERBAL-12.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-13" href="items/VERBAL-13.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-14" href="items/VERBAL-14.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-15" href="items/VERBAL-15.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-16" href="items/VERBAL-16.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-17" href="items/VERBAL-17.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-18" href="items/VERBAL-18.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-19" href="items/VERBAL-19.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-20" href="items/VERBAL-20.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-21" href="items/VERBAL-21.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-22" href="items/VERBAL-22.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-23" href="items/VERBAL-23.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="petunjuk-kuantitatif" title="Petunjuk Penalaran Kuantitatif" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60"/>
+    <qti-assessment-section identifier="PETUNJUK_KUANTITATIF" title="Petunjuk Penalaran Kuantitatif" visible="true">
+      <qti-assessment-item-ref identifier="PETUNJUK_KUANTITATIF-01" href="items/PETUNJUK_KUANTITATIF-01.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="kuantitatif" title="Penalaran Kuantitatif" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60" max-time="2400"/>
+    <qti-assessment-section identifier="KUANTITATIF" title="Penalaran Kuantitatif" visible="true">
+      <qti-assessment-item-ref identifier="KUANTITATIF-01" href="items/KUANTITATIF-01.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-02" href="items/KUANTITATIF-02.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-03" href="items/KUANTITATIF-03.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-04" href="items/KUANTITATIF-04.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-05" href="items/KUANTITATIF-05.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-06" href="items/KUANTITATIF-06.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-07" href="items/KUANTITATIF-07.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-08" href="items/KUANTITATIF-08.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-09" href="items/KUANTITATIF-09.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-10" href="items/KUANTITATIF-10.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-11" href="items/KUANTITATIF-11.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-12" href="items/KUANTITATIF-12.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-13" href="items/KUANTITATIF-13.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-14" href="items/KUANTITATIF-14.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-15" href="items/KUANTITATIF-15.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-16" href="items/KUANTITATIF-16.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-17" href="items/KUANTITATIF-17.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-18" href="items/KUANTITATIF-18.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-19" href="items/KUANTITATIF-19.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-20" href="items/KUANTITATIF-20.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-21" href="items/KUANTITATIF-21.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-22" href="items/KUANTITATIF-22.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-23" href="items/KUANTITATIF-23.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-24" href="items/KUANTITATIF-24.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-25" href="items/KUANTITATIF-25.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="petunjuk-masalah" title="Petunjuk Pemecahan Masalah" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60"/>
+    <qti-assessment-section identifier="PETUNJUK_MASALAH" title="Petunjuk Pemecahan Masalah" visible="true">
+      <qti-assessment-item-ref identifier="PETUNJUK_MASALAH-01" href="items/PETUNJUK_MASALAH-01.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="masalah" title="Pemecahan Masalah" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60" max-time="1200"/>
+    <qti-assessment-section identifier="MASALAH" title="Pemecahan Masalah" visible="true">
+      <qti-assessment-item-ref identifier="MASALAH-01" href="items/MASALAH-01.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-02" href="items/MASALAH-02.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-03" href="items/MASALAH-03.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-04" href="items/MASALAH-04.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-05" href="items/MASALAH-05.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-06" href="items/MASALAH-06.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-07" href="items/MASALAH-07.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-08" href="items/MASALAH-08.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-09" href="items/MASALAH-09.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-10" href="items/MASALAH-10.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-11" href="items/MASALAH-11.xml"/>
+      <qti-assessment-item-ref identifier="MASALAH-12" href="items/MASALAH-12.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="VERBAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VERBAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KUANTITATIF">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KUANTITATIF"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MASALAH">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MASALAH"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VERBAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KUANTITATIF"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MASALAH"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

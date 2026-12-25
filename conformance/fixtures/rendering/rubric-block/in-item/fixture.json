@@ -1,0 +1,27 @@
+{
+  "title": "A rubric block of the item for candidates is shown in the item body",
+  "features": ["I-11", "Q-2", "I-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-11 Rubric Block",
+      "quote": "A rubric block identifies part of the content that represents instructions to one or more of the actors that view the item."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.6 Rubric Blocks",
+      "quote": "A rubric block identifies part of the content that represents instructions (candidate instructions, scoring instructions, authoring instructions, etc.) to one or more of the actors that view the item in the context of their role."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Use a pencil",
+        "after": "Answer on the sheet you were given."
+      }
+    ]
+  }
+}

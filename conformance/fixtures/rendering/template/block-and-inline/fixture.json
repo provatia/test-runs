@@ -1,0 +1,26 @@
+{
+  "title": "The template block and template inline of the item as presented are shown, the block on lines of its own",
+  "features": ["I-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.7.1 Using Template Variables in an Item's Body",
+      "quote": "Template variables can also be used to conditionally control content through qti-template-block and qti-template-inline objects in a similar way to outcome variables with feedback."
+    }
+  ],
+  "scenarios": ["player/rendering#Template block"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Give the distance in kilometres.",
+        "block": true
+      },
+      {
+        "text": "km"
+      }
+    ]
+  }
+}

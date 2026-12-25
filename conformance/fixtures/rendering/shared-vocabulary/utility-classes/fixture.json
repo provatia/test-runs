@@ -1,0 +1,337 @@
+{
+  "title": "The classes of section 2 of the shared vocabulary give content the display, alignment, size, spacing, list style, writing mode, float, and text style they name",
+  "features": ["I-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-20 QTI Shared CSS Classes"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.1 Display CSS"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.2 Special Flex Styles"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.3 Margin CSS"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.4 Padding CSS"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.5 Horizontal Alignment"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.6 Vertical alignment"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.7 Height styles"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.8 Width Styles"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.10 List Styles"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.12 Other QTI 3 Presentation Utilities"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.13 Writing Mode Classes"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.14 Float Classes"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.15 Text Orientation Classes"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.16 Text Combine Upright Classes"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "display-inline",
+        "style": {
+          "display": "inline"
+        }
+      },
+      {
+        "id": "display-inline-block",
+        "style": {
+          "display": "inline-block"
+        }
+      },
+      {
+        "id": "display-flex",
+        "style": {
+          "display": "flex"
+        }
+      },
+      {
+        "id": "display-inline-flex",
+        "style": {
+          "display": "inline-flex"
+        }
+      },
+      {
+        "id": "display-grid",
+        "style": {
+          "display": "grid"
+        }
+      },
+      {
+        "id": "display-inline-grid",
+        "style": {
+          "display": "inline-grid"
+        }
+      },
+      {
+        "id": "display-table",
+        "style": {
+          "display": "table"
+        }
+      },
+      {
+        "id": "display-table-cell",
+        "style": {
+          "display": "table-cell"
+        }
+      },
+      {
+        "id": "display-table-row",
+        "style": {
+          "display": "table-row"
+        }
+      },
+      {
+        "id": "display-list-item",
+        "style": {
+          "display": "list-item"
+        }
+      },
+      {
+        "id": "display-block",
+        "style": {
+          "display": "block"
+        }
+      },
+      {
+        "id": "display-inherit",
+        "style": {
+          "display": "block"
+        }
+      },
+      {
+        "id": "visually-hidden",
+        "style": {
+          "position": "fixed",
+          "width": "1px",
+          "height": "1px"
+        }
+      },
+      {
+        "id": "flex-direction-column",
+        "style": {
+          "flex-direction": "column"
+        }
+      },
+      {
+        "id": "flex-grow-1",
+        "style": {
+          "flex-grow": "1"
+        }
+      },
+      {
+        "id": "margin-3",
+        "style": {
+          "margin-top": "16px",
+          "margin-right": "16px",
+          "margin-bottom": "16px",
+          "margin-left": "16px"
+        }
+      },
+      {
+        "id": "margin-x-3",
+        "style": {
+          "margin-right": "16px",
+          "margin-left": "16px"
+        }
+      },
+      {
+        "id": "padding-x-5",
+        "style": {
+          "padding-right": "48px",
+          "padding-left": "48px"
+        }
+      },
+      {
+        "id": "align-center",
+        "style": {
+          "text-align": "center"
+        }
+      },
+      {
+        "id": "align-right",
+        "style": {
+          "text-align": "right"
+        }
+      },
+      {
+        "id": "align-left",
+        "style": {
+          "text-align": "left"
+        }
+      },
+      {
+        "id": "valign-top",
+        "style": {
+          "vertical-align": "top"
+        }
+      },
+      {
+        "id": "valign-middle",
+        "style": {
+          "vertical-align": "middle"
+        }
+      },
+      {
+        "id": "valign-bottom",
+        "style": {
+          "vertical-align": "bottom"
+        }
+      },
+      {
+        "id": "valign-baseline",
+        "style": {
+          "vertical-align": "baseline"
+        }
+      },
+      {
+        "id": "height-24",
+        "style": {
+          "height": "96px"
+        }
+      },
+      {
+        "id": "height-full",
+        "style": {
+          "height": "96px"
+        }
+      },
+      {
+        "id": "width-96",
+        "style": {
+          "width": "384px"
+        }
+      },
+      {
+        "id": "width-1-4",
+        "style": {
+          "width": "96px"
+        }
+      },
+      {
+        "id": "width-full",
+        "style": {
+          "width": "384px"
+        }
+      },
+      {
+        "id": "fullwidth",
+        "style": {
+          "width": "384px"
+        }
+      },
+      {
+        "id": "list-style-type-upper-roman",
+        "style": {
+          "list-style-type": "upper-roman"
+        }
+      },
+      {
+        "id": "underline",
+        "style": {
+          "text-decoration-line": "underline"
+        }
+      },
+      {
+        "id": "italic",
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "id": "writing-mode-vertical-rl",
+        "style": {
+          "writing-mode": "vertical-rl"
+        }
+      },
+      {
+        "id": "writing-mode-vertical-lr",
+        "style": {
+          "writing-mode": "vertical-lr"
+        }
+      },
+      {
+        "id": "writing-mode-horizontal-tb",
+        "style": {
+          "writing-mode": "horizontal-tb"
+        }
+      },
+      {
+        "id": "float-left",
+        "style": {
+          "float": "left"
+        }
+      },
+      {
+        "id": "float-right",
+        "style": {
+          "float": "right"
+        }
+      },
+      {
+        "id": "float-clearfix",
+        "style": {
+          "height": "96px"
+        }
+      },
+      {
+        "id": "text-orientation-upright",
+        "style": {
+          "text-orientation": "upright"
+        }
+      },
+      {
+        "id": "text-combine-upright-all",
+        "style": {
+          "text-combine-upright": "all"
+        }
+      }
+    ],
+    "hidden": [
+      {
+        "text": "Neither moon is round."
+      }
+    ]
+  }
+}

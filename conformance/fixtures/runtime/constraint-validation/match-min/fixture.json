@@ -1,0 +1,249 @@
+{
+  "title": "A choice in fewer pairs than its match-min, whether an associable hotspot, a gap text, a gap image, or a simple associable choice, keeps the attempt open while validate-responses is enabled",
+  "features": ["Q-6", "Q-7", "Q-8", "Q-13", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.9 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of choices this choice must be associated with to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.58.6 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of gaps this choice must be associated with to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.56.6 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of gaps this choice must be associated with to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.7 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of choices this choice must be associated with to form a valid response."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ROUTES": {
+            "list": {
+              "pair": [["Venus", "Mars"]]
+            }
+          },
+          "ORBITS": {
+            "list": {
+              "directedPair": [["Mercury", "G1"]]
+            }
+          },
+          "MOONS": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Earth"],
+                ["Moonlet", "Mars"],
+                ["Moonlet", "Mars"]
+              ]
+            }
+          },
+          "PLANETS": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Deimos", "Mars"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ROUTES": {
+            "list": {
+              "pair": [["Venus", "Earth"]]
+            }
+          },
+          "ORBITS": {
+            "list": {
+              "directedPair": [["Venus", "G1"]]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ORBITS": {
+            "list": {
+              "directedPair": [["Mercury", "G1"]]
+            }
+          },
+          "MOONS": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Earth"],
+                ["Moonlet", "Mars"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "MOONS": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Earth"],
+                ["Moonlet", "Mars"],
+                ["Moonlet", "Mars"]
+              ]
+            }
+          },
+          "PLANETS": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Titan", "Saturn"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PLANETS": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Deimos", "Mars"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

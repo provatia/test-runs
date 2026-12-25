@@ -1,0 +1,65 @@
+{
+  "title": "A choice interaction with an orientation, and sliders with an orientation, a reversed sense, and step labels, record what the candidate chooses, however the player follows these hints",
+  "features": ["Q-2", "Q-19"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30.4 \"orientation\" Characteristic Description",
+      "quote": "The orientation characteristic provides a hint to rendering systems that the choices have an inherent vertical or horizontal interpretation."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.4 \"step-label\" Characteristic Description",
+      "quote": "It is unlikely that delivery engines will be able to guarantee to label steps so this attribute should be treated only as request."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.5 \"orientation\" Characteristic Description",
+      "quote": "The orientation attribute provides a hint to rendering systems that the slider is being used to indicate the value of a quantity with an inherent vertical or horizontal interpretation."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.6 \"reverse\" Characteristic Description",
+      "quote": "The reverse attribute provides a hint to rendering systems that the slider is being used to indicate the value of a quantity for which the normal sense of the upper and lower bounds is reversed."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "PLANET",
+      "choice": "Mars"
+    },
+    {
+      "type": "slide",
+      "interaction": "DEPTH",
+      "value": 7
+    },
+    {
+      "type": "slide",
+      "interaction": "MOONS",
+      "value": 2
+    }
+  ],
+  "expect": {
+    "responses": {
+      "PLANET": {
+        "base": {
+          "identifier": "Mars"
+        }
+      },
+      "DEPTH": {
+        "base": {
+          "integer": 7
+        }
+      },
+      "MOONS": {
+        "base": {
+          "integer": 2
+        }
+      }
+    }
+  }
+}

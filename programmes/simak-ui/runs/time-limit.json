@@ -1,0 +1,105 @@
+{
+  "title": "Kemampuan Verbal closes at 30 minutes, going on to Kemampuan Kuantitatif, whose questions alone then open, and the answer given before counts",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-06-07T08:30:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-06-07T08:30:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-07T08:30:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T08:59:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VERBAL-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": { "verbal": 1 }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T09:00:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VERBAL-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "kuantitatif",
+            "item": "KUANTITATIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-07T09:00:06+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-06-07T09:00:11+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-06-07T09:00:16+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-06-07T09:00:21+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "VERBAL": {
+              "base": {
+                "float": 4
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 4
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

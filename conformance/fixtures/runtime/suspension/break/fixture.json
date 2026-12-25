@@ -1,0 +1,111 @@
+{
+  "title": "A session suspended for a break and resumed keeps the response given before it, in the same attempt, and scores it as if there had been no break",
+  "features": ["I-1", "A-11"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-11 breaks",
+      "quote": "For candidates who have breaks in their PNP, they can pause an assessment to take a break, and return to the assessment without losing any response data, or incurring scoring penalties."
+    }
+  ],
+  "interpretations": ["INT-114"],
+  "subject": {
+    "test": "test.xml",
+    "pnp": "pnp.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "suspend"
+      },
+      "expect": {
+        "test": {
+          "state": "suspended"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:16:00Z",
+      "input": {
+        "type": "resume"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                },
+                "numAttempts": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:16:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                },
+                "numAttempts": {
+                  "base": {
+                    "integer": 1
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

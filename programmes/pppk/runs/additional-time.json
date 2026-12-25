@@ -1,0 +1,43 @@
+{
+  "title": "Seconds added to each part give the first part the 150 minutes, and the interview the 15 minutes, that the decree sets for a blind applicant",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2024-12-02T08:00:00+07:00",
+    "seed": 1,
+    "additionalSeconds": {
+      "SELEKSI_KOMPETENSI": 1800,
+      "SELEKSI_WAWANCARA": 300
+    },
+    "expect": {
+      "test": {
+        "remaining": {
+          "SELEKSI_KOMPETENSI": 9000
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2024-12-02T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2024-12-02T08:01:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "SELEKSI_WAWANCARA": 900
+          }
+        }
+      }
+    }
+  ]
+}

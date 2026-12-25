@@ -1,0 +1,177 @@
+{
+  "title": "A gap match interaction takes pairs from its gap texts to its gaps, each gap filled once and each text used up to its match-max",
+  "features": ["Q-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-6 Gap Match Interaction",
+      "quote": "The choices represent the source of the pairing and gaps the targets. Each gap can have at most one choice associated with it. The maximum occurrence of the choices is controlled by the match-max characteristic of GapChoiceInteraction."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.58.5 \"match-max\" Characteristic Description",
+      "quote": "The maximum number of choices this choice may be associated with."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [["G1", "Mercury"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Mercury", "G1"],
+                ["Venus", "G1"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Mercury", "G1"],
+                ["Mercury", "G2"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [["Mercury", "G3"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Venus", "G2"],
+                ["Mercury", "G1"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "directedPair": [
+                  ["Venus", "G2"],
+                  ["Mercury", "G1"]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

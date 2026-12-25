@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="READING-01-passage" title="Reading" xml:lang="id">
+  <qti-stimulus-body>
+    <div xml:lang="ja">
+      <h3><ruby>図書館<rt>としょかん</rt></ruby></h3>
+      <p><ruby>日曜日<rt>にちようび</rt></ruby>に <ruby>友<rt>とも</rt></ruby>だちと <ruby>図書館<rt>としょかん</rt></ruby>へ <ruby>行<rt>い</rt></ruby>きました。 <ruby>図書館<rt>としょかん</rt></ruby>は <ruby>駅<rt>えき</rt></ruby>の <ruby>前<rt>まえ</rt></ruby>に あります。 わたしは <ruby>本<rt>ほん</rt></ruby>を <ruby>読<rt>よ</rt></ruby>みました。 <ruby>友<rt>とも</rt></ruby>だちは <ruby>手紙<rt>てがみ</rt></ruby>を <ruby>書<rt>か</rt></ruby>きました。 それから、いっしょに お<ruby>茶<rt>ちゃ</rt></ruby>を <ruby>飲<rt>の</rt></ruby>みました。</p>
+    </div>
+  </qti-stimulus-body>
+</qti-assessment-stimulus>

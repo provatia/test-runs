@@ -1,0 +1,690 @@
+# qti/test-processing Specification
+
+## Purpose
+
+Executes one test session: assembly, navigation, submission, branching, adaptive sections, time, outcome processing, and test feedback.
+
+## Requirements
+
+### Requirement: Test structure
+The library SHALL execute tests of one or more test parts, each holding one or more sections; a section holds item references and further sections to any depth, and is defined inline or by reference to a section document.
+
+#### Scenario: Two test parts
+- **WHEN** a test with two test parts is started
+- **THEN** the session begins in the first part and enters the second when the first ends
+
+#### Scenario: Nested and referenced sections
+- **WHEN** a test part contains a section that nests a second section and includes a third by reference
+- **THEN** the items of all three sections belong to the session in document order
+
+### Requirement: Section documents merged in place
+The section of a document SHALL behave as one defined in the place of its reference, whatever the identifiers of the two: "the document that contains the reference, with the refered-to section merged in, should behave exactly the same as a document that has all the same sections aggregated in one document" (QTI 3.0.1 information model, section 7.5). The items of the section are in both identifiers, and a branch rule MAY target either.
+
+#### Scenario: Section document in the place of its reference
+- **WHEN** a section that shuffles its members holds an invisible section with `keep-together="false"`, and another test includes that section from a section document by a reference of another identifier
+- **THEN** sessions of both tests with the same seed present the same items in the same order
+
+### Requirement: Test that presents no item
+The library SHALL reject the creation of a session of a test that presents no item, one whose sections hold no item reference, reporting that the test presents no item. Such a test is valid content (`specs/qti/content-model` "Read QTI 3.0.1 documents").
+
+#### Scenario: Test whose only section references no item
+- **WHEN** a session is created for a test whose only section references no item
+- **THEN** the library rejects it, reporting that the test presents no item, and no session exists
+
+### Requirement: Selection and ordering
+The library SHALL apply the selection and ordering rules of each non-adaptive section when a test session is created, deriving every random choice from the supplied seed and honouring `required`, `fixed`, `with-replacement`, `visible`, and `keep-together`.
+
+#### Scenario: Four of ten selected
+- **WHEN** a section with ten item references declares selection of four, with one reference marked `required`
+- **THEN** the session contains exactly four of the items, including the required one
+
+#### Scenario: Selection with replacement
+- **WHEN** a section with one templated item declares selection of five with replacement
+- **THEN** the session contains five instances of the item, each with its own item session
+
+#### Scenario: Invisible section shuffled with its parent
+- **WHEN** a shuffled section contains a section with `visible="false"` and `keep-together="false"`
+- **THEN** the inner section's items are mixed with the outer section's items
+
+#### Scenario: Same seed, same assembly
+- **WHEN** two sessions of the same test are created with the same seed
+- **THEN** both contain the same items in the same order
+
+### Requirement: Navigation modes
+The library SHALL enforce the navigation mode of each test part: in `linear` mode the candidate proceeds through items in order and cannot return to an earlier item; in `nonlinear` mode a move to any item in the part is accepted.
+
+#### Scenario: Returning in a linear part
+- **WHEN** a candidate in a linear test part requests an item earlier than the current one
+- **THEN** the library rejects the request and the position is unchanged
+
+#### Scenario: Returning in a nonlinear part
+- **WHEN** a candidate at the third item `i3` of a nonlinear test part requests the first item `i1`
+- **THEN** the library accepts the move and the position is `i1`
+
+### Requirement: Available moves
+At every position the library SHALL report the moves available to the candidate: whether a next item and a previous item can be reached, which items can be moved to directly, and whether the candidate may end the test.
+
+#### Scenario: Moves in a linear part
+- **WHEN** a session is at the first of the items `i1`, `i2`, and `i3` of a linear test part, the test's only part
+- **THEN** the library reports a next item, no previous item, no item to move to directly, and that the test may be ended
+
+#### Scenario: Moves in a nonlinear part
+- **WHEN** a session is at the second of the items `i1`, `i2`, and `i3` of a nonlinear test part, the test's only part
+- **THEN** the library reports a next item, a previous item, `i1`, `i2`, and `i3` as items to move to directly, and that the test may be ended
+
+### Requirement: Submission modes
+The library SHALL enforce the submission mode of each test part: in `individual` mode an item's responses are processed when that item is submitted; in `simultaneous` mode all responses in the part are processed when the part ends and each item allows exactly one attempt at it.
+
+#### Scenario: Simultaneous submission
+- **WHEN** a candidate answers items in a simultaneous test part
+- **THEN** no item outcomes are computed until the part ends, and all are computed when it ends
+
+#### Scenario: Second attempt at an item in a simultaneous part
+- **WHEN** a candidate tries to begin a second attempt at an item in a simultaneous test part
+- **THEN** the library rejects it
+
+### Requirement: Moving on submits in a linear part
+In a test part navigated in `linear` mode with `individual` submission, a move to the next item SHALL submit the item left, as a submission of it would, and close its session, since the candidate cannot return to it. Response processing and outcome processing SHALL run before the move evaluates branch rules and pre-conditions, and the move SHALL be rejected when the submission would be.
+
+#### Scenario: Moving on in a linear part with individual submission
+- **WHEN** a candidate in a linear test part with individual submission responds correctly to an item whose branch rule targets a later item when the item's `SCORE` is at least 1, and moves to the next item without submitting it
+- **THEN** the item's session is closed with its `SCORE` of 1, outcome processing has run, and the session is at the branch rule's target
+
+#### Scenario: Moving on with a response that breaks a validated constraint
+- **WHEN** a candidate in a linear test part with individual submission, under an effective `validate-responses` of true, moves on from a choice item whose interaction has `min-choices="2"` with one choice selected
+- **THEN** the library rejects the move and the item remains open with its response unchanged
+
+### Requirement: Item session control
+The library SHALL enforce item session control (`max-attempts`, `show-feedback`, `allow-review`, `show-solution`, `allow-comment`, `allow-skipping`, `validate-responses`) as declared on a test part, section, or item reference, with the nearest declaration taking precedence.
+
+#### Scenario: Skipping not allowed
+- **WHEN** a candidate in a part with `allow-skipping="false"` requests the next item without having responded to the current one
+- **THEN** the library rejects the request
+
+#### Scenario: Item without response variables
+- **WHEN** a candidate in a linear part with individual submission and `allow-skipping="false"` requests the next item at an item that declares no response variable
+- **THEN** the library moves to the next item, since such an item cannot be skipped (QTI 3.0.1 information model, section 7.19.6)
+
+#### Scenario: Skipping in a part that submits simultaneously
+- **WHEN** a candidate in a linear part with simultaneous submission and `allow-skipping="false"` requests the next item without having responded to the current one
+- **THEN** the library moves to the next item, since `allow-skipping` applies only in a part with individual submission (section 7.19.6)
+
+#### Scenario: Feedback after the last attempt
+- **WHEN** the last attempt at a non-adaptive item ends, and the effective `show-feedback` is true for one item reference of it and false for another
+- **THEN** the first is presented with its feedback, and the second with its feedback withheld, as `specs/qti/item-processing` "Presented content with feedback withheld" defines it
+
+#### Scenario: Review not allowed
+- **WHEN** the last attempt at an item ends and its effective `allow-review` is false
+- **THEN** the library presents nothing of the item
+
+#### Scenario: Feedback of an adaptive item
+- **WHEN** response processing completes an adaptive item whose effective `show-feedback` is false and `allow-review` is true
+- **THEN** the item is presented with its feedback, since "the setting of show-feedback should be ignored for adaptive items when allow-review is 'true'" (QTI 3.0.1 information model, section 7.19.3)
+
+#### Scenario: Attempts exhausted
+- **WHEN** a candidate submits an item for the second time and the effective `max-attempts` is 1
+- **THEN** the library rejects the submission
+
+#### Scenario: Candidate comment
+- **WHEN** a candidate attaches a comment to an item whose effective `allow-comment` is true
+- **THEN** the comment is held with the item session and does not affect its outcomes
+
+#### Scenario: Inherited setting
+- **WHEN** a test part declares `show-solution="true"` and an item reference inside it declares nothing
+- **THEN** the effective `show-solution` of that item is true, though the default is false
+
+### Requirement: Template defaults
+The library SHALL evaluate an item reference's template defaults, which may read the test's outcomes and its items' variables, on entering the item in a linear test part and on entering a nonlinear test part, as the QTI 3.0.1 information model, section 5.152, times them, and SHALL give the values to the item's session. A value that is NULL, or not of its variable's cardinality and base type, SHALL leave the declared default (interpretation INT-082).
+
+#### Scenario: Template default reading an item in a linear part
+- **WHEN** in a linear part the template default of `I2` reads `I1.EARNED`, and the candidate answers `I1` for a score of 5 and moves on
+- **THEN** the template variable of `I2` starts at 5
+
+#### Scenario: Template default reading an item in a nonlinear part
+- **WHEN** in a nonlinear part the template default of `I2` reads `I1.EARNED`, and the candidate submits `I1` for a score of 5 before beginning `I2`
+- **THEN** the template variable of `I2` starts at 0, the score `I1` held when the part started
+
+### Requirement: Pre-conditions
+In a linear test part, the library SHALL evaluate the pre-conditions of an item reference or section before entering it and SHALL skip it when any is false. Pre-conditions on test parts SHALL always be evaluated; those on the sections and item references of a nonlinear test part SHALL be ignored.
+
+#### Scenario: Section skipped
+- **WHEN** a section's pre-condition requires an earlier outcome to exceed 5 and that outcome is 3
+- **THEN** the session skips the section and presents none of its items
+
+#### Scenario: Section whose pre-condition draws a random number
+- **WHEN** the pre-condition of a section of three items holds when a random integer from 0 to 1 is 0
+- **THEN** the session, whatever its seed, presents the three items or none of them
+
+#### Scenario: Pre-condition on a test part
+- **WHEN** the second of two nonlinear test parts carries a pre-condition that is false when the first part ends
+- **THEN** the session skips the second part and the test ends
+
+#### Scenario: Pre-condition in a nonlinear part
+- **WHEN** an item reference in a nonlinear part carries a false pre-condition
+- **THEN** the item remains available to the candidate
+
+### Requirement: Branch rules
+In a linear test part, the library SHALL evaluate the branch rules of an item reference or section after it has been presented: those of a section when the session goes on past it, also where its last items are skipped or its maximum time ends it. It SHALL evaluate the branch rules of a test part when the part ends, whatever its navigation mode. When a rule is true, the library SHALL jump forward to its target, honouring the reserved targets `EXIT_SECTION`, `EXIT_TESTPART`, and `EXIT_TEST`.
+
+#### Scenario: Branch to a later item
+- **WHEN** an item's branch rule is true and targets an item three positions later
+- **THEN** the session moves to the target and the items between are not presented
+
+#### Scenario: Branch rule of a section whose last item is skipped
+- **WHEN** the pre-condition of a section's last item is false, and the section carries a true branch rule that targets the section after the next
+- **THEN** the session moves from the section's last presented item to the target, and the section between is not presented
+
+#### Scenario: Branch rule on a nonlinear test part
+- **WHEN** the first of three test parts is navigated in nonlinear mode, carries a true branch rule targeting the third, and the candidate ends it
+- **THEN** the session moves to the third part and the second is not presented
+
+#### Scenario: Exit from the test
+- **WHEN** a branch rule targeting `EXIT_TEST` is true
+- **THEN** the test session ends
+
+#### Scenario: Exit from the section
+- **WHEN** a branch rule targeting `EXIT_SECTION` is true at the second of five items in a section
+- **THEN** the session moves to whatever follows the section
+
+#### Scenario: Exit from the test part
+- **WHEN** a branch rule targeting `EXIT_TESTPART` is true
+- **THEN** the current test part ends and the next begins
+
+### Requirement: Branch rules to what is not presented
+The library SHALL pass over a branch rule whose target the session does not present ahead.
+
+#### Scenario: Branch rule to an item the session does not present
+- **WHEN** an item's branch rule is true and targets an item that the selection of its section left out
+- **THEN** the session moves on as it would were the rule absent
+
+### Requirement: Adaptive sections
+For a section declared with adaptive selection, the library SHALL present only the items a CAT engine selects. It SHALL ask its caller for the first stage when the section is entered and for the next when a stage is exhausted, supplying the item results to report; SHALL merge the outcome variables the engine returns with a stage; and SHALL end the section when the engine returns no further items. Pre-conditions and branch rules on its items SHALL be ignored.
+
+#### Scenario: Stage of two items
+- **WHEN** an adaptive section is entered and the caller supplies a stage of two item identifiers
+- **THEN** the session presents those two items in the order given
+
+#### Scenario: Adaptive section document of another identifier
+- **WHEN** a test part holds an ordinary section, an adaptive section, and a reference `R` to a section document whose section is the adaptive section `A2`, and the first item's branch rule targets `R` or `A2`
+- **THEN** the library reads the test, and the session moves from that item to `A2`, presents the stage its caller supplies, and goes on to what follows the reference, as it does where the part holds `A2` itself
+
+#### Scenario: No further items
+- **WHEN** the caller reports that the engine returned no further items
+- **THEN** the section ends and the session continues with whatever follows it
+
+#### Scenario: Two adaptive sections one after the other in a nonlinear part
+- **WHEN** a nonlinear test part holds two adaptive sections, one directly after the other, and the caller reports that the engine of the first returned no further items
+- **THEN** the session awaits the first stage of the second
+
+#### Scenario: Engine outcomes
+- **WHEN** the caller supplies a stage carrying the outcome variable `THETA` with the value 0.4
+- **THEN** the test session holds `THETA` with the value 0.4
+
+#### Scenario: Branch rule on an adaptive item
+- **WHEN** an item of an adaptive section carries a branch rule that is true
+- **THEN** the rule is ignored and the next item is the next of the stage
+
+#### Scenario: Pre-condition on an adaptive item
+- **WHEN** the caller supplies a stage of `q3` and `q5`, and `q5` carries a pre-condition that is false
+- **THEN** the session presents `q3` and then `q5`
+
+### Requirement: Outcomes a CAT engine may set
+The library SHALL take from the outcome variables a CAT engine returns those the test declares `externalMachine` and those it does not declare, which it SHALL hold "as if there were an outcome declaration" (CAT 1.0 implementation guide, section 4.3.2). It SHALL ignore one that names a context variable, `duration`, or an outcome the test declares otherwise.
+
+#### Scenario: Outcome the test computes
+- **WHEN** a test declares `TOTAL` without `external-scored`, and a stage reports `THETA`, declared `externalMachine`, and `TOTAL`
+- **THEN** the session holds the stage's `THETA`, and `TOTAL` keeps its value
+
+#### Scenario: Outcome the test does not declare
+- **WHEN** a stage reports `THETA` with the value 0.4 to a test that declares no `THETA`
+- **THEN** the session presents the stage and holds `THETA` with the value 0.4, as does the session saved and restored
+
+### Requirement: Outcomes of items a CAT engine may set
+The library SHALL merge the outcome variables a CAT engine returns for an item that this stage or an earlier one of its section names into the item's: those the item declares `externalMachine` and those it does not declare. It SHALL ignore any other, and any of another item. Response processing, a re-evaluation, and the session saved and restored SHALL keep the values.
+
+#### Scenario: Outcome of an item
+- **WHEN** a stage reports `DIFFICULTY`, declared `externalMachine`, `EXPOSURE`, which the item does not declare, and `SCORE`, which response processing sets, for an item answered in the stage before
+- **THEN** the item holds the stage's `DIFFICULTY` and `EXPOSURE`, and `SCORE` keeps its value
+
+#### Scenario: Outcome of an item not presented
+- **WHEN** a stage reports an outcome variable of an item of the pool that no stage has named
+- **THEN** the session presents the stage, and ignores the variable
+
+### Requirement: Outcomes of another CAT engine
+The library SHALL ignore an outcome variable a CAT engine returns when another CAT engine has set it in the same session (CAT 1.0 implementation guide, section 4.3.2). The engine of an adaptive section is the `href` of its `qti-adaptive-engine-ref`.
+
+#### Scenario: Outcome of another engine
+- **WHEN** the engine of an adaptive section has set `THETA`, and the engine of a later section, at another `href`, reports it too
+- **THEN** `THETA` keeps the value of the first engine
+
+### Requirement: Branch rules into an adaptive section
+The library SHALL ignore a branch rule that targets an item of an adaptive section: "Branch rules which target items in an adaptive section are also not permitted, and such branch rules should also be ignored" (CAT 1.0 implementation guide, section 2.3).
+
+#### Scenario: Branch rule into an adaptive section
+- **WHEN** an item before an adaptive section carries a true branch rule that targets an item of the section
+- **THEN** the rule is ignored, and the session moves on as it would were the rule absent
+
+### Requirement: Items outside the pool
+The library SHALL reject a stage that names an item reference the adaptive section does not hold, leaving the session unchanged and still awaiting a stage.
+
+#### Scenario: Item outside the pool
+- **WHEN** the caller supplies an item identifier the section does not reference
+- **THEN** the library rejects the stage, the session is unchanged, and it still awaits a stage
+
+### Requirement: Item results for a CAT engine
+When a session requests a stage of an adaptive section, the library SHALL supply the results of the items presented since the previous request, or in a test part navigated in nonlinear mode of every item the section has presented, whose responses may have changed since (interpretation INT-059), in the JSON form of item results that CAT 1.0 prescribes.
+
+#### Scenario: Results of a two-item stage
+- **WHEN** a stage of two items is exhausted
+- **THEN** the request for the next stage carries two item results, each with its identifier, datestamp, session status, and outcome variables
+
+#### Scenario: Views of an outcome in the results of an item
+- **WHEN** an answered item declares its `SCORE` with `view="scorer testConstructor"`
+- **THEN** its result lists `scorer` and `testConstructor` as the views of `SCORE` (CAT 1.0 information model, section 7.1.9.4)
+
+#### Scenario: Undeclared outcome in the results of an item
+- **WHEN** a stage has set `EXPOSURE` for an item that does not declare it, and the item is answered
+- **THEN** the result of the item in the next request holds `EXPOSURE` with its value
+
+### Requirement: Item results in a part that submits simultaneously
+In a test part with `simultaneous` submission, the results a stage request carries SHALL hold the outcomes response processing gives each item's responses so far, and the attempt at the item SHALL stay open until the part ends (CAT 1.0 implementation guide, section 2.4).
+
+#### Scenario: Results of a part that submits simultaneously
+- **WHEN** a candidate in a linear part with simultaneous submission answers the only item of a stage correctly and moves on
+- **THEN** the request for the next stage carries the item's result with the status `final` and a `SCORE` of 1, and the item's session is not closed until the part ends
+
+### Requirement: Cutting an adaptive section short
+The library SHALL end an adaptive section that is awaiting a stage when its caller reports that no stage will come, keeping the items already presented and continuing with whatever follows the section.
+
+#### Scenario: Engine unable to supply a stage
+- **WHEN** the caller reports that the engine cannot supply the next stage
+- **THEN** the section ends with the items already presented and the session continues
+
+### Requirement: Maximum time limits
+The library SHALL enforce the maximum time limits declared on a timed unit: the test, a test part, a section, or an item reference that declares time limits, named by its identifier. Each is measured as QTI defines duration for that timed unit from the supplied timestamps. When a maximum elapses, the library SHALL end that timed unit and close its item sessions, except as "End of a timed unit that allows late submission" states.
+
+#### Scenario: Elapsed section maximum
+- **WHEN** the maximum time of the current section elapses in a linear part with a following section
+- **THEN** the item sessions of the elapsed section are closed and the session moves to the first item of the next section
+
+#### Scenario: Elapsed item maximum without a response
+- **WHEN** the maximum time of the current item elapses before any response in a linear part with individual submission and `allow-skipping="false"`, and the candidate requests the next item
+- **THEN** the item session is closed and the session moves to the next item, since the candidate did not skip the item, as entry INT-081 of the interpretation record reads it
+
+### Requirement: Late submission
+The library SHALL accept a response that arrives after the maximum time of its timed unit has elapsed only when that timed unit's time limits set `allow-late-submission` to true, and SHALL reject it otherwise, leaving the session unchanged.
+
+#### Scenario: Late submission not allowed
+- **WHEN** a response arrives 30 seconds after an item's maximum time of 5 minutes and `allow-late-submission` is false
+- **THEN** the library rejects the response and the session is unchanged
+
+### Requirement: End of a timed unit that allows late submission
+A timed unit whose time limits set `allow-late-submission` to true SHALL stay open when its maximum elapses, and SHALL end with the first submission accepted after it, or, in a linear test part with individual submission, with the first move on from an item already submitted.
+
+#### Scenario: Late submission allowed
+- **WHEN** a response and its submission arrive after an item's maximum time and `allow-late-submission` is true
+- **THEN** both are accepted, and the item session is closed once the submission is accepted
+
+#### Scenario: Move on after the maximum time from an item already submitted
+- **WHEN** a candidate submits the first item of a linear section within the section's maximum time, and requests the next item after it has elapsed, `allow-late-submission` being true
+- **THEN** the section ends, and the session moves to the first item after it
+
+### Requirement: Minimum time limits
+The library SHALL enforce the minimum time limits declared on the test and its test parts, and those declared on a section or an item reference only in a test part whose navigation mode is `linear`, rejecting a move out of a timed unit before its minimum time has passed.
+
+#### Scenario: Minimum time not reached
+- **WHEN** a candidate in a linear part requests the next item before the current item's minimum time has passed
+- **THEN** the library rejects the request
+
+#### Scenario: Minimum time in a nonlinear part
+- **WHEN** a candidate in a nonlinear part requests the next item 10 seconds into an item whose minimum time is 60 seconds
+- **THEN** the library accepts the move
+
+### Requirement: Additional testing time
+The library SHALL adjust every maximum time limit of a session by the additional testing time supplied when it is created: a multiplier, a fixed number of additional minutes, or unlimited time.
+
+#### Scenario: Time multiplier
+- **WHEN** a session is created with a time multiplier of 1.5 for a test with a 60-minute maximum
+- **THEN** the test's maximum for that session is 90 minutes
+
+#### Scenario: Additional minutes
+- **WHEN** a session is created with 30 additional minutes for a test with a 60-minute maximum
+- **THEN** the test's maximum for that session is 90 minutes
+
+#### Scenario: Unlimited time
+- **WHEN** a session is created with unlimited time
+- **THEN** no maximum time limit ends any timed unit of that session
+
+### Requirement: Time granted during a session
+The library SHALL extend the maximum time of a timed unit of a session in progress by an amount supplied by its caller, and SHALL reject a grant to a test part, a section, or an item reference that has ended, that the candidate has left and cannot return to, or that the session does not present.
+
+#### Scenario: Ten minutes added to a section
+- **WHEN** 10 minutes are granted to the current section with 5 minutes remaining
+- **THEN** 15 minutes remain in that section
+
+#### Scenario: Time for a section that has ended
+- **WHEN** 10 minutes are granted to a section whose maximum time ended it, and then to one of a linear part that the candidate has moved past
+- **THEN** the library rejects both grants, and the session is unchanged
+
+### Requirement: Suspension
+The library SHALL suspend and resume a test session on request, including one that awaits a stage of an adaptive section. A suspended session SHALL accept no candidate input. A session suspended while it awaits a stage SHALL await it again when resumed; a stage supplied while it is suspended SHALL be taken, and the session SHALL present the stage's first item, or move past the section that a stage of no items ends, when resumed.
+
+#### Scenario: Input while suspended
+- **WHEN** a response is submitted to a suspended session
+- **THEN** the library rejects it and the session is unchanged
+
+#### Scenario: Suspended while awaiting a stage
+- **WHEN** a session that awaits a stage of an adaptive section is suspended and resumed before the stage arrives
+- **THEN** the session awaits the stage again
+
+#### Scenario: Stage supplied while suspended
+- **WHEN** a stage is supplied to a suspended session that awaits it, and the session is then resumed
+- **THEN** the session accepts no input before it is resumed, and then presents the first item of the stage
+
+### Requirement: Intervals excluded from time
+The library SHALL exclude from every duration and time limit the intervals during which a session is suspended or awaits a stage of an adaptive section, as entry INT-006 of the interpretation record reads the time limits of the QTI 3.0.1 XSD.
+
+#### Scenario: Suspended interval
+- **WHEN** a session with a 60-minute maximum is suspended after 20 minutes for 15 minutes and then resumed
+- **THEN** 40 minutes remain when it resumes
+
+#### Scenario: Waiting for an adaptive stage
+- **WHEN** a session waits 2 minutes for the next stage of an adaptive section
+- **THEN** the section's duration does not include those 2 minutes
+
+### Requirement: Outcome processing
+The library SHALL declare test-level outcome variables and execute outcome processing, supporting every outcome rule and expression QTI 3.0.1 permits within outcome processing except the vendor-defined `qti-custom-operator`, including aggregation across item sessions, item weights, variable mappings, and the durations of the test, its parts, and its sections.
+
+#### Scenario: Total score
+- **WHEN** outcome processing sets the test `SCORE` to the sum of the `SCORE` of all items, and three items have scores 1, 0, and 2
+- **THEN** the test `SCORE` is 3
+
+#### Scenario: Weighted aggregation
+- **WHEN** outcome processing sums item scores using a named weight, and an item with score 2 declares that weight as 0.5
+- **THEN** that item contributes 1 to the sum
+
+#### Scenario: Weight in tenths
+- **WHEN** an item with score 3 declares the weight 0.1, and outcome processing compares the weighted score with 0.3
+- **THEN** the two are equal, as entry INT-119 of the interpretation record computes with decimals
+
+#### Scenario: Number correct of an item without response variables
+- **WHEN** outcome processing counts the correct items of a section holding an item that declares no response variable and a question answered correctly
+- **THEN** the count is 1, since an item without response variables is neither correct nor incorrect, as entry INT-080 of the interpretation record reads it
+
+#### Scenario: Aggregation over a section
+- **WHEN** outcome processing counts correct items within a named section
+- **THEN** only item sessions belonging to that section are counted
+
+#### Scenario: Correct and mapped response of an item
+- **WHEN** outcome processing reads the correct response of `I1.RESPONSE`, or maps `I1.RESPONSE` by the mapping or the area mapping the item declares for it
+- **THEN** each gives what the same expression gives in the item's own response processing
+
+### Requirement: Responses outcome processing reads
+While the candidate is at an attempt at an item that has not ended, the library SHALL give the expressions of the test the item's responses as the candidate last submitted them, as entry INT-095 of the interpretation record reads "When looking up the value of a response variable it always takes the value assigned to it by the candidate's last submission. Unsubmitted responses are not available during expression evaluation" (QTI 3.0.1 information model, section 2.11.1.2).
+
+#### Scenario: Answer changed after it was submitted
+- **WHEN** a candidate submits a correct answer to an item that allows further attempts, changes it to a wrong one without submitting it, and submits another item correctly
+- **THEN** outcome processing counts 2 correct items, and 1 once the wrong answer is submitted
+
+### Requirement: Responses before the first submission
+While the candidate is at an attempt at an item that has not ended, the library SHALL give the expressions of the test NULL for the item's responses before the first submission, so that no test feedback tells of an answer the candidate has not submitted.
+
+#### Scenario: Correct answer not submitted
+- **WHEN** a candidate answers one item of a nonlinear test part correctly without submitting it and submits another, and outcome processing counts the correct items
+- **THEN** the count leaves the first out until it is submitted or the test ends
+
+### Requirement: Variables of an item selected with replacement
+An expression that names a variable of an item reference selected more than once, such as `I1.SCORE`, SHALL take it from the last instance presented where the test part submits its items together, and SHALL be NULL otherwise; `I1.2.SCORE` names that of the second instance.
+
+#### Scenario: Last instance of two
+- **WHEN** a section of a test part that submits simultaneously selects `I1` twice with replacement, the candidate answers the second alone correctly, and the test ends
+- **THEN** `I1.SCORE` and `I1.2.SCORE` are 1 and `I1.1.SCORE` is 0
+
+### Requirement: Test feedback
+The library SHALL determine which test feedback of the test and of each test part is visible from the test outcome values, and SHALL report feedback with access `during` after each outcome processing and feedback with access `atEnd` when the test part or test ends, each with its printed variables resolved against the test's outcome values at the moment it is reported, as an item's are against the item session's (`specs/qti/item-processing` "Presented content").
+
+#### Scenario: Feedback during the test
+- **WHEN** a test part declares `during` feedback shown when the outcome `SCORE` is at least 5, and outcome processing after the third item sets `SCORE` to 6
+- **THEN** that feedback is reported as visible after that outcome processing
+
+#### Scenario: Feedback at the end of the test
+- **WHEN** a test declares `atEnd` feedback shown when the outcome `PASS` is true, and the test ends with `PASS` true
+- **THEN** that feedback is reported as visible at the end of the test and was not reported earlier
+
+#### Scenario: Score printed at the end of the test
+- **WHEN** a test declares `atEnd` feedback, shown when `PASS` is true, that reads "Your score: " followed by `<qti-printed-variable identifier="SCORE"/>`, and the test ends with `SCORE` 87 and `PASS` true
+- **THEN** the feedback as reported reads "Your score: 87"
+
+#### Scenario: Score printed during the test
+- **WHEN** a test part declares `during` feedback, shown when `SCORE` is at least 5, that prints `SCORE`, and outcome processing after the third item sets `SCORE` to 6
+- **THEN** the feedback reported after that outcome processing reads 6 where `SCORE` is printed
+
+### Requirement: Rubric blocks by view
+The library SHALL expose, for the current position in a test session, the rubric blocks that apply there, those of the test, its test part, the enclosing sections, and the item, limited to the requested view as `specs/qti/content-inspection` "Views by role" states.
+
+#### Scenario: Candidate view
+- **WHEN** rubric blocks are requested for the `candidate` view at an item whose section has one rubric block for `candidate` and one for `scorer`
+- **THEN** only the `candidate` rubric block is returned
+
+#### Scenario: Rubric blocks of the test and its test part
+- **WHEN** rubric blocks are requested for the `candidate` view at an item whose test declares a `candidate` rubric block `r-test`, whose test part declares a `candidate` rubric block `r-part`, and whose section declares a `candidate` rubric block `r-section`
+- **THEN** `r-test`, `r-part`, and `r-section` are returned
+
+### Requirement: Test completion
+The library SHALL end a test session when its last test part ends, when the candidate ends it, when a branch rule exits the test, when its caller terminates it, or when the test's maximum time elapses, except as "End of a timed unit that allows late submission" states. On ending, the library SHALL close every item session, process the responses that have not been processed, and run outcome processing.
+
+#### Scenario: Test ended early by the candidate
+- **WHEN** a candidate ends a test with unanswered items
+- **THEN** every item session is closed, unanswered items are processed with no response, and the test outcomes are computed
+
+#### Scenario: Test terminated by the caller
+- **WHEN** the caller terminates a session at the second of three items, with a response held for the second
+- **THEN** the session ends, the response to the second item is processed, every item session is closed, and the test outcomes are computed
+
+#### Scenario: Test's maximum time elapsed
+- **WHEN** the 30-minute maximum time of a test elapses while the candidate is at its fourth item
+- **THEN** the session ends, every item session is closed, and the test outcomes are computed
+
+### Requirement: Outcomes after the session has ended
+The library SHALL accept, into an ended test session, values for externally scored outcomes, all or none of those supplied together, and the re-evaluated outcomes of an item, and SHALL rerun outcome processing once so that the test outcomes reflect them. It SHALL NOT change which items the session presented.
+
+#### Scenario: External score after the test
+- **WHEN** an external score is supplied for an item of an ended session whose test `SCORE` sums the item scores
+- **THEN** the test `SCORE` includes the supplied score
+
+#### Scenario: Scores supplied together
+- **WHEN** external scores of two outcomes are supplied together into an ended session whose outcome processing draws a random number
+- **THEN** the session draws one number
+
+#### Scenario: Re-evaluated item
+- **WHEN** an item's outcomes are replaced by those of a re-evaluation
+- **THEN** the test outcomes are recomputed and the list of presented items is unchanged
+
+### Requirement: Outcomes that rest on an awaited score
+The library SHALL name the test outcomes of an ended session whose value rests on an external score still awaited, as the rules of outcome processing show, whatever that score may be: each that awaits its own, each whose value was read from one, by itself, through another outcome, or through `qti-test-variables`, and each that a rule sets where one decides whether the rule runs or whether processing has stopped. An item never attempted SHALL count as awaiting none.
+
+#### Scenario: Essay beside a choice
+- **WHEN** a session ends with a choice answered rightly and an essay answered and not scored, in a test whose `READING` is the choice's score, `WRITING` the essay's, `SCORE` their sum, and `PASS` whether that is at least 1
+- **THEN** `WRITING`, `SCORE`, and `PASS` rest on an awaited score, `READING` does not, and none does once the essay is scored
+
+#### Scenario: Essay never attempted
+- **WHEN** a candidate ends that test without opening the essay
+- **THEN** no test outcome rests on an awaited score
+
+#### Scenario: Values that the least and the greatest score share
+- **WHEN** one outcome is the difference of two awaited scores of at most 5, and another is whether one of them is at least 2 and below 4
+- **THEN** both rest on an awaited score
+
+#### Scenario: Score below the one it starts with
+- **WHEN** one outcome is whether an awaited score from -5 to 5 is at least 0, and another is whether one of at most 5 is exactly 3
+- **THEN** both rest on an awaited score
+
+#### Scenario: Scores read across the items of a category
+- **WHEN** one outcome sums the essay's score over the items of the essay's category, and another over every other item, among them a second essay never opened
+- **THEN** only the first rests on an awaited score
+
+#### Scenario: Awaited score that decides which rules run
+- **WHEN** a condition that reads an awaited score sets one outcome where it is true and another where it is not, or stops processing before a third is set
+- **THEN** each of the three rests on an awaited score, and an outcome set before the condition does not
+
+#### Scenario: Outcome set again from settled values
+- **WHEN** a rule sets an outcome to an awaited score, and a later one sets it to a constant
+- **THEN** the outcome does not rest on an awaited score
+
+### Requirement: Outcomes that rest on processing that stopped
+An item attempted whose template or response processing stopped (`specs/qti/item-processing` "Stopped processing is said") SHALL count as awaiting each score its processing gives, and where the outcome processing of the test stopped, the library SHALL name every test outcome as one that rests on an awaited score, since none is a score of the responses.
+
+#### Scenario: Choice whose processing stopped
+- **WHEN** the response processing of the choice of "Essay beside a choice" stops, and the candidate ends that test without opening the essay
+- **THEN** `READING`, `SCORE`, and `PASS` rest on an awaited score, and `WRITING` does not
+
+#### Scenario: Outcome processing that stopped
+- **WHEN** the candidate ends that test without opening the essay, and its outcome processing stops
+- **THEN** all four outcomes rest on an awaited score
+
+### Requirement: Outcomes drawn while a score is awaited
+While a session awaits a score, the library SHALL name an outcome read from a number drawn at random as one that rests on it, since the run after the score draws again.
+
+#### Scenario: Number drawn while a score is awaited
+- **WHEN** an outcome is set to a number drawn at random, in a test with an essay not scored
+- **THEN** the outcome rests on an awaited score
+
+### Requirement: Saved and restored sessions
+The library SHALL save a test session at any point in a versioned form, made of a test-level part and, for each item, an instance part and an item session part, and SHALL restore it to a session that behaves as the original for every subsequent input. Every later release SHALL restore a session saved by an earlier one, preserving every decision already made: selection, ordering, shuffling, and template values.
+
+#### Scenario: Restore mid-test
+- **WHEN** a session is saved after five responses, restored, and both the original and the restored session receive the same further inputs
+- **THEN** both sessions end with identical variables and outcomes
+
+#### Scenario: Restore after an upgrade
+- **WHEN** a session saved by the previous release is restored by the current release
+- **THEN** its items, their order, choice orders, and template values are those the candidate was already shown
+
+### Requirement: Test-level part of constant size
+An item's instance part, which holds the item's place in the test and its seed and which no input changes, SHALL be a part of its own, and SHALL NOT repeat the item's reference, which the caller stores beside the item's parts. The test-level part SHALL name no item but one that time was granted to, and its size SHALL NOT grow with the number of items: of the plan, it records the number of items and positions, as the start and end of each run given to the candidate.
+
+#### Scenario: Test-level part of a shorter test
+- **WHEN** a session of a test without adaptive sections and a session of the same test without one of its item references are created with the same seed and saved
+- **THEN** their test-level parts differ only in the number of items of the plan and in the end of the run given, one fewer for the shorter test, whose session has one item fewer
+
+### Requirement: Restoring some of the items
+The library SHALL restore a saved test session with the parts of only the items an input needs, and SHALL reject an input that needs another item, leaving the session as it was. A submission, or a move submitting the item left, needs every item of a test with test feedback with access `during`, a pre-condition, a branch rule, a template default, an adaptive section, a time limit allowing late submission, or a rule of outcome processing that draws a random number or may pass the work of a run.
+
+#### Scenario: Input needing an item not restored
+- **WHEN** a session of a three-item test is restored with only its second item, and the candidate begins the first item
+- **THEN** the library rejects the input, naming the first item, and the session is unchanged
+
+### Requirement: Item at the candidate's position restored
+While the candidate interacts, the items of a session restored with some of its items SHALL include the item at the candidate's position, whose sections' time limits the session checks; the library SHALL reject a saved session restored without it.
+
+#### Scenario: Restore without the current item
+- **WHEN** a session of a three-item test whose candidate interacts with the first item is restored with only its second item
+- **THEN** the library rejects the saved session, naming the first item's position
+
+### Requirement: Submission with some of the items
+In a test that neither reads its outcomes before it ends nor has an earlier run of outcome processing that can change what a later one gives ("Restoring some of the items"), a session restored with only the items submitted, left, and reached SHALL take a submission, or a move that submits the item left, and outcome processing SHALL run when the test part ends, with the outcomes of a session that holds every item.
+
+#### Scenario: Submission of a session restored with some items
+- **WHEN** each input to a session of a linear three-item test, whose outcome processing sums the items' `SCORE`, is made to the session restored with only the items the input needs, a move submitting the item left, and the test is then ended
+- **THEN** the session equals one that held every item throughout, its outcomes and the state of its random source included
+
+### Requirement: Restoring against the test's content
+The library SHALL restore a saved test session only with the content of its test, and SHALL reject a saved session that names an item reference, section, or test part the content lacks or names as another kind, or whose test outcomes, but for those a CAT engine set undeclared, differ from the test's declarations in the ways `specs/qti/item-processing` "Restoring against the item" rejects for an item's variables. It SHALL restore each item session as that requirement states.
+
+#### Scenario: Saved session naming an item the test lacks
+- **WHEN** a session saved at the item reference `q4` is restored with the content of a test that has no item reference `q4`
+- **THEN** the library rejects the restore, naming `q4`, and no session exists
+
+#### Scenario: Saved session naming a section as an item reference
+- **WHEN** a session saved at the item reference `s1` is restored with the content of a test in which `s1` identifies a section
+- **THEN** the library rejects the restore, naming `s1`, and no session exists
+
+#### Scenario: Saved test outcome the test does not declare
+- **WHEN** a session saved with the test outcome `BONUS` is restored with the content of a test that declares no `BONUS`
+- **THEN** the library rejects the restore, naming `BONUS`, and no session exists
+
+#### Scenario: Saved test outcome of another base type
+- **WHEN** a session saved with the test outcome `SCORE` holding an integer is restored with the content of a test that declares `SCORE` with the base type `float`
+- **THEN** the library rejects the restore, naming `SCORE`, and no session exists
+
+#### Scenario: Saved session lacking a test outcome
+- **WHEN** a session saved without a value of the test outcome `SCORE` is restored with the content of a test that declares `SCORE`
+- **THEN** the library rejects the restore, naming `SCORE`, and no session exists
+
+### Requirement: Items restored in the test's order
+The library SHALL reject a saved session that gives an item reference other enclosing sections or categories than the content. Where the content fixes the order of the items, because no section of it selects, shuffles, or is adaptive, the library SHALL also reject a saved session that places an item reference at another position than the content, and, when every item is restored, one that lacks an item of the content.
+
+#### Scenario: Saved session presenting an item at another position
+- **WHEN** a session of a test whose items are `i1`, `i2`, and `i3`, in a section that neither selects nor shuffles, is restored with `i1` saved at the second position
+- **THEN** the library rejects the restore, naming `i1`, and no session exists
+
+#### Scenario: Shuffled session restored
+- **WHEN** a session of a test whose section shuffles its items `I1` to `I4` presents them out of document order, and is saved and restored with every item
+- **THEN** the restored session presents the items in the saved order
+
+#### Scenario: Saved session lacking an item
+- **WHEN** a session of a test whose items are `i1`, `i2`, and `i3`, in a section that neither selects nor shuffles, is restored with every item, and the saved session holds no item at the third position
+- **THEN** the library rejects the restore, naming `i3`, and no session exists
+
+### Requirement: Items restored against the saved plan
+Whatever the content, the library SHALL reject a saved session that lacks an item of its own plan, every item restored, or that is restored with a plan of another number of items.
+
+#### Scenario: Saved session lacking its last item
+- **WHEN** a session of a test whose section shuffles its items is saved, its last item's parts are removed, and it is restored with every item
+- **THEN** the library rejects the restore, naming the position of the missing item, and no session exists
+
+### Requirement: Deterministic execution
+Test processing SHALL be a pure function of the test and its items, the sequence of inputs, and the supplied timestamps, context, additional testing time, random seed, and exposure counts ("Selection within an exposure limit"): the same inputs SHALL produce the same session state and outcomes.
+
+#### Scenario: Replaying a test session
+- **WHEN** a test that selects 4 of its 10 item references and shuffles them is processed twice with identical inputs, timestamps, context, and seed
+- **THEN** both sessions present the same items in the same order and end with identical variables
+
+#### Scenario: Replaying a session drawn within an exposure limit
+- **WHEN** that test is processed twice with identical inputs, timestamps, context, and seed, and the same exposure limit and counts
+- **THEN** both sessions present the same items in the same order
+
+### Requirement: Session of an item never reached
+A saved test session SHALL hold no item session part for an item the candidate was never at, unless its template defaults were evaluated when its test part began or it was re-evaluated after it closed. Restored, its session SHALL be the initial one its instance gives, and closed, processed with no response, once the test, its test part, or a section that holds it has ended.
+
+#### Scenario: Test ended before its last item
+- **WHEN** a candidate ends a test of three items at its first, and the session is saved and restored
+- **THEN** the saved form holds the item session part of the first item alone, and the restored session reports the sessions of all three closed, the two never reached with the outcomes response processing gives without a response
+
+### Requirement: Externally scored test outcomes
+A test outcome declared `human` or `externalMachine` SHALL hold, through each outcome processing, the value its external score gave it, NULL included, and its default until one is given: the library SHALL reset it to that value where QTI 3.0.1 resets the test's outcomes to their defaults (information model, section 2.9), and SHALL leave it at that value whatever an outcome rule sets, since its value "is produced by human or by machine scoring" (section 4.5.10).
+
+#### Scenario: Rules read the external score
+- **WHEN** a test declares `PU_STD` and `PK_STD` `externalMachine` and sets `TOTAL` to their sum, and external scores of 541.29 and 612.40 are supplied into the ended session
+- **THEN** outcome processing runs again and `TOTAL` is 1153.69, and `PU_STD` is still 541.29
+
+#### Scenario: Outcome a CAT engine has set
+- **WHEN** a CAT engine has set `THETA`, which the test declares `externalMachine`, and the test ends
+- **THEN** `THETA` awaits no external score
+
+#### Scenario: Before the external score
+- **WHEN** a test declares `PU_STD` `externalMachine` with no default, of base type `float`, and outcome processing runs before any score is supplied
+- **THEN** `PU_STD` is 0, the default QTI gives a numeric outcome
+
+#### Scenario: Rule that sets an externally scored outcome
+- **WHEN** an outcome rule sets `PU_STD` to 10 after an external score of 541.29 was supplied
+- **THEN** `PU_STD` is 541.29 after outcome processing
+
+### Requirement: Selection within an exposure limit
+Given an exposure limit of 1 to 99 per cent, the number of earlier sessions, and how many drew each item, the library SHALL draw each selection, from the seed, among the references whose item fewer earlier sessions drew than the limit's share of all sessions, this one included, rounded up, adding those fewest drew where too few remain, and any `required` one. `conformance/interpretations.md` records this reading of the selection that QTI 3.0.1 leaves open (information model, section 5.129).
+
+#### Scenario: Items of the first session left out
+- **WHEN** a section selects 4 of its 10 item references, the limit is 40 per cent, and one earlier session drew `q1`, `q3`, `q5`, and `q8`
+- **THEN** the session draws 4 of the other 6 references, since 40 per cent of 2 sessions, rounded up, is 1
+
+#### Scenario: Too few items within the limit
+- **WHEN** a section selects 6 of its 10 item references, the limit is 40 per cent, and one earlier session drew `q1` to `q6`
+- **THEN** the session draws `q7` to `q10` and 2 of `q1` to `q6`
+
+#### Scenario: Item drawn by two of three sessions
+- **WHEN** a section selects 4 of its 10 item references, the limit is 40 per cent, and both of two earlier sessions drew `q1` to `q4`
+- **THEN** the session draws none of `q1` to `q4`, since 40 per cent of 3 sessions, rounded up, is 2
+
+#### Scenario: Required reference over the limit
+- **WHEN** a section selects 4 of its 10 item references, `q1` among them `required`, the limit is 40 per cent, and one earlier session drew `q1`
+- **THEN** the session draws `q1` and 3 references that the earlier session did not draw

@@ -1,0 +1,731 @@
+//! Registering learning platforms with the tool's commands, changing their
+//! registrations, and removing them.
+
+use std::process::{Command, Output};
+
+use provatia_kernel_client::DeliveryId;
+use provatia_lti_tool::binding::Binding;
+use provatia_lti_tool::configuration;
+use provatia_lti_tool::id::RegistrationId;
+use provatia_lti_tool::links::{self, Link};
+use provatia_lti_tool::registrations::{self, IssuerRegistration, Registration};
+use provatia_lti_tool_testing::{
+    DEPLOYMENT_ID, Installation, SECRET_KEY, ToolDatabase, secret_keys,
+};
+use provatia_service_testing::{StandIn, http_client_builder};
+use provatia_test_learning_platform::{Browser, LaunchRequest, Role};
+use reqwest::StatusCode;
+use reqwest::header::LOCATION;
+use reqwest::redirect::Policy;
+use serde_json::json;
+
+use crate::support::{KERNEL, UNUSED_CREDENTIAL};
+
+const ISSUER: &str = "https://platform.example";
+
+/// The exit status of a command that refuses what it was given.
+const REFUSED: i32 = 2;
+
+/// An API credential of `ten_01m92pkxq2ebc9va3d6mefk9v4` ending in `digit`
+/// repeated.
+pub(crate) fn credential(digit: char) -> String {
+    format!(
+        "pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_{}",
+        String::from(digit).repeat(64)
+    )
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// Every scope a registration's API credential carries.
+pub(crate) const SCOPES: [&str; 7] = [
+    "content:read",
+    "deliveries:read",
+    "deliveries:write",
+    "attempts:read",
+    "attempts:write",
+    "events:read",
+    "results:read",
+];
+
+/// A stand-in kernel that returns any API credential it is sent, of the
+/// tenant of [`credential`], with `scopes`.
+pub(crate) async fn kernel_granting(scopes: &[&str]) -> StandIn {
+    let credential = json!({
+        "id": "crd_01m92pkxv0e2gsdxbq5m1vj0hw",
+        "tenant": "ten_01m92pkxq2ebc9va3d6mefk9v4",
+        "scopes": scopes,
+        "expires_at": null,
+    });
+    StandIn::start(StatusCode::OK, "application/json", credential.to_string()).await
+}
+
+/// Runs `provatia-lti-tool platform` with `arguments` on `database`, as a
+/// client of `kernel`, with `input` as a line of standard input, and no
+/// variable but the database's and the kernel's URLs and the key.
+async fn platform_of(
+    kernel: &StandIn,
+    database: &ToolDatabase,
+    arguments: &[&str],
+    input: &str,
+) -> Output {
+    platform_at(kernel.url().as_str(), database, arguments, input).await
+}
+
+/// [`platform_of`] the kernel at `kernel_url`.
+async fn platform_at(
+    kernel_url: &str,
+    database: &ToolDatabase,
+    arguments: &[&str],
+    input: &str,
+) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_provatia-lti-tool"));
+    command
+        .arg("platform")
+        .args(arguments)
+        .env_clear()
+        .env(configuration::DATABASE_URL, database.url())
+        .env(configuration::KERNEL_URL, kernel_url)
+        .env(configuration::SECRET_KEY, SECRET_KEY);
+    let input = format!("{input}\n").into_bytes();
+    // Off the runtime, on which the kernel answers the command.
+    tokio::task::spawn_blocking(move || {
+        provatia_service_testing::output_with_input(&mut command, input)
+    })
+    .await
+    .expect("the command is waited for")
+    .expect("the tool runs and exits")
+}
+
+/// [`platform_of`] a kernel that grants every scope of [`SCOPES`].
+async fn platform(database: &ToolDatabase, arguments: &[&str], input: &str) -> Output {
+    platform_of(&kernel_granting(&SCOPES).await, database, arguments, input).await
+}
+
+/// The arguments of `platform register` for the client identifier
+/// `client_id` and `deployments`.
+fn registration<'a>(client_id: &'a str, deployments: &[&'a str]) -> Vec<&'a str> {
+    let mut arguments = vec![
+        "register",
+        "--issuer",
+        ISSUER,
+        "--client-id",
+        client_id,
+        "--key-set-url",
+        "https://platform.example/jwks",
+        "--authorization-url",
+        "https://platform.example/authorize",
+        "--token-url",
+        "https://platform.example/token",
+    ];
+    for deployment in deployments {
+        arguments.extend(["--deployment-id", deployment]);
+    }
+    arguments
+}
+
+/// Runs `provatia-lti-tool platform register` on `database` for the client
+/// identifier `client_id` and two deployments, with `credential` on standard
+/// input.
+async fn register(database: &ToolDatabase, client_id: &str, credential: &str) -> Output {
+    register_deployments(
+        database,
+        client_id,
+        &["deployment-1", "deployment-2"],
+        credential,
+    )
+    .await
+}
+
+/// [`register`], for `deployments`.
+async fn register_deployments(
+    database: &ToolDatabase,
+    client_id: &str,
+    deployments: &[&str],
+    credential: &str,
+) -> Output {
+    platform(database, &registration(client_id, deployments), credential).await
+}
+
+/// What the registrations of `issuer` on `database` are.
+async fn found(database: &ToolDatabase, issuer: &str) -> IssuerRegistration {
+    registrations::find_by_issuer(&database.pool, issuer, None)
+        .await
+        .expect("the database answers")
+}
+
+/// The identifier of the registration of [`ISSUER`] on `database`.
+async fn stored_id(database: &ToolDatabase) -> RegistrationId {
+    let IssuerRegistration::Registered(id) = found(database, ISSUER).await else {
+        panic!("the registration");
+    };
+    id
+}
+
+/// The registration of [`ISSUER`] on `database`.
+async fn stored(database: &ToolDatabase) -> Registration {
+    registrations::load(&database.pool, &secret_keys(), stored_id(database).await)
+        .await
+        .expect("the database answers")
+        .expect("the registration")
+}
+
+/// The rows of `table` on `database`.
+async fn rows(database: &ToolDatabase, table: &str) -> i64 {
+    // The table is one of the tool's, which the test names.
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+        .fetch_one(&database.pool)
+        .await
+        .expect("the rows are counted")
+}
+
+/// A learner's launch of `link-1` from the test learning platform of
+/// `tool`, from its deployment [`DEPLOYMENT_ID`], answered with the page's
+/// status.
+async fn launch(tool: &Installation) -> StatusCode {
+    let request = LaunchRequest::of("learner-1", "link-1", Role::Learner);
+    Browser::new()
+        .open(tool.platform.launch_url(&request))
+        .await
+        .expect("a page")
+        .status
+}
+
+/// lti/tool#Registering a learning platform
+#[tokio::test]
+async fn a_registered_learning_platform_is_stored_and_its_logins_sent_to_its_authorisation() {
+    let tool = Installation::start(KERNEL).await;
+    let database = &tool.database;
+    let output = register(database, "provatia-tool", &credential('1')).await;
+    assert!(output.status.success(), "{output:?}");
+    let mut login = tool.configuration.public_urls.login.clone();
+    login
+        .query_pairs_mut()
+        .append_pair("iss", ISSUER)
+        .append_pair("client_id", "provatia-tool")
+        .append_pair("login_hint", "learner-1")
+        .append_pair(
+            "target_link_uri",
+            tool.configuration.public_urls.launch.as_str(),
+        );
+    let answer = http_client_builder()
+        .redirect(Policy::none())
+        .build()
+        .expect("the HTTP client builds")
+        .get(login)
+        .send()
+        .await
+        .expect("an answer");
+    assert_eq!(answer.status(), StatusCode::SEE_OTHER);
+    let location = answer
+        .headers()
+        .get(LOCATION)
+        .and_then(|location| location.to_str().ok())
+        .expect("a redirect");
+    assert!(
+        location.starts_with("https://platform.example/authorize?"),
+        "{location}"
+    );
+    let registration = stored(database).await;
+    let platform = &registration.platform;
+    assert_eq!(platform.client_id, "provatia-tool");
+    assert_eq!(platform.deployment_ids, ["deployment-1", "deployment-2"]);
+    assert_eq!(
+        platform.key_set_url.as_str(),
+        "https://platform.example/jwks"
+    );
+    assert_eq!(
+        platform.authorization_url.as_str(),
+        "https://platform.example/authorize"
+    );
+    assert_eq!(
+        platform.token_url.as_str(),
+        "https://platform.example/token"
+    );
+    assert_eq!(registration.api_credential.secret(), credential('1'));
+}
+
+#[tokio::test]
+async fn a_learning_platform_is_registered_once_for_an_issuer_and_client_identifier() {
+    let database = ToolDatabase::create().await;
+    assert!(
+        register(&database, "provatia-tool", &credential('1'))
+            .await
+            .status
+            .success()
+    );
+    let second = register(&database, "provatia-tool", &credential('2')).await;
+    assert_eq!(second.status.code(), Some(REFUSED), "{second:?}");
+    assert!(
+        stderr(&second)
+            .contains("a learning platform with this issuer and client identifier is registered"),
+        "{second:?}"
+    );
+    let registration = stored(&database).await;
+    assert_eq!(registration.api_credential.secret(), credential('1'));
+}
+
+#[tokio::test]
+async fn a_deployment_named_twice_is_registered_once() {
+    let database = ToolDatabase::create().await;
+    let output = register_deployments(
+        &database,
+        "provatia-tool",
+        &["deployment-1", "deployment-1"],
+        &credential('0'),
+    )
+    .await;
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stored(&database).await.platform.deployment_ids,
+        ["deployment-1"]
+    );
+}
+
+/// lti/tool#Credential without a scope the tool uses
+#[tokio::test]
+async fn a_registration_with_a_credential_lacking_a_scope_is_refused_naming_it() {
+    let database = ToolDatabase::create().await;
+    let kernel = kernel_granting(&SCOPES[..5]).await;
+
+    let output = platform_of(
+        &kernel,
+        &database,
+        &registration("provatia-tool", &["deployment-1"]),
+        &credential('1'),
+    )
+    .await;
+
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+    assert!(
+        stderr(&output).contains("the API credential lacks the scopes events:read, results:read"),
+        "{output:?}"
+    );
+    assert_eq!(kernel.requests(), ["/v1/credential"]);
+    assert_eq!(
+        found(&database, ISSUER).await,
+        IssuerRegistration::Unregistered
+    );
+}
+
+/// lti/tool#Credential without a scope the tool uses
+#[tokio::test]
+async fn a_change_to_a_credential_lacking_a_scope_is_refused_naming_it() {
+    let database = ToolDatabase::create().await;
+    assert!(
+        register(&database, "provatia-tool", &credential('1'))
+            .await
+            .status
+            .success()
+    );
+    let kernel = kernel_granting(&SCOPES[1..]).await;
+
+    let output = platform_of(
+        &kernel,
+        &database,
+        &["update", "--issuer", ISSUER, "--api-credential"],
+        &credential('2'),
+    )
+    .await;
+
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+    assert!(
+        stderr(&output).contains("the API credential lacks the scopes content:read"),
+        "{output:?}"
+    );
+    let registration = stored(&database).await;
+    assert_eq!(registration.api_credential.secret(), credential('1'));
+}
+
+#[tokio::test]
+async fn a_registration_without_a_credential_is_refused() {
+    let database = ToolDatabase::create().await;
+    let output = register(&database, "provatia-tool", "").await;
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+    assert!(
+        stderr(&output).contains(
+            "give the API credential of the learning platform's tenant on standard input"
+        ),
+        "{output:?}"
+    );
+    assert_eq!(
+        found(&database, ISSUER).await,
+        IssuerRegistration::Unregistered
+    );
+}
+
+#[tokio::test]
+async fn a_registration_with_text_that_is_not_an_api_credential_is_refused() {
+    let database = ToolDatabase::create().await;
+    let output = register(&database, "provatia-tool", "pvk_ten_secret").await;
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+    assert!(!stderr(&output).contains("pvk_ten_secret"), "{output:?}");
+    assert_eq!(
+        found(&database, ISSUER).await,
+        IssuerRegistration::Unregistered
+    );
+}
+
+#[tokio::test]
+async fn a_login_without_a_client_identifier_finds_the_issuers_only_registration() {
+    let database = ToolDatabase::create().await;
+    assert!(
+        register(&database, "first", &credential('1'))
+            .await
+            .status
+            .success()
+    );
+    let registration = stored(&database).await;
+    assert_eq!(registration.platform.client_id, "first");
+    assert!(
+        register(&database, "second", &credential('2'))
+            .await
+            .status
+            .success()
+    );
+    assert_eq!(
+        found(&database, ISSUER).await,
+        IssuerRegistration::Ambiguous
+    );
+    assert_eq!(
+        found(&database, "https://other.example").await,
+        IssuerRegistration::Unregistered
+    );
+}
+
+/// lti/tool#Registration changed
+#[tokio::test]
+async fn a_change_replaces_the_values_given_and_deletes_the_links_of_a_deployment_left_out() {
+    let database = ToolDatabase::create().await;
+    assert!(
+        register(&database, "provatia-tool", &credential('1'))
+            .await
+            .status
+            .success()
+    );
+    let registration_id = stored_id(&database).await;
+    let link = Link {
+        registration_id,
+        deployment_id: "deployment-1",
+        resource_link_id: "link-1",
+    };
+    let binding = Binding {
+        delivery: DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned()),
+        attempt_limit: None,
+    };
+    links::insert(&database.pool, &link, &binding, None)
+        .await
+        .expect("a binding");
+
+    let output = platform(
+        &database,
+        &[
+            "update",
+            "--issuer",
+            ISSUER,
+            "--deployment-id",
+            "deployment-2",
+            "--deployment-id",
+            "deployment-3",
+            "--token-url",
+            "https://platform.example/oauth2/token",
+            "--api-credential",
+        ],
+        &credential('2'),
+    )
+    .await;
+    assert!(output.status.success(), "{output:?}");
+
+    let registration = stored(&database).await;
+    let platform = &registration.platform;
+    assert_eq!(platform.deployment_ids, ["deployment-2", "deployment-3"]);
+    assert_eq!(
+        platform.token_url.as_str(),
+        "https://platform.example/oauth2/token"
+    );
+    assert_eq!(
+        platform.key_set_url.as_str(),
+        "https://platform.example/jwks"
+    );
+    assert_eq!(registration.api_credential.secret(), credential('2'));
+    assert_eq!(rows(&database, "links").await, 0);
+}
+
+/// lti/tool#Token endpoint without TLS
+#[tokio::test]
+async fn an_endpoint_without_tls_is_refused_but_on_a_loopback_address() {
+    let database = ToolDatabase::create().await;
+    let endpoints = ["--key-set-url", "--authorization-url", "--token-url"];
+    for option in endpoints {
+        let mut arguments = registration("provatia-tool", &["deployment-1"]);
+        let position = arguments.iter().position(|argument| *argument == option);
+        arguments[position.expect("the option") + 1] = "http://platform.example/token";
+        let refused = platform(&database, &arguments, &credential('1')).await;
+        assert!(!refused.status.success(), "{option}: {refused:?}");
+        let message = String::from_utf8_lossy(&refused.stderr);
+        assert!(message.contains(option), "{message}");
+    }
+    let registered = register(&database, "provatia-tool", &credential('1')).await;
+    assert!(registered.status.success(), "{registered:?}");
+    for option in endpoints {
+        for (url, taken) in [
+            ("http://platform.example/token", false),
+            ("http://localhost.example/token", false),
+            ("ftp://127.0.0.1/token", false),
+            ("http://127.0.0.1:7300/token", true),
+            ("http://[::1]:7300/token", true),
+        ] {
+            let change = ["update", "--issuer", ISSUER, option, url];
+            let output = platform(&database, &change, "").await;
+            assert_eq!(output.status.success(), taken, "{option} {url}: {output:?}");
+        }
+    }
+}
+
+/// The learning platform of the tests takes an assertion for its token
+/// endpoint alone.
+///
+/// lti/tool#Audience of a learning platform's own
+#[tokio::test]
+async fn a_token_audience_is_registered_replaced_and_taken_back() {
+    let database = ToolDatabase::create().await;
+    let mut arguments = registration("provatia-tool", &["deployment-1"]);
+    arguments.extend(["--token-audience", "https://api.platform.example/token"]);
+    let output = platform(&database, &arguments, &credential('1')).await;
+    assert!(output.status.success(), "{output:?}");
+    let audience = async || stored(&database).await.platform.token_audience;
+    let first = audience().await;
+    assert_eq!(first.as_deref(), Some("https://api.platform.example/token"));
+    let changes = [
+        (
+            ["--token-url", "https://platform.example/oauth2/token"],
+            Some("https://api.platform.example/token"),
+        ),
+        (["--token-audience", "platform-api"], Some("platform-api")),
+        (["--token-audience", ""], None),
+    ];
+    for ([option, value], kept) in changes {
+        let change = ["update", "--issuer", ISSUER, option, value];
+        let output = platform(&database, &change, "").await;
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(audience().await.as_deref(), kept, "{option} {value}");
+    }
+}
+
+/// lti/tool#Deployment added
+#[tokio::test]
+async fn a_launch_from_a_deployment_added_by_a_change_is_accepted() {
+    let tool = Installation::start(KERNEL).await;
+    tool.register_platform(UNUSED_CREDENTIAL).await;
+    let change = async |deployment: &str| {
+        let output = platform(
+            &tool.database,
+            &[
+                "update",
+                "--issuer",
+                &tool.platform.issuer(),
+                "--deployment-id",
+                deployment,
+            ],
+            "",
+        )
+        .await;
+        assert!(output.status.success(), "{output:?}");
+    };
+
+    change("deployment-2").await;
+    let refused = launch(&tool).await;
+    change(DEPLOYMENT_ID).await;
+    let accepted = launch(&tool).await;
+
+    assert_eq!(refused, StatusCode::UNAUTHORIZED);
+    // The launch is valid, and its link is bound to no delivery.
+    assert_eq!(accepted, StatusCode::NOT_FOUND);
+}
+
+/// lti/tool#Refusal and failure of a command
+///
+/// Nothing listens on port 1 of the test's host.
+#[tokio::test]
+async fn a_command_exits_with_2_when_it_refuses_and_with_1_when_the_kernel_does_not_answer() {
+    let database = ToolDatabase::create().await;
+    let arguments = registration("provatia-tool", &["deployment-1"]);
+    let revoked = json!({
+        "type": "about:blank",
+        "title": "Unauthorized",
+        "status": 401,
+        "code": "invalid_token",
+        "detail": "the credential is revoked",
+    });
+    let kernel = StandIn::start(
+        StatusCode::UNAUTHORIZED,
+        "application/problem+json",
+        revoked.to_string(),
+    )
+    .await;
+    let refused = platform_of(&kernel, &database, &arguments, &credential('1')).await;
+    assert_eq!(refused.status.code(), Some(REFUSED), "{refused:?}");
+    let failed = platform_at(
+        "http://127.0.0.1:1",
+        &database,
+        &arguments,
+        &credential('1'),
+    )
+    .await;
+    assert_eq!(failed.status.code(), Some(1), "{failed:?}");
+    assert_eq!(rows(&database, "registrations").await, 0);
+}
+
+/// lti/tool#Password in the address of an endpoint
+#[tokio::test]
+async fn a_registration_with_a_password_in_an_address_is_refused() {
+    let database = ToolDatabase::create().await;
+    let arguments: Vec<&str> = registration("provatia-tool", &["deployment-1"])
+        .into_iter()
+        .map(|argument| match argument {
+            "https://platform.example/token" => "https://tool:secret@platform.example/token",
+            argument => argument,
+        })
+        .collect();
+    let output = platform(&database, &arguments, &credential('1')).await;
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+    assert!(
+        stderr(&output).contains("without a user name or password"),
+        "{output:?}"
+    );
+    assert_eq!(rows(&database, "registrations").await, 0);
+}
+
+/// lti/tool#Credential of another tenant
+#[tokio::test]
+async fn a_change_to_a_credential_of_another_tenant_is_refused() {
+    let database = ToolDatabase::create().await;
+    assert!(
+        register(&database, "provatia-tool", &credential('1'))
+            .await
+            .status
+            .success()
+    );
+    let other = format!("pvk_ten_01m92pkxq2ebc9va3d6mefk9v5_{}", "2".repeat(64));
+    let output = platform(
+        &database,
+        &[
+            "update",
+            "--issuer",
+            ISSUER,
+            "--token-url",
+            "https://platform.example/oauth2/token",
+            "--api-credential",
+        ],
+        &other,
+    )
+    .await;
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+    assert!(stderr(&output).contains("another tenant"), "{output:?}");
+    let registration = stored(&database).await;
+    assert_eq!(registration.api_credential.secret(), credential('1'));
+    assert_eq!(
+        registration.platform.token_url.as_str(),
+        "https://platform.example/token"
+    );
+}
+
+#[tokio::test]
+async fn a_change_that_gives_no_value_is_refused() {
+    let database = ToolDatabase::create().await;
+    assert!(
+        register(&database, "provatia-tool", &credential('1'))
+            .await
+            .status
+            .success()
+    );
+    let output = platform(&database, &["update", "--issuer", ISSUER], "").await;
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+}
+
+/// lti/tool#Registration removed
+#[tokio::test]
+async fn a_removed_registration_takes_what_the_tool_stores_of_the_learning_platform() {
+    let tool = Installation::start(KERNEL).await;
+    let registration_id = tool.register_platform(UNUSED_CREDENTIAL).await;
+    let link = Link {
+        registration_id,
+        deployment_id: DEPLOYMENT_ID,
+        resource_link_id: "link-1",
+    };
+    let binding = Binding {
+        delivery: DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned()),
+        attempt_limit: None,
+    };
+    links::insert(&tool.database.pool, &link, &binding, None)
+        .await
+        .expect("a binding");
+    // A row in each other table that holds something of the learning
+    // platform: a waiting login, a deep link and its session, a launched
+    // attempt with its line item, a launch under way, its waiting score, the
+    // hold on its scores, and the log's position. Most need a kernel and the player's bundle, which
+    // this suite runs without.
+    sqlx::raw_sql(
+        "INSERT INTO pending_logins (state, nonce, registration_id)
+             SELECT 'state-1', 'nonce-1', registration_id FROM registrations;
+         INSERT INTO deep_links (deep_link_id, registration_id, delivery_id)
+             SELECT gen_random_uuid(), registration_id, 'dlv_01m92q79rwft48nwwxbdjt2j29' FROM registrations;
+         INSERT INTO deep_linking_sessions (session_id, registration_id, deployment_id, return_url, locale)
+             SELECT 'session-1', registration_id, 'deployment-1', 'https://platform.example/return', 'en'
+             FROM registrations;
+         INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
+             SELECT 'att_01m92qk88xekcvsskd1yrmwf1d', registration_id, 'learner-1', now() FROM registrations;
+         INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
+             SELECT attempt_id, 'https://platform.example/lineitems/7/lineitem', registration_id, 'deployment-1'
+             FROM attempts;
+         INSERT INTO launch_starts (registration_id, candidate, delivery_id, deployment_id, subject, launches)
+             SELECT registration_id, 'candidate-1', 'dlv_01m92q79rwft48nwwxbdjt2j29', 'deployment-1', 'learner-1', 1
+             FROM registrations;
+         INSERT INTO pending_scores (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at)
+             SELECT registration_id, 'deployment-1', 'https://platform.example/lineitems/7/lineitem', subject,
+                    attempt_id, now()
+             FROM attempts;
+         INSERT INTO publication_holds (registration_id, held_until, failures)
+             SELECT registration_id, now(), 1 FROM registrations;
+         INSERT INTO event_positions (registration_id, position)
+             SELECT registration_id, '5k2m9q7v1h3x8c0t4w6r2n8p1d' FROM registrations;",
+    )
+    .execute(&tool.database.pool)
+    .await
+    .expect("what the tool stores of the learning platform");
+
+    let output = platform(
+        &tool.database,
+        &["remove", "--issuer", &tool.platform.issuer()],
+        "",
+    )
+    .await;
+    assert!(output.status.success(), "{output:?}");
+
+    assert_eq!(launch(&tool).await, StatusCode::FORBIDDEN);
+    for table in [
+        "registrations",
+        "deployments",
+        "links",
+        "pending_logins",
+        "deep_links",
+        "deep_linking_sessions",
+        "attempts",
+        "launch_starts",
+        "pending_scores",
+        "attempt_line_items",
+        "publication_holds",
+        "event_positions",
+    ] {
+        assert_eq!(rows(&tool.database, table).await, 0, "{table}");
+    }
+    let again = platform(
+        &tool.database,
+        &["remove", "--issuer", &tool.platform.issuer()],
+        "",
+    )
+    .await;
+    assert_eq!(again.status.code(), Some(REFUSED), "{again:?}");
+}

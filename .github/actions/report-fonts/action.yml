@@ -1,0 +1,18 @@
+name: Fetch the fonts of score reports
+description: Fetches the fonts that the assessment platform draws score reports in, or takes those a run kept.
+runs:
+  using: composite
+  steps:
+    # The script checks what the cache holds as it checks what it fetches.
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: kept
+      with:
+        path: crates/provatia-platform/fonts/fetched
+        key: report-fonts-${{ hashFiles('crates/provatia-platform/fonts/fetch-fonts.sh', 'crates/provatia-platform/fonts/fonts.sha256') }}
+    - shell: bash
+      run: crates/provatia-platform/fonts/fetch-fonts.sh
+    - if: steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: crates/provatia-platform/fonts/fetched
+        key: ${{ steps.kept.outputs.cache-primary-key }}

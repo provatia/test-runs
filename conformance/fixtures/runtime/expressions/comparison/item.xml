@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-comparison" title="Boiling point" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="LESS" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="LESS_OR_EQUAL" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="LESS_APART" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="LESS_OR_EQUAL_APART" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="GREATER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="GREATER_APART" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="GREATER_OR_EQUAL" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="GREATER_OR_EQUAL_APART" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EXACT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EXACT_APART" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ABSOLUTE_UPPER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ABSOLUTE_UPPER_EXCLUDED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ABSOLUTE_LOWER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ABSOLUTE_LOWER_EXCLUDED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ABSOLUTE_TWO_INSIDE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ABSOLUTE_TWO_OUTSIDE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="RELATIVE_INSIDE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="RELATIVE_OUTSIDE" cardinality="single" base-type="boolean"/>
+  <qti-item-body>
+    <p>At sea level, water boils at <qti-text-entry-interaction response-identifier="RESPONSE"/> degrees Celsius.</p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="LESS">
+      <qti-lt>
+        <qti-base-value base-type="integer">3</qti-base-value>
+        <qti-base-value base-type="float">3</qti-base-value>
+      </qti-lt>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LESS_OR_EQUAL">
+      <qti-lte>
+        <qti-base-value base-type="integer">3</qti-base-value>
+        <qti-base-value base-type="float">3</qti-base-value>
+      </qti-lte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LESS_APART">
+      <qti-lt>
+        <qti-base-value base-type="integer">3</qti-base-value>
+        <qti-base-value base-type="float">3.5</qti-base-value>
+      </qti-lt>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LESS_OR_EQUAL_APART">
+      <qti-lte>
+        <qti-base-value base-type="float">3.5</qti-base-value>
+        <qti-base-value base-type="integer">3</qti-base-value>
+      </qti-lte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GREATER">
+      <qti-gt>
+        <qti-base-value base-type="integer">3</qti-base-value>
+        <qti-base-value base-type="integer">3</qti-base-value>
+      </qti-gt>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GREATER_APART">
+      <qti-gt>
+        <qti-base-value base-type="float">3.5</qti-base-value>
+        <qti-base-value base-type="integer">3</qti-base-value>
+      </qti-gt>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GREATER_OR_EQUAL">
+      <qti-gte>
+        <qti-base-value base-type="integer">3</qti-base-value>
+        <qti-base-value base-type="integer">3</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GREATER_OR_EQUAL_APART">
+      <qti-gte>
+        <qti-base-value base-type="integer">3</qti-base-value>
+        <qti-base-value base-type="float">3.5</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EXACT">
+      <qti-equal>
+        <qti-base-value base-type="integer">100</qti-base-value>
+        <qti-variable identifier="RESPONSE"/>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EXACT_APART">
+      <qti-equal>
+        <qti-base-value base-type="float">10</qti-base-value>
+        <qti-base-value base-type="float">10.5</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ABSOLUTE_UPPER">
+      <qti-equal tolerance-mode="absolute" tolerance="0.5">
+        <qti-base-value base-type="float">10</qti-base-value>
+        <qti-base-value base-type="float">10.5</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ABSOLUTE_UPPER_EXCLUDED">
+      <qti-equal tolerance-mode="absolute" tolerance="0.5" include-upper-bound="false">
+        <qti-base-value base-type="float">10</qti-base-value>
+        <qti-base-value base-type="float">10.5</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ABSOLUTE_LOWER">
+      <qti-equal tolerance-mode="absolute" tolerance="0.5">
+        <qti-base-value base-type="float">10</qti-base-value>
+        <qti-base-value base-type="float">9.5</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ABSOLUTE_LOWER_EXCLUDED">
+      <qti-equal tolerance-mode="absolute" tolerance="0.5" include-lower-bound="false">
+        <qti-base-value base-type="float">10</qti-base-value>
+        <qti-base-value base-type="float">9.5</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ABSOLUTE_TWO_INSIDE">
+      <qti-equal tolerance-mode="absolute" tolerance="1 2">
+        <qti-base-value base-type="float">10</qti-base-value>
+        <qti-base-value base-type="float">11.5</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ABSOLUTE_TWO_OUTSIDE">
+      <qti-equal tolerance-mode="absolute" tolerance="1 2">
+        <qti-base-value base-type="float">10</qti-base-value>
+        <qti-base-value base-type="float">8.5</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RELATIVE_INSIDE">
+      <qti-equal tolerance-mode="relative" tolerance="10">
+        <qti-base-value base-type="float">200</qti-base-value>
+        <qti-base-value base-type="float">219</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RELATIVE_OUTSIDE">
+      <qti-equal tolerance-mode="relative" tolerance="10">
+        <qti-base-value base-type="float">200</qti-base-value>
+        <qti-base-value base-type="float">225</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

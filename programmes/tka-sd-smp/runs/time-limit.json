@@ -1,0 +1,117 @@
+{
+  "title": "The practice closes 10 minutes after the test starts, and Matematika dan Numerasi 75 minutes after it starts, each going on, and the answers given before count",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-04-20T07:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-04-20T07:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-04-20T07:09:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LATIHAN-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "latihan": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-04-20T07:10:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LATIHAN-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "matematika"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-04-20T07:10:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-04-20T07:10:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-04-20T08:24:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "matematika": 1
+          },
+          "position": {
+            "testPart": "matematika",
+            "item": {
+              "$capture": "shown"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-04-20T08:25:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": {
+            "$captured": "shown"
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "survei-karakter",
+            "item": "SURVEI-KARAKTER-01"
+          },
+          "variables": {
+            "MAT": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

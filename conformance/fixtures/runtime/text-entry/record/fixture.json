@@ -1,0 +1,94 @@
+{
+  "title": "A text entry interaction bound to a record gives response processing the value and the digits of the number typed, 3.70, and NULL for the integer it is not and the exponent it lacks",
+  "features": ["Q-20", "I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.2 Text Interaction",
+      "quote": "floatValue - the numeric value of the string typed by the candidate, as a float; ... integerValue - the numeric value of the string typed by the candidate if no fractional digits or exponent were specified, otherwise NULL. ... nsf - the number of significant digits specified by the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.5 Field Value Expression",
+      "quote": "The result is the value of the field with the specified field-identifier."
+    }
+  ],
+  "interpretations": ["INT-039"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "record": [
+              {
+                "name": "stringValue",
+                "base": {
+                  "string": "3.70"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "FLOAT": {
+              "base": {
+                "float": 3.7
+              }
+            },
+            "INTEGER": {
+              "base": null
+            },
+            "LEFT": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "RIGHT": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "FRACTIONAL": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "SIGNIFICANT": {
+              "base": {
+                "integer": 3
+              }
+            },
+            "EXPONENT": {
+              "base": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}

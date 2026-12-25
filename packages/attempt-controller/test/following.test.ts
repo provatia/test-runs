@@ -1,0 +1,330 @@
+import { ProblemError } from "@provatia/kernel-client";
+import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
+import { expect, test, vi } from "vitest";
+
+import {
+  AttemptController,
+  ControllerClosedError,
+  memoryStore,
+} from "../src/index.ts";
+import { pass } from "./clock.ts";
+import { storeForEnvironment } from "./environment.ts";
+import { firstSnapshot } from "./first-snapshot.ts";
+import { CHOICE_B } from "./given-responses.ts";
+import { takeWholePauses } from "./retries.ts";
+import {
+  FIRST_ITEM,
+  RESPONSE,
+  ScriptedKernel,
+  SECOND_ITEM,
+} from "./scripted-kernel.ts";
+
+takeWholePauses();
+
+test("a waiting request the kernel refuses is reported as the failure and not sent again", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.waitRefusal = {
+    type: "about:blank",
+    title: "Not Found",
+    status: 404,
+    code: "not_found",
+    detail: "no attempt att_06hzp1s9q4d4m8qz7v3d5r8tvw exists",
+  };
+  const controller = await kernel.open(storeForEnvironment("wait-refused"));
+  try {
+    const { failure } = await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.failure !== undefined,
+    );
+    expect(failure).toBeInstanceOf(ProblemError);
+    expect(failure).toMatchObject({ status: 404, problem: kernel.waitRefusal });
+    // The first pause before a request is sent again.
+    await pass(1000);
+    expect(kernel.waitingRequests).toBe(1);
+  } finally {
+    controller.close();
+  }
+});
+
+test("a waiting request an intermediary answers is sent again after a pause, and the attempt is followed", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.proxy = { route: "state", status: 403 };
+  const controller = await kernel.open(storeForEnvironment("wait-proxy"));
+  try {
+    await vi.waitFor(
+      () => {
+        expect(kernel.routes.at(-1)).toMatch(/\/state$/);
+      },
+      { timeout: MAX_WAIT_MILLISECONDS },
+    );
+    kernel.proxy = undefined;
+    kernel.suspend();
+    // The first pause before a request is sent again.
+    await pass(1000);
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.state === "suspended",
+    );
+  } finally {
+    controller.close();
+  }
+});
+
+test("a move of another connection that the answer to a save tells of first is adopted by the next waiting request", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.takesItemsLeft = true;
+  kernel.proxy = { route: "state", status: 502 };
+  const controller = await kernel.open(storeForEnvironment("wait-behind"));
+  try {
+    await vi.waitFor(
+      () => {
+        expect(kernel.proxiedAt).toHaveLength(1);
+      },
+      { timeout: MAX_WAIT_MILLISECONDS },
+    );
+    kernel.move(SECOND_ITEM, "moved");
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.saves[RESPONSE] === "saved",
+    );
+    kernel.proxy = undefined;
+    // The first pause before a request is sent again.
+    await pass(1000);
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.item?.item === SECOND_ITEM,
+    );
+  } finally {
+    controller.close();
+  }
+});
+
+test("an attempt another connection moves and then ends is shown as completed, with no failure", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("ended-elsewhere"));
+  try {
+    await expect.poll(() => kernel.waitingRequests).toBe(1);
+    kernel.endElsewhere();
+    const completed = await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.state === "completed",
+    );
+    expect(completed.item).toBeUndefined();
+    expect(completed.failure).toBeUndefined();
+  } finally {
+    controller.close();
+  }
+});
+
+test("closing the controller aborts the save on its way and leaves it held on the device", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("closed-while-saving");
+  const controller = await kernel.open(store);
+  kernel.hold();
+  controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+  await kernel.receiving(1);
+  controller.close();
+  await expect.poll(() => kernel.abortedChanges).toBe(1);
+  expect((await store.list(controller.snapshot.attempt)).saves).toHaveLength(1);
+});
+
+test("closing the controller rejects its pending operations, which send nothing", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("closed-queue"));
+  kernel.hold();
+  controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+  const moving = controller.navigate({ move: "next" });
+  const ending = controller.end();
+  await kernel.receiving(1);
+  controller.close();
+  await expect(moving).rejects.toBeInstanceOf(ControllerClosedError);
+  await expect(ending).rejects.toBeInstanceOf(ControllerClosedError);
+  expect(kernel.routes.filter((route) => route.startsWith("POST"))).toEqual([
+    "POST /v1/attempts/att_06hzp1s9q4d4m8qz7v3d5r8tvw/items/I1/responses",
+  ]);
+});
+
+/** player/attempt-controller#Section ended by the kernel */
+test("the position the kernel moves the candidate to when a section's time ends is shown with that reason, and the response left behind is refused", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("section-ended"));
+  try {
+    await expect.poll(() => kernel.waitingRequests).toBe(1);
+    expect(controller.snapshot.positionChange).toBe("started");
+    kernel.hold();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await kernel.receiving(1);
+    kernel.move(SECOND_ITEM, "time_limit_elapsed");
+    kernel.release();
+    const moved = await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.item?.item === SECOND_ITEM,
+    );
+    expect(moved.positionChange).toBe("time_limit_elapsed");
+    expect(moved.responses).toEqual({ RESPONSE: { base: null } });
+    expect(moved.refusals).toMatchObject([
+      {
+        item: FIRST_ITEM,
+        response: RESPONSE,
+        value: CHOICE_B,
+        problem: { code: "item_not_open" },
+      },
+    ]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Suspension by a client */
+test("an attempt a client suspends is shown as suspended, and resumes at the same item", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(memoryStore());
+  try {
+    await expect.poll(() => kernel.waitingRequests).toBe(1);
+    kernel.suspend();
+    const suspended = await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.state === "suspended",
+    );
+    expect(suspended.item?.item).toBe(FIRST_ITEM);
+    kernel.resume();
+    const resumed = await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.state === "in_progress",
+    );
+    expect(resumed.item).toBe(suspended.item);
+    expect(kernel.received).toEqual([]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Answer given as a client suspends the attempt */
+test("an answer and a comment given once a client has suspended the attempt are held, the answer also as the attempt is closed, and are saved once it resumes", async () => {
+  const kernel = new ScriptedKernel();
+  const store = memoryStore();
+  const first = await kernel.open(store);
+  kernel.suspend();
+  await firstSnapshot(first, ({ state }) => state === "suspended");
+  first.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+  const held = await firstSnapshot(
+    first,
+    ({ saves }) => saves[RESPONSE] === "held",
+  );
+  expect(held.responses).toEqual({ [RESPONSE]: CHOICE_B });
+  first.close();
+  const second = await kernel.open(store);
+  try {
+    kernel.resume();
+    await firstSnapshot(second, ({ item }) => item !== undefined);
+    expect(second.snapshot.responses).toEqual({ [RESPONSE]: CHOICE_B });
+    await firstSnapshot(second, ({ saves }) => saves[RESPONSE] === "saved");
+    kernel.suspend();
+    await firstSnapshot(second, ({ state }) => state === "suspended");
+    const commented = second.comment(FIRST_ITEM, "Check units");
+    kernel.resume();
+    await commented;
+    expect(second.snapshot.comment).toBe("Check units");
+  } finally {
+    second.close();
+  }
+});
+
+test("the answer to a save that was sent before a suspension, and comes after it, leaves the attempt suspended", async () => {
+  const kernel = new ScriptedKernel();
+  const suspended = Promise.withResolvers<undefined>();
+  const controller = await AttemptController.open(
+    {
+      baseUrl: "https://kernel.example",
+      candidateSessionToken: `ten_06hzp1s2bq4m9c7xk3d5r8tvwa_${"b".repeat(64)}`,
+      fetch: async (input, init) => {
+        const answer = await kernel.fetch(input, init);
+        if (init?.method === "POST") {
+          await suspended.promise;
+        }
+        return answer;
+      },
+    },
+    { store: memoryStore() },
+  );
+  try {
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await kernel.receiving(1);
+    kernel.suspend();
+    await firstSnapshot(controller, ({ state }) => state === "suspended");
+    suspended.resolve(undefined);
+    const saved = await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.saves[RESPONSE] === "saved",
+    );
+    expect(saved.state).toBe("suspended");
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Long suspension */
+test("a response the kernel refuses as the attempt is suspended stays held, is sent no more however long that lasts, and is sent again at once as the attempt resumes", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(
+    storeForEnvironment("suspended-while-saving"),
+  );
+  try {
+    await vi.waitFor(
+      () => {
+        expect(kernel.waitingRequests).toBe(1);
+      },
+      { timeout: MAX_WAIT_MILLISECONDS },
+    );
+    kernel.hold();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await kernel.receiving(1);
+    kernel.suspend();
+    kernel.release();
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.state === "suspended",
+    );
+    await pass(10 * 60_000);
+    expect(kernel.received).toHaveLength(1);
+    expect(controller.snapshot.saves).toEqual({ RESPONSE: "held" });
+    expect(controller.snapshot.refusals).toEqual([]);
+    const resumedAt = Date.now();
+    kernel.resume();
+    await vi.waitFor(
+      () => {
+        expect(controller.snapshot.saves).toEqual({ RESPONSE: "saved" });
+      },
+      { timeout: MAX_WAIT_MILLISECONDS },
+    );
+    expect(kernel.received).toHaveLength(2);
+    expect(kernel.receivedAt.at(-1)).toBeLessThan(resumedAt + 1000);
+    expect(new Set(kernel.received.map((save) => save.save)).size).toBe(1);
+    expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_B });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Item closed while the candidate stays at it */
+test("an item whose time ends while the candidate stays at it is shown closed", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("item-closed"));
+  try {
+    await expect.poll(() => kernel.waitingRequests).toBe(1);
+    expect(controller.snapshot.item?.item_state).toBe("interacting");
+    kernel.closeItem();
+    const closed = await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.item?.item_state === "closed",
+    );
+    expect(closed.item?.item).toBe(FIRST_ITEM);
+  } finally {
+    controller.close();
+  }
+});

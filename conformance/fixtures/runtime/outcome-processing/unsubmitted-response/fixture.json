@@ -1,0 +1,190 @@
+{
+  "title": "Outcome processing reads the response last submitted: an answer not yet submitted counts neither as correct nor as given, and an answer changed after its submission counts as it was submitted until it is submitted again",
+  "features": ["T-9"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.2 Variable Expression",
+      "quote": "When looking up the value of a response variable it always takes the value assigned to it by the candidate's last submission. Unsubmitted responses are not available during expression evaluation."
+    }
+  ],
+  "interpretations": ["INT-095", "INT-104"],
+  "scenarios": [
+    "qti/test-processing#Answer changed after it was submitted",
+    "qti/test-processing#Correct answer not submitted"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:08Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:12Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:14Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:16Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "CORRECT": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "FIRST": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:18Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I1"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "CORRECT": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "FIRST": {
+              "base": {
+                "identifier": "B"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:22Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:24Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:26Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "CORRECT": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "FIRST": {
+              "base": {
+                "identifier": "B"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:28Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "CORRECT": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "FIRST": {
+              "base": {
+                "identifier": "A"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

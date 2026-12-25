@@ -1,0 +1,363 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a branch makes the run of the older one worthless; each
+# commit of main keeps its own.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+# Neither a debugger nor a second compilation follows on these machines. What
+# they compile is not kept for others: with the crates that the workspace
+# depends on compiled before, a job compiled for 3 to 14 s less of 66 to 141 s,
+# which fetching them takes too. Of the tests 8 run at once, on 4 processors:
+# 103 of the kernel's took 64 s, and 74 s by 4.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  RUST_TEST_THREADS: 8
+
+jobs:
+  # What the change can alter, as scripts/changed-parts.ts says, which each
+  # other job starts for alone.
+  changes:
+    name: What the change can alter
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.parts.outputs.code }}
+      crates: ${{ steps.parts.outputs.crates }}
+      kernel: ${{ steps.parts.outputs.kernel }}
+      packages: ${{ steps.parts.outputs.packages }}
+      galleries: ${{ steps.parts.outputs.galleries }}
+      suites: ${{ steps.parts.outputs.suites }}
+      public-api: ${{ steps.parts.outputs.public-api }}
+      installation: ${{ steps.parts.outputs.installation }}
+      start: ${{ steps.parts.outputs.start }}
+    steps:
+      # The whole history, which holds the commit to compare with.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # For the dependents of a crate.
+      - uses: ./.github/actions/rustup
+      - id: parts
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        # A push that replaces history, and act, name no commit to compare with.
+        # A file that moved counts at the path it left too, which something may
+        # still read.
+        run: |
+          { git diff --name-only --no-renames "$BASE" HEAD || true; } | node scripts/changed-parts.ts | tee --append "$GITHUB_OUTPUT"
+
+  # No job waits for this one. That would spare the machines of a change whose
+  # lints fail, and cost each other change the 2 to 8 minutes that this takes,
+  # and that one another run to learn what its tests say.
+  checks:
+    name: Formats, lints, types, documentation, conventions, and secrets
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The whole history, which the secret scan reads.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Not by `uses: docker://`, which gives the image another home than its
+      # own, where git is told to read a repository whoever owns it. Git then
+      # refuses, and gitleaks finds nothing in no commits, and passes.
+      # A commit of another branch is for the run of that branch.
+      - name: Scan every commit for secrets
+        shell: bash
+        run: |
+          docker run --rm --volume "$PWD":/repository \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --log-opts="--full-history HEAD" --redact --verbose --no-banner --no-color /repository 2>&1 |
+            tee "$RUNNER_TEMP/scan"
+          grep --quiet --extended-regexp ' [1-9][0-9]* commits scanned' "$RUNNER_TEMP/scan"
+      # The image has no git; act copies a local node_modules/ into the job.
+      - uses: docker://koalaman/shellcheck-alpine:v0.12.0@sha256:6c27438a73fe4eefccc8ec6043f212f3fa13c29d7588abc24338ecd11c4245dd
+        with:
+          entrypoint: sh
+          args: -c "find . -name '*.sh' -not -path './.git/*' -not -path '*/node_modules/*' -exec shellcheck {} +"
+      - uses: ./.github/actions/rustup
+      # The release's archive, checked against the SHA-256 digests that GitHub
+      # states of its files.
+      - name: Install cargo-deny
+        shell: bash
+        run: |
+          version=0.22.3
+          case "$(uname -m)" in
+            x86_64) digest=f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c ;;
+            aarch64) digest=7058ed596d0c395c793f8b9da2a5f9c1701bcf80988bead0e3774b30fc15b68d ;;
+            *) echo "no cargo-deny digest for $(uname -m)" >&2; exit 1 ;;
+          esac
+          name=cargo-deny-$version-$(uname -m)-unknown-linux-musl
+          archive=$(mktemp)
+          curl --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors --location --silent --show-error --fail --output "$archive" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$version/$name.tar.gz"
+          echo "$digest  $archive" | sha256sum --check --quiet
+          tar --extract --gzip --file "$archive" --directory "$HOME/.cargo/bin" --strip-components 1 "$name/cargo-deny"
+          rm "$archive"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - if: needs.changes.outputs.crates || needs.changes.outputs.kernel != '[]'
+        run: scripts/check.sh crates
+      - if: "!cancelled()"
+        run: scripts/check.sh ${{ needs.changes.outputs.code == 'true' && 'code' || 'documents' }}
+
+  crates:
+    name: The crates but the kernel, conformance, and the testing programmes
+    needs: changes
+    if: needs.changes.outputs.crates
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PROVATIA_TEST_DATABASE_URL: postgres://provatia:provatia@127.0.0.1:5433/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rustup
+      - uses: ./.github/actions/qti-schemas
+      - uses: ./.github/actions/report-fonts
+      - run: conformance/validate-documents.sh conformance/fixtures content programmes crates/provatia-platform/src/content/test_templates/written
+      - run: docker compose --file local-services/compose.yaml up --detach --wait postgres
+      - run: cargo test --locked --no-fail-fast ${{ needs.changes.outputs.crates }}
+      - name: Check the testing programmes
+        if: "!cancelled() && contains(needs.changes.outputs.crates, 'provatia-programmes')"
+        run: cargo run --locked --package provatia-programmes -- check
+      - name: Check the conformance suite, and compare its report on provatia-qti-runtime with the committed one
+        if: "!cancelled() && contains(needs.changes.outputs.crates, 'provatia-conformance')"
+        shell: bash
+        run: |
+          cargo build --locked --package provatia-runtime-adapter --package provatia-conformance
+          target/debug/provatia-conformance check
+          target/debug/provatia-conformance run -- target/debug/provatia-runtime-adapter |
+            diff conformance/reports/runtime.txt -
+          target/debug/provatia-conformance model
+          target/debug/provatia-conformance coverage
+
+  kernel:
+    name: The kernel's tests on the ${{ matrix.object-store }} object store
+    needs: changes
+    if: needs.changes.outputs.kernel != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        object-store: ${{ fromJSON(needs.changes.outputs.kernel) }}
+    env:
+      # Optimised a little, and 8 at once, the tests take 8 to 10 minutes in
+      # place of 16, for 3 more of compiling.
+      CARGO_PROFILE_DEV_OPT_LEVEL: 1
+      # The tests whose outcome does not depend on the object store, and
+      # those that run on each backend whichever the run names, run in
+      # the filesystem leg alone; so does the upgrade test, which builds
+      # its successor once per job.
+      SKIP: >-
+        ${{ matrix.object-store == 's3' &&
+        '--skip on_each_backend --skip health:: --skip collection:: --skip schema:: --skip serve::
+        --skip upgrades:: --skip configuration:: --skip openapi::' || '' }}
+      PROVATIA_TEST_DATABASE_URL: postgres://provatia:provatia@127.0.0.1:5433/postgres
+      PROVATIA_TEST_S3_ENDPOINT: http://127.0.0.1:8334
+      PROVATIA_TEST_OBJECT_STORE: ${{ matrix.object-store }}
+    steps:
+      # The whole history, whose release tags the migration check reads.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/rustup
+      - uses: ./.github/actions/qti-schemas
+      - run: docker compose --file local-services/compose.yaml up --detach --wait postgres seaweedfs
+      # A skipped name that matches no test, as after a module is renamed,
+      # would let its tests run in the S3 leg unnoticed.
+      - name: Check that each skipped name matches a test
+        if: matrix.object-store == 's3'
+        run: |
+          tests=$(cargo test --locked --package provatia-kernel -- --list)
+          printf '%s\n' "$SKIP" | tr ' ' '\n' | grep --invert-match --line-regexp -- --skip |
+            while read -r name; do
+              grep --quiet --fixed-strings -- "$name" <<<"$tests" \
+                || { echo "--skip $name matches no test of provatia-kernel"; exit 1; }
+            done
+      - run: cargo test --locked --no-fail-fast --package provatia-kernel -- ${{ env.SKIP }}
+
+  # The suites of scripts/lib/suites.sh that the change needs, on as many
+  # machines as they take.
+  suites:
+    name: "Against a kernel: ${{ matrix.suites }}"
+    needs: changes
+    if: needs.changes.outputs.suites != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suites: ${{ fromJSON(needs.changes.outputs.suites) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rustup
+      - uses: ./.github/actions/report-fonts
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      # WebKit for the suite that opens it alone: it takes 160 packages of the
+      # system, for which a machine once waited 21 minutes.
+      - name: Install the browsers of the suites
+        run: >-
+          pnpm exec playwright install --with-deps chromium
+          ${{ contains(format('{0} ', matrix.suites), 'packages/player ') && 'webkit' || '' }}
+      - run: pnpm build
+      - run: docker compose --file local-services/compose.yaml up --detach --wait postgres
+      - run: pnpm test-with-kernel ${{ matrix.suites }}
+      # The pictures and traces of the tests that failed, and the logs of the
+      # services they ran against: they hold the credentials of tenants that
+      # end with the runner, and nothing of its environment. act has no place
+      # for them.
+      - name: Keep what the failed tests left
+        if: failure() && !env.ACT
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
+          retention-days: 7
+          path: |
+            packages/*/test-results/
+            tools/*/test-results/
+            /tmp/provatia-service-logs-*/
+
+  # On the runner itself, a machine with a container runtime, whose network
+  # the installation's services share with the test learning platform, and the
+  # kernel of the suites with the services they start: these have the local
+  # services' PostgreSQL, apart from the kernel's, which no address of the
+  # runner reaches. One job, since both build the images.
+  release-images:
+    name: An installation from the release images, and the services against a kernel reachable through its HTTP API alone
+    needs: changes
+    if: needs.changes.outputs.installation == 'true' || needs.changes.outputs.public-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The images are compiled as the tests are. As a release has them they take
+    # 17 minutes, and docs/releasing.md has them tested before one.
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 256
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rustup
+      - if: contains(needs.changes.outputs.public-api, 'provatia-platform')
+        uses: ./.github/actions/qti-schemas
+      - uses: ./.github/actions/report-fonts
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - if: needs.changes.outputs.installation == 'true'
+        run: pnpm test-installation
+      - if: "!cancelled() && needs.changes.outputs.public-api"
+        run: |
+          docker compose --file local-services/compose.yaml up --detach --wait postgres
+          pnpm test-public-api ${{ needs.changes.outputs.public-api }}
+
+  # On the runner itself, a machine with Docker, curl, jq, and zip, from a
+  # clean checkout, as a developer runs the local start; Chromium, which
+  # the npm packages install, runs its browser test, and nothing is built
+  # before the local start builds it.
+  local-start:
+    name: The local start from a clean checkout
+    needs: changes
+    if: needs.changes.outputs.start == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rustup
+      - uses: ./.github/actions/report-fonts
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for the browser test
+        run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test-local-start
+      - name: Keep what the failed tests left
+        if: failure() && !env.ACT
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-${{ github.job }}-${{ github.run_attempt }}
+          retention-days: 7
+          path: |
+            tools/*/test-results/
+
+  galleries:
+    name: The galleries' visual regression, token, documentation, screen, and accessibility checks
+    needs: changes
+    if: needs.changes.outputs.galleries
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The image the committed screenshots were taken in, with the catalog's
+    # Playwright version and the fonts of scripts/gallery-image, which
+    # scripts/test-gallery.sh builds.
+    container: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/gallery-image/install-fonts.sh
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --recursive ${{ needs.changes.outputs.galleries }} --if-present build-gallery
+      - run: pnpm --recursive --no-bail --no-sort --workspace-concurrency=1 ${{ needs.changes.outputs.galleries }} test-gallery
+      - name: Keep what the failed tests left
+        if: failure() && !env.ACT
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-${{ github.job }}-${{ github.run_attempt }}
+          retention-days: 7
+          path: |
+            packages/*/test-results/
+
+  packages:
+    name: The npm packages, and the conformance of the player
+    needs: changes
+    if: needs.changes.outputs.packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # For the conformance runner, which writes the player's report.
+      - uses: ./.github/actions/rustup
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      # Firefox and WebKit show the font of formulas.
+      - name: Install the browsers of the packages
+        run: >-
+          pnpm exec playwright install --with-deps chromium
+          ${{ contains(needs.changes.outputs.packages, 'player-components') && 'firefox webkit' || '' }}
+      - run: pnpm build
+      - run: pnpm --recursive --no-bail --no-sort ${{ needs.changes.outputs.packages }} test
+      - name: Run the rendering fixtures against the player's components, and compare the report of their verdicts with the committed one
+        if: "!cancelled() && contains(needs.changes.outputs.packages, 'player-components')"
+        shell: bash
+        run: |
+          pnpm --filter @provatia/player-components test-rendering
+          cargo run --locked --package provatia-conformance -- report \
+            packages/player-components/test-results/rendering-verdicts.txt | diff conformance/reports/player.txt -

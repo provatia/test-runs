@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="templates-adaptive" title="Mars, adaptive">
+  <qti-outcome-declaration identifier="TEST_TIME" cardinality="single" base-type="duration"/>
+  <qti-outcome-declaration identifier="SECTION_TIME" cardinality="single" base-type="duration"/>
+  <qti-outcome-declaration identifier="THETA" cardinality="single" base-type="float" external-scored="externalMachine"/>
+  <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="Moons" visible="true">
+      <qti-time-limits max-time="600"/>
+      <qti-adaptive-selection>
+        <qti-adaptive-engine-ref identifier="engine" href="http://127.0.0.1:7310/"/>
+        <qti-adaptive-settings-ref identifier="settings" href="cat/S1.json"/>
+      </qti-adaptive-selection>
+      <qti-assessment-item-ref identifier="MOONS" href="items/moons.xml"/>
+      <qti-assessment-item-ref identifier="LARGER" href="items/larger.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="TEST_TIME">
+      <qti-variable identifier="duration"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SECTION_TIME">
+      <qti-variable identifier="S1.duration"/>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

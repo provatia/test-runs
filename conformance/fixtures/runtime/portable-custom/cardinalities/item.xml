@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="portable-custom-cardinalities" title="Feedback form" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="R_MULTIPLE" cardinality="multiple" base-type="integer"/>
+  <qti-response-declaration identifier="R_ORDERED" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="R_RECORD" cardinality="record"/>
+  <qti-item-body>
+    <qti-portable-custom-interaction response-identifier="R_MULTIPLE" module="tally"
+        custom-interaction-type-identifier="urn:fdc:example.org:2026:pci:tally">
+      <qti-interaction-markup/>
+    </qti-portable-custom-interaction>
+    <qti-portable-custom-interaction response-identifier="R_ORDERED" module="podium"
+        custom-interaction-type-identifier="urn:fdc:example.org:2026:pci:podium">
+      <qti-interaction-markup/>
+    </qti-portable-custom-interaction>
+    <qti-portable-custom-interaction response-identifier="R_RECORD" module="review"
+        custom-interaction-type-identifier="urn:fdc:example.org:2026:pci:review">
+      <qti-interaction-markup/>
+    </qti-portable-custom-interaction>
+  </qti-item-body>
+</qti-assessment-item>

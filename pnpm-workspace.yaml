@@ -1,0 +1,51 @@
+packages:
+  - packages/*
+  - performance
+  - tools/*
+
+# The version of each dependency more than one manifest names, which those
+# manifests take as "catalog:".
+catalog:
+  # The root manifest's playwright and the Playwright images of ci.yml and
+  # scripts/gallery-image/Dockerfile carry the version of @playwright/test,
+  # whose browsers another image lacks.
+  "@axe-core/playwright": 4.14.1
+  "@guidepup/guidepup": 0.41.0
+  "@guidepup/playwright": 0.21.0
+  "@playwright/test": 1.65.2
+  "@storybook/addon-docs": 11.0.2
+  "@storybook/web-components-vite": 11.0.2
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+  axe-core: 4.14.1
+  lit: 3.3.3
+  openapi-typescript: 7.13.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  storybook: 11.0.2
+  vite: 8.4.1
+
+# Newer versions than a tool asks for, where those it asks for have open
+# advisories; each goes once `pnpm audit` passes without it.
+overrides:
+  "@fission-ai/openspec>skills": 1.12.2
+  "@guidepup/guidepup>plist": 5.2.2
+
+allowBuilds:
+  # docs/dependencies.md, row storybook, gives the reason.
+  esbuild: false
+  # docs/dependencies.md, row @guidepup/guidepup, gives the reason.
+  ffmpeg-static: false
+
+peerDependencyRules:
+  allowedVersions:
+    # docs/dependencies.md, row openapi-typescript, gives the reason.
+    openapi-typescript>typescript: "6"
+
+minimumReleaseAgeExclude:
+  - skills@1.12.2
+
+# pnpm refuses a patch whose version is no longer installed.
+patchedDependencies:
+  # docs/dependencies.md, row prosemirror-view, gives the reason.
+  prosemirror-tables@1.8.5: patches/prosemirror-tables@1.8.5.patch

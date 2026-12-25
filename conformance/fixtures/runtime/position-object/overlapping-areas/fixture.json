@@ -1,0 +1,126 @@
+{
+  "title": "A position object interaction bound to a single point takes no list of points, and map_response_point maps a point in two overlapping areas to the value of the first listed, the lower",
+  "features": ["Q-17", "I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-17 Position Object Interaction"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-9b Response Processing: Fixed-Template"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.6 Position Object Interaction",
+      "quote": "The point records the coordinates, with respect to the stage, of the centre point of the image being positioned."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.4 AreaMapEntry Class Description",
+      "quote": "When mapping points each area is tested in turn, with those listed first taking priority in the case where areas overlap and a point falls in the intersection."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.4.2 \"coords\" Characteristic Description",
+      "quote": "The size and position of the area, interpreted in conjunction with the shape."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "map_response_point.xml"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "point": [
+                [105, 95],
+                [20, 20]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "point": [105, 95]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "point": [105, 95]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 0.5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

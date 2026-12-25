@@ -1,0 +1,14 @@
+{
+  "name": "@provatia/media-testing",
+  "version": "0.0.0",
+  "description": "The PNG and WAVE encoders of the scripts that draw and write the committed images and sounds of the content and fixtures, and of the tests that decode those images or make an image or a sound of their own. Not released.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./png": "./src/png.ts",
+    "./wave": "./src/wave.ts"
+  },
+  "scripts": {
+    "check-types": "tsc"
+  }
+}

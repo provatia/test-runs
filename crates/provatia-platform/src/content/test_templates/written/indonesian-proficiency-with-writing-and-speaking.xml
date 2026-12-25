@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="indonesian-proficiency-with-writing-and-speaking" title="Proficiency in Indonesian, with writing and speaking">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Perkiraan skor simulasi (simulation estimate of the score)" cardinality="single" base-type="float" normal-maximum="800"/>
+  <qti-outcome-declaration identifier="UKBI_SCALED_LEVEL" view="candidate" interpretation="Perkiraan predikat simulasi (simulation estimate of the level)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="725" target-value="I Istimewa"/>
+      <qti-interpolation-table-entry source-value="641" target-value="II Sangat Unggul"/>
+      <qti-interpolation-table-entry source-value="578" target-value="III Unggul"/>
+      <qti-interpolation-table-entry source-value="482" target-value="IV Madya"/>
+      <qti-interpolation-table-entry source-value="405" target-value="V Semenjana"/>
+      <qti-interpolation-table-entry source-value="326" target-value="VI Marginal"/>
+      <qti-interpolation-table-entry source-value="251" target-value="VII Terbatas"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="DENGAR_SINTAS" cardinality="single" base-type="float" normal-maximum="10"/>
+  <qti-outcome-declaration identifier="DENGAR_SOSIAL" cardinality="single" base-type="float" normal-maximum="10"/>
+  <qti-outcome-declaration identifier="DENGAR_VOKASIONAL" cardinality="single" base-type="float" normal-maximum="10"/>
+  <qti-outcome-declaration identifier="DENGAR_AKADEMIK" cardinality="single" base-type="float" normal-maximum="10"/>
+  <qti-outcome-declaration identifier="KAIDAH_SINTAS" cardinality="single" base-type="float" normal-maximum="7"/>
+  <qti-outcome-declaration identifier="KAIDAH_SOSIAL" cardinality="single" base-type="float" normal-maximum="6"/>
+  <qti-outcome-declaration identifier="KAIDAH_VOKASIONAL" cardinality="single" base-type="float" normal-maximum="6"/>
+  <qti-outcome-declaration identifier="KAIDAH_AKADEMIK" cardinality="single" base-type="float" normal-maximum="6"/>
+  <qti-outcome-declaration identifier="MEMBACA_SINTAS" cardinality="single" base-type="float" normal-maximum="10"/>
+  <qti-outcome-declaration identifier="MEMBACA_SOSIAL" cardinality="single" base-type="float" normal-maximum="10"/>
+  <qti-outcome-declaration identifier="MEMBACA_VOKASIONAL" cardinality="single" base-type="float" normal-maximum="10"/>
+  <qti-outcome-declaration identifier="MEMBACA_AKADEMIK" cardinality="single" base-type="float" normal-maximum="10"/>
+  <qti-outcome-declaration identifier="UKBI" cardinality="single" base-type="float" normal-maximum="105"/>
+  <qti-outcome-declaration identifier="MENULIS" cardinality="single" base-type="float" normal-maximum="20"/>
+  <qti-outcome-declaration identifier="BERBICARA" cardinality="single" base-type="float" normal-maximum="20"/>
+  <qti-outcome-declaration identifier="UKBI_SCALED" cardinality="single" base-type="float" normal-minimum="251" normal-maximum="800">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="95" target-value="725"/>
+      <qti-interpolation-table-entry source-value="80" target-value="641"/>
+      <qti-interpolation-table-entry source-value="65" target-value="578"/>
+      <qti-interpolation-table-entry source-value="50" target-value="482"/>
+      <qti-interpolation-table-entry source-value="35" target-value="405"/>
+      <qti-interpolation-table-entry source-value="20" target-value="326"/>
+      <qti-interpolation-table-entry source-value="0" target-value="251"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="UKBI_COHORT" cardinality="single" base-type="float" external-scored="externalMachine"/>
+  <qti-test-part identifier="dengar-sintas" title="Mendengarkan, testlet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="450"/>
+    <qti-assessment-section identifier="DENGAR_SINTAS" title="Mendengarkan, testlet sintas" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="dengar-sosial" title="Mendengarkan, testlet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="DENGAR_SINTAS"/>
+        </qti-sum>
+        <qti-base-value base-type="float">6</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="450"/>
+    <qti-assessment-section identifier="DENGAR_SOSIAL" title="Mendengarkan, testlet sosial" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="dengar-vokasional" title="Mendengarkan, testlet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="DENGAR_SINTAS"/>
+          <qti-variable identifier="DENGAR_SOSIAL"/>
+        </qti-sum>
+        <qti-base-value base-type="float">12</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="450"/>
+    <qti-assessment-section identifier="DENGAR_VOKASIONAL" title="Mendengarkan, testlet vokasional" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="dengar-akademik" title="Mendengarkan, testlet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="DENGAR_SINTAS"/>
+          <qti-variable identifier="DENGAR_SOSIAL"/>
+          <qti-variable identifier="DENGAR_VOKASIONAL"/>
+        </qti-sum>
+        <qti-base-value base-type="float">18</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="450"/>
+    <qti-assessment-section identifier="DENGAR_AKADEMIK" title="Mendengarkan, testlet akademik" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="kaidah-sintas" title="Merespons Kaidah, testlet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="300"/>
+    <qti-assessment-section identifier="KAIDAH_SINTAS" title="Merespons Kaidah, testlet sintas" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="kaidah-sosial" title="Merespons Kaidah, testlet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="KAIDAH_SINTAS"/>
+        </qti-sum>
+        <qti-base-value base-type="float">5</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="300"/>
+    <qti-assessment-section identifier="KAIDAH_SOSIAL" title="Merespons Kaidah, testlet sosial" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="kaidah-vokasional" title="Merespons Kaidah, testlet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="KAIDAH_SINTAS"/>
+          <qti-variable identifier="KAIDAH_SOSIAL"/>
+        </qti-sum>
+        <qti-base-value base-type="float">8</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="300"/>
+    <qti-assessment-section identifier="KAIDAH_VOKASIONAL" title="Merespons Kaidah, testlet vokasional" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="kaidah-akademik" title="Merespons Kaidah, testlet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="KAIDAH_SINTAS"/>
+          <qti-variable identifier="KAIDAH_SOSIAL"/>
+          <qti-variable identifier="KAIDAH_VOKASIONAL"/>
+        </qti-sum>
+        <qti-base-value base-type="float">12</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="300"/>
+    <qti-assessment-section identifier="KAIDAH_AKADEMIK" title="Merespons Kaidah, testlet akademik" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="membaca-sintas" title="Membaca, testlet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="675"/>
+    <qti-assessment-section identifier="MEMBACA_SINTAS" title="Membaca, testlet sintas" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="membaca-sosial" title="Membaca, testlet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="MEMBACA_SINTAS"/>
+        </qti-sum>
+        <qti-base-value base-type="float">6</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="675"/>
+    <qti-assessment-section identifier="MEMBACA_SOSIAL" title="Membaca, testlet sosial" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="membaca-vokasional" title="Membaca, testlet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="MEMBACA_SINTAS"/>
+          <qti-variable identifier="MEMBACA_SOSIAL"/>
+        </qti-sum>
+        <qti-base-value base-type="float">12</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="675"/>
+    <qti-assessment-section identifier="MEMBACA_VOKASIONAL" title="Membaca, testlet vokasional" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="membaca-akademik" title="Membaca, testlet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="MEMBACA_SINTAS"/>
+          <qti-variable identifier="MEMBACA_SOSIAL"/>
+          <qti-variable identifier="MEMBACA_VOKASIONAL"/>
+        </qti-sum>
+        <qti-base-value base-type="float">18</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="675"/>
+    <qti-assessment-section identifier="MEMBACA_AKADEMIK" title="Membaca, testlet akademik" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="menulis" title="Menulis" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="2100"/>
+    <qti-assessment-section identifier="MENULIS_1" title="Menulis, soal pertama" visible="true">
+      <qti-time-limits max-time="900"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="MENULIS_2" title="Menulis, soal kedua" visible="true">
+      <qti-time-limits max-time="1200"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="berbicara" title="Berbicara" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1500" allow-late-submission="true"/>
+    <qti-assessment-section identifier="BERBICARA_1" title="Berbicara, soal pertama" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="BERBICARA_2" title="Berbicara, soal kedua" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="DENGAR_SINTAS">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_SINTAS"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DENGAR_SOSIAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_SOSIAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DENGAR_VOKASIONAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_VOKASIONAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DENGAR_AKADEMIK">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_AKADEMIK"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KAIDAH_SINTAS">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_SINTAS"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KAIDAH_SOSIAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_SOSIAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KAIDAH_VOKASIONAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_VOKASIONAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KAIDAH_AKADEMIK">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_AKADEMIK"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MEMBACA_SINTAS">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_SINTAS"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MEMBACA_SOSIAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_SOSIAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MEMBACA_VOKASIONAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_VOKASIONAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MEMBACA_AKADEMIK">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_AKADEMIK"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="UKBI">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_SINTAS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_SOSIAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_VOKASIONAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_AKADEMIK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_SINTAS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_SOSIAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_VOKASIONAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_AKADEMIK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_SINTAS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_SOSIAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_VOKASIONAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_AKADEMIK"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MENULIS">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MENULIS_1"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MENULIS_2"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="BERBICARA">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="BERBICARA_1"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="BERBICARA_2"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="UKBI_SCALED">
+      <qti-variable identifier="UKBI"/>
+    </qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-variable identifier="UKBI_SCALED"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="UKBI_SCALED_LEVEL">
+      <qti-variable identifier="UKBI_SCALED"/>
+    </qti-lookup-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

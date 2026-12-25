@@ -1,0 +1,59 @@
+{
+  "title": "Nested sections, inline and in a section document of the package, resolve their item references relative to the document holding them",
+  "features": ["P-2", "S-9", "S-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-2 Nested Section Instances",
+      "quote": "The package contains nested section level structures."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2 Content",
+      "quote": "imsqti_section_xmlv3p0"
+    }
+  ],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "planets-and-moons",
+        "kind": "test",
+        "path": "test.xml",
+        "identifier": "planets-and-moons-test",
+        "references": {
+          "items/earth.xml": "items/earth.xml",
+          "items/mars.xml": "items/mars.xml",
+          "sections/moons.xml": "sections/moons.xml"
+        }
+      },
+      {
+        "resource": "moons",
+        "kind": "section",
+        "path": "sections/moons.xml",
+        "identifier": "moons",
+        "references": {
+          "../items/phobos.xml": "items/phobos.xml"
+        }
+      },
+      {
+        "resource": "earth",
+        "kind": "item",
+        "path": "items/earth.xml",
+        "identifier": "earth"
+      },
+      {
+        "resource": "mars",
+        "kind": "item",
+        "path": "items/mars.xml",
+        "identifier": "mars"
+      },
+      {
+        "resource": "phobos",
+        "kind": "item",
+        "path": "items/phobos.xml",
+        "identifier": "phobos"
+      }
+    ]
+  }
+}

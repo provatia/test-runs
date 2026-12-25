@@ -1,0 +1,51 @@
+[
+  {
+    "mean": 500.0,
+    "method": "standardised",
+    "source": "PU",
+    "standard_deviation": 100.0,
+    "target": "PU_COHORT"
+  },
+  {
+    "mean": 500.0,
+    "method": "standardised",
+    "source": "PPU",
+    "standard_deviation": 100.0,
+    "target": "PPU_COHORT"
+  },
+  {
+    "mean": 500.0,
+    "method": "standardised",
+    "source": "PBM",
+    "standard_deviation": 100.0,
+    "target": "PBM_COHORT"
+  },
+  {
+    "mean": 500.0,
+    "method": "standardised",
+    "source": "PK",
+    "standard_deviation": 100.0,
+    "target": "PK_COHORT"
+  },
+  {
+    "mean": 500.0,
+    "method": "standardised",
+    "source": "LIP",
+    "standard_deviation": 100.0,
+    "target": "LIP_COHORT"
+  },
+  {
+    "mean": 500.0,
+    "method": "standardised",
+    "source": "LBING",
+    "standard_deviation": 100.0,
+    "target": "LBING_COHORT"
+  },
+  {
+    "mean": 500.0,
+    "method": "standardised",
+    "source": "PM",
+    "standard_deviation": 100.0,
+    "target": "PM_COHORT"
+  }
+]

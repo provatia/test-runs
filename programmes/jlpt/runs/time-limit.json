@@ -1,0 +1,66 @@
+{
+  "title": "Language Knowledge (Vocabulary) closes at 20 minutes, going on to Grammar・Reading, and the answer given before counts",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-12-06T09:00:00+09:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-06T09:00:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:19:59+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "vocabulary": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:20:01+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "grammar-reading",
+            "item": "GRAMMAR-01"
+          }
+        }
+      }
+    }
+  ]
+}

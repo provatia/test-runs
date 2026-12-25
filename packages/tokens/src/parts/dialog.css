@@ -1,0 +1,40 @@
+/*
+ * A modal dialog, a native `dialog` that wears `provatia-floating` too: over a
+ * scrim, its title, what it says, and its buttons, the filled one first. A
+ * form in it holds the three as the dialog does.
+ */
+.provatia-dialog {
+  box-sizing: border-box;
+  max-width: min(
+    var(--provatia-semantic-size-page),
+    calc(100% - 2 * var(--provatia-semantic-space-inset-control))
+  );
+  padding: var(--provatia-semantic-space-gap-large);
+  overflow-wrap: anywhere;
+}
+
+.provatia-dialog::backdrop {
+  background: var(--provatia-semantic-color-scrim);
+}
+
+.provatia-dialog[open],
+.provatia-dialog > form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+.provatia-dialog-title {
+  margin: 0;
+  color: var(--provatia-semantic-color-text-default);
+  font-size: var(--provatia-semantic-font-size-question);
+  font-weight: var(--provatia-semantic-font-weight-heading);
+  line-height: var(--provatia-semantic-font-line-height-heading);
+  text-wrap: balance;
+}
+
+.provatia-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--provatia-semantic-space-gap-small);
+}

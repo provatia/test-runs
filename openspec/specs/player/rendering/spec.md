@@ -1,0 +1,772 @@
+# player/rendering Specification
+
+## Purpose
+
+Defines how the player renders QTI 3.0.1 content and each standard interaction, and the response each interaction produces.
+
+## Requirements
+
+### Requirement: Content structure and language
+The player SHALL render the QTI HTML subset, MathML, and composite items, honouring the language and direction content declares. Inside MathML or SSML, it SHALL render of the QTI content only inline HTML that holds no element named `qti-` and no element that may name a file, the content entry INT-079 of the interpretation record admits there.
+
+#### Scenario: Right-to-left content
+- **WHEN** an item body declares `dir="rtl"`
+- **THEN** the item is laid out right to left
+
+#### Scenario: Declared language
+- **WHEN** a paragraph of an item body declares `xml:lang="id"`
+- **THEN** the rendered paragraph carries `lang="id"`
+
+#### Scenario: MathML
+- **WHEN** a prompt holds the MathML fraction `<mfrac><mn>1</mn><mn>2</mn></mfrac>`
+- **THEN** the player renders it as a fraction with 1 over 2
+
+#### Scenario: QTI content inside SSML or MathML
+- **WHEN** a paragraph holds `<ssml:emphasis>The moon <b>Phobos</b></ssml:emphasis>`, an `ssml:sub` holding an `img`, an `ssml:sub` holding a `span` that holds a `qti-choice-interaction`, and a MathML `annotation-xml` holding a `div`
+- **THEN** the player shows the text and the `b`, and none of the `img`, the `span`, the interaction, or the `div`
+
+#### Scenario: Composite item
+- **WHEN** an item holds a choice interaction and a text entry interaction, and the candidate answers both
+- **THEN** both interactions are shown in the item and the responses sent hold the answer to each
+
+### Requirement: Item kept while its asset URLs are renewed
+When the host gives the item on screen again and nothing but its asset URLs' grants differ, the player SHALL keep the item as shown, with the focus and what the candidate is doing in it, and SHALL use the new URLs for what is still to be loaded. An item that holds a portable custom interaction that runs in a frame, which loads files by the grant it was made with, is rendered again.
+
+#### Scenario: Asset URLs renewed while the candidate types
+- **WHEN** a candidate types into an extended text interaction beside an image and a recording, and the item is given again with a renewed grant in both URLs
+- **THEN** the field keeps the focus and the text, and the recording is played from its new URL
+
+#### Scenario: Asset URLs renewed while the candidate records
+- **WHEN** a candidate records an answer to a recording interaction beside an image, and the item is given again with a renewed grant in the image's URL
+- **THEN** the recording goes on
+
+### Requirement: Shared stimuli
+The player SHALL show a shared stimulus alongside each item that references it, and SHALL keep it in place, as it plays, while the candidate moves between items that reference it. Once the candidate moves to an item that does not reference it, the stimulus SHALL leave, and its media stop.
+
+#### Scenario: Shared stimulus
+- **WHEN** the consecutive items `item-1` and `item-2` reference the stimulus `passage-1`
+- **THEN** `passage-1` is shown alongside each of them
+
+#### Scenario: Recording that plays on
+- **WHEN** the items `item-1` to `item-3` reference the stimulus `listening-1`, whose recording is playing at 0:40 as the candidate moves from `item-1` to `item-3`
+- **THEN** the recording plays on from 0:40 without a break, and the focus is on the question of `item-3`
+
+#### Scenario: Stimulus left
+- **WHEN** the candidate moves from `item-3` to `item-4`, which references no stimulus, while the recording of `listening-1` plays
+- **THEN** the recording stops, and `listening-1` is no longer shown
+
+### Requirement: Rubric blocks
+The player SHALL show with an item the rubric blocks the kernel returns for the item's position.
+
+#### Scenario: Rubric block
+- **WHEN** the kernel returns a rubric block reading "Use a pencil" for the current item's section
+- **THEN** the player shows "Use a pencil" with the item
+
+### Requirement: Variable content
+The player SHALL render printed variables with the values the kernel returns, and SHALL show template blocks and inlines as the kernel's presented content includes them.
+
+#### Scenario: Printed variable
+- **WHEN** an item prints the template variable `N` and the kernel returns its value 4
+- **THEN** the player shows 4 where `N` is printed
+
+#### Scenario: Template block
+- **WHEN** the kernel's presented content includes the template block for `METRIC` and omits the one for `IMPERIAL`
+- **THEN** the player shows only the `METRIC` block
+
+### Requirement: Feedback
+The player SHALL present the modal, inline, and block feedback of an item and the test feedback the kernel returns.
+
+#### Scenario: Modal feedback
+- **WHEN** the kernel returns the modal feedback "Review the units of your answer" after an item is submitted
+- **THEN** the player presents "Review the units of your answer" to the candidate before the candidate continues
+
+#### Scenario: Inline feedback
+- **WHEN** the kernel returns the inline feedback "Correct" for a choice after an item is submitted
+- **THEN** the player shows "Correct" at that choice
+
+#### Scenario: Block feedback
+- **WHEN** the kernel returns the block feedback "Speed is distance divided by time" after an item is submitted
+- **THEN** the player shows "Speed is distance divided by time" as a block in the item body, where the item places it
+
+#### Scenario: Test feedback
+- **WHEN** the kernel returns test feedback reading "Part 1 complete" at the end of a test part
+- **THEN** the player shows "Part 1 complete"
+
+### Requirement: Media
+The player SHALL render an audio or a video of content as its attributes ask (INT-105), with the browser's controls only where it has `controls` and starting by itself where it has `autoplay`, and SHALL offer the caption tracks content declares for a video. An `object` of an audio or a video type is shown with the browser's controls.
+
+#### Scenario: Video with captions
+- **WHEN** an item holds a video with `controls` and an English caption track
+- **THEN** the player shows the video with controls and offers English captions
+
+#### Scenario: Recording with controls
+- **WHEN** a shared stimulus holds an audio with `controls` beside one with `autoplay` and without `controls`
+- **THEN** the player shows the browser's controls of the first, which play it as often as the candidate asks
+
+### Requirement: Recording that plays once
+Media of content with `autoplay` and without `controls` SHALL play once, with no control that plays it again. Where it does not start, as where the browser refuses it or it does not load, the player SHALL offer a control that starts it, which the keyboard reaches and assistive technology names, until its play begins.
+
+#### Scenario: Recording that plays once
+- **WHEN** a shared stimulus holds an audio with `autoplay` and without `controls`, and its play has ended
+- **THEN** the player shows no control that plays it, and the control of its volume
+
+#### Scenario: Recording that starts by itself, refused
+- **WHEN** the browser refuses to start an audio of a shared stimulus with `autoplay` and without `controls`
+- **THEN** the player offers a control named "Play" that starts it, and shows it no more once the audio plays
+
+#### Scenario: Recording that starts by itself, not loaded
+- **WHEN** an audio of a shared stimulus with `autoplay` and without `controls` does not load, and the candidate presses "Play" once it can
+- **THEN** the audio loads and plays
+
+### Requirement: Media autostart
+The player SHALL start a media interaction's media on its own, as `autostart` asks, only where the interaction offers the candidate a control that pauses it; otherwise the media SHALL wait for the candidate to play it, as WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of audio and of moving information that start automatically.
+
+#### Scenario: Autostart with a pause control
+- **WHEN** a media interaction with `autostart="true"` offers the control that plays and pauses its media
+- **THEN** the player starts the media when the item is shown
+
+#### Scenario: Autostart without a pause control
+- **WHEN** a media interaction with `autostart="true"` names only `rewind`, or `none`, in `data-qti-media-player-controls`
+- **THEN** the player does not start the media until the candidate starts it
+
+#### Scenario: Autoplay of the media element
+- **WHEN** a media interaction whose `data-qti-media-player-controls` is `none` holds an audio element that declares `autoplay`
+- **THEN** the player does not start the media
+
+### Requirement: Media autostart that waits
+Where the media of an interaction with `autostart` waits for the candidate, as "Media autostart" states, or the browser refuses to start media that no person started, the player SHALL offer the candidate a control that starts it, which the keyboard reaches and assistive technology names, until its play begins, and SHALL count the play it starts as the one `autostart` asked for, adding none.
+
+#### Scenario: Autostart that waits for the candidate
+- **WHEN** a media interaction with `autostart="true"` and `max-plays="1"` names `none` in `data-qti-media-player-controls`, in a browser that refuses to start media no person started
+- **THEN** the player offers a control that plays the media, and once the candidate presses it the media plays and its response counts 1 play, after which the control starts no other
+
+#### Scenario: Autostart the browser refuses
+- **WHEN** the browser refuses to start the media of a media interaction with `autostart="true"` that offers the control that plays and pauses it
+- **THEN** the media waits, and once the candidate presses that control it plays, and its response counts 1 play
+
+### Requirement: Media at a break
+Media that plays when a break starts SHALL stop, and SHALL go on from the same position once the candidate returns, by the control of its interaction or, where it offers none, on its own. The break SHALL count as no further play. A page loaded anew does not know the position, during a break as at any other time: the media is at its start, and the play it stopped stays counted.
+
+#### Scenario: Recording played once
+- **WHEN** a candidate takes a break at 0:40 of a recording whose `max-plays` is 1, and returns
+- **THEN** the recording goes on from 0:40, and its count of plays is 1
+
+#### Scenario: Page loaded anew during a break
+- **WHEN** the page is loaded anew during a break taken in the only play of a recording whose `max-plays` is 1, and the candidate returns
+- **THEN** the count of plays is 1 and no other play is offered, as after the page is loaded anew without a break
+
+### Requirement: Content stylesheets
+The player SHALL apply a stylesheet content declares to that item's content and to nothing outside it, the player's own controls included, also those it shows within the content. It SHALL apply one that a modal feedback, a test feedback, or a rubric block of the test declares to that block alone, after those of the item that holds it.
+
+#### Scenario: Content stylesheet
+- **WHEN** an item declares a stylesheet whose rule `.slice-backdrop { background-color: rgb(10, 12, 32); }` matches an element of the item, and an element of the host page also has the class `slice-backdrop`
+- **THEN** the item's element has the background colour `rgb(10, 12, 32)` and the host page's element does not
+
+#### Scenario: Content stylesheet and the player's controls
+- **WHEN** an item that holds modal feedback declares a stylesheet whose rule is `button { display: none !important; }`, and read-aloud, the glossary, and braille are turned on for a term whose cards hold a definition and a braille file
+- **THEN** the player shows its read-aloud control, the button that closes the modal feedback, the control that shows the definition, and the one that downloads the file
+
+#### Scenario: Stylesheet of feedback
+- **WHEN** a modal feedback, a test feedback, and a rubric block of the test each declare a stylesheet with a rule for `.mark`, and each holds an element of that class, as does the item
+- **THEN** each of the three has the look of its own stylesheet, and the item's element that of none
+
+### Requirement: Objects in content
+The player SHALL show an `object` of content that declares an `image/*` type other than `image/svg+xml` as an `img` whose alternative text is the object's fallback text, one that declares an `audio/*` or `video/*` type as an `audio` or `video` element with controls, and any other `object` as its fallback content: a browser renders an `object` by whatever media type its server sends, a web page included, and an SVG image can run script.
+
+#### Scenario: Object embedding a web page
+- **WHEN** an item body holds an `object` with `data="https://example.org/page"`, the `type` `text/html`, and fallback text
+- **THEN** the player shows the fallback text and loads nothing from `https://example.org`
+
+#### Scenario: Object showing an image
+- **WHEN** an item body holds an `object` with the `type` `image/png`, `data` naming a PNG asset of its package, and the fallback text "An orbit"
+- **THEN** the player shows the image as an `img` whose alternative text is "An orbit"
+
+#### Scenario: Object with an SVG image
+- **WHEN** an item body holds an `object` with the `type` `image/svg+xml`, `data` naming an SVG asset of its package, and fallback text
+- **THEN** the player shows the fallback text and loads nothing from `data`
+
+#### Scenario: Object with audio
+- **WHEN** an item body holds an `object` with the `type` `audio/mpeg` and `data` naming an MP3 asset of its package
+- **THEN** the player shows an `audio` element with controls playing that asset
+
+### Requirement: Content loads from the kernel alone
+The player SHALL load no file that content names at another origin than the kernel's, and SHALL show the content without it: an item created through the API may name one, which no package holds, and another site would learn who is shown the item. What a stylesheet names is loaded by the browser, and is left to `specs/qti/content-packages` "Stylesheets load files of the package" and to the host page's content security policy.
+
+#### Scenario: Content that names a file at another site
+- **WHEN** an item names `https://other.example/file` as a stylesheet, and in each element of its body by which a browser loads a file
+- **THEN** the player gives the page no element that names `other.example`
+
+### Requirement: Links in content
+The player SHALL show an `a` element of content as its content, neither following nor exposing its `href`: following a link would take the candidate out of the attempt into a browsing context no sandbox contains.
+
+#### Scenario: Link in an item body
+- **WHEN** an item body holds `<a href="https://example.org/mercury">Mercury</a>`
+- **THEN** the player shows the text "Mercury", which is no link and carries no `href`
+
+### Requirement: Simple interactions
+The player SHALL render the choice, order, associate, match, and gap match interactions, each honouring its declared constraints and producing the response its response declaration defines.
+
+#### Scenario: Choice
+- **WHEN** a candidate selects two choices of a choice interaction with `max-choices="2"`
+- **THEN** the response sent holds those two identifiers and a third choice cannot be selected
+
+#### Scenario: Order
+- **WHEN** a candidate arranges the choices `A`, `B`, and `C` of an order interaction as `C`, `A`, `B`
+- **THEN** the response sent is the ordered list `C`, `A`, `B`
+
+#### Scenario: Associate
+- **WHEN** a candidate pairs the choices `A` and `B` of an associate interaction
+- **THEN** the response sent holds the pair `A B`
+
+#### Scenario: Match
+- **WHEN** a candidate associates `M` with `R1` and `L` with `R2` in a match interaction with `max-associations="2"`
+- **THEN** the response sent holds the directed pairs `M R1` and `L R2`, and a third association cannot be made
+
+#### Scenario: Gap match
+- **WHEN** a candidate places the choice `G1` in the gap `GAP2`
+- **THEN** the response sent holds the directed pair `G1 GAP2`
+
+### Requirement: Text-based interactions
+The player SHALL render the inline choice, text entry, extended text, and hottext interactions, each honouring its declared constraints and producing the response its response declaration defines. A text entry SHALL give the text without the white space around it, which a candidate does not see and the keyboard of a phone adds after a word it suggests.
+
+#### Scenario: Inline choice
+- **WHEN** a candidate picks the option `Y` of an inline choice interaction
+- **THEN** the response sent holds `Y`
+
+#### Scenario: Text entry
+- **WHEN** a candidate types into a text entry interaction with `expected-length="10"`
+- **THEN** the field is sized for ten characters and the response sent is the text typed
+
+#### Scenario: White space around a text entry
+- **WHEN** a candidate types " Olympus Mons " into a text entry
+- **THEN** the response sent is "Olympus Mons", and the field shows the text as typed
+
+#### Scenario: Extended text
+- **WHEN** a candidate types several paragraphs into an extended text interaction
+- **THEN** the response sent is the text with its line breaks
+
+#### Scenario: Hottext
+- **WHEN** a candidate selects the hottext `W2`
+- **THEN** the response sent holds `W2`
+
+### Requirement: Dashes in a text entry
+In the field of a text entry interaction whose `data-length-hint` is `dashes` and whose `expected-length` is from 1 to 20, the player SHALL show a dash for each of those characters that is not typed yet, a space or a punctuation mark included, and SHALL give their number as the field's description for assistive technology. White space that the response leaves out counts for no character. The field SHALL take a text of any length.
+
+#### Scenario: Dashes for missing characters
+- **WHEN** the text "blo" stands before a text entry interaction with dashes and `expected-length="5"`, and a candidate types "sso" into it
+- **THEN** the field showed five dashes before, and shows "sso" and two dashes after
+
+#### Scenario: More characters than dashes
+- **WHEN** a candidate types "ssoms" into a text entry interaction with dashes and `expected-length="2"`
+- **THEN** the field shows no dash, and the response sent is "ssoms"
+
+#### Scenario: Dashes read by a screen reader
+- **WHEN** a screen reader user reaches an empty text entry interaction with dashes and `expected-length="5"`
+- **THEN** the field is described as "5 characters", and no dash is read
+
+### Requirement: Room for dashes
+Where the dashes of a text entry have no room in its field, the player SHALL say the number of characters beside the field in their place.
+
+#### Scenario: Dashes without room
+- **WHEN** a text entry interaction with dashes and `expected-length="20"` is shown 320 CSS pixels wide with its text at twice its size
+- **THEN** "20 characters" stands beside the field, and no dash is shown
+
+### Requirement: Graphical interactions
+The player SHALL render the hotspot, select point, graphic order, graphic associate, graphic gap match, and position object interactions over their images, each honouring its declared constraints and producing the response its response declaration defines. Where hotspots overlap, the one listed first SHALL hide the others.
+
+#### Scenario: Hotspot
+- **WHEN** a candidate selects the hotspot `H3`
+- **THEN** the response sent holds `H3`
+
+#### Scenario: Overlapping hotspots
+- **WHEN** an interaction lists the hotspot `H1`, a circle, before `H2`, whose shape is the whole image, and a candidate points inside the circle
+- **THEN** the response sent holds `H1`
+
+#### Scenario: Select point
+- **WHEN** a candidate marks the point 120 pixels from the left and 80 pixels from the top of a 400 by 300 image shown at 800 by 600 CSS pixels
+- **THEN** the response sent holds the point `60 40` in the image's coordinate space
+
+#### Scenario: Graphic order
+- **WHEN** a candidate orders the hotspots `H1`, `H2`, and `H3` of a graphic order interaction as `H2`, `H1`, `H3`
+- **THEN** the response sent is the ordered list `H2`, `H1`, `H3`
+
+#### Scenario: Graphic associate
+- **WHEN** a candidate connects the hotspots `H1` and `H3`
+- **THEN** the response sent holds the pair `H1 H3`
+
+#### Scenario: Graphic gap match
+- **WHEN** a candidate places the gap choice `IMG1` on the hotspot `H2`
+- **THEN** the response sent holds the directed pair `IMG1 H2`
+
+#### Scenario: Position object
+- **WHEN** a candidate places the object at 200 pixels from the left and 150 pixels from the top of a stage image shown at its natural size
+- **THEN** the response sent holds the point `200 150`
+
+### Requirement: Other interactions
+The player SHALL render the slider, media, drawing, upload, and end-attempt interactions, each honouring its declared constraints and producing the response its response declaration defines. A drawing SHALL be a file in the format of the canvas's image or, where the browser does not write that format, in PNG.
+
+A slider SHALL name the two ends of its range, each step where `step-label` asks for it and the labels have room at 320 CSS pixels, and the value chosen, or that there is none.
+
+#### Scenario: Scale of a slider
+- **WHEN** an item holds a slider from 0 to 10 whose step is 2 and whose `step-label` is true
+- **THEN** the player shows 0, 2, 4, 6, 8, and 10 at their places along the range, and says that there is no answer until the candidate chooses a value
+
+#### Scenario: Slider with more steps than its scale has room for
+- **WHEN** an item holds a slider from 0 to 1,000 whose step is 1 and whose `step-label` is true
+- **THEN** the player names 0 and 1,000 alone
+
+#### Scenario: Slider
+- **WHEN** a candidate moves a slider whose step is 2 to the value 6
+- **THEN** the response sent is 6 and values between steps cannot be chosen
+
+#### Scenario: Media with a play limit
+- **WHEN** a media interaction declares `max-plays="2"` and the candidate has played it twice
+- **THEN** the player offers no further play and the kernel records 2 plays
+
+#### Scenario: Loop of the media element
+- **WHEN** a media interaction declares `max-plays="1"`, its audio element declares `loop`, and the candidate plays it
+- **THEN** the media plays once to its end and the player offers no further play
+
+#### Scenario: Drawing
+- **WHEN** a candidate draws on the canvas of a drawing interaction
+- **THEN** the response sent is an image file in the format of the original canvas image
+
+#### Scenario: Drawing on an image no browser writes
+- **WHEN** a candidate draws on the canvas of a drawing interaction whose image is an SVG
+- **THEN** the response sent is a PNG file of the image and the lines, which the kernel records
+
+#### Scenario: Upload
+- **WHEN** a candidate chooses a file for an upload interaction
+- **THEN** the file is uploaded and the response sent refers to it
+
+### Requirement: End attempt and the submission mode
+An end-attempt interaction SHALL submit the item only in a test part with individual submission, as the item view's `submission_mode` states; in a test part with simultaneous submission, whose responses are processed when it ends, activating it SHALL submit nothing.
+
+#### Scenario: End attempt
+- **WHEN** a candidate activates an end-attempt interaction in a test part with individual submission
+- **THEN** the response sent for its response variable is `true` and the item is submitted
+
+#### Scenario: End attempt in a part that submits simultaneously
+- **WHEN** a candidate activates an end-attempt interaction in a test part with simultaneous submission
+- **THEN** the player sends no submission and the item stays open
+
+### Requirement: QTI shared vocabulary and CSS classes
+The player SHALL apply the presentation defined by the QTI 3 shared interaction vocabulary and shared CSS classes when content uses them. It SHALL refuse a selection past an interaction's maximum, showing beside the interaction the message content declares in `data-max-selections-message`.
+
+#### Scenario: Stacked choice orientation
+- **WHEN** a choice interaction carries the class `qti-choices-stacking-3`
+- **THEN** its choices are laid out in three columns, or in as many as there is room for on a narrower screen
+
+#### Scenario: Message past the maximum
+- **WHEN** a candidate tries to select a third choice of a choice interaction whose `max-choices` is 2 and whose `data-max-selections-message` is "Choose at most two answers"
+- **THEN** the choice stays unselected and the player shows "Choose at most two answers" beside the interaction
+
+### Requirement: Answer that is only read shown as text
+The player SHALL show a response to an extended text interaction that is read-only from the first, as in a review or to a marker, as text of the page: whole, with its line breaks, selectable, named by the interaction's prompt for assistive technology, and with no look of a field. Where there is no response it SHALL say so. A field SHALL stay a field of its height while the attempt is suspended.
+
+#### Scenario: Answer that is only read
+- **WHEN** a response of 60 paragraphs to an extended text interaction of 3 expected lines is shown read-only
+- **THEN** the whole text stands on the page, with neither a border, a corner to resize it, nor a scroll bar of its own
+
+### Requirement: What is typed is given once for a pause
+The player SHALL give the attempt controller the text a candidate types once no key has followed for 1 second, and at least every 5 seconds while they type, so that what is typed is held on the device at most 5 seconds later. It SHALL give a drawing as a dragged line ends, and points added to a line in the same way as text, and at once as their line ends.
+
+#### Scenario: Typing without a pause
+- **WHEN** a candidate types 200 characters into an extended text interaction at 4 a second, and then stops
+- **THEN** the response is given 10 times, every 5 seconds, and the last one holds the 200 characters
+
+#### Scenario: Pause in typing
+- **WHEN** a candidate types two characters and then none for a second
+- **THEN** the response is given once, with both
+
+#### Scenario: Line drawn by points
+- **WHEN** a candidate adds two points to a line of a drawing interaction and then none for a second, adds a third, and ends the line
+- **THEN** the drawing is given once after the pause, and once as the line ends
+
+### Requirement: Nothing given that the candidate did not see
+A drawing interaction SHALL take no line until the canvas shows its image and the drawing the response holds, without either of which the drawing would be recorded. An upload interaction SHALL say, as a status, that a file is being read. A text interaction bound to a number SHALL say beside the field that a text which is no such number is not saved. A text entry SHALL have the keyboard of the device capitalise nothing by itself, as its text may be scored by its case.
+
+#### Scenario: Drawing over a file still to come
+- **WHEN** a candidate returns to a drawing whose file has not arrived from the kernel, and draws
+- **THEN** the canvas takes no line until it shows the drawing, and then records the drawing with the line
+
+#### Scenario: Drawing on an image that does not load
+- **WHEN** the image of a canvas does not load, and the candidate draws on it
+- **THEN** the canvas takes no line, and the player reports the image
+
+#### Scenario: File being read
+- **WHEN** a candidate chooses a file that takes a moment to read
+- **THEN** the interaction says that it reads the file, and the player that an answer is being saved, until the file is given
+
+#### Scenario: Text entry on a phone
+- **WHEN** an item shows a text entry interaction on a device whose keyboard starts each field with a capital
+- **THEN** its field carries `autocapitalize="off"`
+
+#### Scenario: Text that is no number
+- **WHEN** a candidate types "3,7" into a text entry bound to a float
+- **THEN** the interaction says that this is not a number and is not saved, until the candidate changes it
+
+### Requirement: Feedback told again
+The player SHALL open the modal feedback of an item after each submission that the kernel answers with feedback, also where it is the same as before, with the focus on the title of the dialog, which is the feedback's own where it has one, and its start in sight. It SHALL describe the dialog by a feedback of one paragraph, in the item's language, and leave any other, such as one with a table or a formula, to be read part by part.
+
+#### Scenario: The same feedback again
+- **WHEN** a candidate submits a second wrong answer, and the kernel answers with the same modal feedback
+- **THEN** the dialog opens again
+
+#### Scenario: Feedback longer than the screen
+- **WHEN** the kernel answers with modal feedback that holds a table and is longer than the screen
+- **THEN** the dialog shows its start, with the focus on its title, in sight, and Tab leads to the button that closes it
+- **AND** a screen reader is told no description of the dialog, and reads the table as a table
+
+### Requirement: Images on a poor network
+Once the connection was lost and is back, the player SHALL ask again for the images of the item on screen that failed to load.
+
+#### Scenario: Image asked for again
+- **WHEN** an image of an item fails to load without a connection, and the connection returns
+- **THEN** the player asks for the image again, and for no other
+
+### Requirement: Question that does not load
+Where the code of an interaction, or another part of an item, does not load, the player SHALL say so in the question's place, with a control that asks for it again, and SHALL ask for it again itself once the connection is back, unless the candidate is at work in the item.
+
+#### Scenario: Question whose code does not load
+- **WHEN** the code of an item's interaction does not load, and the candidate tries again once it can
+- **THEN** the player says that part of the question did not load, and then shows the interaction, with the focus on the question
+
+#### Scenario: Connection lost while a question's code loads
+- **WHEN** the connection drops after a part of the code of an item's interaction has arrived, and the candidate tries again once it is back
+- **THEN** the player shows the interaction, without the page loading anew
+
+### Requirement: Content kept to its place
+The player SHALL keep what an item's content lays over the page, by the styles it declares, in the question's region and beneath the player's own controls, and SHALL show and answer a response whatever name QTI allows it.
+
+#### Scenario: Content fixed to the screen
+- **WHEN** an item's stylesheet fixes an element to the whole screen with a `z-index` of 9999
+- **THEN** the candidate presses Next, and the player goes on
+
+#### Scenario: Name that every object inherits
+- **WHEN** an item's response is named `constructor`
+- **THEN** the player shows its interaction, and gives its response under that name
+
+### Requirement: Keys of an image told
+Once a candidate operates by the keyboard the image on which they place points or draw lines, the player SHALL show below it what its keys do, until they press it with the pointer. It SHALL move nothing on the page as they leave the image, so that a press meant for a control reaches it.
+
+#### Scenario: Image reached by the keyboard
+- **WHEN** a candidate moves the focus by the keyboard to the image of a select point interaction, goes on to the next control, and then presses the image with the pointer
+- **THEN** what the arrow keys and Enter do stands below the image from the first of these to the last
+
+### Requirement: Cleared drawing brought back
+The control that clears a drawing SHALL bring back what it cleared, until the candidate draws anew.
+
+#### Scenario: Drawing cleared by a slip
+- **WHEN** a candidate clears a drawing of two lines, and presses the control again
+- **THEN** the response holds the two lines again
+
+### Requirement: Media on a poor network
+A media interaction SHALL count a play once the media plays, and SHALL say beside its controls that media did not load, until it plays.
+
+#### Scenario: Media loaded anew
+- **WHEN** the browser loads the recording of a media interaction anew while it plays, which stops it
+- **THEN** the control that pauses it plays it again
+
+#### Scenario: Media that does not load
+- **WHEN** a candidate without a connection presses Play on a recording that may be played once, and presses it again once the connection is back
+- **THEN** the interaction says that the recording could not be loaded, counts no play, and then plays it and counts one
+
+### Requirement: Font of formulas
+The player SHALL draw a formula with a font that has mathematics tables: the device's, or where it has none, one that the player brings, which it loads with the first formula and at no other time.
+
+#### Scenario: Formula on a device without a font for mathematics
+- **WHEN** an item shows a root over a fraction on a device without a font for mathematics
+- **THEN** the sign of the root is at least as tall as the fraction
+
+#### Scenario: Formula on a slow network
+- **WHEN** the font that the player brings is still loading as the item is shown
+- **THEN** the candidate reads the rest of the item, sees in the formula's place that it is loading, and answers
+
+#### Scenario: Formula whose font does not load
+- **WHEN** the connection is lost before the font that the player brings has loaded
+- **THEN** the player says that part of the question did not load, and shows the formula once its font has loaded
+
+### Requirement: Fences of mathematics
+The player SHALL show the fences and the separators of an `mfenced` as MathML 3, section 3.3.8, expands it, since browsers no longer draw them.
+
+#### Scenario: Fences of an expression
+- **WHEN** content holds `<mfenced open="[" close=")"><mi>a</mi><mi>b</mi></mfenced>`
+- **THEN** the player shows "[a,b)"
+
+### Requirement: What is typed is given before it can be lost
+The player SHALL give the attempt controller at once the text it has not given when the candidate leaves the field, when the page is hidden or about to be left, when the host removes the player, before a move, a submission, or the end of the attempt, and at each whole second of the last 5 seconds of a time limit or until the delivery's end. A suspension by a client SHALL keep nothing back that was typed before it.
+
+#### Scenario: Next pressed while typing
+- **WHEN** a candidate types 200 characters and presses Next at once
+- **THEN** the player sends one save that holds them all, and then the move
+
+#### Scenario: Time ending while the candidate types
+- **WHEN** a candidate types without a pause until the delivery's end
+- **THEN** the response is given at each of the last 5 seconds, and the attempt's result holds what was typed
+
+#### Scenario: Page reloaded while typing
+- **WHEN** a candidate types a sentence and reloads the page at once, confirming that they leave it
+- **THEN** the player shows the sentence in the field
+
+#### Scenario: Line still being drawn
+- **WHEN** a candidate draws a line by dragging as the delivery ends
+- **THEN** the drawing is given at each of the last 5 seconds, with the line as far as it goes
+
+#### Scenario: Suspended while typing
+- **WHEN** a client suspends the attempt within a second of the candidate's last key, and later resumes it
+- **THEN** the text stays in its field and is given as any other, and the kernel records it once the attempt resumes
+
+#### Scenario: Page closed while the attempt is suspended
+- **WHEN** a candidate types a sentence, a client suspends the attempt at once, the page is closed, and the attempt is opened again on the same device and resumes
+- **THEN** the player shows the sentence in the field, and the kernel records it
+
+### Requirement: Counter of an extended text
+For an extended text interaction of the class `qti-counter-up` or `qti-counter-down`, the player SHALL show beside the field the number of characters typed, or how many of its `expected-length` remain and, past it, how many it is over, as the QTI 3 shared vocabulary, section 1.2.3.2, defines the two classes: each character the candidate sees counts, spaces included, and no markup of a response of the format `xhtml` does.
+
+#### Scenario: Characters counted down
+- **WHEN** a candidate types "Mars has two moons" into an extended text interaction of the class `qti-counter-down` whose `expected-length` is 200
+- **THEN** the counter shows that 182 characters remain
+
+#### Scenario: Characters past the expected length
+- **WHEN** a candidate types 205 characters into that interaction
+- **THEN** the counter shows that the text is 5 characters over, and the response holds the 205 characters
+
+#### Scenario: Markup not counted
+- **WHEN** the response to an extended text interaction of the format `xhtml` and the class `qti-counter-up` is `<p>Hello</p>`
+- **THEN** the counter shows 5 characters
+
+#### Scenario: Interaction without a counter
+- **WHEN** an extended text interaction has neither `qti-counter-up` nor `qti-counter-down`
+- **THEN** the player shows no counter
+
+### Requirement: Words counted
+Where an extended text interaction of the class `qti-counter-up` has the `data-counter-unit` `words`, its counter SHALL count words, a word being what stands between spaces and line breaks.
+
+#### Scenario: Words counted up
+- **WHEN** a candidate types "Mars has  two", a line break, and "moons." into an extended text interaction of the class `qti-counter-up` whose `data-counter-unit` is `words`
+- **THEN** the counter shows 4 words
+
+### Requirement: Counter read and hidden
+A counter SHALL be its field's description for assistive technology, announced 1 second after the last key, and the candidate SHALL be able to hide it and show it again.
+
+#### Scenario: Counter read by a screen reader
+- **WHEN** a screen reader user types "Mars has two moons" into an interaction whose counter counts words, and pauses
+- **THEN** the screen reader announces "4 words" once, and reads it again as the field's description
+
+#### Scenario: Counter hidden
+- **WHEN** a candidate hides the counter, types a word, and shows it again
+- **THEN** no count is shown or announced while it is hidden, and the count of what was typed is shown once it is shown again
+
+### Requirement: Volume of media
+Where the browser lets a page set the volume, the player SHALL offer with the controls of each audio and video it shows a control that sets its volume from 0 to 100% in steps of 10%, which the arrow keys move and which is named with its value for assistive technology. It SHALL play the media that follow in the attempt at the volume the candidate last set.
+
+#### Scenario: Volume set by the keyboard
+- **WHEN** a candidate moves the volume control of a recording from 100% down by 5 presses of the down arrow key
+- **THEN** the recording plays at 50%, and a screen reader reads the control as volume 50%
+
+#### Scenario: Volume of the next recording
+- **WHEN** a candidate has set the volume to 50% at one item, and moves to an item that holds another recording
+- **THEN** the other recording plays at 50%
+
+#### Scenario: Recording on a phone that sets the volume by its buttons alone
+- **WHEN** a candidate opens an item with a recording on an iPhone, whose browser lets no page set the volume of a sound
+- **THEN** the player shows the recording's other controls, and no control of its volume
+
+### Requirement: Recorded spoken answer
+Once the microphone is granted, the recording interaction, a portable custom interaction of the type identifier `urn:provatia:interaction:recording` bound to a single `file` response, SHALL count down the seconds of its `data-preparation-seconds`, then record for the seconds of its `data-response-seconds`, and give the recording as the response, in a format the browser records.
+
+#### Scenario: Preparation and response
+- **WHEN** a candidate whose microphone is granted reaches a recording interaction whose `data-preparation-seconds` is 15 and whose `data-response-seconds` is 45
+- **THEN** the interaction counts down 15 seconds, records for 45, and the kernel records an audio file as the response
+
+### Requirement: Preparation after what is heard
+Where a media interaction of the same item starts by itself, the recording interaction SHALL say that it waits, and SHALL start its preparation once the media has played to its end, as often as `loop` and `max-plays` have it play, or once where they set no end. It SHALL start the preparation all the same once the media has stood still for 20 seconds, multiplied as its counts are, as where it does not load, is not allowed to start, or is paused. Time limits run on meanwhile.
+
+#### Scenario: Question heard before the answer
+- **WHEN** a candidate reaches an item whose media interaction starts a recording of 12 seconds by itself and whose recording interaction has a `data-preparation-seconds` of 15
+- **THEN** the recording interaction says that the preparation starts after the recording, and counts down 15 seconds once the 12 have been heard
+
+#### Scenario: Question heard twice
+- **WHEN** the media interaction has `loop` and a `max-plays` of 2
+- **THEN** the preparation starts once the second play has ended
+
+#### Scenario: Question that does not play
+- **WHEN** the media does not load, or is paused, and does not go on for 20 seconds
+- **THEN** the preparation starts
+
+#### Scenario: Question already heard
+- **WHEN** a candidate whose play of the media is counted, and who may start no other, loads the page anew before they recorded
+- **THEN** the preparation starts at once
+
+#### Scenario: Item left while the question is heard
+- **WHEN** a candidate leaves the item while its media plays, before the preparation
+- **THEN** the recording interaction frees the microphone, and records nothing
+
+### Requirement: Counts stretched by additional time
+The recording interaction SHALL multiply both its counts by the time multiplier of the additional testing time the attempt's PNP document declares, and SHALL leave them as stated where it declares additional minutes, which give no ratio.
+
+#### Scenario: Additional testing time
+- **WHEN** a candidate whose PNP document declares additional testing time with a `time-multiplier` of 1.5 reaches a recording interaction whose `data-preparation-seconds` is 20 and whose `data-response-seconds` is 40
+- **THEN** the interaction counts down 30 seconds and records for 60
+
+#### Scenario: Additional minutes
+- **WHEN** a candidate whose PNP document declares 15 additional minutes reaches that interaction
+- **THEN** the interaction counts down 20 seconds and records for 40
+
+### Requirement: Recording cut short
+When the candidate leaves the item or ends the test, a time limit that holds it ends, the microphone is gone, or a client suspends the attempt during the recording, the interaction SHALL stop and give what it recorded. The kernel records it as any response that arrives then (`specs/kernel/candidate-session` "Responses after a time limit"). A candidate who leaves, or whose attempt is suspended, during the preparation SHALL meet it again from its start.
+
+#### Scenario: Item left while recording
+- **WHEN** a candidate moves to the next item 20 seconds into a recording of 45 seconds
+- **THEN** the recording ends, and the kernel records the 20 seconds recorded as the response
+
+#### Scenario: Test ended while recording
+- **WHEN** a candidate ends the test 20 seconds into a recording of 45 seconds
+- **THEN** the kernel records the 20 seconds recorded as the response, and then the end
+
+#### Scenario: Test ended by another while recording
+- **WHEN** a client ends the attempt 20 seconds into a recording of 45 seconds
+- **THEN** the player tells the candidate and the host that not every answer was saved
+
+#### Scenario: Time limit while recording
+- **WHEN** the time limit of a section that allows late submission ends 20 seconds into a recording of 45 seconds
+- **THEN** the recording ends, and the kernel records the 20 seconds recorded as the response
+
+#### Scenario: Microphone lost while recording
+- **WHEN** the microphone is unplugged 20 seconds into a recording of 45 seconds
+- **THEN** the recording ends, and the kernel records the 20 seconds recorded as the response
+
+#### Scenario: Item left during the preparation
+- **WHEN** a candidate leaves the item 10 seconds into a preparation of 20 seconds, and returns
+- **THEN** the interaction counts down 20 seconds again before it records
+
+#### Scenario: Attempt suspended while recording
+- **WHEN** a client suspends the attempt 20 seconds into a recording of 45 seconds, and later resumes it
+- **THEN** the recording ends, and once the attempt resumes, the kernel records the 20 seconds recorded as the response
+
+#### Scenario: Attempt suspended as a break ends the recording
+- **WHEN** another page of the candidate starts a break 20 seconds into a recording of 45 seconds, a client suspends the attempt before the recorder has stopped, and later resumes it
+- **THEN** the kernel records the 20 seconds recorded as the response, and the interaction says that the answer is recorded and offers no other recording
+
+#### Scenario: Attempt suspended during the preparation
+- **WHEN** a client suspends the attempt 10 seconds into a preparation of 20 seconds, and later resumes it
+- **THEN** the interaction counts down 20 seconds again before it records
+
+#### Scenario: Attempt suspended before the preparation
+- **WHEN** a client suspends the attempt as a recording interaction is still loading, and resumes it
+- **THEN** the interaction counts the whole preparation down, and records
+
+### Requirement: Break during a recording
+Where a recording interaction is recording, the control for a break SHALL first say that the recording ends and is kept as the answer, and SHALL start the break once the candidate confirms and the recording is saved. A break during the preparation SHALL have the candidate meet the preparation again from its start, as "Recording cut short" states of a suspension.
+
+#### Scenario: Break confirmed
+- **WHEN** a candidate asks for a break 20 seconds into a recording of 45 seconds, and confirms it
+- **THEN** the kernel records the 20 seconds as the response and then the break, and the interaction says on return that the answer is recorded
+
+#### Scenario: Break not confirmed
+- **WHEN** the candidate keeps recording instead
+- **THEN** the recording has gone on meanwhile, and no break starts
+
+#### Scenario: Break during the preparation
+- **WHEN** a candidate takes a break 10 seconds into a preparation of 20 seconds, and returns
+- **THEN** the interaction counts down 20 seconds before it records
+
+#### Scenario: Break while the microphone is asked for
+- **WHEN** a candidate takes a break before they have answered the browser's request for the microphone, and returns
+- **THEN** the interaction asks for the microphone again
+
+### Requirement: Recording lost with the page
+A recording still under way when the page is closed or reloaded is lost, and the recording interaction SHALL then start again with the preparation, and say that the earlier recording was not saved. One that has ended is held on the device as any answer.
+
+#### Scenario: Page reloaded while recording
+- **WHEN** a candidate reloads the page 20 seconds into a recording of 45 seconds, before any recording is saved
+- **THEN** the interaction says that the earlier recording was not saved, and starts again with the preparation
+
+#### Scenario: Page closed after a suspension ended the recording
+- **WHEN** a client suspends the attempt 20 seconds into a recording of 45 seconds, the page is closed, and the attempt is opened again on the same device and resumes
+- **THEN** the kernel records the 20 seconds recorded as the response, and the interaction says that the answer is recorded
+
+### Requirement: One recording, told as it goes
+The recording interaction SHALL show each countdown, SHALL say as each starts and ends what happens, visibly and to assistive technology, SHALL need no pointer, and SHALL record once: while the response holds a recording, saved or still on its way to the kernel, it offers no other. Only a recording lost with the page is recorded again.
+
+#### Scenario: Recording followed by a screen reader
+- **WHEN** a screen reader user reaches a recording interaction whose microphone is granted, and waits
+- **THEN** the screen reader announces that the preparation starts, that the recording starts, and that it has ended, with no action of the candidate
+
+#### Scenario: Recorded answer met again
+- **WHEN** a candidate whose recording was saved returns to the item
+- **THEN** the interaction says that the answer is recorded, and neither counts down nor records again
+
+### Requirement: Microphone refused
+Where the browser refuses the microphone or finds none, or the microphone is gone during the preparation, the recording interaction SHALL say so, counting nothing down, with what the candidate can do, and a control that asks for it again, and SHALL start the preparation once the microphone is granted.
+
+#### Scenario: Microphone refused
+- **WHEN** a candidate refuses the browser's request for the microphone at a recording interaction, then allows the microphone in the browser and uses the control that asks again
+- **THEN** the interaction first says that it cannot record without the microphone and how to allow it, starting no countdown, and then starts the preparation
+
+#### Scenario: Microphone lost during the preparation
+- **WHEN** the microphone is unplugged 10 seconds into a preparation of 20 seconds, and the candidate connects it and uses the control that asks again
+- **THEN** the interaction first says that no microphone was found, and then counts down 20 seconds before it records
+
+### Requirement: Microphone for the recording interaction alone
+The player SHALL run the recording interaction with a component of its own, loaded from the player's own assets in place of any module the content names for it, and SHALL delegate the microphone, by the `allow` attribute of a frame of the page's origin that holds no content and runs no script, to that interaction's frame alone; the frames of the content have opaque origins, to which a browser grants no microphone.
+
+#### Scenario: Interaction of the content asking for the microphone
+- **WHEN** the module of a portable custom interaction of another type identifier asks the browser for the microphone
+- **THEN** the browser refuses it without asking the candidate
+
+#### Scenario: Module the content names for the recording interaction
+- **WHEN** a package names a module of its own for a portable custom interaction of the type identifier `urn:provatia:interaction:recording`
+- **THEN** the player loads nothing of that module, and runs its own
+
+### Requirement: Page that cannot record
+On a host page whose permissions policy does not let the player delegate the microphone, the recording interaction SHALL say before any preparation that this page cannot record, and give no response.
+
+#### Scenario: Host page that does not allow the microphone
+- **WHEN** a candidate reaches a recording interaction on a host page whose permissions policy allows the microphone to no origin
+- **THEN** the interaction says that this page cannot record, starts no countdown, and the browser does not ask for the microphone
+
+### Requirement: Written answer kept in its box
+An extended text interaction whose `data-clipboard` is `interaction` SHALL take no text pasted or dropped from outside its box, the prompt and other items included, and SHALL let no text cut, copied, or dragged from its box reach anything outside it, the system's clipboard included; when a candidate pastes or drops text from outside, the player SHALL say, as a status message, that only text of this answer can be pasted.
+
+#### Scenario: Paste from outside refused
+- **WHEN** a candidate copies "Dear Sir" in another application and presses Control and V in such a box that holds "Hello"
+- **THEN** the box still holds "Hello", and a screen reader announces that only text of this answer can be pasted
+
+#### Scenario: Copy kept inside the box
+- **WHEN** a candidate selects "the meeting" in such a box, presses Control and C, and pastes into the box of another item and into another application
+- **THEN** neither receives "the meeting", and the system's clipboard holds what it held before
+
+#### Scenario: Interaction without the attribute
+- **WHEN** a candidate pastes "Dear Sir" from another application into an extended text interaction without `data-clipboard`
+- **THEN** the box holds "Dear Sir"
+
+### Requirement: Editing controls of a written answer
+An extended text interaction whose `data-clipboard` is `interaction` SHALL offer above its box the controls Cut, Copy, Paste, Undo, and Redo, each operable by keyboard alone and by screen reader, and the keys Control or Command with X, C, V, Z, and Y, and with Shift and Z, SHALL do in the box what those controls do.
+
+#### Scenario: Cut and paste by the keyboard
+- **WHEN** a candidate whose box holds "first second " selects "first ", moves by Tab to Cut and presses Enter, moves the caret to the end of the text, and presses Control and V
+- **THEN** the box holds "second first "
+
+#### Scenario: Controls on a narrow screen
+- **WHEN** such an interaction is rendered 320 CSS pixels wide
+- **THEN** the five controls are in sight above the box without scrolling sideways, each with a target of at least 44 by 44 CSS pixels
+
+### Requirement: What the editing controls of a written answer do
+Of an extended text interaction whose `data-clipboard` is `interaction`, Paste SHALL insert the text last cut or copied in that box, and Undo SHALL take back the last cut, paste, deletion, or run of typing that a pause of 1 second ends ("What is typed is given once for a pause"). A control with nothing to do, Paste before a cut or a copy, Undo before a change, or Redo before an undo, SHALL say so to assistive technology and do nothing.
+
+#### Scenario: Paste undone and done again
+- **WHEN** a candidate pastes "the meeting" with the control Paste into a box that held "We moved ", activates Undo, and then Redo
+- **THEN** the box holds "We moved ", and then "We moved the meeting"
+
+#### Scenario: Paste with nothing cut or copied
+- **WHEN** a screen reader user moves to Paste before cutting or copying any text of the box, and activates it
+- **THEN** the screen reader announces Paste as unavailable, and the box is unchanged
+
+### Requirement: Reading of ruby
+The player SHALL give assistive technology the text of the annotations of a `ruby` element after its base, once, so that a candidate with a screen reader hears the reading, such as the furigana over a kanji, that a sighted candidate reads.
+
+#### Scenario: Furigana read after the kanji
+- **WHEN** a paragraph in Japanese holds `<ruby>本<rt>ほん</rt></ruby>`, and a screen reader reads it
+- **THEN** the screen reader says 本 and then ほん, and says ほん once

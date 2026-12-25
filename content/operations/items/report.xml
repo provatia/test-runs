@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="operations-report" title="Report" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>
+  <qti-template-declaration identifier="N" cardinality="single" base-type="integer"/>
+  <qti-template-processing>
+    <qti-set-template-value identifier="N">
+      <qti-base-value base-type="integer">4</qti-base-value>
+    </qti-set-template-value>
+  </qti-template-processing>
+  <qti-item-body>
+    <p>Your report on Mars has at most <qti-printed-variable identifier="N"/> pages.</p>
+    <qti-upload-interaction response-identifier="RESPONSE" type="application/pdf image/png">
+      <qti-prompt>Upload your report on Mars as a PDF document or a PNG image.</qti-prompt>
+    </qti-upload-interaction>
+  </qti-item-body>
+</qti-assessment-item>

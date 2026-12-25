@@ -1,0 +1,31 @@
+import { expect, test } from "vitest";
+
+import { screenAt } from "../../../src/navigation/paths.ts";
+
+test("a path that names a screen is not taken for a parameter", () => {
+  expect(screenAt("/item-bank/import")).toEqual({
+    screen: "/item-bank/import",
+    parameters: {},
+  });
+  expect(screenAt("/item-bank/itm_1")).toEqual({
+    screen: "/item-bank/:content",
+    parameters: { content: "itm_1" },
+  });
+});
+
+test("each parameter of a path is given by its name, decoded", () => {
+  expect(screenAt("/examinations/exm_1/marking/Q%2F1/rsp_1")).toEqual({
+    screen: "/examinations/:examination/marking/:item/:taken",
+    parameters: { examination: "exm_1", item: "Q/1", taken: "rsp_1" },
+  });
+});
+
+test("a slash at the end of a path names the same screen", () => {
+  expect(screenAt("/examinations/")?.screen).toBe("/examinations");
+});
+
+test("a path of no screen, and one whose parameter encodes nothing, have none", () => {
+  expect(screenAt("/elsewhere")).toBeUndefined();
+  expect(screenAt("/examinations/exm_1/settings/more")).toBeUndefined();
+  expect(screenAt("/examinations/exm_1/marking/100%/rsp_1")).toBeUndefined();
+});

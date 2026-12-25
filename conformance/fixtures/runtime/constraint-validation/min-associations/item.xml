@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="constraint-validation-min-associations-item" title="Question" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="pair"/>
+  <qti-item-body>
+    <qti-associate-interaction response-identifier="RESPONSE" min-associations="2" max-associations="2">
+      <qti-prompt>Pair each animal with its young.</qti-prompt>
+      <qti-simple-associable-choice identifier="Cat" match-max="1">Cat</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Kitten" match-max="1">Kitten</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Dog" match-max="1">Dog</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Puppy" match-max="1">Puppy</qti-simple-associable-choice>
+    </qti-associate-interaction>
+  </qti-item-body>
+</qti-assessment-item>

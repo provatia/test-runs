@@ -1,0 +1,66 @@
+{
+  "title": "Where hotspots overlap, the one listed first is the one the candidate operates there, before a default hotspot listed last too",
+  "features": ["Q-7", "Q-8", "Q-9", "Q-10"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.67 HotspotChoice Class Description",
+      "quote": "If hotspots overlap then those listed first hide overlapping hotspots that appear later. The default hotspot, if defined, must appear last."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.68.6 \"qti-hotspot-choice\" Attribute Description",
+      "quote": "If hotspots overlap then those listed first hide overlapping hotspots that appear later."
+    }
+  ],
+  "scenarios": ["player/rendering#Overlapping hotspots"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "HOTSPOT",
+      "choice": "Planet"
+    },
+    {
+      "type": "order",
+      "interaction": "ORDER",
+      "choices": ["Inner"]
+    },
+    {
+      "type": "associate",
+      "interaction": "ASSOCIATE",
+      "pair": ["Sun", "Inner"]
+    },
+    {
+      "type": "associate",
+      "interaction": "GAPS",
+      "pair": ["Earth", "Inner"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "HOTSPOT": {
+        "base": {
+          "identifier": "Planet"
+        }
+      },
+      "ORDER": {
+        "list": {
+          "identifier": ["Inner"]
+        }
+      },
+      "ASSOCIATE": {
+        "base": {
+          "pair": ["Sun", "Inner"]
+        }
+      },
+      "GAPS": {
+        "list": {
+          "directedPair": [["Earth", "Inner"]]
+        }
+      }
+    }
+  }
+}

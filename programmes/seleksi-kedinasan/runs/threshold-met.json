@@ -1,0 +1,2119 @@
+{
+  "title": "TWK of 65, TIU of 80, and TKP of 156 pass",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-02"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-03"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-04"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-05"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-06"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-07"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-08"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:01:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-09"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-10"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-11"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-12"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:02:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-13"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-01"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-02"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-03"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:03:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-04"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-05"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-06"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-07"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:04:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-08"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-09"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-10"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-11"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:05:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-12"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-13"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-14"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-15"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:06:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-16"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-01"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-02"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-03"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:07:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-04"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-05"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-06"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-07"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:08:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-08"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-09"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-10"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-11"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:09:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-12"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-13"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-14"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-15"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-16"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-17"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-18"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-19"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:11:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-20"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-21"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-22"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-23"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:12:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-24"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-25"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-26"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-27"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:13:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-28"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-29"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-30"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-31"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:14:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-32"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-33"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-34"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-35"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:15:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-36"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-37"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-38"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-39"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:16:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-40"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-41"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-42"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-43"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:17:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:18:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-44"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:18:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:18:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:18:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-45"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:18:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:18:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:18:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-01-11T08:18:35+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "TWK": {
+              "base": {
+                "float": 65
+              }
+            },
+            "TIU": {
+              "base": {
+                "float": 80
+              }
+            },
+            "TKP": {
+              "base": {
+                "float": 156
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 301
+              }
+            },
+            "PASS": {
+              "base": {
+                "boolean": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

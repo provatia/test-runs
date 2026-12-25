@@ -1,0 +1,25 @@
+[package]
+name = "provatia-service-testing"
+description = "Helpers for the tests of more than one crate and for provatia-conformance: the check of a response against an OpenAPI description, a database of the test's own, the statements it is sent, a router served on a local port, a stand-in for another service, the log records written in the test's process, HTTP clients and child processes with timeouts, the current time in the form of token claims, and the packages of content/ as files and ZIP archives."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+jsonschema.workspace = true
+opentelemetry-proto.workspace = true
+prost.workspace = true
+provatia-service = { workspace = true, features = ["capture"] }
+reqwest = { workspace = true, features = ["rustls"] }
+serde_json.workspace = true
+sqlx = { workspace = true, features = ["time"] }
+time = { workspace = true, features = ["parsing"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }
+uuid.workspace = true
+zip = { workspace = true, features = ["deflate-flate2-zlib-rs"] }
+
+[lints]
+workspace = true

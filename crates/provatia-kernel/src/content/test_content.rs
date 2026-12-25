@@ -1,0 +1,912 @@
+//! The reading of a test version, only when the instance's cache lacks it:
+//! the item versions it pins, and the test, the section documents it pins,
+//! and the items no other test version kept holds, from their stored QTI
+//! documents with their parts.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use provatia_qti::{
+    AdaptiveRef, AdaptiveSelection, AssessmentItem, AssessmentSection, AssessmentSectionRef,
+    AssessmentTest, Identifier, SectionAssembly, TestPartSection, VendorExtension,
+};
+use provatia_qti_package::resolve_href;
+use provatia_qti_runtime::{
+    ImageFile, ImageSize, ItemContent, ItemImages, ItemSupportError, TestContent, TestContentError,
+    TestSupportError, image_files,
+};
+use provatia_service::log;
+use uuid::Uuid;
+
+use super::cache::{ContentCache, DeliveredRoots, held_by};
+use super::cached_test::{CachedItem, CachedTest, HeldSection};
+use super::modules::{self, StoredLocations};
+use super::pins::{self, PinnedItem};
+use super::presentation::stimulus_paths;
+use super::{Location, parts, versions};
+use crate::api::blocking;
+use crate::api::problem::{ApiError, Code, Invalid};
+use crate::database::Transaction;
+use crate::id::{ItemId, RootId, StimulusId, TenantId, TestId};
+
+/// The item versions that replace, in the content an attempt runs, those its
+/// delivery's test version pins: the versions rescorings recorded. Each list
+/// holds one version of an item at most, in order of item, so that equal
+/// replacements are equal keys of the content cache.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub(crate) struct Replacements {
+    /// The versions pinned in the place of those of the test version, which
+    /// the attempt is presented and scored with.
+    pinned: Vec<(ItemId, i32)>,
+    /// The versions the attempt's item sessions were re-evaluated against,
+    /// which [`TestContent::with_item_version`] places in the content.
+    reevaluated: Vec<(ItemId, i32)>,
+}
+
+impl Replacements {
+    /// The replacements `pinned` and `reevaluated`, each given in any order,
+    /// the last version given of an item kept.
+    pub(crate) fn new(
+        pinned: impl IntoIterator<Item = (ItemId, i32)>,
+        reevaluated: impl IntoIterator<Item = (ItemId, i32)>,
+    ) -> Self {
+        let in_order = |versions: BTreeMap<ItemId, i32>| versions.into_iter().collect();
+        Self {
+            pinned: in_order(pinned.into_iter().collect()),
+            reevaluated: in_order(reevaluated.into_iter().collect()),
+        }
+    }
+
+    /// The versions pinned in the place of those of the test version.
+    pub(crate) fn pinned(&self) -> &[(ItemId, i32)] {
+        &self.pinned
+    }
+
+    /// The versions the attempt's item sessions were re-evaluated against.
+    pub(crate) fn reevaluated(&self) -> &[(ItemId, i32)] {
+        &self.reevaluated
+    }
+}
+
+/// Version `test_version` of `test`, which `cache` keeps; what it holds is
+/// read only when `cache` lacks it.
+pub(crate) async fn content(
+    transaction: &mut Transaction,
+    cache: &ContentCache,
+    tenant: TenantId,
+    test: TestId,
+    test_version: i32,
+) -> Result<Arc<CachedTest>, ApiError> {
+    replaced(
+        transaction,
+        cache,
+        tenant,
+        (test, test_version),
+        &Replacements::default(),
+    )
+    .await
+}
+
+/// Version `test_version` of `test` with `replacements`, which `cache`
+/// keeps: the item versions the test version pins, those of
+/// `replacements.pinned` in their place, and its content with them, with
+/// each item reference of an item of `replacements.reevaluated` carrying
+/// that version.
+pub(crate) async fn replaced(
+    transaction: &mut Transaction,
+    cache: &ContentCache,
+    tenant: TenantId,
+    (test, test_version): (TestId, i32),
+    replacements: &Replacements,
+) -> Result<Arc<CachedTest>, ApiError> {
+    cache
+        .test(tenant, (test, test_version), replacements, async {
+            if replacements.reevaluated.is_empty() {
+                let pins =
+                    replaced_pins(transaction, (test, test_version), &replacements.pinned).await?;
+                return Box::pin(load(
+                    transaction,
+                    (cache, tenant),
+                    (test, test_version),
+                    pins,
+                ))
+                .await;
+            }
+            let base = Replacements::new(replacements.pinned.clone(), []);
+            let versions = Replacements::new(
+                replacements
+                    .pinned
+                    .iter()
+                    .chain(&replacements.reevaluated)
+                    .copied(),
+                [],
+            );
+            let tested = Box::pin(replaced(
+                transaction,
+                cache,
+                tenant,
+                (test, test_version),
+                &base,
+            ))
+            .await?;
+            let carried = Box::pin(replaced(
+                transaction,
+                cache,
+                tenant,
+                (test, test_version),
+                &versions,
+            ))
+            .await?;
+            carrying(&tested, &carried, &replacements.reevaluated)
+        })
+        .await
+}
+
+/// The roots that hold version `test_version` of `test` and the item
+/// versions it pins, which `cache` keeps.
+pub(crate) async fn roots(
+    transaction: &mut Transaction,
+    cache: &ContentCache,
+    tenant: TenantId,
+    (test, test_version): (TestId, i32),
+) -> Result<Arc<DeliveredRoots>, ApiError> {
+    cache
+        .roots(tenant, (test, test_version), async {
+            let roots = pins::list_roots(transaction, test, test_version).await?;
+            Ok(DeliveredRoots(roots))
+        })
+        .await
+}
+
+/// An adaptive section of a test version, with what creating it on its CAT
+/// engine needs.
+#[derive(Debug)]
+pub(crate) struct AdaptiveSection {
+    /// The section's QTI identifier.
+    pub(crate) identifier: Identifier,
+    /// The engine reference: the `href` of its `qti-adaptive-engine-ref`.
+    pub(crate) engine: String,
+    /// The identifiers of its item references: its item pool.
+    pub(crate) pool: Vec<Identifier>,
+    /// The engine's settings for it, when its selection names them.
+    pub(crate) settings: Option<SectionFile>,
+    /// The items' QTI Usage Data, when its selection names it.
+    pub(crate) usagedata: Option<SectionFile>,
+    /// The items' QTI Metadata, when its selection names it.
+    pub(crate) metadata: Option<SectionFile>,
+}
+
+impl AdaptiveSection {
+    /// The adaptive section `section`, whose selection is `selection`, of
+    /// the document that the root of the test holds at `document` and that
+    /// was stored at `location`.
+    fn of(
+        document: &str,
+        location: &Location,
+        section: &AssessmentSection,
+        selection: &AdaptiveSelection,
+    ) -> Self {
+        let file = |reference: &Option<AdaptiveRef>| {
+            reference.as_ref().map(|reference| SectionFile {
+                document: document.to_owned(),
+                href: reference.href.clone(),
+                location: resolve_href(&location.path, &reference.href).map(|path| Location {
+                    root: location.root,
+                    path: path.as_str().to_owned(),
+                }),
+            })
+        };
+        Self {
+            identifier: section.identifier.clone(),
+            engine: selection.adaptive_engine_ref.href.clone(),
+            pool: section
+                .item_refs()
+                .into_iter()
+                .map(|item_ref| item_ref.identifier.clone())
+                .collect(),
+            settings: file(&selection.adaptive_settings_ref),
+            usagedata: file(&selection.usagedata_ref),
+            metadata: file(&selection.metadata_ref),
+        }
+    }
+
+    /// The files its selection names, in the order of the selection's
+    /// references.
+    pub(crate) fn files(&self) -> impl Iterator<Item = &SectionFile> {
+        [&self.settings, &self.usagedata, &self.metadata]
+            .into_iter()
+            .flatten()
+    }
+}
+
+/// A file an adaptive section's selection names.
+#[derive(Debug)]
+pub(crate) struct SectionFile {
+    /// The path at which the root of the test holds the document whose
+    /// selection names it.
+    pub(crate) document: String,
+    /// The `href` that names it.
+    pub(crate) href: String,
+    /// Where it is: in the root that stored the document of the section, at
+    /// the path the `href` resolves to from that document; `None` for an
+    /// `href` that names no path of the root, as an absolute URL does.
+    pub(crate) location: Option<Location>,
+}
+
+impl CachedTest {
+    /// Its adaptive sections, as [`adaptive_sections_among`] lists them.
+    pub(crate) fn adaptive_sections(&self) -> Vec<AdaptiveSection> {
+        adaptive_sections_among(&self.location, self.content.test(), |path| {
+            let held = self.sections.get(path)?;
+            Some((held.location.clone(), &held.section))
+        })
+    }
+}
+
+/// The adaptive sections of `test`, the test at `location`, in document
+/// order: those of its test parts, inline or in a section document, which
+/// is where the runtime runs an adaptive section; `section` gives the
+/// section document at a path with where it was stored.
+pub(super) fn adaptive_sections_among<'s>(
+    location: &Location,
+    test: &'s AssessmentTest,
+    section: impl Fn(&str) -> Option<(Location, &'s AssessmentSection)>,
+) -> Vec<AdaptiveSection> {
+    test.test_parts
+        .iter()
+        .flat_map(|part| &part.sections)
+        .filter_map(|member| match member {
+            TestPartSection::Section(inline) => {
+                Some((location.path.clone(), location.clone(), &**inline))
+            }
+            TestPartSection::SectionRef(section_ref) => {
+                let path = resolve_href(&location.path, &section_ref.href)?;
+                let (stored, section) = section(path.as_str())?;
+                Some((path.as_str().to_owned(), stored, section))
+            }
+        })
+        .filter_map(|(path, location, section)| match &section.assembly {
+            SectionAssembly::Adaptive(selection) => {
+                Some(AdaptiveSection::of(&path, &location, section, selection))
+            }
+            SectionAssembly::Rules { .. } => None,
+        })
+        .collect()
+}
+
+/// The section documents version `test_version` of `test` pins, by the paths
+/// the test's root holds them at.
+async fn section_documents(
+    transaction: &mut Transaction,
+    (test, test_version): (TestId, i32),
+) -> Result<BTreeMap<String, HeldSection>, ApiError> {
+    let mut held = Vec::new();
+    let mut documents = Vec::new();
+    for (path, location, document) in
+        pins::list_section_documents(transaction, test, test_version).await?
+    {
+        held.push((path, location.clone()));
+        documents.push((location, document));
+    }
+    let models: Vec<AssessmentSection> = parts::read_stored(transaction, documents).await?;
+    Ok(held
+        .into_iter()
+        .zip(models)
+        .map(|((path, location), section)| {
+            let held = HeldSection {
+                path: path.clone(),
+                location,
+                section,
+            };
+            (path, held)
+        })
+        .collect())
+}
+
+/// Version `version` of `item` as the runtime runs it, read with its parts
+/// off the asynchronous workers, or `None` when the tenant has no such
+/// version. The content is not kept in a cache.
+///
+/// # Errors
+///
+/// Refuses a version the kernel does not deliver (`content_not_deliverable`):
+/// one that uses `qti-custom-interaction` or `qti-custom-operator`, each use
+/// listed, or a pattern beyond the bounds the runtime compiles. Storing the
+/// version refused what else the runtime does not run.
+pub(crate) async fn item_version(
+    transaction: &mut Transaction,
+    item: ItemId,
+    version: i32,
+) -> Result<Option<ItemContent>, ApiError> {
+    let Some(stored) = versions::load_located(transaction, item.uuid(), version).await? else {
+        return Ok(None);
+    };
+    let document: AssessmentItem =
+        parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
+    let images = images(transaction, [(&stored.location, &document)])
+        .await?
+        .pop()
+        .unwrap_or_default();
+    let path = stored.location.path;
+    blocking::run(move || {
+        let not_delivered = |reason: &str| {
+            ApiError::new(
+                Code::ContentNotDeliverable,
+                format!("version {version} of the item {item} is not delivered: {reason}"),
+            )
+        };
+        let holder = format!("the item {}", document.identifier);
+        let uses: Vec<Invalid> =
+            extension_uses(&path, &holder, document.vendor_extensions()).collect();
+        if !uses.is_empty() {
+            return Err(not_delivered(
+                "it uses elements whose behaviour QTI leaves to a vendor, which errors lists",
+            )
+            .with_errors(uses));
+        }
+        ItemContent::with_images(document, &images)
+            .map(Some)
+            .map_err(|unsupported| match unsupported {
+                ItemSupportError::Pattern { .. } => not_delivered(&log::chain(&unsupported)),
+                _ => ApiError::unusable_stored("content", &log::chain(&unsupported)),
+            })
+    })
+    .await
+}
+
+/// The item versions version `test_version` of `test` pins, each version of
+/// an item `replaced` holds in the place of the item's.
+async fn replaced_pins(
+    transaction: &mut Transaction,
+    (test, test_version): (TestId, i32),
+    replaced: &[(ItemId, i32)],
+) -> Result<Vec<PinnedItem>, ApiError> {
+    Ok(pins::list(transaction, &[(test, test_version)])
+        .await?
+        .into_iter()
+        .map(|(_, mut pinned)| {
+            if let Some((_, version)) = replaced.iter().find(|(item, _)| *item == pinned.item) {
+                pinned.version = *version;
+            }
+            pinned
+        })
+        .collect())
+}
+
+/// Whether `replacements` holds a version of `item`.
+fn replaces(replacements: &[(ItemId, i32)], item: ItemId) -> bool {
+    replacements.iter().any(|(replaced, _)| *replaced == item)
+}
+
+/// The test version `tested` whose content carries, for each item reference
+/// of an item of `reevaluated`, the version `carried`, the same test
+/// version, pins of it.
+fn carrying(
+    tested: &CachedTest,
+    carried: &CachedTest,
+    reevaluated: &[(ItemId, i32)],
+) -> Result<CachedTest, ApiError> {
+    let mut content = tested.content.clone();
+    for pinned in carried
+        .pins
+        .values()
+        .filter(|pinned| replaces(reevaluated, pinned.item))
+    {
+        let version = carried.item_version(pinned.item, pinned.version)?;
+        content = content
+            .with_item_version(&pinned.reference, Arc::clone(&version.content))
+            .map_err(|error| ApiError::unusable_stored("content", &log::chain(&error)))?;
+    }
+    let mut items = tested.items.clone();
+    items.extend(
+        carried
+            .items
+            .iter()
+            .map(|(version, item)| (*version, Arc::clone(item))),
+    );
+    Ok(CachedTest {
+        content,
+        pins: tested.pins.clone(),
+        location: tested.location.clone(),
+        sections: tested.sections.clone(),
+        items,
+        stimuli: tested.stimuli.clone(),
+        weight: tested.weight.saturating_add(carried.weight),
+    })
+}
+
+/// The test version with the item versions `pins` pins, read with their
+/// parts off the asynchronous workers, but for those that `cache` finds in
+/// another test version of `tenant` it keeps. Item references that pin one
+/// item version share its document, which is read once. A version is not
+/// delivered (`content_not_deliverable`) when its test, a section document
+/// it pins, or an item it pins uses `qti-custom-interaction` or
+/// `qti-custom-operator`, each use listed, when it holds a pattern beyond
+/// the bounds the runtime compiles, or when it presents no item. Storing
+/// the versions refused what else the runtime does not run.
+async fn load(
+    transaction: &mut Transaction,
+    (cache, tenant): (&ContentCache, TenantId),
+    (test, test_version): (TestId, i32),
+    pins: Vec<PinnedItem>,
+) -> Result<CachedTest, ApiError> {
+    let stored = versions::load_located(transaction, test.uuid(), test_version)
+        .await?
+        .ok_or_else(|| ApiError::unusable_stored("content", "a delivered version is not stored"))?;
+    let location = stored.location;
+    let document: AssessmentTest =
+        parts::read_stored_one(transaction, &location, &stored.document).await?;
+    let sections = section_documents(transaction, (test, test_version)).await?;
+    let mut shared = BTreeMap::new();
+    let mut unread = BTreeSet::new();
+    for pinned in &pins {
+        let version = (pinned.item, pinned.version);
+        match cache.shared_item(tenant, pinned.item, pinned.version) {
+            Some(item) => {
+                shared.insert(version, item);
+            }
+            None => {
+                unread.insert(version);
+            }
+        }
+    }
+    let read = ReadTest {
+        test: (test, test_version),
+        location,
+        document,
+        sections,
+        pins,
+        shared,
+        read: read_items(transaction, &unread).await?,
+    };
+    let mut loaded = blocking::run(move || read.build()).await?;
+    for version in &unread {
+        if let Some(item) = loaded.items.get(version) {
+            cache.share_item(tenant, version.0, version.1, item);
+        }
+    }
+    loaded.stimuli = pinned_stimuli(transaction, (test, test_version), &loaded.items).await?;
+    Ok(loaded)
+}
+
+/// A test version read from its stored documents, and the item versions it
+/// pins, those another test version kept holds and those read for it.
+struct ReadTest {
+    test: (TestId, i32),
+    location: Location,
+    document: AssessmentTest,
+    sections: BTreeMap<String, HeldSection>,
+    pins: Vec<PinnedItem>,
+    shared: BTreeMap<(ItemId, i32), Arc<CachedItem>>,
+    read: Vec<ReadItem>,
+}
+
+impl ReadTest {
+    /// The test version as the instance keeps it, its stimuli left out.
+    ///
+    /// # Errors
+    ///
+    /// Refuses a version the kernel does not deliver, as [`load`] states.
+    fn build(self) -> Result<CachedTest, ApiError> {
+        let Self {
+            test,
+            location,
+            document,
+            sections,
+            pins,
+            shared: mut items,
+            read,
+        } = self;
+        let uses = vendor_extension_uses(&location.path, &document, &sections, &read);
+        if !uses.is_empty() {
+            let reason =
+                "it uses elements whose behaviour QTI leaves to a vendor, which errors lists";
+            return Err(not_delivered(test, reason).with_errors(uses));
+        }
+        let references: BTreeMap<(ItemId, i32), &Identifier> = pins
+            .iter()
+            .map(|pinned| ((pinned.item, pinned.version), &pinned.reference))
+            .collect();
+        for item in read {
+            let version = item.version;
+            let reference = references
+                .get(&version)
+                .copied()
+                .cloned()
+                .ok_or_else(|| ApiError::internal("an item read is not pinned", []))?;
+            let built = item.build().map_err(|error| {
+                let failure = TestSupportError::Item { reference, error };
+                not_run(test, &failure)
+            })?;
+            items.insert(version, Arc::new(built));
+        }
+        let weight = sections
+            .values()
+            .map(|held| held_by(&held.section.to_xml()))
+            .chain([held_by(&document.to_xml())])
+            .chain(items.values().map(|item| item.weight))
+            .sum();
+        let by_reference = included_sections(&location.path, &document, &sections);
+        let delivered = pins
+            .iter()
+            .filter_map(|pinned| {
+                let item = items.get(&(pinned.item, pinned.version))?;
+                Some((pinned.reference.clone(), Arc::clone(&item.content)))
+            })
+            .collect();
+        let content =
+            TestContent::with_items(document, &by_reference, delivered).map_err(|error| {
+                match &error {
+                    TestContentError::Unsupported(unsupported) => not_run(test, unsupported),
+                    TestContentError::NoItems => not_delivered(test, &error.to_string()),
+                    TestContentError::MissingSection(_)
+                    | TestContentError::NestedInItself(_)
+                    | TestContentError::MissingItem(_)
+                    | TestContentError::TemplateDefault { .. } => {
+                        ApiError::unusable_stored("content", &log::chain(&error))
+                    }
+                }
+            })?;
+        Ok(CachedTest {
+            content,
+            pins: pins
+                .into_iter()
+                .map(|pinned| (pinned.reference.clone(), pinned))
+                .collect(),
+            location,
+            sections,
+            items,
+            stimuli: BTreeMap::new(),
+            weight,
+        })
+    }
+}
+
+/// The refusal of a delivery of the test version `test`, for `reason`.
+fn not_delivered((test, version): (TestId, i32), reason: &str) -> ApiError {
+    ApiError::new(
+        Code::ContentNotDeliverable,
+        format!("version {version} of the test {test} is not delivered: {reason}"),
+    )
+}
+
+/// The problem of the test version `test`, which the runtime does not run
+/// for `unsupported`: a refusal for a pattern beyond the bounds it
+/// compiles, and otherwise a failure, since storing the version refused
+/// what else it does not run.
+fn not_run(test: (TestId, i32), unsupported: &TestSupportError) -> ApiError {
+    if beyond_bounds(unsupported) {
+        not_delivered(test, &log::chain(unsupported))
+    } else {
+        ApiError::unusable_stored("content", &log::chain(unsupported))
+    }
+}
+
+/// The stimulus versions version `test_version` of `test` pins that `items`
+/// refer to, by where they are.
+async fn pinned_stimuli(
+    transaction: &mut Transaction,
+    (test, test_version): (TestId, i32),
+    items: &BTreeMap<(ItemId, i32), Arc<CachedItem>>,
+) -> Result<BTreeMap<(RootId, String), (StimulusId, i32)>, ApiError> {
+    let wanted: BTreeSet<(RootId, String)> = items
+        .values()
+        .flat_map(|item| {
+            stimulus_paths(item)
+                .flatten()
+                .map(|path| (item.location.root, path))
+        })
+        .collect();
+    if wanted.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let locations: Vec<(RootId, &str)> = wanted
+        .iter()
+        .map(|(root, path)| (*root, path.as_str()))
+        .collect();
+    Ok(
+        pins::list_stimuli_at(transaction, test, test_version, &locations)
+            .await?
+            .into_iter()
+            .map(|(root, path, stimulus, version)| ((root, path), (stimulus, version)))
+            .collect(),
+    )
+}
+
+/// The problem of `item`, the document at `path`, when a delivery would not
+/// run it for an image file that `images`, the files the runtime reads for
+/// it, gives or lacks: an area in percentages of an image whose size the
+/// item does not declare and no file gives (interpretation INT-091), or a
+/// drawing whose canvas no element states a format for and whose file is no
+/// image a browser shows (interpretation INT-035). An item a delivery does
+/// not run for another reason, such as a vendor's interaction, has none.
+pub(super) fn image_problem(
+    path: &str,
+    item: AssessmentItem,
+    images: &ItemImages,
+) -> Option<Invalid> {
+    let error = ItemContent::with_images(item, images).err()?;
+    let detail = match error {
+        ItemSupportError::Coordinates(coords) => format!(
+            "the area {coords} is in percentages of an image whose width and height the item \
+             does not declare and whose file gives none, as an AVIF image, an icon, an SVG \
+             image without a size in pixels, or no file of the root does (interpretation \
+             INT-091)"
+        ),
+        ItemSupportError::CanvasFormat(response) => format!(
+            "the drawing interaction bound to {response} has a canvas whose format no type \
+             states and whose file is no image a browser shows, or no file of the root \
+             (interpretation INT-035)"
+        ),
+        _ => return None,
+    };
+    Some(Invalid::file(path, None, detail))
+}
+
+/// Whether `unsupported` is a pattern of the test or one of its items
+/// beyond the bounds the runtime compiles, which a valid document may hold.
+fn beyond_bounds(unsupported: &TestSupportError) -> bool {
+    let item = match unsupported {
+        TestSupportError::Item { error, .. }
+        | TestSupportError::TestExpression { error, .. }
+        | TestSupportError::OutcomeProcessing(error) => error,
+        TestSupportError::Construct { .. } | TestSupportError::OutcomeRule(_) => {
+            return false;
+        }
+    };
+    matches!(item, ItemSupportError::Pattern { .. })
+}
+
+/// The image files the runtime reads for each of `items`, an item with the
+/// location of its document, in order: each URL of
+/// [`image_files`] that resolves to an asset of the item's root holding an
+/// image, with the image as it was identified when the asset was stored.
+pub(super) async fn images<'i>(
+    transaction: &mut Transaction,
+    items: impl IntoIterator<Item = (&'i Location, &'i AssessmentItem)>,
+) -> Result<Vec<ItemImages>, ApiError> {
+    let wanted: Vec<Vec<(String, Uuid, String)>> = items
+        .into_iter()
+        .map(|(location, item)| {
+            image_files(item)
+                .into_iter()
+                .filter_map(|href| {
+                    let path = resolve_href(&location.path, href)?;
+                    Some((
+                        href.to_owned(),
+                        location.root.uuid(),
+                        path.as_str().to_owned(),
+                    ))
+                })
+                .collect()
+        })
+        .collect();
+    let (roots, paths): (Vec<Uuid>, Vec<String>) = wanted
+        .iter()
+        .flatten()
+        .map(|(_, root, path)| (*root, path.clone()))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .unzip();
+    let stored: BTreeMap<(Uuid, String), ImageFile> =
+        sqlx::query_as::<_, (Uuid, String, String, Option<i64>, Option<i64>)>(
+            "SELECT a.root_id, a.path, a.image_type, a.image_width, a.image_height FROM assets a
+             JOIN unnest($1::uuid[], $2::text[]) AS wanted (root_id, path) USING (root_id, path)
+             WHERE a.image_type IS NOT NULL",
+        )
+        .bind(&roots)
+        .bind(&paths)
+        .fetch_all(&mut **transaction)
+        .await?
+        .into_iter()
+        .filter_map(|(root, path, media_type, width, height)| {
+            let size = match (width, height) {
+                (Some(width), Some(height)) => Some(ImageSize {
+                    width: u32::try_from(width).ok()?,
+                    height: u32::try_from(height).ok()?,
+                }),
+                _ => None,
+            };
+            Some(((root, path), ImageFile::of_type(&media_type, size)?))
+        })
+        .collect();
+    Ok(wanted
+        .into_iter()
+        .map(|files| {
+            files
+                .into_iter()
+                .filter_map(|(href, root, path)| Some((href, stored.get(&(root, path))?.clone())))
+                .collect()
+        })
+        .collect())
+}
+
+/// An item version read from its stored document with its parts.
+struct ReadItem {
+    version: (ItemId, i32),
+    location: Location,
+    document: AssessmentItem,
+    /// The image files the runtime reads for it.
+    images: ItemImages,
+    modules: BTreeMap<Identifier, StoredLocations>,
+}
+
+impl ReadItem {
+    /// The item as the runtime runs it, with the memory it takes.
+    fn build(self) -> Result<CachedItem, ItemSupportError> {
+        let weight = held_by(&self.document.to_xml());
+        Ok(CachedItem {
+            content: Arc::new(ItemContent::with_images(self.document, &self.images)?),
+            location: self.location,
+            modules: self.modules,
+            weight,
+        })
+    }
+}
+
+/// The item versions `versions`, each read with its parts, its images, and
+/// its modules.
+async fn read_items(
+    transaction: &mut Transaction,
+    versions: &BTreeSet<(ItemId, i32)>,
+) -> Result<Vec<ReadItem>, ApiError> {
+    if versions.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (ids, numbers): (Vec<Uuid>, Vec<i32>) = versions
+        .iter()
+        .map(|(item, version)| (item.uuid(), *version))
+        .unzip();
+    let rows: Vec<PinnedRow> = sqlx::query_as(
+        "SELECT v.content_id, v.version, v.root_id, v.path, v.document FROM content_versions v
+         JOIN unnest($1::uuid[], $2::integer[]) AS planned (content_id, version) USING (content_id, version)",
+    )
+    .bind(&ids)
+    .bind(&numbers)
+    .fetch_all(&mut **transaction)
+    .await?;
+    if rows.len() != versions.len() {
+        return Err(ApiError::unusable_stored(
+            "content",
+            "a pinned item version is not stored",
+        ));
+    }
+    let mut modules = modules::list(transaction, &ids, &numbers).await?;
+    let located: Vec<((ItemId, i32), Location)> = rows
+        .iter()
+        .map(|row| ((row.item, row.version), row.location.clone()))
+        .collect();
+    let documents = rows
+        .into_iter()
+        .map(|row| (row.location, row.document))
+        .collect();
+    let items: Vec<AssessmentItem> = parts::read_stored(transaction, documents).await?;
+    let images = images(
+        transaction,
+        located.iter().map(|(_, location)| location).zip(&items),
+    )
+    .await?;
+    Ok(located
+        .into_iter()
+        .zip(items)
+        .zip(images)
+        .map(|(((version, location), document), images)| ReadItem {
+            modules: modules.remove(&version).unwrap_or_default(),
+            version,
+            location,
+            document,
+            images,
+        })
+        .collect())
+}
+
+/// An item version a test version pins, as [`read_items`] reads it.
+#[derive(sqlx::FromRow)]
+struct PinnedRow {
+    #[sqlx(rename = "content_id", try_from = "Uuid")]
+    item: ItemId,
+    version: i32,
+    #[sqlx(flatten)]
+    location: Location,
+    document: String,
+}
+
+/// The section document each section reference of `test`, the document at
+/// `test_path`, and of the section documents it includes names, by the
+/// identifier of the reference: of `sections`, by their paths, the one
+/// at the path the reference's `href` resolves to from the document that
+/// holds it. A reference that resolves to none of them is left out.
+fn included_sections(
+    test_path: &str,
+    test: &AssessmentTest,
+    sections: &BTreeMap<String, HeldSection>,
+) -> BTreeMap<Identifier, AssessmentSection> {
+    let mut included = BTreeMap::new();
+    let mut pending: Vec<(&str, &AssessmentSectionRef)> = test
+        .section_refs()
+        .into_iter()
+        .map(|section_ref| (test_path, section_ref))
+        .collect();
+    while let Some((referrer, section_ref)) = pending.pop() {
+        let Some((path, HeldSection { section, .. })) = resolve_href(referrer, &section_ref.href)
+            .and_then(|resolved| sections.get_key_value(resolved.as_str()))
+        else {
+            continue;
+        };
+        if included
+            .insert(section_ref.identifier.clone(), section.clone())
+            .is_none()
+        {
+            pending.extend(
+                section
+                    .section_refs()
+                    .into_iter()
+                    .map(|inner| (path.as_str(), inner)),
+            );
+        }
+    }
+    included
+}
+
+/// Each use of `qti-custom-interaction` and `qti-custom-operator` in `test`,
+/// the document at `test_path`, in `sections`, by their paths, and in
+/// `items`, as a problem lists it: by the path of its document within the
+/// root, its place there when the document was read from text, and the QTI
+/// identifier of the test, section, or item that holds it. The test's uses
+/// come first, then those of the section documents and of the items in the
+/// order of their paths, each document's in document order.
+fn vendor_extension_uses(
+    test_path: &str,
+    test: &AssessmentTest,
+    sections: &BTreeMap<String, HeldSection>,
+    items: &[ReadItem],
+) -> Vec<Invalid> {
+    let mut documents: Vec<(&str, String, Vec<VendorExtension>)> = sections
+        .iter()
+        .map(|(path, HeldSection { section, .. })| {
+            (
+                path.as_str(),
+                format!("the section {}", section.identifier),
+                section.vendor_extensions(),
+            )
+        })
+        .chain(items.iter().map(|item| {
+            (
+                item.location.path.as_str(),
+                format!("the item {}", item.document.identifier),
+                item.document.vendor_extensions(),
+            )
+        }))
+        .collect();
+    documents.sort_by_key(|(path, _, _)| *path);
+    std::iter::once((
+        test_path,
+        format!("the test {}", test.identifier),
+        test.vendor_extensions(),
+    ))
+    .chain(documents)
+    .flat_map(|(path, holder, extensions)| {
+        extension_uses(path, &holder, extensions).collect::<Vec<_>>()
+    })
+    .collect()
+}
+
+/// Each of `extensions`, used by `holder`, as a problem lists it: by `path`,
+/// the path of its document within the root, its place there when the
+/// document was read from text, and what holds it.
+fn extension_uses(
+    path: &str,
+    holder: &str,
+    extensions: Vec<VendorExtension>,
+) -> impl Iterator<Item = Invalid> {
+    extensions.into_iter().map(move |extension| {
+        Invalid::file(
+            path,
+            extension.location.position(),
+            format!(
+                "{holder} uses {}, whose behaviour QTI leaves to a vendor",
+                extension.kind.token()
+            ),
+        )
+    })
+}

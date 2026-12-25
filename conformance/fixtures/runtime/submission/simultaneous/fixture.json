@@ -1,0 +1,205 @@
+{
+  "title": "In a simultaneous test part no item is scored until the part ends, each item allows one attempt, and every item is scored when the part ends",
+  "features": ["T-4"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-4 Test Part"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.2 Navigation and Submission",
+      "quote": "In simultaneous mode, response processing cannot take place until the qti-test-part is complete so each item session passes between the interacting and suspended states only. By definition the candidate can take one and only one attempt at each item and feedback cannot be seen during the test."
+    }
+  ],
+  "scenarios": [
+    "qti/test-processing#Simultaneous submission",
+    "qti/test-processing#Second attempt at an item in a simultaneous part"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          },
+          "items": {
+            "I1": {
+              "state": "suspended",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I1"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I1"
+          },
+          "items": {
+            "I1": {
+              "state": "interacting"
+            },
+            "I2": {
+              "state": "suspended"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "variables": {
+                "numAttempts": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:30Z",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "I2": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

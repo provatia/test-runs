@@ -1,0 +1,80 @@
+{
+  "title": "An item session interacting for 40 seconds, suspended for 60 seconds, and interacting for a further 20 seconds has a duration of 60 seconds",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "In other words the time between the beginning and the end of the item session minus any time the session was in the suspended state."
+    }
+  ],
+  "interpretations": ["INT-040"],
+  "scenarios": ["qti/item-processing#Suspended interval in an item session"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:00Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "suspend"
+      },
+      "expect": {
+        "test": {
+          "state": "suspended",
+          "items": {
+            "I1": {
+              "state": "suspended"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:40Z",
+      "input": {
+        "type": "resume"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:00Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "duration": {
+                  "base": {
+                    "duration": "PT60S"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="jft-basic" title="JFT-Basic">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="250"/>
+  <qti-outcome-declaration identifier="JFT_SCALED_LEVEL" view="candidate" interpretation="Assessment result, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table default-value="＊">
+      <qti-interpolation-table-entry source-value="200" target-value="A2.2 (A2)"/>
+      <qti-interpolation-table-entry source-value="175" target-value="A2.1"/>
+      <qti-interpolation-table-entry source-value="145" target-value="A1"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SCRIPT" view="candidate" interpretation="Script and Vocabulary, correct answers, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="12"/>
+  <qti-outcome-declaration identifier="CONVERSATION" view="candidate" interpretation="Conversation and Expression, correct answers, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="12"/>
+  <qti-outcome-declaration identifier="LISTENING" view="candidate" interpretation="Listening Comprehension, correct answers, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="12"/>
+  <qti-outcome-declaration identifier="READING" view="candidate" interpretation="Reading Comprehension, correct answers, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="12"/>
+  <qti-outcome-declaration identifier="JFT" cardinality="single" base-type="float" normal-maximum="48"/>
+  <qti-outcome-declaration identifier="JFT_SCALED" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="250">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="44" target-value="250"/>
+      <qti-interpolation-table-entry source-value="40" target-value="220"/>
+      <qti-interpolation-table-entry source-value="36" target-value="200"/>
+      <qti-interpolation-table-entry source-value="30" target-value="175"/>
+      <qti-interpolation-table-entry source-value="24" target-value="145"/>
+      <qti-interpolation-table-entry source-value="12" target-value="80"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-time-limits max-time="3600"/>
+  <qti-test-part identifier="script" title="Script and Vocabulary" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-assessment-section identifier="SCRIPT" title="Script and Vocabulary" visible="true">
+      <qti-assessment-item-ref identifier="SCRIPT-01" href="items/SCRIPT-01.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-02" href="items/SCRIPT-02.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-03" href="items/SCRIPT-03.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-04" href="items/SCRIPT-04.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-05" href="items/SCRIPT-05.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-06" href="items/SCRIPT-06.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-07" href="items/SCRIPT-07.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-08" href="items/SCRIPT-08.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-09" href="items/SCRIPT-09.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-10" href="items/SCRIPT-10.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-11" href="items/SCRIPT-11.xml"/>
+      <qti-assessment-item-ref identifier="SCRIPT-12" href="items/SCRIPT-12.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="conversation" title="Conversation and Expression" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-assessment-section identifier="CONVERSATION" title="Conversation and Expression" visible="true">
+      <qti-assessment-item-ref identifier="CONVERSATION-01" href="items/CONVERSATION-01.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-02" href="items/CONVERSATION-02.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-03" href="items/CONVERSATION-03.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-04" href="items/CONVERSATION-04.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-05" href="items/CONVERSATION-05.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-06" href="items/CONVERSATION-06.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-07" href="items/CONVERSATION-07.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-08" href="items/CONVERSATION-08.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-09" href="items/CONVERSATION-09.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-10" href="items/CONVERSATION-10.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-11" href="items/CONVERSATION-11.xml"/>
+      <qti-assessment-item-ref identifier="CONVERSATION-12" href="items/CONVERSATION-12.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="listening" title="Listening Comprehension" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-assessment-section identifier="LISTENING" title="Listening Comprehension" visible="true">
+      <qti-assessment-item-ref identifier="LISTENING-01" href="items/LISTENING-01.xml"/>
+      <qti-assessment-item-ref identifier="LISTENING-02" href="items/LISTENING-02.xml"/>
+      <qti-assessment-item-ref identifier="LISTENING-03" href="items/LISTENING-03.xml"/>
+      <qti-assessment-item-ref identifier="LISTENING-04" href="items/LISTENING-04.xml"/>
+      <qti-assessment-item-ref identifier="LISTENING-05" href="items/LISTENING-05.xml"/>
+      <qti-assessment-item-ref identifier="LISTENING-06" href="items/LISTENING-06.xml"/>
+      <qti-assessment-item-ref identifier="LISTENING-07" href="items/LISTENING-07.xml"/>
+      <qti-assessment-item-ref identifier="LISTENING-08" href="items/LISTENING-08.xml"/>
+      <qti-assessment-item-ref identifier="LISTENING-09" href="items/LISTENING-09.xml"/>
+      <qti-assessment-item-ref identifier="LISTENING-11" href="items/LISTENING-11.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="reading" title="Reading Comprehension" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true">
+      <qti-assessment-item-ref identifier="READING-01" href="items/READING-01.xml"/>
+      <qti-assessment-item-ref identifier="READING-02" href="items/READING-02.xml"/>
+      <qti-assessment-item-ref identifier="READING-03" href="items/READING-03.xml"/>
+      <qti-assessment-item-ref identifier="READING-04" href="items/READING-04.xml"/>
+      <qti-assessment-item-ref identifier="READING-05" href="items/READING-05.xml"/>
+      <qti-assessment-item-ref identifier="READING-06" href="items/READING-06.xml"/>
+      <qti-assessment-item-ref identifier="READING-07" href="items/READING-07.xml"/>
+      <qti-assessment-item-ref identifier="READING-08" href="items/READING-08.xml"/>
+      <qti-assessment-item-ref identifier="READING-09" href="items/READING-09.xml"/>
+      <qti-assessment-item-ref identifier="READING-10" href="items/READING-10.xml"/>
+      <qti-assessment-item-ref identifier="READING-11" href="items/READING-11.xml"/>
+      <qti-assessment-item-ref identifier="READING-12" href="items/READING-12.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="SCRIPT">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SCRIPT"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CONVERSATION">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="CONVERSATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LISTENING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="READING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="JFT">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SCRIPT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="CONVERSATION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="JFT_SCALED">
+      <qti-variable identifier="JFT"/>
+    </qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-variable identifier="JFT_SCALED"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="JFT_SCALED_LEVEL">
+      <qti-variable identifier="JFT_SCALED"/>
+    </qti-lookup-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

@@ -1,0 +1,13 @@
+{
+  "pool": ["A1", "A2", "A3"],
+  "stages": [["A1"], ["A2", "A3"]],
+  "outcomes": [
+    {
+      "identifier": "THETA",
+      "cardinality": "single",
+      "baseType": "float",
+      "value": [{ "value": "0.4" }]
+    }
+  ],
+  "held": true
+}

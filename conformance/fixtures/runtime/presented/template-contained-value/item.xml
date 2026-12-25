@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="presented-template-contained-value" title="Mars" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="TOPICS" cardinality="multiple" base-type="identifier">
+    <qti-default-value>
+      <qti-value>moons</qti-value>
+      <qti-value>year</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-item-body>
+    <qti-template-block id="block-moons" template-identifier="TOPICS" identifier="moons" show-hide="show">
+      <qti-content-body><p>Mars has two moons.</p></qti-content-body>
+    </qti-template-block>
+    <qti-template-block id="block-size" template-identifier="TOPICS" identifier="size" show-hide="show">
+      <qti-content-body><p>Mars is smaller than Earth.</p></qti-content-body>
+    </qti-template-block>
+    <qti-template-block id="block-no-year" template-identifier="TOPICS" identifier="year" show-hide="hide">
+      <qti-content-body><p>Look up the length of its year.</p></qti-content-body>
+    </qti-template-block>
+    <qti-template-block id="block-no-size" template-identifier="TOPICS" identifier="size" show-hide="hide">
+      <qti-content-body><p>Look up its size.</p></qti-content-body>
+    </qti-template-block>
+    <p id="sentence">Mars<qti-template-inline template-identifier="TOPICS" identifier="year" show-hide="show">, whose year lasts 687 days,</qti-template-inline><qti-template-inline template-identifier="TOPICS" identifier="size" show-hide="show">, a small planet,</qti-template-inline> is red<qti-template-inline template-identifier="TOPICS" identifier="moons" show-hide="hide"> and has moons</qti-template-inline><qti-template-inline template-identifier="TOPICS" identifier="size" show-hide="hide"> and dusty</qti-template-inline>.</p>
+  </qti-item-body>
+</qti-assessment-item>

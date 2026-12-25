@@ -1,0 +1,32 @@
+# The kernel of installation.yaml reachable through its HTTP API alone, as
+# scripts/test-public-api.sh runs it after installation.yaml. PostgreSQL
+# has no network but its loopback interface, since every port of a container
+# on a bridge network is reachable from the host (Docker's "Port publishing"
+# page): the kernel connects to it through its Unix-domain socket, in a
+# volume the two share. The kernel shares the host's network, so that it
+# serves its API on the host's loopback interface and reaches the run's test
+# CAT engine there.
+services:
+  postgres:
+    network_mode: none
+    # The socket's directory is the shared volume, in place of a temporary
+    # one; the entrypoint's temporary files stay in one.
+    tmpfs: !override
+      - /tmp
+    volumes:
+      - socket:/var/run/postgresql
+
+  kernel:
+    network_mode: host
+    ports: !reset []
+    environment:
+      PROVATIA_DATABASE_URL: postgres://provatia:${PROVATIA_KERNEL_DATABASE_PASSWORD}@localhost/provatia?host=/var/run/postgresql
+      PROVATIA_LISTEN_ADDRESS: 127.0.0.1:${PROVATIA_KERNEL_PORT:-8080}
+      PROVATIA_OPERATOR_CREDENTIAL: ${PROVATIA_OPERATOR_CREDENTIAL:?set the operator credential the check creates its tenant with}
+      PROVATIA_CAT_CREDENTIAL_KEY: ${PROVATIA_CAT_CREDENTIAL_KEY:?set the key CAT engine credentials are sealed with}
+      PROVATIA_ALLOW_INSECURE_CAT_ENGINES: "true"
+    volumes:
+      - socket:/var/run/postgresql
+
+volumes:
+  socket:

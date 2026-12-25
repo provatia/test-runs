@@ -1,0 +1,632 @@
+//! The description of a content version, as the API represents what
+//! `provatia_qti` describes: what its document declares and uses, read
+//! without executing it, with the documents a test or a section document
+//! refers to.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use provatia_qti::{
+    AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, ContextVariable,
+    Description, DocumentKind, Identifier, MisfitRule, Outcome, PartStructure, SectionStructure,
+    TestStructure, TimeLimitsDescription, VendorExtension,
+};
+use provatia_qti_package::resolve_href;
+use serde::{Serialize, Serializer};
+use utoipa::openapi::RefOr;
+use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
+use utoipa::{PartialSchema, ToSchema};
+use uuid::Uuid;
+
+use super::references::{self, Referenced};
+use super::versions::{self, LocatedVersion};
+use super::{ContentKind, Location, interactions, parts};
+use crate::api::authentication::Credential;
+use crate::api::blocking;
+use crate::api::problem::ApiError;
+use crate::database::{Transaction, tenant_transaction};
+use crate::id::{RootId, TestId};
+
+/// Defines a type of the API that holds a `provatia_qti` enumeration and is
+/// written as the enumeration's token, which its schema lists.
+macro_rules! qti_token {
+    ($(#[$meta:meta])* $name:ident) => {
+        $(#[$meta])*
+        #[derive(Debug)]
+        pub(super) struct $name(provatia_qti::$name);
+
+        impl Serialize for $name {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_str(self.0.token())
+            }
+        }
+
+        impl PartialSchema for $name {
+            fn schema() -> RefOr<Schema> {
+                ObjectBuilder::new()
+                    .schema_type(Type::String)
+                    .enum_values(Some(
+                        provatia_qti::$name::ALL.iter().map(|value| value.token()),
+                    ))
+                    .into()
+            }
+        }
+
+        impl ToSchema for $name {}
+    };
+}
+
+qti_token!(
+    /// How many values a variable holds: its QTI `cardinality` token.
+    Cardinality
+);
+qti_token!(
+    /// The type of a variable's values: its QTI `base-type` token.
+    BaseType
+);
+qti_token!(
+    /// Who, other than response processing, gives an outcome its value:
+    /// its QTI `external-scored` token.
+    ExternalScored
+);
+qti_token!(
+    /// How a candidate moves through a test part: its QTI `navigation-mode`
+    /// token.
+    NavigationMode
+);
+qti_token!(
+    /// When the responses of a test part are processed: its QTI
+    /// `submission-mode` token.
+    SubmissionMode
+);
+qti_token!(
+    /// A feature of the QTI 3 Conformance Certification Guide, by its
+    /// identifier, such as `Q-2`.
+    Feature
+);
+qti_token!(
+    /// An element whose behaviour QTI leaves to a vendor, by its name.
+    VendorExtensionKind
+);
+
+/// What a content version declares and uses, read without executing it.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ContentDescription {
+    /// The kind of content.
+    kind: ContentKind,
+    /// The QTI identifier the version declares.
+    #[schema(value_type = String)]
+    qti_identifier: Identifier,
+    /// The title the version declares.
+    title: String,
+    /// The root that holds the version.
+    root: RootId,
+    /// The version's path within the root.
+    path: String,
+    /// Its outcome variables, in the order declared.
+    outcomes: Vec<OutcomeDescription>,
+    /// Each kind of interaction it uses, in order of first use: the name of
+    /// its element, such as `qti-choice-interaction`, followed for a
+    /// portable custom interaction by a colon and its
+    /// `custom-interaction-type-identifier`. Those of a test are those of
+    /// the items its version pins, and those of a section document those of
+    /// the items its references name.
+    interactions: Vec<String>,
+    /// Its context variables, in order of first declaration: for a test,
+    /// its own and then those of the items its version pins, and for a
+    /// section document, those of the items its references name. A variable
+    /// declared with another cardinality or base type elsewhere is listed
+    /// with each.
+    context_variables: Vec<ContextVariableDescription>,
+    /// The sections whose items a CAT engine chooses, in document order,
+    /// those of the section documents a test version pins or a section
+    /// document's references name included; empty for an item or a
+    /// stimulus.
+    adaptive_sections: Vec<AdaptiveSectionDescription>,
+    /// The features of the QTI 3 Conformance Certification Guide its
+    /// document uses, those of the documents it refers to left to theirs.
+    features: Vec<Feature>,
+    /// Each use in its document of an element whose behaviour QTI leaves to
+    /// a vendor, in document order.
+    vendor_extensions: Vec<VendorExtensionDescription>,
+    /// Each processing rule of its document that never gives its variable a
+    /// value, since its expression gives none the variable can hold, in
+    /// document order; empty for a section document or a stimulus.
+    misfit_rules: Vec<MisfitRuleDescription>,
+    /// The test parts and sections of a test, with their time limits;
+    /// absent for another kind of content.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    structure: Option<TestStructureDescription>,
+    /// The QTI identifier of each item a test version pins, those of the
+    /// section documents it pins included, in order, each once; empty for
+    /// another kind of content.
+    #[schema(value_type = Vec<String>)]
+    items: Vec<Identifier>,
+    /// How many questions the item of each item reference stands for, none
+    /// or several, as its `data-questions` states, by the reference's
+    /// identifier, those of the section documents included. An item it leaves
+    /// out is one question.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[schema(required = false, value_type = BTreeMap<String, usize>)]
+    questions: BTreeMap<Identifier, usize>,
+}
+
+impl ContentDescription {
+    /// The description of a version of `kind` stored at `location`, from
+    /// what `provatia_qti` describes of its document: its `description`,
+    /// the `features` it uses, its vendor-defined `extensions`, and its
+    /// `misfits`, the rules that give their variables no value.
+    fn new(
+        kind: ContentKind,
+        location: Location,
+        description: Description,
+        features: BTreeSet<provatia_qti::Feature>,
+        extensions: Vec<VendorExtension>,
+        misfits: Vec<MisfitRule>,
+    ) -> Self {
+        let (sections, structure) = match description.kind {
+            DocumentKind::Test(sections, structure) => (Some(sections), Some(structure)),
+            DocumentKind::Section(sections) => (Some(sections), None),
+            DocumentKind::Item(_) | DocumentKind::Stimulus => (None, None),
+        };
+        let (adaptive_sections, questions) =
+            sections.map_or_default(|sections| (sections.adaptive_sections, sections.questions));
+        let adaptive_sections = adaptive_sections
+            .into_iter()
+            .map(|section| AdaptiveSectionDescription {
+                identifier: section.identifier,
+                engine: section.engine,
+            })
+            .collect();
+        Self {
+            kind,
+            qti_identifier: description.identifier,
+            title: description.title,
+            root: location.root,
+            path: location.path,
+            outcomes: description
+                .outcomes
+                .into_iter()
+                .map(OutcomeDescription::from)
+                .collect(),
+            interactions: interactions::names(&description.interactions),
+            context_variables: description
+                .context_variables
+                .into_iter()
+                .map(ContextVariableDescription::from)
+                .collect(),
+            adaptive_sections,
+            features: features.into_iter().map(Feature).collect(),
+            // Every stored document was read from its text, which gives
+            // each extension and rule the position it was read from.
+            vendor_extensions: extensions
+                .into_iter()
+                .filter_map(|extension| {
+                    let position = extension.location.position()?;
+                    Some(VendorExtensionDescription {
+                        kind: VendorExtensionKind(extension.kind),
+                        line: position.line(),
+                        column: position.column(),
+                    })
+                })
+                .collect(),
+            misfit_rules: misfits
+                .into_iter()
+                .filter_map(|rule| {
+                    let position = rule.location.position()?;
+                    Some(MisfitRuleDescription {
+                        declared: rule.declared.to_string(),
+                        given: rule.given.to_string(),
+                        variable: rule.variable,
+                        line: position.line(),
+                        column: position.column(),
+                    })
+                })
+                .collect(),
+            structure: structure.map(TestStructureDescription::from),
+            items: Vec::new(),
+            questions,
+        }
+    }
+}
+
+/// The description of version `version` of the content object `id` of
+/// `kind`, as the path spells them: `written` the object's identifier, and
+/// `version` the version's number. A test is described with the items and
+/// section documents its version pins, and a section document with those
+/// its references name now, by path within its root.
+///
+/// # Errors
+///
+/// Answers 404 for a version that does not exist.
+pub(super) async fn describe(
+    credential: &Credential,
+    kind: ContentKind,
+    id: Uuid,
+    written: &str,
+    version: &str,
+) -> Result<ContentDescription, ApiError> {
+    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+    let stored = versions::load_version(&mut transaction, kind, id, written, version).await?;
+    let location = stored.location.clone();
+    let description = match kind {
+        ContentKind::Item => {
+            let item: AssessmentItem =
+                parts::read_stored_one(&mut transaction, &stored.location, &stored.document)
+                    .await?;
+            blocking::run(move || {
+                let (features, extensions) =
+                    (item.conformance_features(), item.vendor_extensions());
+                let misfits = item.misfit_rules();
+                let description = item.describe();
+                Ok(ContentDescription::new(
+                    kind,
+                    location,
+                    description,
+                    features,
+                    extensions,
+                    misfits,
+                ))
+            })
+            .await?
+        }
+        ContentKind::Stimulus => {
+            let stimulus: AssessmentStimulus =
+                parts::read_stored_one(&mut transaction, &stored.location, &stored.document)
+                    .await?;
+            blocking::run(move || {
+                let features = stimulus.conformance_features();
+                let description = stimulus.describe();
+                Ok(ContentDescription::new(
+                    kind,
+                    location,
+                    description,
+                    features,
+                    Vec::new(),
+                    Vec::new(),
+                ))
+            })
+            .await?
+        }
+        ContentKind::Test => describe_test(&mut transaction, TestId::from(id), stored).await?,
+        ContentKind::Section => describe_section(&mut transaction, stored).await?,
+    };
+    transaction.commit().await?;
+    Ok(description)
+}
+
+/// The description of `stored`, version of `test`, with the items and
+/// section documents the version pins.
+async fn describe_test(
+    transaction: &mut Transaction,
+    test_id: TestId,
+    stored: LocatedVersion,
+) -> Result<ContentDescription, ApiError> {
+    let test: AssessmentTest =
+        parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
+    let referenced = references::read_pinned(transaction, test_id, stored.version).await?;
+    blocking::run(move || {
+        let documents = ByReference {
+            referenced: &referenced,
+            path: &stored.location.path,
+        };
+        let description = test.describe(
+            |document, href| documents.item(document, href),
+            |document, href| documents.section(document, href),
+        );
+        let (features, extensions) = (test.conformance_features(), test.vendor_extensions());
+        let items: BTreeSet<&Identifier> = referenced
+            .items
+            .values()
+            .map(|item| &item.identifier)
+            .collect();
+        Ok(ContentDescription {
+            items: items.into_iter().cloned().collect(),
+            ..ContentDescription::new(
+                ContentKind::Test,
+                stored.location.clone(),
+                description,
+                features,
+                extensions,
+                test.misfit_rules(),
+            )
+        })
+    })
+    .await
+}
+
+/// The description of `stored`, a section version, with the items and
+/// section documents its references name now.
+async fn describe_section(
+    transaction: &mut Transaction,
+    stored: LocatedVersion,
+) -> Result<ContentDescription, ApiError> {
+    let section: AssessmentSection =
+        parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
+    let referenced = references::resolve_section(transaction, &stored.location, &section).await?;
+    blocking::run(move || {
+        let documents = ByReference {
+            referenced: &referenced,
+            path: &stored.location.path,
+        };
+        let description = section.describe(
+            |document, href| documents.item(document, href),
+            |document, href| documents.section(document, href),
+        );
+        let (features, extensions) = (section.conformance_features(), section.vendor_extensions());
+        Ok(ContentDescription::new(
+            ContentKind::Section,
+            stored.location.clone(),
+            description,
+            features,
+            extensions,
+            Vec::new(),
+        ))
+    })
+    .await
+}
+
+/// A section whose items a CAT engine chooses.
+#[derive(Debug, Serialize, ToSchema)]
+struct AdaptiveSectionDescription {
+    /// The `identifier` of its `qti-assessment-section`.
+    #[schema(value_type = String)]
+    identifier: Identifier,
+    /// The `href` of its `qti-adaptive-engine-ref`, which names the CAT
+    /// engine, as written.
+    engine: String,
+}
+
+/// The test parts and sections of a test, in order.
+#[derive(Debug, Serialize, ToSchema)]
+struct TestStructureDescription {
+    /// The test's own time limits.
+    time_limits: TimeLimitsSeconds,
+    /// Its test parts.
+    parts: Vec<PartStructureDescription>,
+}
+
+impl From<TestStructure> for TestStructureDescription {
+    fn from(structure: TestStructure) -> Self {
+        Self {
+            time_limits: structure.time_limits.into(),
+            parts: structure.parts.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// The time limits of a test, a test part, or a section, in seconds.
+#[derive(Debug, Serialize, ToSchema)]
+struct TimeLimitsSeconds {
+    /// Its `min-time`, when declared.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    minimum_seconds: Option<f64>,
+    /// Its `max-time`, its time limit, when declared.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    maximum_seconds: Option<f64>,
+}
+
+impl From<TimeLimitsDescription> for TimeLimitsSeconds {
+    fn from(limits: TimeLimitsDescription) -> Self {
+        Self {
+            minimum_seconds: limits.minimum_seconds,
+            maximum_seconds: limits.maximum_seconds,
+        }
+    }
+}
+
+/// A test part, with its sections.
+#[derive(Debug, Serialize, ToSchema)]
+struct PartStructureDescription {
+    /// The `identifier` of its `qti-test-part`.
+    #[schema(value_type = String)]
+    identifier: Identifier,
+    /// Its `title`, when it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    title: Option<String>,
+    /// How a candidate moves through its items.
+    navigation_mode: NavigationMode,
+    /// When its responses are processed.
+    submission_mode: SubmissionMode,
+    /// Its own time limits.
+    time_limits: TimeLimitsSeconds,
+    /// Its sections in document order, those its sections hold, inline or
+    /// in a section document the version pins, each after the section
+    /// that holds it.
+    sections: Vec<SectionStructureDescription>,
+}
+
+impl From<PartStructure> for PartStructureDescription {
+    fn from(part: PartStructure) -> Self {
+        Self {
+            identifier: part.identifier,
+            title: part.title,
+            navigation_mode: NavigationMode(part.navigation_mode),
+            submission_mode: SubmissionMode(part.submission_mode),
+            time_limits: part.time_limits.into(),
+            sections: part
+                .sections
+                .into_iter()
+                .map(SectionStructureDescription::from)
+                .collect(),
+        }
+    }
+}
+
+/// A section of a test part.
+#[derive(Debug, Serialize, ToSchema)]
+struct SectionStructureDescription {
+    /// How many sections hold it: 0 for one its test part holds, and one
+    /// more than the nearest section before it of one less for one that
+    /// section holds.
+    depth: usize,
+    /// The `identifier` of its `qti-assessment-section`.
+    #[schema(value_type = String)]
+    identifier: Identifier,
+    /// Its title.
+    title: String,
+    /// Its own time limits.
+    time_limits: TimeLimitsSeconds,
+    /// The `identifier` of each item reference it holds itself, in
+    /// document order.
+    #[schema(value_type = Vec<String>)]
+    item_references: Vec<Identifier>,
+    /// How many of its members its selection presents, when it selects.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    presented: Option<i32>,
+}
+
+impl From<SectionStructure> for SectionStructureDescription {
+    fn from(section: SectionStructure) -> Self {
+        Self {
+            depth: section.depth,
+            identifier: section.identifier,
+            title: section.title,
+            time_limits: section.time_limits.into(),
+            item_references: section.item_references,
+            presented: section.presented,
+        }
+    }
+}
+
+/// A use of an element whose behaviour QTI leaves to a vendor.
+#[derive(Debug, Serialize, ToSchema)]
+struct VendorExtensionDescription {
+    /// The element.
+    kind: VendorExtensionKind,
+    /// The line it is at, counted from 1.
+    line: usize,
+    /// The column it is at, counted from 1 in characters.
+    column: usize,
+}
+
+/// A processing rule that sets a variable to a value the variable cannot
+/// hold, which leaves it without one.
+#[derive(Debug, Serialize, ToSchema)]
+struct MisfitRuleDescription {
+    /// The variable the rule sets.
+    #[schema(value_type = String)]
+    variable: Identifier,
+    /// The QTI `cardinality` and `base-type` tokens the variable declares,
+    /// such as `single float`.
+    declared: String,
+    /// Those of the value the rule's expression gives, such as `single
+    /// integer`, each where the document tells it.
+    given: String,
+    /// The line the rule is at, counted from 1.
+    line: usize,
+    /// The column it is at, counted from 1 in characters.
+    column: usize,
+}
+
+/// An outcome variable as declared.
+#[derive(Debug, Serialize, ToSchema)]
+struct OutcomeDescription {
+    /// The `identifier` of its `qti-outcome-declaration`.
+    #[schema(value_type = String)]
+    identifier: Identifier,
+    /// How many values it holds.
+    cardinality: Cardinality,
+    /// The type of its values; absent for a record.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    base_type: Option<BaseType>,
+    /// The least value it normally takes, when declared.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    minimum: Option<f64>,
+    /// The greatest value it normally takes, when declared.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    maximum: Option<f64>,
+    /// Who, other than response processing, gives it its value, when its
+    /// declaration's `external-scored` names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    external_scored: Option<ExternalScored>,
+    /// The audiences its declaration's `view` names, such as `candidate`,
+    /// when it declares one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    view: Option<Vec<String>>,
+    /// What its value means, when its declaration's `interpretation` says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    interpretation: Option<String>,
+}
+
+impl From<Outcome> for OutcomeDescription {
+    fn from(outcome: Outcome) -> Self {
+        Self {
+            identifier: outcome.identifier,
+            cardinality: Cardinality(outcome.cardinality),
+            base_type: outcome.base_type.map(BaseType),
+            minimum: outcome.minimum,
+            maximum: outcome.maximum,
+            external_scored: outcome.external_scored.map(ExternalScored),
+            view: outcome
+                .view
+                .map(|views| views.0.iter().map(ToString::to_string).collect()),
+            interpretation: outcome.interpretation,
+        }
+    }
+}
+
+/// A context variable as declared.
+#[derive(Debug, Serialize, ToSchema)]
+struct ContextVariableDescription {
+    /// The `identifier` of its `qti-context-declaration`.
+    #[schema(value_type = String)]
+    identifier: Identifier,
+    /// How many values it holds.
+    cardinality: Cardinality,
+    /// The type of its values; absent for a record.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    base_type: Option<BaseType>,
+}
+
+impl From<ContextVariable> for ContextVariableDescription {
+    fn from(variable: ContextVariable) -> Self {
+        Self {
+            identifier: variable.identifier,
+            cardinality: Cardinality(variable.cardinality),
+            base_type: variable.base_type.map(BaseType),
+        }
+    }
+}
+
+/// The documents a test or a section document at `path` refers to, which
+/// give the description of the item and the section document a reference
+/// names, from the name of the section document that holds it, or `None`
+/// for the document at `path`, and its `href`, as `provatia_qti` describes
+/// a test or a section document with them.
+struct ByReference<'r> {
+    referenced: &'r Referenced,
+    path: &'r str,
+}
+
+impl<'r> ByReference<'r> {
+    /// The description of the item the reference `href` of `document`
+    /// names.
+    fn item(&self, document: Option<&str>, href: &str) -> Option<&'r Description> {
+        let resolved = resolve_href(document.unwrap_or(self.path), href)?;
+        self.referenced.items.get(resolved.as_str())
+    }
+
+    /// The section document the reference `href` of `document` names, with
+    /// its path as its name.
+    fn section(
+        &self,
+        document: Option<&str>,
+        href: &str,
+    ) -> Option<(&'r str, &'r AssessmentSection)> {
+        let resolved = resolve_href(document.unwrap_or(self.path), href)?;
+        let (name, section) = self.referenced.sections.get_key_value(resolved.as_str())?;
+        Some((name.as_str(), section))
+    }
+}

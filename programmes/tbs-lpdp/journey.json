@@ -1,0 +1,430 @@
+{
+  "screens": [
+    {
+      "screen": "Before the test",
+      "statements": [
+        {
+          "statement": "The candidate takes a try-out of the test application on an earlier day, whose result counts for nothing.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 3",
+              "quote": "peserta dihimbau untuk mengikuti Try Out (simulasi) ujian"
+            },
+            {
+              "document": "KU",
+              "at": "notes below the stages of Tahap 2",
+              "quote": "Peserta SBS wajib mengikuti Simulasi SBS sesuai jadwal yang ditentukan"
+            },
+            {
+              "document": "G26",
+              "at": "p. 16, picture",
+              "quote": "Hasil dari tes contoh ini tidak dinilai dan tidak mempengaruhi hasil tes Anda yang sebenarnya."
+            }
+          ],
+          "demands": [],
+          "note": "Tahap 1 recommended it, and Tahap 2 requires it. It is an examination of its own."
+        },
+        {
+          "statement": "The candidate takes the test at home in an application made for it, watched by an invigilator through a video call on a second device, and what they do is recorded.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 2",
+              "quote": "Kegiatan SBS diselenggarakan secara daring, menggunakan aplikasi bernama Exambrowser"
+            },
+            {
+              "document": "G26",
+              "at": "p. 3",
+              "quote": "wajib diikuti oleh peserta dengan menggunakan dua perangkat (dual device)"
+            },
+            {
+              "document": "G26",
+              "at": "p. 9, item 5",
+              "quote": "Setiap aktivitas peserta saat tes berjalan akan terekam atau terdokumentasi."
+            }
+          ],
+          "demands": ["video-proctoring-in-provatia"]
+        },
+        {
+          "statement": "Before the test the invigilator checks the candidate's identity, room, and screen, and one who does not meet the rules cannot go on.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 8, item 7",
+              "quote": "verifikasi data dan identitas pendaftar"
+            },
+            {
+              "document": "G26",
+              "at": "p. 8, item 7",
+              "quote": "Peserta yang tidak sesuai dengan ketentuan dapat dikeluarkan dari zoom meeting dan tidak dapat melanjutkan sesi ujian."
+            }
+          ],
+          "demands": ["identity-check-before-start"]
+        }
+      ]
+    },
+    {
+      "screen": "Login",
+      "statements": [
+        {
+          "statement": "The candidate logs in with a username and a password, which are the number of their identity card and their birth date.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "pp. 2 and 3",
+              "quote": "Username yang digunakan pada aplikasi ExamBrowser adalah Nomor KTP/NIK"
+            },
+            {
+              "document": "G26",
+              "at": "p. 15",
+              "quote": "Peserta memasukkan username dan password yang telah diberikan oleh panitia seleksi LPDP"
+            }
+          ],
+          "demands": [],
+          "note": "An access code stands for the username and the password in a simulation."
+        }
+      ]
+    },
+    {
+      "screen": "Konfirmasi data peserta",
+      "statements": [
+        {
+          "statement": "The candidate sees their details, and types their name, their birth date, and the token.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 15",
+              "quote": "Pada halaman ini peserta memastikan kesesuaian dan melengkapi data diri peserta sesuai dengan yang ditampilkan pada halaman ini."
+            },
+            {
+              "document": "G26",
+              "at": "p. 16, picture",
+              "quote": "Tanggal Lahir"
+            }
+          ],
+          "demands": [
+            "identity-confirmed-before-start",
+            "identity-typed-at-start",
+            "start-code"
+          ],
+          "note": "A simulation shows the candidate their details in place of asking them to type them."
+        },
+        {
+          "statement": "The token is a code of six letters, which the invigilator gives the candidates and which is valid in their own session alone.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 15",
+              "quote": "token merupakan kode berupa 6 huruf"
+            },
+            {
+              "document": "G26",
+              "at": "p. 15",
+              "quote": "Kode token hanya bisa peserta gunakan sesuai dengan jadwal tes masing-masing peserta."
+            }
+          ],
+          "demands": ["start-code"]
+        }
+      ]
+    },
+    {
+      "screen": "Konfirmasi tes",
+      "statements": [
+        {
+          "statement": "The candidate reads the instructions, and the test starts when they press Mulai.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 16",
+              "quote": "Petunjuk Pengerjaan Ujian yang wajib dibaca sebelum masuk ke halaman pengerjaan soal"
+            },
+            {
+              "document": "G26",
+              "at": "p. 16",
+              "quote": "Untuk memulai mengerjakan soal, peserta dapat klik tombol Mulai."
+            }
+          ],
+          "demands": ["identity-confirmed-before-start"]
+        }
+      ]
+    },
+    {
+      "screen": "Pengerjaan soal",
+      "statements": [
+        {
+          "statement": "The time left of the subtest stands above each question and runs from the first on.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 17, item 1",
+              "quote": "Saat peserta masuk ke halaman soal, waktu tes sudah berjalan dan sisa waktu dapat dilihat di bagian atas"
+            }
+          ],
+          "demands": ["remaining-time-shown"]
+        },
+        {
+          "statement": "Informasi Soal explains the question shown.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 17, item 2",
+              "quote": "menu Informasi Soal yang berisi penjelasan tentang soal yang ditampilkan"
+            }
+          ],
+          "demands": [],
+          "note": "The guide does not say what it holds; a simulation puts what a candidate needs to know into the question."
+        },
+        {
+          "statement": "The candidate opens any question of the subtest from a list, or goes to the next and the one before.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 17, item 3",
+              "quote": "menu Daftar Soal yang dapat peserta gunakan untuk berpindah ke soal-soal lainnya"
+            },
+            {
+              "document": "G26",
+              "at": "p. 17, item 5",
+              "quote": "Begitu pula untuk kembali ke soal sebelumnya, silahkan klik tombol Soal Sebelumnya."
+            }
+          ],
+          "demands": ["free-movement-within-a-part"]
+        },
+        {
+          "statement": "The list marks each question as answered, unanswered, or doubtful, and shows the option chosen.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 17, item 3",
+              "quote": "Hitam : Peserta sudah menjawab soal tersebut"
+            },
+            {
+              "document": "G26",
+              "at": "p. 17, item 3",
+              "quote": "Kuning : Peserta ragu-ragu pada soal tersebut"
+            },
+            {
+              "document": "G26",
+              "at": "p. 17, picture below item 5"
+            }
+          ],
+          "demands": [
+            "question-list-marks-answered",
+            "question-list-shows-chosen-option"
+          ]
+        },
+        {
+          "statement": "The time stands still while the candidate goes to another question, and runs again once it has opened.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 17, item 3",
+              "quote": "Pada saat peserta berpindah soal, waktu tes akan berhenti sementara dan akan berlanjut kembali ketika berhasil masuk ke soal berikutnya."
+            }
+          ],
+          "demands": ["time-held-while-a-question-opens"]
+        },
+        {
+          "statement": "The candidate sets the size of the question's text.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 17, item 4",
+              "quote": "Peserta dapat menentukan ukuran teks yang sesuai untuk Peserta"
+            }
+          ],
+          "demands": ["contrast-and-text-size-for-every-candidate"],
+          "note": "The guide names the size alone, and no contrast."
+        },
+        {
+          "statement": "Ragu-Ragu marks a question to look at again before the subtest ends.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 18, item 6",
+              "quote": "silahkan klik tombol Ragu - Ragu untuk menandai soal tersebut agar dapat ditinjau kembali sebelum menyelesaikan subtes"
+            }
+          ],
+          "demands": ["flag-for-review"]
+        },
+        {
+          "statement": "Simpan Jawaban saves the answer.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 18, item 7",
+              "quote": "Untuk menyimpan jawaban, silahkan klik tombol Simpan Jawaban."
+            }
+          ],
+          "demands": ["free-movement-within-a-part"],
+          "note": "A simulation saves an answer as it is chosen, so no separate save is asked of it."
+        },
+        {
+          "statement": "An invigilator who no longer sees the candidate stops their test for a while, and lets it go on once the video is back, within 2 minutes.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 9, item 7",
+              "quote": "proses ujian dari peserta tersebut akan dihentikan untuk sementara waktu"
+            },
+            {
+              "document": "G26",
+              "at": "p. 9, item 7",
+              "quote": "Peserta akan diizinkan untuk melanjutkan ujian setelah kendala tersebut teratasi paling lambat selama 2 menit."
+            }
+          ],
+          "demands": ["attempt-paused-by-invigilator"]
+        }
+      ]
+    },
+    {
+      "screen": "Pindah subtes",
+      "statements": [
+        {
+          "statement": "Selesai, on the last question, asks for confirmation while time is left, and no question of the subtest opens again after it.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 18, item 1",
+              "quote": "Jika peserta ingin menyelesaikan tes tetapi masih terdapat sisa waktu pengerjaan tes, akan muncul notifikasi konfirmasi tes untuk mengakhiri ujian."
+            },
+            {
+              "document": "G26",
+              "at": "p. 18, picture below item 1",
+              "quote": "Anda tidak akan bisa kembali ke soal jika sudah menekan tombol selesai."
+            }
+          ],
+          "demands": ["confirm-before-end", "no-return-to-ended-part"],
+          "note": "The confirmation of LPDP states the time left, and that of a simulation the questions not answered."
+        },
+        {
+          "statement": "The candidate cannot end a subtest before its least time, even with every question answered, and is told how long they must wait.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 18, item 2",
+              "quote": "Setiap subtes memiliki waktu minimal pengerjaan. Peserta belum dapat menyelesaikan tes pada subtes tersebut meskipun peserta sudah menjawab semua soal."
+            },
+            {
+              "document": "G26",
+              "at": "p. 19, picture",
+              "quote": "Anda bisa mengklik tombol selesai setelah 18 menit, 40 detik"
+            }
+          ],
+          "demands": ["minimum-time-of-a-part"]
+        },
+        {
+          "statement": "Where questions are still marked doubtful, the candidate is told so and led back to them, and goes on to the next subtest once none is.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 19, item 3",
+              "quote": "Peserta dapat melanjutkan ke subtes berikutnya jika sudah tidak ada soal yang ditandai ragu-ragu."
+            }
+          ],
+          "demands": ["flags-cleared-before-the-end"]
+        },
+        {
+          "statement": "With 10 seconds left the candidate is warned.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 19, item 4",
+              "quote": "Jika waktu pengerjaan tersisa 10 detik, muncul notifikasi peringatan bagi peserta."
+            }
+          ],
+          "demands": ["warning-in-the-last-seconds"]
+        },
+        {
+          "statement": "When the time is up the subtest ends with its answers saved.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 19, item 4",
+              "quote": "jika waktu pengerjaan sudah habis, peserta akan otomatis dialihkan untuk menyelesaikan subtes tersebut"
+            },
+            {
+              "document": "G26",
+              "at": "p. 20, picture",
+              "quote": "Waktu tes Anda sudah habis. Data jawaban berhasil tersimpan."
+            }
+          ],
+          "demands": ["time-limit-of-a-part"]
+        },
+        {
+          "statement": "The candidate reads the instructions of the next subtest for a set time, and starts it with Mulai.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 20, item 5",
+              "quote": "Untuk memulai subtes berikutnya terdapat waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut."
+            }
+          ],
+          "demands": ["instructions-before-the-next-part"]
+        }
+      ]
+    },
+    {
+      "screen": "Selesai tes",
+      "statements": [
+        {
+          "statement": "After the last subtest the candidate confirms the end of the test.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 20, item 1",
+              "quote": "Jika semua subtes sudah dikerjakan, akan muncul konfirmasi untuk mengakhiri ujian."
+            },
+            {
+              "document": "G26",
+              "at": "p. 21, item 2",
+              "quote": "Klik SELESAI TES untuk mengakhiri tes."
+            }
+          ],
+          "demands": ["confirm-before-end"]
+        },
+        {
+          "statement": "The page after the end shows the score of each subtest.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 21, item 3",
+              "quote": "Halaman ini menampilkan nilai hasil SBS."
+            },
+            {
+              "document": "G26",
+              "at": "p. 21, picture below item 3",
+              "quote": "Skor Subtes"
+            }
+          ],
+          "demands": ["score-shown-at-end", "part-scores-shown-to-candidate"],
+          "note": "The result gives no total."
+        },
+        {
+          "statement": "The candidate keeps a picture of their result, which the application saves on their computer.",
+          "cites": [
+            {
+              "document": "G26",
+              "at": "p. 22, item 4",
+              "quote": "Peserta dapat melihat tangkapan layar hasil SBS di folder download pada laptop yang digunakan oleh peserta"
+            }
+          ],
+          "demands": ["report-downloaded-by-candidate"],
+          "note": "A simulation offers a score report in place of a picture of the page."
+        },
+        {
+          "statement": "Whether the candidate passes is announced days after the last session.",
+          "cites": [
+            {
+              "document": "KU",
+              "at": "table of the stages of Tahap 2",
+              "quote": "Pengumuman Hasil Seleksi Bakat Skolastik"
+            }
+          ],
+          "demands": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "title": "A gap match interaction rejects a gap text placed in a gap its match-group leaves out, or in a gap whose own match-group leaves the text out, and accepts pairs both groups allow",
+  "features": ["Q-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-6 Gap Match Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.58.4 \"match-group\" Characteristic Description",
+      "quote": "This is a list of the identifiers for the objects that can be matched with this qti-gap-text."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.55.4 \"match-group\" Characteristic Description",
+      "quote": "This is a list of the identifiers for the objects that can be matched with this gap."
+    }
+  ],
+  "interpretations": ["INT-030"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [["Jupiter", "Rocky"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [["Venus", "Gas"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Mars", "Rocky"],
+                ["Jupiter", "Gas"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "directedPair": [
+                  ["Mars", "Rocky"],
+                  ["Jupiter", "Gas"]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "directedPair": [
+                  ["Mars", "Rocky"],
+                  ["Jupiter", "Gas"]
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

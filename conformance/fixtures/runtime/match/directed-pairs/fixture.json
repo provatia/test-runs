@@ -1,0 +1,186 @@
+{
+  "title": "A match interaction takes pairs from its first set to its second, at most max-associations of them, each choice in at most its match-max",
+  "features": ["Q-13"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-13 Match Interaction",
+      "quote": "A match interaction (qti-match-interaction) is a block interaction that presents candidates with two sets of choices and allows them to create associates between pairs of choices in the two sets, but not  between pairs of choices in the same set."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.89.2 \"max-associations\" Characteristic Description",
+      "quote": "The maximum number of associations that the candidate is allowed to make."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131 SimpleAssociableChoice Class Description",
+      "quote": "This is an ordered set of choices for the set."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [["Phobos", "Deimos"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [["Mars", "Phobos"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Phobos", "Jupiter"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Deimos", "Mars"],
+                ["Io", "Jupiter"],
+                ["Europa", "Jupiter"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Io", "Jupiter"],
+                ["Phobos", "Mars"],
+                ["Deimos", "Mars"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "directedPair": [
+                  ["Io", "Jupiter"],
+                  ["Phobos", "Mars"],
+                  ["Deimos", "Mars"]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

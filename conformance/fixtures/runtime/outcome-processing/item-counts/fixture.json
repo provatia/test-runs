@@ -1,0 +1,217 @@
+{
+  "title": "Outcome processing counts the items of a section or a category that are correct, incorrect, presented, responded to, and selected, within a fragment, chooses the else-if branch of a condition, and runs no rule after qti-exit-test",
+  "features": ["T-9", "S-7"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.1 Number Correct Expression",
+      "quote": "This expression, which can only be used in outcomes processing, calculates the number of items in a given sub-set, for which the all defined response variables match their associated qti-correct-response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.2 Number Incorrect Expression",
+      "quote": "This expression, which can only be used in outcomes processing, calculates the number of items in a given sub-set, for which at least one of the defined response variables does not match its associated qti-correct-response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.3 Number Presented Expression",
+      "quote": "This expression, which can only be used in outcomes processing, calculates the number of items in a given sub-set that have been attempted (at least once)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.4 Number Responded Expresson",
+      "quote": "This expression, which can only be used in outcomes processing, calculates the number of items in a given sub-set that have been attempted (at least once) and for which a response was given."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.5 Number Selected Expression",
+      "quote": "This expression, which can only be used in outcomes processing, calculates the number of items in a given sub-set that have been selected for presentation to the candidate, regardless of whether the candidate has attempted them or not."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.27 Number Class Description",
+      "quote": "This is the data-type used in some of the functions that are used in Outcome Processing only and which provide summative information."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "6.32.5 \"qti-exit-test\" Attribute Description",
+      "quote": "The exit outcome rule terminates outcomes processing immediately (for this invocation)."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Aggregation over a section"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I3"
+        }
+      }
+    },
+    {
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "CORRECT_S1": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "CORRECT_HARD": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "CORRECT_OTHER": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "INCORRECT": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "INCORRECT_HARD": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "INCORRECT_OTHER": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "PRESENTED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "PRESENTED_EASY": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "PRESENTED_OTHER": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "RESPONDED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "RESPONDED_HARD": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "RESPONDED_OTHER": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "SELECTED": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "SELECTED_HARD": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "SELECTED_OTHER": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "GRADE": {
+              "base": {
+                "identifier": "middle"
+              }
+            },
+            "AFTER": {
+              "base": {
+                "boolean": false
+              }
+            }
+          }
+        }
+      },
+      "at": "2026-01-05T09:00:45Z"
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+# Panduan peserta
+
+[English](candidate-guide.md)
+
+Cara Anda mengerjakan ujian di Provatia dan melihat hasil Anda: Anda memerlukan kode di kartu login dan sebuah browser. Bagian terakhir untuk siapa pun yang memeriksa laporan skor. Staf punya [panduan sendiri](staff-guide.id.md).
+
+```mermaid
+flowchart LR
+  code["Masukkan kode<br/>di kartu login"] --> wait["Tunggu<br/>diterima pengawas"]
+  wait --> start["Uji perangkat,<br/>lalu tekan Mulai ujian"]
+  start --> answer["Jawab<br/>soal-soalnya"]
+  answer --> finish["Akhiri<br/>ujian"]
+  finish -. "setelah dirilis" .-> result["Hasil Anda<br/>dengan kode yang sama"]
+```
+
+Nama yang dicetak tebal adalah tombol, isian, atau judul, persis seperti di layar Anda. "…" adalah bagian yang diisi layar, misalnya nama Anda atau angka. Halamannya memakai bahasa yang diminta kebutuhan khusus Anda, atau bahasa browser Anda, yaitu bahasa Indonesia atau Inggris. Gantilah lewat **Bahasa** di atas tiap halaman.
+
+| Tugas | Bagian |
+|---|---|
+| Bersiap | [Sebelum hari ujian](#sebelum-hari-ujian) |
+| Memasukkan kode | [Masuk](#masuk) |
+| Menunggu, lalu mulai | [Mulai](#mulai) |
+| Menguji suara dan mikrofon, bila diminta | [Uji perangkat](#uji-perangkat) |
+| Berpindah soal, menandai, menyorot, dan melihat waktu | [Menjawab](#menjawab) |
+| Mengakhiri ujian, dan mempertahankan atau membatalkan hasil | [Mengakhiri](#mengakhiri) |
+| Melihat hasil, jawaban, dan laporan skor Anda | [Hasil Anda](#hasil-anda) |
+| Memeriksa laporan skor seseorang | [Memeriksa laporan skor](#memeriksa-laporan-skor) |
+| Membaca pesan, dan tahu yang harus dilakukan | [Bila ada masalah](#bila-ada-masalah) |
+
+## Sebelum hari ujian
+
+Kartu login Anda memuat nama dan nomor Anda, ujian dan waktunya, ruang Anda, kode Anda, alamat untuk memasukkannya, dan kode QR.
+
+- Simpan kode itu untuk Anda sendiri. Siapa pun yang tahu kode itu bisa masuk sebagai Anda. Bila kode Anda dilihat orang lain, beri tahu pengawas: ia memberi Anda kode baru.
+- Bawa headset bila ujiannya memutar suara.
+- Di perangkat sendiri, pakai Chrome atau Edge 135, Firefox 136, Safari 16.4, atau versi yang lebih baru. iPhone atau iPad memerlukan iOS 16.4 atau yang lebih baru. Buka alamatnya di perangkat itu sebelum hari ujian: halamannya harus meminta kode Anda.
+
+## Masuk
+
+1. Buka alamat di kartu login, atau pindai kode QR-nya, yang mengisikan kodenya.
+2. Ketik kodenya di **Kode di kartu login Anda**: 12 huruf dan angka. Begitu kodenya lengkap, Anda langsung masuk. **Masuk** juga memasukkan Anda.
+
+Memuat ulang halaman tidak mengubah tempat Anda. Tab atau browser baru meminta kodenya lagi.
+
+## Mulai
+
+1. "Anda sudah masuk, …." menampilkan nama, nomor, dan ujian Anda, serta siapa penyelenggaranya. Periksa. Bila itu bukan Anda, jangan tekan apa pun, dan beri tahu pengawas.
+2. Tunggu. Waktu Anda belum berjalan. Saat pengawas menerima Anda, halamannya berganti sendiri: "Anda boleh mulai, …."
+3. Bila halaman meminta **Token**, ketik token yang diumumkan pengawas di ruangan.
+4. Bila diminta, lakukan [uji perangkat](#uji-perangkat).
+5. Tekan **Mulai ujian**. Waktu Anda berjalan sejak itu.
+
+Bila ujiannya menerima Anda hanya dengan kode, Anda langsung ke langkah 3, dan beri tahu pemberi kode bila ada masalah.
+
+### Uji perangkat
+
+**Uji perangkat: suara**, atau **Uji perangkat: suara dan mikrofon**, muncul sebelum **Mulai ujian**.
+
+1. Pasang headset, atau besarkan pengeras suara. Tekan **Putar suara**.
+2. "Apakah Anda mendengar suaranya?" Tekan **Ya, terdengar**, atau **Tidak**.
+3. Bila mikrofon diuji, tekan **Rekam**, bicaralah, lalu tekan **Berhenti**. Izinkan mikrofon saat browser meminta. Rekaman Anda diputar kembali, dan tetap di perangkat Anda.
+4. "Apakah Anda mendengar suara Anda?" Tekan **Ya, terdengar**, atau **Tidak**.
+
+Bila berhasil, **Mulai ujian** muncul. Bila tidak, halaman menyebut yang perlu diperiksa, dan meminta Anda memberi tahu pengawas. Tekan **Uji lagi**, atau **Lanjutkan tanpa uji perangkat**.
+
+## Menjawab
+
+```mermaid
+flowchart TB
+  top["Atas: yang tersimpan, Sisa waktu, Sembunyikan waktu"]
+  middle["Soal, dengan Tandai, dan Alat bantu seperti Sorot"]
+  foot["Bawah: Kembali, nomor soal, Lanjut"]
+  top --- middle --- foot
+```
+
+| Untuk | Lakukan |
+|---|---|
+| Memastikan jawaban tersimpan | Lihat bagian atas: **Menyimpan**, lalu **Tersimpan**. **Di perangkat ini** berarti jawabannya disimpan di sini sampai jaringan kembali. **Tidak tersimpan** berarti jawab sekali lagi |
+| Berpindah soal | Tekan **Lanjut** atau **Kembali** |
+| Melihat semua soal | Tekan nomor soal. **Daftar soal** menampilkan tiap soal sudah dijawab, belum dijawab, atau ditandai. Pilih satu untuk membukanya |
+| Menandai soal untuk dilihat lagi | Tekan **Tandai**. Tandanya tersimpan di perangkat ini |
+| Menyembunyikan waktu | Tekan **Sembunyikan waktu**. Waktu tampil lagi sendiri saat tinggal beberapa menit |
+| Menyorot kata | Tekan **Sorot**, lalu pilih katanya dengan penunjuk, atau dengan tombol panah dan Enter. Tekan sorotan untuk menambah **Catatan**, bila catatan disediakan, atau untuk **Hapus sorotan**. Sorotan dan catatan tersimpan di perangkat ini |
+| Beristirahat, bila Anda boleh | Tekan **Istirahat**. Soalnya ditutup, waktu Anda berhenti, dan halamannya menampilkan sisa waktu istirahat. Tekan **Lanjutkan tes** saat Anda kembali. Setelah waktu istirahat habis, waktu tes berjalan lagi sendiri. Istirahat mengakhiri rekaman yang sedang berjalan |
+| Memakai teks lebih besar atau kontras tinggi, bila disediakan | Tekan di alat bantu, misalnya **Tampilan teks** atau **Kontras tinggi** |
+
+Di sebagian ujian Anda tidak bisa kembali. Soal pertama menyebutnya: "Setelah lanjut dari sebuah soal, Anda tidak bisa kembali ke soal itu." **Lanjut** pada soal yang belum dijawab bertanya sekali lagi, dengan **Lanjut tanpa menjawab**.
+
+Bila jawaban pertama yang Anda konfirmasi bersifat final, pilih satu opsi, lalu tekan **Konfirmasi “…” sebagai jawaban final**.
+
+Bila jaringan terputus, teruskan menjawab. Jawaban Anda disimpan di perangkat ini dan dikirim begitu jaringan kembali. Jangan tutup halamannya.
+
+Bila pengawas menjeda ujian, waktu Anda berhenti: "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai."
+
+Bila komputer Anda rusak, pindah ke komputer lain dan masukkan kode Anda di sana. Pengawas menerima Anda lagi, dan Anda melanjutkan dari tempat Anda berhenti, dengan semua jawaban yang sudah tersimpan.
+
+## Mengakhiri
+
+1. Setelah soal terakhir, tekan **Periksa**. Halamannya mencantumkan soal yang belum dijawab atau ditandai. **Buka** menuju satu soal; **Kembali ke soal** kembali.
+2. Tekan **Akhiri ujian**. Setelah diakhiri, jawaban tidak bisa diubah lagi.
+3. "Selesai. Semua jawaban Anda tersimpan." Tutup halamannya, atau lihat hasil Anda bila ditampilkan.
+
+Bila Anda tidak bisa kembali, **Akhiri ujian** muncul setelah soal terakhir. Bila ujiannya menunggu semua soal dijawab, ujian belum bisa diakhiri sebelum semuanya dijawab, dan berakhir sendiri saat waktu habis.
+
+Saat waktu habis, Anda tidak perlu menekan apa pun: "Waktu Anda habis." Semua jawaban yang tersimpan sebelumnya tetap ada. Di Safe Exam Browser, tekan **Keluar dari Safe Exam Browser** di akhir.
+
+### Mempertahankan atau membatalkan hasil
+
+Sebagian ujian menampilkan hasil Anda begitu Anda selesai, dan membiarkan Anda memilih.
+
+| Pilihan | Akibatnya |
+|---|---|
+| **Pertahankan hasil** | Hasilnya tetap, dan dirilis untuk Anda |
+| **Batalkan hasil**, lalu **Batalkan hasil selamanya** | Hasilnya tidak pernah dirilis, dan tidak diberi peringkat. Ini tidak bisa diubah. **Kembali** membiarkannya belum dipilih |
+
+Anda bisa memilih sampai ujian ditutup. Bila halamannya tertutup lebih dulu, masukkan kode yang sama lagi.
+
+## Hasil Anda
+
+Masukkan kode yang sama lagi setelah hasil Anda dirilis. Sebelum itu: "Hasilnya belum dirilis. Masukkan kode yang sama lagi nanti." Bila hasil tidak ditampilkan di sini, pemberi kode memberitahukannya kepada Anda.
+
+**Hasil Anda** menampilkan skor Anda sebagai "… dari …", dan, bila ujiannya memakai peringkat, "Peringkat Anda: … dari …" sejak ujian ditutup. Bila sebagian jawaban masih menunggu penilai, halaman menyebut bahwa hasil ini bisa berubah. Bila ujiannya menampilkannya, **Komentar penilai** menyebut alasan penilai memberi skor itu. Bila Anda masih punya kesempatan, halaman dengan **Mulai ujian** menampilkan hasil sebelumnya, beserta jawaban dan laporannya.
+
+| Untuk | Tekan |
+|---|---|
+| Melihat tiap soal dengan jawaban Anda | **Lihat jawaban saya**, lalu **Kembali ke hasil** |
+| Mendapat laporan skor | **Buka laporan skor**, lalu **Unduh PDF** atau **Cetak** |
+| Melihat papan skor | **Buka papan skor**. Papan ini menampilkan nomor ujian dan skor Anda, tidak pernah nama Anda |
+
+Bila ujiannya menerbitkan laporan skor, laporan Anda terbit setelah hasil Anda final. Ujian yang dihentikan tidak mendapat laporan skor.
+
+## Memeriksa laporan skor
+
+Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
+
+1. Pindai kode QR laporan itu, atau buka **Halaman laporan** yang tercetak di sana. Atau buka halaman **Periksa laporan skor** milik organisasi penerbitnya, lalu ketik **Nomor laporan**: 16 huruf dan angka. Tekan **Periksa**.
+2. "Laporan ini berlaku, dan memuat yang berikut." Cocokkan nama dan skornya dengan kertasnya.
+
+"Laporan ini ditarik pada …" berarti laporan itu tidak berlaku lagi, dan "Tidak ada laporan dengan nomor ini." berarti nomornya salah.
+
+## Bila ada masalah
+
+| Halaman berkata | Lakukan |
+|---|---|
+| "Kodenya terdiri dari 12 huruf dan angka. Kurang … lagi." | Ketik sisa kodenya |
+| "Kode ini tidak dikenal. Periksa lagi, atau tanya pemberi kode ini." | Cocokkan tiap huruf dan angka dengan kartu login |
+| "Ujian ini dibuka pada …. Masukkan kodenya lagi saat itu." | Kembali pada waktu itu |
+| "Kode ini tidak dipakai lagi, karena Anda dipindahkan ke ujian lain. … Ujiannya dibuka pada …:" | Minta kode barunya kepada pemberi kode, lalu masukkan saat ujian yang disebut di situ dibuka |
+| "Anda dikeluarkan dari ujian ini. Jika Anda tidak tahu alasannya, tanya pemberi kode Anda." | Tanyakan. Bila Anda dimasukkan lagi, kode yang sama berlaku lagi, dan menampilkan hasil Anda seperti semula |
+| "Anda sudah mengerjakan ujian ini, dan jawaban Anda tersimpan." | Tidak perlu apa-apa: Anda sudah selesai. Kode yang sama menampilkan hasil Anda setelah dirilis |
+| "Ujian ini dikerjakan di Safe Exam Browser." | Tekan **Buka Safe Exam Browser**, lalu masukkan kode Anda di sana |
+| "Sudah lebih dari 12 jam sejak kode Anda dimasukkan di sini. Masukkan lagi untuk melanjutkan." | Masukkan kodenya lagi. Ujian yang Anda tinggalkan berlanjut dari tempat terakhir, dan waktunya terus berjalan |
+| **Anda tidak diterima masuk** | Tanya pemberi kode. **Masukkan kode lagi** mencoba sekali lagi |
+| **Anda menunggu di halaman lain** | Kode Anda dimasukkan di tempat lain. Bila itu bukan Anda, beri tahu pemberi kode |
+| **Ujian Anda berlanjut di tempat lain** | Ujian dibuka di perangkat lain. Bila itu bukan Anda, segera beri tahu pemberi kode |
+| "Token belum dirilis. Tunggu sampai pengawas mengumumkannya." | Tunggu pengumumannya |
+| "Token ini bukan yang diumumkan. Periksa lagi, atau tanya pengawas." | Ketik tokennya lagi: mungkin sudah berganti |
+| "Ujian sedang dijeda. Tekan Mulai ujian setelah ujian dilanjutkan." | Tunggu, lalu tekan **Mulai ujian** |
+| **Ujian ini sudah tidak dibuka** | Bila Anda sudah mengerjakannya, jawaban Anda tersimpan. Bila belum, hubungi pemberi kode |
+| **Ujian Anda dihentikan.** | Tanyakan alasannya kepada pemberi kode |
+| "Jika halaman ini tidak terbuka, muat ulang. …" | Muat ulang halamannya. Bila pesannya muncul lagi, perbarui browser Anda, atau pakai perangkat lain |
+| Halaman tidak termuat, atau "Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda." | Tunggu sebentar, lalu tekan **Coba lagi**. Jika tetap begitu, periksa jaringan. Semua jawaban yang sudah tersimpan tetap ada |

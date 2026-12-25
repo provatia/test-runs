@@ -1,0 +1,139 @@
+{
+  "title": "A suspended session accepts no candidate input, and the suspended interval is excluded from its time: with a 60-minute maximum, suspended after 20 minutes for 15, 40 minutes remain on resumption",
+  "features": ["T-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.2 \"max-time\" Characteristic Description",
+      "quote": "This is the maximum duration, in seconds, allocated to the test."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40 TimeLimits Class Description",
+      "quote": "For qti-assessment-sections, qti-test-parts and whole qti-assessment-tests the time limits relate to the durations of all the item sessions plus any other time spent navigating that part of the test."
+    },
+    {
+      "document": "QTI 3.0.1 XSD",
+      "section": "The documentation of TimeLimitsDType",
+      "quote": "In other words, the time includes time spent in states where no item is being interacted with, such as dedicated navigation screens."
+    }
+  ],
+  "interpretations": ["INT-006", "INT-036"],
+  "scenarios": [
+    "qti/test-processing#Input while suspended",
+    "qti/test-processing#Suspended interval"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "remaining": {
+          "suspended-test": 3600
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:20:00Z",
+      "input": {
+        "type": "suspend"
+      },
+      "expect": {
+        "test": {
+          "state": "suspended",
+          "remaining": {
+            "suspended-test": 2400
+          },
+          "items": {
+            "I1": {
+              "state": "suspended"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:25:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "suspended",
+          "items": {
+            "I1": {
+              "state": "suspended",
+              "variables": {
+                "RESPONSE": {
+                  "base": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:35:00Z",
+      "input": {
+        "type": "resume"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "suspended-test": 2400
+          },
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:36:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "suspended-test": 2340
+          }
+        }
+      }
+    }
+  ]
+}

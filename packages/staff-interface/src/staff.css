@@ -1,0 +1,677 @@
+/*
+ * The layout of the staff interface's screens, every value a token of
+ * @provatia/tokens; the components take their own from
+ * components/components.css.
+ */
+code {
+  font-family: var(--provatia-semantic-font-family-code);
+}
+
+/* The frame: the areas above the screen, and at the thumb on a phone. */
+.staff-header,
+.staff-main,
+.staff-footer {
+  box-sizing: border-box;
+  width: min(
+    100%,
+    calc(
+      var(--provatia-semantic-size-work) + 2 *
+        var(--provatia-semantic-space-inset-region)
+    )
+  );
+  margin-inline: auto;
+  padding-inline: var(--provatia-semantic-space-inset-region);
+}
+
+/* A short screen is as high as the window, and a long one as it needs. */
+html {
+  height: 100%;
+}
+
+body {
+  min-height: 100%;
+}
+
+body,
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+#root,
+.staff-shell,
+.staff-narrow {
+  flex: 1;
+}
+
+.staff-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+.staff-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--provatia-semantic-space-gap-medium);
+  padding-block-start: var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-header > a,
+.staff-header nav a {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  min-height: var(--provatia-semantic-size-target);
+  color: var(--provatia-semantic-color-text-muted);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+  text-decoration-line: none;
+}
+
+.staff-header > a:first-child {
+  margin-inline-end: auto;
+}
+
+.staff-header nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--provatia-semantic-space-gap-medium);
+  margin: 0;
+  padding: 0;
+  list-style-type: none;
+}
+
+.staff-header a[aria-current="page"] {
+  color: var(--provatia-semantic-color-text-default);
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--provatia-semantic-size-border-selected);
+  text-underline-offset: var(--provatia-semantic-space-gap-small);
+}
+
+@media (hover: hover) {
+  .staff-header a:hover {
+    color: var(--provatia-semantic-color-text-default);
+  }
+}
+
+.staff-narrow > .staff-wordmark {
+  align-self: flex-start;
+}
+
+.staff-wordmark {
+  display: block;
+  height: var(--provatia-semantic-size-icon);
+}
+
+.staff-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-section);
+  padding-block: var(--provatia-semantic-space-gap-section);
+  animation: staff-arrival var(--provatia-semantic-motion-duration-arrival)
+    var(--provatia-semantic-motion-easing-standard);
+}
+
+/* The icons are for the bar of a phone. */
+.staff-header nav .provatia-icon {
+  display: none;
+}
+
+/* What is said later takes no room before. */
+:is(.staff-main, .staff-form, .staff-section) > p:empty,
+.staff-fetching:empty {
+  position: absolute;
+}
+
+/* It stands after the screen, and in view of who is further up on it. */
+.staff-fetching:not(:empty) {
+  position: sticky;
+  inset-block-end: var(--provatia-semantic-space-gap-large);
+  padding-block: var(--provatia-semantic-space-gap-small);
+  background: var(--provatia-semantic-color-surface-default);
+  color: var(--provatia-semantic-color-text-muted);
+}
+
+@keyframes staff-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(var(--provatia-semantic-space-gap-small));
+  }
+}
+
+.staff-footer {
+  padding-block-end: var(--provatia-semantic-space-gap-medium);
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+}
+
+/*
+ * On a phone the areas are a bar at the bottom, under the thumb, but not on
+ * a screen so low, as one enlarged four times is, that a bar would hide what
+ * is read.
+ */
+@media (width < 40rem) and (height >= 24rem) {
+  .staff-header nav {
+    position: fixed;
+    z-index: 1;
+    inset-block-end: 0;
+    inset-inline: 0;
+    border-block-start: var(--provatia-semantic-size-border-default) solid
+      var(--provatia-semantic-color-border-subtle);
+    background: var(--provatia-semantic-color-surface-default);
+  }
+
+  .staff-header nav ul {
+    gap: 0;
+    justify-content: space-evenly;
+    padding-block: var(--provatia-semantic-space-gap-small);
+  }
+
+  .staff-header nav a {
+    flex-direction: column;
+    justify-content: center;
+    font-size: var(--provatia-semantic-font-size-small);
+  }
+
+  .staff-header nav .provatia-icon {
+    display: block;
+  }
+
+  .staff-shell:has(nav) {
+    padding-block-end: calc(
+      var(--provatia-semantic-size-target) + 3 *
+        var(--provatia-semantic-space-gap-medium)
+    );
+  }
+
+  /* What takes the focus is scrolled to above the bar. */
+  :root:has(.staff-header nav) {
+    scroll-padding-block-end: calc(
+      var(--provatia-semantic-size-target) + 3 *
+        var(--provatia-semantic-space-gap-medium)
+    );
+  }
+}
+
+@media (width < 40rem) {
+  .staff-main {
+    padding-block-start: var(--provatia-semantic-space-gap-medium);
+    gap: var(--provatia-semantic-space-gap-large);
+  }
+
+  /* A page of one thing on a phone: the name of the product is enough. */
+  .staff-shell[data-bare] .staff-header {
+    display: none;
+  }
+}
+
+/*
+ * The head of a screen: what it is of, and what is done there, which goes
+ * under it where the longest word of the first would not stay whole.
+ */
+.staff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--provatia-semantic-space-gap-small)
+    var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-head > :is(h2, .staff-parent + div, div:first-child) {
+  display: flex;
+  flex: 1 1 min-content;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+/* What is said below a title takes more than its longest word. */
+.staff-head > div:has(> .staff-lead) {
+  min-width: min(100%, calc(4 * var(--provatia-semantic-size-target)));
+}
+
+.staff-head > h2 {
+  align-self: center;
+}
+
+/* What its buttons open stays within the column. */
+@supports (position-area: block-end) {
+  .staff-head > .staff-actions .provatia-popover {
+    position-area: block-end span-inline-start;
+  }
+}
+
+.staff-head > .staff-actions {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.staff-parent {
+  flex: 1 1 100%;
+  font-size: var(--provatia-semantic-font-size-small);
+}
+
+.staff-parent a {
+  /*
+   * Pressed above and below its words as well, which moves nothing: below no
+   * further than the gap, beyond which are the buttons beside the title.
+   */
+  display: block;
+  position: relative;
+  width: fit-content;
+  margin-block: calc(-1 * var(--provatia-semantic-space-gap-medium))
+    calc(-1 * var(--provatia-semantic-space-gap-small));
+  padding-block: var(--provatia-semantic-space-gap-medium)
+    var(--provatia-semantic-space-gap-small);
+  color: var(--provatia-semantic-color-text-muted);
+  text-decoration-line: none;
+}
+
+/* An arrow back, which a screen reader is given no text of. */
+.staff-parent a::before {
+  content: "← " / "";
+}
+
+.staff-parent:dir(rtl) a::before {
+  content: "→ " / "";
+}
+
+.staff-lead {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--provatia-semantic-size-measure);
+  color: var(--provatia-semantic-color-text-muted);
+}
+
+/* What matters most of a lead stands out from the rest of it. */
+.staff-lead strong {
+  color: var(--provatia-semantic-color-text-default);
+}
+
+.staff-narrow {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--provatia-semantic-space-gap-large);
+  width: 100%;
+  max-width: var(--provatia-semantic-size-page);
+  margin-inline: auto;
+  padding: var(--provatia-semantic-space-gap-section)
+    var(--provatia-semantic-space-inset-region);
+}
+
+/*
+ * A part of a screen: as wide as the list it holds, or, as a form, as a line
+ * of text may be. A button is as wide as what it shows.
+ */
+.staff-section,
+.staff-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-medium);
+  min-width: 0;
+}
+
+.staff-form {
+  max-width: var(--provatia-semantic-size-measure);
+}
+
+/* A heading stands nearer to what it names than to what is before it. */
+.staff-section > * + h2 {
+  margin-block-start: var(--provatia-semantic-space-gap-large);
+}
+
+/* What is being saved, which takes nothing until that is answered. */
+:is(.staff-form, .staff-section)[inert] {
+  opacity: 0.4;
+  transition: opacity var(--provatia-semantic-motion-duration-arrival)
+    var(--provatia-semantic-motion-easing-standard);
+}
+
+.staff-section > .provatia-button,
+.staff-form > .provatia-button {
+  align-self: flex-start;
+}
+
+/* The fields stand side by side, each as wide as a column. */
+.staff-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-filter > .provatia-field {
+  flex: 0 1 var(--provatia-semantic-size-column);
+  min-width: 0;
+}
+
+.staff-filter > .provatia-button {
+  align-self: flex-end;
+}
+
+/* What limits a list, in one row, or one column on a phone. */
+.staff-limits {
+  display: grid;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+@media (width >= 40rem) {
+  .staff-limits {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+}
+
+.staff-link {
+  color: var(--provatia-semantic-color-action-default);
+}
+
+.staff-actions,
+.staff-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--provatia-semantic-space-gap-small)
+    var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-actions {
+  align-items: center;
+}
+
+.staff-inline-form {
+  align-items: flex-end;
+}
+
+/* What is seldom read or filled in, behind what it is. */
+.staff-details > summary {
+  width: fit-content;
+  min-height: var(--provatia-semantic-size-target);
+  color: var(--provatia-semantic-color-text-muted);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+  line-height: var(--provatia-semantic-size-target);
+  cursor: pointer;
+}
+
+.staff-details > :not(summary) {
+  margin-block: var(--provatia-semantic-space-gap-small)
+    var(--provatia-semantic-space-gap-medium);
+}
+
+/* What a support takes, in line with the label beside its box. */
+.staff-support {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+  padding-inline-start: calc(
+    var(--provatia-component-check-size) +
+      var(--provatia-semantic-space-inset-control)
+  );
+}
+
+/* What a candidate needs, in one line above all that changes it. */
+.staff-said-needs {
+  font-weight: var(--provatia-semantic-font-weight-strong);
+}
+
+/* A setting between two rules: what it is, and at the end what it holds. */
+.staff-setting {
+  border-block-start: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+}
+
+.staff-setting:last-child {
+  border-block-end: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+}
+
+.staff-setting > summary {
+  display: flex;
+  /* What does not fit beside the name stands below it. */
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: var(--provatia-semantic-space-gap-medium);
+  box-sizing: border-box;
+  padding-block: var(--provatia-semantic-space-gap-small);
+  width: auto;
+  color: inherit;
+  line-height: inherit;
+}
+
+.staff-setting > summary > span {
+  display: flex;
+  align-items: center;
+  color: var(--provatia-semantic-color-text-muted);
+  font-weight: normal;
+}
+
+.staff-setting > summary > [data-lacking] {
+  color: var(--provatia-semantic-color-status-error);
+}
+
+/* The arrow of a link of a row, which turns as the setting opens. */
+.staff-setting > summary > span::after {
+  content: "\203a";
+  margin-inline-start: var(--provatia-semantic-space-gap-small);
+}
+
+.staff-setting:dir(rtl) > summary > span::after {
+  scale: -1 1;
+}
+
+/* A vertical line of text turns the arrow downwards. */
+.staff-setting[open] > summary > span::after {
+  scale: none;
+  writing-mode: vertical-rl;
+}
+
+.staff-response {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-medium);
+  min-width: 0;
+}
+
+/* What an operation did, over the screen, and above the bar of a phone. */
+.staff-toast {
+  position: fixed;
+  z-index: 2;
+  inset-block-end: var(--provatia-semantic-space-gap-large);
+  inset-inline: var(--provatia-semantic-space-inset-control);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.staff-toast > div {
+  display: flex;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-medium);
+  padding-block: var(--provatia-semantic-space-gap-small);
+  padding-inline: var(--provatia-semantic-space-inset-control-wide)
+    var(--provatia-semantic-space-gap-small);
+  min-height: var(--provatia-semantic-size-target);
+  border-radius: var(--provatia-semantic-radius-floating);
+  background: var(--provatia-semantic-color-action-default);
+  box-shadow: var(--provatia-semantic-shadow-floating);
+  color: var(--provatia-semantic-color-text-on-action);
+  pointer-events: auto;
+}
+
+/* A text alone has as much room after it as before it. */
+.staff-toast > div:not(:has(button)) {
+  padding-inline-end: var(--provatia-semantic-space-inset-control-wide);
+}
+
+.staff-toast .provatia-button {
+  flex: none;
+}
+
+@media (width < 40rem) and (height >= 24rem) {
+  .staff-shell:not([data-bare]) ~ .staff-toast,
+  .staff-shell:not([data-bare]) .staff-fetching {
+    inset-block-end: calc(
+      var(--provatia-semantic-size-target) +
+        var(--provatia-semantic-space-gap-section)
+    );
+  }
+}
+
+@media (forced-colors: active) {
+  .staff-toast > div {
+    border: var(--provatia-semantic-size-border-default) solid;
+  }
+}
+
+.staff-qr-code {
+  width: var(--provatia-semantic-size-scanned-code);
+  max-width: 100%;
+}
+
+.staff-key {
+  margin: 0;
+}
+
+.staff-key dd {
+  margin: 0;
+  font-family: var(--provatia-semantic-font-family-code);
+}
+
+.staff-refusal-of-rows {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: var(--provatia-semantic-space-gap-small);
+}
+
+/* It covers no control that takes the focus. */
+:root:has(.staff-refusal-of-rows) {
+  scroll-padding-block-start: 25%;
+}
+
+.staff-definitions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+  margin: 0;
+}
+
+.staff-definitions dd {
+  margin: 0;
+}
+
+.staff-list {
+  margin: 0;
+  padding: 0;
+  list-style-type: none;
+}
+
+.staff-notes {
+  max-width: var(--provatia-semantic-size-measure);
+  margin: 0;
+  padding-inline-start: var(--provatia-semantic-space-inset-region);
+}
+
+/* Fields that belong together, under what they are. */
+.staff-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--provatia-semantic-space-gap-medium);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.staff-group > legend {
+  padding: 0;
+  padding-block-end: var(--provatia-semantic-space-gap-small);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+}
+
+/* A group under a heading stands apart from the one before it. */
+.staff-group:has(> legend > h2) {
+  margin-block-start: var(--provatia-semantic-space-gap-large);
+}
+
+.staff-group > .staff-filter {
+  align-self: stretch;
+}
+
+/* A QTI document, with its lines as they are written, wrapped to the page. */
+.staff-document {
+  margin: 0;
+  padding: var(--provatia-semantic-space-inset-control);
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+  border-radius: var(--provatia-semantic-radius-control);
+  background: var(--provatia-semantic-color-surface-sunken);
+  font-family: var(--provatia-semantic-font-family-code);
+  font-size: var(--provatia-semantic-font-size-small);
+  white-space: pre-wrap;
+}
+
+/* An item of an assembly: its title, then what is done with it. */
+.staff-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+.staff-entry > .staff-inline-form {
+  flex: 1 1 100%;
+}
+
+/* The version of an entry has an edge of its own. */
+.staff-entry > .provatia-field + .provatia-button[data-variant="text"] {
+  margin-inline-start: 0;
+}
+
+/* On a phone what is done with an entry stands with the arrows that move it. */
+@media (width < 40rem) {
+  .staff-entry {
+    display: contents;
+  }
+
+  .staff-entry > :first-child {
+    flex: 1 1 100%;
+  }
+
+  .staff-entry > .staff-inline-form {
+    order: 1;
+  }
+}
+
+/* A fact has half the width at least, however long the names are. */
+.staff-facts {
+  display: grid;
+  grid-template-columns: auto minmax(50%, 1fr);
+  gap: var(--provatia-semantic-space-gap-small)
+    var(--provatia-semantic-space-gap-medium);
+  margin: 0;
+}
+
+.staff-facts dt {
+  color: var(--provatia-semantic-color-text-muted);
+}
+
+.staff-facts dd {
+  margin: 0;
+}
+
+/* The frame is not for paper. */
+@media print {
+  .staff-header,
+  .staff-footer,
+  .staff-toast {
+    display: none;
+  }
+}

@@ -1,0 +1,41 @@
+//! A stand-in kernel that holds the results of an examination.
+
+use axum::extract::RawQuery;
+use axum::routing::MethodRouter;
+use axum::{Json, Router};
+use reqwest::Url;
+use serde_json::{Value, json};
+
+/// A kernel that answers for the results of a delivery with `results`, and to
+/// everything else with the description of a test of no items.
+pub(crate) fn kernel_with_results(results: MethodRouter) -> Router {
+    let description = json!({
+        "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
+        "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
+        "adaptive_sections": [], "features": [], "vendor_extensions": [], "misfit_rules": [],
+        "items": [],
+    });
+    Router::new()
+        .route("/v1/deliveries/{delivery}/results", results)
+        .fallback(async move || Json(description))
+}
+
+/// A page of the final results, each of no outcome, of the attempts that the
+/// request names.
+pub(crate) fn final_results(RawQuery(query): RawQuery) -> Json<Value> {
+    let mut asked = Url::parse("http://kernel.example").expect("a URL");
+    asked.set_query(query.as_deref());
+    let results: Vec<Value> = asked
+        .query_pairs()
+        .filter(|(name, _)| name == "attempts")
+        .flat_map(|(_, attempts)| attempts.split(',').map(str::to_owned).collect::<Vec<_>>())
+        .map(|attempt| {
+            json!({
+                "attempt": attempt, "delivery": "dlv_1", "status": "final", "revision": 1,
+                "reason": "completion", "revised_at": "2027-01-11T09:41:07Z",
+                "created_at": "2027-01-11T09:41:07Z", "test_outcomes": {},
+            })
+        })
+        .collect();
+    Json(json!({ "data": results, "next_cursor": null }))
+}

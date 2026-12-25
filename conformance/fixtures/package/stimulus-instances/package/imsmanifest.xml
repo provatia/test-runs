@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="neptune-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="neptune" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="discovery"/>
+      <dependency identifierref="winds"/>
+    </resource>
+    <resource identifier="passage" type="imsqti_stimulus_xmlv3p0" href="passages/neptune.xml">
+      <file href="passages/neptune.xml"/>
+      <file href="passages/images/neptune.svg"/>
+      <file href="passages/styles/passage.css"/>
+    </resource>
+    <resource identifier="discovery" type="imsqti_item_xmlv3p0" href="items/discovery.xml">
+      <file href="items/discovery.xml"/>
+      <file href="items/images/telescope.svg"/>
+      <dependency identifierref="passage"/>
+    </resource>
+    <resource identifier="winds" type="imsqti_item_xmlv3p0" href="items/winds.xml">
+      <file href="items/winds.xml"/>
+      <dependency identifierref="passage"/>
+    </resource>
+  </resources>
+</manifest>

@@ -1,0 +1,1435 @@
+//! Cohort scores: their settings checked against the test, their
+//! computation after the close, written to the kernel as external scores of
+//! test outcomes, and computed again on request.
+
+use std::time::Duration;
+
+use provatia_kernel_testing::recording::{Held, RecordingProxy};
+use provatia_platform::access::Role;
+use provatia_platform::cohort_scoring;
+use provatia_platform::database::organization_transaction;
+use provatia_platform::id::ExaminationId;
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
+
+use crate::instance::{PlatformDatabase, SendChecked};
+use crate::release_at_completion::answer;
+use crate::rescoring::rescore_with;
+use crate::support::{
+    Published, Unserved, answer_deleted, attempts, end, essay_package, open_window, read,
+    second_follower, send, signed_in, taken_attempt, the_attempt, within, work_due,
+    write_essay_and_end,
+};
+
+/// How soon a computation due ends: the 60 seconds
+/// `specs/platform/cohort-scoring` "When cohort scores are computed" allows.
+const COMPUTATION_DEADLINE: Duration = Duration::from_secs(60);
+
+/// The correct choice of each item of the planets test, in order.
+const CORRECT: [(&str, &str); 3] = [("I1", "ChoiceB"), ("I2", "ChoiceC"), ("I3", "ChoiceA")];
+
+/// The files of the planets package whose test declares the test outcomes
+/// `outcomes` and sets `TOTAL` to `PU_STD`.
+pub(crate) fn cohort_package(outcomes: &str) -> Vec<(String, Vec<u8>)> {
+    provatia_service_testing::content::files()
+        .into_iter()
+        .map(|(name, bytes)| {
+            if name != "test.xml" {
+                return (name, bytes);
+            }
+            let test = String::from_utf8(bytes).expect("the test is UTF-8");
+            let score = r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="3"/>"#;
+            let edited = test
+                .replace(score, &format!(r#"{score}
+  <qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>{outcomes}"#))
+                .replace(
+                    "</qti-outcome-processing>",
+                    r#"<qti-set-outcome-value identifier="TOTAL"><qti-variable identifier="PU_STD"/></qti-set-outcome-value>
+  </qti-outcome-processing>"#,
+                );
+            assert_ne!(edited, test, "the test is edited");
+            (name, edited.into_bytes())
+        })
+        .collect()
+}
+
+/// The declaration of `PU_STD`, scored outside the kernel up to 800.
+pub(crate) const PU_STD: &str = r#"
+  <qti-outcome-declaration identifier="PU_STD" cardinality="single" base-type="float" normal-maximum="800" external-scored="externalMachine"/>"#;
+
+/// A standardised cohort score of `SCORE`, written to `PU_STD` on the scale
+/// of `mean` and 100.
+pub(crate) fn standardised(mean: f64) -> Value {
+    standardised_to("PU_STD", mean)
+}
+
+/// As [`standardised`], written to the test outcome `target`.
+pub(crate) fn standardised_to(target: &str, mean: f64) -> Value {
+    json!({
+        "method": "standardised",
+        "source": "SCORE",
+        "mean": mean,
+        "standard_deviation": 100.0,
+        "target": target,
+    })
+}
+
+/// A published examination of [`cohort_package`] with `PU_STD`, whose
+/// cohort scores are `scores`, with `entries` entries.
+async fn published(entries: usize, scores: &Value) -> Published {
+    let mut members = open_window();
+    members["cohort_scores"] = scores.clone();
+    Published::of_members((&cohort_package(PU_STD), entries), &members).await
+}
+
+/// Takes the attempt of `entry`, the candidate answering its first
+/// `correct` items correctly, and ends it.
+async fn take(published: &Published, entry: usize, correct: usize) {
+    let (entry, _) = published.codes[entry];
+    let entry_token = published.enter(entry).await;
+    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+    let (token, attempt) = taken_attempt(published, &entry_token).await;
+    for (key, choice) in &CORRECT[..correct] {
+        answer(&token, &attempt, key, choice).await;
+    }
+    end(&token, &attempt).await;
+}
+
+/// The examination as `session` reads it, once its last computation of
+/// cohort scores has ended, with the queue's work due at once rather than
+/// at its next look.
+async fn computed(published: &Published, session: &str) -> Value {
+    let path = format!("/v1/examinations/{}", published.examination);
+    within(COMPUTATION_DEADLINE, || async {
+        work_due(&published.instance, "cohort_scores").await;
+        let examination = read(&published.instance, session, &path).await;
+        let scoring = &examination["cohort_scoring"];
+        scoring["computing"] == false && scoring["last_computation"].is_object()
+    })
+    .await;
+    read(&published.instance, session, &path).await
+}
+
+/// Each attempt's status, `PU_STD`, and `TOTAL`, in the order of the
+/// entries' references, as `session` lists the results.
+async fn results(published: &Published, session: &str) -> Vec<(Value, Value, Value)> {
+    let listed = read(
+        &published.instance,
+        session,
+        &format!("/v1/examinations/{}/results", published.examination),
+    )
+    .await;
+    let mut rows: Vec<(String, (Value, Value, Value))> = listed["data"]
+        .as_array()
+        .expect("the results")
+        .iter()
+        .map(|entry| {
+            let attempt = &entry["attempts"][0];
+            let outcome = |identifier: &str| {
+                attempt["outcomes"]
+                    .as_array()
+                    .expect("the outcomes")
+                    .iter()
+                    .find(|outcome| outcome["identifier"] == identifier)
+                    .map_or(Value::Null, |outcome| {
+                        outcome["value"]["base"]["float"].clone()
+                    })
+            };
+            let reference = entry["reference"].as_str().expect("a reference").to_owned();
+            (
+                reference,
+                (
+                    attempt["status"].clone(),
+                    outcome("PU_STD"),
+                    outcome("TOTAL"),
+                ),
+            )
+        })
+        .collect();
+    rows.sort_by(|one, other| one.0.cmp(&other.0));
+    rows.into_iter().map(|(_, row)| row).collect()
+}
+
+/// Each `(status, PU_STD, TOTAL)` of final results written `values`.
+fn written(values: &[f64]) -> Vec<(Value, Value, Value)> {
+    values
+        .iter()
+        .map(|value| (json!("final"), json!(value), json!(value)))
+        .collect()
+}
+
+// platform/examinations#Standardised score of a subtest
+// platform/results#Awaiting cohort scores
+// platform/results#Counted while cohort scores are awaited
+// platform/results#Named entry awaiting a cohort score
+// platform/cohort-scoring#Examination closed with every result machine scored
+// platform/cohort-scoring#Test outcome from a cohort score
+// platform/cohort-scoring#Computed again after a correction of the settings
+#[tokio::test]
+async fn cohort_scores_are_written_after_the_close_and_computed_again_on_request() {
+    let published = published(4, &json!([standardised(500.0)])).await;
+    let read_back = published.read().await;
+    assert_eq!(read_back["cohort_scores"], json!([standardised(500.0)]));
+    for (entry, correct) in [(0, 0), (1, 1), (2, 2), (3, 3)] {
+        take(&published, entry, correct).await;
+    }
+    published.completed(4).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let awaiting = (json!("awaiting_cohort_scores"), json!(0.0), json!(0.0));
+    assert_eq!(results(&published, &administrator).await, vec![awaiting; 4]);
+    let counted = read(
+        &published.instance,
+        &administrator,
+        &format!("/v1/examinations/{}/release", published.examination),
+    )
+    .await;
+    assert_eq!(
+        (&counted["releasable"], &counted["not_final"]),
+        (&json!(0), &json!(4))
+    );
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let examination = computed(&published, &administrator).await;
+    assert!(
+        examination["cohort_scoring"]["last_computation"]["refusal"].is_null(),
+        "{examination}"
+    );
+    assert_eq!(
+        results(&published, &administrator).await,
+        written(&[365.84, 455.28, 544.72, 634.16])
+    );
+
+    let corrected = published
+        .instance
+        .patch(
+            &format!("/v1/examinations/{}", published.examination),
+            &administrator,
+            &json!({ "cohort_scores": [standardised(50.0)] }),
+        )
+        .await;
+    assert_eq!(corrected.status(), StatusCode::OK, "{}", corrected.text());
+    let asked = published
+        .instance
+        .with_session(
+            Method::POST,
+            &format!("/v1/examinations/{}/cohort-scoring", published.examination),
+            &administrator,
+        )
+        .send_checked()
+        .await;
+    assert_eq!(asked.status(), StatusCode::ACCEPTED, "{}", asked.text());
+    computed(&published, &administrator).await;
+    assert_eq!(
+        results(&published, &administrator).await,
+        written(&[-84.16, 5.28, 94.72, 184.16])
+    );
+    let released = published.release(&administrator, None).await;
+    let released: Value = released.json();
+    assert_eq!(released["released"].as_array().map(Vec::len), Some(4));
+}
+
+/// platform/cohort-scoring#Several scores of an attempt
+#[tokio::test]
+async fn two_cohort_scores_of_an_attempt_make_one_revision_of_its_result() {
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0), standardised_to("PK_STD", 50.0)]);
+    let outcomes = [PU_STD, &PU_STD.replace("PU_STD", "PK_STD")].concat();
+    let published = Published::of_members((&cohort_package(&outcomes), 2), &members).await;
+    for (entry, correct) in [(0, 0), (1, 3)] {
+        take(&published, entry, correct).await;
+    }
+    published.completed(2).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    computed(&published, &administrator).await;
+
+    let mut written = Vec::new();
+    for attempt in attempts(&published).await {
+        let result = published
+            .kernel
+            .get_result(&attempt)
+            .await
+            .expect("the result");
+        let [pu, pk] = ["PU_STD", "PK_STD"].map(|outcome| result.test_outcomes[outcome].number());
+        written.push((result.revision, pu, pk));
+    }
+    assert_eq!(
+        written,
+        [(2, Some(400.0), Some(-50.0)), (2, Some(600.0), Some(150.0))]
+    );
+}
+
+/// platform/cohort-scoring#Cancelled attempt left out
+#[tokio::test]
+async fn a_cancelled_attempt_is_left_out_of_the_cohort_scores_and_written_none() {
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0)]);
+    members["candidates_read"] = json!("score");
+    members["candidates_may_cancel"] = json!(true);
+    let published = Published::by_administrator((&cohort_package(PU_STD), 5), &members).await;
+    for (entry, correct) in [(0, 0), (1, 1), (2, 2), (3, 3), (4, 3)] {
+        take(&published, entry, correct).await;
+    }
+    published.completed(5).await;
+    let token = published.enter(published.codes[4].0).await;
+    let offered: Value = published
+        .as_candidate(Method::GET, "/v1/entry/choice", &token)
+        .await
+        .json();
+    let attempt = offered["attempt"].as_str().expect("the attempt");
+    let cancelled = published
+        .instance
+        .request(
+            Method::POST,
+            &format!("/v1/entry/attempts/{attempt}/choice"),
+        )
+        .bearer_auth(&token)
+        .json(&json!({ "choice": "cancelled" }))
+        .send_checked()
+        .await;
+    assert_eq!(cancelled.status(), StatusCode::OK, "{}", cancelled.text());
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    computed(&published, &administrator).await;
+
+    let mut expected = written(&[365.84, 455.28, 544.72, 634.16]);
+    expected.push((json!("cancelled"), json!(0.0), json!(0.0)));
+    assert_eq!(results(&published, &administrator).await, expected);
+}
+
+/// Withdraws or reinstates, as `action` says, the entry at `position` of
+/// `published`, whose examination is closed, with `session`.
+async fn act_after_close(published: &Published, session: &str, position: usize, action: &str) {
+    let path = format!(
+        "/v1/examinations/{}/entries/{}/{action}",
+        published.examination, published.codes[position].0
+    );
+    let made = published
+        .instance
+        .with_session(Method::POST, &path, session)
+        .json(&json!({ "reason": "Another person in the recording" }))
+        .send_checked()
+        .await;
+    assert_eq!(made.status(), StatusCode::OK, "{}", made.text());
+}
+
+/// platform/cohort-scoring#Entry withdrawn after the computation
+#[tokio::test]
+async fn an_entry_withdrawn_after_the_computation_is_left_out_of_the_next_one_asked_for() {
+    let published = published(3, &json!([standardised(500.0)])).await;
+    for (entry, correct) in [(0, 0), (1, 1), (2, 3)] {
+        take(&published, entry, correct).await;
+    }
+    published.completed(3).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    computed(&published, &administrator).await;
+    let over_three = results(&published, &administrator).await;
+
+    act_after_close(&published, &administrator, 2, "withdrawal").await;
+
+    let path = format!("/v1/examinations/{}", published.examination);
+    let examination = read(&published.instance, &administrator, &path).await;
+    assert_eq!(examination["cohort_scoring"]["computing"], false);
+    assert_eq!(results(&published, &administrator).await, over_three);
+    let asked = published
+        .instance
+        .with_session(
+            Method::POST,
+            &format!("{path}/cohort-scoring"),
+            &administrator,
+        )
+        .send_checked()
+        .await;
+    assert_eq!(asked.status(), StatusCode::ACCEPTED, "{}", asked.text());
+    computed(&published, &administrator).await;
+    let mut over_two = written(&[400.0, 600.0]);
+    over_two.push(over_three[2].clone());
+    assert_eq!(results(&published, &administrator).await, over_two);
+}
+
+/// platform/cohort-scoring#Reinstated after a computation without it
+#[tokio::test]
+async fn an_entry_reinstated_after_the_first_computation_is_released_only_with_its_score() {
+    let published = published(3, &json!([standardised(500.0)])).await;
+    for (entry, correct) in [(0, 0), (1, 3), (2, 3)] {
+        take(&published, entry, correct).await;
+    }
+    published.completed(3).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let late = published.codes[2].0;
+    let withdrawn = published.act(&format!("entries/{late}/withdrawal")).await;
+    assert_eq!(withdrawn.status(), StatusCode::OK, "{}", withdrawn.text());
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    computed(&published, &administrator).await;
+    assert_eq!(
+        results(&published, &administrator).await[..2],
+        written(&[400.0, 600.0])
+    );
+
+    act_after_close(&published, &administrator, 2, "reinstatement").await;
+
+    let early = published.release(&administrator, Some(&[late])).await;
+    assert_eq!(early.status(), StatusCode::CONFLICT, "{}", early.text());
+    computed(&published, &administrator).await;
+    assert_eq!(
+        results(&published, &administrator).await,
+        written(&[358.58, 570.71, 570.71])
+    );
+    let released: Value = published.release(&administrator, None).await.json();
+    assert_eq!(released["released"].as_array().map(Vec::len), Some(3));
+}
+
+// platform/examinations#Target that is not externally scored
+// platform/examinations#Part the test does not hold
+// platform/examinations#Ability over one subject
+// platform/examinations#Twenty-one cohort scores
+// platform/access#Cohort scores stated by an invigilator
+#[tokio::test]
+async fn cohort_scores_are_checked_against_the_test_and_need_content_read() {
+    let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let imported =
+        crate::support::import_package(&instance, &session, &cohort_package(PU_STD)).await;
+    let imported: Value = imported.json();
+    let test = &imported["content"][0];
+    let create = async |session: &str, scores: Value| {
+        let mut members = crate::support::examination_members(test, &open_window());
+        members["cohort_scores"] = scores;
+        instance
+            .with_session(Method::POST, "/v1/examinations", session)
+            .json(&members)
+            .send_checked()
+            .await
+    };
+    let refused_at = |answer: &crate::instance::Answer| {
+        let problem: Value = answer.json();
+        (answer.status(), problem["errors"][0]["field"].clone())
+    };
+
+    let mut score = standardised(500.0);
+    score["target"] = json!("SCORE");
+    let refused = create(&session, json!([score])).await;
+    assert_eq!(
+        refused_at(&refused),
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!("/cohort_scores/0/target")
+        )
+    );
+    let ability = json!({
+        "method": "irt_2pl",
+        "discrimination": "IRT_A",
+        "difficulty": "IRT_B",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PU_STD",
+    });
+    let mut elsewhere = ability.clone();
+    elsewhere["items_of"] = json!("physics");
+    let refused = create(&session, json!([elsewhere])).await;
+    assert_eq!(
+        refused_at(&refused),
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!("/cohort_scores/0/items_of")
+        )
+    );
+    let mut of_part = ability;
+    of_part["items_of"] = json!("P1");
+    let created = create(&session, json!([of_part])).await;
+    assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
+    let created: Value = created.json();
+    assert_eq!(created["cohort_scores"], json!([of_part]));
+    let refused = create(&session, json!(vec![standardised(500.0); 2])).await;
+    assert_eq!(
+        refused_at(&refused),
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!("/cohort_scores/1/target")
+        )
+    );
+
+    let organization =
+        sqlx::query_scalar::<_, uuid::Uuid>("SELECT organization_id FROM organizations")
+            .fetch_one(&instance.database.pool)
+            .await
+            .expect("the organisation");
+    let invigilator = instance
+        .staff_session(organization.into(), "eka@example.org", &[Role::Invigilator])
+        .await;
+    let refused = create(&invigilator, json!([standardised(500.0)])).await;
+    let problem: Value = refused.json();
+    assert_eq!(
+        (refused.status(), &problem["code"]),
+        (StatusCode::FORBIDDEN, &json!("missing_scope"))
+    );
+    assert!(
+        problem["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("content:read")),
+        "{problem}"
+    );
+}
+
+// platform/examinations#Test outcome no cohort score targets
+#[tokio::test]
+async fn an_examination_is_not_published_while_a_test_outcome_scored_outside_it_has_no_score() {
+    let outcomes = format!(
+        r#"{PU_STD}
+  <qti-outcome-declaration identifier="PK_STD" cardinality="single" base-type="float" external-scored="externalMachine"/>"#
+    );
+    let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0)]);
+    let examination = crate::support::examination_with_entries(
+        &instance,
+        &session,
+        (&cohort_package(&outcomes), 1),
+        &members,
+    )
+    .await;
+    let refused = crate::support::publish(&instance, &session, &examination).await;
+    let problem: Value = refused.json();
+    assert_eq!(
+        (refused.status(), &problem["errors"][0]["field"]),
+        (StatusCode::UNPROCESSABLE_ENTITY, &json!("/cohort_scores"))
+    );
+    assert!(
+        problem["errors"][0]["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("PK_STD")),
+        "{problem}"
+    );
+    let still = send(
+        &instance,
+        &session,
+        (Method::GET, &format!("/v1/examinations/{examination}")),
+        None,
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(still["state"], "draft");
+}
+
+// platform/cohort-scoring#Examination no one took
+// platform/cohort-scoring#Refusal read by staff
+// platform/examinations#Cohort scores refused
+#[tokio::test]
+async fn a_refused_computation_is_reported_and_one_is_not_asked_while_a_mark_is_awaited() {
+    let published = published(1, &json!([standardised(500.0)])).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let early = published
+        .instance
+        .with_session(
+            Method::POST,
+            &format!("/v1/examinations/{}/cohort-scoring", published.examination),
+            &administrator,
+        )
+        .send_checked()
+        .await;
+    let problem: Value = early.json();
+    assert_eq!(
+        (early.status(), &problem["code"]),
+        (StatusCode::CONFLICT, &json!("examination_not_closed"))
+    );
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let examination = computed(&published, &administrator).await;
+    assert_eq!(
+        examination["cohort_scoring"]["last_computation"]["refusal"],
+        json!({ "code": "no_completed_attempts" })
+    );
+    assert_eq!(
+        examination["cohort_scores_refused"],
+        "no_completed_attempts"
+    );
+    let listed = read(
+        &published.instance,
+        &administrator,
+        "/v1/examinations?awaiting=true",
+    )
+    .await;
+    assert_eq!(
+        listed["data"][0]["cohort_scores_refused"],
+        "no_completed_attempts"
+    );
+}
+
+// platform/cohort-scoring#Refusal read by staff
+#[tokio::test]
+async fn a_refused_computation_names_the_attempt_or_the_item_it_is_refused_for() {
+    let item = "items/item-1.xml";
+    let declared = r#"<qti-outcome-declaration identifier="SCORE""#;
+    let mut without_difficulty =
+        with_parameters(cohort_package(PU_STD), declared, &[(item, 1.0, 0.0)]);
+    for (path, bytes) in &mut without_difficulty {
+        if path == item {
+            let text = String::from_utf8(bytes.clone()).expect("an item is UTF-8");
+            *bytes = text.replace("IRT_B", "UNUSED").into_bytes();
+        }
+    }
+    for (files, score, code, member) in [
+        (
+            cohort_package(PU_STD),
+            standardised(5000.0),
+            "score_out_of_range",
+            "attempt",
+        ),
+        (
+            without_difficulty,
+            ability(),
+            "item_parameters_missing",
+            "item",
+        ),
+    ] {
+        let mut members = open_window();
+        members["cohort_scores"] = json!([score]);
+        let published = Published::of_members((&files, 1), &members).await;
+        take(&published, 0, 1).await;
+        published.completed(1).await;
+        let administrator = published
+            .staff_session("dewi@example.org", &[Role::Administrator])
+            .await;
+        assert_eq!(published.close().await.status(), StatusCode::OK);
+
+        let examination = computed(&published, &administrator).await;
+
+        let named = match member {
+            "attempt" => json!(the_attempt(&published).await.as_str()),
+            _ => json!("I1"),
+        };
+        assert_eq!(
+            examination["cohort_scoring"]["last_computation"]["refusal"],
+            json!({ "code": code, member: named })
+        );
+    }
+}
+
+/// The essay package whose test declares `PU_STD` besides its `SCORE`.
+fn essays_with_cohort_score() -> Vec<(String, Vec<u8>)> {
+    let score = r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="12"/>"#;
+    essay_package()
+        .into_iter()
+        .map(|(name, bytes)| {
+            if name != "test.xml" {
+                return (name, bytes);
+            }
+            let test = String::from_utf8(bytes).expect("the test is UTF-8");
+            let edited = test.replace(score, &format!("{score}{PU_STD}"));
+            assert_ne!(edited, test, "the test is edited");
+            (name, edited.into_bytes())
+        })
+        .collect()
+}
+
+// platform/cohort-scoring#Essays marked after the close
+#[tokio::test]
+async fn no_cohort_score_is_written_before_the_last_essay_is_marked() {
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0)]);
+    let published = Published::of_members((&essays_with_cohort_score(), 2), &members).await;
+    let mut tokens = Vec::new();
+    for (entry, _) in &published.codes {
+        tokens.push(published.enter(*entry).await);
+    }
+    for (entry, _) in &published.codes {
+        assert_eq!(published.admit(*entry).await.status(), StatusCode::OK);
+    }
+    for token in &tokens {
+        write_essay_and_end(&published, token).await;
+    }
+    within(Duration::from_secs(30), || async {
+        published.responses().await == 2
+    })
+    .await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let path = format!("/v1/examinations/{}", published.examination);
+    within(COMPUTATION_DEADLINE, || async {
+        work_due(&published.instance, "cohort_scores").await;
+        let examination = read(&published.instance, &administrator, &path).await;
+        examination["cohort_scoring"] == json!({ "computing": false })
+    })
+    .await;
+    let unwritten = vec![(json!("awaiting_marking"), json!(0.0), Value::Null); 2];
+    assert_eq!(results(&published, &administrator).await, unwritten);
+
+    published.mark_essays(2).await;
+    let examination = computed(&published, &administrator).await;
+    assert!(
+        examination["cohort_scoring"]["last_computation"]["refusal"].is_null(),
+        "{examination}"
+    );
+    let statuses: Vec<Value> = results(&published, &administrator)
+        .await
+        .into_iter()
+        .map(|(status, ..)| status)
+        .collect();
+    assert_eq!(statuses, [json!("final"), json!("final")]);
+}
+
+/// A cancelled result whose essay nobody marked holds up no cohort score.
+///
+/// platform/cohort-scoring#Cancelled attempt left out
+#[tokio::test]
+async fn cohort_scores_wait_for_no_mark_of_a_cancelled_result() {
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0)]);
+    members["candidates_read"] = json!("score");
+    members["candidates_may_cancel"] = json!(true);
+    let published = Published::by_administrator((&essays_with_cohort_score(), 2), &members).await;
+    let administrator = published.session.clone();
+    let cancelling = published.enter(published.codes[0].0).await;
+    let admitted = published.admit(published.codes[0].0).await;
+    assert_eq!(admitted.status(), StatusCode::OK);
+    write_essay_and_end(&published, &cancelling).await;
+    // The second candidate ends with no essay presented, which none marks.
+    take(&published, 1, 0).await;
+    published.completed(2).await;
+    let offered: Value = published
+        .as_candidate(Method::GET, "/v1/entry/choice", &cancelling)
+        .await
+        .json();
+    let attempt = offered["attempt"].as_str().expect("the attempt");
+    let cancelled = published
+        .instance
+        .request(
+            Method::POST,
+            &format!("/v1/entry/attempts/{attempt}/choice"),
+        )
+        .bearer_auth(&cancelling)
+        .json(&json!({ "choice": "cancelled" }))
+        .send_checked()
+        .await;
+    assert_eq!(cancelled.status(), StatusCode::OK, "{}", cancelled.text());
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let asked = published
+        .instance
+        .with_session(
+            Method::POST,
+            &format!("/v1/examinations/{}/cohort-scoring", published.examination),
+            &administrator,
+        )
+        .send_checked()
+        .await;
+    // Under way already, where the queue was quicker.
+    assert_ne!(
+        asked.json::<Value>()["code"],
+        "result_not_final",
+        "{}",
+        asked.text()
+    );
+    computed(&published, &administrator).await;
+
+    let written: Vec<(Value, Value)> = results(&published, &administrator)
+        .await
+        .into_iter()
+        .map(|(status, score, _)| (status, score))
+        .collect();
+    assert_eq!(
+        written,
+        [
+            (json!("cancelled"), json!(0.0)),
+            (json!("final"), json!(500.0))
+        ]
+    );
+}
+
+// platform/cohort-scoring#Computed again by a rescoring
+#[tokio::test]
+async fn cohort_scores_are_computed_again_once_a_rescoring_ends() {
+    let published = published(2, &json!([standardised(500.0)])).await;
+    take(&published, 0, 1).await;
+    take(&published, 1, 0).await;
+    published.completed(2).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    computed(&published, &administrator).await;
+    assert_eq!(
+        results(&published, &administrator).await,
+        written(&[600.0, 400.0])
+    );
+
+    // The red planet's key becomes a choice the first candidate did not make.
+    let files: Vec<(String, Vec<u8>)> = cohort_package(PU_STD)
+        .into_iter()
+        .map(|(path, bytes)| {
+            if path != "items/item-1.xml" {
+                return (path, bytes);
+            }
+            let item = String::from_utf8(bytes).expect("the item is UTF-8");
+            let corrected = item.replace("ChoiceB</qti-value>", "ChoiceA</qti-value>");
+            assert_ne!(corrected, item, "the key is corrected");
+            (path, corrected.into_bytes())
+        })
+        .collect();
+    let imported =
+        crate::support::import_package(&published.instance, &published.session, &files).await;
+    let imported: Value = imported.json();
+    let corrected = imported["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|content| content["qti_identifier"] == "red-planet")
+        .expect("the red planet item");
+    let rescored = published
+        .instance
+        .with_session(
+            Method::POST,
+            &format!("/v1/examinations/{}/rescoring", published.examination),
+            &administrator,
+        )
+        .json(&json!({ "item": corrected["id"], "version": corrected["version"] }))
+        .send_checked()
+        .await;
+    assert_eq!(
+        rescored.status(),
+        StatusCode::ACCEPTED,
+        "{}",
+        rescored.text()
+    );
+    within(COMPUTATION_DEADLINE, || async {
+        work_due(&published.instance, "cohort_scores").await;
+        results(&published, &administrator).await == written(&[500.0, 500.0])
+    })
+    .await;
+}
+
+/// The rescoring ends, and the kernel deletes the events of it before the
+/// platform reads them.
+///
+/// platform/operations#Rescoring ended in an event deleted before it is read
+#[tokio::test]
+async fn cohort_scores_are_computed_again_after_a_rescoring_whose_events_are_deleted() {
+    let proxy = RecordingProxy::start().await;
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0)]);
+    let instance = Unserved::new(proxy.url().as_str()).await;
+    let published = Published::on(instance, (&cohort_package(PU_STD), 2), &members).await;
+    take(&published, 0, 1).await;
+    take(&published, 1, 0).await;
+    published.completed(2).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    // Whose erasure ends the read that waits.
+    let of_none = crate::following::attempt_of_no_entry(&published).await;
+    let kernel = &published.kernel;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    computed(&published, &administrator).await;
+    assert_eq!(
+        results(&published, &administrator).await,
+        written(&[600.0, 400.0])
+    );
+
+    // The red planet's key becomes a choice the first candidate did not make.
+    let files: Vec<(String, Vec<u8>)> = cohort_package(PU_STD)
+        .into_iter()
+        .map(|(path, bytes)| {
+            if path != "items/item-1.xml" {
+                return (path, bytes);
+            }
+            let item = String::from_utf8(bytes).expect("the item is UTF-8");
+            let corrected = item.replace("ChoiceB</qti-value>", "ChoiceA</qti-value>");
+            assert_ne!(corrected, item, "the key is corrected");
+            (path, corrected.into_bytes())
+        })
+        .collect();
+    let imported =
+        crate::support::import_package(&published.instance, &published.session, &files).await;
+    let imported: Value = imported.json();
+    let corrected = imported["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|content| content["qti_identifier"] == "red-planet")
+        .expect("the red planet item");
+    let page = crate::support::hold_next_page(&proxy).await;
+    let of_none = kernel.get_attempt(&of_none).await.expect("the attempt");
+    let erased = kernel
+        .erase_candidate(&of_none.candidate, "of-no-entry")
+        .await;
+    erased.expect("the candidate is erased");
+    page.arrived().await;
+    let rescored = published
+        .instance
+        .with_session(
+            Method::POST,
+            &format!("/v1/examinations/{}/rescoring", published.examination),
+            &administrator,
+        )
+        .json(&json!({ "item": corrected["id"], "version": corrected["version"] }))
+        .send_checked()
+        .await;
+    assert_eq!(
+        rescored.status(),
+        StatusCode::ACCEPTED,
+        "{}",
+        rescored.text()
+    );
+    // The kernel says in its log that the rescoring has ended.
+    let query = provatia_kernel_client::EventQuery::default();
+    within(COMPUTATION_DEADLINE, || async {
+        let log = kernel.read_events(&query).await.expect("the log");
+        log.data.iter().any(|event| {
+            event.event_type == "delivery.rescored"
+                && event
+                    .resource
+                    .id
+                    .as_ref()
+                    .is_some_and(|id| id.as_str() == published.delivery.as_str())
+        })
+    })
+    .await;
+    answer_deleted(&page, kernel).await;
+
+    // The score of the first candidate is read again, from 1 to 0.
+    within(COMPUTATION_DEADLINE, || async {
+        let kept: Vec<f64> =
+            sqlx::query_scalar("SELECT (numeric_outcomes ->> 'SCORE')::float8 FROM entry_attempts")
+                .fetch_all(&published.instance.database.pool)
+                .await
+                .expect("the scores kept");
+        kept == [0.0, 0.0]
+    })
+    .await;
+    within(COMPUTATION_DEADLINE, || async {
+        work_due(&published.instance, "cohort_scores").await;
+        results(&published, &administrator).await == written(&[500.0, 500.0])
+    })
+    .await;
+}
+
+/// An examination of two completed attempts, of 1 and 0 correct answers,
+/// with a standardised cohort score on the scale of 500 and 100, closed, on
+/// an instance on `database` that asks the kernel through a proxy, once its first
+/// computation is at work with its request for the results held back.
+pub(crate) async fn computation_at_work(
+    database: PlatformDatabase,
+) -> (RecordingProxy, Published, Held) {
+    let proxy = RecordingProxy::start().await;
+    let instance = Unserved::on(database, proxy.url().as_str());
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0)]);
+    let published = Published::on(instance, (&cohort_package(PU_STD), 2), &members).await;
+    take(&published, 0, 1).await;
+    take(&published, 1, 0).await;
+    published.completed(2).await;
+    let first = proxy.hold("/results");
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    work_due(&published.instance, "cohort_scores").await;
+    first.arrived().await;
+    (proxy, published, first)
+}
+
+/// A computation made due while one is at work, as by a score corrected
+/// after that one read the results, is made once that one ends.
+///
+/// platform/cohort-scoring#Computed again by a rescoring
+#[tokio::test]
+async fn a_computation_made_due_while_one_is_at_work_is_made_after_it() {
+    let (proxy, published, first) = computation_at_work(PlatformDatabase::create().await).await;
+
+    // Made due as a correction or the end of a rescoring makes it, which a
+    // request cannot time to fall within the computation.
+    let pool = &published.instance.database.pool;
+    let mut transaction = organization_transaction(pool, published.organization().await)
+        .await
+        .expect("a transaction");
+    let examination: ExaminationId = published.examination.parse().expect("an examination");
+    cohort_scoring::make_due(&mut transaction, &[examination])
+        .await
+        .expect("the computation is due");
+    transaction.commit().await.expect("committed");
+    first.release();
+
+    let computations = || {
+        proxy
+            .recorded()
+            .iter()
+            .filter(|request| request.path.ends_with("/results"))
+            .count()
+    };
+    within(COMPUTATION_DEADLINE, || async {
+        work_due(&published.instance, "cohort_scores").await;
+        computations() == 2
+    })
+    .await;
+}
+
+/// Cohort scores changed while a computation of the earlier ones is at
+/// work are awaited, and no result is released, until a computation of
+/// the new ones has written them.
+///
+/// platform/cohort-scoring#Computed again after a correction of the settings
+#[tokio::test]
+async fn scores_changed_while_a_computation_is_at_work_are_awaited_until_computed() {
+    let (proxy, published, first) = computation_at_work(PlatformDatabase::create().await).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{}", published.examination);
+    let corrected = published
+        .instance
+        .patch(
+            &path,
+            &administrator,
+            &json!({ "cohort_scores": [standardised(50.0)] }),
+        )
+        .await;
+    assert_eq!(corrected.status(), StatusCode::OK, "{}", corrected.text());
+    let second = proxy.hold("/results");
+    first.release();
+    within(COMPUTATION_DEADLINE, || async {
+        work_due(&published.instance, "cohort_scores").await;
+        tokio::time::timeout(Duration::from_millis(250), second.arrived())
+            .await
+            .is_ok()
+    })
+    .await;
+
+    let counted = read(
+        &published.instance,
+        &administrator,
+        &format!("{path}/release"),
+    )
+    .await;
+    assert_eq!(
+        (&counted["releasable"], &counted["not_final"]),
+        (&json!(0), &json!(2))
+    );
+    second.release();
+    computed(&published, &administrator).await;
+    assert_eq!(
+        results(&published, &administrator).await,
+        written(&[150.0, -50.0])
+    );
+}
+
+/// How soon an ability is written once its attempt is completed, its last
+/// response marked, or its score corrected: the 10 seconds of
+/// `specs/platform/cohort-scoring` "Abilities at completion" and "Abilities
+/// after a changed score".
+const ABILITY_DEADLINE: Duration = Duration::from_secs(10);
+
+/// An `irt_2pl` cohort score written to `PU_STD` on the scale of 500 and
+/// 100, from the parameters `IRT_A` and `IRT_B` of the items.
+fn ability() -> Value {
+    json!({
+        "method": "irt_2pl",
+        "discrimination": "IRT_A",
+        "difficulty": "IRT_B",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PU_STD",
+    })
+}
+
+/// `files` with the parameters `IRT_A` and `IRT_B` of each of `items`, a
+/// path and its discrimination and difficulty, declared beside the item's
+/// `SCORE`, whose declaration opens with `declared`, as default values.
+fn with_parameters(
+    files: Vec<(String, Vec<u8>)>,
+    declared: &str,
+    items: &[(&str, f64, f64)],
+) -> Vec<(String, Vec<u8>)> {
+    let parameter = |identifier: &str, value: f64| {
+        format!(
+            r#"<qti-outcome-declaration identifier="{identifier}" cardinality="single" base-type="float"><qti-default-value><qti-value>{value}</qti-value></qti-default-value></qti-outcome-declaration>
+  "#
+        )
+    };
+    files
+        .into_iter()
+        .map(|(path, bytes)| {
+            let Some((_, a, b)) = items.iter().find(|(item, ..)| *item == path) else {
+                return (path, bytes);
+            };
+            let item = String::from_utf8(bytes).expect("an item is UTF-8");
+            let edited = item.replacen(
+                declared,
+                &format!(
+                    "{}{}{declared}",
+                    parameter("IRT_A", *a),
+                    parameter("IRT_B", *b)
+                ),
+                1,
+            );
+            assert_ne!(edited, item, "{path} is edited");
+            (path, edited.into_bytes())
+        })
+        .collect()
+}
+
+/// The members of an examination open now whose results are released as
+/// each attempt is completed, and which states the cohort score
+/// [`ability`].
+fn released_with_ability() -> Value {
+    let mut members = open_window();
+    members["results_released"] = json!("at_completion");
+    members["cohort_scores"] = json!([ability()]);
+    members
+}
+
+/// The first results the entry token `token` reads, once they are released,
+/// within [`ABILITY_DEADLINE`].
+async fn first_read(published: &Published, token: &str) -> Value {
+    let started = std::time::Instant::now();
+    loop {
+        let answer = published
+            .as_candidate(Method::GET, "/v1/entry/results", token)
+            .await;
+        if answer.status() == StatusCode::OK {
+            return answer.json();
+        }
+        assert!(
+            started.elapsed() < ABILITY_DEADLINE,
+            "not released within {ABILITY_DEADLINE:?}"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// The value of `PU_STD` in the first result of `read`, the results a
+/// candidate reads.
+fn ability_read(read: &Value) -> Value {
+    read["results"][0]["outcomes"]
+        .as_array()
+        .expect("the outcomes")
+        .iter()
+        .find(|outcome| outcome["identifier"] == "PU_STD")
+        .map_or(Value::Null, |outcome| {
+            outcome["value"]["base"]["float"].clone()
+        })
+}
+
+/// Answers, as the candidate of `attempt`, who holds `token`, the first two
+/// items of the planets test correctly and the third wrongly.
+async fn answer_two_of_three(token: &str, attempt: &str) {
+    for (key, choice) in [("I1", "ChoiceB"), ("I2", "ChoiceC"), ("I3", "ChoiceB")] {
+        answer(token, attempt, key, choice).await;
+    }
+}
+
+/// The planets package whose items carry the parameters of the scenario
+/// "Ability at the end", and whose candidates read `PU_STD`.
+fn planets_with_parameters() -> Vec<(String, Vec<u8>)> {
+    let read = PU_STD.replace(
+        " external-scored=",
+        r#" view="candidate" interpretation="Kemampuan" external-scored="#,
+    );
+    with_parameters(
+        cohort_package(&read),
+        r#"<qti-outcome-declaration identifier="SCORE""#,
+        &[
+            ("items/item-1.xml", 1.0, -1.0),
+            ("items/item-2.xml", 1.5, 0.0),
+            ("items/item-3.xml", 0.8, 1.0),
+        ],
+    )
+}
+
+/// platform/cohort-scoring#Ability at the end
+/// platform/examinations#Ability released at completion
+#[tokio::test]
+async fn an_ability_is_written_before_its_entry_is_released_at_completion() {
+    let files = planets_with_parameters();
+    let published = Published::by_administrator((&files, 2), &released_with_ability()).await;
+    let read_back = published.read().await;
+    assert_eq!(
+        (&read_back["results_released"], &read_back["cohort_scores"]),
+        (&json!("at_completion"), &json!([ability()]))
+    );
+    let taken = async |position: usize| {
+        let (entry, _) = published.codes[position];
+        let entry_token = published.enter(entry).await;
+        assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+        let (token, attempt) = taken_attempt(&published, &entry_token).await;
+        (entry_token, token, attempt)
+    };
+    let (entry_token, candidate_token, attempt) = taken(0).await;
+    let (_, _, in_progress) = taken(1).await;
+    answer_two_of_three(&candidate_token, &attempt).await;
+
+    end(&candidate_token, &attempt).await;
+
+    let read = first_read(&published, &entry_token).await;
+    assert_eq!(read["results"][0]["status"], "final");
+    assert_eq!(ability_read(&read), json!(541.29));
+    let unscored = published
+        .kernel
+        .get_result(&provatia_kernel_client::AttemptId::from(in_progress))
+        .await;
+    assert!(unscored.is_err(), "an attempt in progress has no result");
+}
+
+/// platform/cohort-scoring#Ability after a rescoring
+#[tokio::test]
+async fn an_ability_is_written_again_once_a_rescoring_changes_its_score() {
+    let files = planets_with_parameters();
+    let published = Published::by_administrator((&files, 1), &released_with_ability()).await;
+    let (entry, _) = published.codes[0];
+    let entry_token = published.enter(entry).await;
+    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    answer_two_of_three(&token, &attempt).await;
+    end(&token, &attempt).await;
+    let read = first_read(&published, &entry_token).await;
+    assert_eq!(ability_read(&read), json!(541.29));
+
+    // The first of the two correct answers is wrong by the version's key.
+    let corrected: Vec<(String, Vec<u8>)> = files
+        .into_iter()
+        .map(|(path, bytes)| {
+            if path != "items/item-1.xml" {
+                return (path, bytes);
+            }
+            let item = String::from_utf8(bytes).expect("the item is UTF-8");
+            let key = "<qti-value>ChoiceB</qti-value>";
+            assert!(item.contains(key), "the item holds {key}");
+            let corrected = item.replace(key, "<qti-value>ChoiceA</qti-value>");
+            (path, corrected.into_bytes())
+        })
+        .collect();
+    rescore_with(&published, &published.session, &corrected, "red-planet").await;
+
+    within(ABILITY_DEADLINE, || async {
+        let read = first_read(&published, &entry_token).await;
+        ability_read(&read)
+            .as_f64()
+            .is_some_and(|ability| ability < 541.29)
+    })
+    .await;
+}
+
+/// Two attempts completed at once, whose events two instances read, each
+/// gain their ability once: each completion reads its own attempt's result
+/// alone, and a completion applied again writes none that the result holds.
+#[tokio::test]
+async fn two_attempts_completed_at_once_under_two_instances_each_gain_their_ability_once() {
+    let files = planets_with_parameters();
+    let published = Published::by_administrator((&files, 2), &released_with_ability()).await;
+    let second_instance = second_follower(&published.instance).await;
+    let mut attempts = Vec::new();
+    for (entry, _) in &published.codes {
+        let entry_token = published.enter(*entry).await;
+        assert_eq!(published.admit(*entry).await.status(), StatusCode::OK);
+        let (token, attempt) = taken_attempt(&published, &entry_token).await;
+        answer_two_of_three(&token, &attempt).await;
+        attempts.push((entry_token, token, attempt));
+    }
+
+    futures_util::future::join_all(
+        attempts
+            .iter()
+            .map(|(_, token, attempt)| end(token, attempt)),
+    )
+    .await;
+
+    for (entry_token, _, _) in &attempts {
+        let read = first_read(&published, entry_token).await;
+        assert_eq!(ability_read(&read), json!(541.29));
+    }
+    drop(second_instance);
+    // An instance whose transaction was lost after it wrote the abilities
+    // writes them again, which no request of the API brings about at will.
+    let mut transaction = organization_transaction(
+        &published.instance.database.pool,
+        published.organization().await,
+    )
+    .await
+    .expect("a transaction");
+    let delivered = provatia_platform::examinations::list_by_delivery(
+        &mut transaction,
+        std::slice::from_ref(&published.delivery),
+        &[],
+    )
+    .await
+    .expect("the examination");
+    transaction.commit().await.expect("committed");
+    for ((entry, _), (_, _, attempt)) in published.codes.iter().zip(&attempts) {
+        let attempt = provatia_kernel_client::AttemptId::from(attempt.clone());
+        cohort_scoring::write_abilities(
+            &published.kernel,
+            &delivered[&published.delivery],
+            &published.delivery,
+            (&attempt, *entry),
+        )
+        .await
+        .expect("written again");
+        let result = published
+            .kernel
+            .get_result(&attempt)
+            .await
+            .expect("the result");
+        // The completion's revision, and the ability's.
+        assert_eq!(result.revision, 2, "{attempt}");
+    }
+}
+
+/// platform/cohort-scoring#Ability after a mark
+/// platform/cohort-scoring#Ability after a correction
+#[tokio::test]
+async fn an_ability_is_written_once_the_essay_is_marked_and_again_once_its_score_is_corrected() {
+    let files = with_parameters(
+        essays_with_cohort_score(),
+        r#"<qti-outcome-declaration identifier="SCORE""#,
+        &[
+            ("items/moons.xml", 1.0, -1.0),
+            ("items/larger.xml", 1.5, 0.0),
+            ("items/essay.xml", 1.0, 0.0),
+        ],
+    );
+    let published = Published::by_administrator((&files, 1), &released_with_ability()).await;
+    let entry_token = published.enter(published.entry()).await;
+    assert_eq!(
+        published.admit(published.entry()).await.status(),
+        StatusCode::OK
+    );
+
+    write_essay_and_end(&published, &entry_token).await;
+
+    let released = first_read(&published, &entry_token).await;
+    assert_eq!(released["results"][0]["status"], "awaiting_marking");
+    let attempt = provatia_kernel_client::AttemptId::from(
+        released["results"][0]["attempt"]
+            .as_str()
+            .expect("the attempt")
+            .to_owned(),
+    );
+    let awaiting = async || {
+        let result = published
+            .kernel
+            .get_result(&attempt)
+            .await
+            .expect("the result");
+        result
+            .awaiting_scores
+            .iter()
+            .map(|outcome| outcome.as_str().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(awaiting().await, ["PU_STD"]);
+    published.mark_essays(1).await;
+    within(ABILITY_DEADLINE, || async {
+        let read = first_read(&published, &entry_token).await;
+        read["results"][0]["status"] == "final"
+    })
+    .await;
+    assert_eq!(awaiting().await, Vec::<String>::new());
+
+    // The test names its candidates' outcomes, and the ability is none.
+    let ability = async || {
+        let result = published
+            .kernel
+            .get_result(&attempt)
+            .await
+            .expect("the result");
+        result
+            .test_outcomes
+            .iter()
+            .find(|(outcome, _)| outcome.as_str() == "PU_STD")
+            .and_then(|(_, value)| value.number())
+            .expect("the ability")
+    };
+    let marked = ability().await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let response: String = sqlx::query_scalar("SELECT response_id::text FROM responses")
+        .fetch_one(&published.instance.database.pool)
+        .await
+        .expect("the response");
+    let response: uuid::Uuid = response.parse().expect("an identifier");
+    let response = provatia_platform::id::ResponseToMarkId::from(response);
+    let corrected = published
+        .instance
+        .with_session(
+            Method::POST,
+            &format!("/v1/responses/{response}/corrections"),
+            &administrator,
+        )
+        .json(&json!({ "outcome": "SCORE", "value": 0, "reason": "Copied from a book" }))
+        .send_checked()
+        .await;
+    assert_eq!(corrected.status(), StatusCode::CREATED);
+    within(ABILITY_DEADLINE, || async { ability().await < marked }).await;
+}
+
+/// An examination whose delivery another client of the tenant deleted, for
+/// which the kernel refuses every request, holds up no other's computation.
+///
+/// platform/cohort-scoring#Examination closed with every result machine scored
+#[tokio::test]
+async fn a_computation_the_kernel_refuses_holds_up_no_other_examination() {
+    let published = published(1, &json!([standardised(500.0)])).await;
+    take(&published, 0, 1).await;
+    published.completed(1).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    computed(&published, &administrator).await;
+    let record = published.entries().await[0]["candidate_record"].clone();
+    let other = published
+        .another_examination("Planets, February", &[&record])
+        .await;
+    let path = format!("/v1/examinations/{other}");
+    let stated = published
+        .instance
+        .patch(
+            &path,
+            &administrator,
+            &json!({ "cohort_scores": [standardised(500.0)] }),
+        )
+        .await;
+    assert_eq!(stated.status(), StatusCode::OK, "{}", stated.text());
+    let opened = crate::support::publish(&published.instance, &administrator, &other).await;
+    assert_eq!(opened.status(), StatusCode::OK, "{}", opened.text());
+    published
+        .kernel
+        .delete_delivery(&published.delivery)
+        .await
+        .expect("the delivery is deleted");
+
+    let refused: ExaminationId = published.examination.parse().expect("an examination");
+    let pool = &published.instance.database.pool;
+    let mut transaction = organization_transaction(pool, published.organization().await)
+        .await
+        .expect("a transaction");
+    cohort_scoring::make_due(&mut transaction, &[refused])
+        .await
+        .expect("the computation is due");
+    transaction.commit().await.expect("committed");
+    let closed = published
+        .instance
+        .with_session(Method::POST, &format!("{path}/close"), &administrator)
+        .send_checked()
+        .await;
+    assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
+
+    within(COMPUTATION_DEADLINE, || async {
+        work_due(&published.instance, "cohort_scores").await;
+        let examination = read(&published.instance, &administrator, &path).await;
+        examination["cohort_scoring"]["last_computation"].is_object()
+    })
+    .await;
+}

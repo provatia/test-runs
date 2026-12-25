@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-messages-past-maximum" title="Messages past the maximum" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="CHOICE" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="GAPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GRAPHIC_GAPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="HOTSPOT" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTTEXT" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="CHOICE" max-choices="2" data-max-selections-message="Choose at most two answers">
+      <qti-prompt>Which planets are gas giants?</qti-prompt>
+      <qti-simple-choice identifier="Jupiter">Jupiter</qti-simple-choice>
+      <qti-simple-choice identifier="Saturn">Saturn</qti-simple-choice>
+      <qti-simple-choice identifier="Uranus">Uranus</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-gap-match-interaction response-identifier="GAPS" max-associations="2" data-max-selections-message="Fill two gaps at most">
+      <qti-prompt>Complete the sentence.</qti-prompt>
+      <qti-gap-text identifier="Phobos" match-max="1">Phobos</qti-gap-text>
+      <qti-gap-text identifier="Deimos" match-max="1">Deimos</qti-gap-text>
+      <qti-gap-text identifier="Triton" match-max="1">Triton</qti-gap-text>
+      <p>The larger moon of Mars is <qti-gap identifier="Larger"/>, the smaller <qti-gap identifier="Smaller"/>, and one of Neptune <qti-gap identifier="Farther"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="GRAPHIC_GAPS" max-associations="2" data-max-selections-message="Name two planets at most">
+      <qti-prompt>Name a planet.</qti-prompt>
+      <img src="orbits.svg" alt="Three planets to name" width="400" height="200"/>
+      <qti-gap-text identifier="Mercury" match-max="1">Mercury</qti-gap-text>
+      <qti-gap-text identifier="Earth" match-max="1">Earth</qti-gap-text>
+      <qti-gap-text identifier="Mars" match-max="1">Mars</qti-gap-text>
+      <qti-associable-hotspot identifier="Inner" shape="circle" coords="140,100,30" hotspot-label="Inner planet" match-max="1"/>
+      <qti-associable-hotspot identifier="Middle" shape="circle" coords="240,100,30" hotspot-label="Middle planet" match-max="1"/>
+      <qti-associable-hotspot identifier="Outer" shape="circle" coords="340,100,30" hotspot-label="Outer planet" match-max="1"/>
+    </qti-graphic-gap-match-interaction>
+    <qti-hotspot-interaction response-identifier="HOTSPOT" max-choices="2" data-max-selections-message="Select two planets at most">
+      <qti-prompt>Select the two innermost planets.</qti-prompt>
+      <img src="orbits.svg" alt="Three planets to select from" width="400" height="200"/>
+      <qti-hotspot-choice identifier="First" shape="circle" coords="140,100,30" hotspot-label="Mercury"/>
+      <qti-hotspot-choice identifier="Second" shape="circle" coords="240,100,30" hotspot-label="Earth"/>
+      <qti-hotspot-choice identifier="Third" shape="circle" coords="340,100,30" hotspot-label="Mars"/>
+    </qti-hotspot-interaction>
+    <qti-hottext-interaction response-identifier="HOTTEXT" max-choices="2" data-max-selections-message="Select two words at most">
+      <qti-prompt>Select the two moons.</qti-prompt>
+      <p><qti-hottext identifier="Phobos">Phobos</qti-hottext> and <qti-hottext identifier="Deimos">Deimos</qti-hottext> go around <qti-hottext identifier="Mars">Mars</qti-hottext>.</p>
+    </qti-hottext-interaction>
+    <qti-match-interaction response-identifier="MATCH" max-associations="2" data-max-selections-message="Make two matches at most">
+      <qti-prompt>Match two moons with their planets.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Phobos" match-max="1">Phobos</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Io" match-max="1">Io</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Titan" match-max="1">Titan</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Mars" match-max="1">Mars</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Jupiter" match-max="1">Jupiter</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Saturn" match-max="1">Saturn</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-order-interaction response-identifier="ORDER" min-choices="1" max-choices="2" data-max-selections-message="Order two planets at most">
+      <qti-prompt>Which two planets are nearest the Sun, the nearest first?</qti-prompt>
+      <qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice>
+      <qti-simple-choice identifier="Venus">Venus</qti-simple-choice>
+      <qti-simple-choice identifier="Earth">Earth</qti-simple-choice>
+    </qti-order-interaction>
+  </qti-item-body>
+</qti-assessment-item>

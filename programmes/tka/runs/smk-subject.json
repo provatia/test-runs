@@ -1,0 +1,136 @@
+{
+  "title": "A candidate of SMK/MAK who chose Fisika and Teori Kompetensi Kejuruan meets those two subjects alone after the compulsory ones",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-10-26T07:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["fisika", "teori-kompetensi-kejuruan"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-10-26T07:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "bahasa-indonesia",
+            "item": "BIN-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "survei-karakter",
+            "item": "SURVEI-KARAKTER-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "bahasa-inggris",
+            "item": "BING-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:25+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "survei-lingkungan-belajar",
+            "item": "SULINGJAR-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "matematika",
+            "item": "MAT-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:35+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "fisika",
+            "item": "FIS-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "teori-kompetensi-kejuruan",
+            "item": "TKK-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:45+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed"
+        }
+      }
+    }
+  ]
+}

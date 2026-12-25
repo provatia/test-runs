@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="sample-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="choice"/>
+      <dependency identifierref="order"/>
+      <dependency identifierref="associate"/>
+      <dependency identifierref="match"/>
+      <dependency identifierref="gap-match"/>
+      <dependency identifierref="inline-choice"/>
+      <dependency identifierref="text-entry"/>
+      <dependency identifierref="extended-text"/>
+      <dependency identifierref="hottext"/>
+      <dependency identifierref="hotspot"/>
+      <dependency identifierref="select-point"/>
+      <dependency identifierref="graphic-order"/>
+      <dependency identifierref="graphic-associate"/>
+      <dependency identifierref="graphic-gap-match"/>
+      <dependency identifierref="position-object"/>
+      <dependency identifierref="slider"/>
+      <dependency identifierref="drawing"/>
+      <dependency identifierref="upload"/>
+      <dependency identifierref="media"/>
+      <dependency identifierref="end-attempt"/>
+      <dependency identifierref="portable-custom"/>
+    </resource>
+    <resource identifier="simultaneous" type="imsqti_test_xmlv3p0" href="simultaneous.xml">
+      <file href="simultaneous.xml"/>
+      <dependency identifierref="end-attempt"/>
+    </resource>
+    <resource identifier="choice" type="imsqti_item_xmlv3p0" href="items/choice/max-choices/item.xml">
+      <file href="items/choice/max-choices/item.xml"/>
+    </resource>
+    <resource identifier="order" type="imsqti_item_xmlv3p0" href="items/order/all-choices/item.xml">
+      <file href="items/order/all-choices/item.xml"/>
+    </resource>
+    <resource identifier="associate" type="imsqti_item_xmlv3p0" href="items/associate/pair/item.xml">
+      <file href="items/associate/pair/item.xml"/>
+    </resource>
+    <resource identifier="match" type="imsqti_item_xmlv3p0" href="items/match/max-associations/item.xml">
+      <file href="items/match/max-associations/item.xml"/>
+    </resource>
+    <resource identifier="gap-match" type="imsqti_item_xmlv3p0" href="items/gap-match/choice-in-gap/item.xml">
+      <file href="items/gap-match/choice-in-gap/item.xml"/>
+    </resource>
+    <resource identifier="inline-choice" type="imsqti_item_xmlv3p0" href="items/inline-choice/pick/item.xml">
+      <file href="items/inline-choice/pick/item.xml"/>
+    </resource>
+    <resource identifier="text-entry" type="imsqti_item_xmlv3p0" href="items/text-entry/string-identifier/item.xml">
+      <file href="items/text-entry/string-identifier/item.xml"/>
+    </resource>
+    <resource identifier="extended-text" type="imsqti_item_xmlv3p0" href="items/extended-text/paragraphs/item.xml">
+      <file href="items/extended-text/paragraphs/item.xml"/>
+    </resource>
+    <resource identifier="hottext" type="imsqti_item_xmlv3p0" href="items/hottext/single/item.xml">
+      <file href="items/hottext/single/item.xml"/>
+    </resource>
+    <resource identifier="hotspot" type="imsqti_item_xmlv3p0" href="items/hotspot/single/item.xml">
+      <file href="items/hotspot/single/item.xml"/>
+      <dependency identifierref="hotspot-orbits"/>
+    </resource>
+    <resource identifier="hotspot-orbits" type="webcontent" href="items/hotspot/single/orbits.svg">
+      <file href="items/hotspot/single/orbits.svg"/>
+    </resource>
+    <resource identifier="select-point" type="imsqti_item_xmlv3p0" href="items/select-point/single/item.xml">
+      <file href="items/select-point/single/item.xml"/>
+      <dependency identifierref="select-point-map"/>
+    </resource>
+    <resource identifier="select-point-map" type="webcontent" href="items/select-point/single/map.svg">
+      <file href="items/select-point/single/map.svg"/>
+    </resource>
+    <resource identifier="graphic-order" type="imsqti_item_xmlv3p0" href="items/graphic-order/hotspots/item.xml">
+      <file href="items/graphic-order/hotspots/item.xml"/>
+      <dependency identifierref="graphic-order-orbits"/>
+    </resource>
+    <resource identifier="graphic-order-orbits" type="webcontent" href="items/graphic-order/hotspots/orbits.svg">
+      <file href="items/graphic-order/hotspots/orbits.svg"/>
+    </resource>
+    <resource identifier="graphic-associate" type="imsqti_item_xmlv3p0" href="items/graphic-associate/pair/item.xml">
+      <file href="items/graphic-associate/pair/item.xml"/>
+      <dependency identifierref="graphic-associate-orbits"/>
+    </resource>
+    <resource identifier="graphic-associate-orbits" type="webcontent" href="items/graphic-associate/pair/orbits.svg">
+      <file href="items/graphic-associate/pair/orbits.svg"/>
+    </resource>
+    <resource identifier="graphic-gap-match" type="imsqti_item_xmlv3p0" href="items/graphic-gap-match/image-on-hotspot/item.xml">
+      <file href="items/graphic-gap-match/image-on-hotspot/item.xml"/>
+      <dependency identifierref="graphic-gap-match-earth"/>
+      <dependency identifierref="graphic-gap-match-orbits"/>
+      <dependency identifierref="graphic-gap-match-saturn"/>
+    </resource>
+    <resource identifier="graphic-gap-match-earth" type="webcontent" href="items/graphic-gap-match/image-on-hotspot/earth.svg">
+      <file href="items/graphic-gap-match/image-on-hotspot/earth.svg"/>
+    </resource>
+    <resource identifier="graphic-gap-match-orbits" type="webcontent" href="items/graphic-gap-match/image-on-hotspot/orbits.svg">
+      <file href="items/graphic-gap-match/image-on-hotspot/orbits.svg"/>
+    </resource>
+    <resource identifier="graphic-gap-match-saturn" type="webcontent" href="items/graphic-gap-match/image-on-hotspot/saturn.svg">
+      <file href="items/graphic-gap-match/image-on-hotspot/saturn.svg"/>
+    </resource>
+    <resource identifier="position-object" type="imsqti_item_xmlv3p0" href="items/position-object/at-point/item.xml">
+      <file href="items/position-object/at-point/item.xml"/>
+      <dependency identifierref="position-object-rover"/>
+      <dependency identifierref="position-object-stage"/>
+    </resource>
+    <resource identifier="position-object-rover" type="webcontent" href="items/position-object/at-point/rover.svg">
+      <file href="items/position-object/at-point/rover.svg"/>
+    </resource>
+    <resource identifier="position-object-stage" type="webcontent" href="items/position-object/at-point/stage.svg">
+      <file href="items/position-object/at-point/stage.svg"/>
+    </resource>
+    <resource identifier="slider" type="imsqti_item_xmlv3p0" href="items/slider/step/item.xml">
+      <file href="items/slider/step/item.xml"/>
+    </resource>
+    <resource identifier="drawing" type="imsqti_item_xmlv3p0" href="items/drawing/stroke/item.xml">
+      <file href="items/drawing/stroke/item.xml"/>
+      <dependency identifierref="drawing-canvas"/>
+    </resource>
+    <resource identifier="drawing-canvas" type="webcontent" href="items/drawing/stroke/canvas.png">
+      <file href="items/drawing/stroke/canvas.png"/>
+    </resource>
+    <resource identifier="upload" type="imsqti_item_xmlv3p0" href="items/upload/accepted-type/item.xml">
+      <file href="items/upload/accepted-type/item.xml"/>
+    </resource>
+    <resource identifier="media" type="imsqti_item_xmlv3p0" href="items/media/max-plays/item.xml">
+      <file href="items/media/max-plays/item.xml"/>
+      <dependency identifierref="media-tone"/>
+    </resource>
+    <resource identifier="media-tone" type="webcontent" href="items/media/max-plays/tone.wav">
+      <file href="items/media/max-plays/tone.wav"/>
+    </resource>
+    <resource identifier="end-attempt" type="imsqti_item_xmlv3p0" href="items/end-attempt/hint/item.xml">
+      <file href="items/end-attempt/hint/item.xml"/>
+    </resource>
+    <resource identifier="portable-custom" type="imsqti_item_xmlv3p0" href="items/portable-custom/response/item.xml">
+      <file href="items/portable-custom/response/item.xml"/>
+      <dependency identifierref="module-count"/>
+      <dependency identifierref="module-resolution"/>
+    </resource>
+    <resource identifier="module-count" type="webcontent" href="modules/count.js">
+      <file href="modules/count.js"/>
+    </resource>
+    <resource identifier="module-resolution" type="webcontent" href="modules/module_resolution.js">
+      <file href="modules/module_resolution.js"/>
+    </resource>
+  </resources>
+</manifest>

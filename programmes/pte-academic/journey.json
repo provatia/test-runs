@@ -1,0 +1,264 @@
+{
+  "screens": [
+    {
+      "screen": "Before the test",
+      "statements": [
+        {
+          "statement": "The Test Administrator checks who the candidate is, photographs them, and scans their palm before they sit down.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 10",
+              "quote": "The Test Administrator will check your identification and take your palm vein scan and signature."
+            },
+            {
+              "document": "TD",
+              "at": "When you arrive",
+              "quote": "take a digital photograph, signature and palm scan"
+            }
+          ],
+          "demands": ["identity-check-before-start", "biometric-identity"]
+        },
+        {
+          "statement": "The candidate checks that their headphones and their microphone work, and the test begins after that.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 12",
+              "quote": "The test will guide you through an equipment check to make sure your headphones and microphone are working correctly. Your test will then begin."
+            }
+          ],
+          "demands": ["device-check-before-start"]
+        },
+        {
+          "statement": "The candidate books and pays for the test beforehand, in an account of their own.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 9",
+              "quote": "you have registered and paid any testing fees directly to Pearson"
+            }
+          ],
+          "demands": ["registration-and-payment"]
+        }
+      ]
+    },
+    {
+      "screen": "Every question",
+      "statements": [
+        {
+          "statement": "The candidate goes on with Next when they are ready, and no question that they left opens again.",
+          "cites": [
+            {
+              "document": "LT",
+              "at": "p. 15",
+              "quote": "Remember, the next question does not start until you click Next (N)"
+            },
+            {
+              "document": "HB",
+              "at": "p. 12",
+              "quote": "You cannot go back to previous questions to amend your answers."
+            }
+          ],
+          "demands": [
+            "no-return-to-previous-question",
+            "no-return-to-ended-part"
+          ]
+        },
+        {
+          "statement": "A timer shows the time left.",
+          "cites": [
+            {
+              "document": "RT",
+              "at": "p. 5",
+              "quote": "Keep an eye on the timer."
+            }
+          ],
+          "demands": ["remaining-time-shown"]
+        },
+        {
+          "statement": "A question whose time is over is left for the next.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 12",
+              "quote": "If you do not answer the question within this time, you will be required to move to the next question."
+            }
+          ],
+          "demands": ["time-limit-per-question"],
+          "note": "HB says it of the written answers; a part's own end closes the questions left in it."
+        },
+        {
+          "statement": "The candidate takes notes on a whiteboard that the test center lends them.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 11",
+              "quote": "You will be given an erasable whiteboard and two pens."
+            }
+          ],
+          "demands": [],
+          "note": "TD speaks of a \"notepad and pencil\" in its place."
+        }
+      ]
+    },
+    {
+      "screen": "Speaking",
+      "statements": [
+        {
+          "statement": "After the seconds to prepare the microphone opens, a short tone says so, and the answer is recorded once, for the seconds that the question gives.",
+          "cites": [
+            {
+              "document": "FS",
+              "at": "Read Aloud",
+              "quote": "You will then hear a short tone."
+            },
+            {
+              "document": "HB",
+              "at": "p. 12",
+              "quote": "You will not have an opportunity to re-record your responses."
+            }
+          ],
+          "demands": [
+            "spoken-response-recorded",
+            "microphone-tone-and-silence"
+          ],
+          "note": "FS says of Answer Short Question alone that \"there is no short tone\"."
+        },
+        {
+          "statement": "In Answer Short Question the recording ends once the candidate has said nothing for three seconds.",
+          "cites": [
+            {
+              "document": "FS",
+              "at": "Answer Short Question",
+              "quote": "If you wait for more than three seconds, the recording will stop"
+            }
+          ],
+          "demands": ["microphone-tone-and-silence"]
+        },
+        {
+          "statement": "The first spoken answer, a Personal Introduction, counts for nothing.",
+          "cites": [
+            {
+              "document": "FS",
+              "at": "Personal Introduction",
+              "quote": "This question does not contribute to your score."
+            }
+          ],
+          "demands": ["unscored-items"]
+        }
+      ]
+    },
+    {
+      "screen": "Writing",
+      "statements": [
+        {
+          "statement": "The words of a summary or an essay are counted below the box in which it is written, which has its own Cut, Copy, and Paste.",
+          "cites": [
+            {
+              "document": "WT",
+              "at": "p. 4",
+              "quote": "check the word count using the ‘Total Word Count’ counter below the response box"
+            },
+            {
+              "document": "FS",
+              "at": "Summarize Written Text"
+            },
+            {
+              "document": "FL",
+              "at": "Summarize Spoken Text"
+            }
+          ],
+          "demands": ["word-count-shown", "writing-box-keeps-text-in"]
+        }
+      ]
+    },
+    {
+      "screen": "Listening",
+      "statements": [
+        {
+          "statement": "A recording starts by itself, some seconds after its question opens where the question is long to read, and is heard once.",
+          "cites": [
+            {
+              "document": "FL",
+              "at": "introduction",
+              "quote": "The questions are based on audio or video clips, which begin to play automatically. You hear each audio or video clip once."
+            },
+            {
+              "document": "LT",
+              "at": "p. 11",
+              "quote": "In the 7 seconds before the recording begins, read the question"
+            },
+            {
+              "document": "HB",
+              "at": "p. 12",
+              "quote": "You will not be able to replay the video/audio clips during the test."
+            }
+          ],
+          "demands": [
+            "recording-plays-once-by-itself",
+            "reading-time-before-recording"
+          ]
+        },
+        {
+          "statement": "The candidate sets the volume of the recording on the screen.",
+          "cites": [
+            {
+              "document": "LT",
+              "at": "p. 11"
+            }
+          ],
+          "demands": ["volume-control"],
+          "note": "LT pictures the control."
+        }
+      ]
+    },
+    {
+      "screen": "Scores",
+      "statements": [
+        {
+          "statement": "The spoken and written answers are scored on their traits by a program, and some of them by a person too.",
+          "cites": [
+            {
+              "document": "SG",
+              "at": "p. 7",
+              "quote": "While PTE tests are computer-based and machine scored, human expert scorers are used to train the scoring engine on Speaking and Writing questions"
+            },
+            {
+              "document": "SG",
+              "at": "p. 15",
+              "quote": "some question types (Describe Image, Retell Lecture, Respond to a Situation, Summarize Group Discussion, Summarize Written Text, Write Essay and Summarize Spoken Text)"
+            }
+          ],
+          "demands": ["marker-scored-response", "response-marked-by-a-program"],
+          "note": "Provatia has no such program: one that an organisation chooses marks through the platform API, or a marker does."
+        },
+        {
+          "statement": "The candidate reads the scores some days after the test.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 14",
+              "quote": "We aim to provide results within five business days of your test date, and they are typically available in two days."
+            }
+          ],
+          "demands": ["results-released-later"]
+        },
+        {
+          "statement": "The candidate downloads the Score Report, and an institution verifies it by its code.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 14",
+              "quote": "Your Score Report can be downloaded in a PDF format and will only be accepted by an institution if it is verified through our electronic platform."
+            }
+          ],
+          "demands": [
+            "report-downloaded-by-candidate",
+            "report-verified-by-code"
+          ]
+        }
+      ]
+    }
+  ]
+}

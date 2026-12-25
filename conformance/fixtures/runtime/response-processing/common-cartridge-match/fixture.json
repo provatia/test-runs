@@ -1,0 +1,67 @@
+{
+  "title": "CC2_match_basic, a standard template of Common Cartridge, gives MAXSCORE for the correct response and says so in FEEDBACKBASIC",
+  "features": ["I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5.1 Response Processing Templates",
+      "quote": "Full template URL (Common Cartridge): https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_match_basic.xml"
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "CC2_match_basic.xml"
+    }
+  ],
+  "interpretations": ["INT-001"],
+  "scenarios": ["qti/item-processing#Templates of Common Cartridge"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "ChoiceB"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 100
+              }
+            },
+            "FEEDBACKBASIC": {
+              "base": {
+                "identifier": "correct"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

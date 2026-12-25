@@ -1,0 +1,50 @@
+import type { LaterStrings } from "./locale.js";
+
+/** The words of the components that no first question needs, in English. */
+export const ENGLISH_LATER: LaterStrings = {
+  check: {
+    open: (unanswered, flagged) => {
+      const questions = (count: number) =>
+        `${String(count)} question${count === 1 ? "" : "s"}`;
+      if (unanswered === 0) {
+        return `${questions(flagged)} flagged`;
+      }
+      const open = `${questions(unanswered)} not answered`;
+      return flagged === 0 ? open : `${open}, ${String(flagged)} flagged`;
+    },
+    complete: "Every question is answered",
+    early: "More questions follow",
+    last: "This was the last question",
+    lastUnanswered: "You have not answered this question",
+    openQuestion: "Open",
+    final: "Once you end, you cannot change your answers.",
+    finalEarly:
+      "If you end now, they stay unanswered, and you cannot change your answers.",
+    finalPart: "After that, you cannot come back to these questions.",
+    waits:
+      "You can end once every question is answered. Until then, the test ends by itself when the time is up.",
+    goOn: "Go on without an answer",
+    back: "Back to the questions",
+    backToLast: "Back to the question",
+  },
+  comment: {
+    label: "Your comment on this question",
+    save: "Save comment",
+    saved: "Comment saved",
+    tooLong: "This comment is too long to save.",
+    refused: "The comment could not be saved.",
+  },
+  feedback: {
+    label: "Feedback",
+    close: "Continue",
+  },
+  review: {
+    notOpened: "Not opened",
+    notShown: "Not shown here",
+    response: "Your answer",
+    correct: "Correct answer",
+    explanation: "Explanation",
+    score: (score, maximum) =>
+      `Score: ${score.toLocaleString("en")}${maximum === undefined ? "" : ` of ${maximum.toLocaleString("en")}`}`,
+  },
+};

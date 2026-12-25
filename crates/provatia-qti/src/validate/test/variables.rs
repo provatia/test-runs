@@ -1,0 +1,548 @@
+//! The variables that the expressions of a test name: those it declares, the
+//! durations of its parts and sections, and those of its items.
+
+use std::collections::HashMap;
+
+use super::structure::{NodeKind, Structure};
+use crate::diagnostics::Location;
+use crate::simple_types::Identifier;
+use crate::test::{AssessmentItemRef, AssessmentTest, ItemVariableName};
+use crate::validate::expressions::{Resolution, Scope};
+use crate::validate::item::DeclaredVariables;
+use crate::validate::{DeclarationRules, Report, Unique, Variable, VariableKind};
+use crate::variables::{BaseType, Cardinality};
+
+/// The time spent on a test, a test part, or a section, which the QTI
+/// 3.0.1 information model, section 2.8.5, treats as a built-in response
+/// variable: `duration` of the test, and `<identifier>.duration` of the
+/// part or the section.
+const DURATION: Variable = Variable::built_in(
+    VariableKind::Response,
+    Cardinality::Single,
+    Some(BaseType::Duration),
+);
+
+/// The built-in variables of a test: `QTI_CONTEXT` (QTI 3.0.1 information
+/// model, section 2.2.2.1) and the test's `duration`.
+const BUILT_IN: [(&str, Variable); 2] = [
+    (
+        "QTI_CONTEXT",
+        Variable::built_in(VariableKind::Context, Cardinality::Record, None),
+    ),
+    ("duration", DURATION),
+];
+
+/// The rules of a test's declarations: it must not declare its built-in
+/// `duration` (QTI 3.0.1 information model, section 2.8.5), and `PASSED`
+/// is a boolean (section 2.2.2.3).
+const DECLARATION_RULES: DeclarationRules = DeclarationRules {
+    document: "a test",
+    implicit: &["duration"],
+    fixed: &[("PASSED", BaseType::Boolean)],
+};
+
+/// The variables of the item an item reference names, given the name of the
+/// section document that holds the reference, or `None` for the test, and the
+/// reference's `href` as written.
+pub(crate) type ItemDocuments<'m> = &'m dyn Fn(Option<&str>, &str) -> Option<&'m DeclaredVariables>;
+
+/// The diagnostic of a duration read outside outcome processing, completing
+/// "names ..., ".
+const DURATION_OUTSIDE_OUTCOME_PROCESSING: &str = "a duration, which only outcome processing \
+     reads (QTI 3.0.1 information model, section 2.8.5; interpretation INT-090)";
+
+/// The variables of a test, those it declares and the built-in ones, with
+/// the structure through whose items and sections its expressions name
+/// variables, and the variables of each item it is given, by the
+/// identifier of its reference.
+pub(super) struct TestVariables<'m, 's> {
+    declared: HashMap<&'m str, Variable>,
+    structure: &'s Structure<'m>,
+    items: HashMap<&'m str, ReferencedItem<'m>>,
+}
+
+/// An item a test refers to, as the test's expressions read its variables.
+struct ReferencedItem<'m> {
+    /// The item's variables.
+    variables: &'m DeclaredVariables,
+    /// The item's variable each variable mapping of the reference names, by
+    /// the name the mapping gives it.
+    mapped: HashMap<&'m str, &'m str>,
+}
+
+impl<'m, 's> TestVariables<'m, 's> {
+    /// The variables `test` declares, reporting an identifier declared
+    /// twice, with the variables of each item of `structure` that `items`
+    /// gives.
+    pub(super) fn declared_by(
+        report: &mut Report<'_>,
+        test: &'m AssessmentTest,
+        structure: &'s Structure<'m>,
+        items: ItemDocuments<'m>,
+    ) -> Self {
+        let mut unique = Unique::new("among the test's variables");
+        let mut declared: HashMap<&'m str, Variable> = BUILT_IN.into_iter().collect();
+        let declarations = test
+            .context_declarations
+            .iter()
+            .map(|declaration| (&declaration.identifier, Variable::context(declaration)));
+        let declarations = declarations.chain(
+            test.outcome_declarations
+                .iter()
+                .map(|declaration| (&declaration.identifier, Variable::outcome(declaration))),
+        );
+        for (identifier, variable) in declarations {
+            DECLARATION_RULES.declare(report, &mut unique, &mut declared, identifier, variable);
+        }
+        let items = structure
+            .item_refs
+            .iter()
+            .filter_map(|(inclusion, reference)| {
+                let referrer = inclusion
+                    .and_then(|index| structure.inclusions.get(index))
+                    .map(|including| including.name);
+                let variables = items(referrer, &reference.href)?;
+                // Of two mappings to one name, the first names it.
+                let mappings = reference.variable_mappings.iter().rev().map(|mapping| {
+                    let source = mapping.source_identifier.as_str();
+                    (mapping.target_identifier.as_str(), source)
+                });
+                let referenced = ReferencedItem {
+                    variables,
+                    mapped: mappings.collect(),
+                };
+                Some((reference.identifier.as_str(), referenced))
+            })
+            .collect();
+        Self {
+            declared,
+            structure,
+            items,
+        }
+    }
+
+    /// Reports each template default of `reference` that names no template
+    /// variable of its item, when the item is given: "A template default is
+    /// used to alter the default value of a template variable declared by
+    /// the item" (QTI 3.0.1 information model, Table 5.6.14).
+    pub(super) fn template_defaults(&self, report: &mut Report<'_>, reference: &AssessmentItemRef) {
+        let Some(item) = self.items.get(reference.identifier.as_str()) else {
+            return;
+        };
+        for default in &reference.template_defaults {
+            let template = &default.template_identifier;
+            let declared = item.variables.get(template.as_str());
+            if !declared.is_some_and(|variable| variable.kind == VariableKind::Template) {
+                report.at(
+                    &reference.location,
+                    format!(
+                        "qti-template-default names {template}, which item {} does not \
+                         declare as a template variable; a template default sets a template \
+                         variable its item declares (QTI 3.0.1 information model, Table \
+                         5.6.14)",
+                        reference.identifier
+                    ),
+                );
+            }
+        }
+    }
+
+    /// What `identifier` names in the expressions of outcome processing, or
+    /// elsewhere where `outcome_processing` is unset: the durations of the
+    /// test, its parts, and its sections are read only in outcome
+    /// processing, and there an item's outcome variable is also named by the
+    /// name a variable mapping of its reference gives it (section 7.48).
+    fn resolve_in(&self, identifier: &Identifier, outcome_processing: bool) -> Resolution<'_> {
+        if let Some(variable) = self.declared.get(identifier.as_str()) {
+            if identifier.as_str() == "duration" && !outcome_processing {
+                return Resolution::Forbidden(DURATION_OUTSIDE_OUTCOME_PROCESSING);
+            }
+            return Resolution::Declared(variable);
+        }
+        let is = |identifier: &str, reference: bool| {
+            let node = self.structure.nodes.get(identifier);
+            node.is_some_and(|node| (node.kind == NodeKind::ItemRef) == reference)
+        };
+        let group = identifier.as_str().strip_suffix(".duration");
+        if group.is_some_and(|group| is(group, false)) {
+            return if outcome_processing {
+                Resolution::Declared(&DURATION)
+            } else {
+                Resolution::Forbidden(DURATION_OUTSIDE_OUTCOME_PROCESSING)
+            };
+        }
+        match ItemVariableName::of(identifier, |reference| is(reference, true)) {
+            Some(named) => self.item_variable(named, outcome_processing),
+            None if !self.structure.complete => Resolution::Unseen,
+            None => Resolution::Undeclared,
+        }
+    }
+
+    /// What `named` names among the variables of its item; unseen when the
+    /// item is not given.
+    fn item_variable(
+        &self,
+        named: ItemVariableName<'_>,
+        outcome_processing: bool,
+    ) -> Resolution<'_> {
+        let Some((reference, item)) = self.items.get_key_value(named.reference) else {
+            return Resolution::Unseen;
+        };
+        let mapped = item
+            .mapped
+            .get(named.variable)
+            .filter(|_| outcome_processing)
+            .map_or(named.variable, |source| *source);
+        match item.variables.resolve(mapped) {
+            Resolution::Undeclared => Resolution::UndeclaredByItem(reference),
+            resolution => resolution,
+        }
+    }
+}
+
+/// The variables of a test as the expressions of outcome processing, or of
+/// the rest of the test, read them.
+pub(super) struct InContext<'v, 'm, 's> {
+    pub(super) variables: &'v TestVariables<'m, 's>,
+    pub(super) outcome_processing: bool,
+}
+
+impl Scope for InContext<'_, '_, '_> {
+    const DOCUMENT: &'static str = "test";
+
+    fn resolve(&self, identifier: &Identifier) -> Resolution<'_> {
+        self.variables
+            .resolve_in(identifier, self.outcome_processing)
+    }
+
+    /// No image anchors the percentages of an area a test's expression
+    /// writes, or of an item's area mapping it maps.
+    fn anchored(&self, _: &Identifier) -> bool {
+        false
+    }
+
+    fn section(
+        &self,
+        report: &mut Report<'_>,
+        element: &str,
+        section: &Identifier,
+        location: &Location,
+    ) {
+        let structure = self.variables.structure;
+        let known = structure
+            .nodes
+            .get(section.as_str())
+            .is_some_and(|node| matches!(node.kind, NodeKind::Section | NodeKind::SectionRef));
+        if !known && structure.complete {
+            report.at(
+                location,
+                format!("{element} names the section {section}, which the test does not contain"),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::test_support::{diagnostics, messages};
+    use crate::validate::tests::test_document;
+    use crate::{AssessmentItem, AssessmentTest, DeclaredVariables};
+
+    const SCORE: &str = "  <qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\"/>";
+
+    /// qti/content-model#Test outcome named duration
+    /// qti/content-model#Outcome whose name fixes its type
+    #[test]
+    fn a_test_declares_neither_duration_nor_passed_of_another_type() {
+        let outcomes = "  <qti-outcome-declaration identifier=\"duration\" cardinality=\"single\" base-type=\"float\"/>\n  <qti-outcome-declaration identifier=\"PASSED\" cardinality=\"single\" base-type=\"integer\"/>\n  <qti-outcome-declaration identifier=\"MAXSCORE\" cardinality=\"single\" base-type=\"integer\"/>";
+        let sections =
+            "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\"/>";
+        let text = test_document(outcomes, sections, "");
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &text),
+            [
+                "2:3: qti-outcome-declaration declares duration, a built-in variable, which is declared implicitly in a test and must not be declared",
+                "3:3: qti-outcome-declaration declares PASSED, which must be a single boolean (QTI 3.0.1 information model, section 2.2.2.3)",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_section_or_variable_the_test_does_not_hold_may_be_in_a_section_document_it_refers_to() {
+        let text = test_document(
+            SCORE,
+            "    <qti-assessment-section-ref identifier=\"R\" href=\"moons.xml\"/>",
+            "  <qti-outcome-processing>\n    <qti-set-outcome-value identifier=\"SCORE\">\n      <qti-sum><qti-test-variables variable-identifier=\"SCORE\" section-identifier=\"moons\"/><qti-variable identifier=\"phobos.SCORE\"/></qti-sum>\n    </qti-set-outcome-value>\n  </qti-outcome-processing>",
+        );
+        assert!(AssessmentTest::read(&text).is_ok());
+    }
+
+    #[test]
+    fn outcome_processing_names_what_the_test_holds() {
+        let rules = [
+            "  <qti-outcome-processing>",
+            "    <qti-outcome-condition>",
+            "      <qti-outcome-if><qti-gt><qti-number-correct section-identifier=\"X\"/><qti-variable identifier=\"S.duration\"/></qti-gt>",
+            "        <qti-lookup-outcome-value identifier=\"GRADE\"><qti-variable identifier=\"I.SCORE\"/></qti-lookup-outcome-value>",
+            "      </qti-outcome-if>",
+            "    </qti-outcome-condition>",
+            "    <qti-outcome-processing-fragment>",
+            "      <qti-set-outcome-value identifier=\"TOTAL\"><qti-variable identifier=\"J.SCORE\"/></qti-set-outcome-value>",
+            "    </qti-outcome-processing-fragment>",
+            "  </qti-outcome-processing>",
+        ];
+        let text = test_document(
+            SCORE,
+            "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"/>\n    </qti-assessment-section>",
+            &rules.join("\n"),
+        );
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &text),
+            [
+                "10:31: qti-number-correct names the section X, which the test does not contain",
+                "11:9: qti-lookup-outcome-value names GRADE, which the test does not declare",
+                "15:7: qti-set-outcome-value names TOTAL, which the test does not declare",
+                "15:49: qti-variable names J.SCORE, which the test does not declare",
+            ]
+        );
+    }
+
+    #[test]
+    fn every_expression_of_an_item_subset_names_a_section_of_the_test() {
+        let subset = "section-identifier=\"R\"/><X section-identifier=\"NONE\"";
+        let cases = [
+            ("qti-number-correct", ""),
+            ("qti-number-incorrect", ""),
+            ("qti-number-presented", ""),
+            ("qti-number-responded", ""),
+            ("qti-number-selected", ""),
+            ("qti-outcome-maximum", " outcome-identifier=\"SCORE\""),
+            ("qti-outcome-minimum", " outcome-identifier=\"SCORE\""),
+            ("qti-test-variables", " variable-identifier=\"SCORE\""),
+        ];
+        // The section reference R stands for a section, whose document is
+        // given, so that every section of the test is known.
+        let documents = [(
+            "r.xml".to_owned(),
+            crate::validate::test::tests::section_document("R", ""),
+        )];
+        for (element, attributes) in cases {
+            let processing = format!(
+                "  <qti-outcome-processing><qti-set-outcome-value identifier=\"SCORE\"><qti-sum><{element}{attributes} {}{attributes}/></qti-sum></qti-set-outcome-value></qti-outcome-processing>",
+                subset.replace('X', element)
+            );
+            let sections = "    <qti-assessment-section-ref identifier=\"R\" href=\"r.xml\"/>";
+            let rejections = crate::validate::test::tests::with_sections(
+                &test_document(SCORE, sections, &processing),
+                &documents,
+            );
+            assert!(
+                matches!(&rejections[..], [only] if only.ends_with(&format!(": {element} names the section NONE, which the test does not contain"))),
+                "{rejections:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_outcomes_the_rubric_blocks_and_the_feedback_of_a_test_are_checked() {
+        let outcomes = format!(
+            "{SCORE}\n  <qti-outcome-declaration identifier=\"L\" cardinality=\"single\" base-type=\"integer\" normal-minimum=\"2\" mastery-value=\"1\"><qti-interpolation-table><qti-interpolation-table-entry source-value=\"1\" target-value=\"y\"/></qti-interpolation-table></qti-outcome-declaration>\n  <qti-rubric-block view=\"candidate\"><qti-content-body><p>a</p></qti-content-body><qti-printed-variable identifier=\"RANK\"/></qti-rubric-block>"
+        );
+        let sections = "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\"/>\n    <qti-test-feedback access=\"atEnd\" outcome-identifier=\"GRADE\" show-hide=\"show\" identifier=\"A\"/>";
+        assert_eq!(
+            diagnostics(
+                AssessmentTest::read,
+                &test_document(&outcomes, sections, "")
+            ),
+            [
+                "3:3: qti-outcome-declaration L has the mastery-value 1, less than its normal-minimum 2 (RULE SPECIFIC CLASS OUTCOMEDEC 1: Assertion 1)",
+                "3:3: the lookup table of L has the value \"y\", which is no value of its base type; expected an integer",
+                "4:83: qti-printed-variable names RANK, which the test does not declare",
+                "7:5: qti-test-feedback names GRADE, which the test does not declare",
+            ]
+        );
+    }
+
+    #[test]
+    fn conditions_and_feedback_name_what_the_test_declares() {
+        let sections = "    <qti-pre-condition><qti-variable identifier=\"PASSED\"/></qti-pre-condition>\n    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"/>\n    </qti-assessment-section>";
+        let feedback = "  <qti-test-feedback access=\"atEnd\" outcome-identifier=\"GRADE\" show-hide=\"show\" identifier=\"A\"><qti-content-body><p><qti-printed-variable identifier=\"SCORE\"/><qti-printed-variable identifier=\"RANK\"/></p></qti-content-body></qti-test-feedback>";
+        let text = test_document(SCORE, sections, feedback);
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &text),
+            [
+                "4:24: qti-variable names PASSED, which the test does not declare",
+                "9:3: qti-test-feedback names GRADE, which the test does not declare",
+                "9:159: qti-printed-variable names RANK, which the test does not declare",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_printed_variable_in_a_rubric_block_names_a_variable_of_the_test() {
+        let sections = "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-rubric-block view=\"candidate\"><qti-content-body><p><qti-printed-variable identifier=\"RANK\"/><qti-printed-variable identifier=\"SCORE\"/></p></qti-content-body></qti-rubric-block>\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"/>\n    </qti-assessment-section>";
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &test_document(SCORE, sections, "")),
+            ["5:63: qti-printed-variable names RANK, which the test does not declare"]
+        );
+    }
+
+    /// The diagnostics of the test `text`, read with the variables `items`
+    /// of items, each named by the `href` that refers to it.
+    fn with_items(text: &str, items: &[(&str, DeclaredVariables)]) -> Vec<String> {
+        let tree = crate::xml::parse(text).expect("the test parses");
+        messages(
+            AssessmentTest::read_tree_with_documents(
+                &tree,
+                |_, _| None,
+                |_, href| {
+                    items
+                        .iter()
+                        .find(|(written, _)| *written == href)
+                        .map(|(_, item)| item)
+                },
+            )
+            .expect_err("the test is rejected"),
+        )
+    }
+
+    /// The variables of an item, time-dependent where `time_dependent` is
+    /// set, that declares `declarations`.
+    fn item_declaring(declarations: &str, time_dependent: bool) -> DeclaredVariables {
+        let item = AssessmentItem::read(&format!(
+            "<qti-assessment-item xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"i\" title=\"t\" time-dependent=\"{time_dependent}\">{declarations}<qti-item-body><p>Mars</p></qti-item-body></qti-assessment-item>"
+        ))
+        .expect("the item reads");
+        DeclaredVariables::of(&item)
+    }
+
+    /// qti/content-model#Item subset outside outcome processing
+    #[test]
+    fn an_item_subset_is_read_only_in_outcome_processing() {
+        let sections = "    <qti-pre-condition><qti-gt><qti-number-correct/><qti-base-value base-type=\"integer\">0</qti-base-value></qti-gt></qti-pre-condition>\n    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"><qti-branch-rule target=\"EXIT_TEST\"><qti-is-null><qti-test-variables variable-identifier=\"SCORE\"/></qti-is-null></qti-branch-rule><qti-template-default template-identifier=\"T\"><qti-number-selected/></qti-template-default></qti-assessment-item-ref>\n    </qti-assessment-section>";
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &test_document("", sections, "")),
+            [
+                "4:32: qti-number-correct must not be used in a pre-condition, only in a test's \
+                 outcome processing (QTI 3.0.1 information model, section 2.11.2.1)",
+                "6:109: qti-test-variables must not be used in a branch rule, only in a test's \
+                 outcome processing (QTI 3.0.1 information model, section 2.11.2.8)",
+                "6:236: qti-number-selected must not be used in a template default, only in a \
+                 test's outcome processing (QTI 3.0.1 information model, section 2.11.2.5)",
+            ]
+        );
+    }
+
+    /// qti/content-model#Duration outside outcome processing
+    /// The test of interpretation INT-090 of the conformance suite.
+    #[test]
+    fn durations_of_the_test_its_parts_and_sections_are_read_only_in_outcome_processing() {
+        let sections = "    <qti-pre-condition><qti-is-null><qti-variable identifier=\"duration\"/></qti-is-null></qti-pre-condition>\n    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"><qti-branch-rule target=\"EXIT_TEST\"><qti-is-null><qti-variable identifier=\"S.duration\"/></qti-is-null></qti-branch-rule></qti-assessment-item-ref>\n    </qti-assessment-section>";
+        let processing = "  <qti-outcome-processing><qti-set-outcome-value identifier=\"SCORE\"><qti-sum><qti-variable identifier=\"duration\"/><qti-variable identifier=\"P.duration\"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>";
+        assert_eq!(
+            diagnostics(
+                AssessmentTest::read,
+                &test_document(SCORE, sections, processing)
+            ),
+            [
+                "4:37: qti-variable names duration, a duration, which only outcome processing \
+                 reads (QTI 3.0.1 information model, section 2.8.5; interpretation INT-090)",
+                "6:109: qti-variable names S.duration, a duration, which only outcome processing \
+                 reads (QTI 3.0.1 information model, section 2.8.5; interpretation INT-090)",
+            ]
+        );
+    }
+
+    /// qti/content-model#Percentages in a test
+    /// The test of interpretation INT-091 of the conformance suite.
+    #[test]
+    fn a_test_writes_no_area_in_percentages() {
+        let sections = "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"/>\n    </qti-assessment-section>";
+        let processing = "  <qti-outcome-processing><qti-outcome-condition><qti-outcome-if><qti-inside shape=\"circle\" coords=\"50%,50%,10\"><qti-variable identifier=\"I.RESPONSE\"/></qti-inside><qti-set-outcome-value identifier=\"SCORE\"><qti-map-response-point identifier=\"I.RESPONSE\"/></qti-set-outcome-value></qti-outcome-if></qti-outcome-condition><qti-outcome-condition><qti-outcome-if><qti-inside shape=\"default\" coords=\"0%,0%,100%,100%\"><qti-variable identifier=\"I.RESPONSE\"/></qti-inside><qti-set-outcome-value identifier=\"SCORE\"><qti-base-value base-type=\"float\">0</qti-base-value></qti-set-outcome-value></qti-outcome-if></qti-outcome-condition></qti-outcome-processing>";
+        let item = item_declaring(
+            "<qti-response-declaration identifier=\"RESPONSE\" cardinality=\"single\" base-type=\"point\"><qti-area-mapping default-value=\"0\"><qti-area-map-entry shape=\"rect\" coords=\"0,0,50%,50%\" mapped-value=\"1\"/></qti-area-mapping></qti-response-declaration>",
+            false,
+        );
+        assert_eq!(
+            with_items(
+                &test_document(SCORE, sections, processing),
+                &[("a.xml", item)]
+            ),
+            [
+                "8:66: qti-inside has the coordinates 50%,50%,10 in percentages, which no image \
+                 anchors: a percentage is of the image of the graphic interaction the area's \
+                 variable is bound to (interpretation INT-091)",
+                "8:207: qti-map-response-point maps I.RESPONSE, whose area mapping holds an area \
+                 in percentages, which no image anchors: a percentage is of the image of the \
+                 graphic interaction the area's variable is bound to (interpretation INT-091)",
+            ]
+        );
+    }
+
+    /// qti/content-model#Item variable a test reads
+    #[test]
+    fn a_test_reads_what_its_items_declare_as_its_expressions_need() {
+        let item = item_declaring(
+            "<qti-response-declaration identifier=\"RESPONSE\" cardinality=\"single\" base-type=\"identifier\"/><qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\"/><qti-template-declaration identifier=\"T\" cardinality=\"single\" base-type=\"integer\"/>",
+            false,
+        );
+        let sections = "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"><qti-pre-condition><qti-is-null><qti-variable identifier=\"I.NOPE\"/></qti-is-null></qti-pre-condition><qti-variable-mapping source-identifier=\"SCORE\" target-identifier=\"POINTS\"/><qti-variable-mapping source-identifier=\"NOPE\" target-identifier=\"POINTS\"/><qti-template-default template-identifier=\"T\"><qti-variable identifier=\"I.SCORE\"/></qti-template-default><qti-template-default template-identifier=\"SCORE\"><qti-base-value base-type=\"integer\">1</qti-base-value></qti-template-default></qti-assessment-item-ref>\n      <qti-assessment-item-ref identifier=\"J\" href=\"a.xml\"><qti-branch-rule target=\"EXIT_TEST\"><qti-is-null><qti-variable identifier=\"I.POINTS\"/></qti-is-null></qti-branch-rule></qti-assessment-item-ref>\n    </qti-assessment-section>";
+        let processing = "  <qti-outcome-processing><qti-set-outcome-value identifier=\"SCORE\"><qti-sum><qti-variable identifier=\"I.POINTS\"/><qti-variable identifier=\"I.2.SCORE\"/><qti-variable identifier=\"I.duration\"/><qti-map-response identifier=\"J.RESPONSE\"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>";
+        assert_eq!(
+            with_items(
+                &test_document(SCORE, sections, processing),
+                &[("a.xml", item)]
+            ),
+            [
+                "5:7: qti-template-default names SCORE, which item I does not declare as a \
+                 template variable; a template default sets a template variable its item \
+                 declares (QTI 3.0.1 information model, Table 5.6.14)",
+                "5:92: qti-variable names I.NOPE, which item I does not declare",
+                "6:109: qti-variable names I.POINTS, which item I does not declare",
+                "9:153: qti-variable names I.duration, which an item that is not time-dependent \
+                 must not use (QTI 3.0.1 information model, section 2.2.2.2)",
+                "9:192: qti-map-response names J.RESPONSE, a response variable without a mapping; \
+                 it must name a response variable with a mapping",
+            ]
+        );
+    }
+
+    /// The test of interpretation INT-093 of the conformance suite.
+    #[test]
+    fn a_name_that_holds_periods_names_the_longest_reference_or_the_whole_group() {
+        let item = item_declaring(
+            "<qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\"/>",
+            false,
+        );
+        let sections = "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"S.Q\" href=\"a.xml\"/>\n      <qti-assessment-item-ref identifier=\"S.Q.B\" href=\"a.xml\"/>\n    </qti-assessment-section>\n    <qti-assessment-section identifier=\"P.1\" title=\"s\" visible=\"true\"/>";
+        let names = [
+            "S.Q.SCORE",
+            "S.Q.B.SCORE",
+            "S.Q.2.SCORE",
+            "P.1.duration",
+            "S.Q.B.NOPE",
+            "S.Q..SCORE",
+            "S.Q.0.SCORE",
+            "S.Q.4294967296.SCORE",
+            "P.2.duration",
+        ]
+        .map(|name| format!("<qti-variable identifier=\"{name}\"/>"))
+        .join("\n");
+        let processing = format!(
+            "  <qti-outcome-processing><qti-set-outcome-value identifier=\"SCORE\"><qti-sum>\n{names}</qti-sum></qti-set-outcome-value></qti-outcome-processing>"
+        );
+        assert_eq!(
+            with_items(
+                &test_document(SCORE, sections, &processing),
+                &[("a.xml", item)]
+            ),
+            [
+                "15:1: qti-variable names S.Q.B.NOPE, which item S.Q.B does not declare",
+                "16:1: qti-variable names S.Q..SCORE, which item S.Q does not declare",
+                "17:1: qti-variable names S.Q.0.SCORE, which item S.Q does not declare",
+                "18:1: qti-variable names S.Q.4294967296.SCORE, which item S.Q does not declare",
+                "19:1: qti-variable names P.2.duration, which the test does not declare",
+            ]
+        );
+    }
+}

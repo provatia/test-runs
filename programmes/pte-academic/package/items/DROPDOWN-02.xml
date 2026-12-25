@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="DROPDOWN-02" title="Soal nomor 37" adaptive="false" time-dependent="false" xml:lang="id">
+  <qti-response-declaration identifier="G1" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>B</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="G2" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>C</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="G3" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>D</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="G4" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>D</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="G5" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>B</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <p>Soal nomor 37: pilih kata yang tepat untuk setiap rumpang.</p>
+    <p xml:lang="en">Public libraries are changing. Once they were quiet rooms where people came to <qti-inline-choice-interaction response-identifier="G1"><qti-inline-choice identifier="A">arrive</qti-inline-choice><qti-inline-choice identifier="B">borrow</qti-inline-choice><qti-inline-choice identifier="C">borrowing</qti-inline-choice><qti-inline-choice identifier="D">borrows</qti-inline-choice></qti-inline-choice-interaction> books. Today many of them are also <qti-inline-choice-interaction response-identifier="G2"><qti-inline-choice identifier="A">crowds</qti-inline-choice><qti-inline-choice identifier="B">enjoy</qti-inline-choice><qti-inline-choice identifier="C">lively</qti-inline-choice><qti-inline-choice identifier="D">loudly</qti-inline-choice></qti-inline-choice-interaction> places, with computers and language classes. Some towns have <qti-inline-choice-interaction response-identifier="G3"><qti-inline-choice identifier="A">build</qti-inline-choice><qti-inline-choice identifier="B">building</qti-inline-choice><qti-inline-choice identifier="C">builds</qti-inline-choice><qti-inline-choice identifier="D">built</qti-inline-choice></qti-inline-choice-interaction> libraries beside parks, so that parents can read <qti-inline-choice-interaction response-identifier="G4"><qti-inline-choice identifier="A">because of</qti-inline-choice><qti-inline-choice identifier="B">despite</qti-inline-choice><qti-inline-choice identifier="C">during</qti-inline-choice><qti-inline-choice identifier="D">while</qti-inline-choice></qti-inline-choice-interaction> their children play. The result is a place that <qti-inline-choice-interaction response-identifier="G5"><qti-inline-choice identifier="A">belong</qti-inline-choice><qti-inline-choice identifier="B">belongs</qti-inline-choice><qti-inline-choice identifier="C">includes</qti-inline-choice><qti-inline-choice identifier="D">owns</qti-inline-choice></qti-inline-choice-interaction> to everyone, whatever their age.</p>
+    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="EXPLANATION" show-hide="show">
+      <qti-content-body>
+        <p>Pembahasan soal nomor 37.</p>
+      </qti-content-body>
+    </qti-feedback-block>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-is-null>
+          <qti-variable identifier="G1"/>
+        </qti-is-null>
+      </qti-response-if>
+      <qti-response-else-if>
+        <qti-match>
+          <qti-variable identifier="G1"/>
+          <qti-correct identifier="G1"/>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"/>
+            <qti-base-value base-type="float">1</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-else-if>
+    </qti-response-condition>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-is-null>
+          <qti-variable identifier="G2"/>
+        </qti-is-null>
+      </qti-response-if>
+      <qti-response-else-if>
+        <qti-match>
+          <qti-variable identifier="G2"/>
+          <qti-correct identifier="G2"/>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"/>
+            <qti-base-value base-type="float">1</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-else-if>
+    </qti-response-condition>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-is-null>
+          <qti-variable identifier="G3"/>
+        </qti-is-null>
+      </qti-response-if>
+      <qti-response-else-if>
+        <qti-match>
+          <qti-variable identifier="G3"/>
+          <qti-correct identifier="G3"/>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"/>
+            <qti-base-value base-type="float">1</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-else-if>
+    </qti-response-condition>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-is-null>
+          <qti-variable identifier="G4"/>
+        </qti-is-null>
+      </qti-response-if>
+      <qti-response-else-if>
+        <qti-match>
+          <qti-variable identifier="G4"/>
+          <qti-correct identifier="G4"/>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"/>
+            <qti-base-value base-type="float">1</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-else-if>
+    </qti-response-condition>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-is-null>
+          <qti-variable identifier="G5"/>
+        </qti-is-null>
+      </qti-response-if>
+      <qti-response-else-if>
+        <qti-match>
+          <qti-variable identifier="G5"/>
+          <qti-correct identifier="G5"/>
+        </qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="SCORE"/>
+            <qti-base-value base-type="float">1</qti-base-value>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-else-if>
+    </qti-response-condition>
+    <qti-set-outcome-value identifier="FEEDBACK">
+      <qti-base-value base-type="identifier">EXPLANATION</qti-base-value>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

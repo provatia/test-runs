@@ -1,0 +1,45 @@
+{
+  "title": "An active additional-directions support presents, at an item body, a stimulus body, and each block and inline of template content, feedback, and rubric that refers to a catalog, the additional-directions card of that catalog",
+  "features": ["I-11", "I-14", "A-5", "I-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-5 additional-directions",
+      "quote": "When item content contains additional-directions within a catalog, that content is presented to candidates who have the support listed in their PNP."
+    }
+  ],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Directions at the qti-item-body element."
+      },
+      {
+        "text": "Directions at the qti-stimulus-body element."
+      },
+      {
+        "text": "Directions at the qti-feedback-inline element."
+      },
+      {
+        "text": "Directions at the qti-template-inline element."
+      },
+      {
+        "text": "Directions at the qti-feedback-block element."
+      },
+      {
+        "text": "Directions at the qti-template-block element."
+      },
+      {
+        "text": "Directions at the qti-rubric-block element."
+      }
+    ]
+  }
+}

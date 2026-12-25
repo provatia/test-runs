@@ -1,0 +1,126 @@
+{
+  "decisive-traits": {
+    "verdict": "met",
+    "runs": [
+      "scores.json",
+      "browser: program marks traits",
+      "browser: all scores read"
+    ]
+  },
+  "device-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: device check"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: refused at the check"]
+  },
+  "kinds-of-question": {
+    "verdict": "met",
+    "runs": [
+      "scores.json",
+      "browser: kinds of question read",
+      "browser: kinds of question heard"
+    ]
+  },
+  "marker-scored-response": {
+    "verdict": "met",
+    "runs": ["scores.json", "browser: marker marks traits"]
+  },
+  "microphone-tone-and-silence": {
+    "verdict": "met",
+    "runs": ["browser: spoken answer recorded"]
+  },
+  "no-return-to-ended-part": {
+    "verdict": "met",
+    "runs": ["time-limit.json"]
+  },
+  "no-return-to-previous-question": {
+    "verdict": "met",
+    "runs": ["question-time-limit.json"]
+  },
+  "part-score": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "part-scores-shown-to-candidate": {
+    "verdict": "met",
+    "runs": ["browser: all scores read"]
+  },
+  "points-for-each-right-part": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "question-counts-for-two-skills": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "reading-time-before-recording": {
+    "verdict": "met",
+    "runs": ["browser: silence to read in"]
+  },
+  "recording-plays-once-by-itself": {
+    "verdict": "met",
+    "runs": ["recording.json", "browser: recording plays once"]
+  },
+  "remaining-time-shown": {
+    "verdict": "met",
+    "runs": ["browser: time left"]
+  },
+  "report-downloaded-by-candidate": {
+    "verdict": "met",
+    "runs": ["browser: report downloaded"]
+  },
+  "report-verified-by-code": {
+    "verdict": "met",
+    "runs": ["browser: report verified by code"]
+  },
+  "response-marked-by-a-program": {
+    "verdict": "met",
+    "runs": ["browser: program marks traits"]
+  },
+  "results-released-later": {
+    "verdict": "met",
+    "runs": ["browser: result after release"]
+  },
+  "scaled-score-from-a-table": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "spoken-response-recorded": {
+    "verdict": "met",
+    "runs": ["browser: spoken answer recorded"]
+  },
+  "time-limit-of-a-part": {
+    "verdict": "met",
+    "runs": ["time-limit.json"]
+  },
+  "time-limit-per-question": {
+    "verdict": "met",
+    "runs": ["question-time-limit.json"]
+  },
+  "traits-of-one-response": {
+    "verdict": "met",
+    "runs": [
+      "scores.json",
+      "browser: program marks traits",
+      "browser: marker marks traits"
+    ]
+  },
+  "unscored-items": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "volume-control": {
+    "verdict": "met",
+    "runs": ["browser: volume"]
+  },
+  "word-count-shown": {
+    "verdict": "met",
+    "runs": ["browser: word count"]
+  },
+  "writing-box-keeps-text-in": {
+    "verdict": "met",
+    "runs": ["browser: writing box keeps text in"]
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "screens": [
+    {
+      "screen": "Before the test",
+      "statements": [
+        {
+          "statement": "An applicant who has registered and paid takes a test of their device and a simulation of the test before it.",
+          "cites": [
+            {
+              "document": "S2",
+              "at": "first paragraph",
+              "quote": "Peserta yang telah menyelesaikan pendaftaran dan pembayaran wajib mengikuti uji perangkat dan simulasi ujian."
+            },
+            {
+              "document": "S3",
+              "at": "Simulasi Ujian, Catatan Penting",
+              "quote": "Setelah uji perangkat, hindari perubahan besar pada perangkat"
+            }
+          ],
+          "demands": ["device-check-before-start"],
+          "note": "The page of Gelombang 3 asks for the simulation alone, and still speaks of what follows the test of the device."
+        },
+        {
+          "statement": "The candidate opens Safe Exam Browser with the configuration file of the test, downloaded from their dashboard before the day.",
+          "cites": [
+            {
+              "document": "S3",
+              "at": "Panduan Ujian",
+              "quote": "Buka file konfigurasi SEB yang digunakan untuk simulasi dan ujian yang telah diunduh di dashboard pendaftaran masing-masing"
+            }
+          ],
+          "demands": ["seb-config-at-start", "seb-config-key"]
+        },
+        {
+          "statement": "The candidate sits the test at home, in Safe Exam Browser joined to a proctoring service, which watches the screen and the candidate by camera and stores the video.",
+          "cites": [
+            {
+              "document": "RUN",
+              "at": "second paragraph",
+              "quote": "menggunakan aplikasi Safe Exam Browser (SEB) versi terbaru yang terintegrasi dengan sistem proctoring (pengawasan digital berbasis kamera dan AI)"
+            },
+            {
+              "document": "KAK",
+              "at": "ruang lingkup",
+              "quote": "Penyimpanan data video dalam hal keperluan validasi hasil ujian"
+            }
+          ],
+          "demands": [
+            "proctoring-service-linked",
+            "video-proctoring-in-provatia"
+          ],
+          "note": "Universitas Indonesia buys the proctoring from a service by tender; Provatia links such a service, and records no camera itself."
+        }
+      ]
+    },
+    {
+      "screen": "Safe Exam Browser",
+      "statements": [
+        {
+          "statement": "A test system that requires Safe Exam Browser serves a request only with the hash of the Config Key of its configuration, sent in a header of each request or read through its JavaScript interface.",
+          "cites": [
+            {
+              "document": "SEBCK",
+              "at": "Config Key",
+              "quote": "Compare the resulting hash string with the one received in the custom header in each HTTP request"
+            }
+          ],
+          "demands": ["seb-config-key"]
+        },
+        {
+          "statement": "It also accepts the hash of any Browser Exam Key it lists of the versions of Safe Exam Browser its candidates run.",
+          "cites": [
+            {
+              "document": "SEBBEK",
+              "at": "p. 3",
+              "quote": "Take the requested absolute URL and create a SHA256 hash value from the absolute URL and each Browser Exam Key"
+            }
+          ],
+          "demands": ["seb-browser-exam-key"]
+        },
+        {
+          "statement": "A key that does not match refuses the start, and during the test saves the answers and stops it until a supervisor unlocks it.",
+          "cites": [
+            {
+              "document": "SEBCK",
+              "at": "Config Key",
+              "quote": "If the exam was already running, then save all results entered until now, stop the exam and inform the user."
+            }
+          ],
+          "demands": ["seb-mismatch-stops"]
+        },
+        {
+          "statement": "The page after the test links to the quit address of the configuration, and no page of the test links elsewhere.",
+          "cites": [
+            {
+              "document": "SEBI",
+              "at": "section 3",
+              "quote": "place a hyperlink with this exact same URL on the page which is displayed after the exam was submitted"
+            },
+            {
+              "document": "SEBI",
+              "at": "section 5",
+              "quote": "Don't display any links inside an exam"
+            }
+          ],
+          "demands": ["seb-quit", "no-links-out-of-attempt"]
+        }
+      ]
+    },
+    {
+      "screen": "The test",
+      "statements": [
+        {
+          "statement": "The candidate takes PEKA, of verbal, quantitative, and logical subtests, and then English, of structure and written expression and of vocabulary and reading comprehension, each subtest with its own time.",
+          "cites": [
+            {
+              "document": "S3",
+              "at": "table Materi Ujian SIMAK Pascasarjana"
+            }
+          ],
+          "demands": ["time-limit-of-a-part", "no-return-to-ended-part"]
+        },
+        {
+          "statement": "The questions follow the clock: a candidate who comes late works only on the subtest under way, and is given no time for what they missed.",
+          "cites": [
+            {
+              "document": "S3",
+              "at": "tata tertib",
+              "quote": "Soal sesuai waktu berjalan. Peserta hanya akan dapat mengerjakan soal yang sedang berlangsung apabila terlambat (tidak dari awal)"
+            },
+            {
+              "document": "S3",
+              "at": "tata tertib",
+              "quote": "Tidak ada penambahan waktu bagi yang terlambat."
+            }
+          ],
+          "demands": ["subtests-on-the-clock"]
+        },
+        {
+          "statement": "A right answer of PEKA scores 4, a wrong one −1, and a question left blank 0; one of English scores 1, and a wrong or blank one 0.",
+          "cites": [
+            {
+              "document": "S3",
+              "at": "table Materi Ujian SIMAK Pascasarjana",
+              "quote": "Benar +4 Salah -1 Kosong 0"
+            },
+            {
+              "document": "S3",
+              "at": "table Materi Ujian SIMAK Pascasarjana",
+              "quote": "Benar +1 Salah 0 Kosong 0"
+            }
+          ],
+          "demands": ["score-by-option-weight", "part-score"]
+        }
+      ]
+    },
+    {
+      "screen": "Results",
+      "statements": [
+        {
+          "statement": "The result is read later through the applicant's account.",
+          "cites": [
+            {
+              "document": "S2",
+              "at": "note to the table",
+              "quote": "Penilaian terkait SIMAK dapat dilihat di enrollment.ui.ac.id"
+            }
+          ],
+          "demands": ["results-released-later"]
+        }
+      ]
+    }
+  ]
+}

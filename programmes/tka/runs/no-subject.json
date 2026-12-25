@@ -1,0 +1,68 @@
+{
+  "title": "A candidate who chose no subject ends with Matematika, and meets none of the subjects to choose",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-10-26T07:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-10-26T07:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:25+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "matematika",
+            "item": "MAT-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:35+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "position": null
+        }
+      }
+    }
+  ]
+}

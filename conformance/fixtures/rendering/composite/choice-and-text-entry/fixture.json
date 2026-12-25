@@ -1,0 +1,50 @@
+{
+  "title": "An item with a choice and a text entry interaction shows both, and the responses hold the answer to each",
+  "features": ["I-17", "Q-2", "Q-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-17 Composite Items",
+      "quote": "Support for multiple interactions within a single item."
+    }
+  ],
+  "scenarios": ["player/rendering#Composite item"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "PLANET",
+      "choice": "Mars"
+    },
+    {
+      "type": "type",
+      "interaction": "MOONS",
+      "text": "2"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "PLANET": {
+        "base": {
+          "identifier": "Mars"
+        }
+      },
+      "MOONS": {
+        "base": {
+          "integer": 2
+        }
+      }
+    },
+    "shown": [
+      {
+        "text": "Mars",
+        "within": {
+          "interaction": "PLANET",
+          "choice": "Mars"
+        }
+      }
+    ]
+  }
+}

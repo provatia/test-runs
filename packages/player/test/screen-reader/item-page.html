@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Item</title>
+    <link rel="stylesheet" href="/bundle/tokens.css" />
+    <script type="module">
+      // A host page that places the item renderer alone, as a lesson page
+      // would: the item document `item.xml` at the base URL in the query,
+      // against which the item's own files resolve, in the page's language.
+      import { loadLocale } from "/bundle/provatia-player.js";
+
+      const base = new URL(
+        new URLSearchParams(location.search).get("base") ?? "",
+        location.href,
+      );
+      const item = document.createElement("provatia-item");
+      item.locale = await loadLocale([document.documentElement.lang]);
+      item.base = base.href;
+      item.markup = await (await fetch(new URL("item.xml", base))).text();
+      document.body.append(item);
+    </script>
+  </head>
+  <body></body>
+</html>

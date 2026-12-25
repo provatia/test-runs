@@ -1,0 +1,752 @@
+//! Why a saved session does not restore with the content given: a version or
+//! a shape this build does not read, a plan that is not whole or not of the
+//! test, and a state no input leaves.
+
+use provatia_qti::{AssessmentItem, Identifier};
+use provatia_qti_runtime::{
+    ItemContent, ItemSession, Move, RestoreError, Restored, SavedTestSession, TestSession,
+};
+use serde_json::{Value as Json, json};
+
+use crate::support::{
+    self, at, choice, held, individual, individual_with, key, plan, restore_failure, stored_session,
+};
+
+#[test]
+fn a_session_restored_with_only_its_items_rejects_keys_no_plan_of_its_test_holds() {
+    let content = individual();
+    let session = TestSession::new(&content, at(0), 3);
+    let restore_failure = |saved: &SavedTestSession| {
+        TestSession::restore_items(&content, saved)
+            .map(|_| ())
+            .expect_err("the keys belong to no plan")
+    };
+    let mut repeated = session.save();
+    repeated
+        .items
+        .get_mut(&1)
+        .expect("the test has I2")
+        .reference = Identifier::from_static("I1");
+    assert!(matches!(
+        restore_failure(&repeated),
+        RestoreError::ReferenceMismatch(reference) if reference.as_str() == "I1"
+    ));
+    let mut elsewhere = held(&session.save(), &[1]);
+    elsewhere
+        .items
+        .get_mut(&1)
+        .expect("the test has I2")
+        .reference = Identifier::from_static("I1");
+    assert!(
+        matches!(
+            restore_failure(&elsewhere),
+            RestoreError::ReferenceMismatch(reference) if reference.as_str() == "I1"
+        ),
+        "the content fixes I1 at the first position"
+    );
+}
+
+/// qti/test-processing#Saved session naming an item the test lacks
+#[test]
+fn a_session_saved_with_other_content_is_rejected_naming_what_the_content_lacks() {
+    let content = individual();
+    let mut session = TestSession::new(&content, at(0), 3);
+    session
+        .navigate(&content, at(0), Move::To(key("I2")))
+        .expect("the second item is available");
+    let without_second = individual_with(|test| {
+        test.replace(
+            r#"<qti-assessment-item-ref identifier="I2" href="item-2.xml"/>"#,
+            "",
+        )
+    });
+    let error = TestSession::restore(&without_second, &session.save(), Restored::All)
+        .map(|_| ())
+        .expect_err("the session names I2");
+    assert!(matches!(
+        &error,
+        RestoreError::UnknownReference(reference) if reference.as_str() == "I2"
+    ));
+    assert_eq!(
+        error.to_string(),
+        "the saved session names I2, which the test's content lacks"
+    );
+}
+
+/// qti/test-processing#Saved session naming a section as an item reference
+#[test]
+fn a_section_saved_as_an_item_reference_is_rejected_naming_it() {
+    let content = individual();
+    let session = TestSession::new(&content, at(0), 3);
+    let mut saved = session.save();
+    saved.items.get_mut(&0).expect("the test has I1").reference = Identifier::from_static("S1");
+    assert!(matches!(
+        restore_failure(&content, &saved),
+        RestoreError::UnknownReference(reference) if reference.as_str() == "S1"
+    ));
+    let mut part_as_section = session.save();
+    part_as_section
+        .items
+        .get_mut(&0)
+        .expect("the test has I1")
+        .instance["state"]["sections"] = json!(["P1"]);
+    assert!(matches!(
+        restore_failure(&content, &part_as_section),
+        RestoreError::UnknownReference(reference) if reference.as_str() == "P1"
+    ));
+}
+
+/// qti/test-processing#Saved session presenting an item at another position
+/// qti/test-processing#Saved session lacking an item
+#[test]
+fn a_session_presenting_the_items_otherwise_than_the_content_is_rejected_naming_the_item() {
+    let content = individual();
+    let session = TestSession::new(&content, at(0), 3);
+    let mut repeated = session.save();
+    repeated
+        .items
+        .get_mut(&1)
+        .expect("the test has I2")
+        .reference = Identifier::from_static("I1");
+    assert!(matches!(
+        restore_failure(&content, &repeated),
+        RestoreError::ReferenceMismatch(reference) if reference.as_str() == "I1"
+    ));
+    let mut missing = session.save();
+    missing.items.remove(&1);
+    assert!(matches!(
+        restore_failure(&content, &missing),
+        RestoreError::MissingReference(reference) if reference.as_str() == "I2"
+    ));
+    assert!(
+        TestSession::restore(
+            &content,
+            &missing,
+            Restored::Held(&plan(&session, &content))
+        )
+        .is_ok(),
+        "a session restored with some of its items may lack the others"
+    );
+    let mut outside_its_section = session.save();
+    outside_its_section
+        .items
+        .get_mut(&1)
+        .expect("the test has I2")
+        .instance["state"]["sections"] = json!([]);
+    assert!(matches!(
+        restore_failure(&content, &outside_its_section),
+        RestoreError::ReferenceMismatch(reference) if reference.as_str() == "I2"
+    ));
+    let mut other_categories = session.save();
+    other_categories
+        .items
+        .get_mut(&0)
+        .expect("the test has I1")
+        .instance["state"]["categories"] = json!(["hard"]);
+    assert!(matches!(
+        restore_failure(&content, &other_categories),
+        RestoreError::ReferenceMismatch(reference) if reference.as_str() == "I1"
+    ));
+}
+
+/// qti/test-processing#Saved session lacking its last item
+#[test]
+fn a_session_lacking_the_last_item_of_its_plan_is_rejected() {
+    let content = support::test("ordering/shuffle-with-fixed");
+    let mut saved = TestSession::new(&content, at(0), 3).save();
+    saved.items.remove(&3);
+    let error = TestSession::restore(&content, &saved, Restored::All)
+        .map(|_| ())
+        .expect_err("the plan has four items");
+    assert!(matches!(error, RestoreError::PlanGap(3)), "{error}");
+    let keys = plan(&TestSession::new(&content, at(0), 3), &content);
+    let error = TestSession::restore(&content, &saved, Restored::Held(&keys[..3]))
+        .map(|_| ())
+        .expect_err("the plan restored has three items");
+    assert!(
+        matches!(
+            error,
+            RestoreError::PlanLength {
+                saved: 4,
+                restored: 3
+            }
+        ),
+        "{error}"
+    );
+}
+
+/// The reference is named only where the content alone decides which item
+/// stood at the position.
+#[test]
+fn a_session_lacking_an_item_between_others_is_rejected_naming_it_where_the_order_is_fixed() {
+    let lacking_second = |shuffled: &str| {
+        let items = ["I1", "I2", "I3"]
+            .map(|item| support::item_ref(item, ""))
+            .concat();
+        let held = support::section("S1", &(shuffled.to_owned() + &items));
+        let content = support::points(&[support::test_part("P1", ["linear", "individual"], &held)]);
+        let mut saved = TestSession::new(&content, at(0), 3).save();
+        saved.items.remove(&1);
+        restore_failure(&content, &saved)
+    };
+    let fixed = lacking_second("");
+    assert!(
+        matches!(&fixed, RestoreError::MissingReference(item) if item.as_str() == "I2"),
+        "{fixed}"
+    );
+    let shuffled = lacking_second(r#"<qti-ordering shuffle="true"/>"#);
+    assert!(matches!(shuffled, RestoreError::PlanGap(1)), "{shuffled}");
+}
+
+/// qti/item-processing#Saved variable the item does not declare
+#[test]
+fn an_item_session_holding_an_undeclared_variable_is_rejected_naming_it() {
+    let item = support::item("choice/single-selection");
+    let session = ItemSession::new(&item, 3);
+    let mut saved = session.save();
+    saved["state"]["outcomes"]["HINT"] = json!({ "single": { "boolean": true } });
+    let error = ItemSession::restore(&item, &saved)
+        .map(|_| ())
+        .expect_err("the item declares no HINT");
+    assert!(matches!(
+        &error,
+        RestoreError::UndeclaredVariable(variable) if variable.as_str() == "HINT"
+    ));
+    assert_eq!(
+        error.to_string(),
+        "the saved session holds HINT, which the content does not declare"
+    );
+}
+
+/// qti/item-processing#Saved session lacking a declared variable
+#[test]
+fn an_item_session_missing_a_declared_variable_is_rejected_naming_it() {
+    let item = support::item("choice/single-selection");
+    let session = ItemSession::new(&item, 3);
+    let mut saved = session.save();
+    saved["state"]["outcomes"]
+        .as_object_mut()
+        .expect("the outcomes are an object")
+        .remove("SCORE");
+    let error = ItemSession::restore(&item, &saved)
+        .map(|_| ())
+        .expect_err("the item declares SCORE");
+    assert!(matches!(
+        &error,
+        RestoreError::MissingVariable(variable) if variable.as_str() == "SCORE"
+    ));
+    assert_eq!(
+        error.to_string(),
+        "the saved session holds no value of SCORE, which the content declares"
+    );
+}
+
+/// qti/test-processing#Saved test outcome the test does not declare
+/// qti/test-processing#Saved test outcome of another base type
+/// qti/test-processing#Saved session lacking a test outcome
+#[test]
+fn a_test_session_whose_outcomes_differ_from_the_declarations_is_rejected_naming_them() {
+    let content = individual();
+    let session = TestSession::new(&content, at(0), 3);
+    let mut undeclared = session.save();
+    undeclared.test["state"]["outcomes"]["BONUS"] = json!({ "single": { "float": 1.0 } });
+    assert!(matches!(
+        restore_failure(&content, &undeclared),
+        RestoreError::UndeclaredVariable(variable) if variable.as_str() == "BONUS"
+    ));
+    let mut mistyped = session.save();
+    mistyped.test["state"]["outcomes"]["SCORE"] = json!({ "single": { "integer": 1 } });
+    assert!(matches!(
+        restore_failure(&content, &mistyped),
+        RestoreError::MistypedVariable(variable) if variable.as_str() == "SCORE"
+    ));
+    let mut missing = session.save();
+    missing.test["state"]["outcomes"] = json!({});
+    assert!(matches!(
+        restore_failure(&content, &missing),
+        RestoreError::MissingVariable(variable) if variable.as_str() == "SCORE"
+    ));
+}
+
+/// qti/item-processing#Saved value of another base type
+#[test]
+fn an_item_session_holding_a_value_of_another_base_type_is_rejected_naming_it() {
+    let item = support::item("choice/single-selection");
+    let mut session = ItemSession::new(&item, 3);
+    session.begin(&item, at(0)).expect("the attempt begins");
+    session
+        .respond(&item, choice("ChoiceA"))
+        .expect("the response is recorded");
+    let text = ItemContent::new(
+        AssessmentItem::read(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="Planets" time-dependent="false">
+                 <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+                 <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+               </qti-assessment-item>"#,
+        )
+        .expect("the item reads"),
+    ).expect("the runtime runs the item");
+    let error = ItemSession::restore(&text, &session.save())
+        .map(|_| ())
+        .expect_err("RESPONSE holds an identifier");
+    assert!(matches!(
+        &error,
+        RestoreError::MistypedVariable(variable) if variable.as_str() == "RESPONSE"
+    ));
+}
+
+/// qti/item-processing#Saved order naming a missing choice
+#[test]
+fn an_item_session_ordering_a_choice_the_interaction_lacks_is_rejected_naming_it() {
+    let item = support::item("choice/single-selection");
+    let session = ItemSession::new(&item, 3);
+    let mut saved = session.save();
+    saved["state"]["choiceOrders"]["RESPONSE"] =
+        json!(["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"]);
+    let error = ItemSession::restore(&item, &saved)
+        .map(|_| ())
+        .expect_err("the interaction has no ChoiceD");
+    assert!(matches!(
+        &error,
+        RestoreError::UnknownChoice { response, choice }
+            if response.as_str() == "RESPONSE" && choice.as_str() == "ChoiceD"
+    ));
+    let mut repeated = session.save();
+    repeated["state"]["choiceOrders"]["RESPONSE"] = json!(["ChoiceA", "ChoiceA", "ChoiceC"]);
+    assert!(matches!(
+        ItemSession::restore(&item, &repeated).map(|_| ()),
+        Err(RestoreError::ChoiceOrder(response)) if response.as_str() == "RESPONSE"
+    ));
+}
+
+#[test]
+fn an_item_session_lacking_the_order_of_a_choice_interaction_is_rejected_naming_it() {
+    let item = support::item("choice/single-selection");
+    let session = ItemSession::new(&item, 3);
+    let mut saved = session.save();
+    saved["state"]["choiceOrders"] = json!({});
+    let error = ItemSession::restore(&item, &saved)
+        .map(|_| ())
+        .expect_err("the item has a choice interaction bound to RESPONSE");
+    assert!(matches!(
+        &error,
+        RestoreError::ChoiceOrder(response) if response.as_str() == "RESPONSE"
+    ));
+}
+
+#[test]
+fn a_form_of_another_version_or_a_misplaced_part_is_rejected() {
+    let content = individual();
+    let mut session = TestSession::new(&content, at(0), 3);
+    session
+        .begin(&content, at(0))
+        .expect("the first item begins");
+    let saved = session.save();
+
+    let mut misplaced = saved.clone();
+    misplaced.items.insert(2, saved.items[&0].clone());
+    assert!(matches!(
+        restore_failure(&content, &misplaced),
+        RestoreError::ItemOutsideTest {
+            position: 2,
+            items: 2
+        }
+    ));
+    for (given, what) in [
+        (json!([[0, 3]]), "a third item given"),
+        (json!([[1, 2]]), "the current item not given"),
+    ] {
+        let mut misgiven = saved.clone();
+        misgiven.test["state"]["given"] = given;
+        let failure = restore_failure(&content, &misgiven);
+        assert!(
+            matches!(failure, RestoreError::PositionOutsideTest),
+            "{what}: {failure}"
+        );
+    }
+    let mut outside = saved.clone();
+    outside.test["state"]["position"] = 2.into();
+    assert!(matches!(
+        restore_failure(&content, &outside),
+        RestoreError::PositionOutsideTest
+    ));
+    let mut later_instance = saved.clone();
+    later_instance
+        .items
+        .get_mut(&1)
+        .expect("the test has I2")
+        .instance["version"] = 2.into();
+    assert!(matches!(
+        restore_failure(&content, &later_instance),
+        RestoreError::Version(2)
+    ));
+
+    let item = content
+        .item(&Identifier::from_static("I1"))
+        .expect("the test has I1");
+    let item_failure = |part: Json| {
+        ItemSession::restore(item, &part)
+            .map(|_| ())
+            .expect_err("the part does not restore")
+    };
+    let first = saved.items[&0]
+        .session
+        .clone()
+        .expect("the first item's session has been needed");
+    let mut later = first.clone();
+    later["version"] = 2.into();
+    assert!(matches!(item_failure(later), RestoreError::Version(2)));
+    assert!(matches!(
+        item_failure(json!({ "state": {} })),
+        RestoreError::NoVersion
+    ));
+    assert!(matches!(
+        item_failure(json!({ "version": 1 })),
+        RestoreError::NoState
+    ));
+    let mut malformed = first;
+    malformed["state"] = "interacting".into();
+    assert!(matches!(
+        item_failure(malformed),
+        RestoreError::Malformed(_)
+    ));
+}
+
+/// An item that declares the context variable `LEVEL`, the response
+/// `RESPONSE`, the outcome `SCORE`, and the template variable `A`, and
+/// processes nothing.
+fn declaring() -> ItemContent {
+    support::item_from(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="saved" title="Saved" time-dependent="false">
+             <qti-context-declaration identifier="LEVEL" cardinality="single" base-type="integer"/>
+             <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
+             <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+             <qti-template-declaration identifier="A" cardinality="single" base-type="integer"/>
+           </qti-assessment-item>"#,
+    )
+}
+
+/// Whether `session` of [`declaring`], saved with the members `edits` of its
+/// state replaced, restores.
+fn restore_edited(session: &ItemSession, edits: &[(&str, Json)]) -> Result<(), RestoreError> {
+    let mut saved = session.save();
+    for (member, value) in edits {
+        saved["state"][*member] = value.clone();
+    }
+    ItemSession::restore(&declaring(), &saved).map(drop)
+}
+
+#[test]
+fn an_item_session_in_no_state_its_lifecycle_reaches_is_rejected() {
+    let item = declaring();
+    let initial = crate::attempts::allowing(&item, 1);
+    let mut open = initial.clone();
+    open.begin(&item, at(0)).expect("the attempt begins");
+    let mut suspended = open.clone();
+    suspended
+        .suspend(&item, at(1_000))
+        .expect("the attempt is suspended");
+    let mut closed = open.clone();
+    closed.submit(&item, at(1_000)).expect("the attempt ends");
+    let mut awaiting = crate::attempts::allowing(&item, 2);
+    awaiting.begin(&item, at(0)).expect("the attempt begins");
+    awaiting.submit(&item, at(1_000)).expect("the attempt ends");
+    let mut last = awaiting.clone();
+    last.begin(&item, at(2_000))
+        .expect("the last attempt begins");
+
+    for session in [&initial, &open, &suspended, &closed, &awaiting, &last] {
+        assert!(restore_edited(session, &[]).is_ok());
+    }
+    let uncounted = json!("uncounted");
+    assert!(
+        restore_edited(&open, &[("endedAttempt", uncounted.clone())]).is_ok(),
+        "an attempt not counted leaves the one allowed"
+    );
+    assert!(
+        restore_edited(&initial, &[("state", json!("closed"))]).is_ok(),
+        "an item never attempted may close"
+    );
+    let since = open.save()["state"]["interactingSince"].clone();
+    for (session, member, value) in [
+        (&initial, "numAttempts", i64::MAX.into()),
+        (&initial, "durationMilliseconds", 5_000.into()),
+        (&initial, "completionStatus", "unknown".into()),
+        (&initial, "endedAttempt", uncounted.clone()),
+        (&initial, "interactingSince", since.clone()),
+        (&initial, "numAttempts", 1.into()),
+        (&open, "interactingSince", Json::Null),
+        (&open, "externallyScored", json!(["SCORE"])),
+        (&open, "endedAttempt", "counted".into()),
+        (&suspended, "interactingSince", since.clone()),
+        (&suspended, "numAttempts", 0.into()),
+        (&closed, "endedAttempt", uncounted),
+        (&closed, "interactingSince", since),
+        (&last, "numAttempts", 3.into()),
+        (&last, "maxAttempts", 1.into()),
+    ] {
+        assert!(
+            matches!(
+                restore_edited(session, &[(member, value.clone())]),
+                Err(RestoreError::Lifecycle)
+            ),
+            "{member} {value}"
+        );
+    }
+}
+
+#[test]
+fn an_item_session_holding_values_the_item_does_not_declare_or_of_another_type_is_rejected() {
+    let item = declaring();
+    let mut closed = crate::attempts::allowing(&item, 1);
+    closed.begin(&item, at(0)).expect("the attempt begins");
+    closed.submit(&item, at(1_000)).expect("the attempt ends");
+    let five = json!({ "single": { "integer": 5 } });
+    for (member, variable) in [
+        ("correctResponses", "SCORE"),
+        ("correctResponses", "GONE"),
+        ("defaults", "LEVEL"),
+        ("defaults", "GONE"),
+    ] {
+        assert!(
+            matches!(
+                restore_edited(&closed, &[(member, json!({ variable: five }))]),
+                Err(RestoreError::UndeclaredVariable(undeclared)) if undeclared.as_str() == variable
+            ),
+            "{member} {variable}"
+        );
+    }
+    assert!(matches!(
+        restore_edited(&closed, &[("defaults", json!({ "SCORE": five }))]),
+        Err(RestoreError::MistypedVariable(variable)) if variable.as_str() == "SCORE"
+    ));
+    assert!(matches!(
+        restore_edited(&closed, &[("externallyScored", json!(["GONE"]))]),
+        Err(RestoreError::UndeclaredVariable(variable)) if variable.as_str() == "GONE"
+    ));
+    let text = json!({ "string": "t" });
+    for fields in [
+        json!([["testIdentifier", text], ["other", text]]),
+        json!([["testIdentifier", text], ["candidateIdentifier", { "integer": 5 }]]),
+        json!([["testIdentifier", text], ["testIdentifier", text]]),
+    ] {
+        assert!(
+            matches!(
+                restore_edited(&closed, &[("qtiContext", json!({ "record": fields }))]),
+                Err(RestoreError::MistypedVariable(variable)) if variable.as_str() == "QTI_CONTEXT"
+            ),
+            "{fields}"
+        );
+    }
+}
+
+#[test]
+fn a_session_whose_engine_outcomes_or_adaptive_sections_differ_from_the_content_is_rejected() {
+    let content = support::test("adaptive-section/two-stages");
+    let session = TestSession::new(&content, at(0), 1);
+    let saved = stored_session(&session.save());
+    let with_test = |edit: &dyn Fn(&mut Json)| {
+        let mut test = saved.test.clone();
+        edit(&mut test["state"]);
+        SavedTestSession {
+            test,
+            ..saved.clone()
+        }
+    };
+    let reserved = with_test(&|state| {
+        state["engineOutcomes"] = json!({ "duration": { "single": { "float": 1.0 } } });
+    });
+    assert!(matches!(
+        restore_failure(&content, &reserved),
+        RestoreError::UndeclaredVariable(outcome) if outcome.as_str() == "duration"
+    ));
+    let mistyped = with_test(&|state| {
+        state["engineOutcomes"] = json!({ "THETA": { "single": { "integer": 1 } } });
+    });
+    assert!(matches!(
+        restore_failure(&content, &mistyped),
+        RestoreError::MistypedVariable(outcome) if outcome.as_str() == "THETA"
+    ));
+    let missing = with_test(&|state| {
+        state["adaptive"] = json!([]);
+        state["awaiting"] = Json::Null;
+    });
+    assert!(matches!(
+        restore_failure(&content, &missing),
+        RestoreError::MissingReference(section) if section.as_str() == "S1"
+    ));
+    let beyond = with_test(&|state| state["adaptive"][0]["position"] = json!(99));
+    assert!(matches!(
+        restore_failure(&content, &beyond),
+        RestoreError::PositionOutsideTest
+    ));
+    let reported_beyond = with_test(&|state| state["adaptive"][0]["reported"] = json!(99));
+    assert!(matches!(
+        restore_failure(&content, &reported_beyond),
+        RestoreError::PositionOutsideTest
+    ));
+    let unasked = with_test(&|state| state["adaptive"][0]["requested"] = Json::Null);
+    assert!(matches!(
+        restore_failure(&content, &unasked),
+        RestoreError::Lifecycle
+    ));
+    let other_part = with_test(&|state| state["adaptive"][0]["testPart"] = json!("P2"));
+    assert!(
+        matches!(
+            restore_failure(&content, &other_part),
+            RestoreError::ReferenceMismatch(section) if section.as_str() == "S1"
+        ),
+        "the content has S1, in another test part"
+    );
+    let unknown = with_test(&|state| state["adaptive"][0]["section"] = json!("S9"));
+    assert!(matches!(
+        restore_failure(&content, &unknown),
+        RestoreError::UnknownReference(section) if section.as_str() == "S9"
+    ));
+}
+
+#[test]
+fn a_session_positioned_in_another_test_part_than_its_own_is_rejected_naming_the_part() {
+    let content = support::test("test-structure/two-test-parts");
+    let session = TestSession::new(&content, at(0), 1);
+    let saved = stored_session(&session.save());
+    let in_part = |part: &str| {
+        let mut test = saved.test.clone();
+        test["state"]["testPart"] = json!(part);
+        SavedTestSession {
+            test,
+            ..saved.clone()
+        }
+    };
+    assert!(
+        matches!(
+            restore_failure(&content, &in_part("P2")),
+            RestoreError::ReferenceMismatch(part) if part.as_str() == "P2"
+        ),
+        "the content has P2, after the part of the position"
+    );
+    assert!(matches!(
+        restore_failure(&content, &in_part("P9")),
+        RestoreError::UnknownReference(part) if part.as_str() == "P9"
+    ));
+}
+
+/// The adaptive section that ends `P1` stands at the position of `I2`, the
+/// first item of `P2`.
+#[test]
+fn a_session_answering_an_item_past_the_adaptive_section_that_ends_its_part_is_rejected() {
+    let linear = ["linear", "individual"];
+    let first = support::section("S1", &support::item_ref("I1", ""))
+        + &support::adaptive_section("A", "", &support::item_ref("Q", ""));
+    let second = support::section("S2", &support::item_ref("I2", ""));
+    let content = support::points(&[
+        support::test_part("P1", linear, &first),
+        support::test_part("P2", linear, &second),
+    ]);
+    let session = TestSession::new(&content, at(0), 1);
+    let beyond = edited(&session, |state| state["position"] = json!(1));
+    assert!(matches!(
+        restore_failure(&content, &beyond),
+        RestoreError::ReferenceMismatch(part) if part.as_str() == "P1"
+    ));
+}
+
+/// `session`, saved, with `edit` applied to the state of its test-level
+/// part.
+fn edited(session: &TestSession, edit: impl Fn(&mut Json)) -> SavedTestSession {
+    let mut saved = session.save();
+    edit(&mut saved.test["state"]);
+    saved
+}
+
+#[test]
+fn a_session_naming_a_timed_unit_the_content_lacks_is_rejected_naming_it() {
+    let content = individual();
+    let session = TestSession::new(&content, at(0), 3);
+    for (member, value) in [
+        ("partsEnded", json!(["P9"])),
+        ("partsEnded", json!(["S9"])),
+        ("durationMilliseconds", json!({ "S9": 1 })),
+        ("ended", json!(["S9"])),
+        ("grantedMilliseconds", json!({ "S9": 1 })),
+    ] {
+        let saved = edited(&session, |state| state[member] = value.clone());
+        assert!(
+            matches!(
+                restore_failure(&content, &saved),
+                RestoreError::UnknownReference(unknown) if value.to_string().contains(unknown.as_str())
+            ),
+            "{member} {value}"
+        );
+    }
+    let known = edited(&session, |state| {
+        state["grantedMilliseconds"] = json!({ "P1": 1, "S1": 1, "I1": 1 });
+    });
+    assert!(TestSession::restore(&content, &known, Restored::All).is_ok());
+}
+
+#[test]
+fn template_defaults_the_item_does_not_declare_or_of_another_type_are_rejected() {
+    let content = support::test("test-structure/template-default-nonlinear");
+    let saved = TestSession::new(&content, at(0), 3).save();
+    let with = |defaults: Json| {
+        let mut saved = saved.clone();
+        let first = saved.items.get_mut(&0).expect("the test has I1");
+        first.instance["state"]["templateDefaults"] = defaults;
+        saved
+    };
+    assert!(matches!(
+        restore_failure(&content, &with(json!({ "WEIGHT": { "single": { "integer": 5 } } }))),
+        RestoreError::UndeclaredVariable(template) if template.as_str() == "WEIGHT"
+    ));
+    assert!(matches!(
+        restore_failure(&content, &with(json!({ "POINTS": { "single": { "float": 5.0 } } }))),
+        RestoreError::MistypedVariable(template) if template.as_str() == "POINTS"
+    ));
+}
+
+/// The sections of the first part shuffle, so the content does not fix the
+/// place of each item, and still the parts follow one another.
+#[test]
+fn a_session_placing_an_item_of_a_later_part_before_an_earlier_one_is_rejected() {
+    let content = support::test_with("test-structure/two-test-parts", |test| {
+        test.replacen(
+            r#"visible="true">"#,
+            r#"visible="true"><qti-ordering shuffle="true"/>"#,
+            1,
+        )
+    });
+    let saved = TestSession::new(&content, at(0), 3).save();
+    let mut reordered = saved.clone();
+    let last = saved.items.len() - 1;
+    reordered.items.insert(0, saved.items[&last].clone());
+    reordered.items.insert(last, saved.items[&0].clone());
+    assert!(matches!(
+        restore_failure(&content, &reordered),
+        RestoreError::ReferenceMismatch(reference) if reference == saved.items[&0].reference
+    ));
+}
+
+#[test]
+fn adaptive_sections_placed_out_of_their_order_are_rejected() {
+    let linear = ["linear", "individual"];
+    let adaptive = |section: &str, item: &str| {
+        support::adaptive_section(section, "", &support::item_ref(item, ""))
+    };
+    let held = [
+        adaptive("A", "Q1"),
+        support::section("S", &support::item_ref("I1", "")),
+        adaptive("B", "Q2"),
+    ];
+    let content = support::points(&[support::test_part("P1", linear, &held.concat())]);
+    let session = TestSession::new(&content, at(0), 1);
+    let swapped = edited(&session, |state| {
+        state["position"] = json!(1);
+        state["adaptive"][0]["position"] = json!(1);
+        state["adaptive"][1]["position"] = json!(0);
+    });
+    assert!(matches!(
+        restore_failure(&content, &swapped),
+        RestoreError::PositionOutsideTest
+    ));
+}

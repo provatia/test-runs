@@ -1,0 +1,7 @@
+/*
+ * A formula, in the font that `loadFormulaFont` gives the page, and until then
+ * in the browser's own for mathematics.
+ */
+math {
+  font-family: "Provatia Formulas", math;
+}

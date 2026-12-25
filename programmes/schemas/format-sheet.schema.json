@@ -1,0 +1,947 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Format sheet",
+  "description": "One edition of a testing programme: its owners and their hosts, the documents its values cite, and its parts with their questions, time limits, and scoring. programmes/README.md describes the format.",
+  "type": "object",
+  "required": [
+    "programme",
+    "owners",
+    "documents",
+    "edition",
+    "total",
+    "reported",
+    "parts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "programme": {
+      "description": "The name its owner gives the testing programme.",
+      "type": "string",
+      "minLength": 1
+    },
+    "owners": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "hosts"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hosts": {
+            "description": "The hosts on which the owner publishes; a cited address is on one of them, or on a host below one.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+            }
+          }
+        }
+      }
+    },
+    "documents": {
+      "description": "The owners' documents that the two sheets cite, by a key of capitals and digits.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Z][A-Z0-9]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["title", "address", "read"],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "address": {
+            "type": "string",
+            "pattern": "^https://[^/?#]+([/?#].*)?$"
+          },
+          "read": {
+            "description": "The day the document was read.",
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    },
+    "edition": {
+      "$ref": "#/$defs/value",
+      "required": ["edition"],
+      "properties": {
+        "edition": {
+          "description": "The edition the sheet states, such as the regulation from which it holds.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "timeLimit": {
+      "description": "The time limit of the whole test, where its parts share one.",
+      "$ref": "#/$defs/seconds"
+    },
+    "total": {
+      "description": "The test's score, from the scores of its sections: those named in of, or else the points of every section that counts; multiplied, divided, and rounded where it says so.",
+      "$ref": "#/$defs/value",
+      "required": ["rule", "maximum"],
+      "properties": {
+        "rule": {
+          "description": "sum: the sum of the scores; mean: their mean.",
+          "enum": ["sum", "mean"]
+        },
+        "of": {
+          "description": "The identifiers of the sections with a maximum, and of the scores of several sections, whose scores the rule combines: each its converted score where it has a conversion, and its points otherwise.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "multiply": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "divide": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "roundTo": {
+          "description": "The step the score is rounded to, the half up.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "threshold": {
+          "description": "The least total with which a candidate passes.",
+          "$ref": "#/$defs/section/properties/threshold"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "rank": {
+      "description": "How the owner ranks candidates: by these scores in order, the total being total, each later one breaking the ties of those before.",
+      "$ref": "#/$defs/value",
+      "required": ["order"],
+      "properties": {
+        "order": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "reported": {
+      "description": "What the owner reports of a result, in the order a candidate reads it. Each score is either read, as test outcomes with the label each is read by, or left out with its reason, and then with the outcomes that the test computes for it, where it computes any. A final result gives the outcomes that hold a value, 20 at most.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/value",
+        "required": ["score"],
+        "oneOf": [{ "required": ["read"] }, { "required": ["leftOut"] }],
+        "dependentRequired": { "outcomes": ["leftOut"] },
+        "properties": {
+          "score": {
+            "description": "What the owner reports, in the words of the sheet.",
+            "type": "string",
+            "minLength": 1
+          },
+          "read": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["outcome", "label"],
+              "additionalProperties": false,
+              "properties": {
+                "outcome": { "$ref": "#/$defs/outcome" },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "leftOut": {
+            "type": "string",
+            "minLength": 1
+          },
+          "outcomes": { "$ref": "#/$defs/outcomes" }
+        },
+        "unevaluatedProperties": false
+      }
+    },
+    "unreported": {
+      "description": "The test outcomes that the owner reports no score for, each group with the reason that the test computes them. The points of a score that is read on its scale need no entry.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["outcomes", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "outcomes": { "$ref": "#/$defs/outcomes" },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "cohortScore": {
+      "description": "A score computed over an examination's candidates for each section that counts: the scale it is placed on, and the method.",
+      "type": "object",
+      "required": ["scale", "method"],
+      "additionalProperties": false,
+      "properties": {
+        "scale": {
+          "description": "The scale: its mean and standard deviation, or its minimum and maximum, and the decimals it is reported to.",
+          "$ref": "#/$defs/value",
+          "required": ["decimals"],
+          "properties": {
+            "mean": {
+              "type": "number"
+            },
+            "standardDeviation": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minimum": {
+              "type": "number"
+            },
+            "maximum": {
+              "type": "number"
+            },
+            "decimals": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "unevaluatedProperties": false
+        },
+        "method": {
+          "description": "standardised: the section's points standardised over the candidates; irt_2pl: the ability a two-parameter logistic model estimates from the items' parameters. Each placed on the scale.",
+          "$ref": "#/$defs/value",
+          "required": ["method"],
+          "properties": {
+            "method": {
+              "enum": ["standardised", "irt_2pl"]
+            },
+            "mean": {
+              "type": "number"
+            },
+            "standardDeviation": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "unevaluatedProperties": false
+        }
+      }
+    },
+    "scores": {
+      "description": "Scores of several sections together, each the sum of theirs.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/value",
+        "required": ["identifier", "title", "sections", "maximum"],
+        "properties": {
+          "identifier": {
+            "$ref": "#/$defs/identifier"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sections": {
+            "description": "The identifiers of the sections it sums.",
+            "type": "array",
+            "minItems": 2,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/identifier"
+            }
+          },
+          "maximum": {
+            "type": "number"
+          },
+          "scale": {
+            "$ref": "#/$defs/scale"
+          },
+          "conversion": {
+            "$ref": "#/$defs/conversion"
+          },
+          "threshold": {
+            "description": "The least score, on its scale where it has one, with which a candidate passes.",
+            "$ref": "#/$defs/section/properties/threshold"
+          }
+        },
+        "unevaluatedProperties": false
+      }
+    },
+    "stages": {
+      "description": "The final score across stages: the scores of earlier stages, which the context of the attempt holds by their identifiers, and the test's total, each as its percent of its share of its maximum, on the scale's maximum.",
+      "$ref": "#/$defs/value",
+      "required": ["identifier", "title", "earlier", "percent", "scale"],
+      "properties": {
+        "identifier": {
+          "$ref": "#/$defs/identifier"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "earlier": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["identifier", "title", "maximum", "percent"],
+            "additionalProperties": false,
+            "properties": {
+              "identifier": {
+                "$ref": "#/$defs/identifier"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "maximum": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "percent": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "percent": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "scale": {
+          "$ref": "#/$defs/value",
+          "required": ["maximum"],
+          "properties": {
+            "maximum": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "unevaluatedProperties": false
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "levels": {
+      "description": "The levels scores give, one entry for the scores that share a table: the scores it is of, by the identifiers of their outcomes, the rows of the least score of each level and its name, the least falling from row to row, and the name below the least of all, where the owner gives one.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/value",
+        "required": ["of", "table"],
+        "properties": {
+          "of": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/identifier"
+            }
+          },
+          "table": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "below": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "unevaluatedProperties": false
+      }
+    },
+    "parts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/part"
+      }
+    }
+  },
+  "$defs": {
+    "outcome": {
+      "description": "The identifier of a test outcome.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+    },
+    "outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/outcome" }
+    },
+    "value": {
+      "$ref": "sheet-definitions.schema.json#/$defs/value"
+    },
+    "identifier": {
+      "description": "The identifier of the part or section in the reference simulation.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+    },
+    "part": {
+      "description": "A test part: what a candidate moves within, under one time limit.",
+      "type": "object",
+      "required": ["identifier", "title", "sections"],
+      "additionalProperties": false,
+      "properties": {
+        "identifier": {
+          "$ref": "#/$defs/identifier"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timeLimit": {
+          "$ref": "#/$defs/seconds"
+        },
+        "minimumTime": {
+          "description": "The time before which the candidate cannot end the part.",
+          "$ref": "#/$defs/seconds"
+        },
+        "accommodatedTimeLimit": {
+          "description": "The time limit of the part for the candidates the owner names.",
+          "$ref": "#/$defs/value",
+          "required": ["seconds", "for"],
+          "properties": {
+            "seconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "for": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "unevaluatedProperties": false
+        },
+        "chosen": {
+          "description": "Present where a candidate takes the part only if they chose it, such as one subject of several; it cites where the owner says so.",
+          "$ref": "#/$defs/value",
+          "unevaluatedProperties": false
+        },
+        "recording": {
+          "description": "Present where one recording serves every question of the part, and plays on while the candidate moves between them.",
+          "$ref": "#/$defs/value",
+          "unevaluatedProperties": false
+        },
+        "navigation": {
+          "description": "How a candidate moves within the part, where not freely: linear, each question once and in order.",
+          "$ref": "#/$defs/value",
+          "required": ["mode"],
+          "properties": {
+            "mode": {
+              "enum": ["linear"]
+            }
+          },
+          "unevaluatedProperties": false
+        },
+        "routing": {
+          "description": "Of a router part: the part that follows for a candidate whose points in it reach atLeast, upper, and the one for any other, lower, who goes on past upper where there is none.",
+          "$ref": "#/$defs/value",
+          "required": ["atLeast", "upper"],
+          "properties": {
+            "atLeast": {
+              "type": "number"
+            },
+            "upper": {
+              "$ref": "#/$defs/identifier"
+            },
+            "lower": {
+              "$ref": "#/$defs/identifier"
+            }
+          },
+          "unevaluatedProperties": false
+        },
+        "sections": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/section"
+          }
+        }
+      }
+    },
+    "seconds": {
+      "$ref": "#/$defs/value",
+      "required": ["seconds"],
+      "properties": {
+        "seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "scale": {
+      "description": "The scale the owner reports a score on: its least and greatest values.",
+      "$ref": "#/$defs/value",
+      "required": ["minimum", "maximum"],
+      "properties": {
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "conversion": {
+      "description": "The table that converts points into a score on the scale: each row the least points and the score they give, the least points falling from row to row to 0.",
+      "$ref": "#/$defs/value",
+      "required": ["table"],
+      "properties": {
+        "table": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "section": {
+      "description": "A section of a part, scored apart.",
+      "type": "object",
+      "required": [
+        "identifier",
+        "title",
+        "questions",
+        "questionKinds",
+        "scoring"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "identifier": {
+          "$ref": "#/$defs/identifier"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "questions": {
+          "$ref": "#/$defs/value",
+          "required": ["count"],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "unevaluatedProperties": false
+        },
+        "timeLimit": {
+          "description": "The time limit of the section, within that of its part.",
+          "$ref": "#/$defs/seconds"
+        },
+        "questionTimeLimit": {
+          "description": "The time limit of each question of the section.",
+          "$ref": "#/$defs/seconds"
+        },
+        "questionMinimumTime": {
+          "description": "The time before which no question of the section is left.",
+          "$ref": "#/$defs/seconds"
+        },
+        "shuffled": {
+          "description": "Present where each candidate is given the section's questions in another order.",
+          "$ref": "#/$defs/value",
+          "unevaluatedProperties": false
+        },
+        "parallelForms": {
+          "description": "Present where each candidate is given one of `count` versions of each of the section's questions, so that the form they take, drawn from the larger set, keeps the section's kinds of question in their places.",
+          "$ref": "#/$defs/value",
+          "required": ["count"],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 2
+            }
+          },
+          "unevaluatedProperties": false
+        },
+        "questionKinds": {
+          "description": "The kinds of question of the section: each as many questions as its count, in this order, or, where none has a count, in turn.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/value",
+            "required": ["interaction"],
+            "properties": {
+              "task": {
+                "description": "The name the owner gives the task, where the section has several.",
+                "type": "string",
+                "minLength": 1
+              },
+              "interaction": {
+                "description": "choice: one option chosen of several; multipleChoice: every correct option chosen of several, more than one being correct; match: a table of statements, each answered with one of its columns, right only as a whole; matching: a table of questions, each given an entry of one list; headings: a heading moved to each paragraph, of a list of more; textEntry: a gap filled in with a number; completeText: numbered gaps in a text, each filled in with words; completeWords: words of a paragraph whose missing letters are typed; buildSentence: words moved into the gaps of a sentence, one word belonging nowhere; wrongPart: the wrong one of four parts of a sentence found; wrongWords: the words of a text that differ from its recording found; correction: the wrong part of a sentence found, and its correction chosen of four; dropDowns: gaps of a text, each filled from a list of its own; wordBank: gaps of a text, into which words are moved, some belonging nowhere; typedWords: gaps of a text that is heard, each filled in with a word; order: paragraphs put in their order, a point for each two that follow one another; dictation: a sentence typed as it is heard, a point for each word; extendedText: a text written; spokenAnswer: an answer spoken into the microphone; instructions: nothing, a page read before the part that follows, in a section that does not count.",
+                "enum": [
+                  "choice",
+                  "multipleChoice",
+                  "match",
+                  "matching",
+                  "headings",
+                  "textEntry",
+                  "completeText",
+                  "completeWords",
+                  "buildSentence",
+                  "wrongPart",
+                  "wrongWords",
+                  "correction",
+                  "dropDowns",
+                  "wordBank",
+                  "typedWords",
+                  "order",
+                  "dictation",
+                  "extendedText",
+                  "spokenAnswer",
+                  "instructions"
+                ]
+              },
+              "count": {
+                "description": "How many questions of the section are of this kind, following those of the kind before.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "together": {
+                "description": "How many questions stand in one item, answered on one screen, where more than one.",
+                "type": "integer",
+                "minimum": 2
+              },
+              "silentSeconds": {
+                "description": "The seconds of silence with which its recording begins, in which the candidate reads the question.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "answers": {
+                "description": "How many right answers one question has, where more than one, each worth the points of a correct answer: the gaps of a text, the right options of a multipleChoice, the wrong words of a text, the paragraphs of an order that follow one another, or the words of a dictation.",
+                "type": "integer",
+                "minimum": 2
+              },
+              "choices": {
+                "type": "integer",
+                "minimum": 2,
+                "description": "The options of a choice, the columns of a table, the entries of a list, or the words to move."
+              },
+              "options": {
+                "description": "What the options of a choice are, where not words of their own: figures; heard, said in the recording and only lettered on the screen; or the words that every question offers, such as True, False, and Not given.",
+                "oneOf": [
+                  {
+                    "enum": ["figures", "heard"]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                ]
+              },
+              "sentence": {
+                "description": "The sentence above the options of a choice: blank, with a blank that an option fills; underlined, with a word underlined; starred, with four blanks, of which the option for the starred one is chosen; dialogue, of two speakers, with a blank.",
+                "enum": ["blank", "underlined", "starred", "dialogue"]
+              },
+              "material": {
+                "description": "What a written or spoken answer answers to: textToRead, a text to read aloud; question, a question on which to give an opinion; situation, a situation in which sentences or questions are heard; emailTask, a situation and three points of an email, with its To and Subject; letterTask, a situation and three points of a letter; receivedEmail, an email and what its answer must hold; posts, a post of a professor and those of two students; twoWords, two words that a sentence must hold; promptingSentence, a sentence that opens the task; introduction, what a candidate may say of themselves, which is no question and has no number; situationToAnswer, a situation, and whom to say something in it.",
+                "enum": [
+                  "textToRead",
+                  "question",
+                  "situation",
+                  "emailTask",
+                  "letterTask",
+                  "receivedEmail",
+                  "posts",
+                  "twoWords",
+                  "promptingSentence",
+                  "introduction",
+                  "situationToAnswer"
+                ]
+              },
+              "wordLimit": {
+                "description": "The most words of an answer in a gap.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "figure": {
+                "description": "Whether the question shows a figure.",
+                "type": "boolean"
+              },
+              "recording": {
+                "description": "Whether the question plays a recording before it is answered: once and by itself, unless plays or startedBy say otherwise.",
+                "type": "boolean"
+              },
+              "plays": {
+                "description": "The plays of the recording, where more than one.",
+                "type": "integer",
+                "minimum": 2
+              },
+              "startedBy": {
+                "description": "Who starts the recording, where it does not start by itself.",
+                "enum": ["candidate"]
+              },
+              "text": {
+                "description": "The language of the sentence the question shows, where not Indonesian.",
+                "enum": ["en", "ja", "ko"]
+              },
+              "furigana": {
+                "description": "Whether the kanji of the sentence carry their reading.",
+                "type": "boolean"
+              },
+              "directions": {
+                "description": "The language of the directions, where not Indonesian, translated into Indonesian for a candidate who asks for it.",
+                "enum": ["en"]
+              },
+              "counter": {
+                "description": "What the field of a written text counts as the candidate types.",
+                "enum": ["words"]
+              },
+              "clipboard": {
+                "description": "Where the text of a written answer may go: interaction, nowhere but its own box, which offers its own cut, copy, paste, undo, and redo.",
+                "enum": ["interaction"]
+              },
+              "preparationSeconds": {
+                "description": "The seconds a spoken answer is prepared for.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "responseSeconds": {
+                "description": "The seconds a spoken answer is recorded for.",
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "unevaluatedProperties": false
+          }
+        },
+        "sharing": {
+          "description": "What the section's questions share, from its first to its last.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/value",
+            "required": ["questions"],
+            "properties": {
+              "questions": {
+                "description": "The number of questions of each group that follows the one before, all of which together are the section's.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "shares": {
+                "description": "What the questions of each group share, where anything: passage, a passage that stays beside them; gappedPassage, one with a numbered blank for each of them; recording, a recording heard once; schedule, a schedule that stays beside them.",
+                "enum": ["passage", "gappedPassage", "recording", "schedule"]
+              },
+              "length": {
+                "description": "The length of each text of a passage, in words, or in characters in Japanese and Korean.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "paragraphs": {
+                "description": "The paragraphs of a passage, lettered on the screen.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "texts": {
+                "description": "The texts a passage consists of, where more than one.",
+                "type": "integer",
+                "minimum": 2
+              },
+              "text": {
+                "description": "The language of a passage, where not Indonesian.",
+                "enum": ["en", "ja", "ko"]
+              },
+              "furigana": {
+                "description": "Whether the kanji of a passage carry their reading.",
+                "type": "boolean"
+              }
+            },
+            "unevaluatedProperties": false
+          }
+        },
+        "scoring": {
+          "description": "The points of a question: correct and incorrect, or the weight of each option, best first, and those of an unanswered question; the most a marker gives it, markedOutOf; the traits on which the owner's machine scores it and a marker does here; or counted false, for questions that count for nothing. The points of the wrong options and words of a question that has several right answers never take it below 0.",
+          "$ref": "#/$defs/value",
+          "oneOf": [
+            {
+              "required": ["correct", "incorrect", "unanswered"],
+              "properties": {
+                "correct": {
+                  "type": "number"
+                },
+                "incorrect": {
+                  "type": "number"
+                },
+                "unanswered": {
+                  "type": "number"
+                }
+              }
+            },
+            {
+              "required": ["weights", "unanswered"],
+              "properties": {
+                "weights": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "unanswered": {
+                  "type": "number"
+                }
+              }
+            },
+            {
+              "required": ["counted"],
+              "properties": {
+                "counted": {
+                  "const": false
+                }
+              }
+            },
+            {
+              "required": ["markedOutOf"],
+              "properties": {
+                "markedOutOf": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            {
+              "required": ["traits"],
+              "properties": {
+                "traits": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": ["outcome", "maximum"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "outcome": {
+                        "description": "The identifier of the outcome of its score, SCORE excepted, which a question of one score has.",
+                        "$ref": "#/$defs/identifier",
+                        "not": {
+                          "const": "SCORE"
+                        }
+                      },
+                      "maximum": {
+                        "description": "The most a marker gives, from 0.",
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "decisive": {
+                        "description": "Present where a response given 0 in it scores nothing in any other trait; the section then has a maximum.",
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        "maximum": {
+          "$ref": "#/$defs/value",
+          "required": ["points"],
+          "properties": {
+            "points": {
+              "type": "number"
+            }
+          },
+          "unevaluatedProperties": false,
+          "description": "The most points of the section, which then has a score of its own."
+        },
+        "questionWeights": {
+          "description": "What each question's points count for in the section's points, the questions taking the weights in turn.",
+          "$ref": "#/$defs/value",
+          "required": ["weights"],
+          "properties": {
+            "weights": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "unevaluatedProperties": false
+        },
+        "scale": {
+          "$ref": "#/$defs/scale"
+        },
+        "conversion": {
+          "$ref": "#/$defs/conversion"
+        },
+        "threshold": {
+          "description": "The least score of the section with which a candidate passes.",
+          "$ref": "#/$defs/value",
+          "required": ["minimum"],
+          "properties": {
+            "minimum": {
+              "type": "number"
+            }
+          },
+          "unevaluatedProperties": false
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "title": "A shuffle of six sections leaves each of the three that are fixed in its place",
+  "features": ["S-4"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.2.3 \"fixed\" Characteristic Description",
+      "quote": "If a child element is fixed it must never be shuffled."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "presented": {
+          "$permutationOf": ["a1", "b1", "c1", "d1", "e1", "f1"],
+          "$fixed": ["a1", "c1", "e1"]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "title": "Text appearance with uniform font sizing shows a heading and a paragraph of the item at the same font size",
+  "features": ["A-42a", "A-42b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-42b Text-appearance, other",
+      "quote": "For candidates with text-appearance with any of the optional user preferences in their PNP, the delivery system presents the text content using the preferences supplied in the PNP."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.18.8 \"uniform-font-sizing\" Attribute Description",
+      "quote": "Defines if uniform font sizing is to be used."
+    }
+  ],
+  "scenarios": ["player/accessibility#Uniform font sizing"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "The rings of Saturn",
+        "level": 2,
+        "fontSizeOf": "Saturn has the widest rings of any planet."
+      }
+    ]
+  }
+}

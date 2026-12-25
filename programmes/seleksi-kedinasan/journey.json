@@ -1,0 +1,351 @@
+{
+  "screens": [
+    {
+      "screen": "Registrasi",
+      "statements": [
+        {
+          "statement": "Staff check each candidate's details and face against their identity papers before the room, and refuse a candidate who does not match.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "p. 13, huruf l and m",
+              "quote": "menolak peserta untuk mengikuti seleksi apabila terjadi ketidaksesuaian data peserta dan mencocokkan wajah peserta dengan identitas diri peserta"
+            }
+          ],
+          "demands": [
+            "identity-check-before-start",
+            "candidate-photo-at-check-in"
+          ]
+        },
+        {
+          "statement": "The registration PIN is given once the candidate's face is recognised; where recognition fails, staff compare the photo of the identity papers or of the participant card with the face, and record it.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "p. 15, huruf f",
+              "quote": "apabila pengenalan wajah peserta tidak berhasil pada proses pemberian nomor identifikasi pribadi registrasi"
+            },
+            {
+              "document": "PB5",
+              "at": "p. 12",
+              "quote": "setelah memeriksa kesesuaian foto identitas atau foto kartu peserta dengan wajah peserta dan dituangkan dalam berita acara penyelenggaraan seleksi"
+            }
+          ],
+          "demands": ["biometric-identity", "candidate-photo-at-check-in"]
+        },
+        {
+          "statement": "Registration closes five minutes before the session starts.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "p. 19, huruf c",
+              "quote": "Pemberian Nomor Identifikasi Pribadi registrasi ditutup 5 (lima) menit sebelum jadwal seleksi dimulai."
+            }
+          ],
+          "demands": ["admission-closes-before-start"]
+        }
+      ]
+    },
+    {
+      "screen": "Login",
+      "statements": [
+        {
+          "statement": "The candidate enters their participant number, their national identity number, the registration PIN, and the session PIN announced in the room.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 15",
+              "quote": "memasukkan data peserta (Nomor Peserta dan Nomor Induk Kependudukan/NIK) dan data lainnya (PIN Registrasi dan PIN Sesi)"
+            }
+          ],
+          "demands": [],
+          "note": "An access code stands for the four fields in a simulation."
+        },
+        {
+          "statement": "Staff set up each session to obtain its session code, and announce it to the candidates.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "p. 13, huruf p",
+              "quote": "melakukan pengaturan sesi untuk mendapatkan kode sesi dan mengumumkan kepada peserta seleksi"
+            }
+          ],
+          "demands": ["start-code"]
+        }
+      ]
+    },
+    {
+      "screen": "Biodata",
+      "statements": [
+        {
+          "statement": "The candidate sees their own details and the test's, and the time starts when they press Mulai Ujian; Batal returns to the login.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "pp. 16 and 17, and Gambar 2",
+              "quote": "Waktu pengerjaan soal mulai dihitung setelah tombol \"Mulai Ujian\" diklik."
+            }
+          ],
+          "demands": ["identity-confirmed-before-start"]
+        }
+      ]
+    },
+    {
+      "screen": "Ujian",
+      "statements": [
+        {
+          "statement": "The candidate sees the time left, counting down, and the numbers of questions answered and unanswered.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 17, and Gambar 3",
+              "quote": "jumlah soal dijawab, jumlah soal belum dijawab, sisa waktu ujian"
+            }
+          ],
+          "demands": ["remaining-time-shown", "answered-count-always-shown"]
+        },
+        {
+          "statement": "Selesai Ujian, which ends the test, is active only once every question is answered.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 17",
+              "quote": "tombol \"Selesai Ujian\" yang akan aktif ketika semua soal sudah terjawab"
+            }
+          ],
+          "demands": ["end-only-when-all-answered"],
+          "note": "G2018 describes the application of 2018; no later document of the owners shows the screen."
+        },
+        {
+          "statement": "The candidate chooses one option and presses Simpan dan Lanjutkan, which saves it and shows the next question; choosing another option and pressing it again changes the answer.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 18",
+              "quote": "Untuk mengubah pilihan jawaban, klik pada opsi jawaban yang baru, kemudian klik tombol \"Simpan dan Lanjutkan\""
+            }
+          ],
+          "demands": ["free-movement-within-a-part"],
+          "note": "A simulation saves an answer as it is chosen, so no separate save is asked of it."
+        },
+        {
+          "statement": "Lewatkan soal ini moves to the next question without an answer.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 18",
+              "quote": "Tombol \"Lewatkan soal ini\" digunakan untuk melewatkan soal"
+            }
+          ],
+          "demands": ["free-movement-within-a-part"]
+        },
+        {
+          "statement": "The candidate opens any question, in any section, by its number in a list of every question.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 18",
+              "quote": "kotak-kotak nomor soal yang apabila diklik pada kotak bersesuaian, akan menampilkan soal yang diinginkan"
+            }
+          ],
+          "demands": ["free-movement-within-a-part"]
+        },
+        {
+          "statement": "The list marks each question answered or unanswered, and shows the option chosen beside each answered one.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 18",
+              "quote": "Setiap nomor yang sudah dijawab, opsi pilihan jawaban peserta akan ditampilkan pada kotak navigasi."
+            }
+          ],
+          "demands": [
+            "question-list-marks-answered",
+            "question-list-shows-chosen-option"
+          ]
+        },
+        {
+          "statement": "When the time runs out, the questions close by themselves and the score is shown at once.",
+          "cites": [
+            {
+              "document": "M2020",
+              "at": "paragraph on the end of the test",
+              "quote": "Jika waktu telah habis, soal akan tertutup secara otomatis dan nilai akan langsung terpampang."
+            }
+          ],
+          "demands": ["time-limit-of-a-part", "score-shown-at-end"]
+        },
+        {
+          "statement": "The questions are held encrypted, so that no one else can read or use them.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "p. 4, angka 17",
+              "quote": "Soal Terenkripsi adalah soal yang telah dilakukan proses pengamanan berupa pengodean data agar tidak dapat dibaca atau digunakan oleh pihak lain."
+            }
+          ],
+          "demands": ["content-hidden-until-start"]
+        }
+      ]
+    },
+    {
+      "screen": "Konfirmasi",
+      "statements": [
+        {
+          "statement": "Selesai Ujian asks for confirmation, stating the number of unanswered questions, and the candidate either ends the test or returns to the questions.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 19, and Gambar 4",
+              "quote": "Aplikasi akan meminta konfirmasi untuk mengakhiri ujian."
+            }
+          ],
+          "demands": ["confirm-before-end"]
+        }
+      ]
+    },
+    {
+      "screen": "Nilai",
+      "statements": [
+        {
+          "statement": "Once the test ends, the candidate reads the score of TWK, TIU, and TKP and the total.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "pp. 19 and 20, and Gambar 5",
+              "quote": "kemudian akan tampil halaman nilai"
+            }
+          ],
+          "demands": ["score-shown-at-end", "part-scores-shown-to-candidate"]
+        },
+        {
+          "statement": "The results of each session are signed electronically by the CAT BKN team and the agency's committee, who also sign the report of the selection.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "p. 13, huruf u and v",
+              "quote": "hasil seleksi persesi ditandatangani secara elektronik oleh Tim Pelaksana CAT BKN dan Pansel Instansi"
+            }
+          ],
+          "demands": ["examination-report"]
+        },
+        {
+          "statement": "The results announced equal the final score shown on the monitor at the test.",
+          "cites": [
+            {
+              "document": "P13",
+              "at": "Pasal 13 ayat (5), p. 7",
+              "quote": "sama dengan hasil akhir SKD yang ditampilkan pada layar monitor tempat pelaksanaan SKD"
+            }
+          ],
+          "demands": ["score-at-end-equals-published"]
+        }
+      ]
+    },
+    {
+      "screen": "Live score",
+      "statements": [
+        {
+          "statement": "The public follows each candidate's number, name, and scores of the three sections as the test runs.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "p. 13, huruf t",
+              "quote": "menampilkan skor peserta untuk seleksi calon PNS, seleksi PPPK, dan seleksi penerimaan mahasiswa/praja/taruna Sekolah Kedinasan melalui siaran langsung yang dapat diakses masyarakat"
+            },
+            {
+              "document": "FAQ15",
+              "at": "answer on the live score",
+              "quote": "Nilai ujian ditayangkan secara langsung/realtime"
+            },
+            {
+              "document": "UKIP",
+              "at": "paragraph on the live score",
+              "quote": "hanya nomor peserta, nama, dan skor tiga komponen ujian"
+            }
+          ],
+          "demands": ["live-score-board"]
+        }
+      ]
+    },
+    {
+      "screen": "Sertifikat",
+      "statements": [
+        {
+          "statement": "The candidate downloads their certificate with their identity number and participant number, and its authenticity is checked with BKN's validator application.",
+          "cites": [
+            {
+              "document": "FAQ10",
+              "at": "answer on where a certificate is downloaded",
+              "quote": "Bagi peserta seleksi CASN dan Sekolah Kedinasan, peserta dapat mengunduh sertifikat hasil seleksi dengan CAT BKN melalui laman https://sertificat.bkn.go.id."
+            },
+            {
+              "document": "SERT",
+              "at": "download page",
+              "quote": "Untuk memastikan keaslian sertifikat yang diunduh, gunakan aplikasi \"Validator SertifiCAT\""
+            }
+          ],
+          "demands": [
+            "report-downloaded-by-candidate",
+            "report-verified-by-code"
+          ],
+          "note": "The candidate pages hold no identity number, so a report is downloaded with the access code."
+        }
+      ]
+    },
+    {
+      "screen": "Seleksi Lanjutan on computer",
+      "statements": [
+        {
+          "statement": "Those who pass SKD take the academic potential test of verbal, numeric, and figural questions, the English test of structure and written expression and of reading comprehension, and a psychological test on computer.",
+          "cites": [
+            {
+              "document": "STAN",
+              "at": "p. 6, huruf G angka 3",
+              "quote": "Seleksi Lanjutan terdiri dari Tes Potensi Akademik (TPA), Tes Bahasa Inggris (TBI), dan Tes Psikologi yang dilaksanakan menggunakan Computer-Based Test (CBT)"
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        }
+      ]
+    },
+    {
+      "screen": "Tes Kesehatan and Tes Kebugaran",
+      "statements": [
+        {
+          "statement": "A test of health and a test of fitness follow on the second day.",
+          "cites": [
+            {
+              "document": "STAN",
+              "at": "p. 6, huruf G angka 3",
+              "quote": "serta Tes Kesehatan dan Tes Kebugaran"
+            },
+            {
+              "document": "STAN6",
+              "at": "p. 5, huruf l",
+              "quote": "Tes Kesehatan dan Tes Kebugaran"
+            }
+          ],
+          "demands": ["in-person-practical"]
+        }
+      ]
+    },
+    {
+      "screen": "Final result of PKN STAN",
+      "statements": [
+        {
+          "statement": "A candidate passes who meets the criteria of the psychological test and ranks within the places by a score that weighs TPA by 42%, TBI by 28%, and the tests of health and of fitness by 15% each.",
+          "cites": [
+            {
+              "document": "STAN",
+              "at": "p. 6, huruf G angka 3",
+              "quote": "berada pada peringkat sesuai kuota penerimaan berdasarkan nilai gabungan TPA, TBI, Tes Kesehatan, dan Tes Kebugaran (bobot masing-masing 42%, 28%, 15%, dan 15%) serta memenuhi kriteria Tes Psikologi"
+            }
+          ],
+          "demands": ["quota-cut-by-rank"],
+          "note": "The scores of health and fitness come from a person after the test, so the reference simulation does not weigh them."
+        }
+      ]
+    }
+  ]
+}

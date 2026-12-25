@@ -1,0 +1,217 @@
+/**
+ * Why a request of a staff member did not succeed, as a screen shows it:
+ * in the words of its locale, beside the field the API's answer names, or
+ * at the head of the form, or the button of a long one, for what names none
+ * (`specs/platform/staff-interface` "Refusals are shown where they apply").
+ */
+import type {
+  Answer,
+  ProblemCode,
+  ProblemEntry,
+} from "@provatia/platform-client";
+import type { ReactNode } from "react";
+
+import { Notice } from "../components/index.ts";
+import { isNamed } from "../language/named.ts";
+import type { Strings } from "../locales/locale.ts";
+import { useStrings } from "../locales/localization.tsx";
+
+/** An answer that refused a request, or that never came. */
+export type Refusal = Answer<unknown> & {
+  readonly ok: false;
+  /** Whether the request was not sent, since its file has changed. */
+  readonly isFileChanged?: true;
+};
+
+/**
+ * The refusal of a file the browser no longer reads: it reads none that was
+ * changed or removed on the disk since it was chosen.
+ */
+export function fileChanged(): Refusal {
+  return { ok: false, status: 0, problem: undefined, isFileChanged: true };
+}
+
+/**
+ * What each field of a form must be, in the words of the locale, by the
+ * JSON pointer under which the API names the field, or by the code of a
+ * problem that concerns one field; and, by the code of any other problem,
+ * what a screen says of it in the place of what every screen says.
+ */
+export type FieldRules = Readonly<Record<string, string>>;
+
+/**
+ * The problems whose detail names what the words of the locale cannot: the
+ * feature a test uses, or the CAT engine and its section.
+ */
+const DETAILED: readonly ProblemCode[] = [
+  "cat_engine_failed",
+  "cat_engine_refused",
+  "content_not_deliverable",
+  "item_pool_mismatch",
+];
+
+/** The entries of `refusal` that name a field of the request. */
+function fieldEntries(
+  refusal: Refusal | undefined,
+): (ProblemEntry & { readonly field: string })[] {
+  return (refusal?.problem?.errors ?? []).filter((entry) => "field" in entry);
+}
+
+/** The field that each problem of one field alone concerns. */
+const FIELDS: Partial<Record<ProblemCode, string>> = {
+  email_address_in_use: "/email_address",
+  group_name_in_use: "/name",
+  qti_identifier_in_use: "/qti_identifier",
+  reference_in_use: "/reference",
+};
+
+/** Whether `refusal` names the field of the JSON pointer `pointer`. */
+function names(refusal: Refusal | undefined, pointer: string): boolean {
+  return fieldEntries(refusal).some((entry) => entry.field === pointer);
+}
+
+/**
+ * What the API says, in English, of the field of the JSON pointer
+ * `pointer`, for a group of fields whose rule does not say it all.
+ */
+export function detailsAt(
+  refusal: Refusal | undefined,
+  pointer: string,
+): readonly string[] {
+  return fieldEntries(refusal)
+    .filter((entry) => entry.field === pointer)
+    .map((entry) => entry.detail);
+}
+
+/**
+ * The property that shows a control's error: the rule of `rules` for the
+ * field `pointer` when `refusal` names it, or for its problem when that
+ * concerns the field, and none otherwise.
+ */
+export function errorAt(
+  refusal: Refusal | undefined,
+  rules: FieldRules,
+  pointer: string,
+): { readonly errorMessage?: string } {
+  const code = refusal?.problem?.code;
+  const rule =
+    code !== undefined && FIELDS[code] === pointer
+      ? rules[code]
+      : names(refusal, pointer)
+        ? rules[pointer]
+        : undefined;
+  return rule === undefined ? {} : { errorMessage: rule };
+}
+
+/** What `refusal` says as a whole, in the words of `strings`. */
+function summary(refusal: Refusal, strings: Strings): string {
+  if (refusal.isFileChanged === true) {
+    return strings.fileChanged;
+  }
+  if (refusal.problem === undefined) {
+    // The proxy in front of the platform answers without a problem.
+    const { status } = refusal;
+    return status === 0
+      ? strings.unavailable
+      : status === 429
+        ? strings.tooManyRequests
+        : status >= 500
+          ? strings.problems.temporarily_unavailable
+          : strings.refused;
+  }
+  const { problems } = strings;
+  const { code } = refusal.problem;
+  return isNamed(problems, code) ? problems[code] : strings.refused;
+}
+
+/**
+ * The notice of `refusal` as a whole, or nothing when there is none. An
+ * entry that names a field of no rule in `rules`, so that no field shows it,
+ * and the detail of a problem the locale has no words for, are given as the
+ * API words them, in English. That of a row of a list stays in view as the
+ * list is scrolled, since the button pressed may be far below it.
+ */
+export function RefusalNotice({
+  refusal,
+  rules = {},
+  isAlone = false,
+  isOfRows = false,
+}: {
+  readonly refusal: Refusal | undefined;
+  readonly rules?: FieldRules;
+  /** Whether no field shows its rule, so that the notice gives it. */
+  readonly isAlone?: boolean;
+  /** Whether a press in a row of the list below it was refused. */
+  readonly isOfRows?: boolean;
+}): ReactNode {
+  const strings = useStrings();
+  if (refusal === undefined) {
+    return null;
+  }
+  const elsewhere = fieldEntries(refusal).filter(
+    (entry) => !Object.hasOwn(rules, entry.field),
+  );
+  const broken = isAlone
+    ? Object.keys(rules).filter((pointer) => names(refusal, pointer))
+    : [];
+  const { problem } = refusal;
+  const isAtField =
+    problem !== undefined &&
+    FIELDS[problem.code] !== undefined &&
+    Object.hasOwn(rules, problem.code);
+  // A package or a file is refused for its faults, which the screen lists,
+  // or as a whole, as a package that is no ZIP archive is, for what the
+  // detail says.
+  const hasDetail =
+    problem !== undefined &&
+    (DETAILED.includes(problem.code) ||
+      !Object.hasOwn({ ...strings.problems, ...rules }, problem.code) ||
+      (["invalid_content", "invalid_request"].includes(problem.code) &&
+        (problem.errors ?? []).length === 0));
+  const notice = (
+    <Notice tone="error">
+      <div>
+        <p>
+          {isAtField
+            ? strings.problems.invalid_request
+            : ((problem && rules[problem.code]) ?? summary(refusal, strings))}
+        </p>
+        {hasDetail ? <p lang="en">{problem.detail}</p> : null}
+        {broken.map((pointer) => (
+          <p key={pointer}>{rules[pointer]}</p>
+        ))}
+        {elsewhere.length === 0 ? null : (
+          <ul lang="en">
+            {elsewhere.map((entry) => (
+              <li key={`${entry.field} ${entry.detail}`}>
+                <code>{entry.field}</code> {entry.detail}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Notice>
+  );
+  return isOfRows ? (
+    <div className="staff-refusal-of-rows">{notice}</div>
+  ) : (
+    notice
+  );
+}
+
+/**
+ * Why what several fields hold together is refused, such as a section
+ * without items, where they are: it takes the focus as a refused field
+ * does.
+ */
+export function RefusedGroup({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <div data-refused="" tabIndex={-1}>
+      <Notice tone="error">{children}</Notice>
+    </div>
+  );
+}

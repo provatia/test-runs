@@ -1,0 +1,2 @@
+# Proper names that doc comments write as prose, added to Clippy's defaults.
+doc-valid-idents = ["AccessForAll", "MathML", "OpenAPI", "OpenID", "UUIDv7", "XInclude", "XPointer", ".."]

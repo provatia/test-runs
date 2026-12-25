@@ -1,0 +1,42 @@
+/*
+ * A table of values, in a region that scrolls sideways on a narrow screen,
+ * which WCAG 2.2 success criterion 1.4.10 allows of a table alone.
+ */
+.provatia-table-region {
+  overflow-x: auto;
+}
+
+/*
+ * A table is as wide as its text on one line, up to a column's width in a
+ * cell, and its region scrolls: on a narrow screen its cells would
+ * otherwise wrap at each word.
+ */
+.provatia-table {
+  width: max-content;
+  border-collapse: collapse;
+}
+
+.provatia-table :is(th, td) {
+  max-width: var(--provatia-semantic-size-column);
+  padding: var(--provatia-semantic-space-inset-control);
+  border-block-end: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+  font-weight: inherit;
+  text-align: start;
+}
+
+.provatia-table thead th {
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+}
+
+/* A checkbox is as tall as it must be to be touched, without the padding. */
+.provatia-table td:has(.provatia-choice) {
+  padding-block: 0;
+}
+
+/* The ring is drawn inside, where what holds the region cannot cut it off. */
+.provatia-table-region:focus-visible {
+  outline-offset: calc(-1 * var(--provatia-semantic-size-focus-width));
+}

@@ -1,0 +1,33 @@
+/*
+ * The text of a page of the staff interface and of the candidate interface,
+ * whose styles take these before their own: on the body, or in the shadow
+ * root that holds the page.
+ */
+body,
+:host {
+  color: var(--provatia-semantic-color-text-default);
+  font-family: var(--provatia-semantic-font-family-body);
+  font-size: var(--provatia-semantic-font-size-body);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--provatia-semantic-font-line-height-body);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--provatia-semantic-font-size-heading);
+  font-weight: var(--provatia-semantic-font-weight-heading);
+  letter-spacing: var(--provatia-semantic-font-tracking-heading);
+  line-height: var(--provatia-semantic-font-line-height-heading);
+  text-wrap: balance;
+}
+
+h2 {
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-body);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+}

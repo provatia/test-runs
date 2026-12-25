@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-utility-classes" title="Moons of Mars" adaptive="false" time-dependent="false">
+  <qti-item-body>
+    <div id="display-inline" class="qti-display-inline">Phobos</div>
+    <div id="display-inline-block" class="qti-display-inline-block">Phobos</div>
+    <div id="display-flex" class="qti-display-flex">Phobos</div>
+    <div id="display-inline-flex" class="qti-display-inline-flex">Phobos</div>
+    <div id="display-grid" class="qti-display-grid">Phobos</div>
+    <div id="display-inline-grid" class="qti-display-inline-grid">Phobos</div>
+    <div id="display-table" class="qti-display-table">Phobos</div>
+    <div id="display-table-cell" class="qti-display-table-cell">Phobos</div>
+    <div id="display-table-row" class="qti-display-table-row">Phobos</div>
+    <div id="display-list-item" class="qti-display-list-item">Phobos</div>
+    <p><span id="display-block" class="qti-display-block">Phobos</span></p>
+    <div><span id="display-inherit" class="qti-display-inherit">Phobos</span></div>
+    <div id="visually-hidden" class="qti-visually-hidden">Phobos</div>
+    <div id="flex-direction-column" class="qti-flex-direction-column">Phobos</div>
+    <div class="qti-display-flex"><div id="flex-grow-1" class="qti-flex-grow-1">Phobos</div></div>
+    <div id="margin-3" class="qti-margin-3">Phobos</div>
+    <div id="margin-x-3" class="qti-margin-x-3">Phobos</div>
+    <div id="padding-x-5" class="qti-padding-x-5">Phobos</div>
+    <p id="align-center" class="qti-align-center">Phobos</p>
+    <p id="align-right" class="qti-align-right">Phobos</p>
+    <div class="qti-align-right"><p id="align-left" class="qti-align-left">Phobos</p></div>
+    <p><span id="valign-top" class="qti-valign-top">Phobos</span></p>
+    <p><span id="valign-middle" class="qti-valign-middle">Phobos</span></p>
+    <p><span id="valign-bottom" class="qti-valign-bottom">Phobos</span></p>
+    <p><sup id="valign-baseline" class="qti-valign-baseline">Phobos</sup></p>
+    <div id="height-24" class="qti-height-24">Phobos</div>
+    <div class="qti-height-24"><div id="height-full" class="qti-height-full">Phobos</div></div>
+    <div id="width-96" class="qti-width-96">Phobos</div>
+    <div class="qti-width-96"><div id="width-1-4" class="qti-width-1-4">Phobos</div></div>
+    <div class="qti-width-96"><p class="qti-display-flex"><span id="width-full" class="qti-width-full">Phobos</span></p></div>
+    <div class="qti-width-96"><p class="qti-display-flex"><span id="fullwidth" class="qti-fullwidth">Phobos</span></p></div>
+    <ol id="list-style-type-upper-roman" class="qti-list-style-type-upper-roman"><li>Phobos</li></ol>
+    <p><span id="underline" class="qti-underline">Phobos</span></p>
+    <p><span id="italic" class="qti-italic">Phobos</span></p>
+    <div id="writing-mode-vertical-rl" class="qti-writing-mode-vertical-rl">Phobos</div>
+    <div id="writing-mode-vertical-lr" class="qti-writing-mode-vertical-lr">Phobos</div>
+    <div class="qti-writing-mode-vertical-rl"><div id="writing-mode-horizontal-tb" class="qti-writing-mode-horizontal-tb">Phobos</div></div>
+    <div id="float-left" class="qti-float-left">Phobos</div>
+    <div id="float-right" class="qti-float-right">Phobos</div>
+    <div id="float-clearfix" class="qti-float-clearfix"><div class="qti-float-left qti-height-24">Deimos</div></div>
+    <div id="text-orientation-upright" class="qti-text-orientation-upright">Phobos</div>
+    <div id="text-combine-upright-all" class="qti-text-combine-upright-all">Phobos</div>
+    <p class="qti-hidden">Neither moon is round.</p>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,456 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="skb-cpns-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="BIDANG-001"/>
+      <dependency identifierref="BIDANG-002"/>
+      <dependency identifierref="BIDANG-003"/>
+      <dependency identifierref="BIDANG-004"/>
+      <dependency identifierref="BIDANG-005"/>
+      <dependency identifierref="BIDANG-006"/>
+      <dependency identifierref="BIDANG-007"/>
+      <dependency identifierref="BIDANG-008"/>
+      <dependency identifierref="BIDANG-009"/>
+      <dependency identifierref="BIDANG-010"/>
+      <dependency identifierref="BIDANG-011"/>
+      <dependency identifierref="BIDANG-012"/>
+      <dependency identifierref="BIDANG-013"/>
+      <dependency identifierref="BIDANG-014"/>
+      <dependency identifierref="BIDANG-015"/>
+      <dependency identifierref="BIDANG-016"/>
+      <dependency identifierref="BIDANG-017"/>
+      <dependency identifierref="BIDANG-018"/>
+      <dependency identifierref="BIDANG-019"/>
+      <dependency identifierref="BIDANG-020"/>
+      <dependency identifierref="BIDANG-021"/>
+      <dependency identifierref="BIDANG-022"/>
+      <dependency identifierref="BIDANG-023"/>
+      <dependency identifierref="BIDANG-024"/>
+      <dependency identifierref="BIDANG-025"/>
+      <dependency identifierref="BIDANG-026"/>
+      <dependency identifierref="BIDANG-027"/>
+      <dependency identifierref="BIDANG-028"/>
+      <dependency identifierref="BIDANG-029"/>
+      <dependency identifierref="BIDANG-030"/>
+      <dependency identifierref="BIDANG-031"/>
+      <dependency identifierref="BIDANG-032"/>
+      <dependency identifierref="BIDANG-033"/>
+      <dependency identifierref="BIDANG-034"/>
+      <dependency identifierref="BIDANG-035"/>
+      <dependency identifierref="BIDANG-036"/>
+      <dependency identifierref="BIDANG-037"/>
+      <dependency identifierref="BIDANG-038"/>
+      <dependency identifierref="BIDANG-039"/>
+      <dependency identifierref="BIDANG-040"/>
+      <dependency identifierref="BIDANG-041"/>
+      <dependency identifierref="BIDANG-042"/>
+      <dependency identifierref="BIDANG-043"/>
+      <dependency identifierref="BIDANG-044"/>
+      <dependency identifierref="BIDANG-045"/>
+      <dependency identifierref="BIDANG-046"/>
+      <dependency identifierref="BIDANG-047"/>
+      <dependency identifierref="BIDANG-048"/>
+      <dependency identifierref="BIDANG-049"/>
+      <dependency identifierref="BIDANG-050"/>
+      <dependency identifierref="BIDANG-051"/>
+      <dependency identifierref="BIDANG-052"/>
+      <dependency identifierref="BIDANG-053"/>
+      <dependency identifierref="BIDANG-054"/>
+      <dependency identifierref="BIDANG-055"/>
+      <dependency identifierref="BIDANG-056"/>
+      <dependency identifierref="BIDANG-057"/>
+      <dependency identifierref="BIDANG-058"/>
+      <dependency identifierref="BIDANG-059"/>
+      <dependency identifierref="BIDANG-060"/>
+      <dependency identifierref="BIDANG-061"/>
+      <dependency identifierref="BIDANG-062"/>
+      <dependency identifierref="BIDANG-063"/>
+      <dependency identifierref="BIDANG-064"/>
+      <dependency identifierref="BIDANG-065"/>
+      <dependency identifierref="BIDANG-066"/>
+      <dependency identifierref="BIDANG-067"/>
+      <dependency identifierref="BIDANG-068"/>
+      <dependency identifierref="BIDANG-069"/>
+      <dependency identifierref="BIDANG-070"/>
+      <dependency identifierref="BIDANG-071"/>
+      <dependency identifierref="BIDANG-072"/>
+      <dependency identifierref="BIDANG-073"/>
+      <dependency identifierref="BIDANG-074"/>
+      <dependency identifierref="BIDANG-075"/>
+      <dependency identifierref="BIDANG-076"/>
+      <dependency identifierref="BIDANG-077"/>
+      <dependency identifierref="BIDANG-078"/>
+      <dependency identifierref="BIDANG-079"/>
+      <dependency identifierref="BIDANG-080"/>
+      <dependency identifierref="BIDANG-081"/>
+      <dependency identifierref="BIDANG-082"/>
+      <dependency identifierref="BIDANG-083"/>
+      <dependency identifierref="BIDANG-084"/>
+      <dependency identifierref="BIDANG-085"/>
+      <dependency identifierref="BIDANG-086"/>
+      <dependency identifierref="BIDANG-087"/>
+      <dependency identifierref="BIDANG-088"/>
+      <dependency identifierref="BIDANG-089"/>
+      <dependency identifierref="BIDANG-090"/>
+      <dependency identifierref="BIDANG-091"/>
+      <dependency identifierref="BIDANG-092"/>
+      <dependency identifierref="BIDANG-093"/>
+      <dependency identifierref="BIDANG-094"/>
+      <dependency identifierref="BIDANG-095"/>
+      <dependency identifierref="BIDANG-096"/>
+      <dependency identifierref="BIDANG-097"/>
+      <dependency identifierref="BIDANG-098"/>
+      <dependency identifierref="BIDANG-099"/>
+      <dependency identifierref="BIDANG-100"/>
+      <dependency identifierref="PSIKOTES-01"/>
+      <dependency identifierref="PSIKOTES-02"/>
+      <dependency identifierref="PSIKOTES-03"/>
+      <dependency identifierref="PSIKOTES-04"/>
+      <dependency identifierref="PSIKOTES-05"/>
+      <dependency identifierref="PSIKOTES-06"/>
+      <dependency identifierref="PSIKOTES-07"/>
+      <dependency identifierref="PSIKOTES-08"/>
+      <dependency identifierref="PSIKOTES-09"/>
+      <dependency identifierref="PSIKOTES-10"/>
+    </resource>
+    <resource identifier="BIDANG-001" type="imsqti_item_xmlv3p0" href="items/BIDANG-001.xml">
+      <file href="items/BIDANG-001.xml"/>
+    </resource>
+    <resource identifier="BIDANG-002" type="imsqti_item_xmlv3p0" href="items/BIDANG-002.xml">
+      <file href="items/BIDANG-002.xml"/>
+    </resource>
+    <resource identifier="BIDANG-003" type="imsqti_item_xmlv3p0" href="items/BIDANG-003.xml">
+      <file href="items/BIDANG-003.xml"/>
+    </resource>
+    <resource identifier="BIDANG-004" type="imsqti_item_xmlv3p0" href="items/BIDANG-004.xml">
+      <file href="items/BIDANG-004.xml"/>
+    </resource>
+    <resource identifier="BIDANG-005" type="imsqti_item_xmlv3p0" href="items/BIDANG-005.xml">
+      <file href="items/BIDANG-005.xml"/>
+    </resource>
+    <resource identifier="BIDANG-006" type="imsqti_item_xmlv3p0" href="items/BIDANG-006.xml">
+      <file href="items/BIDANG-006.xml"/>
+    </resource>
+    <resource identifier="BIDANG-007" type="imsqti_item_xmlv3p0" href="items/BIDANG-007.xml">
+      <file href="items/BIDANG-007.xml"/>
+    </resource>
+    <resource identifier="BIDANG-008" type="imsqti_item_xmlv3p0" href="items/BIDANG-008.xml">
+      <file href="items/BIDANG-008.xml"/>
+    </resource>
+    <resource identifier="BIDANG-009" type="imsqti_item_xmlv3p0" href="items/BIDANG-009.xml">
+      <file href="items/BIDANG-009.xml"/>
+    </resource>
+    <resource identifier="BIDANG-010" type="imsqti_item_xmlv3p0" href="items/BIDANG-010.xml">
+      <file href="items/BIDANG-010.xml"/>
+    </resource>
+    <resource identifier="BIDANG-011" type="imsqti_item_xmlv3p0" href="items/BIDANG-011.xml">
+      <file href="items/BIDANG-011.xml"/>
+    </resource>
+    <resource identifier="BIDANG-012" type="imsqti_item_xmlv3p0" href="items/BIDANG-012.xml">
+      <file href="items/BIDANG-012.xml"/>
+    </resource>
+    <resource identifier="BIDANG-013" type="imsqti_item_xmlv3p0" href="items/BIDANG-013.xml">
+      <file href="items/BIDANG-013.xml"/>
+    </resource>
+    <resource identifier="BIDANG-014" type="imsqti_item_xmlv3p0" href="items/BIDANG-014.xml">
+      <file href="items/BIDANG-014.xml"/>
+    </resource>
+    <resource identifier="BIDANG-015" type="imsqti_item_xmlv3p0" href="items/BIDANG-015.xml">
+      <file href="items/BIDANG-015.xml"/>
+    </resource>
+    <resource identifier="BIDANG-016" type="imsqti_item_xmlv3p0" href="items/BIDANG-016.xml">
+      <file href="items/BIDANG-016.xml"/>
+    </resource>
+    <resource identifier="BIDANG-017" type="imsqti_item_xmlv3p0" href="items/BIDANG-017.xml">
+      <file href="items/BIDANG-017.xml"/>
+    </resource>
+    <resource identifier="BIDANG-018" type="imsqti_item_xmlv3p0" href="items/BIDANG-018.xml">
+      <file href="items/BIDANG-018.xml"/>
+    </resource>
+    <resource identifier="BIDANG-019" type="imsqti_item_xmlv3p0" href="items/BIDANG-019.xml">
+      <file href="items/BIDANG-019.xml"/>
+    </resource>
+    <resource identifier="BIDANG-020" type="imsqti_item_xmlv3p0" href="items/BIDANG-020.xml">
+      <file href="items/BIDANG-020.xml"/>
+    </resource>
+    <resource identifier="BIDANG-021" type="imsqti_item_xmlv3p0" href="items/BIDANG-021.xml">
+      <file href="items/BIDANG-021.xml"/>
+    </resource>
+    <resource identifier="BIDANG-022" type="imsqti_item_xmlv3p0" href="items/BIDANG-022.xml">
+      <file href="items/BIDANG-022.xml"/>
+    </resource>
+    <resource identifier="BIDANG-023" type="imsqti_item_xmlv3p0" href="items/BIDANG-023.xml">
+      <file href="items/BIDANG-023.xml"/>
+    </resource>
+    <resource identifier="BIDANG-024" type="imsqti_item_xmlv3p0" href="items/BIDANG-024.xml">
+      <file href="items/BIDANG-024.xml"/>
+    </resource>
+    <resource identifier="BIDANG-025" type="imsqti_item_xmlv3p0" href="items/BIDANG-025.xml">
+      <file href="items/BIDANG-025.xml"/>
+    </resource>
+    <resource identifier="BIDANG-026" type="imsqti_item_xmlv3p0" href="items/BIDANG-026.xml">
+      <file href="items/BIDANG-026.xml"/>
+    </resource>
+    <resource identifier="BIDANG-027" type="imsqti_item_xmlv3p0" href="items/BIDANG-027.xml">
+      <file href="items/BIDANG-027.xml"/>
+    </resource>
+    <resource identifier="BIDANG-028" type="imsqti_item_xmlv3p0" href="items/BIDANG-028.xml">
+      <file href="items/BIDANG-028.xml"/>
+    </resource>
+    <resource identifier="BIDANG-029" type="imsqti_item_xmlv3p0" href="items/BIDANG-029.xml">
+      <file href="items/BIDANG-029.xml"/>
+    </resource>
+    <resource identifier="BIDANG-030" type="imsqti_item_xmlv3p0" href="items/BIDANG-030.xml">
+      <file href="items/BIDANG-030.xml"/>
+    </resource>
+    <resource identifier="BIDANG-031" type="imsqti_item_xmlv3p0" href="items/BIDANG-031.xml">
+      <file href="items/BIDANG-031.xml"/>
+    </resource>
+    <resource identifier="BIDANG-032" type="imsqti_item_xmlv3p0" href="items/BIDANG-032.xml">
+      <file href="items/BIDANG-032.xml"/>
+    </resource>
+    <resource identifier="BIDANG-033" type="imsqti_item_xmlv3p0" href="items/BIDANG-033.xml">
+      <file href="items/BIDANG-033.xml"/>
+    </resource>
+    <resource identifier="BIDANG-034" type="imsqti_item_xmlv3p0" href="items/BIDANG-034.xml">
+      <file href="items/BIDANG-034.xml"/>
+    </resource>
+    <resource identifier="BIDANG-035" type="imsqti_item_xmlv3p0" href="items/BIDANG-035.xml">
+      <file href="items/BIDANG-035.xml"/>
+    </resource>
+    <resource identifier="BIDANG-036" type="imsqti_item_xmlv3p0" href="items/BIDANG-036.xml">
+      <file href="items/BIDANG-036.xml"/>
+    </resource>
+    <resource identifier="BIDANG-037" type="imsqti_item_xmlv3p0" href="items/BIDANG-037.xml">
+      <file href="items/BIDANG-037.xml"/>
+    </resource>
+    <resource identifier="BIDANG-038" type="imsqti_item_xmlv3p0" href="items/BIDANG-038.xml">
+      <file href="items/BIDANG-038.xml"/>
+    </resource>
+    <resource identifier="BIDANG-039" type="imsqti_item_xmlv3p0" href="items/BIDANG-039.xml">
+      <file href="items/BIDANG-039.xml"/>
+    </resource>
+    <resource identifier="BIDANG-040" type="imsqti_item_xmlv3p0" href="items/BIDANG-040.xml">
+      <file href="items/BIDANG-040.xml"/>
+    </resource>
+    <resource identifier="BIDANG-041" type="imsqti_item_xmlv3p0" href="items/BIDANG-041.xml">
+      <file href="items/BIDANG-041.xml"/>
+    </resource>
+    <resource identifier="BIDANG-042" type="imsqti_item_xmlv3p0" href="items/BIDANG-042.xml">
+      <file href="items/BIDANG-042.xml"/>
+    </resource>
+    <resource identifier="BIDANG-043" type="imsqti_item_xmlv3p0" href="items/BIDANG-043.xml">
+      <file href="items/BIDANG-043.xml"/>
+    </resource>
+    <resource identifier="BIDANG-044" type="imsqti_item_xmlv3p0" href="items/BIDANG-044.xml">
+      <file href="items/BIDANG-044.xml"/>
+    </resource>
+    <resource identifier="BIDANG-045" type="imsqti_item_xmlv3p0" href="items/BIDANG-045.xml">
+      <file href="items/BIDANG-045.xml"/>
+    </resource>
+    <resource identifier="BIDANG-046" type="imsqti_item_xmlv3p0" href="items/BIDANG-046.xml">
+      <file href="items/BIDANG-046.xml"/>
+    </resource>
+    <resource identifier="BIDANG-047" type="imsqti_item_xmlv3p0" href="items/BIDANG-047.xml">
+      <file href="items/BIDANG-047.xml"/>
+    </resource>
+    <resource identifier="BIDANG-048" type="imsqti_item_xmlv3p0" href="items/BIDANG-048.xml">
+      <file href="items/BIDANG-048.xml"/>
+    </resource>
+    <resource identifier="BIDANG-049" type="imsqti_item_xmlv3p0" href="items/BIDANG-049.xml">
+      <file href="items/BIDANG-049.xml"/>
+    </resource>
+    <resource identifier="BIDANG-050" type="imsqti_item_xmlv3p0" href="items/BIDANG-050.xml">
+      <file href="items/BIDANG-050.xml"/>
+    </resource>
+    <resource identifier="BIDANG-051" type="imsqti_item_xmlv3p0" href="items/BIDANG-051.xml">
+      <file href="items/BIDANG-051.xml"/>
+    </resource>
+    <resource identifier="BIDANG-052" type="imsqti_item_xmlv3p0" href="items/BIDANG-052.xml">
+      <file href="items/BIDANG-052.xml"/>
+    </resource>
+    <resource identifier="BIDANG-053" type="imsqti_item_xmlv3p0" href="items/BIDANG-053.xml">
+      <file href="items/BIDANG-053.xml"/>
+    </resource>
+    <resource identifier="BIDANG-054" type="imsqti_item_xmlv3p0" href="items/BIDANG-054.xml">
+      <file href="items/BIDANG-054.xml"/>
+    </resource>
+    <resource identifier="BIDANG-055" type="imsqti_item_xmlv3p0" href="items/BIDANG-055.xml">
+      <file href="items/BIDANG-055.xml"/>
+    </resource>
+    <resource identifier="BIDANG-056" type="imsqti_item_xmlv3p0" href="items/BIDANG-056.xml">
+      <file href="items/BIDANG-056.xml"/>
+    </resource>
+    <resource identifier="BIDANG-057" type="imsqti_item_xmlv3p0" href="items/BIDANG-057.xml">
+      <file href="items/BIDANG-057.xml"/>
+    </resource>
+    <resource identifier="BIDANG-058" type="imsqti_item_xmlv3p0" href="items/BIDANG-058.xml">
+      <file href="items/BIDANG-058.xml"/>
+    </resource>
+    <resource identifier="BIDANG-059" type="imsqti_item_xmlv3p0" href="items/BIDANG-059.xml">
+      <file href="items/BIDANG-059.xml"/>
+    </resource>
+    <resource identifier="BIDANG-060" type="imsqti_item_xmlv3p0" href="items/BIDANG-060.xml">
+      <file href="items/BIDANG-060.xml"/>
+    </resource>
+    <resource identifier="BIDANG-061" type="imsqti_item_xmlv3p0" href="items/BIDANG-061.xml">
+      <file href="items/BIDANG-061.xml"/>
+    </resource>
+    <resource identifier="BIDANG-062" type="imsqti_item_xmlv3p0" href="items/BIDANG-062.xml">
+      <file href="items/BIDANG-062.xml"/>
+    </resource>
+    <resource identifier="BIDANG-063" type="imsqti_item_xmlv3p0" href="items/BIDANG-063.xml">
+      <file href="items/BIDANG-063.xml"/>
+    </resource>
+    <resource identifier="BIDANG-064" type="imsqti_item_xmlv3p0" href="items/BIDANG-064.xml">
+      <file href="items/BIDANG-064.xml"/>
+    </resource>
+    <resource identifier="BIDANG-065" type="imsqti_item_xmlv3p0" href="items/BIDANG-065.xml">
+      <file href="items/BIDANG-065.xml"/>
+    </resource>
+    <resource identifier="BIDANG-066" type="imsqti_item_xmlv3p0" href="items/BIDANG-066.xml">
+      <file href="items/BIDANG-066.xml"/>
+    </resource>
+    <resource identifier="BIDANG-067" type="imsqti_item_xmlv3p0" href="items/BIDANG-067.xml">
+      <file href="items/BIDANG-067.xml"/>
+    </resource>
+    <resource identifier="BIDANG-068" type="imsqti_item_xmlv3p0" href="items/BIDANG-068.xml">
+      <file href="items/BIDANG-068.xml"/>
+    </resource>
+    <resource identifier="BIDANG-069" type="imsqti_item_xmlv3p0" href="items/BIDANG-069.xml">
+      <file href="items/BIDANG-069.xml"/>
+    </resource>
+    <resource identifier="BIDANG-070" type="imsqti_item_xmlv3p0" href="items/BIDANG-070.xml">
+      <file href="items/BIDANG-070.xml"/>
+    </resource>
+    <resource identifier="BIDANG-071" type="imsqti_item_xmlv3p0" href="items/BIDANG-071.xml">
+      <file href="items/BIDANG-071.xml"/>
+    </resource>
+    <resource identifier="BIDANG-072" type="imsqti_item_xmlv3p0" href="items/BIDANG-072.xml">
+      <file href="items/BIDANG-072.xml"/>
+    </resource>
+    <resource identifier="BIDANG-073" type="imsqti_item_xmlv3p0" href="items/BIDANG-073.xml">
+      <file href="items/BIDANG-073.xml"/>
+    </resource>
+    <resource identifier="BIDANG-074" type="imsqti_item_xmlv3p0" href="items/BIDANG-074.xml">
+      <file href="items/BIDANG-074.xml"/>
+    </resource>
+    <resource identifier="BIDANG-075" type="imsqti_item_xmlv3p0" href="items/BIDANG-075.xml">
+      <file href="items/BIDANG-075.xml"/>
+    </resource>
+    <resource identifier="BIDANG-076" type="imsqti_item_xmlv3p0" href="items/BIDANG-076.xml">
+      <file href="items/BIDANG-076.xml"/>
+    </resource>
+    <resource identifier="BIDANG-077" type="imsqti_item_xmlv3p0" href="items/BIDANG-077.xml">
+      <file href="items/BIDANG-077.xml"/>
+    </resource>
+    <resource identifier="BIDANG-078" type="imsqti_item_xmlv3p0" href="items/BIDANG-078.xml">
+      <file href="items/BIDANG-078.xml"/>
+    </resource>
+    <resource identifier="BIDANG-079" type="imsqti_item_xmlv3p0" href="items/BIDANG-079.xml">
+      <file href="items/BIDANG-079.xml"/>
+    </resource>
+    <resource identifier="BIDANG-080" type="imsqti_item_xmlv3p0" href="items/BIDANG-080.xml">
+      <file href="items/BIDANG-080.xml"/>
+    </resource>
+    <resource identifier="BIDANG-081" type="imsqti_item_xmlv3p0" href="items/BIDANG-081.xml">
+      <file href="items/BIDANG-081.xml"/>
+    </resource>
+    <resource identifier="BIDANG-082" type="imsqti_item_xmlv3p0" href="items/BIDANG-082.xml">
+      <file href="items/BIDANG-082.xml"/>
+    </resource>
+    <resource identifier="BIDANG-083" type="imsqti_item_xmlv3p0" href="items/BIDANG-083.xml">
+      <file href="items/BIDANG-083.xml"/>
+    </resource>
+    <resource identifier="BIDANG-084" type="imsqti_item_xmlv3p0" href="items/BIDANG-084.xml">
+      <file href="items/BIDANG-084.xml"/>
+    </resource>
+    <resource identifier="BIDANG-085" type="imsqti_item_xmlv3p0" href="items/BIDANG-085.xml">
+      <file href="items/BIDANG-085.xml"/>
+    </resource>
+    <resource identifier="BIDANG-086" type="imsqti_item_xmlv3p0" href="items/BIDANG-086.xml">
+      <file href="items/BIDANG-086.xml"/>
+    </resource>
+    <resource identifier="BIDANG-087" type="imsqti_item_xmlv3p0" href="items/BIDANG-087.xml">
+      <file href="items/BIDANG-087.xml"/>
+    </resource>
+    <resource identifier="BIDANG-088" type="imsqti_item_xmlv3p0" href="items/BIDANG-088.xml">
+      <file href="items/BIDANG-088.xml"/>
+    </resource>
+    <resource identifier="BIDANG-089" type="imsqti_item_xmlv3p0" href="items/BIDANG-089.xml">
+      <file href="items/BIDANG-089.xml"/>
+    </resource>
+    <resource identifier="BIDANG-090" type="imsqti_item_xmlv3p0" href="items/BIDANG-090.xml">
+      <file href="items/BIDANG-090.xml"/>
+    </resource>
+    <resource identifier="BIDANG-091" type="imsqti_item_xmlv3p0" href="items/BIDANG-091.xml">
+      <file href="items/BIDANG-091.xml"/>
+    </resource>
+    <resource identifier="BIDANG-092" type="imsqti_item_xmlv3p0" href="items/BIDANG-092.xml">
+      <file href="items/BIDANG-092.xml"/>
+    </resource>
+    <resource identifier="BIDANG-093" type="imsqti_item_xmlv3p0" href="items/BIDANG-093.xml">
+      <file href="items/BIDANG-093.xml"/>
+    </resource>
+    <resource identifier="BIDANG-094" type="imsqti_item_xmlv3p0" href="items/BIDANG-094.xml">
+      <file href="items/BIDANG-094.xml"/>
+    </resource>
+    <resource identifier="BIDANG-095" type="imsqti_item_xmlv3p0" href="items/BIDANG-095.xml">
+      <file href="items/BIDANG-095.xml"/>
+    </resource>
+    <resource identifier="BIDANG-096" type="imsqti_item_xmlv3p0" href="items/BIDANG-096.xml">
+      <file href="items/BIDANG-096.xml"/>
+    </resource>
+    <resource identifier="BIDANG-097" type="imsqti_item_xmlv3p0" href="items/BIDANG-097.xml">
+      <file href="items/BIDANG-097.xml"/>
+    </resource>
+    <resource identifier="BIDANG-098" type="imsqti_item_xmlv3p0" href="items/BIDANG-098.xml">
+      <file href="items/BIDANG-098.xml"/>
+    </resource>
+    <resource identifier="BIDANG-099" type="imsqti_item_xmlv3p0" href="items/BIDANG-099.xml">
+      <file href="items/BIDANG-099.xml"/>
+    </resource>
+    <resource identifier="BIDANG-100" type="imsqti_item_xmlv3p0" href="items/BIDANG-100.xml">
+      <file href="items/BIDANG-100.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-01" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-01.xml">
+      <file href="items/PSIKOTES-01.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-02" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-02.xml">
+      <file href="items/PSIKOTES-02.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-03" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-03.xml">
+      <file href="items/PSIKOTES-03.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-04" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-04.xml">
+      <file href="items/PSIKOTES-04.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-05" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-05.xml">
+      <file href="items/PSIKOTES-05.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-06" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-06.xml">
+      <file href="items/PSIKOTES-06.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-07" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-07.xml">
+      <file href="items/PSIKOTES-07.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-08" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-08.xml">
+      <file href="items/PSIKOTES-08.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-09" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-09.xml">
+      <file href="items/PSIKOTES-09.xml"/>
+    </resource>
+    <resource identifier="PSIKOTES-10" type="imsqti_item_xmlv3p0" href="items/PSIKOTES-10.xml">
+      <file href="items/PSIKOTES-10.xml"/>
+    </resource>
+  </resources>
+</manifest>

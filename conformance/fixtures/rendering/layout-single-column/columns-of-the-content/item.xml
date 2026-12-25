@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-layout-single-column-columns-of-the-content" title="The year of Mars" adaptive="false" time-dependent="false" xml:lang="en">
+  <qti-item-body>
+    <div class="qti-layout-row">
+      <div class="qti-layout-col6">
+        <p>Mars takes 687 Earth days to orbit the Sun.</p>
+      </div>
+      <div class="qti-layout-col6">
+        <p>The Earth takes 365 days to orbit the Sun.</p>
+      </div>
+    </div>
+  </qti-item-body>
+</qti-assessment-item>

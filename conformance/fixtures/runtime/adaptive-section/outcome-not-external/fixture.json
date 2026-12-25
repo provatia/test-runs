@@ -1,0 +1,57 @@
+{
+  "title": "An outcome a CAT engine reports is ignored where the test declares it without external-scored externalMachine",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.2 CAT Engine Result Reports",
+      "quote": "If a CAT engine reports an outcome variable with the same identifier as a context, template, or response variable, or a declared outcome variable which does not have the external-scored=externalMachine attribute, that CAT engine-provided result value should be ignored."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Outcome the test computes"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q1"],
+        "outcomes": {
+          "THETA": {
+            "base": {
+              "float": 0.4
+            }
+          },
+          "TOTAL": {
+            "base": {
+              "float": 9
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "initial",
+          "variables": {
+            "THETA": {
+              "base": {
+                "float": 0.4
+              }
+            },
+            "TOTAL": {
+              "base": {
+                "float": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

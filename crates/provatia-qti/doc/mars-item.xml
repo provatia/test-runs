@@ -1,0 +1,6 @@
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="mars" title="Mars" time-dependent="false">
+  <qti-stylesheet href="planets.css" type="text/css"/>
+  <qti-item-body>
+    <p data-planet="4" data-moons="2">Mars</p>
+  </qti-item-body>
+</qti-assessment-item>

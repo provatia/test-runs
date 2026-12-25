@@ -1,0 +1,17 @@
+.provatia-copy-value {
+  padding: var(--provatia-semantic-space-inset-control);
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+  border-radius: var(--provatia-semantic-radius-control);
+  background: var(--provatia-semantic-color-surface-sunken);
+  font-family: var(--provatia-semantic-font-family-code);
+  font-size: var(--provatia-semantic-font-size-body);
+  user-select: all;
+}
+
+.provatia-copy-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-small);
+}

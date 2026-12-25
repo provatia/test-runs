@@ -1,0 +1,43 @@
+{
+  "title": "The text of a gap text and of an inline choice prints the value of a variable",
+  "features": ["I-3", "Q-6", "Q-12"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.58 GapText Class Description",
+      "quote": "A simple run of text to be inserted into a gap by the user, may be subject to variable value substitution with qti-printed-variable."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.73 InlineChoice Class Description",
+      "quote": "A simple run of text to be displayed to the user, may be subject to variable value substitution with printedVariable."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "presented": {
+          "gap-text": {
+            "text": "24 apples"
+          },
+          "inline-choice": {
+            "text": "24 apples"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    }
+  ]
+}

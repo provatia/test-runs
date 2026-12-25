@@ -1,0 +1,6 @@
+.backdrop {
+  background-color: #0a0c20;
+  background-image: url("../images/starfield.png");
+  color: #f4f4f8;
+  padding: 1rem;
+}

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-interactions-attributes" title="Mars" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="PAIR" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="RINGS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="EXPLANATION" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="VOLCANO" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="TONE" cardinality="single" base-type="integer"/>
+  <qti-item-body>
+    <qti-graphic-associate-interaction response-identifier="PAIR" max-associations="1">
+      <qti-prompt>Connect two planets.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-associable-hotspot identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/>
+      <qti-associable-hotspot identifier="H2" shape="circle" coords="240,100,30" hotspot-label="Earth" match-max="1"/>
+    </qti-graphic-associate-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="RINGS" max-associations="1">
+      <qti-prompt>Place the ringed planet on an orbit.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-gap-img identifier="IMG1" match-max="1" object-label="Saturn">
+        <img src="saturn.svg" alt="A planet with rings" width="60" height="40"/>
+      </qti-gap-img>
+      <qti-associable-hotspot identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/>
+    </qti-graphic-gap-match-interaction>
+    <qti-extended-text-interaction response-identifier="EXPLANATION" expected-lines="6" format="preformatted" placeholder-text="One line for each step">
+      <qti-prompt>List the steps of a landing on Mars.</qti-prompt>
+    </qti-extended-text-interaction>
+    <p>The highest volcano on Mars is <qti-text-entry-interaction response-identifier="VOLCANO" aria-label="Volcano" placeholder-text="Its name"/>.</p>
+    <qti-media-interaction response-identifier="TONE" autostart="true" loop="true" max-plays="0">
+      <qti-prompt>Watch the muted tone, which plays on its own and again after each play.</qti-prompt>
+      <audio src="tone.wav" muted="true"/>
+    </qti-media-interaction>
+  </qti-item-body>
+</qti-assessment-item>

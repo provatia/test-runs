@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-choices-container-width" title="Containers of choices" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="GAPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GRAPHIC_GAPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-item-body>
+    <qti-gap-match-interaction response-identifier="GAPS" class="qti-choices-left" data-choices-container-width="120" max-associations="2">
+      <qti-prompt>Complete the sentence.</qti-prompt>
+      <qti-gap-text identifier="G1" match-max="1">Deimos</qti-gap-text>
+      <qti-gap-text identifier="G2" match-max="1">Phobos</qti-gap-text>
+      <p>Mars has two moons: the larger is <qti-gap identifier="GAP1"/>, and the smaller is <qti-gap identifier="GAP2"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="GRAPHIC_GAPS" data-choices-container-width="120" max-associations="1">
+      <qti-prompt>Name a planet.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-gap-text identifier="T1" match-max="1">Mercury</qti-gap-text>
+      <qti-gap-text identifier="T2" match-max="1">Earth</qti-gap-text>
+      <qti-associable-hotspot identifier="H1" shape="circle" coords="140,100,30" hotspot-label="The first planet" match-max="1"/>
+    </qti-graphic-gap-match-interaction>
+    <qti-order-interaction response-identifier="ORDER" class="qti-choices-right" data-choices-container-width="120" min-choices="1" max-choices="2">
+      <qti-prompt>Choose the two largest of these planets, largest first.</qti-prompt>
+      <qti-simple-choice identifier="A">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="B">Saturn</qti-simple-choice>
+      <qti-simple-choice identifier="C">Jupiter</qti-simple-choice>
+    </qti-order-interaction>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,58 @@
+{
+  "title": "An item that holds rules of its own and names a template is scored by its rules, and needs nothing the template would",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.1.20 \"qti-response-processing\" Attribute Description",
+      "quote": "If both embedded rules and a template reference are supplied then the internal rules take precedence."
+    }
+  ],
+  "scenarios": ["qti/item-processing#Own rules beside a template"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "ChoiceB"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

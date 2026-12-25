@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="examination-mars-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="moons"/>
+      <dependency identifierref="larger"/>
+      <dependency identifierref="essay"/>
+      <dependency identifierref="drawing"/>
+    </resource>
+    <resource identifier="moons" type="imsqti_item_xmlv3p0" href="items/moons.xml">
+      <file href="items/moons.xml"/>
+    </resource>
+    <resource identifier="larger" type="imsqti_item_xmlv3p0" href="items/larger.xml">
+      <file href="items/larger.xml"/>
+    </resource>
+    <resource identifier="essay" type="imsqti_item_xmlv3p0" href="items/essay.xml">
+      <file href="items/essay.xml"/>
+    </resource>
+    <resource identifier="drawing" type="imsqti_item_xmlv3p0" href="items/drawing.xml">
+      <file href="items/drawing.xml"/>
+    </resource>
+  </resources>
+</manifest>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    xmlns:m="http://www.w3.org/1998/Math/MathML"
+    identifier="presented-math-variable" title="Escape velocity" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="V" cardinality="single" base-type="float" math-variable="true">
+    <qti-default-value>
+      <qti-value>5.03</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="N" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>2</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-item-body>
+    <p>The escape velocity of Mars, in km/s, is
+      <m:math id="velocity"><m:mi id="v">V</m:mi><m:mo>=</m:mo><m:mi id="n">N</m:mi></m:math>.</p>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d8257a2752b44158a97c557291ba4dabe78c18d36666b112bb9b41c9d90afe26 # shrinks to question = Question { common: Common { title: "Red & \"hot\" <planet>", language: Language("en"), passage: None, sounds: [], videos: [], help: [], instructions: None, explanation: None, questions: Some(1) }, asked: Asked { text: Text([Element(Element { name: "table", attributes: [], content: [Element(Element { name: "tbody", attributes: [], content: [Element(Element { name: "tr", attributes: [], content: [Element(Element { name: "th", attributes: [("scope", "row")], content: [Text("Mars")] }), Element(Element { name: "td", attributes: [], content: [Text("4")] })] })] })] })]), points: Some(Points(0)), look: Look { labels: None, columns: None, words_side: None, width: None, lines: None, kept: [] } }, answers: OneAnswer(OneAnswer { options: [ScoredOption { option: AnswerOption { id: Identifier("O1"), text: Line([Text("Mars")]) }, points: None }, ScoredOption { option: AnswerOption { id: Identifier("O2"), text: Line([Text("Mars")]) }, points: None }], right: Identifier("O1"), wrong_costs: Points(0) }) }

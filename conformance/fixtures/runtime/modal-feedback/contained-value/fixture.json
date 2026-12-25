@@ -1,0 +1,103 @@
+{
+  "title": "Modal and inline feedback keyed on a multiple outcome is shown when the outcome contains its identifier and show-hide is show, or does not contain it and show-hide is hide, and hidden otherwise",
+  "features": ["I-10"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.93.2 \"show-hide\" Characteristic Description",
+      "quote": "If set to 'show' then the feedback is hidden by default and shown only if the associated outcome variable matches, or contains, the value of the identifier attribute. If set to 'hide' then the feedback is shown by default and hidden if the associated outcome variable matches, or contains, the value of the identifier characteristic."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.52.1 \"outcome-identifier\" Characteristic Description",
+      "quote": "The identifier of an outcome variable that must have a base-type of identifier and be of either single or multiple cardinality."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "presented": {
+            "inline-jupiter": null,
+            "inline-uranus": null,
+            "inline-mars": {
+              "text": ", no gas giant"
+            },
+            "inline-saturn": {
+              "text": ", a gas giant with rings"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["Jupiter", "Mars"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "feedback": [
+            {
+              "element": "qti-feedback-inline",
+              "outcome": "FEEDBACK",
+              "identifier": "Jupiter",
+              "showHide": "show"
+            },
+            {
+              "element": "qti-feedback-inline",
+              "outcome": "FEEDBACK",
+              "identifier": "Saturn",
+              "showHide": "hide"
+            },
+            {
+              "element": "qti-modal-feedback",
+              "outcome": "FEEDBACK",
+              "identifier": "Jupiter",
+              "showHide": "show"
+            },
+            {
+              "element": "qti-modal-feedback",
+              "outcome": "FEEDBACK",
+              "identifier": "Saturn",
+              "showHide": "hide"
+            }
+          ],
+          "presented": {
+            "inline-uranus": null,
+            "inline-mars": null,
+            "modal-uranus": null,
+            "modal-mars": null,
+            "modal-saturn": {
+              "text": "You left out Saturn."
+            }
+          }
+        }
+      }
+    }
+  ]
+}

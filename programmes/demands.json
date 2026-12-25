@@ -1,0 +1,367 @@
+{
+  "admission-closes-before-start": {
+    "statement": "No candidate starts after the time of admission has passed."
+  },
+  "answer-locked-once-chosen": {
+    "statement": "Once the candidate has chosen an option, the answer cannot be changed or removed.",
+    "exception": "an option chosen becomes the answer once the candidate confirms it, and may be changed until then",
+    "reason": "WCAG 2.2 success criterion 3.3.4 asks that a response that cannot be changed be confirmed first (design decision \"Rules of an examination are settings of the delivery\")."
+  },
+  "answered-count-always-shown": {
+    "statement": "The question screen always shows how many questions are answered and how many are not."
+  },
+  "attempt-paused-by-invigilator": {
+    "statement": "An invigilator pauses a candidate's attempt, and lets it go on."
+  },
+  "audio-played-at-most-twice": {
+    "statement": "The candidate starts a recording, and can play it twice and no more."
+  },
+  "audio-repeats-then-moves-on": {
+    "statement": "A question's recording starts by itself and plays twice, no other question opens while it plays, and the next question opens by itself after it."
+  },
+  "biometric-identity": {
+    "statement": "A finger scan or a match of the face confirms who the candidate is.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out fingerprints and the recognition of faces: an invigilator checks who sits against the photo the organisation holds."
+  },
+  "booked-slot": {
+    "statement": "The candidate books a session of a day, each of which holds a set number of candidates.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves the booking of a session in each owner's portal."
+  },
+  "cancel-scores-at-end": {
+    "statement": "After seeing their scores at the end, the candidate chooses to keep or cancel the result."
+  },
+  "candidate-photo-at-check-in": {
+    "statement": "Staff see the candidate's photo beside their waiting entry before admitting them."
+  },
+  "chosen-subjects-per-candidate": {
+    "statement": "Each candidate takes the parts of the subjects they chose, and no other subject."
+  },
+  "confirm-before-end": {
+    "statement": "Ending the test asks for confirmation, stating how many questions are unanswered."
+  },
+  "content-hidden-until-start": {
+    "statement": "No question can be read before its attempt starts."
+  },
+  "contrast-and-text-size-for-every-candidate": {
+    "statement": "Every candidate can change the contrast and the size of the text during the test."
+  },
+  "correct-answer-of-each-question": {
+    "statement": "After the attempt, the candidate reads the correct answer of each question that has one.",
+    "source": "practice"
+  },
+  "decisive-traits": {
+    "statement": "A response given 0 for its content or its form scores nothing for any other trait."
+  },
+  "device-check-before-start": {
+    "statement": "Before the test the candidate hears a sound, and records and plays back a sample of their voice."
+  },
+  "different-items-per-examination": {
+    "statement": "Staff are told when two examinations would present the same items, other than those listed for linking."
+  },
+  "directions-in-candidates-language": {
+    "statement": "The candidate opens the directions of a question in their own language beside it."
+  },
+  "end-only-when-all-answered": {
+    "statement": "The candidate can end the test before its time limit only once every question is answered."
+  },
+  "examination-report": {
+    "statement": "Each examination ends with an attendance list and a report of its events, signed by its staff."
+  },
+  "examiner-interview": {
+    "statement": "An examiner interviews the candidate face to face.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out an interview that a person holds in a room: the simulations of IELTS hold no Speaking."
+  },
+  "explanation-of-each-question": {
+    "statement": "After the attempt, the candidate reads an explanation of each question.",
+    "source": "practice"
+  },
+  "extra-time-per-part": {
+    "statement": "A candidate granted additional time has the time limit of each part that the programme sets for them."
+  },
+  "flag-for-review": {
+    "statement": "The candidate flags a question to come back to it, finds it flagged in the list, and removes the flag."
+  },
+  "flags-cleared-before-the-end": {
+    "statement": "Before a part ends, the candidate is told which questions are still flagged and opens them again from there, and the part ends before its time limit only once none is flagged.",
+    "exception": "the candidate may end the part with questions flagged",
+    "reason": "A flag is a note that the candidate's device keeps for them and tells nobody, so nothing that decides an end can ask for it (design decision \"Rules of an examination are settings of the delivery\")."
+  },
+  "form-to-blueprint-recorded": {
+    "statement": "Each candidate is given a form drawn to the blueprint from a larger set of items, and the items they were given are recorded with their attempt."
+  },
+  "free-movement-within-a-part": {
+    "statement": "Within a part, the candidate opens any question in any order, and changes an answer until the part ends."
+  },
+  "furigana-shown": {
+    "statement": "The reading of a kanji that the question gives as furigana shows above it."
+  },
+  "highlight-and-notes": {
+    "statement": "The candidate highlights text of a question or a passage and writes a note on it, which stay while the attempt goes on."
+  },
+  "identity-check-before-start": {
+    "statement": "An invigilator admits a candidate only after checking them, and a candidate refused at the check cannot start."
+  },
+  "identity-confirmed-before-start": {
+    "statement": "The candidate sees their own details before the attempt, and its time starts only when they start it."
+  },
+  "identity-typed-at-start": {
+    "statement": "After signing in, the candidate types their name and birth date, and a mismatch stops the start.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out a birth date typed at the start: the platform holds no birth date, and an invigilator checks who sits against the photo."
+  },
+  "in-person-practical": {
+    "statement": "A practical test, a test of health or fitness, or an interview is held by a person, face to face or by video.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out an interview held by video inside Provatia and a test that a person holds in a room, whose score enters as a context value of the entry."
+  },
+  "instructions-before-the-next-part": {
+    "statement": "After a part ends, the candidate reads the instructions of the next for a set time, and its own time runs only once they go on from them."
+  },
+  "item-exposure-limit": {
+    "statement": "No question is presented to more than a set share of an examination's attempts while others remain."
+  },
+  "kinds-of-question": {
+    "statement": "Each kind of question the programme sets is presented as it sets it and can be answered."
+  },
+  "level-from-score": {
+    "statement": "The score is given with the level its range gives, or with the programme's sign below the lowest."
+  },
+  "live-score-board": {
+    "statement": "While an examination runs, a public page shows the scores of its candidates, updated as they answer.",
+    "exception": "the board shows each result as its attempt ends, by entry number without the candidate's name, and no value of an attempt in progress",
+    "reason": "A value that moves as a candidate answers would tell the candidate, and anyone beside them, whether an answer is right; and a name beside a score publishes more of a candidate than the entry number, which they know as their own, needs to."
+  },
+  "make-up-examination": {
+    "statement": "A candidate whose examination failed is moved, with the reason recorded, to a make-up examination with a fresh attempt."
+  },
+  "marker-scored-response": {
+    "statement": "A marker scores a written or spoken response, and the scores that follow from it are computed once the mark is given."
+  },
+  "microphone-tone-and-silence": {
+    "statement": "A short tone says that the microphone is open, and the recording ends once the candidate has said nothing for some seconds.",
+    "exception": "the screen says that the recording runs and how long it still does, without a tone, and it ends at its time or when the candidate goes on, and at no silence",
+    "reason": "A silence of some seconds may be a candidate who thinks or who stutters, and an answer is recorded once (design decision \"The same behaviour, not the same look\")."
+  },
+  "minimum-time-of-a-part": {
+    "statement": "The candidate can end a part only once the least time the programme sets for it has passed."
+  },
+  "move-on-confirmed-when-unanswered": {
+    "statement": "In a part whose questions do not open again, going on from an unanswered question asks the candidate to confirm."
+  },
+  "multistage-adaptive": {
+    "statement": "The answers to one testlet choose the next of several, over more than two stages, so the questions differ between candidates."
+  },
+  "neighbours-see-different-items": {
+    "statement": "Two candidates of one examination see the questions in a different order."
+  },
+  "no-links-out-of-attempt": {
+    "statement": "No page of an attempt links outside it."
+  },
+  "no-rank-when-terminated": {
+    "statement": "An entry whose attempt was ended for misconduct is not ranked, and takes no other's place."
+  },
+  "no-report-when-terminated": {
+    "statement": "A result whose attempt was ended for misconduct has no report."
+  },
+  "no-return-to-ended-part": {
+    "statement": "Once a part ends, none of its questions opens again."
+  },
+  "no-return-to-previous-question": {
+    "statement": "Within the part, a question the candidate has left does not open again."
+  },
+  "non-latin-scripts-shown": {
+    "statement": "Kana and kanji, and Hangul, show as the question gives them, in the fonts of their language."
+  },
+  "offline-delivery": {
+    "statement": "Each candidate's device holds the test and answers it with no server reachable, and the answers are uploaded later.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out delivery without a connection to the installation: its answer key and clock would sit on a machine in the room, where whoever takes or watches the examination can read and change them."
+  },
+  "overall-from-part-scores": {
+    "statement": "The total is computed from the scores of the parts or sections by the programme's rule."
+  },
+  "part-score": {
+    "statement": "Each part or section that the programme scores has a score of its own."
+  },
+  "part-scores-shown-to-candidate": {
+    "statement": "The candidate reads the score of each part or section with the total."
+  },
+  "points-for-each-right-part": {
+    "statement": "Each right part of an answer scores its point, a wrong option or word that the candidate chose takes one back where the programme says so, and no question gives less than 0."
+  },
+  "practice-before-test": {
+    "statement": "A practice with its own time limit comes before the test, and counts for nothing."
+  },
+  "preparation-then-response": {
+    "statement": "A spoken task counts down its preparation time, then records for its response time, then goes on by itself."
+  },
+  "proctoring-service-linked": {
+    "statement": "A proctoring service reads the examination's entries, follows its events, and suspends or ends an attempt as an invigilator does."
+  },
+  "question-counts-for-two-skills": {
+    "statement": "A question that the programme counts for two skills adds its points to the score of each."
+  },
+  "question-list-marks-answered": {
+    "statement": "A list of the questions marks which are answered."
+  },
+  "question-list-shows-chosen-option": {
+    "statement": "The list of questions shows the option chosen beside each answered question."
+  },
+  "quota-cut-by-rank": {
+    "statement": "The entries ranked within a multiple of the places pass the stage, and every entry tied at the cut passes."
+  },
+  "rank-among-candidates": {
+    "statement": "The entries of an examination are ranked by the scores the programme names, in order, each later one breaking the ties of those before."
+  },
+  "rank-shown-to-candidate": {
+    "statement": "The candidate reads their rank among the examination's candidates.",
+    "source": "practice"
+  },
+  "reading-time-before-recording": {
+    "statement": "Some seconds pass between the opening of a question and the sound of its recording, in which the candidate reads the question."
+  },
+  "recording-continues-across-questions": {
+    "statement": "One recording serves several questions, plays once, and plays on while the candidate moves between them."
+  },
+  "recording-plays-once-by-itself": {
+    "statement": "A recording starts by itself and plays once; the candidate may pause it, and cannot play it again."
+  },
+  "registration-and-payment": {
+    "statement": "The candidate registers with a photo and an identity card, chooses a package and a session, and pays before the test.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves registration, payment, and documents in each owner's portal, from which candidates are imported."
+  },
+  "remaining-time-shown": {
+    "statement": "The question screen shows the time left, counting down."
+  },
+  "report-downloaded-by-candidate": {
+    "statement": "The candidate downloads their report."
+  },
+  "report-verified-by-code": {
+    "statement": "Each released result has a report with a unique number and a QR code, whose signature fails when the report is changed."
+  },
+  "response-marked-by-a-program": {
+    "statement": "A program marks a written or spoken response, and a person marks one that the program did not."
+  },
+  "result-lookup-by-number": {
+    "statement": "Anyone who enters a report number sees the name and the scores that the issuer holds for it, or that there is none."
+  },
+  "results-released-later": {
+    "statement": "The candidate reads no score when the attempt ends, and reads their result once it is released after the test."
+  },
+  "retake-after-a-wait": {
+    "statement": "A candidate takes the test again only a set number of days after the last.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves who may register again, and when, to each owner's portal."
+  },
+  "scaled-ability-at-completion": {
+    "statement": "When the attempt ends, an ability is estimated from the items' parameters, on the programme's scale."
+  },
+  "scaled-score-from-a-table": {
+    "statement": "A table converts the points of a part or section into its score on the programme's scale."
+  },
+  "score-at-end-equals-published": {
+    "statement": "The score shown when the attempt ends is the score the candidate reads later."
+  },
+  "score-by-option-weight": {
+    "statement": "Each option of a question scores the points the programme gives it, and an unanswered question the points it gives that."
+  },
+  "score-from-irt-model": {
+    "statement": "Each section's score is the ability that a two-parameter logistic model estimates from the items the candidate answered, placed on the programme's scale to its decimals."
+  },
+  "score-shown-at-end": {
+    "statement": "The candidate reads their score as soon as the attempt ends."
+  },
+  "screen-reader-operation": {
+    "statement": "A candidate who uses a screen reader reaches every question, option, and control by its role and name."
+  },
+  "seb-browser-exam-key": {
+    "statement": "An examination lists the Browser Exam Keys of the versions of Safe Exam Browser its candidates run, and a request passes with any of them."
+  },
+  "seb-config-at-start": {
+    "statement": "Staff and candidates receive the configuration of Safe Exam Browser for the examination before its start."
+  },
+  "seb-config-key": {
+    "statement": "For an examination that requires Safe Exam Browser, the assessment platform writes its configuration and serves a request only with the Config Key of that configuration."
+  },
+  "seb-mismatch-stops": {
+    "statement": "A request from another browser refuses the start, and during an attempt stops it, with its answers saved, until staff resume it."
+  },
+  "seb-quit": {
+    "statement": "The page after the end offers the link that quits Safe Exam Browser."
+  },
+  "slip-with-photo": {
+    "statement": "Each candidate's slip shows their name, photo, room, and the code they sign in with."
+  },
+  "spoken-response-recorded": {
+    "statement": "The candidate answers by speaking into the microphone, for the time the question allows, and the recording is the response."
+  },
+  "staff-roles-of-an-examination": {
+    "statement": "Who releases the start code is apart from who watches the room."
+  },
+  "standard-score-across-candidates": {
+    "statement": "Each section's score is also placed on a scale over all the examination's candidates, with the mean and standard deviation the programme sets, to two decimals."
+  },
+  "start-code": {
+    "statement": "A candidate starts only with the code released for the examination and announced in the room, which changes at the period the programme sets, where it sets one."
+  },
+  "start-without-invigilator": {
+    "statement": "A candidate starts their attempt without waiting for an invigilator to admit them.",
+    "source": "practice"
+  },
+  "subtests-on-the-clock": {
+    "statement": "Each part opens and closes at a set time of day, so a candidate who starts late begins in the part under way and has lost the parts that closed.",
+    "exception": "a part closes later for a candidate by their additional time for it, and by the time their attempt was suspended or granted in it or stayed in earlier parts past their close",
+    "reason": "WCAG 2.2 success criterion 2.2.1 asks that a time limit extend for who needs it, and an invigilator expects a suspension and a grant to keep a candidate's time (design decision \"Rules of an examination are settings of the delivery\")."
+  },
+  "tablet-delivery": {
+    "statement": "A candidate answers every kind of question the programme sets on a tablet, by touch."
+  },
+  "threshold-per-part": {
+    "statement": "A candidate passes only with at least the least score the programme sets for each part or section."
+  },
+  "time-held-while-a-question-opens": {
+    "statement": "The time stands still while the candidate goes from one question to another, until the question has opened.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out a clock that waits for the candidate's browser: whoever holds the browser could hold the time. An invigilator gives a candidate whose connection failed more time."
+  },
+  "time-limit-of-a-part": {
+    "statement": "A part ends at its time limit, and the answers given before it count."
+  },
+  "time-limit-per-question": {
+    "statement": "Each question closes at its own time limit, and an answer after it is refused."
+  },
+  "time-warning-before-the-end": {
+    "statement": "The question screen warns the candidate when the time the programme states is left."
+  },
+  "timed-group-within-a-part": {
+    "statement": "A group of questions within a part ends at its own time limit while the part goes on."
+  },
+  "timer-hidden-by-candidate": {
+    "statement": "The candidate hides the time left, and shows it again."
+  },
+  "total-across-stages": {
+    "statement": "A final score weighs the scores of earlier stages, which the entry holds, with that of the test."
+  },
+  "traits-of-one-response": {
+    "statement": "One response is marked on each trait that the programme names, within the range of each, and every trait counts in the scores."
+  },
+  "two-stage-adaptive": {
+    "statement": "The points of a first module choose an easier or a harder second module."
+  },
+  "unscored-items": {
+    "statement": "Questions that count for nothing, such as a survey after a subject, are presented and leave every score as it was."
+  },
+  "video-proctoring-in-provatia": {
+    "statement": "The candidate's camera and screen are recorded during the attempt, and watched for behaviour to flag.",
+    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out recordings of the candidate's camera or screen: a programme that proctors at home links a proctoring service of its own."
+  },
+  "volume-control": {
+    "statement": "The candidate sets the volume of a recording on the screen."
+  },
+  "warning-in-the-last-seconds": {
+    "statement": "The question screen warns the candidate when the seconds the programme states are left.",
+    "exception": "the last warning comes with a minute left; from then on the time is shown, also where the candidate hid it, and counts each second",
+    "reason": "WCAG 2.2 success criterion 2.2.1 gives a person at least 20 seconds to act on a warning (design decision \"Rules of an examination are settings of the delivery\")."
+  },
+  "word-count-shown": {
+    "statement": "While the candidate writes, the screen shows the number of words written."
+  },
+  "writing-box-keeps-text-in": {
+    "statement": "Text cannot be pasted into a written answer from outside it, and the box offers its own cut, copy, paste, undo, and redo."
+  }
+}
