@@ -13,7 +13,7 @@ import {
 
 const test = mergeTests(administratorTest, voiceOverTest);
 
-/** platform/staff-interface#Admission by keyboard */
+/** platform/staff-interface/accessibility#Admission by keyboard */
 test("VoiceOver says the name of a waiting candidate, whom an invigilator admits with the keyboard", async ({
   page,
   baseURL,

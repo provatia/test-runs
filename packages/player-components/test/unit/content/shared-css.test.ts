@@ -1,0 +1,272 @@
+import { expect, test } from "vitest";
+import { page } from "vitest/browser";
+
+import * as ITEM_STORIES from "../../../gallery/item.stories.ts";
+import { itemMarkup } from "../../../samples/items.ts";
+import { INPUT_WIDTHS, SHARED_CSS } from "../../../src/content/shared-css.ts";
+import { bodyRoot, placeItem } from "../../placed-item.ts";
+import { DEFAULT_VIEWPORT, resizeViewport } from "../../viewport.ts";
+
+/** A class of the shared vocabulary, with the declarations of its rule. */
+interface ClassRule {
+  readonly name: string;
+  readonly style: CSSStyleDeclaration;
+}
+
+/** The layout classes, whose rules depend on the row around a column. */
+const LAYOUT_CLASS = /^qti-layout-(?:row|col\d+|offset\d+)$/;
+
+/**
+ * The classes of `styles` that a rule selects alone, such as
+ * `.qti-margin-3`, each with its declarations.
+ */
+function classRules(styles: { readonly cssText: string }): ClassRule[] {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(styles.cssText);
+  return [...sheet.cssRules]
+    .filter((rule) => rule instanceof CSSStyleRule)
+    .flatMap((rule) =>
+      rule.selectorText
+        .split(", ")
+        .filter((selector) => /^\.[\w-]+$/.test(selector))
+        .map((selector) => ({ name: selector.slice(1), style: rule.style })),
+    );
+}
+
+/**
+ * Whether the computed values `shown` and `expected` are the same, a length
+ * in CSS pixels within a fiftieth of a pixel: CSS Object Model serialises
+ * a percentage of a rule, such as 66.666667%, to fewer digits, which the
+ * reference element's style then holds.
+ */
+function isSameValue(shown: string, expected: string): boolean {
+  const pixels = /^(-?[\d.]+)px$/;
+  const [, shownPixels] = pixels.exec(shown) ?? [];
+  const [, expectedPixels] = pixels.exec(expected) ?? [];
+  return shownPixels !== undefined && expectedPixels !== undefined
+    ? Math.abs(Number(shownPixels) - Number(expectedPixels)) < 0.02
+    : shown === expected;
+}
+
+/** Every class `styles` names, in any selector. */
+function namedClasses(styles: { readonly cssText: string }): Set<string> {
+  return new Set(
+    Array.from(
+      styles.cssText.matchAll(/\.(qti-[\w-]+)/g),
+      ([, name]) => name ?? "",
+    ),
+  );
+}
+
+/**
+ * The item renderer showing `body` beside the stimulus `stimulus` and under
+ * the rubric block `rubricBlock`, when given, and the shadow root of its
+ * body, once rendered.
+ */
+async function render(body: string, stimulus?: string, rubricBlock?: string) {
+  const item = placeItem(itemMarkup(body));
+  item.stimuli =
+    stimulus === undefined ? [] : [{ identifier: "passage", markup: stimulus }];
+  item.rubricBlocks = rubricBlock === undefined ? [] : [rubricBlock];
+  await item.updateComplete;
+  return bodyRoot(item);
+}
+
+/** The element of `root` with the id `id`. */
+function byId(root: DocumentFragment, id: string): HTMLElement {
+  const element = root.getElementById(id);
+  if (element === null) {
+    throw new Error(`nothing shows ${id}`);
+  }
+  return element;
+}
+
+test("every class of the shared CSS presents content in the item body as its rule declares", async () => {
+  const rules = [...classRules(SHARED_CSS), ...classRules(INPUT_WIDTHS)];
+  const root = await render(
+    `<div>${rules
+      .map(
+        ({ name }, index) =>
+          `<div id="shown-${String(index)}" class="${name}">Mars</div>`,
+      )
+      .join("")}</div>`,
+  );
+  const mismatches = rules.flatMap(({ name, style }, index) => {
+    const shown = byId(root, `shown-${String(index)}`);
+    // An element beside it, in the same context, holding the declarations
+    // of the rule as its own style, computes what the class must give.
+    const reference = document.createElement("div");
+    reference.style.cssText = style.cssText;
+    reference.textContent = "Mars";
+    shown.after(reference);
+    const expected = getComputedStyle(reference);
+    const computed = getComputedStyle(shown);
+    const differing = [...style]
+      .filter(
+        (property) =>
+          !isSameValue(
+            computed.getPropertyValue(property),
+            expected.getPropertyValue(property),
+          ),
+      )
+      .map((property) => `${name} ${property}`);
+    reference.remove();
+    return differing;
+  });
+  expect(mismatches).toEqual([]);
+  const checked = new Set(rules.map(({ name }) => name));
+  expect(
+    [...namedClasses(SHARED_CSS)].filter(
+      (name) =>
+        !checked.has(name) &&
+        !LAYOUT_CLASS.test(name) &&
+        name !== "qti-float-clearfix",
+    ),
+  ).toEqual([]);
+});
+
+test("every class of the shared CSS is on an element of a story of the item renderer, which the visual tests show", async () => {
+  const shown = new Set<string>();
+  for (const story of Object.values(ITEM_STORIES)) {
+    const root = await render(story.args?.body ?? "");
+    for (const element of root.querySelectorAll("[class]")) {
+      for (const name of element.classList) {
+        shown.add(name);
+      }
+    }
+    document.body.replaceChildren();
+  }
+  expect(
+    [...namedClasses(SHARED_CSS), ...namedClasses(INPUT_WIDTHS)].filter(
+      (name) => !shown.has(name),
+    ),
+  ).toEqual([]);
+});
+
+test("the classes take the values of the shared vocabulary", async () => {
+  const root = await render(
+    `<div class="qti-width-96">
+      <p id="margin" class="qti-margin-3">Mars</p>
+      <p id="padding" class="qti-padding-x-5">Mars</p>
+      <p id="width" class="qti-width-1-4">Mars</p>
+      <p id="indent" class="qti-text-indent-4">Mars</p>
+      <ol id="list" class="qti-list-style-type-upper-roman"><li>Mars</li></ol>
+      <p id="hidden" class="qti-hidden">Mars</p>
+      <p id="horizontal" class="qti-writing-mode-vertical-tb">Mars</p>
+      <p id="clear" class="qti-float-clear-both">Mars</p>
+      <p id="italic" class="qti-italic">Mars</p>
+    </div>`,
+  );
+  const style = (id: string) => getComputedStyle(byId(root, id));
+  expect(style("margin").marginTop).toBe("16px");
+  expect(style("padding").paddingLeft).toBe("48px");
+  expect(style("width").width).toBe("96px");
+  expect(style("indent").textIndent).toBe("16px");
+  expect(style("list").listStyleType).toBe("upper-roman");
+  expect(style("hidden").display).toBe("none");
+  expect(style("horizontal").writingMode).toBe("horizontal-tb");
+  expect(style("clear").clear).toBe("both");
+  expect(style("italic").fontStyle).toBe("italic");
+});
+
+test("a container of the class qti-float-clearfix holds the floats inside it", async () => {
+  const root = await render(
+    `<div id="container" class="qti-float-clearfix"><div class="qti-float-left qti-height-24">Mars</div></div>`,
+  );
+  expect(byId(root, "container").getBoundingClientRect().height).toBe(96);
+});
+
+test("the columns of a layout row share its width, offsets included, and stack on a narrow screen", async () => {
+  await resizeViewport(1280, 720);
+  const body = `<div class="qti-layout-row qti-width-full">
+    <div id="first" class="qti-layout-col3 qti-layout-offset3">Mars</div>
+    <div id="second" class="qti-layout-col6">Venus</div>
+  </div>`;
+  const wide = await render(body);
+  const row = byId(wide, "first").parentElement?.getBoundingClientRect();
+  const first = byId(wide, "first").getBoundingClientRect();
+  const second = byId(wide, "second").getBoundingClientRect();
+  const width = row?.width ?? 0;
+  // At 1200 CSS pixels and more, the document's fluid row of section 2.11.
+  expect(first.width).toBeCloseTo((width * 23.076923076923077) / 100, 0);
+  expect(first.left - (row?.left ?? 0)).toBeCloseTo(
+    (width * 25.641025641025642) / 100,
+    0,
+  );
+  expect(second.width).toBeCloseTo((width * 48.717948717948715) / 100, 0);
+  expect(second.top).toBe(first.top);
+  document.body.replaceChildren();
+  await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height);
+  const narrow = await render(body);
+  const stacked = byId(narrow, "second").getBoundingClientRect();
+  expect(stacked.top).toBeGreaterThanOrEqual(
+    byId(narrow, "first").getBoundingClientRect().bottom,
+  );
+  expect(byId(narrow, "first").getBoundingClientRect().left).toBe(stacked.left);
+});
+
+test.each([
+  [800, 42, 20],
+  [1100, 60, 20],
+  [1280, 70, 30],
+])(
+  "at %i CSS pixels, the first column of a row moves by its offset and has its width, of columns of %i and gutters of %i",
+  async (viewport, column, gutter) => {
+    await resizeViewport(viewport, 720);
+    const root = await render(
+      `<div class="qti-layout-row qti-width-full"><div id="first" class="qti-layout-col3 qti-layout-offset3">Mars</div></div>`,
+    );
+    const first = byId(root, "first");
+    const row = first.parentElement?.getBoundingClientRect();
+    const shown = first.getBoundingClientRect();
+    const part = (row?.width ?? 0) / (12 * column + 11 * gutter);
+    expect(shown.width).toBeCloseTo(part * (3 * column + 2 * gutter), 0);
+    expect(shown.left - (row?.left ?? 0)).toBeCloseTo(
+      part * 3 * (column + gutter),
+      0,
+    );
+  },
+);
+
+test("a gap of a width class is as wide as its characters, and a narrow one as a target", async () => {
+  const root = await render(
+    `<qti-gap-match-interaction response-identifier="RESPONSE">
+      <qti-gap-text identifier="W" match-max="1">winter</qti-gap-text>
+      <p>Now is the <qti-gap identifier="G1" class="qti-input-width-20"/> of our <qti-gap identifier="G2" class="qti-input-width-1"/> discontent.</p>
+    </qti-gap-match-interaction>`,
+  );
+  const gap = (identifier: string) =>
+    root.querySelector<HTMLElement>(
+      `.qti-gap[data-choice-identifier="${identifier}"]`,
+    );
+  const wide = gap("G1");
+  const characters = document.createElement("span");
+  characters.style.cssText = "display: inline-block; width: 20ch";
+  wide?.after(characters);
+  expect(wide?.getBoundingClientRect().width).toBe(
+    characters.getBoundingClientRect().width,
+  );
+  expect(gap("G2")?.getBoundingClientRect().width).toBe(44);
+});
+
+test("the shared CSS presents a stimulus, a rubric block, and the content of an interaction too", async () => {
+  const root = await render(
+    `<qti-choice-interaction response-identifier="RESPONSE"><qti-prompt><span id="prompt" class="qti-underline">Which</span> planet?</qti-prompt><qti-simple-choice identifier="A">Mars</qti-simple-choice></qti-choice-interaction>`,
+    `<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="passage" title="Mars"><qti-stimulus-body><p id="stimulus" class="qti-padding-3 qti-well">Mars is red.</p></qti-stimulus-body></qti-assessment-stimulus>`,
+    `<qti-rubric-block xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" view="candidate" use="instructions"><qti-content-body><p id="rubric" class="qti-align-center">Use a pencil.</p></qti-content-body></qti-rubric-block>`,
+  );
+  const renderer = root.host.getRootNode() as ShadowRoot;
+  const shadowed = (selector: string, id: string) =>
+    renderer.querySelector(selector)?.shadowRoot?.getElementById(id) ??
+    document.body;
+  expect(
+    getComputedStyle(shadowed('[part="stimulus"]', "stimulus")).paddingTop,
+  ).toBe("16px");
+  expect(
+    getComputedStyle(shadowed('[part="rubric-blocks"] > *', "rubric"))
+      .textAlign,
+  ).toBe("center");
+  expect(getComputedStyle(byId(root, "prompt")).textDecorationLine).toBe(
+    "underline",
+  );
+});

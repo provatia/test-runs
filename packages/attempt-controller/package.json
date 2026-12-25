@@ -26,6 +26,7 @@
   "devDependencies": {
     "@provatia/browser-testing": "workspace:*",
     "@provatia/kernel-testing": "workspace:*",
+    "@provatia/player-testing": "workspace:*",
     "fast-check": "5.0.1"
   }
 }

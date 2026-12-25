@@ -4,7 +4,7 @@ import { FRAME } from "@provatia/tokens/parts/frame";
 import { css, html, nothing, type PropertyValues } from "lit";
 import { ref } from "lit/directives/ref.js";
 
-import type { RenderContext } from "../item/registry.js";
+import type { RenderContext } from "../content/registry.js";
 
 import {
   CHOICE_STATES,
@@ -390,9 +390,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
               aria-disabled="true"
               aria-label=${this.locale.strings.masking.masked(place)}
               lang=${this.locale.language}
-              @click=${(event: Event) => {
-                event.preventDefault();
-              }}
+              @click=${(event: Event) => event.preventDefault()}
             />
             <slot name=${choice.slot} hidden></slot>
           </label>
@@ -401,9 +399,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
             class="provatia-button reveal"
             data-reveal=${choice.identifier}
             lang=${this.locale.language}
-            @click=${() => {
-              this.#reveal(choice.identifier);
-            }}
+            @click=${() => this.#reveal(choice.identifier)}
           >
             ${this.locale.strings.masking.reveal(place)}
           </button>
@@ -440,9 +436,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
               this.#selection.activate(choice.identifier);
             }
           }}
-          @change=${() => {
-            this.#selection.activate(choice.identifier);
-          }}
+          @change=${() => this.#selection.activate(choice.identifier)}
         />
         <span class="choice-label" aria-hidden="true"></span>
         <slot name=${choice.slot}></slot>

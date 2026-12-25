@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Pages } from "../../../src/api/loading.ts";
+import type { Pages } from "../../../src/api/lists.ts";
 import { Listing } from "../../../src/lists/listing.tsx";
 import { showScreen } from "../../support.tsx";
 

@@ -39,9 +39,7 @@ async function drawnRoot(): Promise<number> {
   root.innerHTML =
     "<math><msqrt><mfrac><mi>l</mi><mi>g</mi></mfrac></msqrt></math>";
   document.body.append(host);
-  onTestFinished(() => {
-    host.remove();
-  });
+  onTestFinished(() => host.remove());
   const fraction = root.querySelector("mfrac")?.getBoundingClientRect();
   if (fraction === undefined) {
     throw new Error("the page shows no fraction");

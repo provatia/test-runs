@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { checkAnswers, endTest } from "@provatia/browser-testing/end-test";
+import { checkAnswers, endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import { closeExamination } from "../../steps/staff.ts";

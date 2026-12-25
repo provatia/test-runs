@@ -185,7 +185,7 @@ test("a question has 2 to 20 options", () => {
   expect(isRead).toEqual([false, true, true, false]);
 });
 
-/** platform/staff-interface#Explanation before the answer, over two lines */
+/** platform/staff-interface/questions#Explanation before the answer, over two lines */
 test("an explanation is read before the line of the answer and after it, however it is headed, up to the next question", () => {
   const RED = "Red? | A Venus, B Mars | B";
   for (const lines of [
@@ -233,7 +233,7 @@ test("an explanation is read before the line of the answer and after it, however
   ]);
 });
 
-/** platform/staff-interface#Explanation with steps and letters of its own */
+/** platform/staff-interface/questions#Explanation with steps and letters of its own */
 test("an explanation holds lines that begin with a letter or a number, and what it says of the answer", () => {
   expect(
     read(
@@ -326,7 +326,7 @@ test("an explanation that is empty is none, and a question without the line of a
   ]);
 });
 
-/** platform/staff-interface#Rows of a spreadsheet */
+/** platform/staff-interface/questions#Rows of a spreadsheet */
 test("rows of a spreadsheet are each a question", () => {
   expect(
     read(
@@ -339,7 +339,7 @@ test("rows of a spreadsheet are each a question", () => {
   ]);
 });
 
-/** platform/staff-interface#Column of explanations under a heading */
+/** platform/staff-interface/questions#Column of explanations under a heading */
 test("a column of explanations is read with a heading or without one, wherever that puts it, and the heading is no question", () => {
   const RED = "Red? | A Venus, B Mars | B | \u2192 Rust.\nMuch of it.";
   const BLUE = "Blue? | A Neptune, B Mars | A";
@@ -445,7 +445,7 @@ const WORD = {
 
 const PICTURE = `<p><!--[if gte vml 1]><v:shape><v:imagedata src="file:///a.png"/></v:shape><![endif]--><![if !vml]><img src="file:///a.png"><![endif]></p>`;
 
-/** platform/staff-interface#Question with a picture */
+/** platform/staff-interface/questions#Question with a picture */
 test("a picture between a question and its options is named beside that question, and one after an answer beside the next", () => {
   for (const html of [WORD.html(PICTURE), WORD.html("", "", PICTURE)]) {
     const blocks = blocksOf(markedText(WORD.text, html, MARKS));
@@ -457,7 +457,7 @@ test("a picture between a question and its options is named beside that question
   }
 });
 
-/** platform/staff-interface#Formula of a word processor */
+/** platform/staff-interface/questions#Formula of a word processor */
 test("a formula that arrives as no text is named beside its question, and not as the picture Word shows of it", () => {
   const formula = `<!--[if gte msEquation 12]><m:oMath><m:r>x</m:r></m:oMath><![endif]--><![if !msEquation]><span><![if !vml]><img src="file:///b.png"><![endif]></span><![endif]>`;
   for (const html of [formula, "<math><mfrac><mn></mn></mfrac></math>"]) {

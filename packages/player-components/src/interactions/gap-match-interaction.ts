@@ -164,9 +164,7 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
         shown.hasAttribute("aria-label") ||
         shown.hasAttribute("aria-labelledby"),
     };
-    shown.addEventListener("click", () => {
-      this.#filling.pressGap(gap);
-    });
+    shown.addEventListener("click", () => this.#filling.pressGap(gap));
     shown.addEventListener("keydown", (event) => {
       if (activates(event)) {
         this.#filling.pressGap(gap);

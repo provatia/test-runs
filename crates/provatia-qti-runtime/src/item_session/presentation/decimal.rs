@@ -3,6 +3,8 @@
 
 use std::cmp::Ordering;
 
+use crate::expression::Number;
+
 /// The case of the letters of a conversion: the exponent's `e`, and the
 /// digits above 9.
 #[derive(Clone, Copy)]
@@ -11,15 +13,9 @@ pub(super) enum Case {
     Upper,
 }
 
-/// The value a float code converts. An integer keeps its exact digits:
+/// What a float code writes of a number. An integer keeps its exact digits:
 /// converting it to an `f64` would change the digits of a magnitude above
 /// 2⁵³.
-#[derive(Clone, Copy)]
-pub(super) enum Number {
-    Integer(i64),
-    Float(f64),
-}
-
 impl Number {
     /// Whether the conversion starts with a minus sign. A float takes it from
     /// its sign bit, as C writes it for "a negative zero, and … negative
@@ -49,15 +45,15 @@ impl Number {
     }
 
     /// The magnitude rounded to `decimals` + 1 significant digits.
-    pub(super) fn scientific(self, decimals: usize) -> Option<Decimal> {
+    pub(super) fn scientific(self, decimals: usize) -> Option<SignificantDigits> {
         match self {
             Number::Integer(value) => {
-                Decimal::of_integer(value.unsigned_abs(), decimals.saturating_add(1))
+                SignificantDigits::of_integer(value.unsigned_abs(), decimals.saturating_add(1))
             }
             Number::Float(value) => {
                 let text = format!("{:.*e}", decimals, value.abs());
                 let (mantissa, exponent) = text.split_once('e')?;
-                Some(Decimal {
+                Some(SignificantDigits {
                     digits: mantissa.replace('.', ""),
                     exponent: exponent.parse().ok()?,
                 })
@@ -69,15 +65,15 @@ impl Number {
 /// A magnitude rounded to a number of significant digits: the digit
 /// before the point, the digits after it, and the decimal exponent. Zero
 /// has the exponent 0, as C requires of style e.
-pub(super) struct Decimal {
+pub(super) struct SignificantDigits {
     /// ASCII digits, the first nonzero unless the value is zero.
     digits: String,
     pub(super) exponent: i32,
 }
 
-impl Decimal {
+impl SignificantDigits {
     /// `value` rounded to `significant` digits, to nearest with ties to even.
-    fn of_integer(value: u64, significant: usize) -> Option<Decimal> {
+    fn of_integer(value: u64, significant: usize) -> Option<SignificantDigits> {
         let length = |value: u64| value.checked_ilog10().unwrap_or(0);
         let dropped = length(value)
             .checked_add(1)?
@@ -94,7 +90,7 @@ impl Decimal {
         let mut digits = kept.to_string();
         digits.truncate(significant);
         digits.extend(std::iter::repeat_n('0', significant - digits.len()));
-        Some(Decimal {
+        Some(SignificantDigits {
             digits,
             exponent: i32::try_from(length(kept).checked_add(dropped)?).ok()?,
         })

@@ -48,42 +48,9 @@ import {
   staffSessionCookie,
   staffSessionForBrowser,
 } from "@provatia/platform-testing/staff-session";
-import {
-  ENGLISH as PLAYER,
-  INDONESIAN as PLAYER_IN_INDONESIAN,
-} from "@provatia/player-components/locales";
 import { basename } from "node:path";
 
-import { ENGLISH as ACCESS_NEEDS } from "../../src/locales/access-needs/english.ts";
-import { INDONESIAN as NEEDS_IN_INDONESIAN } from "../../src/locales/access-needs/indonesian.ts";
-import type { AccessNeedsStrings } from "../../src/locales/access-needs/strings.ts";
-import { ENGLISH as CANDIDATES } from "../../src/locales/candidates/english.ts";
-import { INDONESIAN as CANDIDATES_IN_INDONESIAN } from "../../src/locales/candidates/indonesian.ts";
-import type { CandidatesStrings } from "../../src/locales/candidates/strings.ts";
-import { ENGLISH as CSV_IMPORT } from "../../src/locales/csv-import/english.ts";
-import { INDONESIAN as CSV_IMPORT_IN_INDONESIAN } from "../../src/locales/csv-import/indonesian.ts";
-import type { CsvImportStrings } from "../../src/locales/csv-import/strings.ts";
-import { ENGLISH } from "../../src/locales/english.ts";
-import { ENGLISH as EXAMINATIONS } from "../../src/locales/examinations/english.ts";
-import { INDONESIAN as EXAMINATIONS_IN_INDONESIAN } from "../../src/locales/examinations/indonesian.ts";
-import type { ExaminationsStrings } from "../../src/locales/examinations/strings.ts";
-import { INDONESIAN } from "../../src/locales/indonesian.ts";
-import { ENGLISH as ITEM_BANK } from "../../src/locales/item-bank/english.ts";
-import { INDONESIAN as ITEM_BANK_IN_INDONESIAN } from "../../src/locales/item-bank/indonesian.ts";
-import type { ItemBankStrings } from "../../src/locales/item-bank/strings.ts";
-import type { Language, Strings } from "../../src/locales/locale.ts";
-import { ENGLISH as NEW_TEST } from "../../src/locales/new-test/english.ts";
-import { INDONESIAN as NEW_TEST_IN_INDONESIAN } from "../../src/locales/new-test/indonesian.ts";
-import type { NewTestStrings } from "../../src/locales/new-test/strings.ts";
-import { ENGLISH as QUESTION } from "../../src/locales/question/english.ts";
-import { INDONESIAN as QUESTION_IN_INDONESIAN } from "../../src/locales/question/indonesian.ts";
-import type { QuestionStrings } from "../../src/locales/question/strings.ts";
-import { ENGLISH as SETTINGS } from "../../src/locales/settings/english.ts";
-import { INDONESIAN as SETTINGS_IN_INDONESIAN } from "../../src/locales/settings/indonesian.ts";
-import type { SettingsStrings } from "../../src/locales/settings/strings.ts";
-import { ENGLISH as TEXT_EDITOR } from "../../src/locales/text-editor/english.ts";
-import { INDONESIAN as TEXT_EDITOR_IN_INDONESIAN } from "../../src/locales/text-editor/indonesian.ts";
-import type { TextEditorStrings } from "../../src/locales/text-editor/strings.ts";
+import { ALL_ENGLISH, ALL_INDONESIAN, type AllStrings } from "../strings.ts";
 import { recordOperations } from "./operations.ts";
 
 /** The archive `archive`, under the name `name`. */
@@ -96,60 +63,9 @@ export const DISPLAY_NAME = "Ani Wijaya";
 
 /** Each language of the interface, with a browser that prefers it. */
 export const LANGUAGES = [
-  {
-    language: "en",
-    browserLocale: "en-US",
-    strings: {
-      ...ENGLISH,
-      ...EXAMINATIONS,
-      ...ITEM_BANK,
-      ...SETTINGS,
-      candidates: CANDIDATES,
-      csvImport: CSV_IMPORT,
-      accessNeeds: ACCESS_NEEDS,
-      newTest: NEW_TEST,
-      question: QUESTION,
-      textEditor: TEXT_EDITOR,
-      player: PLAYER,
-    },
-  },
-  {
-    language: "id",
-    browserLocale: "id-ID",
-    strings: {
-      ...INDONESIAN,
-      ...EXAMINATIONS_IN_INDONESIAN,
-      ...ITEM_BANK_IN_INDONESIAN,
-      ...SETTINGS_IN_INDONESIAN,
-      candidates: CANDIDATES_IN_INDONESIAN,
-      csvImport: CSV_IMPORT_IN_INDONESIAN,
-      accessNeeds: NEEDS_IN_INDONESIAN,
-      newTest: NEW_TEST_IN_INDONESIAN,
-      question: QUESTION_IN_INDONESIAN,
-      textEditor: TEXT_EDITOR_IN_INDONESIAN,
-      player: PLAYER_IN_INDONESIAN,
-    },
-  },
-] as const satisfies readonly {
-  readonly language: Language;
-  readonly browserLocale: string;
-  readonly strings: Strings &
-    ExaminationsStrings &
-    ItemBankStrings &
-    SettingsStrings & {
-      readonly candidates: CandidatesStrings;
-      readonly csvImport: CsvImportStrings;
-      readonly accessNeeds: AccessNeedsStrings;
-      readonly newTest: NewTestStrings;
-      readonly question: QuestionStrings;
-      readonly textEditor: TextEditorStrings;
-      /** What the player shows in a preview. */
-      readonly player: object;
-    };
-}[];
-
-/** All that the interface shows in one language. */
-export type AllStrings = (typeof LANGUAGES)[number]["strings"];
+  { language: "en", browserLocale: "en-US", strings: ALL_ENGLISH },
+  { language: "id", browserLocale: "id-ID", strings: ALL_INDONESIAN },
+] as const;
 
 /** An email address no other test uses. */
 export function uniqueEmailAddress(): string {
@@ -298,7 +214,7 @@ export interface Hands {
  */
 export function languageNames(
   page: Page,
-  { question }: { readonly question: QuestionStrings },
+  { question }: Pick<AllStrings, "question">,
 ): Promise<string[]> {
   return page
     .getByLabel(question.language, { exact: true })

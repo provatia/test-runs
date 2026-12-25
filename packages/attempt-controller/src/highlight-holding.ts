@@ -86,9 +86,7 @@ function indexedDbRecords(): Records {
       transaction.commit();
     }
     await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => {
-        resolve();
-      };
+      transaction.oncomplete = () => resolve();
       transaction.onabort = () => {
         reject(transaction.error ?? new Error("a highlight was not held"));
       };

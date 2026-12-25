@@ -59,9 +59,7 @@ class ProvatiaHottextInteraction extends InteractionElement {
         hottext.addEventListener("click", () => {
           this.#selection.activate(hottext.dataset["choiceIdentifier"] ?? "");
         });
-        hottext.addEventListener("keydown", (event) => {
-          this.#key(index, event);
-        });
+        hottext.addEventListener("keydown", (event) => this.#key(index, event));
       });
       this.replaceChildren(...prompt, passage);
       this.groupHost(

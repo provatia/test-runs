@@ -1,9 +1,11 @@
 /** The room that the notices leave to the controls of a small screen. */
 import { expect, type Locator, test } from "@playwright/test";
-import { checkAnswers } from "@provatia/browser-testing/end-test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { checkAnswers } from "@provatia/player-testing/end-test";
+import { openHostPage } from "@provatia/player-testing/host-page";
 
-import { startEssay, startPlanetsAttempt } from "../started-attempts.ts";
+import { startEssay } from "../essay.ts";
 
 /** The edges of a box on the screen. */
 interface Box {
@@ -23,7 +25,7 @@ async function boxOf(element: Locator): Promise<Box> {
 test("the notice covers no control of the page before the end, wherever it is scrolled, and is in sight once the end is asked for", async ({
   page,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt("room-end");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   await openHostPage(page, candidateSessionToken);
   await checkAnswers(page);
   await page.route("**/end", (route) => route.abort());
@@ -37,9 +39,7 @@ test("the notice covers no control of the page before the end, wherever it is sc
     () => document.documentElement.scrollHeight,
   );
   for (let top = 0; top < height; top += 40) {
-    await page.evaluate((to) => {
-      window.scrollTo(0, to);
-    }, top);
+    await page.evaluate((to) => window.scrollTo(0, to), top);
     const covering = await boxOf(notice);
     for (const control of controls) {
       const box = await boxOf(control);
@@ -62,8 +62,7 @@ for (const [scrolled, style] of [
   test(`a control of a question longer than the screen that takes the focus lies under neither the notice, the moves, nor the save state, where ${scrolled} scrolls`, async ({
     page,
   }) => {
-    const { candidateSessionToken } =
-      await startPlanetsAttempt("room-question");
+    const { candidateSessionToken } = await startAttemptOf(PLANETS);
     await openHostPage(page, candidateSessionToken);
     const choices = page.locator("input[data-choice-identifier]");
     await choices.first().waitFor();
@@ -124,7 +123,7 @@ for (const [scrolled, style] of [
 test("what is typed at the end of an essay longer than the screen stays in sight", async ({
   page,
 }) => {
-  await openHostPage(page, await startEssay("room-essay"));
+  await openHostPage(page, await startEssay());
   const field = page.locator("provatia-extended-text-interaction textarea");
   await field.waitFor();
   // As high as the candidate may draw it by its handle.

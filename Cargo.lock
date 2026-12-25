@@ -2340,6 +2340,7 @@ dependencies = [
  "provatia-qti",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2552,17 +2553,18 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
 ]
 
 [[package]]
 name = "provatia-qti"
 version = "0.0.0"
 dependencies = [
- "provatia-service-testing",
  "quick-xml 0.42.0",
  "regex-syntax",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror",
  "unicode-normalization",
 ]
@@ -2605,7 +2607,6 @@ dependencies = [
  "provatia-qti",
  "provatia-qti-package",
  "provatia-qti-runtime",
- "provatia-service",
  "serde_json",
  "time",
 ]

@@ -4,9 +4,9 @@
 
 use super::ExtensionElement;
 use crate::content::{Flow, walk_fields, walk_variants};
-use crate::read::{self, Attributes, Read, Reporter};
+use crate::element::read::{self, Attributes, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::simple_types::{ExtensionAttribute, qti_enumeration};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::{Element, Name, Node};
 
 /// The namespace of XInclude 1.0.
@@ -209,9 +209,7 @@ impl<T: WriteXml> WriteXml for Include<T> {
             .with_optional("accept", self.accept.as_ref())
             .with_optional("accept-language", self.accept_language.as_ref())
             .with_extensions(&self.extensions);
-        writer.mixed("xi:include", attributes, |writer| {
-            write::each(writer, &self.content);
-        });
+        writer.mixed("xi:include", attributes, &self.content);
     }
 }
 
@@ -288,9 +286,7 @@ impl<T> Fallback<T> {
 impl<T: WriteXml> WriteXml for Fallback<T> {
     fn write(&self, writer: &mut Writer) {
         let attributes = WrittenAttributes::new().with_extensions(&self.extensions);
-        writer.mixed("xi:fallback", attributes, |writer| {
-            write::each(writer, &self.content);
-        });
+        writer.mixed("xi:fallback", attributes, &self.content);
     }
 }
 

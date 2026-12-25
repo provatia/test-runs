@@ -7,9 +7,9 @@ import {
   useFieldIds,
 } from "../../../../components/field-parts.tsx";
 import { Button, Checkbox } from "../../../../components/index.ts";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { placesOf } from "../words.ts";
-import type { AnswersProps } from "./fields.tsx";
+import type { AnswersProps } from "./props.ts";
 
 /** The marked words of `draft`, in the order of its text. */
 export function MarkedWords({
@@ -61,9 +61,7 @@ export function MarkedWords({
             <Button
               variant="text"
               label={words.unmarkOf(name)}
-              onPress={() => {
-                onUnmark(id);
-              }}
+              onPress={() => onUnmark(id)}
             >
               {words.unmark}
             </Button>

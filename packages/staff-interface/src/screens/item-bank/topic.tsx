@@ -11,8 +11,8 @@ import { errorAt } from "../../api/refusal.tsx";
 import { Button, TextField } from "../../components/index.ts";
 import { Form, useEntered } from "../../forms/form.tsx";
 import { useTopics } from "../../lists/topics.ts";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
 import { useToast } from "../../toast.tsx";
 
 /** The most characters a topic has. */
@@ -102,14 +102,7 @@ export function TopicForm({
   };
   return (
     <section className="staff-form">
-      <Form
-        operation={saving}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void save();
-        }}
-      >
+      <Form operation={saving} rules={rules} onSubmit={save}>
         <TopicField
           value={topic}
           errorMessage={errorAt(saving.refusal, rules, "/topic").errorMessage}

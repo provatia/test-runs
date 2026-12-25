@@ -43,6 +43,24 @@ export const FIRST_ITEM = "I1" as ItemKey;
 /** The item after it. */
 export const SECOND_ITEM = "I2" as ItemKey;
 
+/** The moves from `item`, one of the two, and to any of `items`. */
+export function movesFrom(item: ItemKey, items: readonly ItemKey[]) {
+  return {
+    next: item === FIRST_ITEM,
+    previous: item === SECOND_ITEM,
+    items,
+    answered: [],
+    chosen_labels: {},
+    without_interaction: [],
+    closed_unanswered: [],
+    end_test_part: false,
+    end_test: true,
+    next_submits: false,
+    next_needs_response: false,
+    next_ends_test: false,
+  };
+}
+
 /** The candidate session token the stand-in accepts. */
 export const CANDIDATE_SESSION_TOKEN = `ten_06hzp1s2bq4m9c7xk3d5r8tvwa_${"b".repeat(64)}`;
 
@@ -496,9 +514,7 @@ export class ScriptedKernel {
     return eventWithinWait(`save request ${count}`, (occurred) => {
       const arrival = {
         count,
-        arrived: () => {
-          occurred(undefined);
-        },
+        arrived: () => occurred(undefined),
       };
       this.#arrivals.add(arrival);
       this.#notifyArrivals();
@@ -866,20 +882,10 @@ export class ScriptedKernel {
         modules: {},
         state,
       })),
-      moves: {
-        next: this.#position === FIRST_ITEM,
-        previous: this.#position === SECOND_ITEM,
-        items: this.closesItemsLeft ? [] : [FIRST_ITEM, SECOND_ITEM],
-        answered: [],
-        chosen_labels: {},
-        without_interaction: [],
-        closed_unanswered: [],
-        end_test_part: false,
-        end_test: true,
-        next_submits: false,
-        next_needs_response: false,
-        next_ends_test: false,
-      },
+      moves: movesFrom(
+        this.#position,
+        this.closesItemsLeft ? [] : [FIRST_ITEM, SECOND_ITEM],
+      ),
       item_state: this.#closed.has(this.#position) ? "closed" : "interacting",
       comments_allowed: true,
       ...(this.#comment === undefined ? {} : { comment: this.#comment }),

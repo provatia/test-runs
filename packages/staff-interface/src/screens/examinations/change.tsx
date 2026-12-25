@@ -18,12 +18,16 @@ import { type Read, useOperation } from "../../api/operation.ts";
 import { Button, Popover } from "../../components/index.ts";
 import { needRules } from "../../forms/access-needs/needs.ts";
 import { Restorable, useSentDraft } from "../../forms/drafts.tsx";
-import { accessNeedsStrings } from "../../locales/access-needs/strings.ts";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import {
+  accessNeedsStrings,
+  examinationsStrings,
+} from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { Link, useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
+import { type Offered, useOffered } from "./offered.ts";
+import { SavedForm } from "./saved-form.tsx";
 import { TestChoice } from "./sentence.tsx";
 import { SettingsFields } from "./settings/fields.tsx";
 import type { FieldsProps } from "./settings/group.tsx";
@@ -34,8 +38,6 @@ import {
 } from "./settings/offer.tsx";
 import { OFFERED_NEEDS } from "./settings/question-screen.tsx";
 import { faultsOf, settingsRules } from "./settings/rules.ts";
-import { type Offered, useOffered } from "./offered.ts";
-import { SavedForm } from "./saved-form.tsx";
 import {
   asPermitted,
   changeOf,
@@ -239,7 +241,6 @@ function ChangeForm({
           saving.refuse(...faults);
           return;
         }
-        // The operation shows a refusal, and never rejects.
         save(send);
       }}
     >

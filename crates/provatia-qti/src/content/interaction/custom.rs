@@ -3,10 +3,11 @@
 use crate::content::CommonAttributes;
 use crate::content::walk::walk_fields;
 use crate::diagnostics::Location;
+use crate::element::AttributeGroup;
+use crate::element::read::{Attributes, Read, Reporter};
+use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::extension::ExtensionElement;
-use crate::read::{Attributes, Read, Reporter};
 use crate::simple_types::Identifier;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 /// A `qti-custom-interaction`: an interaction a vendor defines, kept with
@@ -29,7 +30,7 @@ impl CustomInteraction {
     pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let response_identifier = attributes.required(reporter, "response-identifier");
-        let common = CommonAttributes::read(reporter, attributes);
+        let common = CommonAttributes::read(reporter, &mut attributes);
         let content = ExtensionElement::read_any_children(reporter, element);
         Ok(Self {
             response_identifier: response_identifier?,

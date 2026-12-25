@@ -39,9 +39,7 @@ class ProvatiaEndAttemptInteraction extends InteractionElement {
         class="provatia-button"
         lang=${title === null ? this.locale.language : nothing}
         aria-disabled=${this.readOnly ? "true" : nothing}
-        @click=${() => {
-          this.#end();
-        }}
+        @click=${() => this.#end()}
       >
         ${title ?? this.locale.strings.endAttempt.label}</button
       >${this.messagesTemplate()}`;

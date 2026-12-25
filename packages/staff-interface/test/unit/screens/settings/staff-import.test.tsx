@@ -16,9 +16,7 @@ const WORDS = SETTINGS.staffImport;
 
 test("new links are asked for once, an import that gives none saves no file, and one that asks who imports says what for", async () => {
   const saving = vi.spyOn(HTMLAnchorElement.prototype, "click");
-  onTestFinished(() => {
-    saving.mockRestore();
-  });
+  onTestFinished(() => saving.mockRestore());
   const refused = Response.json(
     {
       type: "about:blank",

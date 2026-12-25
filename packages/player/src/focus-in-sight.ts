@@ -44,9 +44,7 @@ export class FocusInSight implements ReactiveController {
     for (const type of ["focusin", "keydown"]) {
       player.addEventListener(type, () => {
         // Once the focus has moved and the browser has scrolled to it.
-        requestAnimationFrame(() => {
-          this.#uncover(type === "keydown");
-        });
+        requestAnimationFrame(() => this.#uncover(type === "keydown"));
       });
     }
   }

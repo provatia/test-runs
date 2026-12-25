@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 
 import { Select } from "../../../components/index.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 
 /** The choice of the version, of which one of a single version leaves none. */
 export function VersionSelect({

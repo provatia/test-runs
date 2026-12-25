@@ -16,15 +16,15 @@ import { useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
 import { Button, Select, TextField } from "../../../components/index.ts";
 import { useSentDraft } from "../../../forms/drafts.tsx";
+import { ItemShown } from "../../../item/item-shown.tsx";
 import { enteredPoints } from "../../../language/entered-number.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
-import { ItemShown } from "../../../shown/item-shown.tsx";
 import { useToast } from "../../../toast.tsx";
-import { SavedForm } from "../saved-form.tsx";
 import { questionName } from "../question.ts";
+import { SavedForm } from "../saved-form.tsx";
 import { shownScore } from "./attempts.tsx";
 import { markedOutcomes, Marks } from "./marks.tsx";
 import { ValueList } from "./values.tsx";
@@ -90,19 +90,14 @@ function CorrectionForm({
           {words.correct}
         </Button>
       }
-      onSubmit={() => {
-        // The operation shows a refusal, and never rejects.
-        save(correct);
-      }}
+      onSubmit={() => save(correct)}
     >
       {outcomes.length < 2 ? null : (
         <Select<string>
           label={words.correctedOutcome}
           value={outcome}
           options={outcomes.map((each) => ({ value: each, label: each }))}
-          onChange={(chosen) => {
-            change({ outcome: chosen });
-          }}
+          onChange={(chosen) => change({ outcome: chosen })}
           {...errorAt(refusal, rules, "/outcome")}
         />
       )}
@@ -112,9 +107,7 @@ function CorrectionForm({
         autoComplete="off"
         isRequired
         value={value}
-        onChange={(entered) => {
-          change({ value: entered });
-        }}
+        onChange={(entered) => change({ value: entered })}
         {...errorAt(refusal, rules, "/value")}
       />
       <TextField
@@ -124,9 +117,7 @@ function CorrectionForm({
         lines={REASON_LINES}
         isRequired
         value={reason}
-        onChange={(written) => {
-          change({ reason: written });
-        }}
+        onChange={(written) => change({ reason: written })}
         {...errorAt(refusal, rules, "/reason")}
       />
     </SavedForm>

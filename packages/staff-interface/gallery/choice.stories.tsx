@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Choice } from "../src/components/choice.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /**
  * `Choice` is one native radio button or checkbox with its label, for a group
@@ -13,17 +13,6 @@ import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
 const META: Meta<typeof Choice> = {
   title: "Controls/Choice",
   component: Choice,
-  parameters: {
-    absentStates: {
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "A choice has no read-only state; one that cannot change is shown as text.",
-      review: NO_RESPONSE,
-    },
-  },
   args: {
     type: "radio",
     label: "Option 1 is right",

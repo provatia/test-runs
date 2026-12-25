@@ -40,9 +40,6 @@ function render(story: Arguments): HTMLElement {
   return screen;
 }
 
-/** Why the screen of a break has no story of a state of an answer. */
-const NO_ANSWER = "The screen of a break shows no question, and no answer.";
-
 /**
  * `<provatia-break>` stands in the place of the question while the candidate
  * is on a break: that their time stands still, the time left of the breaks
@@ -60,12 +57,6 @@ const META: Meta<Arguments> = {
     absentStates: {
       selected: "The control that returns is not on or off.",
       invalid: "The screen takes no value that could be invalid.",
-      held: NO_ANSWER,
-      "held while the connection is lost": NO_ANSWER,
-      saved: NO_ANSWER,
-      refused: NO_ANSWER,
-      "read-only": NO_ANSWER,
-      review: "A completed attempt has no breaks.",
     },
   },
   args: { snapshot: ON_BREAK, busy: false, direction: "ltr", focused: false },

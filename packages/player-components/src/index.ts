@@ -33,7 +33,7 @@ export {
   VariantOverride,
 } from "./accessibility/theme-variant.js";
 export type { PnpDocument } from "./accessibility/pnp-document.js";
-export { withoutGrants } from "./item/content-changes.js";
+export { withoutGrants } from "./content/content-changes.js";
 export { defaultRegistry } from "./item/default-registry.js";
 export {
   InteractionConstructionError,
@@ -74,8 +74,8 @@ export type {
   ProvatiaModalFeedback,
   ProvatiaReview,
   ProvatiaTestFeedback,
-} from "./later-components.js";
-export { loadLaterComponents } from "./later-components-loading.js";
+} from "./shell/later-components.js";
+export { loadLaterComponents } from "./shell/later-components-loading.js";
 export type {
   Locale,
   QuestionNumbers,
@@ -88,13 +88,13 @@ export { ProvatiaNotices } from "./shell/notices.js";
 export type { MinimumTimeHold } from "./shell/notices.js";
 export { ProvatiaProgress } from "./shell/progress.js";
 export { numbersOf } from "./shell/questions.js";
-export { Registry } from "./item/registry.js";
-export type { RenderContext, Renderer, Rendering } from "./item/registry.js";
+export { Registry } from "./content/registry.js";
+export type { RenderContext, Renderer, Rendering } from "./content/registry.js";
 export type {
   BaseType,
   Cardinality,
   ResponseDeclaration,
-} from "./item/response-declaration.js";
+} from "./content/response-declaration.js";
 export { ProvatiaSaveIndicator } from "./shell/save-indicator.js";
 export type { SaveIndicatorState } from "./shell/save-indicator.js";
 export { ProvatiaTimers } from "./shell/timers.js";

@@ -14,7 +14,7 @@ use provatia_qti::content::{AssociableAttributes, BodyPart, GapChoice, SimpleMat
 use provatia_qti::{AssessmentItem, Identifier, Lexical, Single, VariableValue};
 
 use crate::expression::{Pattern, Patterns};
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// A constraint the response to an interaction must meet.
 #[derive(Debug, Clone, PartialEq)]

@@ -1,4 +1,4 @@
-import { pairs } from "@provatia/browser-testing/string-pairs";
+import { pairs } from "@provatia/platform-testing/string-pairs";
 import { expect, test } from "vitest";
 
 import { loadLocale, shownLanguage } from "../../../src/language/language.ts";
@@ -23,7 +23,7 @@ test("without a choice, the first of the browser's languages with a locale is sh
   expect(shownLanguage(null, ["ID"])).toBe("id");
 });
 
-/** platform/staff-interface#Browser language without a locale */
+/** platform/staff-interface/accessibility#Browser language without a locale */
 test("without a choice or a browser language with a locale, English is shown", () => {
   expect(shownLanguage(null, ["ja-JP", "ja"])).toBe("en");
   expect(shownLanguage(null, [])).toBe("en");

@@ -6,9 +6,9 @@
 //! that the profile lets an author write in any order are kept in the order
 //! written.
 
-use crate::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::simple_types::{Language, Lexical};
-use crate::write::{WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 use super::braille::Braille;
@@ -331,7 +331,7 @@ impl WriteXml for Support {
         match self {
             Self::HazardAvoidance(hazard) => write_value(writer, "hazard-avoidance", hazard),
             Self::InputRequirements(input) => write_value(writer, "input-requirements", input),
-            Self::Language(support, mode) => mode.write(writer, support.token()),
+            Self::Language(support, mode) => mode.write_as(writer, support.token()),
             Self::Simple(support, modes) => {
                 writer.elements(support.token(), WrittenAttributes::new(), |writer| {
                     write_access_modes(writer, modes);
@@ -364,7 +364,7 @@ pub struct LanguageMode {
 impl LanguageMode {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
-        let xml_lang = attributes.required_xml(reporter, "lang");
+        let xml_lang = attributes.required(reporter, "xml:lang");
         attributes.finish(reporter);
         let replaces = access_modes_only(reporter, element);
         Ok(Self {
@@ -373,7 +373,7 @@ impl LanguageMode {
         })
     }
 
-    fn write(&self, writer: &mut Writer, name: &str) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes = WrittenAttributes::new().with("xml:lang", &self.xml_lang);
         writer.elements(name, attributes, |writer| {
             write_access_modes(writer, &self.replaces);
@@ -570,13 +570,13 @@ impl WriteXml for Magnification {
         writer.elements("magnification", WrittenAttributes::new(), |writer| {
             write_access_modes(writer, &self.replaces);
             match &self.scope {
-                MagnificationScope::AllContent(zoom) => zoom.write(writer, "all-content"),
+                MagnificationScope::AllContent(zoom) => zoom.write_as(writer, "all-content"),
                 MagnificationScope::Separately { text, non_text } => {
                     if let Some(text) = text {
-                        text.write(writer, "text");
+                        text.write_as(writer, "text");
                     }
                     if let Some(non_text) = non_text {
-                        non_text.write(writer, "non-text");
+                        non_text.write_as(writer, "non-text");
                     }
                 }
             }
@@ -617,7 +617,7 @@ impl ZoomAmount {
         })
     }
 
-    fn write(&self, writer: &mut Writer, name: &str) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes =
             WrittenAttributes::new().with_optional("zoom-amount", self.zoom_amount.as_ref());
         writer.empty(name, attributes);

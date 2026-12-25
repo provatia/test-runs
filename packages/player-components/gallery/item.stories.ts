@@ -9,6 +9,7 @@ import type {
   QtiValue,
   ResponseId,
 } from "@provatia/kernel-client";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import { itemMarkup, RESPONSE_DECLARATION } from "../samples/items.ts";
@@ -138,9 +139,7 @@ function render(story: Arguments): HTMLElement {
   item.status = story.status;
   item.supports = {
     names: new Set(story.supports),
-    document: readPnpDocument(
-      `<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0">${story.pnp}</access-for-all-pnp>`,
-    ),
+    document: readPnpDocument(pnpDocument(story.pnp)),
   };
   item.catalogCards = story.catalogCards;
   item.itemKey = "I1" as ItemKey;
@@ -172,9 +171,7 @@ function render(story: Arguments): HTMLElement {
     focusOnceUpdated(item, (shown) => selected(shown, focused));
   }
   if (pressed !== undefined) {
-    onceUpdated(item, () => {
-      selected(item, pressed)?.click();
-    });
+    onceUpdated(item, () => selected(item, pressed)?.click());
   }
   return item;
 }
@@ -197,11 +194,6 @@ const META: Meta<Arguments> = {
       selected: SHOWN_BY_COMPONENTS,
       disabled: SHOWN_BY_COMPONENTS,
       invalid: SHOWN_BY_COMPONENTS,
-      held: SHOWN_BY_COMPONENTS,
-      "held while the connection is lost": SHOWN_BY_COMPONENTS,
-      saved: SHOWN_BY_COMPONENTS,
-      refused: SHOWN_BY_COMPONENTS,
-      review: "A review shows each item read-only, as the ReadOnly story does.",
     },
   },
   args: {

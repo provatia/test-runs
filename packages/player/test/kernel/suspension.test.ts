@@ -3,11 +3,16 @@ import {
   focusedElement,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import {
+  resumeAttempt,
+  startAttemptOf,
+  suspendAttempt,
+} from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { ResponseChangedEvent } from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import "../../src/index.ts";
 import {
@@ -19,7 +24,7 @@ import {
 
 /** player/shell#Suspended attempt */
 test("while a client suspends the attempt, the player shows it suspended, records no response for a click, and resumes at the same item", async () => {
-  const { attempt, candidateSessionToken } = providedAttempt("suspension");
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
   const requests = recordRequests();
   const element = placePlayer(candidateSessionToken);
   const notices = () => noticesOf(element);
@@ -27,7 +32,7 @@ test("while a client suspends the attempt, the player shows it suspended, record
   const next = await whenShown(element, '[part="next"]');
   next.focus();
 
-  await commands.suspendAttempt(attempt);
+  await suspendAttempt(attempt);
   await expect.poll(notices).toEqual([ENGLISH.strings.notices.suspended]);
   // The move stays where the focus is, unavailable.
   expect(next.getAttribute("aria-disabled")).toBe("true");
@@ -46,7 +51,7 @@ test("while a client suspends the attempt, the player shows it suspended, record
   expect(choice.checked).toBe(false);
   expect(reported).toEqual([]);
 
-  await commands.resumeAttempt(attempt);
+  await resumeAttempt(attempt);
   await expect.poll(notices).toEqual([]);
   const resumed = await whenShown(
     element,

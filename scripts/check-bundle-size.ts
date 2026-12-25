@@ -9,7 +9,7 @@
  *   loaded later, a chunk any chunk imports dynamically, with the chunks it
  *   imports statically that the initial code lacks, and 207 kB for the font of
  *   formulas, which a device without its own loads;
- * - platform/staff-interface#First load of the staff interface: the initial
+ * - platform/staff-interface/loading#First load of the staff interface: the initial
  *   code and the stylesheet, with the strings of the language that has the
  *   most;
  * - platform/candidate-interface#First load of the candidate interface: the

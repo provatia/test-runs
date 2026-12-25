@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Portrait } from "../src/components/portrait.tsx";
-import { FACE, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FACE, RightToLeftFrame } from "./support.tsx";
 
 /** Why a portrait lacks the states of a control. */
 const NO_CONTROL = "A portrait is a picture, and takes no action.";
@@ -19,12 +19,6 @@ const META: Meta<typeof Portrait> = {
       selected: NO_CONTROL,
       disabled: NO_CONTROL,
       invalid: NO_CONTROL,
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": NO_CONTROL,
-      review: NO_RESPONSE,
     },
   },
   args: {

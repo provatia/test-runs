@@ -1,8 +1,8 @@
 /** The strings in Indonesian that only the examinations show. */
 import { shown } from "../indonesian.ts";
-import type { ExaminationsStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
-export const INDONESIAN: ExaminationsStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   examinations: {
     now: "Sekarang",
     next: "Berikutnya",

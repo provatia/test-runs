@@ -2,13 +2,7 @@ import type { QtiValue } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import { itemMarkup } from "../samples/items.ts";
-import {
-  bodyOf,
-  focusOnceUpdated,
-  NO_CONSTRAINT,
-  NO_READ_ONLY,
-  SAVE_STATE_IN_INDICATOR,
-} from "./support.ts";
+import { bodyOf, focusOnceUpdated, NO_CONSTRAINT } from "./support.ts";
 
 /** What a story of the drawing interaction shows. */
 interface Arguments {
@@ -89,13 +83,6 @@ const META: Meta<Arguments> = {
         "The canvas shows the lines drawn, as the Drawn story does, and nothing is selected.",
       disabled: "Nothing disables the canvas.",
       invalid: NO_CONSTRAINT,
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the drawing recorded on the canvas, as the Drawn story does.",
     },
   },
   args: {

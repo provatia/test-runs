@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
 import { editedPackage } from "@provatia/platform-testing/packages";
+import { endTest } from "@provatia/player-testing/end-test";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import {
@@ -17,9 +17,6 @@ import {
   terminate,
   test,
 } from "./support.ts";
-
-/** The English strings of the pages. */
-const { strings: STRINGS } = ENGLISH;
 
 /**
  * How long a page may take to show the end of its attempt: the 10 seconds
@@ -38,7 +35,7 @@ async function expectEnd(
   page: Page,
   end: "ended" | "over" | "terminated" | "timeElapsed",
 ): Promise<void> {
-  const strings = STRINGS.end;
+  const strings = ENGLISH.end;
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     strings.allSaved(strings[end]),
     { timeout: END_SHOWN_MILLISECONDS },
@@ -52,7 +49,7 @@ async function expectEnd(
 /** Expects the tab of `page` to have forgotten its entry. */
 async function expectForgotten(page: Page): Promise<void> {
   await page.reload();
-  await expect(page.getByLabel(STRINGS.entry.accessCode)).toBeVisible();
+  await expect(page.getByLabel(ENGLISH.entry.accessCode)).toBeVisible();
 }
 
 /** platform/candidate-interface#Result told by the institution */
@@ -80,7 +77,7 @@ test("an attempt whose result is released as it ends shows the outcomes under th
     resultsReleased: "at_completion",
   });
   await enterCode(page, examination.accessCode);
-  await expect(page.getByText(STRINGS.waiting.resultAtEnd)).toBeVisible();
+  await expect(page.getByText(ENGLISH.waiting.resultAtEnd)).toBeVisible();
   await admitEvery(examination);
   await pressStart(page);
   await page.getByRole("radio", { name: "Two" }).click();
@@ -95,9 +92,9 @@ test("an attempt whose result is released as it ends shows the outcomes under th
 
   await endTest(page);
 
-  await expectPage(page, STRINGS.end.allSaved(STRINGS.end.ended));
+  await expectPage(page, ENGLISH.end.allSaved(ENGLISH.end.ended));
   await expect(page.locator(".total")).toHaveText(
-    new RegExp(`^\\s*Total\\s+${STRINGS.result.awaitsMark}\\s*$`),
+    new RegExp(`^\\s*Total\\s+${ENGLISH.result.awaitsMark}\\s*$`),
     { timeout: 10_000 },
   );
   await expect(page.locator(".values dt")).toHaveText(
@@ -109,14 +106,14 @@ test("an attempt whose result is released as it ends shows the outcomes under th
     /^202\s+of 225$/,
   ]);
   await expect(
-    page.getByRole("main").getByText(STRINGS.result.awaitingMarks),
+    page.getByRole("main").getByText(ENGLISH.result.awaitingMarks),
   ).toBeVisible();
-  await expect(page.getByText(STRINGS.end.readLater)).toHaveCount(0);
+  await expect(page.getByText(ENGLISH.end.readLater)).toHaveCount(0);
   await expect(page.getByText(/rank/i)).toHaveCount(0);
 
   await enterCode(page, examination.accessCode);
   await expectPage(page, examination.title);
-  await expect(page.locator(".total")).toContainText(STRINGS.result.awaitsMark);
+  await expect(page.locator(".total")).toContainText(ENGLISH.result.awaitsMark);
   // The large line is a score's alone.
   await expect(page.locator(".score")).toHaveCount(0);
 });
@@ -129,7 +126,7 @@ test("a candidate who will read a result is told that the same code shows it", a
 
   await endTest(page);
 
-  await expect(page.getByText(STRINGS.end.readLater)).toBeVisible();
+  await expect(page.getByText(ENGLISH.end.readLater)).toBeVisible();
 });
 
 test("an answer typed after the end is not said to be saved", async ({
@@ -156,11 +153,11 @@ test("an answer typed after the end is not said to be saved", async ({
   await terminate(examination);
 
   // What ended the attempt may reach the page after the refusal of the save.
-  await expect(page.getByText(STRINGS.end.savedKept)).toBeVisible({
+  await expect(page.getByText(ENGLISH.end.savedKept)).toBeVisible({
     timeout: END_SHOWN_MILLISECONDS,
   });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    new RegExp(`^(${STRINGS.end.terminated}|${STRINGS.end.over})$`),
+    new RegExp(`^(${ENGLISH.end.terminated}|${ENGLISH.end.over})$`),
   );
 });
 
@@ -202,7 +199,7 @@ test("an attempt the close of the examination terminates says that the examinati
   await expectEnd(page, "over");
   // The page said first that the attempt was ended for the candidate.
   await expect(page.getByRole("status")).toHaveText(
-    `${STRINGS.end.allSaved(STRINGS.end.over)} ${STRINGS.end.toldLater}`,
+    `${ENGLISH.end.allSaved(ENGLISH.end.over)} ${ENGLISH.end.toldLater}`,
   );
   await expectForgotten(page);
 });

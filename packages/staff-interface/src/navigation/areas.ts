@@ -1,6 +1,6 @@
 /**
- * The areas of the staff interface, each shown to a staff member whose
- * roles give it (`specs/platform/staff-interface` "Screens follow the
+ * The areas of the staff interface, each shown to a staff member whose roles
+ * give it (`specs/platform/staff-interface/navigation` "Screens follow the
  * roles").
  */
 import type { Me } from "@provatia/platform-client";

@@ -1,0 +1,221 @@
+//! What a field of a struct may hold of its element: an attribute, a group
+//! of them, or children. The type of the field says how many: `Option` is
+//! one that need not be there, and `Vec` as many as there are.
+
+use std::fmt::Display;
+
+use super::{ElementType, NamedElement};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::simple_types::{ExtensionAttribute, FromText};
+
+/// A field that holds one attribute: a value where the element requires the
+/// attribute, and an `Option` where it does not.
+pub(crate) trait AttributeField: Sized {
+    /// The value, without the `Option`.
+    type Value;
+
+    /// Reads the attribute `name` as a `T`, which `value` makes the value.
+    fn read<T: FromText>(
+        reporter: &mut Reporter,
+        attributes: &mut Attributes<'_>,
+        name: &str,
+        value: impl Fn(T) -> Self::Value,
+    ) -> Read<Self>;
+
+    /// `attributes` with the attribute `name`, where there is a value.
+    fn written<'a>(
+        &self,
+        name: &'a str,
+        attributes: WrittenAttributes<'a>,
+    ) -> WrittenAttributes<'a>;
+}
+
+impl<V: FromText + Display> AttributeField for V {
+    type Value = V;
+
+    fn read<T: FromText>(
+        reporter: &mut Reporter,
+        attributes: &mut Attributes<'_>,
+        name: &str,
+        value: impl Fn(T) -> V,
+    ) -> Read<Self> {
+        attributes.required(reporter, name).map(value)
+    }
+
+    fn written<'a>(
+        &self,
+        name: &'a str,
+        attributes: WrittenAttributes<'a>,
+    ) -> WrittenAttributes<'a> {
+        attributes.with(name, self)
+    }
+}
+
+impl<V: FromText + Display> AttributeField for Option<V> {
+    type Value = V;
+
+    fn read<T: FromText>(
+        reporter: &mut Reporter,
+        attributes: &mut Attributes<'_>,
+        name: &str,
+        value: impl Fn(T) -> V,
+    ) -> Read<Self> {
+        Ok(attributes.optional(reporter, name)?.map(value))
+    }
+
+    fn written<'a>(
+        &self,
+        name: &'a str,
+        attributes: WrittenAttributes<'a>,
+    ) -> WrittenAttributes<'a> {
+        attributes.with_optional(name, self.as_ref())
+    }
+}
+
+/// A field that holds several attributes: those that some elements share, or
+/// every one that is left.
+pub(crate) trait AttributeGroup: Sized {
+    fn read(reporter: &mut Reporter, attributes: &mut Attributes<'_>) -> Read<Self>;
+
+    /// `attributes` with those the field holds.
+    fn written<'a>(&'a self, attributes: WrittenAttributes<'a>) -> WrittenAttributes<'a>;
+}
+
+impl AttributeGroup for Vec<ExtensionAttribute> {
+    fn read(reporter: &mut Reporter, attributes: &mut Attributes<'_>) -> Read<Self> {
+        Ok(attributes.finish_with_extensions(reporter))
+    }
+
+    fn written<'a>(&'a self, attributes: WrittenAttributes<'a>) -> WrittenAttributes<'a> {
+        attributes.with_extensions(self)
+    }
+}
+
+/// What a child of an element is read as: a [`NamedElement`], or an enum of
+/// the several that may stand in one place
+/// ([`elements!`](super::elements)).
+pub(crate) trait Child: Sized {
+    /// The names it may have, such as `td or th`.
+    const NAMES: &'static str;
+
+    /// Reads the next child, if it has one of the names.
+    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>>;
+
+    /// What is said of an element without the child that it requires.
+    fn absence() -> String {
+        format!("needs {}", Self::NAMES)
+    }
+}
+
+impl<T: NamedElement> Child for T {
+    const NAMES: &'static str = T::NAME;
+
+    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
+        children
+            .optional(T::NAME)
+            .map(|child| T::read(reporter, child))
+    }
+
+    fn absence() -> String {
+        format!("lacks the required element {}", T::NAME)
+    }
+}
+
+/// A field that holds children: a [`Child`] that must be there, an `Option`
+/// of one that need not, or a `Vec` of as many as there are.
+pub(crate) trait ChildField: Sized {
+    /// Reads the next children, as far as they are the field's.
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self>;
+}
+
+impl<T: Child> ChildField for T {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        T::read_next(reporter, children)
+            .unwrap_or_else(|| children.reject_parent(reporter, &T::absence()))
+    }
+}
+
+impl<T: Child> ChildField for Option<T> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        T::read_next(reporter, children).transpose()
+    }
+}
+
+impl<T: Child> ChildField for Vec<T> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let Some(first) = T::read_next(reporter, children) else {
+            return Ok(Vec::new());
+        };
+        // As long as it can be from the first, since a list that grows holds
+        // its members twice while it does, and a hostile document has many.
+        let mut read = Vec::with_capacity(1 + children.left());
+        read.push(first);
+        read.extend(std::iter::from_fn(|| T::read_next(reporter, children)));
+        read::all(read)
+    }
+}
+
+/// Reads the children of a field that holds one of them at least.
+pub(crate) fn at_least_one<T: Child>(
+    reporter: &mut Reporter,
+    children: &mut Children<'_>,
+) -> Read<Vec<T>> {
+    let read: Vec<T> = ChildField::read_from(reporter, children)?;
+    if read.is_empty() {
+        return children.reject_parent(reporter, &format!("needs at least one {}", T::NAMES));
+    }
+    Ok(read)
+}
+
+/// A field that holds the children of one name, which the statement gives:
+/// an [`ElementType`] that must be there, an `Option` of one that need not,
+/// or a `Vec` of as many as there are.
+pub(crate) trait NamedChildren: Sized {
+    fn read_named(reporter: &mut Reporter, children: &mut Children<'_>, name: &str) -> Read<Self>;
+
+    fn write_named(&self, writer: &mut Writer, name: &str);
+}
+
+impl<T: ElementType> NamedChildren for T {
+    fn read_named(reporter: &mut Reporter, children: &mut Children<'_>, name: &str) -> Read<Self> {
+        children.required(reporter, name, T::read)
+    }
+
+    fn write_named(&self, writer: &mut Writer, name: &str) {
+        self.write_as(writer, name);
+    }
+}
+
+impl<T: ElementType> NamedChildren for Option<T> {
+    fn read_named(reporter: &mut Reporter, children: &mut Children<'_>, name: &str) -> Read<Self> {
+        children.read_optional(reporter, name, T::read)
+    }
+
+    fn write_named(&self, writer: &mut Writer, name: &str) {
+        if let Some(child) = self {
+            child.write_as(writer, name);
+        }
+    }
+}
+
+impl<T: ElementType> NamedChildren for Vec<T> {
+    fn read_named(reporter: &mut Reporter, children: &mut Children<'_>, name: &str) -> Read<Self> {
+        children.each(reporter, name, T::read)
+    }
+
+    fn write_named(&self, writer: &mut Writer, name: &str) {
+        for child in self {
+            child.write_as(writer, name);
+        }
+    }
+}
+
+/// [`NamedChildren`] and their name, to be written.
+pub(crate) struct Named<'a, T>(pub(crate) &'static str, pub(crate) &'a T);
+
+impl<T: NamedChildren> WriteXml for Named<'_, T> {
+    fn write(&self, writer: &mut Writer) {
+        self.1.write_named(writer, self.0);
+    }
+}

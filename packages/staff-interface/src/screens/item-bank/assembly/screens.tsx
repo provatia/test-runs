@@ -12,19 +12,14 @@ import { type ReactNode, useMemo } from "react";
 import { useLoaded } from "../../../api/loading.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Restorable } from "../../../forms/drafts.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useQuery } from "../../../navigation/routing.tsx";
 import { ExchangedQuestions } from "../exchange.tsx";
-import {
-  type Draft,
-  draftOf,
-  newDraft,
-  sectionOf,
-  sectionOfSet,
-} from "./draft.ts";
+import { type Draft, newDraft, sectionOf, sectionOfSet } from "./draft.ts";
 import { AssemblyEditor } from "./editor.tsx";
+import { draftOf } from "./request.ts";
 
 /** What a new test holds before anything is found for it. */
 const NOTHING: readonly ListedContent[] = [];

@@ -6,10 +6,11 @@
  */
 import { type ReactNode, useRef } from "react";
 
+import type { Act } from "./act.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
 /** The properties of a file field. */
-export interface FileFieldProps {
+interface FileFieldProps {
   /** What the button shows, its accessible name. */
   readonly label: string;
   /** The name of the file chosen, if one is. */
@@ -19,7 +20,7 @@ export interface FileFieldProps {
   /** The media types and extensions the chooser offers, such as `.zip`. */
   readonly acceptedFileTypes?: readonly string[];
   /** What choosing a file does. */
-  readonly onSelect?: (file: File) => void;
+  readonly onSelect?: Act<[file: File]>;
   /** What the field is for, shown under it. */
   readonly description?: string;
   /** Why the file is refused; the field is shown invalid while it is given. */
@@ -71,9 +72,7 @@ export function FileField({
           aria-describedby={[ids.control, notes]
             .filter((part) => part !== undefined)
             .join(" ")}
-          onClick={() => {
-            chooser.current?.click();
-          }}
+          onClick={() => chooser.current?.click()}
         >
           {label}
         </button>

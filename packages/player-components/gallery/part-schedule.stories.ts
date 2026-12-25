@@ -43,9 +43,6 @@ function render(story: Arguments): HTMLElement {
 /** Why the part schedule has no story of a state of a control. */
 const NO_CONTROL = "The part schedule is no control: it takes no input.";
 
-/** Why it has no story of a state of an answer. */
-const NO_ANSWER = "The part schedule shows no question, and no answer.";
-
 /**
  * `<provatia-part-schedule>` stands in the place of the question while the
  * attempt awaits the opening of a test part: the part's title, the time of
@@ -67,12 +64,6 @@ const META: Meta<Arguments> = {
       selected: NO_CONTROL,
       disabled: NO_CONTROL,
       invalid: NO_CONTROL,
-      held: NO_ANSWER,
-      "held while the connection is lost": NO_ANSWER,
-      saved: NO_ANSWER,
-      refused: NO_ANSWER,
-      "read-only": NO_CONTROL,
-      review: "A completed attempt awaits no part.",
     },
   },
   args: { snapshot: AWAITED, direction: "ltr" },

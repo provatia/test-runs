@@ -8,7 +8,11 @@ import {
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
 import { nextEvent } from "@provatia/browser-testing/events";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import {
+  OPERATIONS_LINEAR,
+  PLANETS,
+} from "@provatia/kernel-testing/test-packages";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
 import type { ResponseId } from "@provatia/kernel-client";
 import {
@@ -30,6 +34,7 @@ import {
   endTest,
   interceptRequests,
   noticesOf,
+  openPlayer,
   placePlayer,
   recordRequests,
   type SentRequest,
@@ -73,7 +78,7 @@ async function answer(player: ProvatiaPlayer, choice: string): Promise<void> {
 
 /** player/shell#Question opened from the list */
 test("a question chosen in the list is shown, with the focus on it, and the list is closed", async () => {
-  const player = placePlayer(providedAttempt("list").candidateSessionToken);
+  const player = await openPlayer(PLANETS);
   await press(player, '[part="place"]');
   await press(player, '[data-item="I3"]');
   await expectQuestion(player, "Which planet is called the morning star?");
@@ -89,7 +94,7 @@ test("a question chosen in the list is shown, with the focus on it, and the list
  * player/shell#Save state of a question answered before
  */
 test("the list says what is answered as the kernel knows it, on a device that has seen none of it", async () => {
-  const { candidateSessionToken } = providedAttempt("list-elsewhere");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const first = placePlayer(candidateSessionToken);
   await answer(first, "ChoiceB");
   await press(first, '[part="next"]');
@@ -115,7 +120,7 @@ test("the list says what is answered as the kernel knows it, on a device that ha
  * player/shell#Flags of an attempt that ended
  */
 test("a flag is kept on the device until the attempt ends", async () => {
-  const { attempt, candidateSessionToken } = providedAttempt("flagged");
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
   const key = `provatia-flags:${attempt}`;
   const first = placePlayer(candidateSessionToken);
   await press(first, '[part="flag"]');
@@ -142,7 +147,7 @@ test("a flag is kept on the device until the attempt ends", async () => {
 /** player/shell#Back from the page before the end */
 test("the page before the end takes the focus and gives it back to the question, whose answer stays, and the attempt goes on", async () => {
   const requests = recordRequests();
-  const player = placePlayer(providedAttempt("checked").candidateSessionToken);
+  const player = await openPlayer(PLANETS);
   await answer(player, "ChoiceB");
   const page = await checkAnswers(player);
   expect(textOf(page, "h2")).toBe(ENGLISH_LATER.check.open(2, 0));
@@ -164,7 +169,7 @@ test("the page before the end takes the focus and gives it back to the question,
 
 /** player/shell#Last question of a linear test */
 test("at the last question of a linear test, only the page before the end ends it", async () => {
-  const { candidateSessionToken } = providedAttempt("linear-end");
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS_LINEAR);
   const first = placePlayer(candidateSessionToken);
   for (const choice of ["ChoiceA", "ChoiceB"]) {
     await press(first, `[data-choice-identifier="${choice}"]`);
@@ -217,9 +222,7 @@ test("the count and the list leave out what the kernel names as holding no inter
       moves: { ...view.moves, without_interaction: ["I1"] },
     });
   });
-  const player = placePlayer(
-    providedAttempt("instructions").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   await expectQuestion(player, "Which planet is known as the red planet?");
   expect(textOf(player, '[part="tally"]')).toBe("0 answered, 2 not");
   expect(await questionsOf(player)).toEqual([
@@ -252,9 +255,7 @@ test("the list shows the labels the kernel gives of answered questions, and of t
       );
     },
   );
-  const player = placePlayer(
-    providedAttempt("chosen-labels").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   await expectQuestion(player, "Which planet is known as the red planet?");
   expect(await questionsOf(player)).toEqual([
     "Question 1, not answered",
@@ -277,9 +278,7 @@ test("a question of a linear part is passed over only from the page that says it
   interceptRequests(isForItem, async (send) =>
     jsonResponse(await linearView(send)),
   );
-  const player = placePlayer(
-    providedAttempt("passed-over").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   await whenShown(player, '[part="numbers"]');
   expect(textOf(player, '[part="numbers"]')).toBe("1 of 3");
   expect(textOf(player, "#item-label")).toBe("Question 1 of 3");
@@ -357,9 +356,7 @@ test("a question answered after the page that says it is not answered is left at
   interceptRequests(isForItem, async (send) =>
     jsonResponse(await linearView(send)),
   );
-  const player = placePlayer(
-    providedAttempt("answered-after").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   await press(player, '[part="next"]');
   await press(player, '[part="back"]');
   await expect.poll(() => focusedElement()?.getAttribute("part")).toBe("item");
@@ -379,9 +376,7 @@ test("a question that holds its author's default is asked about, until the candi
       responses: { RESPONSE: { base: { identifier: "ChoiceB" } } },
     }),
   );
-  const player = placePlayer(
-    providedAttempt("default-kept").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   await whenShown(player, '[data-choice-identifier="ChoiceB"]');
   expect(textOf(player, '[part="status"]')).toBe("");
   await press(player, '[part="next"]');
@@ -399,7 +394,7 @@ test("a question that holds its author's default is asked about, until the candi
 
 /** player/rendering#Content fixed to the screen */
 test("what content fixes to the screen, above all else, covers none of the moves", async () => {
-  const player = placePlayer(providedAttempt("covered").candidateSessionToken);
+  const player = await openPlayer(PLANETS);
   const prompt = await whenShown(player, '[slot="prompt"]');
   const cover = document.createElement("p");
   // As the item's stylesheet may, which its root holds.
@@ -430,9 +425,7 @@ test("an answer that cannot be read as the candidate goes on keeps them at the q
       }
     },
   );
-  const player = placePlayer(
-    providedAttempt("unreadable").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   player.registry = new Registry(defaultRegistry);
   player.registry.define(
     "qti-choice-interaction",
@@ -449,9 +442,7 @@ test("an answer that cannot be read as the candidate goes on keeps them at the q
 
 /** player/shell#Question whose constraints ask for an answer */
 test("a question whose constraints ask for an answer says at once what it needs, and offers no way on without one", async () => {
-  const player = placePlayer(
-    providedAttempt("answer-required").candidateSessionToken,
-  );
+  const player = await openPlayer(OPERATIONS_LINEAR);
   await press(player, '[part="next"]');
   await expect
     .poll(() => noticesOf(player))
@@ -465,7 +456,6 @@ test("a question whose constraints ask for an answer says at once what it needs,
 /** player/shell#Information without a question */
 test.each([
   [
-    "information",
     "that has no interaction",
     {
       markup:
@@ -473,26 +463,20 @@ test.each([
       responses: {},
     },
   ],
-  ["closed", "that takes no answer any more", { item_state: "closed" }],
-])(
-  "%s: an item of a linear part %s is left at once",
-  async (attempt, _, changed) => {
-    interceptRequests(isForItem, async (send) =>
-      jsonResponse({ ...(await linearView(send)), ...changed }),
-    );
-    const player = placePlayer(providedAttempt(attempt).candidateSessionToken);
-    await press(player, '[part="next"]');
-    await expectQuestion(player, "Which planet is the largest?");
-  },
-);
+  ["that takes no answer any more", { item_state: "closed" }],
+])("an item of a linear part %s is left at once", async (_, changed) => {
+  interceptRequests(isForItem, async (send) =>
+    jsonResponse({ ...(await linearView(send)), ...changed }),
+  );
+  const player = await openPlayer(PLANETS);
+  await press(player, '[part="next"]');
+  await expectQuestion(player, "Which planet is the largest?");
+});
 
 /** player/shell#Question to be answered before going on */
-test.each([
-  ["held", "move_not_available"],
-  ["held-end", "items_unanswered"],
-])(
-  "%s: the way on that the kernel holds back with %s stays offered, and says what to do first",
-  async (attempt, code) => {
+test.each([["move_not_available"], ["items_unanswered"]])(
+  "the way on that the kernel holds back with %s stays offered, and says what to do first",
+  async (code) => {
     let isHeld = true;
     interceptRequests(
       (request) =>
@@ -518,7 +502,7 @@ test.each([
               "application/problem+json",
             ),
     );
-    const player = placePlayer(providedAttempt(attempt).candidateSessionToken);
+    const player = await openPlayer(PLANETS);
     await press(player, '[part="next"]');
     await expect
       .poll(() => noticesOf(player))
@@ -543,9 +527,7 @@ test("a page of no question that ends a linear test is named by its title, and n
       test_part_last_number: undefined,
     }),
   );
-  const player = placePlayer(
-    providedAttempt("page-last").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   await whenShown(player, '[part="numbers"]');
   expect(textOf(player, "#item-label")).toBe("Petunjuk");
   const page = await checkAnswers(player);
@@ -579,9 +561,7 @@ test("a move that a minimum time holds back leaves the question on screen, told 
         ? jsonResponse(await linearView(send))
         : refusedForMinimumTime(44.2),
   );
-  const player = placePlayer(
-    providedAttempt("minimum-time-move").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   await answer(player, "ChoiceB");
   await press(player, '[part="next"]');
   await expect
@@ -608,9 +588,7 @@ test("a next part that a minimum time holds back keeps the candidate on the page
       });
     },
   );
-  const player = placePlayer(
-    providedAttempt("part-held").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   const page = await checkAnswers(player);
   expect(findThroughShadowRoots(page, '[part="to-end-test"]')).toBeUndefined();
   await press(player, '[part="end-test-part"]');
@@ -633,7 +611,7 @@ test("a test part that another follows is left only from the page that says its 
     },
   );
   const requests = recordRequests();
-  const player = placePlayer(providedAttempt("part-end").candidateSessionToken);
+  const player = await openPlayer(PLANETS);
   await whenShown(player, "nav");
   expect(findThroughShadowRoots(player, '[part="next"]')).toBeUndefined();
   const page = await checkAnswers(player);
@@ -661,7 +639,7 @@ function goOffline(): () => void {
 
 /** player/shell#Next while offline */
 test("the next question asked for without a connection opens by itself once it is back, with the answer given meanwhile saved", async () => {
-  const { candidateSessionToken } = providedAttempt("offline-next");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const player = placePlayer(candidateSessionToken);
   await whenShown(player, '[data-choice-identifier="ChoiceB"]');
   const goOnline = goOffline();
@@ -685,9 +663,8 @@ test("an end that a minimum time holds back keeps the candidate on the page befo
     ({ method, url }) => method === "POST" && url.endsWith("/end"),
     () => Promise.resolve(refusedForMinimumTime(1_200)),
   );
-  const player = placePlayer(
-    providedAttempt("minimum-time-end").candidateSessionToken,
-  );
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
+  const player = placePlayer(candidateSessionToken);
   const page = await checkAnswers(player);
   (await whenShown(page, '[part="end-test"]')).click();
   await expect
@@ -695,17 +672,13 @@ test("an end that a minimum time holds back keeps the candidate on the page befo
     .toBe(STRINGS.notices.endAfterMinimumTime(20, "minute"));
   expect(page.checkVisibility()).toBe(true);
   expect(findThroughShadowRoots(page, '[part="end-test"]')).toBeDefined();
-  const client = await candidateClient(
-    providedAttempt("minimum-time-end").candidateSessionToken,
-  );
+  const client = await candidateClient(candidateSessionToken);
   expect((await client.state()).state).toBe("in_progress");
 });
 
 /** player/shell#End while offline */
 test("the end asked for without a connection comes once it is back, and the candidate is told to leave the page open", async () => {
-  const player = placePlayer(
-    providedAttempt("offline-end").candidateSessionToken,
-  );
+  const player = await openPlayer(PLANETS);
   const page = await checkAnswers(player);
   const goOnline = goOffline();
   (await whenShown(page, '[part="end-test"]')).click();

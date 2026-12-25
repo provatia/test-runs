@@ -1,12 +1,12 @@
 import { css, html, nothing, svg } from "lit";
 import { ref } from "lit/directives/ref.js";
 
+import { responseOf, valuesOf } from "../content/response-values.js";
 import { activates } from "./activation.js";
 import { CHOICE_STATES, exposeChoice } from "./aria.js";
 import { isSelectionFull, selectionAfter } from "./choice-selection.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { centerOf, drawnHotspots } from "./graphic.js";
-import { responseOf, valuesOf } from "./values.js";
 
 /**
  * The states the component sets on a hotspot, and its name, which begins
@@ -140,9 +140,7 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
                   aria-pressed=${String(place !== -1)}
                   aria-disabled=${this.readOnly || (isFull && place === -1) ? "true" : nothing}
                   tabindex="0"
-                  @click=${() => {
-                    this.#press(identifier);
-                  }}
+                  @click=${() => this.#press(identifier)}
                   @keydown=${(event: KeyboardEvent) => {
                     if (activates(event)) {
                       this.#press(identifier);

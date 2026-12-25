@@ -41,17 +41,6 @@ import { offsetIn, selectedRange } from "./selected-text.js";
  * shared stimulus: dispatched by the item renderer, it bubbles to the host,
  * which holds the highlight and gives it back in the renderer's
  * `highlights`.
- *
- * @example
- * ```ts
- * import { loadLocale } from "@provatia/player-components";
- *
- * const item = document.createElement("provatia-item");
- * item.locale = await loadLocale(["en"]);
- * item.addEventListener("provatia-highlight-text", (event) => {
- *   console.log(`highlight ${event.text} in ${event.region.identifier}`);
- * });
- * ```
  */
 export class HighlightTextEvent extends Event {
   static readonly type = "provatia-highlight-text";
@@ -84,17 +73,6 @@ export class HighlightTextEvent extends Event {
  * The candidate asks to change a highlight: to write its note, or to take
  * it off with its note where `note` is `undefined`. Dispatched by the item
  * renderer, it bubbles to the host.
- *
- * @example
- * ```ts
- * import { loadLocale } from "@provatia/player-components";
- *
- * const item = document.createElement("provatia-item");
- * item.locale = await loadLocale(["en"]);
- * item.addEventListener("provatia-change-highlight", (event) => {
- *   console.log(event.id, event.note ?? "taken off");
- * });
- * ```
  */
 export class ChangeHighlightEvent extends Event {
   static readonly type = "provatia-change-highlight";
@@ -421,13 +399,10 @@ export class Highlights {
       },
       { capture: true, signal },
     );
-    document.addEventListener(
-      "click",
-      () => {
-        this.#hideStatus();
-      },
-      { capture: true, signal },
-    );
+    document.addEventListener("click", () => this.#hideStatus(), {
+      capture: true,
+      signal,
+    });
   }
 
   /**
@@ -679,9 +654,7 @@ export class Highlights {
     layout.tabIndex = -1;
     // Before the words are drawn, which takes the control of a highlight that
     // has the focus out of the layout, as a candidate leaving it would.
-    moveFocus(() => {
-      layout.focus({ preventScroll: true });
-    });
+    moveFocus(() => layout.focus({ preventScroll: true }));
     layout.addEventListener("keydown", this.#onKey);
     layout.addEventListener("focusout", this.#onLeave);
     this.#chosen();
@@ -857,9 +830,7 @@ export class Highlights {
     document.removeEventListener("pointerdown", this.#onPointer);
     this.#draw();
     if (isReturning && id !== undefined) {
-      moveFocus(() => {
-        this.#control(id)?.focus();
-      });
+      moveFocus(() => this.#control(id)?.focus());
     }
   }
 
@@ -1106,9 +1077,7 @@ export class Highlights {
                   </button>
                   <button
                     class="provatia-button"
-                    @click=${() => {
-                      this.#close(true);
-                    }}
+                    @click=${() => this.#close(true)}
                   >
                     ${words.close}
                   </button>

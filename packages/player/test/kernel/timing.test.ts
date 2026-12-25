@@ -3,6 +3,8 @@ import {
   focusedElement,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { SAMPLE, TIMING } from "@provatia/kernel-testing/test-packages";
 import {
   LIMIT_TEST_MILLISECONDS,
   LIMIT_WAIT_MILLISECONDS,
@@ -28,7 +30,7 @@ test(
   "when a section's time ends, the player shows the item the kernel moved the candidate to and tells that the section's time ended",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startTimedAttempt();
+    const { candidateSessionToken } = await startAttemptOf(TIMING);
     const element = placePlayer(candidateSessionToken);
     await expect
       .poll(() => textOf(element, '[slot="prompt"]'))
@@ -69,10 +71,7 @@ test(
   "when the time of the question on screen ends in a linear part, the player shows the next and tells once that the time of the question ended",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startLinearAttempt({
-      item: "I1",
-      maximum: 3,
-    });
+    const { candidateSessionToken } = await commands.startBriefQuestion();
     const element = placePlayer(candidateSessionToken);
     await expect
       .poll(() => textOf(element, '[slot="prompt"]'))
@@ -98,10 +97,7 @@ test(
   "a press as the time of a question ends chooses nothing of the question that took its place, and one a second later does",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startLinearAttempt({
-      item: "I1",
-      maximum: 3,
-    });
+    const { candidateSessionToken } = await commands.startBriefQuestion();
     const element = placePlayer(candidateSessionToken);
     await whenShown(element, "input[data-choice-identifier]");
     await expect
@@ -130,10 +126,7 @@ test(
   "Next pressed at a question whose time ends before its answer is read passes over no other question",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startLinearAttempt({
-      item: "I1",
-      maximum: 3,
-    });
+    const { candidateSessionToken } = await commands.startBriefQuestion();
     const requests = recordRequests();
     const element = placePlayer(candidateSessionToken);
     await whenShown(element, "input[data-choice-identifier]");
@@ -166,7 +159,9 @@ test(
   "when the delivery's end completes the attempt, the player says so and shows no item",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startEndingAttempt(2);
+    const { candidateSessionToken } = await startAttemptOf(SAMPLE, {
+      endsInSeconds: 2,
+    });
     const element = placePlayer(candidateSessionToken);
     await expect
       .poll(() => textOf(element, ".over h2"), {
@@ -178,7 +173,9 @@ test(
 );
 
 test("10 ticks of a timer parse nothing of the item on screen", async () => {
-  const { candidateSessionToken } = await commands.startEndingAttempt(600);
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE, {
+    endsInSeconds: 600,
+  });
   // The player counts by the page's timers and its monotonic clock.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   onTestFinished(() => {
@@ -193,9 +190,7 @@ test("10 ticks of a timer parse nothing of the item on screen", async () => {
   };
   const before = seconds(shown());
   const parsing = vi.spyOn(DOMParser.prototype, "parseFromString");
-  onTestFinished(() => {
-    parsing.mockRestore();
-  });
+  onTestFinished(() => parsing.mockRestore());
   await vi.advanceTimersByTimeAsync(10_000);
   expect(before - seconds(shown())).toBe(10);
   expect(parsing).not.toHaveBeenCalled();

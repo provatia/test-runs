@@ -56,13 +56,7 @@ export function FileButton({
   return (
     // A popover it stands in stays open for a refusal.
     <div ref={place} data-stays-open>
-      <Button
-        variant={variant}
-        onPress={() => {
-          // The operation shows a refusal, and never rejects.
-          void save();
-        }}
-      >
+      <Button variant={variant} onPress={save}>
         {label}
       </Button>
       <RefusalNotice refusal={saving.refusal} rules={rules} isAlone />

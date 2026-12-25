@@ -4,23 +4,6 @@
  * feedback it shows; or a response declaration without a cardinality, or
  * with a cardinality or base type QTI does not define. A `RenderingFailedEvent`
  * reports it.
- *
- * @example
- * ```ts
- * import {
- *   InvalidItemMarkupError,
- *   RenderingFailedEvent,
- *   loadLocale,
- * } from "@provatia/player-components";
- *
- * const item = document.createElement("provatia-item");
- * item.locale = await loadLocale(["en"]);
- * item.addEventListener(RenderingFailedEvent.type, (event) => {
- *   if (event.error instanceof InvalidItemMarkupError) {
- *     console.log(`the item cannot be shown: ${event.error.message}`);
- *   }
- * });
- * ```
  */
 export class InvalidItemMarkupError extends Error {
   override readonly name = "InvalidItemMarkupError";
@@ -31,23 +14,6 @@ export class InvalidItemMarkupError extends Error {
  * drawing interaction, the drawing its response holds, or the image of a
  * graphic interaction, which no `img` shows where the item renderer shows
  * its fallback content instead. A `RenderingFailedEvent` reports it.
- *
- * @example
- * ```ts
- * import {
- *   RenderingFailedEvent,
- *   UnloadableImageError,
- *   loadLocale,
- * } from "@provatia/player-components";
- *
- * const item = document.createElement("provatia-item");
- * item.locale = await loadLocale(["en"]);
- * item.addEventListener(RenderingFailedEvent.type, (event) => {
- *   if (event.error instanceof UnloadableImageError) {
- *     console.log(`an image of the item cannot be drawn: ${event.error.message}`);
- *   }
- * });
- * ```
  */
 export class UnloadableImageError extends Error {
   override readonly name = "UnloadableImageError";
@@ -68,23 +34,6 @@ export class UnreadableResponseError extends Error {
  * location of a module delivered it; its modules register no interaction
  * of its type; or the interaction's getInstance throws. A
  * `RenderingFailedEvent` reports it.
- *
- * @example
- * ```ts
- * import {
- *   InteractionConstructionError,
- *   RenderingFailedEvent,
- *   loadLocale,
- * } from "@provatia/player-components";
- *
- * const item = document.createElement("provatia-item");
- * item.locale = await loadLocale(["en"]);
- * item.addEventListener(RenderingFailedEvent.type, (event) => {
- *   if (event.error instanceof InteractionConstructionError) {
- *     console.log(`an interaction of the item cannot run: ${event.error.message}`);
- *   }
- * });
- * ```
  */
 export class InteractionConstructionError extends Error {
   override readonly name = "InteractionConstructionError";

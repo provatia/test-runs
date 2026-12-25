@@ -6,13 +6,9 @@
 //! assertions of the Schematron rules embedded in the QTI 3.0.1 XSD hold. A
 //! diagnostic of a broken assertion names it, as `RULE GENERAL 1a: Assertion
 //! 1`. Reading itself checks the rules about one element's attributes, those
-//! of extension attribute names (`crate::validate::extension_naming`) and of
+//! of extension attribute names (`crate::element::extension_naming`) and of
 //! WAI-ARIA roles; and the content models it reads exclude the nested rubric
 //! blocks that `RULE RUBRICBLOCK 1` forbids.
-
-pub(crate) mod element_ids;
-pub(crate) mod extension_naming;
-pub(crate) mod unsafe_markup;
 
 mod binding;
 mod body;
@@ -29,10 +25,9 @@ pub(crate) use test::{section, test};
 use std::collections::HashMap;
 
 use crate::diagnostics::{Location, Position, excerpt};
+use crate::element::read::Reporter;
 use crate::pattern::RegularExpression;
-use crate::read::Reporter;
-use crate::shape::Shape;
-use crate::simple_types::Identifier;
+use crate::simple_types::{Identifier, Shape};
 use crate::test::AssessmentSectionRef;
 use crate::variables::{
     AreaMapping, BaseType, Cardinality, ContextDeclaration, OutcomeDeclaration,

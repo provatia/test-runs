@@ -1,7 +1,8 @@
 /**
- * The screen that exchanges questions of a test that was imported or made
- * from a template, whose next version then holds them in the same places
- * (`specs/platform/staff-interface` "Exchanging questions on the screen").
+ * The screen that exchanges questions of a test that was imported or made from
+ * a template, whose next version then holds them in the same places
+ * (`specs/platform/staff-interface/tests` "Exchanging questions on the
+ * screen").
  */
 import type {
   ExchangedTest,
@@ -18,8 +19,8 @@ import { Button, Notice, OrderedRows, Row } from "../../components/index.ts";
 import { Restorable, useSentDraft } from "../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../forms/form.tsx";
 import { QuestionNote } from "../../lists/question-note.tsx";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
@@ -66,9 +67,7 @@ function SectionQuestions({
                   <Button
                     label={words.putBackTitle(held.title)}
                     variant="text"
-                    onPress={() => {
-                      onPutBack(held);
-                    }}
+                    onPress={() => onPutBack(held)}
                   >
                     {words.putBack}
                   </Button>
@@ -76,9 +75,7 @@ function SectionQuestions({
                 <Button
                   id={buttonOf(held.place)}
                   label={words.exchangeTitle(title)}
-                  onPress={() => {
-                    onExchange(held);
-                  }}
+                  onPress={() => onExchange(held)}
                 >
                   {words.exchange}
                 </Button>
@@ -297,9 +294,7 @@ function Exchange({
                 : words.takesPlace(taking.title, sought.title),
             );
           }}
-          onCancel={() => {
-            setSought(undefined);
-          }}
+          onCancel={() => setSought(undefined)}
         />
       )}
     </div>

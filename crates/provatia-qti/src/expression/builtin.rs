@@ -2,9 +2,11 @@
 //! (QTI 3.0.1 information model, section 2.11.1).
 
 use crate::diagnostics::Location;
-use crate::read::{Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{Writer, WrittenAttributes};
+use crate::element::{ElementType, element};
 use crate::simple_types::{Identifier, qti_enumeration};
-use crate::write::WrittenAttributes;
+use crate::variables::{BaseValue, Whitespace};
 use crate::xml::Element;
 
 qti_enumeration! {
@@ -32,26 +34,7 @@ pub struct Variable {
     pub location: Location,
 }
 
-impl Variable {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let weight_identifier = attributes.optional(reporter, "weight-identifier");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            weight_identifier: weight_identifier?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with_optional("weight-identifier", self.weight_identifier.as_ref())
-    }
-}
+element!(Variable at location [identifier, weight_identifier] {});
 
 /// The variable whose declaration or value `qti-default`, `qti-correct`,
 /// `qti-map-response`, or `qti-map-response-point` looks up.
@@ -63,27 +46,35 @@ pub struct VariableReference {
     pub location: Location,
 }
 
-impl VariableReference {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
+element!(VariableReference at location [identifier] {});
+
+/// A `qti-base-value`, whose text is an `xs:string`, and is kept as written.
+impl ElementType for BaseValue {
+    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
+        let base_type = attributes.required(reporter, "base-type");
         attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            location: Location::of(element),
-        })
+        let text = read::text_content(reporter, element);
+        BaseValue::read_text(reporter, element, base_type?, &text, Whitespace::Preserve)
     }
 
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new().with("identifier", &self.identifier)
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        let attributes = WrittenAttributes::new().with("base-type", &self.base_type());
+        writer.text_element(name, attributes, self.text());
     }
 }
 
-pub(super) fn read_math_constant(reporter: &mut Reporter, element: &Element) -> Read<MathConstant> {
-    let mut attributes = Attributes::new(element);
-    let name = attributes.required(reporter, "name");
-    attributes.finish(reporter);
-    Children::new(reporter, element).finish(reporter);
-    name
+/// A `qti-math-constant`.
+impl ElementType for MathConstant {
+    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
+        let mut attributes = Attributes::new(element);
+        let constant = attributes.required(reporter, "name");
+        attributes.finish(reporter);
+        Children::new(reporter, element).finish(reporter);
+        constant
+    }
+
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        writer.empty(name, WrittenAttributes::new().with("name", self));
+    }
 }

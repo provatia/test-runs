@@ -1,11 +1,7 @@
 import type { QtiValue } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import {
-  type InteractionArguments,
-  SAVE_STATE_IN_INDICATOR,
-  showInteraction,
-} from "./support.ts";
+import { type InteractionArguments, showInteraction } from "./support.ts";
 
 /** What a story of the recording interaction shows. */
 interface Arguments extends InteractionArguments {
@@ -60,11 +56,6 @@ const META: Meta<Arguments> = {
       selected: "Nothing is chosen: the recording is the answer.",
       disabled: "Nothing disables the control that asks again.",
       invalid: "A recording is always a valid answer, or none.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      review:
-        "A review shows the answer recorded, as the Recorded story does, or none, as the Read-only story does.",
     },
   },
   args: {

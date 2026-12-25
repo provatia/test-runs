@@ -85,7 +85,7 @@ function checkboxes(host: HTMLElement): readonly string[] {
   ].map((checkbox) => checkbox.closest("label")?.textContent ?? "");
 }
 
-/** platform/staff-interface#Settings that release results, read by an invigilator */
+/** platform/staff-interface/examinations#Settings that release results, read by an invigilator */
 test("an invigilator reads when results and solutions are released, and why they do not change it", async () => {
   const host = await settingsShown(["examinations:write"]);
   const text = host.textContent;
@@ -114,7 +114,7 @@ function formOf(host: HTMLElement) {
   return { title, submit };
 }
 
-/** platform/staff-interface#Settings saved over a slow connection */
+/** platform/staff-interface/actions#Settings saved over a slow connection */
 test("settings take nothing while they are saved, and give the focus to the button that saves them again", async () => {
   const sent = heldAnswer();
   answerRequests((path, body) =>
@@ -152,9 +152,7 @@ test("a new examination takes nothing while it is created and its group is enter
         : { data: [] },
   );
   window.history.replaceState(null, "", "/examinations/new?test=tst_1");
-  onTestFinished(() => {
-    window.history.replaceState(null, "", "/");
-  });
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
     <NewExamination scopes={["examinations:write"]} />,
   );
@@ -172,7 +170,7 @@ test("a new examination takes nothing while it is created and its group is enter
   expect(title.closest("[inert]")).toBeNull();
 });
 
-/** platform/staff-interface#Settings changed by two people */
+/** platform/staff-interface/actions#Settings changed by two people */
 test("the time a colleague gave meanwhile is shown once the settings are refused for it", async () => {
   let isChanged = false;
   answerRequests((path, body) => {
@@ -212,7 +210,7 @@ test("the time a colleague gave meanwhile is shown once the settings are refused
   expect(formOf(host).title.value).toBe("Mars, again");
 });
 
-/** platform/staff-interface#Settings saved, and the answer lost */
+/** platform/staff-interface/actions#Settings saved, and the answer lost */
 test("settings whose answer was lost are saved once pressed again, and not said to be changed meanwhile", async () => {
   let tag = 1;
   let title = DRAFT.title;
@@ -249,7 +247,7 @@ test("settings whose answer was lost are saved once pressed again, and not said 
   expect(saves).toHaveLength(2);
 });
 
-/** platform/staff-interface#Settings changed again after a lost answer */
+/** platform/staff-interface/actions#Settings changed again after a lost answer */
 test("settings changed again after a lost answer are said to be changed meanwhile, by nobody named, and saved once pressed again", async () => {
   let tag = 1;
   let title = DRAFT.title;
@@ -294,7 +292,7 @@ test("settings changed again after a lost answer are said to be changed meanwhil
   expect(title).toBe("Mars, at last");
 });
 
-/** platform/staff-interface#Examination created, and the answer lost */
+/** platform/staff-interface/actions#Examination created, and the answer lost */
 test("an examination whose creation was not answered is changed, and not created twice, though its change is not answered either", async () => {
   const sent: (readonly [string, string, string | null | undefined])[] = [];
   answerRequests((path, body, key) => {
@@ -314,9 +312,7 @@ test("an examination whose creation was not answered is changed, and not created
       : { ...DRAFT, id: "exm_new", title: "SIMAK UI" };
   });
   window.history.replaceState(null, "", "/examinations/new?test=tst_2");
-  onTestFinished(() => {
-    window.history.replaceState(null, "", "/");
-  });
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
     <NewExamination scopes={["examinations:write"]} />,
   );
@@ -362,8 +358,8 @@ function breaksOf(host: HTMLElement) {
 }
 
 /**
- * platform/staff-interface#No limit stated
- * platform/staff-interface#Limit stated
+ * platform/staff-interface/examinations#No limit stated
+ * platform/staff-interface/examinations#Limit stated
  */
 test("the field that limits breaks is described by what follows without a limit, and with the one entered", async () => {
   // What is entered and not saved is kept for the next form of the same one.
@@ -402,7 +398,7 @@ async function pick(host: HTMLElement, label: string): Promise<void> {
   await drawn();
 }
 
-/** platform/staff-interface#Practice examination of an invigilator */
+/** platform/staff-interface/examinations#Practice examination of an invigilator */
 test("an invigilator has the results of a practice examination released as each ends, until it is one no more", async () => {
   const { host } = showScreen(
     <NewExamination scopes={["examinations:write"]} />,
@@ -419,7 +415,7 @@ test("an invigilator has the results of a practice examination released as each 
   );
 });
 
-/** platform/staff-interface#Practice examination with solutions of an author */
+/** platform/staff-interface/examinations#Practice examination with solutions of an author */
 test("an author who is an invigilator has solutions shown as each attempt ends, until an invigilator lets candidates in", async () => {
   const host = await settingsShown(["examinations:write", "content:read"], {
     ...DRAFT,
@@ -466,7 +462,7 @@ test("who may neither release results nor read the content adds no solutions to 
   }
 });
 
-/** platform/staff-interface#Settings after the first release */
+/** platform/staff-interface/examinations#Settings after the first release */
 test("what candidates read, the rank, and the cohort scores stay once a result is released", async () => {
   const host = await settingsShown(
     ["examinations:write", "results:release", "content:read"],
@@ -489,8 +485,8 @@ test("what candidates read, the rank, and the cohort scores stay once a result i
   expect(() => buttonOf(host, WORDS.removeRankOutcome("SCORE"))).toThrow();
 });
 
-/** platform/staff-interface#Fifth score of a rank */
-/** platform/staff-interface#Every score of the test in the rank */
+/** platform/staff-interface/questions#Fifth score of a rank */
+/** platform/staff-interface/questions#Every score of the test in the rank */
 test.for([
   [6, 5, WORDS.rules["/rank/outcomes"]],
   [2, 2, WORDS.rankHasAll],
@@ -533,7 +529,7 @@ test.for([
   },
 );
 
-/** platform/staff-interface#Outcomes of a rank by their labels */
+/** platform/staff-interface/examinations#Outcomes of a rank by their labels */
 test("an outcome of the rank is named by its label, with its identifier where two have the same", () => {
   const outcome = { cardinality: "single", base_type: "float" } as const;
   const declared = [
@@ -568,8 +564,8 @@ test("the settings stand in groups in the order in which they act on a candidate
   ]);
 });
 
-/** platform/staff-interface#Test without context variables */
-/** platform/staff-interface#Context variables in the next version alone */
+/** platform/staff-interface/examinations#Test without context variables */
+/** platform/staff-interface/examinations#Context variables in the next version alone */
 test("the settings speak of what questions read once a version is chosen that declares context variables", async () => {
   answerRequests((path) =>
     path.startsWith("/v1/tests/tst_1")
@@ -603,9 +599,7 @@ test("another version of the test leaves the settings as they stand until it is 
         : { data: [] },
   );
   window.history.replaceState(null, "", "/examinations/new?test=tst_1");
-  onTestFinished(() => {
-    window.history.replaceState(null, "", "/");
-  });
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
     <NewExamination scopes={["examinations:write"]} />,
   );
@@ -620,7 +614,7 @@ test("another version of the test leaves the settings as they stand until it is 
   await expect.poll(() => groups(host)).not.toContain(WORDS.context);
 });
 
-/** platform/staff-interface#Settings shown whole */
+/** platform/staff-interface/examinations#Settings shown whole */
 test.for([
   [
     "of an examination",
@@ -634,9 +628,7 @@ test.for([
   "the settings %s are shown once the version it offers is read, and with what depends on it",
   async ([, screen]) => {
     window.history.replaceState(null, "", "/examinations/new?like=exm_1");
-    onTestFinished(() => {
-      window.history.replaceState(null, "", "/");
-    });
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
     const outline = heldAnswer();
     const reads = answerRequests((path) =>
       path === "/v1/tests/tst_1?version=1"
@@ -664,7 +656,7 @@ test.for([
   },
 );
 
-/** platform/staff-interface#Settings of a test that cannot be read */
+/** platform/staff-interface/examinations#Settings of a test that cannot be read */
 test("the settings of a test that cannot be read say so where the scores to rank by would stand, and offer to read them again", async () => {
   let isAway = true;
   answerRequests((path) =>
@@ -704,7 +696,7 @@ test("the settings of a test that cannot be read say so where the scores to rank
   expect(host.querySelector("form")).toBe(form);
 });
 
-/** platform/staff-interface#Value of a test that declares none any more */
+/** platform/staff-interface/examinations#Value of a test that declares none any more */
 test("a value held for a test that declares no context variable is taken out in the settings, whose fields then stay", async () => {
   const host = await settingsShown(["examinations:write"], {
     ...DRAFT,
@@ -862,9 +854,7 @@ test("the times of each test part are entered by part, and a refusal is shown at
         },
       );
     });
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   const { host } = showScreen(<ChangeExamination id="exm_1" scopes={[]} />);
   const scheduled = () =>
     [...host.querySelectorAll("label")]
@@ -893,7 +883,7 @@ test("the times of each test part are entered by part, and a refusal is shown at
   expect(host.textContent).toContain(WORDS.scheduleRules.opensAt);
 });
 
-/** platform/staff-interface#Creation without the role that releases */
+/** platform/staff-interface/examinations#Creation without the role that releases */
 test("the creation of an examination offers every setting that its settings do, but its cohort scores, and each to who may give it", async () => {
   const scopes = [
     "content:read",
@@ -916,7 +906,7 @@ test("the creation of an examination offers every setting that its settings do, 
   expect(host.textContent).toContain(WORDS.releasedByReleasers);
 });
 
-/** platform/staff-interface#Wrong admission seen before the publication */
+/** platform/staff-interface/examinations#Wrong admission seen before the publication */
 test("before its publication, a draft names each setting that then stays, and what is unusual of the rest", () => {
   const { host, show } = showScreen(
     <FixedByPublication
@@ -960,7 +950,7 @@ test("before its publication, a draft names each setting that then stays, and wh
   expect(lines()).toHaveLength(16);
 });
 
-/** platform/staff-interface#Make-up examination after a wrong setting */
+/** platform/staff-interface/examinations#Make-up examination after a wrong setting */
 test("another examination like one has its settings and neither its title nor its times, and what a role may not state is as usual", () => {
   const held: ExaminationInFull = {
     ...DRAFT,
@@ -1008,17 +998,15 @@ test("another examination like one has its settings and neither its title nor it
     solutions_shown: "at_completion",
   });
   const less = creationOf(likenessOf(held, ["examinations:write"]));
-  for (const guarded of [
-    "results_released",
-    "solutions_shown",
-    "score_board",
-    "cohort_scores",
-  ]) {
-    expect(less).not.toHaveProperty(guarded);
-  }
+  expect(less).toMatchObject({
+    results_released: "by_staff",
+    solutions_shown: "at_close",
+    score_board: false,
+  });
+  expect(less).not.toHaveProperty("cohort_scores");
 });
 
-/** platform/staff-interface#Practice test open for months */
+/** platform/staff-interface/examinations#Practice test open for months */
 test("an examination is open until the end of a last day, which stays as its opening moves", async () => {
   const { host } = showScreen(
     <NewExamination scopes={["examinations:write"]} />,

@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { expect, test } from "vitest";
 
-import { useEvery } from "../../../src/api/loading.ts";
+import { useEvery } from "../../../src/api/lists.ts";
 import { answerRequests, buttonOf, drawn, showScreen } from "../../support.tsx";
 
 /** What is read of the list `/v1/things`. */
@@ -19,7 +19,7 @@ function Things(): ReactNode {
   );
 }
 
-/** platform/staff-interface#List read in part */
+/** platform/staff-interface/loading#List read in part */
 test("a list whose second page was refused is no whole list once it is read again, until it is", async () => {
   const pages: ((answer: unknown) => void)[] = [];
   answerRequests(

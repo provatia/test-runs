@@ -7,7 +7,7 @@
  * points the candidate's document gives, over the design tokens of the
  * theme.
  */
-import { sheetOf } from "../item/content-document.js";
+import { sheetOf } from "../content/content-document.js";
 import { type ActiveSupports, elementOf } from "./active-supports.js";
 import { positiveOf } from "./pnp-document.js";
 import { colorOf, supportColors } from "./support-colors.js";

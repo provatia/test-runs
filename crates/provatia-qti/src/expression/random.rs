@@ -2,10 +2,8 @@
 //! gives template variables their values.
 
 use crate::diagnostics::Location;
-use crate::read::{Attributes, Children, Read, Reporter};
+use crate::element::element;
 use crate::simple_types::NumberOrVariable;
-use crate::write::WrittenAttributes;
-use crate::xml::Element;
 
 /// `qti-random-integer`: an integer drawn at random from `min` to `max`,
 /// both included, among those `min` plus a multiple of `step`.
@@ -21,29 +19,7 @@ pub struct RandomInteger {
     pub location: Location,
 }
 
-impl RandomInteger {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let min = attributes.optional(reporter, "min");
-        let max = attributes.required(reporter, "max");
-        let step = attributes.optional(reporter, "step");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            min: min?,
-            max: max?,
-            step: step?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with_optional("min", self.min.as_ref())
-            .with("max", &self.max)
-            .with_optional("step", self.step.as_ref())
-    }
-}
+element!(RandomInteger at location [min, max, step] {});
 
 /// `qti-random-float`: a float drawn at random from `min` to `max`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,23 +32,4 @@ pub struct RandomFloat {
     pub location: Location,
 }
 
-impl RandomFloat {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let min = attributes.optional(reporter, "min");
-        let max = attributes.required(reporter, "max");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            min: min?,
-            max: max?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with_optional("min", self.min.as_ref())
-            .with("max", &self.max)
-    }
-}
+element!(RandomFloat at location [min, max] {});

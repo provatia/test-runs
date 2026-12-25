@@ -54,7 +54,7 @@ test("a portrait shows its photo once it loads, and says so where there is none"
     .toEqual(["shown: Candidate's photo", "missing: No photo"]);
 });
 
-/** platform/staff-interface#Entry without a photo */
+/** platform/staff-interface/invigilation#Entry without a photo */
 test("who waits is shown beside their photo, named as the candidate's, where photos are shown, and is told of where there is none", async () => {
   const words = EXAMINATIONS.invigilation;
   const needs = (isShowingPhotos: boolean) => (
@@ -115,9 +115,7 @@ test("an administrator turns photos on with a retention, and is then one whose o
       sent.push([request.method, await request.json()]);
       return answer(365);
     });
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   const changed: Me[] = [];
   const { host } = showScreen(
     <PhotoSettings me={ADMINISTRATOR} onMeChanged={(me) => changed.push(me)} />,

@@ -1,8 +1,9 @@
 /**
- * Why a request of a staff member did not succeed, as a screen shows it:
- * in the words of its locale, beside the field the API's answer names, or
- * at the head of the form, or the button of a long one, for what names none
- * (`specs/platform/staff-interface` "Refusals are shown where they apply").
+ * Why a request of a staff member did not succeed, as a screen shows it: in the
+ * words of its locale, beside the field the API's answer names, or at the head
+ * of the form, or the button of a long one, for what names none
+ * (`specs/platform/staff-interface/actions` "Refusals are shown where they
+ * apply").
  */
 import type {
   Answer,

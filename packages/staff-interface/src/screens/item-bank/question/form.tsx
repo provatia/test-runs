@@ -7,8 +7,10 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 import { Checkbox, Notice } from "../../../components/index.ts";
 import { Details } from "../../../forms/form.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
-import { questionStrings } from "../../../locales/question/strings.ts";
+import {
+  itemBankStrings,
+  questionStrings,
+} from "../../../locales/part-strings.ts";
 import { hush } from "../../../toast.tsx";
 import { TopicField } from "../topic.tsx";
 import { AidsOf } from "./aids-fields.tsx";
@@ -118,9 +120,7 @@ function WrittenText({
           language={language}
           isChecked={isChecked}
           value={text}
-          onChange={(changed) => {
-            onChange({ [name]: changed });
-          }}
+          onChange={(changed) => onChange({ [name]: changed })}
         />
       </div>
     </Details>
@@ -156,9 +156,7 @@ function CountsAs({
         label={words.each}
         description={isOther ? words.keeps(questions) : words.eachDescription}
         isSelected={draft.isQuestionEach === true}
-        onChange={(isQuestionEach) => {
-          onChange({ isQuestionEach });
-        }}
+        onChange={(isQuestionEach) => onChange({ isQuestionEach })}
       />
     </Details>
   );
@@ -196,17 +194,10 @@ export function QuestionFields({
     <FilesOf
       root={draft.root}
       path={draft.path}
-      onRoot={(root) => {
-        onChange({ root });
-      }}
+      onRoot={(root) => onChange({ root })}
       onStoring={onStoring}
     >
-      <AidsOf
-        aids={draft.aids}
-        onChange={(aids) => {
-          onChange({ aids });
-        }}
-      >
+      <AidsOf aids={draft.aids} onChange={(aids) => onChange({ aids })}>
         <AskedFields {...props} prefix="" />
       </AidsOf>
       <div className="staff-question-points">
@@ -217,9 +208,7 @@ export function QuestionFields({
             errorMessage={
               isTopicRefused ? itemBank.topicRules["/topic"] : undefined
             }
-            onChange={(changed) => {
-              onChange({ topic: changed });
-            }}
+            onChange={(changed) => onChange({ topic: changed })}
           />
         </div>
       </div>
@@ -241,9 +230,7 @@ export function QuestionFields({
         />
         <LanguageField
           value={language}
-          onChange={(chosen) => {
-            onChange({ language: chosen });
-          }}
+          onChange={(chosen) => onChange({ language: chosen })}
         />
       </div>
     </FilesOf>

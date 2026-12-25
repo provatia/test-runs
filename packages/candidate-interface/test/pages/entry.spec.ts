@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
 import { asStaff } from "@provatia/platform-testing/staff-session";
+import { endTest } from "@provatia/player-testing/end-test";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import {
@@ -20,20 +20,17 @@ import {
   test,
 } from "./support.ts";
 
-/** The English strings of the pages. */
-const { strings: STRINGS } = ENGLISH;
-
 /** The heading once a candidate has ended and every answer is saved. */
-const DONE = STRINGS.end.allSaved(STRINGS.end.ended);
+const DONE = ENGLISH.end.allSaved(ENGLISH.end.ended);
 
 /** The time zone of the candidate's browser. */
 const TIME_ZONE = "Asia/Jakarta";
 
 /** Expects `page` to go back to the entry page at a press. */
 async function expectWayToEntry(page: Page): Promise<void> {
-  await page.getByRole("button", { name: STRINGS.toEntry }).click();
-  await expectPage(page, STRINGS.entry.title);
-  await expect(page.getByLabel(STRINGS.entry.accessCode)).toBeVisible();
+  await page.getByRole("button", { name: ENGLISH.toEntry }).click();
+  await expectPage(page, ENGLISH.entry.title);
+  await expect(page.getByLabel(ENGLISH.entry.accessCode)).toBeVisible();
 }
 
 test.use({ timezoneId: TIME_ZONE });
@@ -43,22 +40,20 @@ test("an access code typed in small letters shows in groups and enters by itself
   page,
 }) => {
   const { accessCode } = await publishedExamination("nothing");
-  const field = page.getByLabel(STRINGS.entry.accessCode);
+  const field = page.getByLabel(ENGLISH.entry.accessCode);
   await page.goto(PAGES);
   await expect(field).toBeFocused();
-  await expect(page.getByText(STRINGS.entry.description)).toBeVisible();
+  await expect(page.getByText(ENGLISH.entry.description)).toBeVisible();
 
   await page.keyboard.type(accessCode.slice(0, 11).toLowerCase());
   await expect(field).toHaveValue(grouped(accessCode.slice(0, 11)));
   await page.keyboard.type(accessCode.slice(11).toLowerCase());
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 
-  await page.evaluate(() => {
-    sessionStorage.clear();
-  });
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto(PAGES);
   await field.fill(accessCode.replace(/.{4}(?=.)/g, "$&-"));
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 });
 
 /** platform/candidate-interface#Code in the address */
@@ -89,15 +84,15 @@ test("an access code in the fragment of the address enters by itself, once, and 
 
   await page.goto("about:blank");
   await page.goto(`${PAGES}#${accessCode}`);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   const address = page.url();
   expect(new URL(address).hash).toBe("");
 
   await page.reload();
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   await page.goBack();
   await page.goForward();
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   expect(page.url()).toBe(address);
 
   // The address had lost the code by the one request that carries it.
@@ -120,13 +115,13 @@ test("an access code opened in a tab that shows the entry page enters, and leave
 }) => {
   const { accessCode } = await publishedExamination("nothing");
   await page.goto(PAGES);
-  const field = page.getByLabel(STRINGS.entry.accessCode);
+  const field = page.getByLabel(ENGLISH.entry.accessCode);
   await field.fill("7K3M");
   await page.goto(`${PAGES}#0000AAAA0000`);
-  await expect(page.getByText(STRINGS.entry.unknownCode)).toBeVisible();
+  await expect(page.getByText(ENGLISH.entry.unknownCode)).toBeVisible();
   await expect(field).toHaveValue("0000 AAAA 0000");
   await page.goto(`${PAGES}#${accessCode}`);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   expect(new URL(page.url()).hash).toBe("");
 });
 
@@ -135,11 +130,11 @@ test("an access code opened in a tab whose candidate has done enters", async ({
 }) => {
   const examination = await publishedExamination("nothing");
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   await refuse(examination);
-  await expectPage(page, STRINGS.refused.title);
+  await expectPage(page, ENGLISH.refused.title);
   await page.goto(`${PAGES}#${examination.accessCode}`);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 });
 
 /** platform/candidate-interface#Moved to another examination */
@@ -161,7 +156,7 @@ test("the access code of a candidate who was moved names the other examination, 
   await expect(notice.locator("span")).toHaveText(other.title);
   await expect(notice.locator("span")).toHaveAttribute("lang", "");
   await expect(
-    page.getByRole("button", { name: STRINGS.entry.retry }),
+    page.getByRole("button", { name: ENGLISH.entry.retry }),
   ).toHaveCount(0);
 });
 
@@ -169,8 +164,8 @@ test("a wrong access code in the address is refused under the field, which shows
   page,
 }) => {
   await page.goto(`${PAGES}#0000AAAA0000`);
-  await expect(page.getByText(STRINGS.entry.unknownCode)).toBeVisible();
-  await expect(page.getByLabel(STRINGS.entry.accessCode)).toHaveValue(
+  await expect(page.getByText(ENGLISH.entry.unknownCode)).toBeVisible();
+  await expect(page.getByLabel(ENGLISH.entry.accessCode)).toHaveValue(
     "0000 AAAA 0000",
   );
   expect(new URL(page.url()).hash).toBe("");
@@ -183,10 +178,10 @@ test("a mistake in the access code is told under the field, which keeps it, sele
   const { accessCode } = await publishedExamination("nothing");
   // Another symbol in place of the sixth.
   const wrong = `${accessCode.slice(0, 5)}${accessCode[5] === "X" ? "Y" : "X"}${accessCode.slice(6)}`;
-  const field = page.getByLabel(STRINGS.entry.accessCode);
+  const field = page.getByLabel(ENGLISH.entry.accessCode);
   await enterCode(page, wrong);
 
-  await expect(page.getByText(STRINGS.entry.unknownCode)).toBeVisible();
+  await expect(page.getByText(ENGLISH.entry.unknownCode)).toBeVisible();
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(field).toHaveValue(grouped(wrong));
   await expect(field).toBeFocused();
@@ -204,7 +199,7 @@ test("a mistake in the access code is told under the field, which keeps it, sele
   await page.keyboard.press("Delete");
   await expect(field).toHaveValue(grouped(wrong.slice(0, 5) + wrong.slice(6)));
   await page.keyboard.type(accessCode[5] ?? "");
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 });
 
 test("an access code entered before it is whole is told what is missing", async ({
@@ -213,12 +208,12 @@ test("an access code entered before it is whole is told what is missing", async 
   await page.goto(PAGES);
   // The page gives the field the focus once it shows, in the candidate's
   // language.
-  await expectPage(page, STRINGS.entry.title);
+  await expectPage(page, ENGLISH.entry.title);
   await page.keyboard.type("7K3M 9QX2 T4");
   await page.keyboard.press("Enter");
-  await expect(page.getByText(STRINGS.entry.incomplete(2))).toBeVisible();
+  await expect(page.getByText(ENGLISH.entry.incomplete(2))).toBeVisible();
   // The button comes into sight as the keyboard reaches it.
-  const enter = page.getByRole("button", { name: STRINGS.entry.enter });
+  const enter = page.getByRole("button", { name: ENGLISH.entry.enter });
   await page.keyboard.press("Tab");
   await expect(enter).toBeFocused();
   expect((await enter.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -234,8 +229,8 @@ test("a waiting candidate whose page has no connection is told that they keep th
     route.request().method() === "GET" ? route.abort() : route.continue(),
   );
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
-  const offline = page.getByText(STRINGS.waiting.offline);
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
+  const offline = page.getByText(ENGLISH.waiting.offline);
   await expect(offline).toBeVisible({ timeout: 10_000 });
   await page.unroute(entry);
   await expect(offline).toHaveCount(0, { timeout: 10_000 });
@@ -262,10 +257,10 @@ test("an access code entered 20 minutes early is answered with when the examinat
   await expect(refusal).toContainText("This examination opens on");
   await expect(refusal).toContainText(clock);
   // The code stands in its field, to be tried again.
-  await expect(page.getByLabel(STRINGS.entry.accessCode)).toHaveValue(
+  await expect(page.getByLabel(ENGLISH.entry.accessCode)).toHaveValue(
     grouped(examination.accessCode),
   );
-  await page.getByRole("button", { name: STRINGS.entry.retry }).click();
+  await page.getByRole("button", { name: ENGLISH.entry.retry }).click();
   await expect(refusal).toContainText(clock);
 });
 
@@ -280,15 +275,15 @@ test("a code that could not be checked stands in its field, not marked as wrong,
   await enterCode(page, examination.accessCode);
 
   const notice = page.locator(".provatia-notice");
-  await expect(notice).toHaveText(STRINGS.entry.unavailable);
+  await expect(notice).toHaveText(ENGLISH.entry.unavailable);
   await expect(notice).toContainText("Try again in a moment.");
-  const field = page.getByLabel(STRINGS.entry.accessCode);
+  const field = page.getByLabel(ENGLISH.entry.accessCode);
   await expect(field).not.toHaveAttribute("aria-invalid");
   await expect(field).toHaveValue(grouped(examination.accessCode));
-  await expect(notice.locator("+ button")).toHaveText(STRINGS.entry.retry);
+  await expect(notice.locator("+ button")).toHaveText(ENGLISH.entry.retry);
   await page.unroute("**/v1/entry");
   await notice.locator("+ button").click();
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 });
 
 test("the access code of an entry that has made its attempts is answered with that none is left", async ({
@@ -303,7 +298,7 @@ test("the access code of an entry that has made its attempts is answered with th
   await enterCode(page, examination.accessCode);
 
   await expect(page.locator(".provatia-notice")).toHaveText(
-    STRINGS.entry.noAttemptLeft,
+    ENGLISH.entry.noAttemptLeft,
   );
 });
 
@@ -316,15 +311,15 @@ test("the access code of a candidate without an attempt says, after the end of a
 
   await enterCode(page, examination.accessCode);
 
-  await expectPage(page, STRINGS.admissionOver.title);
-  await expect(page.getByText(STRINGS.admissionOver.explanation)).toBeVisible();
+  await expectPage(page, ENGLISH.admissionOver.title);
+  await expect(page.getByText(ENGLISH.admissionOver.explanation)).toBeVisible();
   await expect(page.locator(".score")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: STRINGS.toEntry }),
+    page.getByRole("button", { name: ENGLISH.toEntry }),
   ).toBeVisible();
   // The tab keeps no token of the entry.
   await page.reload();
-  await expectPage(page, STRINGS.entry.title);
+  await expectPage(page, ENGLISH.entry.title);
 });
 
 test("a candidate who still waits when admission ends is told so, and not that they were refused", async ({
@@ -332,16 +327,16 @@ test("a candidate who still waits when admission ends is told so, and not that t
 }) => {
   const examination = await publishedExamination("nothing");
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 
   await endAdmission(examination);
 
   // The platform refuses the entries that wait in a run of its own.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    STRINGS.admissionOver.title,
+    ENGLISH.admissionOver.title,
     { timeout: 60_000 },
   );
-  await expect(page.getByText(STRINGS.admissionOver.explanation)).toBeVisible();
+  await expect(page.getByText(ENGLISH.admissionOver.explanation)).toBeVisible();
   await expectWayToEntry(page);
 });
 
@@ -351,12 +346,12 @@ test("a waiting candidate who is refused is told that they were not admitted, an
 }) => {
   const examination = await publishedExamination("nothing");
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 
   await refuse(examination);
 
-  await expectPage(page, STRINGS.refused.title);
-  await expect(page.getByText(STRINGS.refused.explanation)).toBeVisible();
+  await expectPage(page, ENGLISH.refused.title);
+  await expect(page.getByText(ENGLISH.refused.explanation)).toBeVisible();
   await expectWayToEntry(page);
 });
 
@@ -367,13 +362,13 @@ test("a candidate who enters the access code in a second tab waits there, and th
 }) => {
   const examination = await publishedExamination("nothing");
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 
   const second = await context.newPage();
   await enterCode(second, examination.accessCode);
 
-  await expectPage(second, STRINGS.waiting.heading(CANDIDATE_NAME));
-  await expectPage(page, STRINGS.waitingElsewhere.title);
+  await expectPage(second, ENGLISH.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waitingElsewhere.title);
   await expectWayToEntry(page);
   // The second goes on waiting.
   await admitEvery(examination);
@@ -391,10 +386,10 @@ test("a candidate refused while their page had lost its connection is told that 
     route.request().method() === "GET" ? route.abort() : route.continue(),
   );
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   await refuse(examination);
   await page.unroute(entry);
-  await expectPage(page, STRINGS.refused.title);
+  await expectPage(page, ENGLISH.refused.title);
 });
 
 test("the entry page that a refused candidate goes back to keeps no code of the address", async ({
@@ -402,11 +397,11 @@ test("the entry page that a refused candidate goes back to keeps no code of the 
 }) => {
   const examination = await publishedExamination("nothing");
   await page.goto(`${PAGES}#${examination.accessCode}`);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   await refuse(examination);
-  await expectPage(page, STRINGS.refused.title);
+  await expectPage(page, ENGLISH.refused.title);
   await expectWayToEntry(page);
-  await expect(page.getByLabel(STRINGS.entry.accessCode)).toHaveValue("");
+  await expect(page.getByLabel(ENGLISH.entry.accessCode)).toHaveValue("");
 });
 
 test("a candidate whose browser keeps nothing for a site enters and waits all the same", async ({
@@ -421,5 +416,5 @@ test("a candidate whose browser keeps nothing for a site enters and waits all th
   });
   const { accessCode } = await publishedExamination("nothing");
   await enterCode(page, accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 });

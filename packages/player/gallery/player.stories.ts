@@ -304,11 +304,6 @@ const META: Meta<Arguments> = {
       selected: IN_ITS_PARTS,
       disabled: IN_ITS_PARTS,
       invalid: IN_ITS_PARTS,
-      held: IN_ITS_PARTS,
-      "held while the connection is lost": IN_ITS_PARTS,
-      saved: IN_ITS_PARTS,
-      refused: IN_ITS_PARTS,
-      "read-only": IN_ITS_PARTS,
     },
   },
   args: {

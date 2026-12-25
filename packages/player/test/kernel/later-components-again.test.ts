@@ -6,10 +6,11 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { SAMPLE } from "@provatia/kernel-testing/test-packages";
 import type * as PlayerComponents from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { expect, test, vi } from "vitest";
-import { commands } from "vitest/browser";
 
 import { PlayerFailedEvent } from "../../src/index.ts";
 import { askForCheck, noticesOf, placePlayer } from "./placed-player.ts";
@@ -33,7 +34,9 @@ vi.mock(import("@provatia/player-components"), async (importOriginal) => {
 
 /** player/shell#Page before the end that does not load at first */
 test("the page before the end that did not load is asked for again by itself, of which the candidate is told, and takes the focus", async () => {
-  const { candidateSessionToken } = await commands.startEndingAttempt(600);
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE, {
+    endsInSeconds: 600,
+  });
   const element = placePlayer(candidateSessionToken);
   const failures: Error[] = [];
   element.addEventListener(PlayerFailedEvent.type, ({ error }) => {

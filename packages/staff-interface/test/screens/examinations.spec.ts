@@ -56,7 +56,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
-    /** platform/staff-interface#Slips for a class */
+    /** platform/staff-interface/examinations#Slips for a class */
     test("an examination is created, given candidates, published, its access codes printed, changed, closed, and deleted with the keyboard alone, each screen passing the screen check", async ({
       page,
     }) => {
@@ -232,7 +232,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   });
 }
 
-/** platform/staff-interface#Invalid window */
+/** platform/staff-interface/actions#Invalid window */
 test("an examination that closes before it opens keeps what was entered, with the reason beside the closing time", async ({
   page,
 }) => {
@@ -542,8 +542,8 @@ test("marking by two markers asks for what goes with it, is shown, and is change
 });
 
 /**
- * platform/staff-interface#Score board switch
- * platform/staff-interface#Board of results released by staff
+ * platform/staff-interface/examinations#Score board switch
+ * platform/staff-interface/examinations#Board of results released by staff
  */
 test("a score board is offered where results are seen at the end, beside its address and what it discloses, and turned on", async ({
   page,
@@ -623,7 +623,7 @@ test("a draft's results lead to its cohort scores, where one is stated", async (
 
 /**
  * platform/examinations#Examination that admits automatically
- * platform/staff-interface#Admission of a published examination
+ * platform/staff-interface/examinations#Admission of a published examination
  */
 test("a draft is set to admit its candidates by their codes, and a published examination says who admits them and that it stays", async ({
   page,
@@ -705,7 +705,7 @@ test("a draft is set to end only once every question is answered, to warn at 1 m
     .check();
   await group.locator("summary", { hasText: NEEDS.more(0) }).press("Enter");
   await checkScreen(page, STRINGS, Object.values(DATA));
-  // platform/staff-interface#Same words in the settings
+  // platform/staff-interface/examinations#Same words in the settings
   for (const { label } of Object.values(NEEDS.supports)) {
     await expect(group.getByRole("checkbox", { name: label })).toBeVisible();
   }
@@ -805,7 +805,7 @@ test("an adaptive test is published with the credentials of its CAT engine, aske
   expect(held.state).toBe("published");
 });
 
-/** platform/staff-interface#Practice test released at once, as it is created */
+/** platform/staff-interface/examinations#Practice test released at once, as it is created */
 test("a practice test is created with its results released as each candidate ends, without its settings being opened, and another is made like it", async ({
   page,
 }) => {
@@ -854,7 +854,7 @@ test("a practice test is created with its results released as each candidate end
   });
 });
 
-/** platform/staff-interface#Opening time entered in Jakarta */
+/** platform/staff-interface/accessibility#Opening time entered in Jakarta */
 test("an opening time entered in Jakarta is sent in UTC, and the page names the time zone", async ({
   page,
 }) => {

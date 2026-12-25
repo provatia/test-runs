@@ -14,7 +14,7 @@ use crate::expression::{Expression, Patterns, Work};
 use crate::item_session::{ItemSession, LookupTable};
 use crate::processing::{Condition, Rule, set_outcome};
 use crate::random::Random;
-use crate::support::{ItemSupportError, TestSupportError};
+use crate::unsupported::{ItemSupportError, TestSupportError};
 
 impl TestSession {
     /// Rejects a submission unless every item was restored, where the

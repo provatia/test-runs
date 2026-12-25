@@ -1,57 +1,25 @@
 import type { ExaminationInFull } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
-import { shownEnd } from "../../../../src/language/time.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
+import { shownEnd } from "../../../../src/time/shown.ts";
 import {
   answerRequests,
   buttonOf,
   press,
   showScreen,
 } from "../../../support.tsx";
+import { DRAFT } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
-const END = "2047-01-11T11:00:00Z";
-const LATER = "2047-01-11T11:15:00Z";
-
-/** A draft without a common end, and with nothing known of its breaks. */
-const ENDLESS: ExaminationInFull = {
-  id: "exm_1",
-  title: "UTBK",
-  test: "tst_1",
-  test_version: 1,
-  opens_at: "2047-01-11T08:00:00Z",
-  closes_at: "2047-01-11T09:00:00Z",
-  attempt_limit: 1,
-  offered_needs: [],
-  other_offered: [],
-  candidates_read: "score",
-  admitted_by: "invigilator",
-  device_check: "none",
-  end_waits_for_answers: false,
-  answers_final_when_chosen: false,
-  time_warning_minutes: 5,
-  results_released: "by_staff",
-  candidates_may_cancel: false,
-  score_board: false,
-  score_reports: false,
-  marker_comments_shown: false,
-  safe_exam_browser: false,
-  marking: { markers: 1 },
-  state: "draft",
-  created_at: "2046-12-01T08:00:00Z",
-  entries: 30,
-  rooms: [],
-  entries_waiting: 0,
-  replacements: [],
-  shared_items: [],
-};
+const END = "2027-01-11T11:00:00Z";
+const LATER = "2027-01-11T11:15:00Z";
 
 /** The draft that ends at 11:00, before the breaks of 1 entry may be over. */
-const DRAFT: ExaminationInFull = {
-  ...ENDLESS,
+const ENDING: ExaminationInFull = {
+  ...DRAFT,
   ends_at: END,
   break_minutes: 15,
   unfit_breaks: { entries: 1, finishes_at: LATER },
@@ -79,12 +47,12 @@ function shown(read: (isChanged: boolean) => ExaminationInFull) {
   return { host, changes };
 }
 
-/** platform/staff-interface#Later end taken */
+/** platform/staff-interface/examinations#Later end taken */
 test("staff told of a break that may not fit take the later end offered, and are told no more", async () => {
   const { host, changes } = shown((isChanged) =>
     isChanged
-      ? { ...DRAFT, ends_at: LATER, unfit_breaks: { entries: 0 } }
-      : DRAFT,
+      ? { ...ENDING, ends_at: LATER, unfit_breaks: { entries: 0 } }
+      : ENDING,
   );
   const told = WORDS.breaksUnfit(1, shownEnd(END, "en"));
   const later = shownEnd(LATER, "en");
@@ -94,13 +62,13 @@ test("staff told of a break that may not fit take the later end offered, and are
   press(buttonOf(host, WORDS.endLater(later)));
 
   await expect.poll(() => host.textContent).not.toContain(told);
-  expect(changes).toEqual([{ ends_at: "2047-01-11T11:15:00.000Z" }]);
+  expect(changes).toEqual([{ ends_at: "2027-01-11T11:15:00.000Z" }]);
 });
 
 test("an end within a minute is offered as the minute after it", async () => {
   const { host } = shown(() => ({
-    ...DRAFT,
-    unfit_breaks: { entries: 1, finishes_at: "2047-01-11T11:14:30Z" },
+    ...ENDING,
+    unfit_breaks: { entries: 1, finishes_at: "2027-01-11T11:14:30Z" },
   }));
   await expect
     .poll(() => host.textContent)
@@ -109,7 +77,7 @@ test("an end within a minute is offered as the minute after it", async () => {
 
 test("breaks without a limit are told without an end that would do, and with the way to limit them", async () => {
   const { host } = shown(() => ({
-    ...ENDLESS,
+    ...DRAFT,
     ends_at: END,
     unfit_breaks: { entries: 2 },
   }));
@@ -118,10 +86,10 @@ test("breaks without a limit are told without an end that would do, and with the
 });
 
 test("a draft whose breaks could not be checked says so, and one without an end says nothing of them", async () => {
-  const { host } = shown(() => ({ ...ENDLESS, ends_at: END }));
+  const { host } = shown(() => ({ ...DRAFT, ends_at: END }));
   await expect.poll(() => host.textContent).toContain(WORDS.breaksUnchecked);
 
-  const other = shown(() => ENDLESS);
+  const other = shown(() => ({ ...DRAFT, entries: 30 }));
   await expect
     .poll(() => other.host.textContent)
     .toContain(WORDS.publicationPurpose);

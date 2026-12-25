@@ -8,7 +8,7 @@ import "./portrait.css";
 import { type ReactNode, useState } from "react";
 
 /** The properties of a portrait. */
-export interface PortraitProps {
+interface PortraitProps {
   /** The address of the photo. */
   readonly src: string;
   /** What the photo is, which names no one a text beside it names. */
@@ -41,12 +41,8 @@ export function Portrait({ src, alt, missingText }: PortraitProps): ReactNode {
         <img
           src={src}
           alt={alt}
-          onLoad={() => {
-            setStanding({ src, is: "shown" });
-          }}
-          onError={() => {
-            setStanding({ src, is: "missing" });
-          }}
+          onLoad={() => setStanding({ src, is: "shown" })}
+          onError={() => setStanding({ src, is: "missing" })}
         />
       )}
     </div>

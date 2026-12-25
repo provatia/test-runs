@@ -12,8 +12,8 @@ import type { ReactNode } from "react";
 import { useLoaded } from "../../../api/loading.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button } from "../../../components/index.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import type { PlacedSet } from "./draft.ts";
 import { WITHOUT_MAXIMUM } from "./refused.ts";
@@ -88,9 +88,7 @@ export function PlacedSetRow({
                   ? questionSet.rules.placed
                   : undefined
             }
-            onChange={(version) => {
-              onChange({ ...set, version });
-            }}
+            onChange={(version) => onChange({ ...set, version })}
           />
           {onRemove === undefined ? null : (
             <Button

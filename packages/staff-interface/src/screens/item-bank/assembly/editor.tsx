@@ -26,20 +26,20 @@ import {
   Notice,
   OrderedList,
   TextField,
-  useStableCallback,
 } from "../../../components/index.ts";
 import { useSavedDraft } from "../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../forms/form.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { useNavigate } from "../../../navigation/routing.tsx";
+import { useStableCallback } from "../../../stable-callback.ts";
 import { useToast } from "../../../toast.tsx";
+import { SetPicker } from "../picking/set-picker.tsx";
 import { itemsPath, useContents, useItemsOfSets } from "./contents.ts";
 import {
-  assemblyOf,
+  asChangeOf,
   type Change,
   changed,
-  changeOf,
   type Draft,
   type DraftItem,
   type DraftSection,
@@ -47,9 +47,9 @@ import {
   type SectionName,
   type StoredVersion,
 } from "./draft.ts";
-import { SetPicker } from "../picking/set-picker.tsx";
 import type { Arrival } from "./items.tsx";
 import { hasNoField, refusedMembers, refusedPointers } from "./refused.ts";
+import { assemblyOf } from "./request.ts";
 import { SectionEditor, titleField } from "./section.tsx";
 import { TestSettings } from "./test-settings.tsx";
 
@@ -62,7 +62,7 @@ const SAVING = {
         : `/v1/tests/${draft.changes.content}/versions`,
     body: assemblyOf(draft),
   }),
-  changeOf,
+  asChangeOf,
 };
 
 /** The editor of an assembly. */
@@ -90,9 +90,7 @@ export function AssemblyEditor({
     SAVING,
   );
   const change = useCallback(
-    (made: Change) => {
-      setDraft((before) => changed(before, made));
-    },
+    (made: Change) => setDraft((before) => changed(before, made)),
     [setDraft],
   );
   const [sent, setSent] = useState<Draft>();
@@ -237,9 +235,7 @@ export function AssemblyEditor({
             autoComplete="off"
             isRequired
             value={draft.title}
-            onChange={(title) => {
-              settings({ title });
-            }}
+            onChange={(title) => settings({ title })}
             {...errorAt(refusal, rules, "/title")}
           />
           <TextField
@@ -248,9 +244,7 @@ export function AssemblyEditor({
             name="time_limit"
             autoComplete="off"
             value={draft.timeLimit}
-            onChange={(timeLimit) => {
-              settings({ timeLimit });
-            }}
+            onChange={(timeLimit) => settings({ timeLimit })}
             {...errorAt(refusal, rules, "/time_limit_seconds")}
           />
         </div>
@@ -273,9 +267,7 @@ export function AssemblyEditor({
           moveUpLabel={strings.order.moveUp}
           moveDownLabel={strings.order.moveDown}
           movedText={strings.order.movedTo}
-          onMove={(from, to) => {
-            change({ kind: "move section", from, to });
-          }}
+          onMove={(from, to) => change({ kind: "move section", from, to })}
         >
           {(section, index) => (
             <SectionEditor
@@ -305,11 +297,7 @@ export function AssemblyEditor({
           >
             {words.addSection}
           </Button>
-          <Button
-            onPress={() => {
-              setIsPickingSet(!isPickingSet);
-            }}
-          >
+          <Button onPress={() => setIsPickingSet(!isPickingSet)}>
             {isPickingSet ? words.stopAdding : questionSet.add}
           </Button>
         </div>

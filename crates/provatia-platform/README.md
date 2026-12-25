@@ -51,7 +51,7 @@ flowchart TB
 |---|---|
 | The subject's module | The handler, with its OpenAPI description |
 | `endpoints` of `src/endpoints.rs` | The handler, in the router |
-| `docs/platform-api/openapi.json` and the client's types | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json`, then `pnpm --filter @provatia/platform-client generate-types` |
+| `docs/platform-api/openapi.json`, from which the client's build writes its types | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json` |
 | The subject's page of `docs/platform-api/` | What it does, with a request the guide runs; a new code goes in the table of `conventions.md` |
 | `tests/platform/operations.rs` | The scope it needs, in a table of its own that the description is held to |
 | `body` of `tests/instance/staff_operations.rs`, when it takes a body | One it accepts, with which the tests of scopes and of isolation send it |

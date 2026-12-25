@@ -256,9 +256,7 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
                     aria-disabled=${this.readOnly ? "true" : nothing}
                     ?data-drop-target=${this.#filling.dropTarget === hotspot}
                     tabindex="0"
-                    @click=${() => {
-                      this.#filling.pressGap(hotspot);
-                    }}
+                    @click=${() => this.#filling.pressGap(hotspot)}
                     @keydown=${(event: KeyboardEvent) => {
                       if (activates(event)) {
                         this.#filling.pressGap(hotspot);

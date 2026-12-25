@@ -13,6 +13,12 @@ import {
   type SaveId,
 } from "@provatia/kernel-client";
 import {
+  attemptResult,
+  resumeAttempt,
+  suspendAttempt,
+  terminateAttempt,
+} from "@provatia/kernel-testing/management";
+import {
   LIMIT_TEST_MILLISECONDS,
   LIMIT_WAIT_MILLISECONDS,
 } from "@provatia/kernel-testing/waits";
@@ -142,16 +148,16 @@ async function outcomeOf(
         press(element, "return");
         break;
       case "suspend":
-        await tried(commands.suspendAttempt(attempt));
+        await tried(suspendAttempt(attempt));
         break;
       case "resume":
-        await tried(commands.resumeAttempt(attempt));
+        await tried(resumeAttempt(attempt));
         break;
       case "end elsewhere":
         await tried(client.end());
         break;
       case "terminate":
-        await tried(commands.terminateAttempt(attempt));
+        await tried(terminateAttempt(attempt));
         break;
       default:
         await new Promise((resolve) => setTimeout(resolve, step));
@@ -159,7 +165,7 @@ async function outcomeOf(
   }
   const isEndedForThem = await hasEnded(client);
   if (!isEndedForThem) {
-    await tried(commands.resumeAttempt(attempt));
+    await tried(resumeAttempt(attempt));
     // A break asked for twice may start as the candidate asks for the end.
     await expect
       .poll(
@@ -174,7 +180,7 @@ async function outcomeOf(
   await expect
     .poll(() => end, { timeout: LIMIT_WAIT_MILLISECONDS })
     .toBeDefined();
-  const { items } = (await commands.attemptResult(attempt)) as {
+  const { items } = (await attemptResult(attempt)) as {
     items: { key: string; responses: { RESPONSE?: { base?: unknown } } }[];
   };
   const uploads = requests()
@@ -270,12 +276,10 @@ async function suspendBeforeRecorderStops(
         this.stop();
       };
     });
-  onTestFinished(() => {
-    stopping.mockRestore();
-  });
+  onTestFinished(() => stopping.mockRestore());
   await end();
   await expect.poll(() => stop).toBeDefined();
-  await commands.suspendAttempt(attempt);
+  await suspendAttempt(attempt);
   await expect
     .poll(() => noticesOf(element))
     .toContain(ENGLISH.strings.notices.suspended);
@@ -299,11 +303,11 @@ test("a recording that a suspension holds back as the candidate ends the test re
   });
   await recording.promise;
   await suspendBeforeRecorderStops(attempt, element, () => endTest(element));
-  await commands.resumeAttempt(attempt);
+  await resumeAttempt(attempt);
   await expect
     .poll(() => end, { timeout: LIMIT_WAIT_MILLISECONDS })
     .toMatchObject({ allSaved: true });
-  const { items } = (await commands.attemptResult(attempt)) as {
+  const { items } = (await attemptResult(attempt)) as {
     items: { key: string; responses: { RESPONSE?: unknown } }[];
   };
   expect(items.find(({ key }) => key === "SPOKEN")?.responses.RESPONSE).toEqual(
@@ -355,11 +359,11 @@ test("a recording that a suspension ends is given, and no other begun, where the
     element,
     ResponseChangedEvent.type,
   );
-  await commands.suspendAttempt(attempt);
+  await suspendAttempt(attempt);
   expect((await recorded).state).toBe("recorded");
   element.remove();
   const again = placePlayer(candidateSessionToken);
-  await commands.resumeAttempt(attempt);
+  await resumeAttempt(attempt);
   await expectRecorded(client, again);
 });
 
@@ -369,7 +373,7 @@ test("a recording that a break ends is given, and no other begun, where a client
   await suspendBeforeRecorderStops(attempt, element, () =>
     client.takeBreak({ save: crypto.randomUUID() as SaveId }),
   );
-  await commands.resumeAttempt(attempt);
+  await resumeAttempt(attempt);
   await expectRecorded(client, element);
   expect(begun()).toBe(1);
 });
@@ -384,7 +388,7 @@ test("a recording that a break ends is told as not saved where the attempt ends 
     element,
     AttemptCompletedEvent.type,
   );
-  await commands.terminateAttempt(attempt);
+  await terminateAttempt(attempt);
   expect((await completed).allSaved).toBe(false);
   await expect
     .poll(() => noticesOf(element))
@@ -415,12 +419,10 @@ test("a player that opens another attempt while a suspension holds back the end 
       await read.promise;
       return new Response(this).arrayBuffer();
     });
-  onTestFinished(() => {
-    reading.mockRestore();
-  });
+  onTestFinished(() => reading.mockRestore());
   await endTest(element);
   await expect.poll(() => reading.mock.calls.length).toBe(1);
-  await commands.suspendAttempt(attempt);
+  await suspendAttempt(attempt);
   await expect
     .poll(() => noticesOf(element))
     .toContain(ENGLISH.strings.notices.suspended);
@@ -465,13 +467,13 @@ test("a recording that a suspension holds back is kept, and not told as lost, wh
     recording.resolve(undefined);
   });
   await recording.promise;
-  await commands.suspendAttempt(attempt);
+  await suspendAttempt(attempt);
   await expect
     .poll(() => noticesOf(element))
     .toContain(ENGLISH.strings.notices.suspended);
   const client = await candidateClient(candidateSessionToken);
   isChanging = true;
-  await commands.resumeAttempt(attempt);
+  await resumeAttempt(attempt);
   await client.takeBreak({ save: crypto.randomUUID() as SaveId });
   changed.resolve(undefined);
   (await whenShown(element, '[part="return"]')).click();

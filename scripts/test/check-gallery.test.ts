@@ -27,18 +27,7 @@ test("a component needs an entry, and each state a story or a reason, not both",
         },
       ],
     ).length;
-  const others = [
-    "focused",
-    "selected",
-    "disabled",
-    "invalid",
-    "held",
-    "held while the connection is lost",
-    "saved",
-    "refused",
-    "read-only",
-    "review",
-  ];
+  const others = ["focused", "selected", "disabled", "invalid"];
   expect(galleryFindings([source], [])).toHaveLength(1);
   expect(faults(others)).toBe(0);
   expect(faults(others.slice(1))).toBe(1);

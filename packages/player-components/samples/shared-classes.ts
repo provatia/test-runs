@@ -3,7 +3,7 @@
  * sample of each class it declares, read from its rules, so that the
  * gallery's visual tests show every class the item renderer presents.
  */
-import { INPUT_WIDTHS, SHARED_CSS } from "../src/item/shared-css.ts";
+import { INPUT_WIDTHS, SHARED_CSS } from "../src/content/shared-css.ts";
 
 /**
  * The comment that opens each section of `SHARED_CSS`, such as

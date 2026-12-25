@@ -10,7 +10,7 @@ import {
   type Refusal,
 } from "../../../api/refusal.tsx";
 import { RadioGroup, TextField } from "../../../components/index.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import type { Contents } from "./contents.ts";
 import type { Draft, ScoresShown } from "./draft.ts";
 
@@ -72,9 +72,7 @@ export function ScoresShownFields({
           },
         ]}
         value={draft.scoresShown}
-        onChange={(scoresShown) => {
-          onChange({ scoresShown });
-        }}
+        onChange={(scoresShown) => onChange({ scoresShown })}
         {...errorAt(refusal, rules, "/scores_shown")}
       />
       {draft.scoresShown === "topic" &&
@@ -86,9 +84,7 @@ export function ScoresShownFields({
           autoComplete="off"
           isRequired
           value={draft.withoutTopicLabel}
-          onChange={(withoutTopicLabel) => {
-            onChange({ withoutTopicLabel });
-          }}
+          onChange={(withoutTopicLabel) => onChange({ withoutTopicLabel })}
           {...refusedLabel}
         />
       ) : null}

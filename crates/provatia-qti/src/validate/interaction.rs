@@ -10,14 +10,13 @@ use super::binding::{
 use super::expressions::{Resolution, Scope};
 use super::item::ItemVariables;
 use super::{Report, Unique};
+use crate::content::interaction::InteractionKind;
 use crate::content::{
     AssociableAttributes, AssociableHotspot, BodyPart, ExtendedTextInteraction, GapChoice,
     HotspotChoice, InlineChoice, Interaction, SimpleAssociableChoice, SimpleChoice,
 };
-use crate::content_inspection::InteractionKind;
 use crate::diagnostics::{Location, excerpt};
-use crate::shape::Shape;
-use crate::simple_types::{Identifier, Lexical};
+use crate::simple_types::{Identifier, Lexical, Shape};
 use crate::variables::Cardinality;
 
 /// The choices among which an identifier must be unique (interpretation

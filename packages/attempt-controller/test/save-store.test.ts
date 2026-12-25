@@ -1,10 +1,10 @@
-import { storedSaves } from "@provatia/browser-testing/indexed-db";
 import type {
   AttemptId,
   ItemKey,
   ResponseId,
   SaveId,
 } from "@provatia/kernel-client";
+import { storedSaves } from "@provatia/player-testing/indexed-db";
 import { describe, expect, inject, test, vi } from "vitest";
 
 import {
@@ -185,9 +185,7 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     await store.put(SAVE);
     const upgraded = await new Promise<IDBDatabase>((resolve, reject) => {
       const opening = indexedDB.open(name, 2);
-      opening.onsuccess = () => {
-        resolve(opening.result);
-      };
+      opening.onsuccess = () => resolve(opening.result);
       opening.onerror = () => {
         reject(opening.error ?? new Error("the upgrade cannot open"));
       };
@@ -260,9 +258,7 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
       ...values: Parameters<IDBObjectStore["put"]>
     ) {
       const request = put.apply(this, values);
-      request.addEventListener("success", () => {
-        this.transaction.abort();
-      });
+      request.addEventListener("success", () => this.transaction.abort());
       return request;
     };
     try {

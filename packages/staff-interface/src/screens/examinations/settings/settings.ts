@@ -8,16 +8,14 @@ import type {
   CohortScore,
   DeviceCheck,
   Examination,
-  MarkingSettings,
-  QtiValue,
   Rank,
   Resolution,
   ResultsReleased,
-  ScheduledPart,
   Scope,
   SolutionsShown,
 } from "@provatia/platform-client";
 
+import { type Members, mergePatch } from "../../../api/merge-patch.ts";
 import {
   enteredSupports,
   type EnteredSupports,
@@ -25,8 +23,8 @@ import {
 } from "../../../forms/access-needs/needs.ts";
 import {
   type AttemptContext,
-  contextMembers,
   contextOf,
+  contextValues,
   NO_CONTEXT,
 } from "../../../forms/attempt-context.tsx";
 import {
@@ -384,97 +382,54 @@ function rankOf({
       };
 }
 
-/**
- * When the candidates of `settings` see the solutions, where they see them
- * and it is not from the close, which the API takes when it is not stated.
- */
-function solutionsOf({
-  reads,
-  solutions,
-}: Settings): SolutionsShown | undefined {
-  return reads === "score_responses_and_solutions" && solutions !== "at_close"
-    ? solutions
-    : undefined;
+/** The limit `entered` states, `undefined` for none. */
+function limitOf(entered: string): number | string | undefined {
+  return entered.trim() === "" ? undefined : enteredNumber(entered);
 }
 
-/** Whether candidates may cancel a result, as `settings` state it. */
-function cancelOf({ mayCancel, reads }: Settings): boolean {
-  return mayCancel && reads !== "nothing";
-}
-
-/**
- * Whether results are issued as score reports, as `settings` state it: only
- * where candidates read something of their results.
- */
-function reportsOf({ scoreReports, reads }: Settings): boolean {
-  return scoreReports && reads !== "nothing";
-}
-
-/**
- * Whether candidates read the comments of their markers, as `settings` state
- * it: only where they read something of their results.
- */
-function commentsOf({ commentsShown, reads }: Settings): boolean {
-  return commentsShown && reads !== "nothing";
-}
-
-/** The members of a request, but for those left out as `undefined`. */
-function stated(members: Readonly<Record<string, unknown>>): object {
-  return Object.fromEntries(
-    Object.entries(members).filter(([, value]) => value !== undefined),
-  );
-}
-
-/**
- * The schedule `schedule` states, `undefined` for none. A time not entered
- * is left out, for the API to ask for.
- */
+/** The schedule `schedule` states, `undefined` for none. */
 function scheduleOf(
   schedule: readonly EnteredPart[],
-): ScheduledPart[] | undefined {
+): readonly Members[] | undefined {
   return schedule.length === 0
     ? undefined
-    : schedule.map(
-        ({ testPart, opensAt, closesAt }) =>
-          stated({
-            test_part: testPart,
-            opens_at: opensAt ?? undefined,
-            closes_at: closesAt ?? undefined,
-          }) as ScheduledPart,
-      );
+    : schedule.map(({ testPart, opensAt, closesAt }) => ({
+        test_part: testPart,
+        opens_at: opensAt ?? undefined,
+        closes_at: closesAt ?? undefined,
+      }));
 }
 
 /**
  * The marking settings `entered` state: a tolerance and a resolution go
- * with two markers alone, and one left empty is left out, for the API to
- * ask for.
+ * with two markers alone.
  */
 function markingMembers({
   markers,
   tolerance,
   resolution,
-}: EnteredMarking): Readonly<Record<string, unknown>> {
+}: EnteredMarking): Members {
   return markers === 1
     ? { markers }
     : {
         markers,
-        ...(tolerance.trim() === ""
-          ? {}
-          : { tolerance: enteredDecimal(tolerance) }),
-        ...(resolution === "" ? {} : { resolution }),
+        tolerance:
+          tolerance.trim() === "" ? undefined : enteredDecimal(tolerance),
+        resolution: resolution === "" ? undefined : resolution,
       };
 }
 
 /**
- * The request that creates an examination with `settings`. What is missing
- * is left out, for the API to ask for.
+ * What `settings` state, in the members of the API. What is missing is
+ * `undefined`, which a request leaves out for the API to ask for.
  */
-export function creationOf(settings: Settings): object {
-  const supports = statedSupports(settings.supports);
-  return stated({
+function membersOf(settings: Settings) {
+  const isRead = settings.reads !== "nothing";
+  const hasTest = settings.test !== "";
+  return {
     title: settings.title,
-    test: settings.test === "" ? undefined : settings.test,
-    test_version: settings.test === "" ? undefined : settings.version,
+    test: hasTest ? settings.test : undefined,
+    test_version: hasTest ? settings.version : undefined,
     opens_at: settings.opensAt ?? undefined,
     closes_at: settings.closesAt ?? undefined,
     ends_at: settings.endsAt ?? undefined,
@@ -485,212 +440,66 @@ export function creationOf(settings: Settings): object {
     end_waits_for_answers: settings.endWaits,
     answers_final_when_chosen: settings.finalWhenChosen,
     time_warning_minutes: enteredNumber(settings.warningMinutes),
-    exposure_limit_percent:
-      settings.exposureLimit.trim() === ""
-        ? undefined
-        : enteredNumber(settings.exposureLimit),
-    start_code_minutes:
-      settings.startCodeMinutes.trim() === ""
-        ? undefined
-        : enteredNumber(settings.startCodeMinutes),
-    break_minutes:
-      settings.breakMinutes.trim() === ""
-        ? undefined
-        : enteredNumber(settings.breakMinutes),
+    exposure_limit_percent: limitOf(settings.exposureLimit),
+    start_code_minutes: limitOf(settings.startCodeMinutes),
+    break_minutes: limitOf(settings.breakMinutes),
     part_schedule: scheduleOf(settings.schedule),
-    linking_items:
-      linkingItemsOf(settings.linkingItems).length === 0
-        ? undefined
-        : linkingItemsOf(settings.linkingItems),
-    offered_supports: settings.supportsDocument ?? undefined,
-    offered_needs:
-      supports.length === 0 && settings.supportsDocument === null
-        ? undefined
-        : supports,
-    results_released:
-      settings.released === "by_staff" ? undefined : settings.released,
-    solutions_shown: solutionsOf(settings),
-    candidates_may_cancel: cancelOf(settings) || undefined,
+    linking_items: linkingItemsOf(settings.linkingItems),
+    offered_needs: statedSupports(settings.supports),
+    results_released: settings.released,
+    solutions_shown:
+      settings.reads === "score_responses_and_solutions"
+        ? settings.solutions
+        : undefined,
+    // Only where candidates read something of their results.
+    candidates_may_cancel: settings.mayCancel && isRead,
     rank: rankOf(settings),
-    score_board: settings.scoreBoard ? true : undefined,
-    ...(settings.safeExamBrowser
-      ? {
-          safe_exam_browser: true,
-          browser_exam_keys: keysOf(settings.browserExamKeys),
-        }
-      : {}),
-    score_reports: reportsOf(settings) || undefined,
-    marker_comments_shown: commentsOf(settings) || undefined,
+    score_board: settings.scoreBoard,
+    safe_exam_browser: settings.safeExamBrowser,
+    browser_exam_keys: settings.safeExamBrowser
+      ? keysOf(settings.browserExamKeys)
+      : undefined,
+    score_reports: settings.scoreReports && isRead,
+    marker_comments_shown: settings.commentsShown && isRead,
     marking: markingMembers(settings.marking),
-    cohort_scores:
-      settings.cohortScores.length === 0 ? undefined : settings.cohortScores,
-    ...contextMembers(settings.context),
-  });
-}
-
-/**
- * The merge patch that gives the marking settings `entered` to those
- * `held`, `undefined` for no change; what goes with two markers is removed
- * with `null` for one.
- */
-function markingChange(
-  entered: EnteredMarking,
-  held: MarkingSettings,
-): object | undefined {
-  const given = markingMembers(entered);
-  const patch = stated(
-    Object.fromEntries(
-      (["markers", "tolerance", "resolution"] as const).map((name) => [
-        name,
-        given[name] === held[name] ? undefined : (given[name] ?? null),
-      ]),
-    ),
-  );
-  return Object.keys(patch).length === 0 ? undefined : patch;
-}
-
-/**
- * The merge patch that makes `held` the single value `given`, `undefined`
- * when it is that already. A merge keeps the members the patch does not
- * name (RFC 7396, section 2), so the one of another base type is removed.
- */
-function valueChange(
-  given: QtiValue,
-  held: QtiValue | undefined,
-): QtiValue | undefined {
-  if (held === undefined) {
-    return given;
-  }
-  if (JSON.stringify(given) === JSON.stringify(held)) {
-    return undefined;
-  }
-  const types = "base" in held ? Object.keys(held.base ?? {}) : [];
-  return {
-    base: {
-      ...Object.fromEntries(types.map((type) => [type, null])),
-      ...("base" in given ? given.base : undefined),
-    },
+    context_values: contextValues(settings.context),
   };
 }
 
-/** The merge patch of the context variables, `undefined` for no change. */
-function variablesChange(
-  settings: Settings,
-  examination: Examination,
-): object | undefined {
-  const given = contextMembers(settings.context).context_values ?? {};
-  const held = examination.context_values ?? {};
-  const { variables } = settingsOf(examination).context;
-  const patch = stated({
-    ...Object.fromEntries(
-      variables
-        .filter(({ name }) => given[name] === undefined)
-        .map(({ name }) => [name, null]),
-    ),
-    ...Object.fromEntries(
-      Object.entries(given).map(([name, value]) => [
-        name,
-        valueChange(value, held[name]),
-      ]),
-    ),
-  });
-  return Object.keys(patch).length === 0 ? undefined : patch;
+/** The request that creates an examination with `settings`. */
+export function creationOf(settings: Settings): Members {
+  const { linking_items: items, ...members } = membersOf(settings);
+  const { supportsDocument, cohortScores } = settings;
+  return mergePatch(
+    {},
+    {
+      ...members,
+      offered_supports: supportsDocument ?? undefined,
+      // Who does not read the content states neither, not even that it is none.
+      linking_items: items.length === 0 ? undefined : items,
+      cohort_scores: cohortScores.length === 0 ? undefined : cohortScores,
+    },
+  );
 }
 
 /**
  * The merge patch that gives `settings` to `examination`, without members
- * when they are its own. A setting emptied is removed with `null`.
+ * when they are its own.
  */
 export function changeOf(
   settings: Settings,
   examination: HeldExamination,
-): object {
-  const held = settingsOf(examination);
-  const changed = <Name extends keyof Settings>(name: Name) =>
-    settings[name] === held[name] ? undefined : settings[name];
-  return stated({
-    title: changed("title"),
-    test: changed("test"),
-    test_version: changed("version"),
-    opens_at: changed("opensAt") ?? undefined,
-    closes_at: changed("closesAt") ?? undefined,
-    ends_at:
-      settings.endsAt === held.endsAt ? undefined : (settings.endsAt ?? null),
-    attempt_limit:
-      settings.attemptLimit === held.attemptLimit
-        ? undefined
-        : enteredNumber(settings.attemptLimit),
-    candidates_read: changed("reads"),
-    admitted_by: changed("admittedBy"),
-    device_check: changed("deviceCheck"),
-    end_waits_for_answers: changed("endWaits"),
-    answers_final_when_chosen: changed("finalWhenChosen"),
-    time_warning_minutes:
-      settings.warningMinutes === held.warningMinutes
-        ? undefined
-        : enteredNumber(settings.warningMinutes),
-    exposure_limit_percent:
-      settings.exposureLimit === held.exposureLimit
-        ? undefined
-        : settings.exposureLimit.trim() === ""
-          ? null
-          : enteredNumber(settings.exposureLimit),
-    start_code_minutes:
-      settings.startCodeMinutes === held.startCodeMinutes
-        ? undefined
-        : settings.startCodeMinutes.trim() === ""
-          ? null
-          : enteredNumber(settings.startCodeMinutes),
-    break_minutes:
-      settings.breakMinutes === held.breakMinutes
-        ? undefined
-        : settings.breakMinutes.trim() === ""
-          ? null
-          : enteredNumber(settings.breakMinutes),
-    part_schedule:
-      JSON.stringify(settings.schedule) === JSON.stringify(held.schedule)
-        ? undefined
-        : (scheduleOf(settings.schedule) ?? null),
-    linking_items:
-      linkingItemsOf(settings.linkingItems).join(" ") ===
-      linkingItemsOf(held.linkingItems).join(" ")
-        ? undefined
-        : linkingItemsOf(settings.linkingItems),
-    offered_needs:
-      JSON.stringify(statedSupports(settings.supports)) ===
-      JSON.stringify(statedSupports(held.supports))
-        ? undefined
-        : statedSupports(settings.supports),
-    results_released: changed("released"),
-    solutions_shown:
-      settings.reads === "score_responses_and_solutions"
-        ? changed("solutions")
-        : undefined,
-    candidates_may_cancel:
-      cancelOf(settings) === examination.candidates_may_cancel
-        ? undefined
-        : cancelOf(settings),
-    rank:
-      JSON.stringify(rankOf(settings)) === JSON.stringify(examination.rank)
-        ? undefined
-        : (rankOf(settings) ?? null),
-    score_board: changed("scoreBoard"),
-    safe_exam_browser: changed("safeExamBrowser"),
-    browser_exam_keys:
-      settings.safeExamBrowser &&
-      keysOf(settings.browserExamKeys).join() !==
-        (examination.browser_exam_keys ?? []).join()
-        ? keysOf(settings.browserExamKeys)
-        : undefined,
-    score_reports:
-      reportsOf(settings) === examination.score_reports
-        ? undefined
-        : reportsOf(settings),
-    marker_comments_shown:
-      commentsOf(settings) === examination.marker_comments_shown
-        ? undefined
-        : commentsOf(settings),
-    marking: markingChange(settings.marking, examination.marking),
-    context_values: variablesChange(settings, examination),
+): Members {
+  const held = membersOf(settingsOf(examination));
+  const given = membersOf(settings);
+  const { rank, ...changes } = mergePatch(held, {
+    ...given,
+    // Both go with what they belong to, and neither is removed by itself.
+    solutions_shown: given.solutions_shown ?? held.solutions_shown,
+    browser_exam_keys: given.browser_exam_keys ?? held.browser_exam_keys,
   });
+  // The API takes a rank whole.
+  return rank === undefined
+    ? changes
+    : { ...changes, rank: given.rank ?? null };
 }

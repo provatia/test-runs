@@ -4,7 +4,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
+import { endTest } from "@provatia/player-testing/end-test";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";

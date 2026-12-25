@@ -8,8 +8,8 @@ import {
 } from "../../../api/refusal.tsx";
 import { RadioGroup, TextField } from "../../../components/index.ts";
 import { Details } from "../../../forms/form.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import type { Contents } from "./contents.ts";
 import { type Draft, hasPassScore, type ScoreScale } from "./draft.ts";
 import { InstructionsField } from "./instructions.tsx";
@@ -41,9 +41,7 @@ export function TestSettings({
       label={words.testSettings}
       value={saidOfTest(draft, words, language)}
       refusal={refusal}
-      onOpen={() => {
-        setWasOpened(true);
-      }}
+      onOpen={() => setWasOpened(true)}
     >
       <RadioGroup<Draft["navigation"]>
         label={words.navigation}
@@ -52,9 +50,7 @@ export function TestSettings({
           { value: "linear", ...words.navigations.linear },
         ]}
         value={draft.navigation}
-        onChange={(navigation) => {
-          onChange({ navigation });
-        }}
+        onChange={(navigation) => onChange({ navigation })}
       />
       <RadioGroup<ScoreScale>
         label={words.scoreScale}
@@ -63,9 +59,7 @@ export function TestSettings({
           { value: "points", ...words.scoreScales.points },
         ]}
         value={draft.scale}
-        onChange={(scale) => {
-          onChange({ scale });
-        }}
+        onChange={(scale) => onChange({ scale })}
         {...errorAt(refusal, rules, "/score_scale")}
       />
       <ScoresShownFields
@@ -87,9 +81,7 @@ export function TestSettings({
         inputMode="decimal"
         autoComplete="off"
         value={draft.passScore}
-        onChange={(passScore) => {
-          onChange({ passScore });
-        }}
+        onChange={(passScore) => onChange({ passScore })}
         {...errorAt(refusal, rules, "/pass_score")}
       />
       {hasPassScore(draft) ? (
@@ -100,9 +92,7 @@ export function TestSettings({
           autoComplete="off"
           isRequired
           value={draft.passLabel}
-          onChange={(passLabel) => {
-            onChange({ passLabel });
-          }}
+          onChange={(passLabel) => onChange({ passLabel })}
           {...errorAt(refusal, rules, "/pass_label")}
         />
       ) : null}
@@ -116,9 +106,7 @@ export function TestSettings({
           },
         ]}
         value={draft.explanations}
-        onChange={(explanations) => {
-          onChange({ explanations });
-        }}
+        onChange={(explanations) => onChange({ explanations })}
       />
       <TextField
         label={words.leastTime}
@@ -126,9 +114,7 @@ export function TestSettings({
         name="least_time"
         autoComplete="off"
         value={draft.leastTime}
-        onChange={(leastTime) => {
-          onChange({ leastTime });
-        }}
+        onChange={(leastTime) => onChange({ leastTime })}
         {...errorAt(refusal, rules, "/least_time_seconds")}
       />
       <InstructionsField
@@ -138,9 +124,7 @@ export function TestSettings({
           errorAt(refusal, rules, "/instructions").errorMessage !== undefined
         }
         wasOpened={wasOpened}
-        onChange={(instructions) => {
-          onChange({ instructions });
-        }}
+        onChange={(instructions) => onChange({ instructions })}
       />
     </Details>
   );

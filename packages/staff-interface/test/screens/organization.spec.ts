@@ -46,7 +46,7 @@ async function storePhoto(
   await page.getByRole("button", { name: words.storePhoto }).click();
 }
 
-/** platform/staff-interface#Candidate checked against the photo */
+/** platform/staff-interface/invigilation#Candidate checked against the photo */
 test("an invigilator on a phone compares who waits with the photo stored for them, and is told of one who has none", async ({
   page,
   baseURL,
@@ -149,7 +149,7 @@ for (const { browserLocale, language, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
-    /** platform/staff-interface#Page of a closed examination */
+    /** platform/staff-interface/settings#Page of a closed examination */
     test("an administrator has closed examinations deleted, reads the day on the page of one, and keeps them again with the keyboard alone, each screen passing the screen check", async ({
       page,
     }) => {

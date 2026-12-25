@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
+import { openHostPage } from "@provatia/player-testing/host-page";
 import type { ItemKey, SaveId } from "@provatia/kernel-client";
 import {
   deliverPackage,
   resumeAttempt,
   startAttempt,
   suspendAttempt,
-  TEMPLATES,
+  terminateAttempt,
 } from "@provatia/kernel-testing/management";
+import { CONTENT, TEMPLATES } from "@provatia/kernel-testing/test-packages";
 
 import { EventLogFollower, type LoggedEvent, readEvents } from "./event-log.ts";
 import {
@@ -18,7 +19,6 @@ import {
   result,
   retrieveAttempt,
   supplyScores,
-  terminateAttempt,
 } from "./management.ts";
 import {
   answerSum,
@@ -39,7 +39,7 @@ const SUSPENDED =
  * to three times it.
  */
 const PRODUCT_TIMES_THREE = readFileSync(
-  new URL("items/product.xml", TEMPLATES.directory),
+  new URL(`${TEMPLATES.directory}items/product.xml`, CONTENT),
   "utf8",
 ).replace(
   '<qti-base-value base-type="integer">2</qti-base-value>',

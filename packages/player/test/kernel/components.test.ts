@@ -1,11 +1,11 @@
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import GUIDE from "../../../../docs/player.md?raw";
 import "../../src/index.ts";
-import { endTest, placePlayer } from "./placed-player.ts";
+import { endTest, openPlayer } from "./placed-player.ts";
 
 /**
  * The custom elements in `root` and in the shadow roots inside it, by
@@ -28,9 +28,7 @@ function customElementsIn(root: ParentNode, found = new Set<string>()) {
  * player/composition#Complete player built from public components
  */
 test("each custom element the complete player renders, during the attempt and in its review, is a public component documented in the player guide", async () => {
-  const element = placePlayer(
-    providedAttempt("components").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS);
   const tool = document.createElement("button");
   tool.slot = "tools";
   tool.textContent = "Calculator";

@@ -1,5 +1,6 @@
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import {
   type Locale,
   type QtiValue,
@@ -56,7 +57,7 @@ customElements.define("school-choice-interaction", SchoolChoice);
 
 /** player/composition#Custom choice interaction */
 test("choice interactions are rendered by the component a host registers, and the responses it reports are saved to the kernel", async () => {
-  const { candidateSessionToken } = providedAttempt("replaced-renderer");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const registry = new Registry(defaultRegistry);
   registry.define(
     "qti-choice-interaction",

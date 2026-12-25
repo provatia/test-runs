@@ -39,7 +39,7 @@ function People({
   );
 }
 
-/** platform/staff-interface#Second press of two */
+/** platform/staff-interface/actions#Second press of two */
 test("the second press of two does nothing to the row that has taken the place of the one removed", () => {
   pressed = [];
   settle(0);
@@ -69,7 +69,7 @@ test("the second press of two does not take back what the first did, where the b
   expect(pressed).toEqual(["Withdraw Ani", "Reinstate Ani"]);
 });
 
-/** platform/staff-interface#First press on a row that has just come */
+/** platform/staff-interface/actions#First press on a row that has just come */
 test("a first press on a row that comes where nothing stood acts at once", () => {
   pressed = [];
   const { host, show } = showScreen(<People names={[]} act="Admit" />);

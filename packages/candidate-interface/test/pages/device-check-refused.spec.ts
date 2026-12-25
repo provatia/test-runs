@@ -4,6 +4,7 @@
  * not allow it.
  */
 import { expect } from "@playwright/test";
+import { fakeMicrophone } from "@provatia/browser-testing/microphone";
 import { checkScreen } from "@provatia/platform-testing/screen-check";
 
 import { ENGLISH } from "../../src/locales/english.ts";
@@ -11,23 +12,19 @@ import {
   CANDIDATE_NAME,
   deviceCheckOf,
   expectPage,
-  fakeMicrophone,
   ORGANIZATION,
   publishedExamination,
   startPage,
   test,
 } from "./support.ts";
 
-/** The English strings of the pages. */
-const STRINGS = ENGLISH.strings;
-
-test.use(fakeMicrophone(false));
+test.use({ launchOptions: fakeMicrophone(false) });
 
 /** platform/candidate-interface#Microphone refused by the browser */
 test("a candidate whose browser refuses the microphone is told how to allow it and to tell the invigilator, may check again, and is shown Start once they go on without the check", async ({
   page,
 }) => {
-  const words = STRINGS.deviceCheck;
+  const words = ENGLISH.deviceCheck;
   const examination = await publishedExamination("nothing", {
     deviceCheck: "sound_and_microphone",
   });
@@ -44,7 +41,7 @@ test("a candidate whose browser refuses the microphone is told how to allow it a
   await startPage(page, examination);
 
   await recordRefused();
-  await checkScreen(page, STRINGS, [
+  await checkScreen(page, ENGLISH, [
     CANDIDATE_NAME,
     examination.reference,
     examination.title,
@@ -57,5 +54,5 @@ test("a candidate whose browser refuses the microphone is told how to allow it a
 
   await expect(step).toHaveText(words.skipped);
   await start.click();
-  await expectPage(page, STRINGS.attempt.title);
+  await expectPage(page, ENGLISH.attempt.title);
 });

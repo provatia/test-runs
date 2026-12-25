@@ -5,15 +5,15 @@ mod adaptive;
 mod content;
 mod control;
 mod error;
-mod given;
 mod input;
 mod instance;
-mod items;
+mod item_subset;
 mod key;
 mod navigation;
 mod phase;
 mod plan;
 mod processing;
+mod question_numbers;
 mod record;
 mod results;
 mod saving;
@@ -49,9 +49,9 @@ pub use shown::ShownRubricBlock;
 pub use timing::{TimedUnit, TimedUnitKind};
 
 use adaptive::AdaptiveSection;
-use given::Given;
 use instance::ItemInstance;
 use phase::Phase;
+use question_numbers::Given;
 use setup::SessionContext;
 
 use crate::item_session::{Feedback, ItemContent, ItemSession, ItemState};

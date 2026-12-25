@@ -1,12 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import { itemMarkup } from "../samples/items.ts";
-import {
-  GALLERY_ASSETS,
-  NO_READ_ONLY,
-  onceUpdated,
-  SAVE_STATE_IN_INDICATOR,
-} from "./support.ts";
+import { GALLERY_ASSETS, onceUpdated } from "./support.ts";
 
 /** What a story of the portable custom interaction shows. */
 interface Arguments {
@@ -91,13 +86,6 @@ const META: Meta<Arguments> = {
       selected:
         "The content's code draws in the frame whatever the candidate selects.",
       disabled: "Nothing disables the interaction.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the interaction as the Default story does, drawn by the content's code: constructed with the state it last reported and the status review, or bound to its correct response with the status solution beside the correct responses, and nothing it reports is saved.",
     },
   },
   args: {

@@ -69,13 +69,9 @@ export class LoadedWords<Group extends LoadedGroup> {
     } catch {
       if (this.#asked === locale) {
         this.#asked = undefined;
-        window.addEventListener(
-          "online",
-          () => {
-            this.#host.requestUpdate();
-          },
-          { once: true },
-        );
+        window.addEventListener("online", () => this.#host.requestUpdate(), {
+          once: true,
+        });
       }
     }
   }

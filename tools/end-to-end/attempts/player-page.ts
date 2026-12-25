@@ -1,17 +1,17 @@
 /**
  * The candidate's side of an attempt: what a candidate reads and does
- * in the player on the host page of `@provatia/browser-testing/host-page`,
+ * in the player on the host page of `@provatia/player-testing/host-page`,
  * through the elements a candidate sees, and what the kernel then holds of
  * it.
  */
 import { expect, type Page } from "@playwright/test";
-import { endTest as endAttempt } from "@provatia/browser-testing/end-test";
 import {
   CandidateClient,
   type RemainingTime,
   type ResponseId,
 } from "@provatia/kernel-client";
 import { kernelUrl } from "@provatia/kernel-testing/environment";
+import { endTest as endAttempt } from "@provatia/player-testing/end-test";
 
 /** The text the player shows once the candidate has ended the test. */
 const COMPLETE = "All your answers are saved.";

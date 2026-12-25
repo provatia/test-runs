@@ -1,7 +1,5 @@
-import type { RecordingStrings } from "./locale.js";
-
 /** The words of the recording interaction, in English. */
-export const ENGLISH_RECORDING: RecordingStrings = {
+export const ENGLISH_RECORDING = {
   asking:
     "Your answer is recorded with the microphone. Allow it when the browser asks; recording starts after the preparation time.",
   impossible:
@@ -12,9 +10,9 @@ export const ENGLISH_RECORDING: RecordingStrings = {
     "No microphone was found. Connect one, or allow the browser to use it in the settings of your device, then press Ask again.",
   askAgain: "Ask again",
   listening: "Listen first. Your preparation starts after the recording.",
-  preparing: (seconds) =>
+  preparing: (seconds: number) =>
     `Prepare your answer. Recording starts in ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}.`,
-  recording: (seconds) =>
+  recording: (seconds: number) =>
     `Recording. Speak now, for up to ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}.`,
   recorded: "Your answer is recorded.",
   unrecorded: "No answer was recorded.",

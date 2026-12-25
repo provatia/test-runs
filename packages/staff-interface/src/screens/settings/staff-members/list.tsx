@@ -3,19 +3,19 @@ import type { StaffMember } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { staffMemberName } from "../../../api/actor-names.tsx";
-import { usePages } from "../../../api/loading.ts";
+import { usePages } from "../../../api/lists.ts";
 import { Row } from "../../../components/index.ts";
-import { shownMoment } from "../../../language/time.ts";
 import { Listing } from "../../../lists/listing.tsx";
-import { csvImportStrings } from "../../../locales/csv-import/strings.ts";
 import type { Language } from "../../../locales/locale.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import {
+  csvImportStrings,
   type SettingsStrings,
   settingsStrings,
-} from "../../../locales/settings/strings.ts";
+} from "../../../locales/part-strings.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { shownMoment } from "../../../time/shown.ts";
 
 /**
  * Whether `member` can sign in, or what they wait for, or that their name is

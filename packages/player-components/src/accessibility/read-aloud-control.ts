@@ -86,9 +86,7 @@ export class ReadAloudControl implements ReactiveController {
   /** Reads the content aloud at the settings of the element `spoken`. */
   #start(spoken: Element): void {
     stopReading?.();
-    stopReading = () => {
-      this.stop();
-    };
+    stopReading = () => this.stop();
     const reading = new AbortController();
     this.#reading = reading;
     this.#host.requestUpdate();

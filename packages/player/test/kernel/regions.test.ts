@@ -2,18 +2,15 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
 import { SubmitItemEvent } from "@provatia/player-components";
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 
 import "../../src/index.ts";
-import {
-  askForCheck,
-  interceptRequests,
-  placePlayer,
-} from "./placed-player.ts";
+import { askForCheck, interceptRequests, openPlayer } from "./placed-player.ts";
 
 /** The regions of the complete player, each a named slot and a part. */
 const REGIONS = [
@@ -65,12 +62,8 @@ test.for(REGIONS)(
     const style = document.createElement("style");
     style.textContent = `provatia-player::part(${region}) { background: rgb(0, 51, 102); }`;
     document.head.append(style);
-    onTestFinished(() => {
-      style.remove();
-    });
-    const element = placePlayer(
-      providedAttempt("regions").candidateSessionToken,
-    );
+    onTestFinished(() => style.remove());
+    const element = await openPlayer(PLANETS);
     const own = document.createElement("div");
     own.slot = region;
     own.textContent = `The host's ${region}`;
@@ -106,12 +99,8 @@ test("the check region shows the element the host assigns to its slot in place o
   style.textContent =
     "provatia-player::part(check) { background: rgb(0, 51, 102); }";
   document.head.append(style);
-  onTestFinished(() => {
-    style.remove();
-  });
-  const element = placePlayer(
-    providedAttempt("regions-check").candidateSessionToken,
-  );
+  onTestFinished(() => style.remove());
+  const element = await openPlayer(PLANETS);
   const own = document.createElement("div");
   own.slot = "check";
   own.textContent = "The host's check";
@@ -133,7 +122,7 @@ test("the check region shows the element the host assigns to its slot in place o
 /** player/composition#Modal feedback in the dialogs region */
 test("the modal feedback of the item on screen is a dialog of the dialogs region, which an element the host assigns replaces", async () => {
   addModalFeedback();
-  const element = placePlayer(providedAttempt("dialogs").candidateSessionToken);
+  const element = await openPlayer(PLANETS);
   await whenShown(element, "[data-choice-identifier]");
   const region = element.shadowRoot?.querySelector('[part="dialogs"]');
   const feedback = region?.querySelector("provatia-modal-feedback");
@@ -159,9 +148,7 @@ test("the modal feedback of the item on screen is a dialog of the dialogs region
 
 test("the feedback that the kernel gives again after another submission opens again", async () => {
   addModalFeedback();
-  const element = placePlayer(
-    providedAttempt("feedback-again").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS);
   const item = await whenShown(element, "provatia-item");
   const dialog = await whenShown(element, 'dialog[part="feedback"]');
   await expect.poll(() => dialog.matches(":modal")).toBe(true);
@@ -197,9 +184,11 @@ test("the modal feedback of the dialogs region presents the item's catalog cards
       });
     },
   );
-  const element = placePlayer(
-    providedAttempt("dialogs-presented").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS, {
+    pnpDocument: pnpDocument(
+      "<linguistic-guidance/><text-appearance><font-size>18</font-size><font-color>#FFFF00</font-color><background-color>#000000</background-color></text-appearance><activate-at-initialization-set><linguistic-guidance/><text-appearance/></activate-at-initialization-set>",
+    ),
+  });
   await whenShown(element, "[data-choice-identifier]");
   const feedback = element.shadowRoot
     ?.querySelector('[part="dialogs"]')
@@ -233,9 +222,11 @@ test("the modal feedback of the dialogs region presents the item's catalog cards
 
 /** player/shell#Tools on the page before the end */
 test("the page before the end offers only the tools that act there, and the question all of them again", async () => {
-  const element = placePlayer(
-    providedAttempt("tools-before-end").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS, {
+    pnpDocument: pnpDocument(
+      "<text-appearance><font-size>14</font-size></text-appearance><line-reader/><activate-as-option-set><text-appearance/><line-reader/></activate-as-option-set>",
+    ),
+  });
   const tools = () =>
     [
       ...(element.shadowRoot?.querySelectorAll<HTMLElement>(
@@ -260,7 +251,7 @@ test("the page before the end offers only the tools that act there, and the ques
 test("the tools come before what is saved and the time where all have room on a line, and after them where they have not", async () => {
   await page.viewport(1280, 720);
   onTestFinished(() => page.viewport(1280, 720));
-  const element = placePlayer(providedAttempt("bar").candidateSessionToken);
+  const element = await openPlayer(PLANETS);
   const tools = await whenShown(element, "provatia-toolbar");
   const states = await whenShown(element, "provatia-save-indicator");
   const areToolsFirst = () =>

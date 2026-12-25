@@ -5,8 +5,8 @@ import {
   contextFaults,
   contextRules,
 } from "../../../forms/attempt-context.tsx";
-import type { ExaminationsStrings } from "../../../locales/examinations/strings.ts";
 import type { Strings } from "../../../locales/locale.ts";
+import type { ExaminationsStrings } from "../../../locales/part-strings.ts";
 import type { Settings } from "./settings.ts";
 
 /** The rule of each field of `settings`, by the pointer the API names it. */

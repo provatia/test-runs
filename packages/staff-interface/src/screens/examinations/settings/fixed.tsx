@@ -6,11 +6,11 @@
 import type { ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
+import { useStrings } from "../../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
   examinationsStrings,
-} from "../../../locales/examinations/strings.ts";
-import { useStrings } from "../../../locales/localization.tsx";
+} from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import { NEW_SETTINGS, type Settings, settingsOf } from "./settings.ts";
 

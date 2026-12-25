@@ -1,8 +1,5 @@
 {
   "title": "The first part closes at 120 minutes and the interview at 10 minutes after it, each refusing an answer a second later, and the answers given before count",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2024-12-02T08:00:00+07:00",
     "seed": 1

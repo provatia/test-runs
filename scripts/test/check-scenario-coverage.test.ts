@@ -91,17 +91,21 @@ test("a scenario is named whole, at the end of a line or before a quote", () => 
   expect(unnamed(scenarios, "/// a/b#Late save")).toEqual([]);
   expect(unnamed(scenarios, '"a/b#Late save"')).toEqual([]);
   expect(unnamed(scenarios, "/// a/b#Late save refused")).toHaveLength(1);
+  const deep = new Set(["a/b/c#Deep save"]);
+  expect(unnamed(deep, "/// a/b/c#Deep save")).toEqual([]);
 });
 
 test("a reference that names no scenario or requirement of its spec is found", () => {
   const specs = [{ path: "openspec/specs/a/b/spec.md", text: "" }];
-  const titles = new Set(["a/b#Late save", "a/b#Saving"]);
+  const titles = new Set(["a/b#Late save", "a/b#Saving", "a/b/c#Deep save"]);
   const references = (text: string) =>
     unknownReferences(specs, titles, [{ path: "c.rs", text }]);
   expect(references("/// a/b#Late save\n/// a/b#Saving")).toEqual([]);
   expect(references("`a/b#Late save\\`")).toEqual([]);
   expect(references("/// x/a/b#Late saves")).toEqual([]);
-  expect(references("// of\n// a/b#Saving.")).toEqual([]);
+  expect(references("// of\n// a/b#Saving.\n// a/b/c#Deep save")).toEqual([]);
+  expect(references("/// a/gone#Late save")).toHaveLength(1);
+  expect(references("/// a/b/c#Late save")).toHaveLength(1);
   expect(references("\n/// a/b#Late saves")).toEqual([
     {
       place: "c.rs:2",
@@ -111,13 +115,15 @@ test("a reference that names no scenario or requirement of its spec is found", (
 });
 
 test("a quoted title that its spec lacks is found, wherever a line ends", () => {
-  const titles = new Set(["a/b#Late save", "a/b#Saving"]);
+  const titles = new Set(["a/b#Late save", "a/b#Saving", "a/b/c#Deep save"]);
   // Not written out, since the check reads this file too.
   const spec = ["specs", "a", "b"].join("/");
   const quotations = (text: string) =>
     unknownQuotations(titles, [{ path: "c.rs", text }]);
   expect(quotations(`// ${spec} "Late\n// save", and "Saving"`)).toEqual([]);
   expect(quotations(`${spec} says "Late saves"`)).toEqual([]);
+  expect(quotations(`${spec}/c "Deep save"`)).toEqual([]);
+  expect(quotations(`${spec}/c "Late save"`)).toHaveLength(1);
   expect(quotations(`\n * ${spec}\n * "Saving" and "Late\n * saves"`)).toEqual([
     {
       place: "c.rs:2",

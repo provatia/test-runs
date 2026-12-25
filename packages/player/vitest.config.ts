@@ -1,6 +1,8 @@
-import { API_REPORT_COMMANDS } from "@provatia/browser-testing/api-report-commands";
 import { chromiumWithMicrophone } from "@provatia/browser-testing/vitest-browser";
+import { MANAGEMENT_COMMANDS } from "@provatia/kernel-testing/commands";
+import { KERNEL_SETUP } from "@provatia/kernel-testing/setup";
 import { TEST_WAITS } from "@provatia/kernel-testing/waits";
+import { API_REPORT_COMMANDS } from "@provatia/player-testing/api-report-commands";
 import { defineConfig } from "vitest/config";
 
 import { ATTEMPT_COMMANDS } from "./test/kernel/attempt-commands.ts";
@@ -21,7 +23,7 @@ export default defineConfig({
           // the load at 26 to 34 on 10 processors, past Vitest's 15 s in a
           // browser.
           testTimeout: 90_000,
-          globalSetup: ["test/kernel/setup.ts"],
+          globalSetup: [KERNEL_SETUP],
           setupFiles: ["test/kernel/ways-out.ts"],
           browser: {
             ...chromiumWithMicrophone(true),
@@ -29,7 +31,11 @@ export default defineConfig({
             // browser has only candidate session tokens; and which reads
             // the console of the sandboxed frames of portable custom
             // interactions.
-            commands: { ...ATTEMPT_COMMANDS, ...API_REPORT_COMMANDS },
+            commands: {
+              ...MANAGEMENT_COMMANDS,
+              ...ATTEMPT_COMMANDS,
+              ...API_REPORT_COMMANDS,
+            },
           },
         },
       },

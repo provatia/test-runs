@@ -6,8 +6,8 @@ import type { ContentDescription } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { Notice, Table } from "../../components/index.ts";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
 
 /** An outcome of a description. */
 type Outcome = ContentDescription["outcomes"][number];

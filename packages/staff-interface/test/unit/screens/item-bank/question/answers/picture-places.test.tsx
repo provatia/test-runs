@@ -87,7 +87,7 @@ function shapeOn(host: HTMLElement, number: number): Element {
   return shape;
 }
 
-/** platform/staff-interface#Place without a pointer */
+/** platform/staff-interface/questions#Place without a pointer */
 test("a place is added, moved, sized, named, and marked by the keys alone, and its position is said after each", async () => {
   const { host, labelled, saved } = await openMap("places");
   await chooseMap(host);
@@ -132,9 +132,7 @@ test("a place is added, moved, sized, named, and marked by the keys alone, and i
 test("a picture described at the moment it is read takes places, and keeps the description", async () => {
   const { host, labelled } = await openMap("places");
   const described = () => labelled(TEXT_EDITOR.describe(1, 1));
-  await chooseMap(host, () => {
-    typeAtOnce(described(), "A map");
-  });
+  await chooseMap(host, () => typeAtOnce(described(), "A map"));
   expect(described().value).toBe("A map");
   expect(buttonOf(host, onPicture.addRectangle).hasAttribute("disabled")).toBe(
     false,
@@ -158,7 +156,7 @@ test("what is typed at the moment a file is stored leaves the file where it was 
   );
 });
 
-/** platform/staff-interface#Place without dragging */
+/** platform/staff-interface/questions#Place without dragging */
 test("a place stands where its position in percent says, exactly at every width of the picture", async () => {
   const { host, labelled } = await openMap("places");
   await chooseMap(host);

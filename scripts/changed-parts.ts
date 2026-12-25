@@ -15,6 +15,7 @@ const KERNEL = "crates/provatia-kernel";
 const LTI_TOOL = "crates/provatia-lti-tool";
 const PLATFORM = "crates/provatia-platform";
 const CONFORMANCE = "tools/provatia-conformance";
+const PROGRAMMES = "tools/provatia-programmes";
 const COMPONENTS = "packages/player-components";
 const INTERFACES = ["packages/staff-interface", "packages/candidate-interface"];
 const END_TO_END = "tools/end-to-end";
@@ -71,17 +72,26 @@ const SUITE_NEEDS: Readonly<Record<string, readonly string[]>> = {
   [LTI_TOOL]: PUBLIC_API_KERNEL,
   [PLATFORM]: PUBLIC_API_KERNEL,
   "scripts/test-kernel-api-guide.ts": [],
-  "scripts/test-platform-api-guide.ts": [PLATFORM, "tools/platform-testing"],
+  "scripts/test-platform-api-guide.ts": [
+    PLATFORM,
+    PROGRAMMES,
+    "tools/platform-testing",
+  ],
   "packages/staff-interface": [PLATFORM],
   "packages/candidate-interface": [PLATFORM],
   "tools/end-to-end/launch": [END_TO_END, LTI_TOOL],
   "tools/end-to-end/attempts": [END_TO_END],
-  "tools/end-to-end/examination": [END_TO_END, PLATFORM, ...INTERFACES],
+  "tools/end-to-end/examination": [
+    END_TO_END,
+    PLATFORM,
+    PROGRAMMES,
+    ...INTERFACES,
+  ],
   "tools/end-to-end/simulations": [
     END_TO_END,
     PLATFORM,
+    PROGRAMMES,
     ...INTERFACES,
-    "tools/provatia-programmes",
   ],
 };
 
@@ -319,9 +329,11 @@ export function changedParts(paths: readonly string[]) {
   const crates = readCrates();
   const manifests = readManifests();
   const graph = graphOf(crates, manifests);
+  // The readers of a directory are searched for once, however much of it changed.
+  const changed = new Set(paths.map((path) => READ.exec(path)?.[0] ?? path));
   const changes = changesOf(
     // An empty path is one that nothing holds.
-    paths.length === 0 ? [""] : paths.flatMap(altering),
+    paths.length === 0 ? [""] : [...changed].flatMap(altering),
     graph,
   );
   const units = altered(changes, graph, "units");

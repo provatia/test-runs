@@ -40,9 +40,7 @@ test("a mark refused while only buttons give it is said by their group, whose fi
       },
     ),
   );
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   const { host } = showScreen(
     <MarkForm taken={TAKEN} onRecorded={() => undefined} />,
   );
@@ -61,8 +59,8 @@ test("a mark refused while only buttons give it is said by their group, whose fi
 });
 
 /**
- * platform/staff-interface#Comment the candidate may read
- * platform/staff-interface#Comment no result shows
+ * platform/staff-interface/results#Comment the candidate may read
+ * platform/staff-interface/results#Comment no result shows
  */
 test("the comment's field says who reads it, before anything is written", () => {
   const describedBy = (isShown: boolean) => {

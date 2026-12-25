@@ -1,8 +1,8 @@
 /** The strings in Indonesian about candidates. */
 import { shown } from "../indonesian.ts";
-import type { CandidatesStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
-export const INDONESIAN: CandidatesStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   register: "Tambah peserta",
   name: "Nama",
   reference: "Nomor",

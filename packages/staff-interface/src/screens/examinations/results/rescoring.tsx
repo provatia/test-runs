@@ -12,11 +12,12 @@ import { type ReactNode, useState } from "react";
 import { useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
-import { Button, focusHeading, Select } from "../../../components/index.ts";
+import { Button, Select } from "../../../components/index.ts";
 import { Form } from "../../../forms/form.tsx";
+import { focusHeading } from "../../../heading.ts";
 import { ItemSearch } from "../../../lists/item-search.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate, useQuery } from "../../../navigation/routing.tsx";
 
@@ -48,14 +49,7 @@ function RescoringForm({
     }
   };
   return (
-    <Form
-      operation={rescoring}
-      rules={rules}
-      onSubmit={() => {
-        // The operation shows a refusal, and never rejects.
-        void rescore();
-      }}
-    >
+    <Form operation={rescoring} rules={rules} onSubmit={rescore}>
       <p>{words.rescoredItem(item.title)}</p>
       <Select<string>
         label={words.rescoredVersion}
@@ -67,9 +61,7 @@ function RescoringForm({
               ? strings.content.latestVersion(item.version)
               : String(item.version - index),
         }))}
-        onChange={(chosen) => {
-          setVersion(Number(chosen));
-        }}
+        onChange={(chosen) => setVersion(Number(chosen))}
         {...errorAt(rescoring.refusal, rules, "/version")}
         {...errorAt(rescoring.refusal, rules, "/item")}
       />
@@ -124,9 +116,7 @@ export function Rescoring({ id }: { readonly id: string }): ReactNode {
             actionsOf={(found) => (
               <Button
                 label={strings.content.chooseItem(found.title)}
-                onPress={() => {
-                  choose(found);
-                }}
+                onPress={() => choose(found)}
               >
                 {strings.content.choose}
               </Button>
@@ -134,13 +124,7 @@ export function Rescoring({ id }: { readonly id: string }): ReactNode {
           />
         </section>
       ) : (
-        <RescoringForm
-          id={id}
-          item={item}
-          onOther={() => {
-            choose(null);
-          }}
-        />
+        <RescoringForm id={id} item={item} onOther={() => choose(null)} />
       )}
     </Page>
   );

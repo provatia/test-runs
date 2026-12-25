@@ -2,9 +2,7 @@
 //! sections in order, their time limits, their scores, the item versions
 //! they refer to, and their QTI identifiers.
 
-use std::collections::{HashMap, HashSet};
-use std::fs;
-use std::path::Path;
+use std::collections::HashSet;
 
 use provatia_kernel_testing::move_to_item;
 use provatia_platform::access::Role;
@@ -247,168 +245,12 @@ async fn a_test_of_two_sections_presents_the_items_of_two_imports_in_order() {
     );
 }
 
-/// The files of the reference simulation of `programme`,
-/// `programmes/<programme>/package`, by their paths within it.
-pub(crate) fn reference_package(programme: &str) -> Vec<(String, Vec<u8>)> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../programmes")
-        .join(programme)
-        .join("package");
-    let mut files = Vec::new();
-    let mut directories = vec![root.clone()];
-    while let Some(directory) = directories.pop() {
-        for entry in fs::read_dir(&directory).expect("the package is read") {
-            let path = entry.expect("an entry of the package").path();
-            if path.is_dir() {
-                directories.push(path);
-            } else {
-                let name = path.strip_prefix(&root).expect("a file of the package");
-                let name = name.to_str().expect("a path of the package is UTF-8");
-                files.push((name.to_owned(), fs::read(&path).expect("a file is read")));
-            }
-        }
-    }
-    files
-}
-
 /// The test parts and sections that the description of version 1 of `test`
 /// gives, with their identifiers, titles, modes, time limits, and item
 /// references.
 pub(crate) async fn structure_of(instance: &Instance, session: &str, test: &str) -> Value {
     let path = format!("/v1/content/{test}/versions/1/description");
     read(instance, session, &path).await["structure"].clone()
-}
-
-/// Imports the reference simulation of `programme`, and returns its content
-/// and, of that, its test.
-pub(crate) async fn imported_reference(
-    instance: &Instance,
-    session: &str,
-    programme: &str,
-) -> (Vec<Value>, Value) {
-    let imported = import_package(instance, session, &reference_package(programme)).await;
-    assert_eq!(
-        imported.status(),
-        StatusCode::CREATED,
-        "{}",
-        imported.text()
-    );
-    let content: Vec<Value> = imported.json::<Value>()["content"]
-        .as_array()
-        .expect("the content imported")
-        .clone();
-    let test = content
-        .iter()
-        .find(|content| content["kind"] == "test")
-        .expect("the package holds its test")
-        .clone();
-    (content, test)
-}
-
-/// The choice of each item that the run `run` of the reference simulation of
-/// `programme` answers, by the item's key there.
-fn choices_of_run(programme: &str, run: &str) -> HashMap<String, String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../programmes")
-        .join(programme)
-        .join("runs")
-        .join(run);
-    let run: Value =
-        serde_json::from_slice(&fs::read(path).expect("the run is read")).expect("the run is JSON");
-    let mut current = "TWK-01".to_owned();
-    let mut choices = HashMap::new();
-    for step in run["steps"].as_array().expect("the steps") {
-        let input = &step["input"];
-        if let Some(choice) = input["responses"]["RESPONSE"]["base"]["identifier"].as_str() {
-            choices.insert(current.clone(), choice.to_owned());
-        }
-        if let Some(item) = input["target"]["item"].as_str() {
-            item.clone_into(&mut current);
-        }
-    }
-    choices
-}
-
-/// The assembly of SKD CPNS as its reference simulation is: 100 minutes for
-/// three sections that candidates move through together, each with its
-/// threshold, of the items of `content`, an import's of that simulation, which
-/// names them `<section>-01` and on; with the key of each item in the test, by
-/// its name there.
-fn skd_cpns(content: &[Value]) -> (Value, HashMap<String, String>) {
-    let mut keys = HashMap::new();
-    let sections: Vec<Value> = [("TWK", 30, 65), ("TIU", 35, 80), ("TKP", 45, 166)]
-        .into_iter()
-        .map(|(section, count, least)| {
-            let items: Vec<Value> = (1..=count)
-                .map(|number| {
-                    let name = format!("{section}-{number:02}");
-                    let held = content
-                        .iter()
-                        .find(|held| held["kind"] == "item" && held["qti_identifier"] == name)
-                        .expect("the package holds the item");
-                    keys.insert(name, format!("I{}", keys.len() + 1));
-                    json!({ "item": held["id"] })
-                })
-                .collect();
-            json!({
-                "title": section,
-                "qti_identifier": section,
-                "pass_score": least,
-                "items": items,
-            })
-        })
-        .collect();
-    let assembly = json!({
-        "title": "SKD CPNS",
-        "navigation_mode": "nonlinear",
-        "time_limit_seconds": 6000,
-        "pass_label": "Memenuhi nilai ambang batas",
-        "parts": [{ "title": "SKD", "sections": sections }],
-    });
-    (assembly, keys)
-}
-
-/// The scores and the verdict of SKD CPNS, assembled from the items of its
-/// reference simulation with the threshold of each section, are those of the
-/// package for the answers that just reach every threshold, and for those
-/// that miss one by a point.
-///
-/// platform/test-assembly#Least score of each section
-#[tokio::test]
-async fn an_assembled_skd_cpns_passes_whom_its_reference_simulation_passes() {
-    let (instance, session, credential) = signed_in(&[Role::Author]).await;
-    let (content, reference) = imported_reference(&instance, &session, "skd-cpns").await;
-    let (stated, keys) = skd_cpns(&content);
-    let test = assembled(&instance, &session, &stated).await;
-    let held = &test["assembly"]["parts"][0]["sections"];
-    let least = [0, 1, 2].map(|section| held[section]["pass_score"].as_f64());
-    assert_eq!(least, [Some(65.0), Some(80.0), Some(166.0)]);
-
-    for (run, scores, passes) in [
-        ("threshold-met.json", [65.0, 80.0, 166.0, 311.0], true),
-        ("threshold-missed.json", [65.0, 80.0, 165.0, 310.0], false),
-    ] {
-        let choices = choices_of_run("skd-cpns", run);
-        for (test, is_assembled) in [(&reference, false), (&test, true)] {
-            let preview = PreviewAttempt::start(&instance, &session, test, 1).await;
-            for (item, choice) in &choices {
-                let key = if is_assembled { &keys[item] } else { item };
-                preview.answer(key, choice).await;
-            }
-            let ended = preview.ended(&credential).await;
-            let reached = ["TWK", "TIU", "TKP", "SCORE"]
-                .map(|outcome| ended[outcome]["base"]["float"].as_f64());
-            assert_eq!(
-                reached,
-                scores.map(Some),
-                "{run}, assembled: {is_assembled}"
-            );
-            assert_eq!(
-                ended["PASS"]["base"]["boolean"], passes,
-                "{run}, assembled: {is_assembled}"
-            );
-        }
-    }
 }
 
 /// platform/test-assembly#Item updated after assembly
@@ -565,7 +407,7 @@ async fn a_candidate_returns_from_the_last_section_to_the_first_and_changes_a_re
 }
 
 /// platform/test-assembly#Forty-two minutes and thirty seconds
-/// platform/staff-interface#Section that closes the one before
+/// platform/staff-interface/tests#Section that closes the one before
 ///
 /// The limit is shorter than the scenario's, and the test waits for it to
 /// elapse, the condition it tests.

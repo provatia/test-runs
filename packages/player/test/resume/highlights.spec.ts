@@ -1,14 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
 import { HIGHLIGHTS_DATABASE_NAME } from "@provatia/attempt-controller";
-import { endTest } from "@provatia/browser-testing/end-test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
-import { storedSaves } from "@provatia/browser-testing/indexed-db";
-
-import { startPlanetsAttempt } from "../started-attempts.ts";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { endTest } from "@provatia/player-testing/end-test";
+import { openHostPage } from "@provatia/player-testing/host-page";
+import { storedSaves } from "@provatia/player-testing/indexed-db";
 
 /** A PNP document that turns notes on. */
-const NOTES =
-  '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><note-taking-on-screen/><activate-at-initialization-set><note-taking-on-screen/></activate-at-initialization-set></access-for-all-pnp>';
+const NOTES = pnpDocument(
+  "<note-taking-on-screen/><activate-at-initialization-set><note-taking-on-screen/></activate-at-initialization-set>",
+);
 
 /**
  * Highlights, with the keyboard alone, the words of the first item from
@@ -40,10 +42,9 @@ function highlighted(page: Page) {
 test("a highlight and its note are shown again after the page is reloaded", async ({
   page,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt(
-    "highlights-reloaded",
-    NOTES,
-  );
+  const { candidateSessionToken } = await startAttemptOf(PLANETS, {
+    pnpDocument: NOTES,
+  });
   await openHostPage(page, candidateSessionToken);
   await highlightWords(page, 0, 1);
   await expect(highlighted(page)).toHaveText(["Which planet"]);
@@ -63,9 +64,7 @@ test("a highlight and its note are shown again after the page is reloaded", asyn
 test("highlights made in two pages of one attempt are both held, and shown once a page is reloaded", async ({
   context,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt(
-    "highlights-two-pages",
-  );
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const first = await context.newPage();
   await openHostPage(first, candidateSessionToken);
   await highlightWords(first, 0, 0);
@@ -94,10 +93,9 @@ test("highlights made in two pages of one attempt are both held, and shown once 
 test("ending the attempt leaves no highlight and no note on the device", async ({
   page,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt(
-    "highlights-ended",
-    NOTES,
-  );
+  const { candidateSessionToken } = await startAttemptOf(PLANETS, {
+    pnpDocument: NOTES,
+  });
   await openHostPage(page, candidateSessionToken);
   await highlightWords(page, 0, 1);
   await page.keyboard.press("Enter");
@@ -117,10 +115,9 @@ test("ending the attempt leaves no highlight and no note on the device", async (
 test("a candidate who continues on another computer finds there no note of the first, which said so", async ({
   browser,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt(
-    "highlights-elsewhere",
-    NOTES,
-  );
+  const { candidateSessionToken } = await startAttemptOf(PLANETS, {
+    pnpDocument: NOTES,
+  });
   const lab = await browser.newPage();
   await openHostPage(lab, candidateSessionToken);
   await highlightWords(lab, 0, 1);

@@ -1,8 +1,5 @@
 {
   "title": "Of every subject to choose from, a right answer of each kind scores 1 and a wrong one 0, and the total sums them; one candidate chooses them all here, which no candidate of TKA does",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-10-26T07:00:00+07:00",
     "seed": 1,

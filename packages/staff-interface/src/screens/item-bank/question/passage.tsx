@@ -12,7 +12,7 @@ import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button, Notice, TextField } from "../../../components/index.ts";
 import { Restorable, useSavedDraft } from "../../../forms/drafts.tsx";
 import { useStrings } from "../../../locales/localization.tsx";
-import { questionStrings } from "../../../locales/question/strings.ts";
+import { questionStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
@@ -95,7 +95,7 @@ const SAVING = {
         : `/v1/passages/${draft.changes.passage}/versions`,
     body: requestOf(draft),
   }),
-  changeOf: (
+  asChangeOf: (
     draft: Draft,
     { id: passage, version, root, path }: StoredPassage,
   ): Draft => ({ ...draft, root, path, changes: { passage, version } }),
@@ -162,18 +162,14 @@ function PassageEditor({
             lang={language}
             dir={directionOf(language)}
             value={title}
-            onChange={(typed) => {
-              change({ title: typed });
-            }}
+            onChange={(typed) => change({ title: typed })}
             {...faults.at(placeOf("title"))}
           />
         </div>
         <FilesOf
           root={root}
           path={path}
-          onRoot={(made) => {
-            setDraft((before) => ({ ...before, root: made }));
-          }}
+          onRoot={(made) => setDraft((before) => ({ ...before, root: made }))}
           onStoring={setIsStoring}
         >
           <AidsOf
@@ -186,9 +182,7 @@ function PassageEditor({
               label={words.passage.one}
               rule={words.passage.textRule}
               text={text}
-              onText={(changed) => {
-                change({ text: changed });
-              }}
+              onText={(changed) => change({ text: changed })}
               language={language}
               sounds={sounds}
               onSounds={(changed) => {
@@ -205,9 +199,7 @@ function PassageEditor({
         <div>
           <LanguageField
             value={language}
-            onChange={(chosen) => {
-              change({ language: chosen });
-            }}
+            onChange={(chosen) => change({ language: chosen })}
           />
         </div>
       </div>

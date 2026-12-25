@@ -1,8 +1,5 @@
 {
   "title": "24 right answers over the four sections give 145, the least score of A1, a wrong one nothing, and the total is the scaled score, with a question of Script opened again and its answer changed",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-14T09:00:00+07:00",
     "seed": 1

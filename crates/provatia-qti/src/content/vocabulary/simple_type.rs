@@ -5,10 +5,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::LazyLock;
 
+use crate::element::ids::IdType;
 use crate::pattern::RegularExpression;
-use crate::read::FromText;
-use crate::simple_types::{self, Decimal};
-use crate::validate::element_ids::IdType;
+use crate::simple_types::{self, Decimal, FromText};
 
 /// A simple type.
 pub(super) enum SimpleType {

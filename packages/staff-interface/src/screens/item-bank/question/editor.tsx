@@ -14,9 +14,11 @@ import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button, Notice, Select } from "../../../components/index.ts";
 import { useDrafts } from "../../../forms/draft-store.tsx";
 import { Restorable, useSavedDraft } from "../../../forms/drafts.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
+import {
+  itemBankStrings,
+  questionStrings,
+} from "../../../locales/part-strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
-import { questionStrings } from "../../../locales/question/strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import {
   leaveFrom,
@@ -29,8 +31,8 @@ import { type Kind, PLAIN_KINDS } from "./answers/asked.ts";
 import { withKind } from "./answers/marking.ts";
 import { MoreKinds } from "./answers/more-kinds.tsx";
 import {
+  asChangeOf,
   changeKey,
-  changeOf,
   type Draft,
   draftOf,
   emptyDraft,
@@ -118,7 +120,7 @@ const SAVING = {
         : `/v1/questions/${draft.changes.item}/versions`,
     body: requestOf(draft) ?? {},
   }),
-  changeOf,
+  asChangeOf,
 };
 
 /** The editor of the question kept under `draftKey`. */
@@ -210,9 +212,7 @@ function QuestionEditor({
           variant="primary"
           isDisabled={isStoring}
           onPress={() => {
-            whole("save", () => {
-              save(showSaved);
-            });
+            whole("save", () => save(showSaved));
           }}
         >
           {isNew ? words.save : words.saveChange}

@@ -32,7 +32,7 @@ test("the settings of an examination taken in Safe Exam Browser save its configu
   expect((await download).suggestedFilename()).toBe("examination.seb");
 });
 
-/** platform/staff-interface#Password read on the invigilation screen */
+/** platform/staff-interface/examinations#Password read on the invigilation screen */
 test("an invigilator reads the quit password on the invigilation screen once they ask for it", async ({
   page,
   baseURL,

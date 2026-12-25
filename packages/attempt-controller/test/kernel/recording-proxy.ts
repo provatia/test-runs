@@ -125,9 +125,7 @@ export async function startRecordingProxy(
       return;
     }
     const ended = new AbortController();
-    response.on("close", () => {
-      ended.abort();
-    });
+    response.on("close", () => ended.abort());
     const forward = async () => {
       const content = await body(request);
       const answer = await fetch(new URL(target, kernelUrl), {

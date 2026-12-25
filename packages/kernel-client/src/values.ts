@@ -7,14 +7,6 @@ import type { QtiValue } from "./types.js";
 /**
  * The number `value` holds when it is a single `float` or `integer`, such
  * as `{"base": {"float": 4}}`; otherwise `undefined`.
- *
- * @example
- * ```ts
- * import { numberOf } from "@provatia/kernel-client";
- *
- * console.log(numberOf({ base: { integer: 12 } })); // 12
- * console.log(numberOf({ list: { string: ["a"] } })); // undefined
- * ```
  */
 export function numberOf(value: QtiValue): number | undefined {
   if (!("base" in value) || value.base === null) {

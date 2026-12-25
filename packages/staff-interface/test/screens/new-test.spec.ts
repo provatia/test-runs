@@ -29,7 +29,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
-    /** platform/staff-interface#Questions pasted for a section */
+    /** platform/staff-interface/tests#Questions pasted for a section */
     test("a template is found, filled with a search and pasted questions, and left, and its test is created once and put in an examination, with the keyboard alone, each screen passing the screen check", async ({
       page,
     }) => {

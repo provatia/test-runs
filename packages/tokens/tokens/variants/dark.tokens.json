@@ -2,7 +2,7 @@
   "semantic": {
     "color": {
       "$type": "color",
-      "$description": "Colours of the dark variant, used when the candidate's system prefers a dark scheme, as docs/design.md decides.",
+      "$description": "Colours of the dark variant, used when the candidate's system prefers a dark scheme, as docs/interface-design.md decides.",
       "surface": {
         "default": {
           "$value": "{primitive.color.neutral.975}"

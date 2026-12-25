@@ -10,8 +10,7 @@ use crate::expression::{
     TestVariables, ToleranceMode, ToleranceValue,
 };
 use crate::processing::{Rule, SetElement, each_rule};
-use crate::shape::Shape;
-use crate::simple_types::{Identifier, IntOrIdentifier, NumberOrVariable};
+use crate::simple_types::{Identifier, IntOrIdentifier, NumberOrVariable, Shape};
 use crate::variables::{BaseType, Cardinality};
 
 /// What a reference to a variable must name.

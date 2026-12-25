@@ -1,5 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
 import type { QtiValue } from "@provatia/kernel-client";
 import {
   failEngineCall,
@@ -9,8 +8,9 @@ import {
 import {
   deliverPackage,
   startAttempt,
-  TEMPLATES_ADAPTIVE,
 } from "@provatia/kernel-testing/management";
+import { TEMPLATES_ADAPTIVE } from "@provatia/kernel-testing/test-packages";
+import { openHostPage } from "@provatia/player-testing/host-page";
 
 import { activityTrail, result } from "./management.ts";
 import {

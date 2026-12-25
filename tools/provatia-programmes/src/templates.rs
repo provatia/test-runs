@@ -3,6 +3,7 @@
 //! reference simulations writes a test, without its questions.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::Path;
 
 use provatia_platform::cohort_scoring::settings::CohortScore;
@@ -20,7 +21,7 @@ use crate::layout::Item;
 use crate::matrix::{row, table};
 use crate::package::{self, COHORT, LEVEL, SCALED};
 use crate::sheets::{self, Programme};
-use crate::{PROGRAMMES, Result, compare, estimates};
+use crate::{PROGRAMMES, Result, estimates};
 
 /// The names of the templates, in the directory of the testing programmes.
 pub(crate) const TEMPLATES: &str = "templates.json";
@@ -458,27 +459,43 @@ fn document_file(id: &TemplateId) -> String {
 }
 
 /// Each way the files of `directory` depart from what the command writes of
-/// `templates`, and their documents from the format sheets; each mark that a
-/// text of a template holds; and what of `programmes` no template serves.
+/// `templates`; each mark that a text of a template holds; and what of
+/// `programmes` no template serves.
 pub(crate) fn problems(
     directory: &Path,
     programmes: &[Programme],
     templates: &Templates,
 ) -> Result<Vec<String>> {
-    let mut problems = package::differences(directory, WRITTEN, &files(&templates.written)?)?;
+    let mut problems = differences(directory, &files(&templates.written)?)?;
     for template in &templates.written {
-        let file = document_file(&template.stated.summary.id);
-        let path = directory.join(&file);
-        if path.exists() {
-            problems.extend(compare::problems(
-                &format!("{WRITTEN}/{file}"),
-                &template.sheet,
-                &crate::read(&path)?,
-            ));
-        }
         problems.extend(marked(template, &templates.marks));
     }
     problems.extend(unserved(programmes, templates)?);
+    Ok(problems)
+}
+
+/// Each file of `directory`, shown as [`WRITTEN`], that the command does not
+/// write, writes otherwise, or writes and the directory lacks: `files` is what
+/// it writes.
+fn differences(directory: &Path, files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<String>> {
+    let mut held = BTreeSet::new();
+    for entry in fs::read_dir(directory)? {
+        held.insert(entry?.file_name().to_string_lossy().into_owned());
+    }
+    let mut problems = Vec::new();
+    for name in held.iter().chain(files.keys()).collect::<BTreeSet<_>>() {
+        let problem = match files.get(name) {
+            None => "the command does not write the file",
+            Some(_) if !held.contains(name) => {
+                "the command writes the file, and the directory lacks it"
+            }
+            Some(file) if fs::read(directory.join(name))? != *file => {
+                "differs from what the command writes"
+            }
+            Some(_) => continue,
+        };
+        problems.push(format!("{WRITTEN}/{name}: {problem}"));
+    }
     Ok(problems)
 }
 
@@ -655,7 +672,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::test_material::{Scratch, add_instructions, programme, template_list};
+    use crate::test_material::{add_instructions, programme, template_list};
 
     /// The one template of the testing programme of `format` that keeps the
     /// test parts no candidate chooses.
@@ -697,9 +714,9 @@ mod tests {
     }
 
     #[test]
-    fn a_template_that_differs_from_its_sheet_is_named_with_the_part() {
+    fn a_template_that_differs_from_its_sheet_is_named() {
         // programmes/coverage#Template that differs from its sheet
-        let scratch = Scratch::new();
+        let scratch = tempfile::tempdir().expect("a directory");
         let mut format = programme().format;
         format["parts"][0]["timeLimit"]["seconds"] = json!(2400);
         let programmes = [Programme {
@@ -712,14 +729,17 @@ mod tests {
             .document
             .replace(r#""2400""#, r#""2100""#);
         held.insert("template-0.xml".to_owned(), document.into_bytes());
+        held.insert("template-1.xml".to_owned(), Vec::new());
+        held.remove(INSTRUCTIONS);
         package::write(scratch.path(), &held).expect("the templates are written");
         assert_eq!(
             problems(scratch.path(), &programmes, &templates).expect("the templates are read"),
             [
-                format!("{WRITTEN}/template-0.xml: differs from what the command writes"),
                 format!(
-                    "{WRITTEN}/template-0.xml: part listening: the format sheet states a time limit of 2400 seconds, and the test gives 2100 seconds"
+                    "{WRITTEN}/{INSTRUCTIONS}: the command writes the file, and the directory lacks it"
                 ),
+                format!("{WRITTEN}/template-0.xml: differs from what the command writes"),
+                format!("{WRITTEN}/template-1.xml: the command does not write the file"),
             ]
         );
     }
@@ -727,7 +747,7 @@ mod tests {
     /// The problems of `list` and `programmes`, with the templates written as
     /// the command writes them.
     fn problems_of(list: &Value, programmes: &[Programme]) -> Vec<String> {
-        let scratch = Scratch::new();
+        let scratch = tempfile::tempdir().expect("a directory");
         let templates = written(list, programmes).expect("written");
         let files = files(&templates.written).expect("the files");
         package::write(scratch.path(), &files).expect("the templates are written");

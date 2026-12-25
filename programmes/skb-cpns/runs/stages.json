@@ -1,8 +1,5 @@
 {
   "title": "The final score adds 40% of an SKD score of 440 out of 550, which the entry holds, to 60% of an SKB score of 100 out of 500, for 44 out of 100",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1,

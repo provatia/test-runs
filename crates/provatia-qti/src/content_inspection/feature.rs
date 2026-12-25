@@ -1,7 +1,7 @@
 //! The features of the QTI 3 Conformance Certification Guide, by their
 //! identifiers.
 
-use super::InteractionKind;
+use crate::content::interaction::InteractionKind;
 use crate::content::interactions;
 
 crate::enumeration! {

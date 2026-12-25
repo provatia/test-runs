@@ -1,6 +1,6 @@
 # Coverage matrix
 
-Which demands of each testing programme, and which practice demands, Provatia meets, and what staff write themselves of each reference simulation. `cargo run --package provatia-programmes -- matrix` writes it from the sheets, `demands.json`, the verdicts, the packages, and `templates.json`, which [the README](README.md) describes.
+Which demands of each testing programme, and which practice demands, Provatia meets, and what staff write themselves of each reference simulation. `cargo run --package provatia-programmes -- write` writes it from the sheets, `demands.json`, the verdicts, and `templates.json`, which [the README](README.md) describes.
 
 ## Testing programmes
 
@@ -156,12 +156,12 @@ Every practice demand is met.
 
 | Demand | Exception | Why |
 |---|---|---|
-| `answer-locked-once-chosen` | an option chosen becomes the answer once the candidate confirms it, and may be changed until then | WCAG 2.2 success criterion 3.3.4 asks that a response that cannot be changed be confirmed first (design decision "Rules of an examination are settings of the delivery"). |
-| `flags-cleared-before-the-end` | the candidate may end the part with questions flagged | A flag is a note that the candidate's device keeps for them and tells nobody, so nothing that decides an end can ask for it (design decision "Rules of an examination are settings of the delivery"). |
+| `answer-locked-once-chosen` | an option chosen becomes the answer once the candidate confirms it, and may be changed until then | WCAG 2.2 success criterion 3.3.4 asks that a response that cannot be changed be confirmed first (design decision "The same behaviour, not the same look"). |
+| `flags-cleared-before-the-end` | the candidate may end the part with questions flagged | A flag is a note that the candidate's device keeps for them and tells nobody, so nothing that decides an end can ask for it (design decision "The same behaviour, not the same look"). |
 | `live-score-board` | the board shows each result as its attempt ends, by entry number without the candidate's name, and no value of an attempt in progress | A value that moves as a candidate answers would tell the candidate, and anyone beside them, whether an answer is right; and a name beside a score publishes more of a candidate than the entry number, which they know as their own, needs to. |
 | `microphone-tone-and-silence` | the screen says that the recording runs and how long it still does, without a tone, and it ends at its time or when the candidate goes on, and at no silence | A silence of some seconds may be a candidate who thinks or who stutters, and an answer is recorded once (design decision "The same behaviour, not the same look"). |
-| `subtests-on-the-clock` | a part closes later for a candidate by their additional time for it, and by the time their attempt was suspended or granted in it or stayed in earlier parts past their close | WCAG 2.2 success criterion 2.2.1 asks that a time limit extend for who needs it, and an invigilator expects a suspension and a grant to keep a candidate's time (design decision "Rules of an examination are settings of the delivery"). |
-| `warning-in-the-last-seconds` | the last warning comes with a minute left; from then on the time is shown, also where the candidate hid it, and counts each second | WCAG 2.2 success criterion 2.2.1 gives a person at least 20 seconds to act on a warning (design decision "Rules of an examination are settings of the delivery"). |
+| `subtests-on-the-clock` | a part closes later for a candidate by their additional time for it, and by the time their attempt was suspended or granted in it or stayed in earlier parts past their close | WCAG 2.2 success criterion 2.2.1 asks that a time limit extend for who needs it, and an invigilator expects a suspension and a grant to keep a candidate's time (design decision "The same behaviour, not the same look"). |
+| `warning-in-the-last-seconds` | the last warning comes with a minute left; from then on the time is shown, also where the candidate hid it, and counts each second | WCAG 2.2 success criterion 2.2.1 gives a person at least 20 seconds to act on a warning (design decision "The same behaviour, not the same look"). |
 
 ## Written or imported
 

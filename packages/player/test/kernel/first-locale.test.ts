@@ -7,13 +7,13 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { expect, test } from "vitest";
 
 // Defines the player.
 import "../../src/index.ts";
-
-import { placePlayer } from "./placed-player.ts";
+import { openPlayer } from "./placed-player.ts";
 
 /** The locales whose modules the page has requested, by file name. */
 function requestedLocales(): string[] {
@@ -25,9 +25,9 @@ function requestedLocales(): string[] {
 
 /** player/performance#First item in the PNP document's language */
 test("a page that names no language loads the words of Indonesian alone before the first item of a PNP document that asks for it, unless it tells that the attempt is still opening", async () => {
-  const shown = placePlayer(
-    providedAttempt("indonesian-interface-first-words").candidateSessionToken,
-  );
+  const shown = await openPlayer(PLANETS, {
+    pnpDocument: pnpDocument('<language-of-interface xml:lang="id"/>'),
+  });
   // An opening of more than 1 second is told before the PNP document is
   // read, in English.
   const seen = { isTold: false };

@@ -8,10 +8,10 @@
 import { createHash } from "node:crypto";
 
 import { expect, type Page } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
+import { endTest } from "@provatia/player-testing/end-test";
 import type { Examination } from "@provatia/platform-client";
 import { asStaff } from "@provatia/platform-testing/staff-session";
-import { waysOutOf } from "@provatia/browser-testing/ways-out";
+import { waysOutOf } from "@provatia/player-testing/ways-out";
 
 import { BOARD_STRINGS } from "../../src/locales/board.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
@@ -26,9 +26,6 @@ import {
   test,
   withinPages,
 } from "./support.ts";
-
-/** The English strings of the pages. */
-const { strings: STRINGS } = ENGLISH;
 
 /** A Browser Exam Key of the tests: the SHA-256 of `browser`. */
 const BROWSER_EXAM_KEY =
@@ -50,10 +47,10 @@ test("an access code entered in an ordinary browser is answered with the link th
   await enterCode(page, examination.accessCode);
 
   await expect(page.locator(".provatia-notice")).toHaveText(
-    STRINGS.entry.safeExamBrowser,
+    ENGLISH.entry.safeExamBrowser,
   );
   const opening = page.getByRole("link", {
-    name: STRINGS.entry.openSafeExamBrowser,
+    name: ENGLISH.entry.openSafeExamBrowser,
   });
   // The pages of the tests are served over http, opened as seb://.
   await expect(opening).toHaveAttribute(
@@ -61,7 +58,7 @@ test("an access code entered in an ordinary browser is answered with the link th
     /^seb:\/\/127\.0\.0\.1:\d+\/v1\/safe-exam-browser-configurations\/[^/]+$/,
   );
   await expect(
-    page.getByText(STRINGS.entry.withoutSafeExamBrowser),
+    page.getByText(ENGLISH.entry.withoutSafeExamBrowser),
   ).toBeVisible();
   expect((await entryOf(examination)).state).toBe("absent");
 });
@@ -81,7 +78,7 @@ test("an access code entered before the opening is told the time, with no link",
     "This examination opens on",
   );
   await expect(
-    page.getByRole("link", { name: STRINGS.entry.openSafeExamBrowser }),
+    page.getByRole("link", { name: ENGLISH.entry.openSafeExamBrowser }),
   ).toHaveCount(0);
 });
 
@@ -158,12 +155,12 @@ test("a candidate in Safe Exam Browser for macOS enters, waits, answers, ends, a
 
   await taken(page, examination);
 
-  await expectPage(page, STRINGS.end.allSaved(STRINGS.end.ended));
+  await expectPage(page, ENGLISH.end.allSaved(ENGLISH.end.ended));
   await expect(
     page.getByRole("link", { name: BOARD_STRINGS.en.toBoard }),
   ).toBeVisible();
   const leave = page.getByRole("link", {
-    name: STRINGS.end.quitSafeExamBrowser,
+    name: ENGLISH.end.quitSafeExamBrowser,
   });
   await expect(leave).toHaveAttribute("href", "quit.html");
   // Every link each page offered, recorded as the page rendered it: the
@@ -195,10 +192,10 @@ test("the link that leaves Safe Exam Browser is offered once the candidate has k
 
   await taken(page, examination);
 
-  const keep = page.getByRole("button", { name: STRINGS.choice.keep });
+  const keep = page.getByRole("button", { name: ENGLISH.choice.keep });
   await expect(keep).toBeVisible();
   const leave = page.getByRole("link", {
-    name: STRINGS.end.quitSafeExamBrowser,
+    name: ENGLISH.end.quitSafeExamBrowser,
   });
   await expect(leave).toHaveCount(0);
   await keep.click();

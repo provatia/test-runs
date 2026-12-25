@@ -69,9 +69,7 @@ function shown(form: ReactNode, answer: () => unknown) {
     );
   });
   window.history.replaceState(null, "", `/examinations/new?like=${DRAFT.id}`);
-  onTestFinished(() => {
-    window.history.replaceState(null, "", "/");
-  });
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(form);
   const choose = async (before: string, chosen: string) => {
     press(await shownButton(host, before));
@@ -86,7 +84,7 @@ function shown(form: ReactNode, answer: () => unknown) {
   return { host, sent, choose, create };
 }
 
-/** platform/staff-interface#Another examination of another test */
+/** platform/staff-interface/examinations#Another examination of another test */
 test.for([
   { chosen: "Physics", test: "tst_1", means: [500] },
   { chosen: "Chemistry", test: "tst_2", means: undefined },
@@ -139,7 +137,7 @@ test("a release at completion that the scores of the test refuse is explained be
   expect(said()?.checkVisibility()).toBe(true);
 });
 
-/** platform/staff-interface#Another test for a draft whose cohort scores were changed */
+/** platform/staff-interface/examinations#Another test for a draft whose cohort scores were changed */
 test("the settings of a draft say that its cohort scores go with another test, before that is saved", async () => {
   const { host, sent, choose } = shown(
     <ChangeExamination id={DRAFT.id} scopes={["examinations:write"]} />,

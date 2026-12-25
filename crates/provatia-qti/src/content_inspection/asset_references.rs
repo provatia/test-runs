@@ -15,7 +15,7 @@ use crate::item::{
     AssessmentItem, AssessmentStimulus, AssessmentStimulusRef, Calculator, CompanionMaterialsInfo,
     FileInfo,
 };
-use crate::srcset;
+use crate::simple_types::srcset;
 use crate::stylesheet::Stylesheet;
 use crate::test::{AssessmentSection, AssessmentTest, TestFeedback};
 use crate::xml::{self, Element, Name, Node, QTI};

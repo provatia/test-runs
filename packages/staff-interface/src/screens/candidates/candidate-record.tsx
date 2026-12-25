@@ -12,15 +12,15 @@ import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
 import {
   Button,
   FileField,
-  headingAfter,
   Popover,
   Portrait,
   TextField,
 } from "../../components/index.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { Form, onceSent, useEntered } from "../../forms/form.tsx";
-import { candidatesStrings } from "../../locales/candidates/strings.ts";
+import { headingAfter } from "../../heading.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { candidatesStrings } from "../../locales/part-strings.ts";
 import { ChangesLink, seesChanges } from "../../navigation/changes-link.tsx";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { useNavigate } from "../../navigation/routing.tsx";
@@ -68,14 +68,7 @@ function DetailsSection({
     <section className="staff-form">
       <h2>{words.detailsHeading}</h2>
       <p>{words.detailsConsequence}</p>
-      <Form
-        operation={saving}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void save();
-        }}
-      >
+      <Form operation={saving} rules={rules} onSubmit={save}>
         <TextField
           label={words.name}
           name="name"
@@ -125,9 +118,7 @@ function useFileAddress(file: File | undefined): string | undefined {
       }
     });
     reader.readAsDataURL(file);
-    return () => {
-      reader.abort();
-    };
+    return () => reader.abort();
   }, [file]);
   return address !== undefined && address.file === file
     ? address.url
@@ -198,14 +189,7 @@ function PhotoSection({
       <p>{words.photoShown}</p>
       {isWriter ? (
         <>
-          <Form
-            operation={saving}
-            rules={rules}
-            onSubmit={() => {
-              // The operation shows a refusal, and never rejects.
-              void store();
-            }}
-          >
+          <Form operation={saving} rules={rules} onSubmit={store}>
             <FileField
               label={words.choosePhoto}
               emptyText={strings.files.none}
@@ -236,10 +220,7 @@ function PhotoSection({
                   title: words.removePhotoTitle(record.name),
                   consequences: words.removePhotoConsequences,
                 }}
-                onConfirm={() => {
-                  // The operation shows a refusal, and never rejects.
-                  void remove();
-                }}
+                onConfirm={remove}
               />
             </div>
           ) : null}
@@ -286,10 +267,7 @@ function More({
               title: words.eraseTitle(record.name, record.reference),
               consequences: words.eraseConsequences,
             }}
-            onConfirm={() => {
-              // The operation shows a refusal, and never rejects.
-              void erase();
-            }}
+            onConfirm={erase}
           />
         ) : null}
         {seesChanges(scopes) ? <ChangesLink of={record.id} /> : null}

@@ -7,7 +7,7 @@ use provatia_qti::{AssessmentItem, Identifier, OutcomeDeclaration, ResponseDecla
 
 use super::area::Space;
 use crate::item_session::{BuiltIn, Declarations, QTI_CONTEXT};
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// What the variables of an expression are resolved against when it is
 /// built: the declarations of an item, or those of a test.

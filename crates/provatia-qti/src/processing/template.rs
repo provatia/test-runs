@@ -3,12 +3,12 @@
 
 use super::{
     Condition, Rule, SetElement, SetValue, branch_expressions, branch_rules, read_condition,
-    read_rules,
+    read_content,
 };
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{Child, ElementType, element};
 use crate::expression::Expression;
-use crate::read::{self, Attributes, Children, Read, Reporter};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
-use crate::xml::Element;
 
 /// A `qti-template-processing`: the rules that give an item's template
 /// variables their values.
@@ -18,29 +18,7 @@ pub struct TemplateProcessing {
     pub rules: Vec<TemplateRule>,
 }
 
-impl TemplateProcessing {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let rules = read_rules(reporter, element)?;
-        if rules.is_empty() {
-            return reporter.reject(
-                element.position,
-                "qti-template-processing needs at least one rule",
-            );
-        }
-        Ok(Self { rules })
-    }
-}
-
-impl WriteXml for TemplateProcessing {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements(
-            "qti-template-processing",
-            WrittenAttributes::new(),
-            |writer| write::each(writer, &self.rules),
-        );
-    }
-}
+element!(TemplateProcessing = "qti-template-processing" [] { #[non_empty] rules });
 
 /// A rule of template processing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,27 +42,23 @@ pub enum TemplateRule {
     TemplateConstraint(Expression),
 }
 
-impl Rule for TemplateRule {
-    const CONDITION: [&'static str; 4] = [
-        "qti-template-condition",
-        "qti-template-if",
-        "qti-template-else-if",
-        "qti-template-else",
-    ];
+impl Child for TemplateRule {
+    const NAMES: &'static str = "rule";
 
-    fn read(reporter: &mut Reporter, element: &Element, parent: &Element) -> Read<Self> {
-        match read::qti_local(&element.name) {
+    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
+        let element = children.next_element()?;
+        Some(match read::qti_local(&element.name) {
             Some("qti-template-condition") => {
                 read_condition(reporter, element).map(TemplateRule::TemplateCondition)
             }
             Some("qti-set-template-value") => {
-                SetValue::read(reporter, element).map(TemplateRule::SetTemplateValue)
+                ElementType::read(reporter, element).map(TemplateRule::SetTemplateValue)
             }
             Some("qti-set-correct-response") => {
-                SetValue::read(reporter, element).map(TemplateRule::SetCorrectResponse)
+                ElementType::read(reporter, element).map(TemplateRule::SetCorrectResponse)
             }
             Some("qti-set-default-value") => {
-                SetValue::read(reporter, element).map(TemplateRule::SetDefaultValue)
+                ElementType::read(reporter, element).map(TemplateRule::SetDefaultValue)
             }
             Some("qti-exit-template") => {
                 Attributes::new(element).finish(reporter);
@@ -92,12 +66,20 @@ impl Rule for TemplateRule {
                 Ok(TemplateRule::ExitTemplate)
             }
             Some("qti-template-constraint") => {
-                Attributes::new(element).finish(reporter);
-                Expression::read_content_of(reporter, element).map(TemplateRule::TemplateConstraint)
+                read_content(reporter, element).map(TemplateRule::TemplateConstraint)
             }
-            _ => read::not_allowed(reporter, element, parent),
-        }
+            _ => read::not_allowed(reporter, element, children.parent()),
+        })
     }
+}
+
+impl Rule for TemplateRule {
+    const CONDITION: [&'static str; 4] = [
+        "qti-template-condition",
+        "qti-template-if",
+        "qti-template-else-if",
+        "qti-template-else",
+    ];
 
     fn set(&self) -> Option<(SetElement, &SetValue)> {
         match self {
@@ -134,20 +116,21 @@ impl WriteXml for TemplateRule {
     fn write(&self, writer: &mut Writer) {
         match self {
             TemplateRule::TemplateCondition(condition) => condition.write(writer),
-            TemplateRule::SetTemplateValue(set) => set.write_as(writer, SetElement::TemplateValue),
-            TemplateRule::SetCorrectResponse(set) => {
-                set.write_as(writer, SetElement::CorrectResponse);
+            TemplateRule::SetTemplateValue(set) => {
+                set.write_as(writer, SetElement::TemplateValue.token());
             }
-            TemplateRule::SetDefaultValue(set) => set.write_as(writer, SetElement::DefaultValue),
+            TemplateRule::SetCorrectResponse(set) => {
+                set.write_as(writer, SetElement::CorrectResponse.token());
+            }
+            TemplateRule::SetDefaultValue(set) => {
+                set.write_as(writer, SetElement::DefaultValue.token());
+            }
             TemplateRule::ExitTemplate => {
                 writer.empty("qti-exit-template", WrittenAttributes::new());
             }
             TemplateRule::TemplateConstraint(expression) => {
-                writer.elements(
-                    "qti-template-constraint",
-                    WrittenAttributes::new(),
-                    |writer| expression.write(writer),
-                );
+                let attributes = WrittenAttributes::new();
+                writer.children("qti-template-constraint", attributes, &[expression]);
             }
         }
     }

@@ -1,4 +1,4 @@
-import { copyLanguage, copySupportAttributes } from "../item/html-subset.js";
+import { copyLanguage, copySupportAttributes } from "../content/html-subset.js";
 
 /**
  * The role and states that a component sets on the control showing a

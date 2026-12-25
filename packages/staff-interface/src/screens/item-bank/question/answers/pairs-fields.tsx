@@ -5,10 +5,9 @@ import { useFieldIds } from "../../../../components/field-parts.tsx";
 import { Button } from "../../../../components/index.ts";
 import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { TextEditor } from "../text/text-editor.tsx";
 import { type DraftColumn, type DraftPairs, MAX_OPTIONS } from "./asked.ts";
-import type { AnswersProps, RowsProps } from "./fields.tsx";
 import { Lines } from "./lines.tsx";
 import {
   extrasOf,
@@ -18,6 +17,7 @@ import {
   withoutMatch,
   withPair,
 } from "./pairs.ts";
+import type { AnswersProps, RowsProps } from "./props.ts";
 import { Choose, PointsFor, Shown, Used } from "./rows.tsx";
 
 /** The pairs of `draft`, and the matches that belong to no entry. */
@@ -30,9 +30,7 @@ export function Pairs({
   const words = questionStrings.useStrings();
   const ids = useFieldIds();
   const [extras, removeExtra] = useRemoval<HTMLDivElement>();
-  const change = (changed: DraftPairs) => {
-    onChange({ pairs: changed });
-  };
+  const change = (changed: DraftPairs) => onChange({ pairs: changed });
   // Each pair has a match at least, and those of none are counted with them.
   const full =
     pairs.matches.length < MAX_OPTIONS
@@ -103,9 +101,7 @@ export function Pairs({
               buttons={[
                 {
                   label: words.addMatch,
-                  onPress: () => {
-                    change(withMatch(pairs, spent, entry));
-                  },
+                  onPress: () => change(withMatch(pairs, spent, entry)),
                 },
               ]}
             />
@@ -120,27 +116,19 @@ export function Pairs({
                     words.matchOf(number),
                     rights.length === 1
                       ? undefined
-                      : () => {
-                          change(withoutMatch(pairs, each.id));
-                        },
+                      : () => change(withoutMatch(pairs, each.id)),
                   ),
                 )}
             </div>
           )}
-          onChange={(entries) => {
-            change(withEntries(pairs, entries));
-          }}
-          onAdd={() => {
-            change(withPair(pairs, spent));
-          }}
+          onChange={(entries) => change(withEntries(pairs, entries))}
+          onAdd={() => change(withPair(pairs, spent))}
         />
       </div>
       <div ref={extras} className="provatia-field">
         {extrasOf(pairs).map((each, index) =>
           match(each, words.extra(index + 1), () => {
-            removeExtra(() => {
-              change(withoutMatch(pairs, each.id));
-            });
+            removeExtra(() => change(withoutMatch(pairs, each.id)));
           }),
         )}
         <AddButtons
@@ -148,9 +136,7 @@ export function Pairs({
           buttons={[
             {
               label: words.addExtra,
-              onPress: () => {
-                change(withMatch(pairs, spent));
-              },
+              onPress: () => change(withMatch(pairs, spent)),
             },
           ]}
         />
@@ -172,16 +158,12 @@ export function PairRows(props: RowsProps): ReactNode {
         label={words.shown}
         lines={shownMatches(pairs)}
         shown={pairs.shown}
-        onOrder={(shown) => {
-          onChange({ pairs: { ...pairs, shown } });
-        }}
+        onOrder={(shown) => onChange({ pairs: { ...pairs, shown } })}
       />
       <Used
         label={words.used}
         lines={pairs.matches}
-        onChange={(matches) => {
-          onChange({ pairs: { ...pairs, matches } });
-        }}
+        onChange={(matches) => onChange({ pairs: { ...pairs, matches } })}
       />
       <PointsFor {...props} />
       <Choose {...props} />

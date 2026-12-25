@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
+import { endTest } from "@provatia/player-testing/end-test";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 import { checkScreen, reach } from "@provatia/platform-testing/screen-check";
 
@@ -17,9 +17,6 @@ import {
   type PublishedExamination,
   test,
 } from "./support.ts";
-
-/** The English strings of the pages. */
-const { strings: STRINGS } = ENGLISH;
 
 /**
  * An examination admitted automatically whose results are released as each
@@ -60,7 +57,7 @@ async function take(
   await page.getByRole("radio", { name: "Two" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await endTest(page);
-  await expectPage(page, STRINGS.end.allSaved(STRINGS.end.ended));
+  await expectPage(page, ENGLISH.end.allSaved(ENGLISH.end.ended));
   // The result is shown once it is released, and the board has its row.
   await expect(page.locator(".score")).toBeVisible();
 }
@@ -87,7 +84,7 @@ test("the start page tells the candidate their number and the board, whose row t
   const examination = await withBoard();
   const number = await numberOf(examination);
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.start.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.start.heading(CANDIDATE_NAME));
   await expect(page.getByText(BOARD_STRINGS.en.told(number))).toBeVisible();
   const address = page.getByRole("link", { name: /board\.html#/ });
   await expect(address).toHaveAttribute(
@@ -120,7 +117,7 @@ test("the start page tells the candidate their number and the board, whose row t
   await expect(page.getByText(CANDIDATE_NAME)).toHaveCount(0);
   await expect(page.getByText(examination.reference)).toHaveCount(0);
   await reach(page, page.getByRole("region", { name: examination.title }));
-  await checkScreen(page, { pages: STRINGS, board: BOARD_STRINGS.en }, [
+  await checkScreen(page, { pages: ENGLISH, board: BOARD_STRINGS.en }, [
     examination.title,
     number,
     "1",
@@ -190,10 +187,8 @@ test.describe("with a browser that prefers Indonesian", () => {
       "",
     );
     await expect(page.getByText(BOARD_STRINGS.id.empty)).toBeVisible();
-    await checkScreen(
-      page,
-      { pages: INDONESIAN.strings, board: BOARD_STRINGS.id },
-      [examination.title],
-    );
+    await checkScreen(page, { pages: INDONESIAN, board: BOARD_STRINGS.id }, [
+      examination.title,
+    ]);
   });
 });

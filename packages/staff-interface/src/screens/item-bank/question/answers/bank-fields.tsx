@@ -7,7 +7,7 @@ import {
   useFieldIds,
 } from "../../../../components/field-parts.tsx";
 import { Select } from "../../../../components/index.ts";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import type { Faults } from "../faults.ts";
 import { wordsOf } from "../words.ts";
 import type { DraftBank, Place } from "./asked.ts";
@@ -65,12 +65,8 @@ export function Bank({
         most={MAX_WORDS}
         label={words.word}
         addLabel={words.addWord}
-        onChange={(changed) => {
-          onChange({ ...bank, words: changed });
-        }}
-        onAdd={() => {
-          onChange(withWord(bank, taken));
-        }}
+        onChange={(changed) => onChange({ ...bank, words: changed })}
+        onAdd={() => onChange(withWord(bank, taken))}
       />
       <FieldNotes
         ids={ids}
@@ -109,9 +105,7 @@ export function RightWord({
         })),
       ]}
       value={written.some(({ id }) => id === value) ? (value ?? "") : ""}
-      onChange={(chosen) => {
-        onChange(chosen === "" ? undefined : chosen);
-      }}
+      onChange={(chosen) => onChange(chosen === "" ? undefined : chosen)}
       {...(errorMessage === undefined ? {} : { errorMessage })}
     />
   );
@@ -129,16 +123,12 @@ export function BankRows({
         label={words.shownWords}
         lines={bank.words}
         shown={bank.shown}
-        onOrder={(shown) => {
-          onChange({ ...bank, shown });
-        }}
+        onOrder={(shown) => onChange({ ...bank, shown })}
       />
       <Used
         label={words.usedWords}
         lines={bank.words}
-        onChange={(changed) => {
-          onChange({ ...bank, words: changed });
-        }}
+        onChange={(changed) => onChange({ ...bank, words: changed })}
       />
     </>
   );

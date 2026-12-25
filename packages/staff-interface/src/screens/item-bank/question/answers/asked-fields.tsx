@@ -2,7 +2,7 @@
 import { type ReactNode, Suspense, useRef } from "react";
 
 import { useLanguage } from "../../../../locales/localization.tsx";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import {
   Parts,
   reloadPage,
@@ -10,9 +10,10 @@ import {
 } from "../../../../navigation/parts.tsx";
 import { TextFields, usePlaceRows } from "../text-fields.tsx";
 import type { PlacesHandle, TextPlaces } from "../text/text-editor.tsx";
-import { type AnswersProps, FIELDS, HEADS } from "./fields.tsx";
+import { FIELDS, HEADS } from "./fields.tsx";
 import { rightOf, withGapFor } from "./gaps.ts";
 import { MARKS } from "./marking.ts";
+import type { AnswersProps, RowsProps } from "./props.ts";
 
 /** What loads once its kind is chosen, while the rest stays in its place. */
 export function Loading({
@@ -33,7 +34,7 @@ export function Loading({
 export function AskedFields({
   prefix,
   ...props
-}: Omit<AnswersProps, "onUnmark" | "rowRef"> & {
+}: RowsProps & {
   /** What the `id` of each place that is made in its text begins with. */
   readonly prefix: string;
 }): ReactNode {
@@ -53,9 +54,7 @@ export function AskedFields({
       onMade: ({ id, words: before }) => {
         onChange({ gaps: withGapFor(gaps, id, before, spent) });
       },
-      onShow: (id) => {
-        show(`gap-${id}`);
-      },
+      onShow: (id) => show(`gap-${id}`),
     },
     word: {
       kind: "word",
@@ -63,9 +62,7 @@ export function AskedFields({
       prefix,
       taken: [...rightWords, ...spent],
       onMade: () => undefined,
-      onShow: (id) => {
-        show(`marked-${id}`);
-      },
+      onShow: (id) => show(`marked-${id}`),
     },
   };
   const Head = HEADS[kind];
@@ -99,14 +96,10 @@ export function AskedFields({
           ? {}
           : { description: words.marking[marks], places: [places[marks]] })}
         text={text}
-        onText={(changed) => {
-          onChange({ text: changed });
-        }}
+        onText={(changed) => onChange({ text: changed })}
         language={language}
         sounds={sounds}
-        onSounds={(changed) => {
-          onChange({ sounds: changed });
-        }}
+        onSounds={(changed) => onChange({ sounds: changed })}
         arePlayed
         place={place}
         faults={faults}

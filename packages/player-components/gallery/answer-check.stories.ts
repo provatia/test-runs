@@ -1,8 +1,8 @@
 import type { AvailableMoves, ItemKey } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import "../src/later-components.ts";
-import { focusOnceUpdated, SAVE_STATE_IN_INDICATOR } from "./support.ts";
+import "../src/shell/later-components.ts";
+import { focusOnceUpdated } from "./support.ts";
 
 /** What a story of the answer check shows. */
 interface Arguments {
@@ -77,12 +77,6 @@ const META: Meta<Arguments> = {
     absentStates: {
       selected: "A control is carried out at once, and none stays selected.",
       invalid: "The page takes no input that could be refused.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": "The page takes no input that could be read-only.",
-      review: "A completed attempt has no end ahead.",
     },
   },
   args: {

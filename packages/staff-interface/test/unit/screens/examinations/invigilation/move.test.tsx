@@ -4,7 +4,7 @@ import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations
 import { MoveEntryScreen } from "../../../../../src/screens/examinations/invigilation/move.tsx";
 import { answerRequests, drawn, showScreen } from "../../../../support.tsx";
 
-/** platform/staff-interface#Make-up examination of the same title */
+/** platform/staff-interface/examinations#Make-up examination of the same title */
 test("the examinations a candidate may be moved to are told apart by when they open", async () => {
   answerRequests((path) =>
     path.includes("/entries/")
@@ -42,9 +42,7 @@ test("a move says that there is no other examination once every one is read", as
           ),
         );
   });
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   const { host } = showScreen(<MoveEntryScreen id="exm_1" entry="ent_1" />);
   await expect.poll(() => host.querySelector("form") === null).toBe(false);
   await drawn();

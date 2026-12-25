@@ -2,12 +2,12 @@
 import { type ReactNode, useId } from "react";
 
 import { Choice } from "../../../../components/index.ts";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { Bank, BankRows, RightWord } from "./bank-fields.tsx";
 import { choosesNoMoreThanRight } from "./choose.ts";
-import type { AnswersProps, RowsProps } from "./fields.tsx";
-import { choosesOne, rightPlaces } from "./picture.ts";
 import { PicturePlaces } from "./picture-places.tsx";
+import { choosesOne, rightPlaces } from "./picture.ts";
+import type { AnswersProps, RowsProps } from "./props.ts";
 import { Choose, PointsFor } from "./rows.tsx";
 
 /** The places of `draft` to choose, each after the mark that makes it right. */
@@ -55,9 +55,7 @@ export function Places({
           }}
         />
       )}
-      onChange={(changed) => {
-        onChange({ picture: changed });
-      }}
+      onChange={(changed) => onChange({ picture: changed })}
     />
   );
 }
@@ -119,9 +117,7 @@ export function Labels({
           />
         </div>
       )}
-      onChange={(changed) => {
-        onChange({ picture: changed });
-      }}
+      onChange={(changed) => onChange({ picture: changed })}
     >
       <Bank
         bank={bank}
@@ -148,9 +144,7 @@ export function LabelRows(props: RowsProps): ReactNode {
     <>
       <BankRows
         bank={picture.bank}
-        onChange={(bank) => {
-          onChange({ picture: { ...picture, bank } });
-        }}
+        onChange={(bank) => onChange({ picture: { ...picture, bank } })}
       />
       <PointsFor {...props} />
     </>

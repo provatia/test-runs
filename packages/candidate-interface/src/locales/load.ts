@@ -5,8 +5,14 @@ import type { Language, Locale } from "./locale.ts";
 
 /** Loads the locale of each language. */
 export const LOCALES: Readonly<Record<Language, () => Promise<Locale>>> = {
-  en: async () => (await import("./english.ts")).ENGLISH,
-  id: async () => (await import("./indonesian.ts")).INDONESIAN,
+  en: async () => ({
+    language: "en",
+    strings: (await import("./english.ts")).ENGLISH,
+  }),
+  id: async () => ({
+    language: "id",
+    strings: (await import("./indonesian.ts")).INDONESIAN,
+  }),
 };
 
 /** The languages with a locale. */

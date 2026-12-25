@@ -68,7 +68,7 @@ async function shown(screen: ReactNode, said: string) {
   };
 }
 
-/** platform/staff-interface#Refused cohort scores that another must mend */
+/** platform/staff-interface/examinations#Refused cohort scores that another must mend */
 test("cohort scores refused are explained to the results role, which is offered no filled button and no computation", async () => {
   const why = EXAMINATIONS.examinations.cohortRefused(
     EXAMINATIONS.results.cohort.refusals.score_out_of_range,
@@ -92,7 +92,7 @@ test("cohort scores refused are explained to the results role, which is offered 
   expect(scores.text).not.toContain(EXAMINATIONS.results.cohort.computeAgain);
 });
 
-/** platform/staff-interface#Every address as every role */
+/** platform/staff-interface/navigation#Every address as every role */
 test("the results role is led neither to the candidates of an examination nor to a version of a question", async () => {
   const page = await shown(
     <ExaminationScreen id="exm_1" me={RESULTS} />,

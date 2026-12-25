@@ -30,8 +30,8 @@ const DELETED: Organization = {
 };
 
 /**
- * platform/staff-interface#Retention about to be given
- * platform/staff-interface#Retention shortened
+ * platform/staff-interface/settings#Retention about to be given
+ * platform/staff-interface/settings#Retention shortened
  */
 test("a retention given names the first examination it deletes, and one press keeps them all", async () => {
   const words = SETTINGS.closedExaminations;
@@ -97,7 +97,7 @@ test("a retention out of range is refused with the days it may have", async () =
   await expect.poll(() => host.textContent).toContain(words.retentionRule);
 });
 
-/** platform/staff-interface#Page of a closed examination */
+/** platform/staff-interface/settings#Page of a closed examination */
 test("a closed examination says the day it is deleted, and one that is kept says none", async () => {
   const words = EXAMINATIONS.examinations;
   const results = { assignments: [], roles: ["results"], scopes: [] };

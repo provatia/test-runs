@@ -4,13 +4,13 @@
  * of the QTI 3 Best Practices and Implementation Guide lists, which the
  * first test module reports.
  */
+import { nextEvent } from "@provatia/browser-testing/events";
+import type { ResponseId } from "@provatia/kernel-client";
 import {
   type Report,
   reportCount,
   reportsUntil,
-} from "@provatia/browser-testing/api-reports";
-import { nextEvent } from "@provatia/browser-testing/events";
-import type { ResponseId } from "@provatia/kernel-client";
+} from "@provatia/player-testing/api-reports";
 import { beforeAll, expect, test } from "vitest";
 import { commands } from "vitest/browser";
 

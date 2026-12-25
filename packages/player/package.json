@@ -37,6 +37,7 @@
     "@playwright/test": "catalog:",
     "@provatia/browser-testing": "workspace:*",
     "@provatia/kernel-testing": "workspace:*",
+    "@provatia/player-testing": "workspace:*",
     "@storybook/web-components-vite": "catalog:",
     "fast-check": "5.0.1",
     "vite": "catalog:"

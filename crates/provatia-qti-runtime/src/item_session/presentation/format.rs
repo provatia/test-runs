@@ -15,7 +15,8 @@ use std::str::Chars;
 
 use provatia_qti::Canonical;
 
-use super::decimal::{Case, Number};
+use super::decimal::Case;
+use crate::expression::Number;
 
 /// The highest precision a format may give. No conversion of an `i64` or an
 /// `f64` has a nonzero digit past it: the exact value of the smallest

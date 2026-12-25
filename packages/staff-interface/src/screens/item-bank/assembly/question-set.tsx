@@ -15,27 +15,26 @@ import { type FieldRules, RefusalNotice } from "../../../api/refusal.tsx";
 import { Button, Notice, TextField } from "../../../components/index.ts";
 import { Restorable, useSavedDraft } from "../../../forms/drafts.tsx";
 import { Details, useRefusalFocus } from "../../../forms/form.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
 import { useContents } from "./contents.ts";
 import {
+  asChangeOf,
   type Change,
   changed,
-  changeOf,
   type Draft,
   draftOfSet,
-  questionSetOf,
   sectionOf,
-  sectionOfStored,
   type StoredVersion,
 } from "./draft.ts";
 import { GivenFields } from "./given.tsx";
 import { InstructionsField } from "./instructions.tsx";
 import { ItemsEditor } from "./items.tsx";
 import { NO_MEMBERS, refusedMembers, refusedPointers } from "./refused.ts";
+import { questionSetOf, sectionOfStored } from "./request.ts";
 import { saidOfSection } from "./said.ts";
 
 /** The key under which a new question set is kept while it is not sent. */
@@ -56,7 +55,7 @@ const SAVING = {
         : `/v1/question-sets/${draft.changes.content}/versions`,
     body: draft.sections.map(questionSetOf)[0] ?? {},
   }),
-  changeOf,
+  asChangeOf,
 };
 
 /** The editor of the question set kept under `draftKey`. */
@@ -84,9 +83,7 @@ function QuestionSetEditor({
     SAVING,
   );
   const change = useCallback(
-    (made: Change) => {
-      setDraft((before) => changed(before, made));
-    },
+    (made: Change) => setDraft((before) => changed(before, made)),
     [setDraft],
   );
   const [sent, setSent] = useState<Draft>();
@@ -148,9 +145,7 @@ function QuestionSetEditor({
             autoComplete="off"
             isRequired
             value={section.title}
-            onChange={(title) => {
-              settings({ title });
-            }}
+            onChange={(title) => settings({ title })}
             {...(members.includes("title")
               ? { errorMessage: assembly.rules.title }
               : {})}
@@ -181,9 +176,7 @@ function QuestionSetEditor({
           label={assembly.itemSettings}
           value={saidOfSection(section, true, draft, assembly, language)}
           refusal={refusal}
-          onOpen={() => {
-            setWasOpened(true);
-          }}
+          onOpen={() => setWasOpened(true)}
         >
           <GivenFields
             section={section}
@@ -197,9 +190,7 @@ function QuestionSetEditor({
             description={words.instructions}
             isRefused={members.includes("instructions")}
             wasOpened={wasOpened}
-            onChange={(instructions) => {
-              settings({ instructions });
-            }}
+            onChange={(instructions) => settings({ instructions })}
           />
         </Details>
       </div>

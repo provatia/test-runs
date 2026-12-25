@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
-
-import { startPlanetsAttempt } from "../started-attempts.ts";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { openHostPage } from "@provatia/player-testing/host-page";
 
 /**
  * The elements of the page, those of every shadow root included, whose
@@ -34,7 +34,7 @@ test("when the system requests reduced motion, the player shows the next item wi
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const { candidateSessionToken } = await startPlanetsAttempt("motion");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   await openHostPage(page, candidateSessionToken);
   await page.locator('[part="next"]').click();
   await expect(page.getByText("Which planet is the largest?")).toBeVisible();
@@ -45,7 +45,7 @@ test("when the system requests reduced motion, the player shows the next item wi
 test("without the request for reduced motion, the controls animate their changes", async ({
   page,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt("motion-default");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   await openHostPage(page, candidateSessionToken);
   await expect(page.locator('[part="next"]')).toBeVisible();
   expect(await page.evaluate(animatedElements)).toContain("button");

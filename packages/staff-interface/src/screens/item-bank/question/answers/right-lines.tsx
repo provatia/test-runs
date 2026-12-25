@@ -72,9 +72,7 @@ export function RightLines<Line extends DraftOption>({
               describedBy={undefined}
               name={ids.control}
               value={id}
-              onChange={(isRight) => {
-                onRight(id, isRight);
-              }}
+              onChange={(isRight) => onRight(id, isRight)}
             />
           )}
         />

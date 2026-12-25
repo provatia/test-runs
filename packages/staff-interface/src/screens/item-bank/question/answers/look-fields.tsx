@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 
 import { Select, TextField } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import type { DraftLook } from "./asked.ts";
-import type { RowsProps } from "./fields.tsx";
 import { type LookSetting, lookSettings } from "./look.ts";
+import type { RowsProps } from "./props.ts";
 
 /** The most columns the options stand in. */
 const MAX_COLUMNS = 5;
@@ -28,9 +28,7 @@ export function LookOfAnswers({
     label: words[name],
     description: words.usual,
     value: look[name],
-    onChange: (typed: string) => {
-      change({ [name]: typed });
-    },
+    onChange: (typed: string) => change({ [name]: typed }),
   });
   const fields: Readonly<Record<LookSetting, () => ReactNode>> = {
     labels: () => (
@@ -40,9 +38,7 @@ export function LookOfAnswers({
           ["none", "numbers", "small_letters", "capital_letters"] as const
         ).map((value) => ({ value, label: words.labelled[value] }))}
         value={look.labels ?? "none"}
-        onChange={(labels) => {
-          change({ labels });
-        }}
+        onChange={(labels) => change({ labels })}
       />
     ),
     columns: () => (
@@ -54,9 +50,7 @@ export function LookOfAnswers({
           label: String(index + 1),
         }))}
         value={String(look.columns ?? 1)}
-        onChange={(columns) => {
-          change({ columns: Number(columns) });
-        }}
+        onChange={(columns) => change({ columns: Number(columns) })}
       />
     ),
     words_side: () => (
@@ -67,9 +61,7 @@ export function LookOfAnswers({
           label: words.sides[value],
         }))}
         value={look.words_side ?? "top"}
-        onChange={(words_side) => {
-          change({ words_side });
-        }}
+        onChange={(words_side) => change({ words_side })}
       />
     ),
     width: () => (

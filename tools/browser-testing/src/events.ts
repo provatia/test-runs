@@ -12,13 +12,9 @@ export function nextEvent<T extends Event>(
   return eventWithinWait(
     `the event ${type}`,
     (occurred: (event: T) => void) => {
-      const listener = (event: Event) => {
-        occurred(event as T);
-      };
+      const listener = (event: Event) => occurred(event as T);
       target.addEventListener(type, listener);
-      return () => {
-        target.removeEventListener(type, listener);
-      };
+      return () => target.removeEventListener(type, listener);
     },
   );
 }

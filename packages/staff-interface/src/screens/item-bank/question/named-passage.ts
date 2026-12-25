@@ -4,7 +4,7 @@ import type { StoredPassage } from "@provatia/platform-client";
 import { useLoaded } from "../../../api/loading.ts";
 import type { Refusal } from "../../../api/refusal.tsx";
 import { useStrings } from "../../../locales/localization.tsx";
-import { questionStrings } from "../../../locales/question/strings.ts";
+import { questionStrings } from "../../../locales/part-strings.ts";
 import type { Parent } from "../../../navigation/page.tsx";
 import { useQuery } from "../../../navigation/routing.tsx";
 

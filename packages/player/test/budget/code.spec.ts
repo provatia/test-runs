@@ -9,18 +9,21 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 import { expect, type Page, test } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { openHostPage } from "@provatia/player-testing/host-page";
 
 import { FIRST_ITEM_BUDGET_BYTES } from "../../../../scripts/bundles/player-budget.ts";
-import { startPlanetsAttempt } from "../started-attempts.ts";
 import { promptVisibleAt, watchPrompt } from "./prompt-visible.ts";
 
 /** The directory of the bundle the host page loads. */
 const BUNDLE = new URL("../../dist/bundle/", import.meta.url);
 
 /** A PNP document whose interface language is Indonesian. */
-const INDONESIAN_INTERFACE =
-  '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><language-of-interface xml:lang="id"/></access-for-all-pnp>';
+const INDONESIAN_INTERFACE = pnpDocument(
+  '<language-of-interface xml:lang="id"/>',
+);
 
 /** The path of a file of the bundle within it, from its URL. */
 function bundleFile(url: string): string | undefined {
@@ -82,7 +85,7 @@ async function codeBeforeFirstItem(
   return bytes;
 }
 
-for (const [name, language, pnpDocument] of [
+for (const [name, language, document] of [
   ["on a page in English", "en", undefined],
   ["on a page in Indonesian", "id", undefined],
   [
@@ -95,10 +98,9 @@ for (const [name, language, pnpDocument] of [
   test(`at most 56.9 kB of compressed code loads before the first item ${name}`, async ({
     page,
   }) => {
-    const { candidateSessionToken } = await startPlanetsAttempt(
-      `code-${language ?? "pnp"}`,
-      pnpDocument,
-    );
+    const { candidateSessionToken } = await startAttemptOf(PLANETS, {
+      pnpDocument: document,
+    });
     const bytes = await codeBeforeFirstItem(
       page,
       candidateSessionToken,

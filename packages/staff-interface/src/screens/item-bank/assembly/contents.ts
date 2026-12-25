@@ -121,9 +121,7 @@ export function useItemsOfSets(
         }
       });
     }
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [joined, onRead]);
   return read;
 }

@@ -78,9 +78,7 @@ export async function constructInPlainPage(
     frame.addEventListener("load", resolve, { once: true });
   });
   document.body.append(frame);
-  onTestFinished(() => {
-    frame.remove();
-  });
+  onTestFinished(() => frame.remove());
   await loaded;
   // A frame of the page's origin without a sandbox is reachable.
   const page = frame.contentWindow as AmdWindow;
@@ -119,13 +117,8 @@ export async function constructInPlainPage(
       onready: (_instance: PortableInstance, state: string) => {
         ready.resolve(state);
       },
-      ondone: (
-        _instance: PortableInstance,
-        response: unknown,
-        state: string,
-      ) => {
-        done.resolve([response, state]);
-      },
+      ondone: (_instance: PortableInstance, response: unknown, state: string) =>
+        done.resolve([response, state]),
     },
     undefined,
   );

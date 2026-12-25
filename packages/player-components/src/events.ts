@@ -1,3 +1,8 @@
+/**
+ * What the components dispatch. Each event leaves the shadow roots and
+ * bubbles to the host, which listens for it by the `type` of its class, as
+ * the example of {@link ResponseChangedEvent} does.
+ */
 import type { Move } from "@provatia/attempt-controller";
 import type { ItemKey, QtiValue, ResponseId } from "@provatia/kernel-client";
 
@@ -60,17 +65,6 @@ export class ResponseChangedEvent extends Event {
  * renderer to the host, and a {@link ResponseChangedEvent} for the
  * component's response follows it, or a {@link ResponseKeptEvent} where
  * the change does not come.
- *
- * @example
- * ```ts
- * import { ResponseDelayedEvent, loadLocale } from "@provatia/player-components";
- *
- * const item = document.createElement("provatia-item");
- * item.locale = await loadLocale(["en"]);
- * item.addEventListener(ResponseDelayedEvent.type, () => {
- *   console.log("the candidate is typing");
- * });
- * ```
  */
 export class ResponseDelayedEvent extends Event {
   static readonly type = "provatia-response-delayed";
@@ -100,17 +94,6 @@ export class ResponseKeptEvent extends Event {
  * bubbles out of the item renderer to the host, which has the play
  * counted. The item renderer names in `item` the item that showed the
  * interaction, as it does for a `ResponseChangedEvent`.
- *
- * @example
- * ```ts
- * import { MediaPlayedEvent, loadLocale } from "@provatia/player-components";
- *
- * const item = document.createElement("provatia-item");
- * item.locale = await loadLocale(["en"]);
- * item.addEventListener(MediaPlayedEvent.type, (event) => {
- *   console.log(`${event.identifier} played ${event.plays} times`);
- * });
- * ```
  */
 export class MediaPlayedEvent extends Event {
   static readonly type = "provatia-media-played";
@@ -136,17 +119,6 @@ export class MediaPlayedEvent extends Event {
  * The candidate asks to move to another item: dispatched by the navigation,
  * the progress, and the answer check, it bubbles to the host, which makes the
  * move. One that names the item on screen asks to go back to it.
- *
- * @example
- * ```ts
- * import { NavigateEvent, loadLocale } from "@provatia/player-components";
- *
- * const navigation = document.createElement("provatia-navigation");
- * navigation.locale = await loadLocale(["en"]);
- * navigation.addEventListener(NavigateEvent.type, (event) => {
- *   console.log(event.move);
- * });
- * ```
  */
 export class NavigateEvent extends Event {
   static readonly type = "provatia-navigate";
@@ -164,17 +136,6 @@ export class NavigateEvent extends Event {
  * The candidate asks for the page that comes before the end, which shows
  * what is still open: dispatched by the navigation and the progress, it
  * bubbles to the host, which shows a `<provatia-answer-check>`.
- *
- * @example
- * ```ts
- * import { CheckAnswersEvent, loadLocale } from "@provatia/player-components";
- *
- * const navigation = document.createElement("provatia-navigation");
- * navigation.locale = await loadLocale(["en"]);
- * navigation.addEventListener(CheckAnswersEvent.type, () => {
- *   console.log("the candidate asks what is still open");
- * });
- * ```
  */
 export class CheckAnswersEvent extends Event {
   static readonly type = "provatia-check-answers";
@@ -188,17 +149,6 @@ export class CheckAnswersEvent extends Event {
  * The candidate flags a question to come back to it, or takes the flag off:
  * dispatched by the progress, it bubbles to the host, which keeps the flags
  * and gives them to the progress and the answer check.
- *
- * @example
- * ```ts
- * import { FlagItemEvent, loadLocale } from "@provatia/player-components";
- *
- * const progress = document.createElement("provatia-progress");
- * progress.locale = await loadLocale(["en"]);
- * progress.addEventListener(FlagItemEvent.type, (event) => {
- *   console.log(`${event.item} ${event.isFlagged ? "flagged" : "not flagged"}`);
- * });
- * ```
  */
 export class FlagItemEvent extends Event {
   static readonly type = "provatia-flag-item";
@@ -219,17 +169,6 @@ export class FlagItemEvent extends Event {
 /**
  * The candidate asks to end the test: dispatched by the answer check, it
  * bubbles to the host, which ends the attempt.
- *
- * @example
- * ```ts
- * import { EndTestEvent, loadLocale } from "@provatia/player-components";
- *
- * const check = document.createElement("provatia-answer-check");
- * check.locale = await loadLocale(["en"]);
- * check.addEventListener(EndTestEvent.type, () => {
- *   console.log("the candidate asks to end the test");
- * });
- * ```
  */
 export class EndTestEvent extends Event {
   static readonly type = "provatia-end-test";
@@ -245,17 +184,6 @@ export class EndTestEvent extends Event {
  * since the kernel's submission sets its response to true, and by a
  * portable custom interaction that calls `ondone`, it bubbles out of the
  * item renderer to the host, which submits the item.
- *
- * @example
- * ```ts
- * import { SubmitItemEvent, loadLocale } from "@provatia/player-components";
- *
- * const item = document.createElement("provatia-item");
- * item.locale = await loadLocale(["en"]);
- * item.addEventListener(SubmitItemEvent.type, (event) => {
- *   console.log("the candidate asks to submit the item", event.interaction);
- * });
- * ```
  */
 export class SubmitItemEvent extends Event {
   static readonly type = "provatia-submit-item";
@@ -276,17 +204,6 @@ export class SubmitItemEvent extends Event {
 /**
  * The candidate asks to save a comment on the item on screen: dispatched
  * by the comment component, it bubbles to the host, which saves it.
- *
- * @example
- * ```ts
- * import { SaveCommentEvent, loadLocale } from "@provatia/player-components";
- *
- * const comment = document.createElement("provatia-comment");
- * comment.locale = await loadLocale(["en"]);
- * comment.addEventListener(SaveCommentEvent.type, (event) => {
- *   console.log(`the candidate comments: ${event.comment}`);
- * });
- * ```
  */
 export class SaveCommentEvent extends Event {
   static readonly type = "provatia-save-comment";
@@ -304,18 +221,6 @@ export class SaveCommentEvent extends Event {
  * The candidate asked to turn a support on or off: dispatched by a
  * `<provatia-support-toggle>`, it bubbles to the host, which turns the
  * support on or off and gives the components the supports turned on.
- *
- * @example
- * ```ts
- * import { ToggleSupportEvent, loadLocale } from "@provatia/player-components";
- * import "@provatia/player-components/support-toggle";
- *
- * const toggle = document.createElement("provatia-support-toggle");
- * toggle.locale = await loadLocale(["en"]);
- * toggle.addEventListener(ToggleSupportEvent.type, (event) => {
- *   console.log(`${event.support} turned ${event.isOn ? "on" : "off"}`);
- * });
- * ```
  */
 export class ToggleSupportEvent extends Event {
   static readonly type = "provatia-toggle-support";
@@ -345,12 +250,20 @@ export class ToggleSupportEvent extends Event {
  *
  * @example
  * ```ts
- * import { RenderingFailedEvent, loadLocale } from "@provatia/player-components";
+ * import {
+ *   InvalidItemMarkupError,
+ *   RenderingFailedEvent,
+ *   loadLocale,
+ * } from "@provatia/player-components";
  *
  * const item = document.createElement("provatia-item");
  * item.locale = await loadLocale(["en"]);
  * item.addEventListener(RenderingFailedEvent.type, (event) => {
- *   console.log(`part of the item cannot be shown: ${event.error.message}`);
+ *   console.log(
+ *     event.error instanceof InvalidItemMarkupError
+ *       ? `the item is not one the player can show: ${event.error.message}`
+ *       : `part of the item cannot be shown: ${event.error.message}`,
+ *   );
  * });
  * ```
  */

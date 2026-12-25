@@ -1,17 +1,5 @@
-/**
- * The assembly of a test as an author edits it, the changes of it, the
- * request it is sent as, and the place in that request of each section and
- * item, by which the API names what it refuses.
- */
-import type { Assembly, QuestionSet } from "@provatia/platform-client";
-
-import {
-  enteredNumber,
-  enteredPoints,
-  enteredSeconds,
-  writtenSeconds,
-} from "../../../language/entered-number.ts";
-import { isBlank } from "../question/words.ts";
+/** A test, or a question set, as an author edits it, and its changes. */
+import type { Assembly } from "@provatia/platform-client";
 
 /** An item of a section. */
 export interface DraftItem {
@@ -23,16 +11,10 @@ export interface DraftItem {
   readonly version: number | undefined;
 }
 
-/** A question set in a test part, as the API states it. */
-type SetInTest = Extract<
+/** A section that a test states itself. */
+export type WrittenSection = Exclude<
   Assembly["parts"][number]["sections"][number],
   { readonly question_set: string }
->;
-
-/** A section that a test states itself. */
-type WrittenSection = Exclude<
-  Assembly["parts"][number]["sections"][number],
-  SetInTest
 >;
 
 /**
@@ -51,16 +33,6 @@ export const USUAL_RULES: Required<Rules> = {
   may_read_explanations: true,
   may_read_solutions: true,
 };
-
-/**
- * The rules that hold nobody where the answers of a test are sent together,
- * which the API therefore refuses there.
- */
-const OF_SINGLE_ANSWERS: ReadonlySet<string> = new Set<keyof Rules>([
-  "tries",
-  "may_skip",
-  "may_be_incomplete",
-]);
 
 /** The question set that stands in a test in the place of a section. */
 export interface PlacedSet {
@@ -113,11 +85,9 @@ export interface DraftSection {
 /** What the score of a test is. */
 export type ScoreScale = Assembly["score_scale"];
 
-/** The scores of a test that candidates read. */
-type ShownScores = NonNullable<Assembly["scores_shown"]>;
-
 /** What candidates read: the total alone, or a score of each of these too. */
-export type ScoresShown = "total" | NonNullable<ShownScores["each"]>;
+export type ScoresShown =
+  "total" | NonNullable<NonNullable<Assembly["scores_shown"]>["each"]>;
 
 /** The assembly. */
 export interface Draft {
@@ -528,264 +498,6 @@ export function changed(draft: Draft, change: Change): Draft {
   }
 }
 
-/** The time of `seconds`, if any, as it is entered. */
-function timeOf(seconds: number | undefined): string {
-  return seconds === undefined ? "" : writtenSeconds(seconds);
-}
-
-/** The draft of a question set in a test, titled `title`. */
-function setDraftOf(set: SetInTest, title: string): DraftSection {
-  return {
-    ...sectionOfSet({ id: set.question_set, version: set.version }, title),
-    qtiIdentifier: set.qti_identifier ?? "",
-    passScore: set.pass_score?.toString() ?? "",
-  };
-}
-
-/** The draft of a section, as the API returns it. */
-function sectionDraftOf(section: WrittenSection): DraftSection {
-  return {
-    ...sectionOf([]),
-    title: section.title,
-    qtiIdentifier: section.qti_identifier ?? "",
-    timeLimit: timeOf(section.time_limit_seconds),
-    instructions: section.instructions ?? "",
-    rules: section.rules ?? {},
-    passScore: section.pass_score?.toString() ?? "",
-    items: section.items.map((each) => ({
-      key: crypto.randomUUID(),
-      item: each.item,
-      version: each.version,
-    })),
-    isShuffled: section.shuffle,
-    select: section.select?.toString() ?? "",
-  };
-}
-
-/** The titles of the question sets of a test, by their identifiers. */
-type SetTitles = ReadonlyMap<string, string>;
-
-/**
- * The draft of the assembly `assembly`, as the API returns it, with the
- * labels `proposed` for what it does not state, whose question sets have the
- * titles `setTitles`.
- */
-export function draftOf(
-  assembly: Assembly,
-  proposed: ProposedLabels,
-  setTitles: SetTitles = new Map(),
-): Draft {
-  const shown = assembly.scores_shown;
-  const sections = assembly.parts.flatMap((part) =>
-    part.sections.map((stated, index): DraftSection => {
-      const section =
-        "question_set" in stated
-          ? setDraftOf(
-              stated,
-              setTitles.get(stated.question_set) ?? stated.question_set,
-            )
-          : sectionDraftOf(stated);
-      const held = { ...section, rules: { ...part.rules, ...section.rules } };
-      return index > 0
-        ? held
-        : {
-            ...held,
-            closesBefore: true,
-            part: {
-              qtiIdentifier: part.qti_identifier ?? "",
-              title: part.title === section.title ? undefined : part.title,
-              rules: part.rules ?? {},
-            },
-          };
-    }),
-  );
-  const [only] = sections;
-  return {
-    title: assembly.title,
-    navigation: assembly.navigation_mode,
-    explanations: assembly.explanations_shown,
-    timeLimit: timeOf(assembly.time_limit_seconds),
-    leastTime: timeOf(assembly.least_time_seconds),
-    instructions: assembly.instructions ?? "",
-    scale: assembly.score_scale,
-    passScore: assembly.pass_score?.toString() ?? "",
-    passLabel: assembly.pass_label ?? proposed.passed,
-    scoresShown: shown?.each ?? "total",
-    totalLabel: shown?.total_label ?? proposed.total,
-    withoutTopicLabel: shown?.without_topic_label ?? proposed.withoutTopic,
-    sections:
-      sections.length === 1 &&
-      only?.questionSet === undefined &&
-      only?.title === assembly.title
-        ? [{ ...only, title: "" }]
-        : sections,
-  };
-}
-
-/** The member of the QTI identifier `identifier`, as entered. */
-function identified(identifier: string): object {
-  const trimmed = identifier.trim();
-  return trimmed === "" ? {} : { qti_identifier: trimmed };
-}
-
-/** The scores of `draft` that candidates read. */
-function shownScores(draft: Draft): ShownScores {
-  const { scoresShown: each, totalLabel, withoutTopicLabel } = draft;
-  return {
-    total_label: totalLabel,
-    ...(each === "total" ? {} : { each }),
-    ...(each === "topic"
-      ? { without_topic_label: withoutTopicLabel.trim() }
-      : {}),
-  };
-}
-
-/** The member of the time limit `timeLimit`, as entered. */
-function limited(timeLimit: string): object {
-  return timeLimit.trim() === ""
-    ? {}
-    : { time_limit_seconds: enteredSeconds(timeLimit) };
-}
-
-/** The member of the instructions `markup`. */
-function instructed(markup: string): object {
-  return isBlank(markup) ? {} : { instructions: markup };
-}
-
-/**
- * The member of those of `rules` that are others than `inherited`, of a test
- * that takes answers one by one if `isSingle`.
- */
-function ruled(rules: Rules, isSingle: boolean, inherited: Rules = {}): object {
-  const whole = { ...USUAL_RULES, ...rules };
-  const before = { ...USUAL_RULES, ...inherited };
-  const stated = (Object.keys(USUAL_RULES) as (keyof Rules)[]).filter(
-    (rule) =>
-      whole[rule] !== before[rule] &&
-      (isSingle || !OF_SINGLE_ANSWERS.has(rule)),
-  );
-  return stated.length === 0
-    ? {}
-    : {
-        rules: Object.fromEntries(stated.map((rule) => [rule, whole[rule]])),
-      };
-}
-
-/** The member of the least score `passScore`, as entered. */
-function passing(passScore: string): object {
-  return passScore.trim() === ""
-    ? {}
-    : { pass_score: enteredPoints(passScore) };
-}
-
-/** What a request states of what `section` gives of its items. */
-function given({
-  isShuffled,
-  select,
-}: Pick<DraftSection, "isShuffled" | "select">): object {
-  return {
-    ...(isShuffled ? { shuffle: true } : {}),
-    ...(select.trim() === "" ? {} : { select: enteredNumber(select) }),
-  };
-}
-
-/** What a request states of an item. */
-function sentItem({ item, version }: DraftItem): object {
-  return { item, ...(version === undefined ? {} : { version }) };
-}
-
-/** The title of `section` in `draft`: that of the test where it has none. */
-function titleOf(draft: Draft, { title }: DraftSection): string {
-  return title.trim() === "" && draft.sections.length === 1
-    ? draft.title
-    : title;
-}
-
-/** What a request states of `section` of `draft`, in a part with the rules `ofPart`. */
-function sentSection(
-  draft: Draft,
-  section: DraftSection,
-  ofPart: Rules,
-): object {
-  const { questionSet } = section;
-  const scored = {
-    ...identified(section.qtiIdentifier),
-    ...passing(section.passScore),
-  };
-  if (questionSet !== undefined) {
-    const { id, version } = questionSet;
-    return {
-      question_set: id,
-      ...(version === undefined ? {} : { version }),
-      ...scored,
-    };
-  }
-  return {
-    title: titleOf(draft, section),
-    ...scored,
-    ...limited(section.timeLimit),
-    ...instructed(section.instructions),
-    ...ruled(section.rules, takesSingleAnswers(draft), ofPart),
-    items: section.items.map(sentItem),
-    ...given(section),
-  };
-}
-
-/** What a request states of the test part of `sections` in `draft`. */
-function sentPart(draft: Draft, sections: readonly DraftSection[]): object {
-  const [first] = sections;
-  const kept = sections.find(({ part }) => part !== undefined)?.part;
-  const set = sections.find(({ questionSet }) => questionSet !== undefined);
-  const rules = set?.rules ?? kept?.rules ?? {};
-  return {
-    title: kept?.title ?? (first && titleOf(draft, first)),
-    ...identified(kept?.qtiIdentifier ?? ""),
-    ...ruled(rules, takesSingleAnswers(draft)),
-    sections: sections.map((section) => sentSection(draft, section, rules)),
-  };
-}
-
-/** The body of the request that assembles a test from `draft`, or revises it. */
-export function assemblyOf(draft: Draft): object {
-  return {
-    title: draft.title,
-    navigation_mode: draft.navigation,
-    explanations_shown: draft.explanations,
-    ...limited(draft.timeLimit),
-    ...(draft.leastTime.trim() === ""
-      ? {}
-      : { least_time_seconds: enteredSeconds(draft.leastTime) }),
-    ...instructed(draft.instructions),
-    scores_shown: shownScores(draft),
-    score_scale: draft.scale,
-    ...passing(draft.passScore),
-    ...(hasPassScore(draft) ? { pass_label: draft.passLabel.trim() } : {}),
-    parts: partsOf(draft.sections).map((part) => sentPart(draft, part)),
-  };
-}
-
-/**
- * The pointer of each section and item of `draft` in the request it is sent
- * as, by its key, so that a refusal stays with what it names wherever the
- * author moves it.
- */
-export function pointersOf(draft: Draft): ReadonlyMap<string, string> {
-  return new Map(
-    partsOf(draft.sections).flatMap((part, partIndex) =>
-      part.flatMap((section, index) => {
-        const pointer = `/parts/${String(partIndex)}/sections/${String(index)}`;
-        return [
-          [section.key, pointer] as const,
-          ...section.items.map(
-            (item, place) =>
-              [item.key, `${pointer}/items/${String(place)}`] as const,
-          ),
-        ];
-      }),
-    ),
-  );
-}
-
 /**
  * The draft of a question set of `section`: a test of it alone, so that its
  * items are added, moved, and removed as those of a section are.
@@ -798,32 +510,6 @@ export function draftOfSet(section: DraftSection): Draft {
   };
 }
 
-/** The section of `set`, as the API returns a question set. */
-export function sectionOfStored(set: QuestionSet): DraftSection {
-  return {
-    ...sectionOf([]),
-    title: set.title,
-    instructions: set.instructions ?? "",
-    items: set.items.map(({ item, version }) => ({
-      key: crypto.randomUUID(),
-      item,
-      version,
-    })),
-    isShuffled: set.shuffle,
-    select: set.select?.toString() ?? "",
-  };
-}
-
-/** The body of the request that stores `section` as a question set. */
-export function questionSetOf(section: DraftSection): object {
-  return {
-    title: section.title,
-    ...instructed(section.instructions),
-    items: section.items.map(sentItem),
-    ...given(section),
-  };
-}
-
 /** What the API answers of a test or a question set that was stored. */
 export interface StoredVersion {
   readonly id: string;
@@ -831,7 +517,7 @@ export interface StoredVersion {
 }
 
 /** `draft` as a change of `stored`, an earlier state of it. */
-export function changeOf(
+export function asChangeOf(
   draft: Draft,
   { id: content, version }: StoredVersion,
 ): Draft {

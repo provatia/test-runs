@@ -4,12 +4,12 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::content::BodyPart;
-use crate::content_inspection::ValueType;
 use crate::diagnostics::Location;
 use crate::item::AssessmentItem;
 use crate::simple_types::Identifier;
 use crate::validate::expressions::{Resolution, Scope};
 use crate::validate::{DeclarationRules, Report, Unique, Variable, VariableKind};
+use crate::variables::ValueType;
 use crate::variables::{BaseType, Cardinality};
 
 /// The built-in variables of an item: `QTI_CONTEXT` (QTI 3.0.1 information

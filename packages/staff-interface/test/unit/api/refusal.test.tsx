@@ -23,7 +23,7 @@ test("a staff member of a suspended organisation reads that its service is suspe
   );
 });
 
-/** platform/staff-interface#Too many requests of one address */
+/** platform/staff-interface/loading#Too many requests of one address */
 test.each([
   ["no answer", 0, ENGLISH.unavailable],
   ["too many requests of one network", 429, ENGLISH.tooManyRequests],

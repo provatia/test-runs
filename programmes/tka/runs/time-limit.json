@@ -1,8 +1,5 @@
 {
   "title": "Bahasa Indonesia closes 75 minutes after it starts and Fisika 60 minutes after it starts, each refusing an answer a second later and going on, and the answers given before count",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-10-26T07:00:00+07:00",
     "seed": 1,

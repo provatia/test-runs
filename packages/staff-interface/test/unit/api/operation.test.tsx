@@ -45,9 +45,7 @@ function operationOf(options?: Parameters<typeof useOperation>[0]) {
         { status },
       );
     });
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   return {
     sent,
     press: (row: string) =>
@@ -139,7 +137,7 @@ test("what others take back too, as a pause, is another request at each press, a
   expect(await keyOf(press("5 minutes"))).toBe(added);
 });
 
-/** platform/staff-interface#Role taken away meanwhile */
+/** platform/staff-interface/actions#Role taken away meanwhile */
 test("a change is sent on the tag it was read with, and read again once refused for another's", async () => {
   const { sent, change, refuseNext, refusal } = operationOf();
   const renew = vi.fn(() => Promise.resolve());
@@ -159,9 +157,7 @@ test("a file the browser can no longer read, as one corrected since it was chose
   const reading = vi
     .spyOn(Blob.prototype, "arrayBuffer")
     .mockRejectedValue(new DOMException("changed", "NotReadableError"));
-  onTestFinished(() => {
-    reading.mockRestore();
-  });
+  onTestFinished(() => reading.mockRestore());
   expect(await upload(new Blob(["changed"]))).toBeUndefined();
   await drawn();
   expect(sent).toEqual([]);
@@ -197,9 +193,7 @@ test("a change refused since a colleague's came first is told of once theirs is 
       }
       return Response.json({}, { headers: { etag: `"${String(reads)}"` } });
     });
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   const held: { operation?: Operation; change?: () => Promise<unknown> } = {};
   function Holder(): ReactNode {
     const operation = useOperation();

@@ -1,7 +1,7 @@
 /**
- * The question who a staff member is, over the screen they are on, whenever
- * a request asks it (`specs/platform/staff-interface` "Confirmation where it
- * is asked for"). It loads when it is first asked.
+ * The question who a staff member is, over the screen they are on, whenever a
+ * request asks it (`specs/platform/staff-interface/actions` "Confirmation where
+ * it is asked for"). It loads when it is first asked.
  */
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -36,9 +36,7 @@ export function IdentityAsking(): ReactNode {
       act={asked.act}
       onAnswered={(isConfirmed) => {
         // The focus is back where it was before the requests go on.
-        flushSync(() => {
-          setAsked(undefined);
-        });
+        flushSync(() => setAsked(undefined));
         for (const goOn of waiting.current.splice(0)) {
           goOn(isConfirmed);
         }

@@ -1,6 +1,6 @@
 import type { QtiValue } from "@provatia/kernel-client";
 
-import { responseOf, valuesOf } from "./values.js";
+import { responseOf, valuesOf } from "../content/response-values.js";
 
 /**
  * A choice that takes part in associations, as its QTI element declares

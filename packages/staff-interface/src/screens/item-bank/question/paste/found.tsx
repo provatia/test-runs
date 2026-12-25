@@ -5,7 +5,7 @@
 import { Fragment, type ReactNode } from "react";
 
 import { Highlight, Select, TextField } from "../../../../components/index.ts";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { isPoints, twinOf } from "../answers/asked.ts";
 import { bestOf, type PlainQuestion } from "./plain-question.ts";
 import type { Block, LeftOut } from "./reading.ts";

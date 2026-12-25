@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { checkAnswers } from "@provatia/browser-testing/end-test";
 import { changeThrough } from "@provatia/platform-testing/staff-screens";
+import { checkAnswers } from "@provatia/player-testing/end-test";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
 
 import { enterCode, expectPage } from "../../steps/candidate.ts";

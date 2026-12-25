@@ -36,8 +36,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
     test.use({ locale: browserLocale });
 
     /**
-     * platform/staff-interface#Question exchanged by keyboard
-     * platform/staff-interface#Corrected question of an imported test
+     * platform/staff-interface/tests#Question exchanged by keyboard
+     * platform/staff-interface/tests#Corrected question of an imported test
      */
     test("a question of an imported test is exchanged for one of the same points, and later for its corrected version, with the keyboard alone, each screen passing the screen check", async ({
       page,

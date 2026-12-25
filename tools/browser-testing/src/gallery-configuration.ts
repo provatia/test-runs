@@ -1,19 +1,16 @@
 /**
- * The Playwright configurations of screenshots under test, one of which the
- * `test/gallery/playwright.config.ts` of a package exports: the paths here
- * are relative to that directory.
+ * The Playwright configurations of screenshots under test, one of which
+ * `playwright.config.ts` exports in the `test/gallery/` or `test/pictures/`
+ * of a package: the paths here are relative to that directory.
  */
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 
-import { freePort } from "./ports.ts";
+import { fakeMicrophone } from "./microphone.ts";
+import { runPort } from "./ports.ts";
 
-// The port the built gallery is served on: free when the run starts, so that
-// runs share a machine. Each worker evaluates this file again with the
-// runner's environment, and so takes the runner's port.
-const port = (process.env["PROVATIA_GALLERY_PORT"] ??= String(
-  await freePort(),
-));
+/** The port the built gallery is served on. */
+const port = await runPort("PROVATIA_GALLERY_PORT");
 
 /** The script that serves a built gallery. */
 const SERVER = fileURLToPath(new URL("serve-gallery.ts", import.meta.url));
@@ -56,10 +53,9 @@ export const SCREENSHOT_CONFIGURATION = defineConfig({
         // corners of a button came in two shades over 16 runs of one page,
         // and in one with this.
         "--disable-partial-raster",
-        // A fake microphone, which the browser refuses every story, so that
-        // the recording interaction shows the same state on any machine.
-        "--use-fake-device-for-media-stream",
-        "--use-fake-ui-for-media-stream=deny",
+        // Refused to every story, so that the recording interaction shows
+        // the same state on any machine.
+        ...fakeMicrophone(false).args,
       ],
     },
   },

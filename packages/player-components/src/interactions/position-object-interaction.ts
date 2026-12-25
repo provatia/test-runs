@@ -256,9 +256,7 @@ class ProvatiaPositionObjectInteraction extends PointInteraction {
       <div
         class="provatia-pick object"
         data-drag-equivalent="surface"
-        @pointerdown=${(event: PointerEvent) => {
-          this.#drag(event);
-        }}
+        @pointerdown=${(event: PointerEvent) => this.#drag(event)}
         @dragstart=${(event: DragEvent) => {
           // The object is dragged by the pointer, not by the browser.
           event.preventDefault();

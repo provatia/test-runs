@@ -38,7 +38,7 @@ Before the first release, a lawyer reads:
 |---|---|
 | The division of the licences above, and the agreement contributors sign | Whether they hold |
 | The `allow` list of `deny.toml`, and the notices above | Whether a released executable or bundle may carry these licences from its dependencies, and the notices meet their conditions |
-| The style values of `packages/player-components/src/item/shared-css.ts`, from Section 2 of the QTI shared vocabulary | Whether they need more than the licence of the 1EdTech specification |
+| The style values of `packages/player-components/src/content/shared-css.ts`, from Section 2 of the QTI shared vocabulary | Whether they need more than the licence of the 1EdTech specification |
 | The passages quoted from the standards, most of them 1EdTech's: a sentence or a few for each reading of `conformance/interpretations.md`, and for each source of the information model that a fixture of `conformance/fixtures/` cites | Whether the licences of the standards allow this much to be quoted |
 | What an [operator tells its customers](data-protection.md#what-an-operator-tells-its-customers) | Which of its answers need an agreement, and whether its customers may name a test after a testing programme |
 | The names of the testing programmes, as their owners give them, in the directories, sheets, and matrix of `programmes/`: SKD CPNS, PPPK, UTBK SNBT, TKA, TOEFL ITP, IELTS Academic, TOEFL iBT, Seleksi Kedinasan, SKB CPNS, SIMAK UI, TBS LPDP, UKBI Adaptif, JFT-Basic, JLPT, EPS-TOPIK, TOEIC, PTE Academic, IELTS General Training, and IELTS for UKVI | Whether Provatia may use them so |

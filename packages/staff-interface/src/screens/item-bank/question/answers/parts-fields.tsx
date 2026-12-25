@@ -4,9 +4,11 @@ import { type ReactNode, useRef } from "react";
 import { Button, OrderedList, Select } from "../../../../components/index.ts";
 import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
-import { itemBankStrings } from "../../../../locales/item-bank/strings.ts";
 import { useStrings } from "../../../../locales/localization.tsx";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import {
+  itemBankStrings,
+  questionStrings,
+} from "../../../../locales/part-strings.ts";
 import { useToast } from "../../../../toast.tsx";
 import type { Faults } from "../faults.ts";
 import { AskedFields, Loading } from "./asked-fields.tsx";
@@ -19,7 +21,7 @@ import {
   type Place,
   withMoved,
 } from "./asked.ts";
-import { type AnswersProps, ROWS } from "./fields.tsx";
+import { ROWS } from "./fields.tsx";
 import { LookOfAnswers } from "./look-fields.tsx";
 import { withKind } from "./marking.ts";
 import {
@@ -32,6 +34,7 @@ import {
   prefixOf,
   within,
 } from "./parts.ts";
+import type { AnswersProps } from "./props.ts";
 import { PointsField } from "./rows.tsx";
 
 /** The fields of `part`, as its question has it. */
@@ -62,9 +65,7 @@ function PartFields({
           label: names[value],
         }))}
         value={kind}
-        onChange={(chosen) => {
-          onChange(withKind(part, chosen));
-        }}
+        onChange={(chosen) => onChange(withKind(part, chosen))}
       />
       <AskedFields {...props} prefix={prefixOf(id)} />
       {isScored && hasPoints(part) ? <PointsField {...props} /> : null}
@@ -109,9 +110,7 @@ export function PartsOfQuestion({
         moveUpLabel={order.moveUp}
         moveDownLabel={order.moveDown}
         movedText={order.movedTo}
-        onMove={(from, to) => {
-          change(withMoved(parts, from, to));
-        }}
+        onMove={(from, to) => change(withMoved(parts, from, to))}
       >
         {(part, index) => (
           <>
@@ -130,9 +129,7 @@ export function PartsOfQuestion({
                 label={words.removePart(index + 1)}
                 onPress={() => {
                   gone.current = [...gone.current, part.id];
-                  removeOne(() => {
-                    change(parts.toSpliced(index, 1));
-                  });
+                  removeOne(() => change(parts.toSpliced(index, 1)));
                   say(words.removedPart(index + 1), () => {
                     change(now.current.toSpliced(index, 0, part));
                   });

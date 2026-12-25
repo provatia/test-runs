@@ -4,11 +4,10 @@ import type { ReactNode } from "react";
 import { useFieldIds } from "../../../../components/field-parts.tsx";
 import { Button, Checkbox, Select } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { isBlank, placesOf, wordsOf } from "../words.ts";
 import { type DraftGap, MAX_OPTIONS, written } from "./asked.ts";
 import { Bank, BankRows, RightWord } from "./bank-fields.tsx";
-import type { AnswersProps, RowsProps } from "./fields.tsx";
 import {
   dashesOf,
   gapFaults,
@@ -19,6 +18,7 @@ import {
   withChoice,
   withGap,
 } from "./gaps.ts";
+import type { AnswersProps, RowsProps } from "./props.ts";
 import { RightLines } from "./right-lines.tsx";
 import { PointsFor, Shown } from "./rows.tsx";
 import { TypedAnswer } from "./typed-fields.tsx";
@@ -39,18 +39,14 @@ export function GapsFilled({
           { value: "typed", label: filled.typed },
         ]}
         value={gaps.filled}
-        onChange={(chosen) => {
-          onChange({ gaps: { ...gaps, filled: chosen } });
-        }}
+        onChange={(chosen) => onChange({ gaps: { ...gaps, filled: chosen } })}
       />
       {gaps.filled === "typed" ? (
         <Checkbox
           label={filled.dashes}
           description={filled.dashesDescription}
           isSelected={gaps.hasDashes}
-          onChange={(hasDashes) => {
-            onChange({ gaps: { ...gaps, hasDashes } });
-          }}
+          onChange={(hasDashes) => onChange({ gaps: { ...gaps, hasDashes } })}
         />
       ) : null}
     </>
@@ -91,23 +87,15 @@ function Gap({
             isOne
             rights={[gap.right]}
             rightLabel={words.isRightChoice}
-            onRight={(right) => {
-              change({ right });
-            }}
-            onChange={(choices) => {
-              change({ choices });
-            }}
-            onAdd={() => {
-              change(withChoice(gap, spent));
-            }}
+            onRight={(right) => change({ right })}
+            onChange={(choices) => change({ choices })}
+            onAdd={() => change(withChoice(gap, spent))}
           />
           <Shown
             label={words.shown}
             lines={gap.choices}
             shown={gap.shown}
-            onOrder={(shown) => {
-              change({ shown });
-            }}
+            onOrder={(shown) => change({ shown })}
           />
         </>
       );
@@ -118,9 +106,7 @@ function Gap({
             label={words.rightWord}
             bank={gaps.bank}
             value={gap.word}
-            onChange={(word) => {
-              change({ word });
-            }}
+            onChange={(word) => change({ word })}
             {...faults.at(at("word"))}
           />
         </div>
@@ -174,9 +160,7 @@ export function Gaps(props: AnswersProps): ReactNode {
           language={language}
           place={place}
           faults={faults}
-          onChange={(bank) => {
-            onChange({ gaps: { ...gaps, bank } });
-          }}
+          onChange={(bank) => onChange({ gaps: { ...gaps, bank } })}
         />
       ) : null}
       {places.length === 0 ? null : (
@@ -198,12 +182,7 @@ export function Gaps(props: AnswersProps): ReactNode {
                 >
                   <Gap {...props} id={id} />
                   <div>
-                    <Button
-                      variant="text"
-                      onPress={() => {
-                        onUnmark(id);
-                      }}
-                    >
+                    <Button variant="text" onPress={() => onUnmark(id)}>
                       {words.unmakeGap}
                     </Button>
                   </div>
@@ -228,9 +207,7 @@ export function GapRows(props: RowsProps): ReactNode {
       {gaps.filled === "from_bank" ? (
         <BankRows
           bank={gaps.bank}
-          onChange={(bank) => {
-            onChange({ gaps: { ...gaps, bank } });
-          }}
+          onChange={(bank) => onChange({ gaps: { ...gaps, bank } })}
         />
       ) : null}
       <PointsFor {...props} />

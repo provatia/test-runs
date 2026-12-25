@@ -44,8 +44,7 @@ use super::simple_type::{
     ANY, ID, IDREF, LANGUAGE, NMTOKEN, NMTOKENS, NON_NEGATIVE_INTEGER, POSITIVE_INTEGER, QNAME,
     SimpleType, pattern,
 };
-use crate::read::FromText;
-use crate::simple_types::Decimal;
+use crate::simple_types::{Decimal, FromText};
 
 pub(crate) const NAMESPACE: &str = "http://www.w3.org/2001/10/synthesis";
 

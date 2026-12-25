@@ -23,7 +23,7 @@ On macOS, Chromium asks the system for a microphone even for its fake one, which
 
 | Command | Runs |
 |---|---|
-| `pnpm check` | Every check that needs no service: formats, lints, types, documentation, the specs, the licences and the layers of the crates, the conventions of `scripts/check-*.ts`, and the [testing programmes](../programmes/README.md#commands) |
+| `pnpm check` | Every check that needs no service: formats, which `pnpm format` writes, lints, types, documentation, the specs, the licences and the layers of the crates, the conventions of `scripts/check-*.ts`, and the [testing programmes](../programmes/README.md#commands) |
 | `cargo test --workspace` | The Rust tests, but those against a running kernel |
 | `pnpm -r test` | The npm packages' tests, but those against a running kernel |
 | `pnpm test-with-kernel` | Every suite [against a kernel](#suites-against-a-kernel), which it builds and serves; or those named after it, such as `pnpm test-with-kernel packages/player tools/end-to-end/launch`; or a command, such as `pnpm test-with-kernel bash`, a shell in which `PROVATIA_URL` names the kernel and `PROVATIA_CREDENTIAL` holds a credential with every scope |
@@ -44,7 +44,7 @@ A task names these checks by their names:
 | Check | Of | Shows |
 |---|---|---|
 | Input | An interaction | Its [rendering fixtures](../conformance/README.md#rendering-fixtures) pass by pointer, by touch, by keyboard, and through its equivalent without dragging where it has one |
-| Component | A component | Its gallery entry shows each state that `specs/player/design-system` "Component gallery" lists, or says why it has none; its visual test passes in the light, dark, and high-contrast themes; axe-core finds no violation; and `pnpm check-component-styles` and `pnpm check-gallery` pass |
+| Component | A component | Its gallery entry shows each of its states, or says why it lacks one that `specs/player/design-system` "Component gallery" names for all; its visual test passes in the light, dark, and high-contrast themes; axe-core finds no violation; and `pnpm check-component-styles` and `pnpm check-gallery` pass |
 | Screen | A screen | Playwright performs each of its operations by keyboard alone; axe-core finds no violation of WCAG 2.2 level A or AA in the three themes; nothing scrolls sideways at 320 CSS pixels; every string shows in English and in Indonesian; and every request is one the API description names |
 | Growth | An operation | On collections of two sizes, the larger sends no more statements and no more requests to another service; and an element of a list takes no more than its texts and 512 bytes |
 | API | An operation of the assessment platform | Every response its tests receive validates against the API description, and its page of `docs/platform-api/` shows it with a request and a response that run in CI |
@@ -99,7 +99,7 @@ The advisories and the licences of the dependencies, and the layers of the crate
 
 ## Screen reader run
 
-The run checks what VoiceOver says of the player, for `specs/player/accessibility` "Keyboard and screen reader operation" and "Content alternatives exposed", and of the interfaces of the assessment platform, for `specs/platform/candidate-interface` "Accessibility of the candidate pages" and `specs/platform/staff-interface` "Keyboard and screen reader operation". Guidepup drives VoiceOver and Playwright the browser, from `test/screen-reader/` of [`@provatia/player`](../packages/player/README.md#tests), [`@provatia/candidate-interface`](../packages/candidate-interface/README.md#tests), and [`@provatia/staff-interface`](../packages/staff-interface/README.md#tests), and from the suite [`screen-reader`](../tools/end-to-end/README.md#screen-reader) of the end-to-end tests:
+The run checks what VoiceOver says of the player, for `specs/player/accessibility` "Keyboard and screen reader operation" and "Content alternatives exposed", and of the interfaces of the assessment platform, for `specs/platform/candidate-interface` "Accessibility of the candidate pages" and `specs/platform/staff-interface/accessibility` "Keyboard and screen reader operation". Guidepup drives VoiceOver and Playwright the browser, from `test/screen-reader/` of [`@provatia/player`](../packages/player/README.md#tests), [`@provatia/candidate-interface`](../packages/candidate-interface/README.md#tests), and [`@provatia/staff-interface`](../packages/staff-interface/README.md#tests), and from the suite [`screen-reader`](../tools/end-to-end/README.md#screen-reader) of the end-to-end tests:
 
 | Test | Checks |
 |---|---|
@@ -183,10 +183,9 @@ A test or a check compares each with what its command writes:
 
 | File | Command |
 |---|---|
-| `crates/provatia-platform/src/content/test_templates/written/` | `cargo run --package provatia-programmes -- write <programme>`, such as `skd-cpns` |
+| `crates/provatia-platform/src/content/test_templates/written/`, `programmes/coverage-matrix.md` | `cargo run --package provatia-programmes -- write` |
 | `docs/kernel-api/openapi.json` | `cargo run --package provatia-kernel -- openapi > docs/kernel-api/openapi.json` |
 | `docs/platform-api/openapi.json` | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json` |
-| `packages/kernel-client/src/openapi.ts`, `packages/platform-client/src/openapi.ts` | `pnpm -r generate-types`, after the two above |
 | `conformance/reports/` | [Conformance report](../conformance/README.md#conformance-report) |
 | `crates/provatia-qti-runtime/tests/qti_runtime/corpus/` | `PROVATIA_WRITE_CORPUS=<fixture> cargo test --package provatia-qti-runtime corpus`, such as `submission/individual` |
 | The screenshots of a gallery, `packages/*/test/gallery/screenshots/` | `scripts/test-gallery.sh packages/<package> --update-snapshots`, after looking at what changed |

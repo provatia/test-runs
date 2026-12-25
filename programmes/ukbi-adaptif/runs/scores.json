@@ -1,8 +1,5 @@
 {
   "title": "A right answer scores 1, a correction 1 only where its wrong part and its correction are both right; the 20 points of Paket 1 give 326 on the scale and the predikat VI Marginal, and Menulis and Berbicara meet nobody who did not choose them",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-14T08:00:00+07:00",
     "seed": 1

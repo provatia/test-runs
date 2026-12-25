@@ -3,12 +3,12 @@ import { useState } from "react";
 
 import { ENGLISH } from "../src/locales/english.ts";
 import { LocaleContext } from "../src/locales/localization.tsx";
-import { textEditorStrings } from "../src/locales/text-editor/strings.ts";
+import { textEditorStrings } from "../src/locales/part-strings.ts";
 import {
   TextEditor,
   type TextEditorProps,
 } from "../src/screens/item-bank/question/text/text-editor.tsx";
-import { FocusFrame, NO_RESPONSE } from "./support.tsx";
+import { FocusFrame } from "./support.tsx";
 
 /** The editor in the strings of a screen in English, which holds its text. */
 function Editor(props: TextEditorProps) {
@@ -34,11 +34,6 @@ const META: Meta<typeof TextEditor> = {
     absentStates: {
       disabled: "A question is written, or its page has no editor.",
       selected: "A text editor holds the text typed, and no selection.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      review: NO_RESPONSE,
     },
   },
   args: {

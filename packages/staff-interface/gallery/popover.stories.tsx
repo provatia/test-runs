@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 import { Button } from "../src/components/button.tsx";
 import { Popover } from "../src/components/popover.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** Shows `children` with its popover open, once it is rendered. */
 function OpenFrame({ children }: { readonly children: ReactNode }): ReactNode {
@@ -34,12 +34,6 @@ const META: Meta<typeof Popover> = {
       selected: "What is chosen is the text of its button, or a screen's.",
       disabled: "A popover with nothing to offer is not shown.",
       invalid: "The form a blank stands in says what is to be chosen.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": "A button holds no value to show without changing it.",
-      review: NO_RESPONSE,
     },
   },
   args: {

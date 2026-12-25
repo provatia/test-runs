@@ -4,8 +4,8 @@
 use std::fmt;
 use std::num::NonZeroU64;
 
+use super::FromText;
 use super::{Identifier, list, trimmed};
-use crate::read::FromText;
 
 /// An `xs:decimal` as written: digits with an optional sign and decimal
 /// point, such as `-1.5`, and no exponent.

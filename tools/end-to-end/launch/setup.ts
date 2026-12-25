@@ -25,11 +25,8 @@ import {
   kernelUrl,
   requiredEnvironmentVariable,
 } from "@provatia/kernel-testing/environment";
-import {
-  deliverPackage,
-  deliverPlanets,
-  MOONS,
-} from "@provatia/kernel-testing/management";
+import { deliverPackage } from "@provatia/kernel-testing/management";
+import { MOONS, PLANETS } from "@provatia/kernel-testing/test-packages";
 
 import {
   LEARNING_PLATFORM_URL_VARIABLE,
@@ -79,7 +76,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     });
   };
 
-  const delivery = await deliverPlanets();
+  const delivery = await deliverPackage(PLANETS);
   const portableDelivery = await deliverPackage(MOONS);
   // A client identifier of the run's own, so that runs on one database
   // register the learning platform afresh.

@@ -2,7 +2,7 @@ import type { Breaks } from "@provatia/attempt-controller";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import "../src/shell/breaks.ts";
-import { focusOnceUpdated, SAVE_STATE_IN_INDICATOR } from "./support.ts";
+import { focusOnceUpdated } from "./support.ts";
 
 /** What a story of the control for a break shows. */
 interface Arguments {
@@ -56,12 +56,6 @@ const META: Meta<Arguments> = {
     absentStates: {
       selected: "The control starts a break, and is not on or off.",
       invalid: "The control takes no value that could be invalid.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": "While the attempt is suspended, no break is offered.",
-      review: "A completed attempt has no breaks.",
     },
   },
   args: {

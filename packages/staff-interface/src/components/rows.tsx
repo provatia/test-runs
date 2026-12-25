@@ -54,7 +54,7 @@ export function Rows<Value>({
 }
 
 /** The properties of a row. */
-export interface RowProps {
+interface RowProps {
   /** What stands before the rest, such as a portrait. */
   readonly figure?: ReactNode;
   /** What the thing is called: a text, or a link that the whole row follows. */

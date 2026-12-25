@@ -1,25 +1,24 @@
-//! The pages of the assessment platform's two interfaces, each a bundle of
-//! the directory the configuration names: the staff interface at the root,
-//! whose every path but those of the API, of the health endpoints, and of
+//! The pages of the assessment platform's two interfaces, each a bundle of the
+//! directory the configuration names: the staff interface at the root, whose
+//! every path but those of the API, of the health endpoints, and of
 //! `candidate/` and `reports/` shows its page, and the candidate interface
-//! under `candidate/`, whose page `report.html` `reports/` and each path
-//! under it show. Every response carries the content security policy of
-//! `specs/platform/staff-interface` "Content of the page is restricted" and
-//! `specs/platform/candidate-interface` "Content of the candidate pages is
-//! restricted": scripts and styles of the assessment platform's origin, what
-//! the player guide's host page policy names for the kernel, a recording the
-//! page has read as a file, which the marking screen plays, and no framing by
-//! another site. The candidate interface's also carry the permissions policy of
-//! `specs/platform/candidate-interface` "Microphone of the candidate pages",
-//! which gives the microphone to their own origin alone: the player's
-//! recording interaction asks for it through a frame of that origin, and the
-//! frames of the content, of opaque origins, get none. It gives the camera
-//! to none, which alone keeps it off in Safe Exam Browser for Windows (design
-//! decision "A locked browser is Safe Exam Browser, checked by the assessment
-//! platform and by the kernel").
-//! The pages are the same files for every examination, and learn the
-//! examination only from the entry, so the policy cannot narrow the
-//! microphone to the examinations that use it.
+//! under `candidate/`, whose page `report.html` `reports/` and each path under
+//! it show. Every response carries the content security policy of
+//! `specs/platform/staff-interface/navigation` "Content of the page is
+//! restricted" and `specs/platform/candidate-interface` "Content of the
+//! candidate pages is restricted": scripts and styles of the assessment
+//! platform's origin, what the player guide's host page policy names for the
+//! kernel, a recording the page has read as a file, which the marking screen
+//! plays, and no framing by another site. The candidate interface's also carry
+//! the permissions policy of `specs/platform/candidate-interface` "Microphone
+//! of the candidate pages", which gives the microphone to their own origin
+//! alone: the player's recording interaction asks for it through a frame of
+//! that origin, and the frames of the content, of opaque origins, get none. It
+//! gives the camera to none, which alone keeps it off in Safe Exam Browser for
+//! Windows (design decision "A locked browser is Safe Exam Browser, checked by
+//! the assessment platform and by the kernel"). The pages are the same files
+//! for every examination, and learn the examination only from the entry, so the
+//! policy cannot narrow the microphone to the examinations that use it.
 
 use std::path::{Path, PathBuf};
 

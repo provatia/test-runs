@@ -2,23 +2,25 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS, TIMING } from "@provatia/kernel-testing/test-packages";
 import { ProvatiaItem } from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { expect, test, vi } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import "../../src/index.ts";
 import {
   interceptRequests,
   noticesOf,
+  openPlayer,
   placePlayer,
   textOf,
 } from "./placed-player.ts";
 
 /** player/shell#Five minutes remaining */
 test("when 5 minutes remain in a time limit, the player tells the candidate once, as a status", async () => {
-  const { candidateSessionToken } = await commands.startTimedAttempt();
+  const { candidateSessionToken } = await startAttemptOf(TIMING);
   const element = placePlayer(candidateSessionToken);
   // The test's time passes 5 minutes 6 s after it starts: once 5:03 is
   // shown, within the wait of an attempt opened at any time before, the
@@ -50,9 +52,7 @@ test("when the attempt controller's requests get no answer and later get one, th
     ({ method }) => isOffline && method === "POST",
     () => Promise.reject(new TypeError("Failed to fetch")),
   );
-  const element = placePlayer(
-    providedAttempt("connection").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS);
   await userEvent.click(
     await whenShown(element, '[data-choice-identifier="ChoiceB"]'),
   );

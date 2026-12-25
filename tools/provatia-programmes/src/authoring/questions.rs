@@ -98,3 +98,59 @@ fn kind(question: &Question) -> usize {
         .position(|kind| written["kind"] == kind.name())
         .expect("each question has one of the kinds")
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use provatia_qti::{Identifier, VariableValue, binding};
+    use serde_json::Value;
+
+    use super::*;
+    use crate::format_sheet::FormatSheet;
+    use crate::package::files;
+    use crate::sheets::Programme;
+    use crate::test_material::scores_of;
+
+    /// The score of the item `document` for the responses it declares
+    /// correct, or none where it declares none.
+    fn score_when_right(document: &str) -> Option<f64> {
+        let item = AssessmentItem::read(document).expect("an item");
+        let right = item.response_declarations.iter().filter_map(|declaration| {
+            let correct = &declaration.correct_response.as_ref()?.values;
+            let value = VariableValue::from_declared(declaration.cardinality, correct);
+            let value = binding::to_json(&value, declaration.cardinality);
+            Some((declaration.identifier.to_string(), value))
+        });
+        let right: serde_json::Map<String, Value> = right.collect();
+        (!right.is_empty()).then(|| scores_of(document, &[right.into()])[0])
+    }
+
+    #[test]
+    fn a_question_the_editor_writes_again_gives_its_right_answer_the_score_of_the_simulation() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../programmes");
+        let mut compared = 0;
+        for programme in Programme::discover(&root).expect("the testing programmes") {
+            let sheet = FormatSheet::new(&programme.format).expect("the format sheet");
+            for (path, file) in files(&programme.name, &sheet).expect("the simulation") {
+                if !path.starts_with("items/") {
+                    continue;
+                }
+                let document = String::from_utf8(file).expect("text");
+                let Ok(question) = Question::read(&document) else {
+                    continue;
+                };
+                let again = question.document(&Identifier::from_static("again"));
+                let score = score_when_right(&document);
+                assert_eq!(
+                    score_when_right(&again),
+                    score,
+                    "{}: {path}",
+                    programme.name
+                );
+                compared += usize::from(score.is_some());
+            }
+        }
+        assert_ne!(compared, 0);
+    }
+}

@@ -3,8 +3,9 @@ import { FIELD } from "@provatia/tokens/parts/field";
 import { SELECT } from "@provatia/tokens/parts/select";
 import { css, html, nothing, type PropertyValues } from "lit";
 
+import { playMedia } from "../content/play-media.js";
+import { responseOf, valuesOf } from "../content/response-values.js";
 import { MediaPlayedEvent } from "../events.js";
-import { playMedia } from "../play-media.js";
 import { booleanAttribute } from "./boolean-attribute.js";
 import {
   INTERACTION_STYLES,
@@ -16,7 +17,6 @@ import {
   mediaPlayerVocabulary,
 } from "./media-player-vocabulary.js";
 import { slotted } from "./slotted.js";
-import { responseOf, valuesOf } from "./values.js";
 
 /** The media a media interaction plays, by element name. */
 const MEDIA = new Set(["audio", "video", "object"]);
@@ -207,15 +207,11 @@ class ProvatiaMediaInteraction extends InteractionElement {
     media.controls = false;
     media.autoplay = false;
     media.loop = false;
-    media.textTracks.addEventListener("addtrack", () => {
-      this.requestUpdate();
-    });
+    media.textTracks.addEventListener("addtrack", () => this.requestUpdate());
     media.textTracks.addEventListener("removetrack", () => {
       this.requestUpdate();
     });
-    media.textTracks.addEventListener("change", () => {
-      this.requestUpdate();
-    });
+    media.textTracks.addEventListener("change", () => this.requestUpdate());
     media.addEventListener("play", () => {
       if (!this.#mayResume) {
         media.pause();
@@ -257,9 +253,7 @@ class ProvatiaMediaInteraction extends InteractionElement {
       this.requestUpdate();
     });
     // Media loaded anew stops without a `pause` event.
-    media.addEventListener("emptied", () => {
-      this.requestUpdate();
-    });
+    media.addEventListener("emptied", () => this.requestUpdate());
     media.addEventListener("ended", () => {
       this.#isPlayStarted = false;
       if (booleanAttribute(this.interaction, "loop")) {
@@ -428,11 +422,7 @@ class ProvatiaMediaInteraction extends InteractionElement {
     this.#isDescribing = isOn;
     for (const track of tracks) {
       track.mode = isOn ? "hidden" : "disabled";
-      track.oncuechange = isOn
-        ? () => {
-            this.requestUpdate();
-          }
-        : null;
+      track.oncuechange = isOn ? () => this.requestUpdate() : null;
     }
     this.requestUpdate();
   }
@@ -537,9 +527,7 @@ class ProvatiaMediaInteraction extends InteractionElement {
                 class="provatia-button"
                 data-rewind
                 aria-disabled=${this.#mayPlay ? nothing : "true"}
-                @click=${() => {
-                  this.#rewind();
-                }}
+                @click=${() => this.#rewind()}
               >
                 ${strings.rewind}
               </button>`

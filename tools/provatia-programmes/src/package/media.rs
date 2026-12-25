@@ -153,31 +153,4 @@ pub(super) fn shared_recording() -> Vec<String> {
 pub(super) const RECORDING_MODULE: &str = "modules/recording.js";
 
 /// What the module of the recording interaction holds.
-pub(super) const RECORDING_MODULE_SCRIPT: &str = r#"// The module of the recording interaction for a player that does not run
-// its own: it records nothing, says so, and gives no response.
-define(["qtiCustomInteractionContext"], function (qtiCustomInteractionContext) {
-  "use strict";
-
-  var typeIdentifier = "urn:provatia:interaction:recording";
-
-  qtiCustomInteractionContext.register({
-    typeIdentifier: typeIdentifier,
-    getInstance: function (dom, configuration) {
-      var notice = document.createElement("p");
-      notice.textContent = "Pemutar ini tidak dapat merekam jawaban lisan.";
-      dom.append(notice);
-      var instance = {
-        typeIdentifier: typeIdentifier,
-        getResponse: function () {
-          return undefined;
-        },
-        getState: function () {
-          return "";
-        },
-      };
-      configuration.onready(instance, instance.getState());
-      return instance;
-    },
-  });
-});
-"#;
+pub(super) const RECORDING_MODULE_SCRIPT: &str = include_str!("recording.js");

@@ -5,7 +5,7 @@
 import type { ListedContent } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
 
-import { usePages } from "../api/loading.ts";
+import { usePages } from "../api/lists.ts";
 import { Row } from "../components/index.ts";
 import { useStrings } from "../locales/localization.tsx";
 import {

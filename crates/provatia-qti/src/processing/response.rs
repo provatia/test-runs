@@ -3,14 +3,15 @@
 
 use super::{
     Condition, Rule, SetElement, SetValue, branch_expressions, branch_rules, processing_rules,
-    read_condition, read_rules,
+    read_condition, read_content,
 };
 use crate::diagnostics::{DocumentError, Location};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{Child, ElementType, element};
 use crate::expression::Expression;
 use crate::extension::{Include, is_include};
-use crate::read::{self, Attributes, Children, Read, Reporter};
 use crate::simple_types::trimmed;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::{self, Element, QTI};
 
 /// A `qti-response-processing`: how responses are turned into outcomes, by
@@ -26,6 +27,10 @@ pub struct ResponseProcessing {
     /// Where the element was read from.
     pub location: Location,
 }
+
+element!(ResponseProcessing at location = "qti-response-processing" [
+    template, template_location
+] { rules });
 
 impl ResponseProcessing {
     /// The URI of the template that gives the rules, without the white space
@@ -96,7 +101,7 @@ impl ResponseProcessing {
             root,
             QTI,
             "qti-response-processing",
-            Self::read_element,
+            ElementType::read,
             // The document declares no variables: its rules name those of
             // the items that use it, so no check spans its tree.
             |_, _, _| {},
@@ -123,31 +128,6 @@ impl ResponseProcessing {
     #[must_use]
     pub fn to_xml(&self) -> String {
         Writer::document(self)
-    }
-
-    pub(crate) fn read_element(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let template = attributes.optional(reporter, "template");
-        let template_location = attributes.optional(reporter, "template-location");
-        attributes.finish(reporter);
-        let rules = read_rules(reporter, element);
-        Ok(Self {
-            template: template?,
-            template_location: template_location?,
-            rules: rules?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for ResponseProcessing {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("template", self.template.as_ref())
-            .with_optional("template-location", self.template_location.as_ref());
-        writer.elements("qti-response-processing", attributes, |writer| {
-            write::each(writer, &self.rules);
-        });
     }
 }
 

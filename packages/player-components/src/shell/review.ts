@@ -5,8 +5,8 @@ import {
   type ActiveSupports,
   NO_SUPPORTS,
 } from "../accessibility/active-supports.js";
+import type { Registry } from "../content/registry.js";
 import { defaultRegistry } from "../item/default-registry.js";
-import type { Registry } from "../item/registry.js";
 import { LaterElement } from "./later-element.js";
 
 /**

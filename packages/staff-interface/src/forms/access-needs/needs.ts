@@ -12,8 +12,8 @@ import {
 } from "../../language/entered-number.ts";
 import { languageName } from "../../language/languages.ts";
 import { sentenceCase } from "../../language/sentence-case.ts";
-import type { AccessNeedsStrings } from "../../locales/access-needs/strings.ts";
 import type { Language } from "../../locales/locale.ts";
+import type { AccessNeedsStrings } from "../../locales/part-strings.ts";
 
 /** The supports schools give most often, which a form shows first. */
 export const FIRST_SUPPORTS: readonly Need[] = [

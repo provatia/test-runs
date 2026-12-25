@@ -6,16 +6,12 @@ import { type ReactNode, useState } from "react";
 
 import { useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
-import {
-  Button,
-  DateTimeField,
-  TextField,
-  useStableCallback,
-} from "../../../components/index.ts";
+import { Button, DateTimeField, TextField } from "../../../components/index.ts";
 import { useDraft } from "../../../forms/drafts.tsx";
 import { Details, Form } from "../../../forms/form.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { useStableCallback } from "../../../stable-callback.ts";
 import { useToast } from "../../../toast.tsx";
 
 /** The lines the text of an incident starts with. */
@@ -86,14 +82,7 @@ export function IncidentForm({
   return (
     <section className="staff-section">
       <h2>{words.recordHeading}</h2>
-      <Form
-        operation={recording}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void record();
-        }}
-      >
+      <Form operation={recording} rules={rules} onSubmit={record}>
         <TextField
           label={words.text}
           description={words.purpose}
@@ -101,9 +90,7 @@ export function IncidentForm({
           lines={TEXT_LINES}
           isRequired
           value={incident.text}
-          onChange={(text) => {
-            change({ text });
-          }}
+          onChange={(text) => change({ text })}
           {...errorAt(refusal, rules, "/text")}
         />
         <Details
@@ -119,9 +106,7 @@ export function IncidentForm({
             label={words.occurredAt}
             partLabels={strings.time.parts}
             description={words.occurredAtDescription}
-            onChange={(occurredAt) => {
-              change({ occurredAt });
-            }}
+            onChange={(occurredAt) => change({ occurredAt })}
             {...errorAt(refusal, rules, "/occurred_at")}
           />
         </Details>

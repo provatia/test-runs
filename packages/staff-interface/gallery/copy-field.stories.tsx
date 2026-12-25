@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { CopyField } from "../src/components/copy-field.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /**
  * `CopyField` shows a value to hand on, such as a link or a secret, whole
@@ -17,13 +17,6 @@ const META: Meta<typeof CopyField> = {
       selected: "A copy field holds a value to copy, and no selection.",
       disabled: "A copy field is shown only once it has its value.",
       invalid: "A copy field takes no value to refuse.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "A copy field is never anything else, as the Default story shows.",
-      review: NO_RESPONSE,
     },
   },
   args: {

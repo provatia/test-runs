@@ -11,9 +11,9 @@ use provatia_kernel_client::{
     Attempt, AttemptId, AttemptQuery, AttemptState, Client, DeliveryId, RequestError,
 };
 
-/// How long a reading answers the requests that follow it. A screen that
-/// reads again 2 seconds after it has read shows a change within the 5
-/// seconds `specs/platform/staff-interface` "Invigilation follows the
+/// How long a reading answers the requests that follow it. A screen that reads
+/// again 2 seconds after it has read shows a change within the 5 seconds
+/// `specs/platform/staff-interface/invigilation` "Invigilation follows the
 /// examination" allows. Chosen, not measured.
 const READING_LIFETIME: Duration = Duration::from_secs(2);
 

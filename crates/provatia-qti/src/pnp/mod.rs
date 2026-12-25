@@ -39,9 +39,10 @@ use std::collections::HashSet;
 use std::fmt;
 
 use crate::diagnostics::DocumentError;
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::extension::ExtensionElement;
-use crate::read::{self, Attributes, Children, FromText, Read, Reporter};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
+use crate::simple_types::FromText;
 use crate::xml::{self, Element, Name};
 
 /// The namespace of the QTI 3 profile of AccessForAll PNP 3.0, as its XSD

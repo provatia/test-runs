@@ -8,7 +8,7 @@ import { Page } from "../../../src/navigation/page.tsx";
 import "../../../src/staff.css";
 import { showScreen } from "../../support.tsx";
 
-/** platform/staff-interface#Long name on a phone */
+/** platform/staff-interface/accessibility#Long name on a phone */
 test("at 320 CSS pixels a long name keeps its words whole, and what is done goes under it", async () => {
   await page.viewport(320, 640);
   const { host } = showScreen(
@@ -38,7 +38,7 @@ test("at 320 CSS pixels a long name keeps its words whole, and what is done goes
   expect(document.documentElement.scrollWidth).toBe(320);
 });
 
-/** platform/staff-interface#Focus on a phone */
+/** platform/staff-interface/accessibility#Focus on a phone */
 test("a control reached with a keyboard stands above the bar of the areas", async () => {
   await page.viewport(360, 640);
   const { host } = showScreen(

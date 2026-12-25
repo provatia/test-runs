@@ -44,7 +44,7 @@ The player SHALL display no Provatia name or mark.
 - **THEN** no text or image names Provatia
 
 ### Requirement: Component gallery
-Every public component SHALL appear in a gallery with its documentation and each of its states: default, focused, selected, disabled, invalid, held, held while the connection is lost, saved, refused, read-only, review, right-to-left, and each theme variant.
+Every public component SHALL appear in a gallery with its documentation, in each theme variant, and in each of its states: default, focused, selected, disabled, invalid, right-to-left, and those that few have, such as the held, saved, and refused of the save indicator.
 
 #### Scenario: Looking up a component
 - **WHEN** a developer opens the gallery entry of the choice interaction

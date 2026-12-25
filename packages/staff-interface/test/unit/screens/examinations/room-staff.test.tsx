@@ -22,7 +22,7 @@ function member(name: string, role: string, room: string | null) {
   };
 }
 
-/** platform/staff-interface#Room without an invigilator */
+/** platform/staff-interface/examinations#Room without an invigilator */
 test("the page of an examination names who watches over each room, and the room nobody does", async () => {
   answerRequests(() => ({
     data: [
@@ -60,7 +60,7 @@ test("the page of an examination names who watches over each room, and the room 
     ]);
 });
 
-/** platform/staff-interface#List of examinations that is not read */
+/** platform/staff-interface/loading#List of examinations that is not read */
 test("a room is not said to be without staff while the staff are not read", async () => {
   const asked = refuseRequests(() => true);
   const { host } = showScreen(

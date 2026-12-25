@@ -8,7 +8,7 @@ mod value;
 
 pub use declarations::{
     BaseType, Cardinality, ContextDeclaration, CorrectResponse, DefaultValue, ExternalScored,
-    OutcomeDeclaration, ResponseDeclaration, TemplateDeclaration,
+    OutcomeDeclaration, ResponseDeclaration, TemplateDeclaration, ValueType,
 };
 pub use mapping::{
     AreaMapEntry, AreaMapping, InterpolationTable, InterpolationTableEntry, LookupTable, MapEntry,

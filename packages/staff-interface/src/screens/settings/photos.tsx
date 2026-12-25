@@ -8,7 +8,7 @@ import type { Me } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
-import { settingsStrings } from "../../locales/settings/strings.ts";
+import { settingsStrings } from "../../locales/part-strings.ts";
 import { RetentionScreen } from "./retention-screen.tsx";
 
 /**

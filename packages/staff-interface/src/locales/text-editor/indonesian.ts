@@ -1,7 +1,7 @@
 /** The Indonesian strings of the text editor, which load with it. */
-import type { TextEditorStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
-export const INDONESIAN: TextEditorStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   toolbar: (text) => `Format ${text}`,
   styles: {
     strong: "Tebal",

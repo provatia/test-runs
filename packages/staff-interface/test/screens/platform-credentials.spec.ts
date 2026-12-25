@@ -97,7 +97,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   });
 }
 
-/** platform/staff-interface#Platform credential issued */
+/** platform/staff-interface/settings#Platform credential issued */
 test("a secret copied when its credential is issued is on no screen afterwards", async ({
   page,
   context,

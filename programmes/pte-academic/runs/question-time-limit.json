@@ -1,8 +1,5 @@
 {
   "title": "A summary closes at its own limit of 10 minutes, an answer after it is refused, the candidate goes on with Next, and no earlier question opens again",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-04-10T09:00:00+07:00",
     "seed": 1

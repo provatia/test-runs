@@ -19,16 +19,19 @@ import { Button } from "../../components/index.ts";
 import { needRules } from "../../forms/access-needs/needs.ts";
 import { Restorable, useSavedDraft } from "../../forms/drafts.tsx";
 import { Details } from "../../forms/form.tsx";
-import { shownEnd } from "../../language/time.ts";
-import { accessNeedsStrings } from "../../locales/access-needs/strings.ts";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import {
+  accessNeedsStrings,
+  examinationsStrings,
+} from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { useNavigate, useQuery } from "../../navigation/routing.tsx";
-import { HOUR_MILLISECONDS } from "../../time-units.ts";
+import { shownEnd } from "../../time/shown.ts";
+import { HOUR_MILLISECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
 import { isGroupOfOtherRooms } from "./entering.ts";
 import { useOffered } from "./offered.ts";
+import { SavedForm } from "./saved-form.tsx";
 import { Sentence, type Takers } from "./sentence.tsx";
 import { SettingsFields } from "./settings/fields.tsx";
 import {
@@ -38,7 +41,6 @@ import {
 } from "./settings/offer.tsx";
 import { OFFERED_NEEDS } from "./settings/question-screen.tsx";
 import { faultsOf, settingsRules } from "./settings/rules.ts";
-import { SavedForm } from "./saved-form.tsx";
 import {
   asPermitted,
   changeOf,
@@ -102,7 +104,7 @@ const SAVING = {
           isPatch: true,
         };
   },
-  changeOf: (
+  asChangeOf: (
     entered: EnteredExamination,
     created: Examination,
   ): EnteredExamination => ({ ...entered, created }),
@@ -223,7 +225,6 @@ function NewExaminationForm({
           creating.refuse(...faults);
           return;
         }
-        // The operations show a refusal, and never reject.
         save(showCreated);
       }}
     >
@@ -251,9 +252,7 @@ function NewExaminationForm({
           change({ takers: chosen });
           creating.refuse();
         }}
-        onChange={(given) => {
-          fields.onChange({ ...settings, ...given });
-        }}
+        onChange={(given) => fields.onChange({ ...settings, ...given })}
       />
       <LostCohortScores
         count={

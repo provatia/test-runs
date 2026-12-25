@@ -107,7 +107,7 @@ function engineForm(range: object): ReactNode {
   );
 }
 
-/** platform/staff-interface#Mark of a thousand */
+/** platform/staff-interface/accessibility#Mark of a thousand */
 test("a mark, a correction, and a score for a CAT engine that may be thousands are sent as typed, for the API to refuse", async () => {
   expect(
     await sentFrom(
@@ -128,14 +128,14 @@ test("a mark, a correction, and a score for a CAT engine that may be thousands a
   ).toEqual({ value: "1.200" });
 });
 
-/** platform/staff-interface#Ability with 3 decimals */
+/** platform/staff-interface/accessibility#Ability with 3 decimals */
 test("an ability whose range holds no thousand keeps its decimals", async () => {
   expect(
     await sentFrom(engineForm({ minimum: -4, maximum: 4 }), "SCORE", "-1,234"),
   ).toEqual({ value: -1.234 });
 });
 
-/** platform/staff-interface#Mark recorded over a slow connection */
+/** platform/staff-interface/actions#Mark recorded over a slow connection */
 test.for([
   ["mark", <MarkForm taken={TAKEN} onRecorded={() => undefined} />, "SCORE"],
   [

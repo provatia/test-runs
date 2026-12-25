@@ -19,6 +19,7 @@
     "@provatia/platform-testing": "workspace:*",
     "@provatia/player": "workspace:*",
     "@provatia/player-components": "workspace:*",
+    "@provatia/player-testing": "workspace:*",
     "@provatia/staff-interface": "workspace:*"
   }
 }

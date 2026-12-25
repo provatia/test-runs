@@ -23,7 +23,7 @@
 
 /*
  * The start code an invigilator reads out, at least 48 CSS pixels high
- * (`specs/platform/staff-interface` "Start code on the invigilation
+ * (`specs/platform/staff-interface/invigilation` "Start code on the invigilation
  * screen"), its six symbols within 320.
  */
 .staff-start-code {

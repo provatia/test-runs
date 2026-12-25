@@ -27,8 +27,6 @@ export function recordSpeech(): Spoken[] {
         utterance.dispatchEvent(new Event("end"));
       });
     });
-  onTestFinished(() => {
-    speaking.mockRestore();
-  });
+  onTestFinished(() => speaking.mockRestore());
   return spoken;
 }

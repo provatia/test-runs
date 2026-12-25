@@ -13,19 +13,19 @@ use provatia_qti::{AssessmentTest, Cardinality, binding};
 use provatia_qti_runtime::{TestContent, TestSession, Timestamp};
 use provatia_runtime_adapter::{Applied, OpenSession, apply, open, parse_timestamp};
 use serde_json::{Map, Value, json};
+use tempfile::TempDir;
 
 use super::{questions, section_named};
 use crate::format_sheet::{FormatSheet, Trait};
 use crate::sheets::{self, Programme};
 use crate::templates::{self, Template, Templates};
-use crate::test_material::Scratch;
 use crate::{package, verdicts};
 
 /// A template filled with the questions of a reference simulation.
 struct Filled {
     id: TemplateId,
     /// Its test, beside the files of the simulation's package.
-    directory: Scratch,
+    directory: TempDir,
     /// What the test parts, the sections, and the items of the simulation
     /// that it has are named in it.
     names: BTreeMap<String, String>,
@@ -60,7 +60,7 @@ impl Filled {
                 }
             }
         }
-        let directory = Scratch::new();
+        let directory = tempfile::tempdir().expect("a directory");
         for entry in fs::read_dir(package).expect("the package") {
             let entry = entry.expect("a file of the package");
             if entry.path().is_dir() {
@@ -343,8 +343,9 @@ fn traits(sheet: &FormatSheet) -> BTreeMap<String, &[Trait]> {
 /// The differences of the templates that serve `programme`, below `root`,
 /// from its scripts.
 fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Vec<String> {
-    let directory = root.join(&programme.name);
-    let package = directory.join(package::PACKAGE);
+    let written = tempfile::tempdir().expect("a directory");
+    package::write_simulation(programme, written.path()).expect("the simulation is written");
+    let package = written.path().join(package::PACKAGE);
     let sheet = FormatSheet::new(&programme.format).expect("the format sheet");
     let test = crate::read(&package.join(package::TEST)).expect("the package's test");
     let simulation = AssessmentTest::read(&test).expect("the test reads");
@@ -353,7 +354,7 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
     // The questions as a template takes them, each with one score.
     let mut one_score = FormatSheet::new(&programme.format).expect("the format sheet");
     one_score.join_traits();
-    let questions = Scratch::new();
+    let questions = tempfile::tempdir().expect("a directory");
     let files = package::files(&programme.name, &one_score).expect("the questions");
     package::write(questions.path(), &files).expect("the questions are written");
     let filled: Vec<Filled> = templates
@@ -366,10 +367,11 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
         })
         .collect();
     let left_out = templates::total_of_choices(&sheet).then_some("SCORE");
+    let runs = root.join(&programme.name).join(verdicts::RUNS);
     let scripts = crate::scripts(root, programme).expect("the scripts");
     let mut found = Vec::new();
     for name in scripts {
-        let script = sheets::parse(&directory.join(verdicts::RUNS).join(&name)).expect("a script");
+        let script = sheets::parse(&runs.join(&name)).expect("a script");
         let chosen = &script["session"]["context"]["variables"][package::CHOSEN];
         let chosen = chosen["list"]["identifier"]
             .as_array()

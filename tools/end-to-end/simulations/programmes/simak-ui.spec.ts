@@ -1,10 +1,10 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
+import { endTest } from "@provatia/player-testing/end-test";
 import {
   recordWaysOut,
   type WayOut,
   waysOutOf,
-} from "@provatia/browser-testing/ways-out";
+} from "@provatia/player-testing/ways-out";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -183,9 +183,7 @@ async function safeExamBrowserRuns(
   await expect(budi.locator("provatia-item [part=body]")).toBeVisible();
   await answer(budi, "A");
   await runs.run("stopped in another browser", async () => {
-    await budi.evaluate((name) => {
-      sessionStorage.setItem(name, "");
-    }, ORDINARY);
+    await budi.evaluate((name) => sessionStorage.setItem(name, ""), ORDINARY);
     await budi.reload();
     await expect(budi.locator("provatia-item")).toHaveCount(0);
     const [entry] = (
@@ -203,9 +201,7 @@ async function safeExamBrowserRuns(
         },
       });
     await staff(`${path}/resumption`, {});
-    await budi.evaluate((name) => {
-      sessionStorage.removeItem(name);
-    }, ORDINARY);
+    await budi.evaluate((name) => sessionStorage.removeItem(name), ORDINARY);
     await budi.reload();
     const start = budi.getByRole("button", { name: "Start" });
     await expect(start.or(option(budi, "A"))).toBeVisible();

@@ -1,27 +1,15 @@
+import { join } from "node:path";
 import js from "@eslint/js";
-import { defineConfig } from "eslint/config";
+import { defineConfig, includeIgnoreFile } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
+  // What a build or a run of tests writes.
+  includeIgnoreFile(join(import.meta.dirname, ".gitignore")),
   {
     ignores: [
-      "**/dist/",
-      "**/storybook-static/",
-      "**/test-results/",
-      "**/playwright-report/",
-      "target/",
-      "conformance/sources/",
       // The files of a package fixture, kept as the package's archive holds them.
       "conformance/fixtures/package/*/package/",
-      // Generated from docs/kernel-api/openapi.json and compared with the generator's output.
-      "packages/kernel-client/src/openapi.ts",
-      // Generated from docs/platform-api/openapi.json and compared with the generator's output.
-      "packages/platform-client/src/openapi.ts",
-      // Written by the build of @provatia/tokens from its token files.
-      "packages/tokens/src/built-stylesheet.ts",
-      // Written by the build of @provatia/player-components from RequireJS and
-      // the bootstrap of the frame of a portable custom interaction.
-      "packages/player-components/src/interactions/portable-custom/built-frame-scripts.ts",
       // A module resolution file of a portable custom interaction is JSON
       // under the name ending in .js that the QTI 3 Best Practices and
       // Implementation Guide gives it (section 3.7.12.2).
@@ -52,6 +40,11 @@ export default defineConfig(
           allowNullish: false,
           allowRegExp: false,
         },
+      ],
+      // A callback of one call is written in one line, whatever the call gives.
+      "@typescript-eslint/no-confusing-void-expression": [
+        "error",
+        { ignoreArrowShorthand: true },
       ],
       // CONTRIBUTING.md, "Names and layout": a reader meets each thing
       // before its use. A mutual reference, such as a timer and the listener
@@ -189,7 +182,7 @@ export default defineConfig(
       "conformance/fixtures/rendering/**/modules/*.js",
       "content/*/modules/*.js",
       "packages/player-components/gallery/modules/*.js",
-      "programmes/*/package/modules/*.js",
+      "tools/provatia-programmes/src/package/*.js",
     ],
     languageOptions: {
       sourceType: "script",

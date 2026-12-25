@@ -1,8 +1,5 @@
 {
   "title": "A candidate who chose no subject ends with Matematika, and meets none of the subjects to choose",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-10-26T07:00:00+07:00",
     "seed": 1

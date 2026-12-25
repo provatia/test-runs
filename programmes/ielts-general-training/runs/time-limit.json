@@ -1,8 +1,5 @@
 {
   "title": "Listening closes 30 minutes after the test starts, Reading 60 minutes after it starts, and Writing 60 minutes after it starts, each refusing an answer a second later, and the answers given before count",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-03-13T09:00:00+07:00",
     "seed": 1

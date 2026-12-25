@@ -9,15 +9,15 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
 
-import { usePages } from "../../../api/loading.ts";
+import { usePages } from "../../../api/lists.ts";
 import { Button, Row } from "../../../components/index.ts";
 import { sentenceCase } from "../../../language/sentence-case.ts";
-import { shownRemaining } from "../../../language/time.ts";
 import { Listing } from "../../../lists/listing.tsx";
 import { SearchField } from "../../../lists/search-field.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
+import { shownRemaining } from "../../../time/shown.ts";
 import {
   type EntryStanding,
   isOnBreak,
@@ -138,9 +138,7 @@ export function Everyone({
               <Button
                 key={each}
                 isPressed={shown === named}
-                onPress={() => {
-                  setShown(shown === named ? undefined : named);
-                }}
+                onPress={() => setShown(shown === named ? undefined : named)}
               >
                 {words.filters[each](counts[named])}
               </Button>

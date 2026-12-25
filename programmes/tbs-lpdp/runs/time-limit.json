@@ -1,8 +1,5 @@
 {
   "title": "Each subtest closes at its time limit, 1,800, 2,400, and 1,200 seconds after it started, and the answers given before count",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-05-04T08:30:00+07:00",
     "seed": 1

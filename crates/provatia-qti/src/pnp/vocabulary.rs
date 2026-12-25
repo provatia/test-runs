@@ -7,8 +7,7 @@
 
 use std::fmt;
 
-use crate::read::FromText;
-use crate::simple_types::qti_enumeration;
+use crate::simple_types::{FromText, qti_enumeration};
 
 qti_enumeration! {
     /// A characteristic of a resource that must not be delivered to the

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import { BUTTON } from "@provatia/tokens/parts/button";
 
-import { focusOnceUpdated, SAVE_STATE_IN_INDICATOR } from "./support.ts";
+import { focusOnceUpdated } from "./support.ts";
 
 /** What a story of the toolbar shows. */
 interface Arguments {
@@ -59,13 +59,6 @@ const META: Meta<Arguments> = {
       selected: SHOWN_BY_TOOLS,
       disabled: SHOWN_BY_TOOLS,
       invalid: "The toolbar takes no value that could be invalid.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": SHOWN_BY_TOOLS,
-      review:
-        "The toolbar shows whichever tools the host places in it, in a review as during the attempt.",
     },
   },
   args: {

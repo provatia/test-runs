@@ -3,12 +3,12 @@
  * sized to its content, and the interaction constructed again, with the
  * state it last reported, when its markup changes.
  */
+import type { ResponseId } from "@provatia/kernel-client";
 import {
   type Report,
   reportCount,
   reportsUntil,
-} from "@provatia/browser-testing/api-reports";
-import type { ResponseId } from "@provatia/kernel-client";
+} from "@provatia/player-testing/api-reports";
 import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import { commands, page } from "vitest/browser";
 
@@ -71,9 +71,7 @@ test("the frame's document takes the dark variant's token values and the font si
   const probe = document.createElement("p");
   dark.append(probe);
   document.body.append(dark);
-  onTestFinished(() => {
-    dark.remove();
-  });
+  onTestFinished(() => dark.remove());
   const item = placePortableItem(
     itemMarkup("api"),
     portableInteraction("api", { properties: { height: "120" } }),
@@ -103,9 +101,7 @@ test("the frame's document takes the token values of the variant a host names on
   const probe = document.createElement("p");
   host.append(probe);
   document.body.append(host);
-  onTestFinished(() => {
-    host.remove();
-  });
+  onTestFinished(() => host.remove());
   const item = placePortableItem(
     itemMarkup("api"),
     portableInteraction("api", { properties: { height: "120" } }),
@@ -137,9 +133,7 @@ test("read-aloud speaks nothing from inside a portable custom interaction", asyn
         utterance.dispatchEvent(new Event("end"));
       });
     });
-  onTestFinished(() => {
-    speaking.mockRestore();
-  });
+  onTestFinished(() => speaking.mockRestore());
   const item = placePortableItem(
     itemMarkup("api", "", "<p>Drag each moon to its orbit.</p>").replace(
       "<qti-item-body>",
@@ -249,9 +243,7 @@ test("an interaction moved in the page is constructed again with the state it la
   const count = await reportCount();
   const holder = document.createElement("div");
   document.body.append(holder);
-  onTestFinished(() => {
-    holder.remove();
-  });
+  onTestFinished(() => holder.remove());
   holder.append(item);
   const state = (await reportsUntil(count, "getInstance")).findLast(
     (report: Report) => report.method === "getInstance",

@@ -98,19 +98,11 @@ A demand that Provatia leaves out by a decision of `design.md`, whether a simula
 - **THEN** the check fails, naming the demand
 
 ### Requirement: Reference simulation follows its format sheet
-A reference simulation SHALL be a QTI 3.0.1 content package whose test has the parts of its format sheet, each with the sheet's number of questions and time limit. The check SHALL fail where the two differ, an item that holds several questions counting for each of them. A part that a candidate chooses and did not choose is not presented, and SHALL give no score: each score of its sections alone SHALL be NULL.
-
-#### Scenario: One question short
-- **WHEN** a format sheet states 50 questions for a part and the reference simulation presents 49 in it
-- **THEN** the check fails, naming the part, 50, and 49
+A command SHALL write each reference simulation from its format sheet: a QTI 3.0.1 content package whose test has the sheet's parts, each with its number of questions, an item that holds several counting for each of them, and its time limit. The check SHALL fail where a sheet asks for what the command cannot write. A part that a candidate chooses and did not choose is not presented, and SHALL give no score: each score of its sections alone SHALL be NULL.
 
 #### Scenario: Items of several questions
-- **WHEN** a format sheet states 50 questions for a section of paragraphs with ten gaps each, and the reference simulation presents four such paragraphs in it
-- **THEN** the check fails, naming the section, 50, and 40
-
-#### Scenario: Time limit of half a minute
-- **WHEN** a format sheet states 42 minutes and 30 seconds for a part and the reference simulation gives it 2,550 seconds
-- **THEN** the check passes for that part
+- **WHEN** a format sheet states 50 questions for a section of paragraphs with ten gaps each
+- **THEN** the test presents five such paragraphs in it, each as ten questions
 
 #### Scenario: Part not chosen
 - **WHEN** a candidate of TOEIC chose Listening and Reading, and not Speaking and Writing
@@ -139,15 +131,11 @@ Each question of a reference simulation SHALL have the shape of the task its for
 - **THEN** any of the other three options may be the second, and each other statement may be right or wrong, as the questions of the simulation have all six pairs and all eight ways to answer a table
 
 ### Requirement: Reference simulation holds nothing of the owner
-A reference simulation SHALL hold no question, passage, recording, image, or mark of the owner of its testing programme. Its items and media SHALL be those a command of the repository writes, the same at every run.
+A reference simulation SHALL hold no question, passage, recording, image, or mark of the owner of its testing programme. Whatever takes one SHALL have the command write it first: the repository SHALL hold its format sheet alone.
 
-#### Scenario: File the command does not write
-- **WHEN** a reference simulation holds a recording that the command does not write
-- **THEN** the check fails, naming the file
-
-#### Scenario: Written twice
-- **WHEN** the command writes a reference simulation twice
-- **THEN** the second run changes no file
+#### Scenario: Written over an earlier one
+- **WHEN** the command writes a reference simulation to a directory that holds an earlier one, with a recording that its format sheet no longer asks for
+- **THEN** the directory holds the files that the format sheet asks for, and no other
 
 ### Requirement: Verdicts are measured
 Each demand a sheet names SHALL have, for the reference simulation of that sheet, the verdict `met` or `unmet`, and a run that shows it; each practice demand SHALL have one verdict and run, on the reference simulation of SKD CPNS. A run is a script of a candidate's inputs with their times and the state expected after each, or a candidate's actions in the player. The check SHALL fail when a run disagrees with its verdict, either way.
@@ -213,7 +201,7 @@ The coverage matrix SHALL state, for each thing a reference simulation asks of w
 - **THEN** the check fails, naming the reference simulation and the branch rule
 
 ### Requirement: Templates of the programmes
-Each testing programme SHALL have one or more templates, written by the command that writes its reference simulation from the same format sheet, or `programmes/templates.json` SHALL say which templates serve it or why none does. A template SHALL be whole for a candidate, so that a programme whose candidates choose parts has one for each choice, and SHALL hold no question of the reference simulation. What it leaves out of its programme SHALL stand in the coverage matrix with the reason.
+Each testing programme SHALL have one or more templates, which the repository holds as a command writes them from its format sheet, or `programmes/templates.json` SHALL say which templates serve it or why none does. A template SHALL be whole for a candidate, so that a programme whose candidates choose parts has one for each choice, and SHALL hold no question of the reference simulation. What it leaves out of its programme SHALL stand in the coverage matrix with the reason.
 
 #### Scenario: Programme without a template
 - **WHEN** a testing programme has no template and `programmes/templates.json` names neither one that serves it nor a reason
@@ -225,7 +213,7 @@ Each testing programme SHALL have one or more templates, written by the command 
 
 #### Scenario: Template that differs from its sheet
 - **WHEN** a template gives a part 35 minutes and the format sheet 40
-- **THEN** the check fails, naming the template and the part
+- **THEN** the check fails, naming the template
 
 ### Requirement: Templates score as their programme
 A test made from a template with the questions of the reference simulation SHALL give, for each script of the programme, the scores the script states, those apart that the template leaves out or computes over the cohort in place of an ability. A response that the reference simulation scores by traits SHALL have one score in the template, of the points that its traits give together.

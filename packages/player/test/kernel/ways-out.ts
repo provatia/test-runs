@@ -7,7 +7,7 @@ import {
   recordedWaysOut,
   recordWaysOut,
   waysOutOf,
-} from "@provatia/browser-testing/ways-out";
+} from "@provatia/player-testing/ways-out";
 import { afterEach, expect } from "vitest";
 
 recordWaysOut();

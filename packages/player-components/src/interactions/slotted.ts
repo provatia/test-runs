@@ -1,4 +1,4 @@
-import { copyLanguage, copySupportAttributes } from "../item/html-subset.js";
+import { copyLanguage, copySupportAttributes } from "../content/html-subset.js";
 
 /**
  * `content`, the rendering of part of an interaction's content, in an

@@ -25,7 +25,7 @@ use regex_syntax::hir::{Class, ClassUnicode, ClassUnicodeRange, Hir, Look, Repet
 use thiserror::Error;
 
 use super::{Scope, Variables, Work, boolean};
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// The longest pattern compiled, in characters. The longest pattern of the
 /// QTI 3.0.1 XSD, with the schemas it imports, and of the `qti-examples`

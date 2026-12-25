@@ -132,7 +132,7 @@ test("a topic is not offered while no question has one", async () => {
   expect(host.textContent).not.toContain(words.everyTopic);
 });
 
-/** platform/staff-interface#Question previewed from the picker */
+/** platform/staff-interface/questions#Question previewed from the picker */
 test("a question previewed from the picker leaves the test and the questions found as they were", async () => {
   let previewed: unknown;
   const requests = answerRequests((path, body) => {
@@ -231,7 +231,7 @@ test("the topic of a question is changed on its page, and taken away", async () 
   await drawn();
 });
 
-/** platform/staff-interface#Topic chosen on a slow connection */
+/** platform/staff-interface/loading#Topic chosen on a slow connection */
 test("the questions found before a topic was chosen cannot be added while those of the topic are awaited", async () => {
   const { promise: held, resolve: answer } = Promise.withResolvers<undefined>();
   answerRequests((path) =>

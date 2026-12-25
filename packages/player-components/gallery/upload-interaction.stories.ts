@@ -1,12 +1,7 @@
 import type { QtiValue } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import {
-  type InteractionArguments,
-  NO_READ_ONLY,
-  SAVE_STATE_IN_INDICATOR,
-  showInteraction,
-} from "./support.ts";
+import { type InteractionArguments, showInteraction } from "./support.ts";
 
 /** What a story of the upload interaction shows. */
 interface Arguments extends InteractionArguments {
@@ -55,13 +50,6 @@ const META: Meta<Arguments> = {
       disabled: "Nothing disables the control.",
       invalid:
         "A file of a refused type is never recorded, so no response shows the message, which shows once a file is chosen, as no story does; the unit test of the component checks it.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the name of the file recorded, as the Chosen story does.",
     },
   },
   args: {

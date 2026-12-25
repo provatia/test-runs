@@ -1,9 +1,10 @@
 /**
- * Fails when a component has no entry in its package's gallery, when its
+ * Fails when a component has no entry in its package's gallery; when its
  * entry does not do exactly one of two things for each state that
- * `specs/player/design-system` "Component gallery" lists: show it, or say
- * why the component has no such state, and when a story has no screenshot,
- * which `scripts/test-gallery.sh` takes.
+ * `specs/player/design-system` "Component gallery" names, apart from those
+ * that few components have: show it, or say why the component has no such
+ * state; and when a story has no screenshot, which `scripts/test-gallery.sh`
+ * takes.
  *
  * An entry is a `gallery/*.stories.ts` or `.tsx` whose meta names its
  * `component`: a custom element by its name, or a React component that
@@ -19,19 +20,13 @@ import {
   trackedPaths,
 } from "./lib/workspace.ts";
 
-/** The states of `specs/player/design-system` "Component gallery". */
+/** The states that `specs/player/design-system` "Component gallery" names. */
 const STATES = [
   "default",
   "focused",
   "selected",
   "disabled",
   "invalid",
-  "held",
-  "held while the connection is lost",
-  "saved",
-  "refused",
-  "read-only",
-  "review",
   "right-to-left",
 ];
 

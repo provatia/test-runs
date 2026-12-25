@@ -3,7 +3,7 @@
 use provatia_qti::{Identifier, IntOrIdentifier, NumberOrVariable, Single, VariableValue};
 
 use super::{Number, Scope, Variables};
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// A number an operator's attribute gives: as written, or as the value of a
 /// variable when the expression is evaluated.

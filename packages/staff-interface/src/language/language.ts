@@ -1,7 +1,7 @@
 /**
  * The language the staff interface shows, which
- * `specs/platform/staff-interface` "Localisation" decides, and its locale,
- * which loads when the language is first shown.
+ * `specs/platform/staff-interface/accessibility` "Localisation" decides, and
+ * its locale, which loads when the language is first shown.
  */
 import { selectLanguage } from "@provatia/player-components/languages";
 

@@ -11,7 +11,7 @@ import {
   useOperation,
 } from "../../api/operation.ts";
 import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
-import { Button, FileField, headingAfter } from "../../components/index.ts";
+import { Button, FileField } from "../../components/index.ts";
 import {
   NeedFields,
   OtherNeedsNote,
@@ -23,8 +23,9 @@ import {
   statedNeeds,
 } from "../../forms/access-needs/needs.ts";
 import { Details, Form, onceSent, useEntered } from "../../forms/form.tsx";
-import { accessNeedsStrings } from "../../locales/access-needs/strings.ts";
+import { headingAfter } from "../../heading.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { accessNeedsStrings } from "../../locales/part-strings.ts";
 import { useToast } from "../../toast.tsx";
 
 /** The pointer of the needs in the request that changes them. */
@@ -68,10 +69,7 @@ function NeedsForm({
     <Form
       operation={saving}
       rules={needRules(saving.refusal, NEEDS, words)}
-      onSubmit={() => {
-        // The operation shows a refusal, and never rejects.
-        void save();
-      }}
+      onSubmit={save}
     >
       <NeedFields
         value={entered}
@@ -132,14 +130,7 @@ function DocumentForm({
     <>
       <p>{words.documentPurpose}</p>
       {held === null ? null : <pre className="staff-document">{held}</pre>}
-      <Form
-        operation={saving}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void save();
-        }}
-      >
+      <Form operation={saving} rules={rules} onSubmit={save}>
         {violations.length === 0 ? null : (
           <ul className="staff-notes">
             {violations.map(({ detail, place }) => (
@@ -207,10 +198,7 @@ export function AccessNeedsSection({
       value.pnp_document === null ? words.removed : words.saved,
       isUndo || value.pnp_document === held
         ? undefined
-        : () => {
-            // The operation shows a refusal, and never rejects.
-            void change(removing, { pnp_document: held }, { ...on, tag }, true);
-          },
+        : () => change(removing, { pnp_document: held }, { ...on, tag }, true),
     );
     onChanged(value, tag);
     if (by === removing && value.pnp_document === null) {
@@ -240,10 +228,7 @@ export function AccessNeedsSection({
           ) : (
             <Form
               operation={removing}
-              onSubmit={() => {
-                // The operation shows a refusal, and never rejects.
-                void change(removing, { pnp_document: null });
-              }}
+              onSubmit={() => change(removing, { pnp_document: null })}
             >
               <Button type="submit" variant="text">
                 {words.remove}

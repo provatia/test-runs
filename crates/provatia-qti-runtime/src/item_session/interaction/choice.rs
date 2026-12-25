@@ -11,17 +11,18 @@ use provatia_qti::{Identifier, Single, VariableValue};
 
 use super::{Bound, Interaction, InvalidResponse, Limit};
 
-/// Distinct choices an interaction offers, within the limit `max`.
+/// The choices an interaction offers, of which a response selects distinct
+/// ones within the limit `max`.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Selection {
+pub(crate) struct Choices {
     offered: BTreeSet<Identifier>,
     max: Limit,
 }
 
-impl Selection {
-    /// A selection of the choices `offered`, at most `max` of them.
+impl Choices {
+    /// The choices `offered`, of which a response selects at most `max`.
     fn of<'c>(offered: impl IntoIterator<Item = &'c ChoiceAttributes>, max: u64) -> Interaction {
-        Interaction::Selection(Self {
+        Interaction::Choices(Self {
             offered: offered
                 .into_iter()
                 .map(|choice| choice.identifier.clone())
@@ -61,7 +62,7 @@ macro_rules! bound_by_max_choices {
                 let choices = self.choices.iter().map(|choice| &choice.choice);
                 (
                     &self.response_identifier,
-                    Selection::of(choices, self.max_choices()),
+                    Choices::of(choices, self.max_choices()),
                 )
             }
         })+
@@ -80,7 +81,7 @@ impl Bound for HottextInteraction {
         let choices = self.hottexts().into_iter().map(|hottext| &hottext.choice);
         (
             &self.response_identifier,
-            Selection::of(choices, self.max_choices()),
+            Choices::of(choices, self.max_choices()),
         )
     }
 }
@@ -90,7 +91,7 @@ impl Bound for InlineChoiceInteraction {
         let choices = self.choices.iter().map(|choice| &choice.choice);
         // The interaction is bound to a variable of single cardinality, so
         // its responses hold one choice.
-        (&self.response_identifier, Selection::of(choices, 1))
+        (&self.response_identifier, Choices::of(choices, 1))
     }
 }
 
@@ -120,7 +121,7 @@ mod tests {
         let hottext = &interactions[&response];
         assert_eq!(
             hottext,
-            &Interaction::Selection(Selection {
+            &Interaction::Choices(Choices {
                 offered: ["J", "S"].map(Identifier::from_static).into(),
                 max: Limit::of(1),
             })

@@ -7,9 +7,11 @@ import { beforeAll, expect, test } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 
 import { ENGLISH as FORMULA } from "../../../../../../src/locales/formula-editor/english.ts";
-import { formulaEditorStrings } from "../../../../../../src/locales/formula-editor/strings.ts";
+import {
+  formulaEditorStrings,
+  textEditorStrings,
+} from "../../../../../../src/locales/part-strings.ts";
 import { ENGLISH } from "../../../../../../src/locales/text-editor/english.ts";
-import { textEditorStrings } from "../../../../../../src/locales/text-editor/strings.ts";
 import {
   LINE_SCHEMA,
   readMarkup,
@@ -90,12 +92,7 @@ function show(
             setValue(changed);
           }}
         />
-        <button
-          type="button"
-          onClick={() => {
-            setValue("<p>Another</p>");
-          }}
-        >
+        <button type="button" onClick={() => setValue("<p>Another</p>")}>
           Replace
         </button>
       </>
@@ -203,7 +200,7 @@ test("a line is written as it was read", () => {
   expect(writeMarkup(readMarkup(LINE_SCHEMA, line))).toBe(line);
 });
 
-/** platform/staff-interface#Japanese composed */
+/** platform/staff-interface/questions#Japanese composed */
 test("a word composed by an input method and confirmed with Enter stands in the text once, in one paragraph", async () => {
   const { field, value } = show();
   field.focus();
@@ -213,7 +210,7 @@ test("a word composed by an input method and confirmed with Enter stands in the 
   await expect.poll(value).toBe("<p>火星한</p>");
 });
 
-/** platform/staff-interface#Arabic question */
+/** platform/staff-interface/questions#Arabic question */
 test("a text in Arabic runs from right to left, and what stands around it does not", () => {
   const { host, field } = show("<p>ما هو؟</p>", { language: "ar" });
   expect(getComputedStyle(field).direction).toBe("rtl");
@@ -223,7 +220,7 @@ test("a text in Arabic runs from right to left, and what stands around it does n
   expect(getComputedStyle(line.field).direction).toBe("rtl");
 });
 
-/** platform/staff-interface#Paragraph of a word processor */
+/** platform/staff-interface/questions#Paragraph of a word processor */
 test("a paragraph of a word processor keeps its bold word and no colour, and its picture is said to be left out", async () => {
   const { host, field, value } = show();
   field.focus();
@@ -295,7 +292,7 @@ async function chooseCells(
   }
 }
 
-/** platform/staff-interface#Screenshot pasted over chosen cells */
+/** platform/staff-interface/questions#Screenshot pasted over chosen cells */
 test.for([
   ["a screenshot", ""],
   ["a picture of a page", '<img src="https://example.org/mars.png">'],
@@ -348,7 +345,7 @@ test("a picture dropped on a text is said to be left out, and the browser does n
     .toBe(ENGLISH.leftOut.picture);
 });
 
-/** platform/staff-interface#Merged cells pasted into a table */
+/** platform/staff-interface/questions#Merged cells pasted into a table */
 test.for([
   {
     title: "a cell merged down at the right edge",
@@ -750,7 +747,7 @@ test("what no button makes is kept as it is written, in a text and in a line", (
   expect(again(LINE_SCHEMA, line)).toBe(line);
 });
 
-/** platform/staff-interface#Two columns of an imported question */
+/** platform/staff-interface/questions#Two columns of an imported question */
 test("two columns stand side by side and named as kept, and are as they were once the last sentence is another, once they are moved with the keyboard, and once their deletion is undone", async () => {
   const columns =
     '<div class="qti-layout-row"><div class="qti-layout-col6">One</div><div class="qti-layout-col6">Two</div></div>';

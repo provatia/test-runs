@@ -8,7 +8,7 @@ import { moveFocus } from "@provatia/tokens/presses";
 import { adoptStyles, css, html, nothing, type PropertyValues } from "lit";
 
 import { FlagItemEvent } from "../events.js";
-import { isSame } from "../interactions/values.js";
+import { isSame } from "../content/response-values.js";
 import { LocalizedElement } from "../localized-element.js";
 import type { QuestionNumbers } from "../locales/locale.js";
 import { type ItemQuestions, questionsOf } from "./questions.js";

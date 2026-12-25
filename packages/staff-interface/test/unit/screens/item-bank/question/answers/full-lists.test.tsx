@@ -133,7 +133,7 @@ async function openChange(question: Question, label: string) {
   };
 }
 
-/** platform/staff-interface#Twentieth option */
+/** platform/staff-interface/questions#Twentieth option */
 test.for(Object.entries(LISTS))(
   "the button that adds the last of the %s keeps the focus, says how many there may be, and adds no more",
   async ([, [question, label, most]]) => {

@@ -12,13 +12,13 @@ import {
   Button,
   CheckboxGroup,
   DateTimeField,
-  focusHeading,
   Notice,
   TextField,
 } from "../../../components/index.ts";
 import { Form } from "../../../forms/form.tsx";
+import { focusHeading } from "../../../heading.ts";
 import { useStrings } from "../../../locales/localization.tsx";
-import { settingsStrings } from "../../../locales/settings/strings.ts";
+import { settingsStrings } from "../../../locales/part-strings.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
 import { ShownOnce } from "../shown-once.tsx";
@@ -85,14 +85,7 @@ function IssueForm({
   };
 
   return (
-    <Form
-      operation={issuing}
-      rules={rules}
-      onSubmit={() => {
-        // The operation shows a refusal, and never rejects.
-        void issue();
-      }}
-    >
+    <Form operation={issuing} rules={rules} onSubmit={issue}>
       <TextField
         label={areaStrings.platformCredentials.name}
         description={areaStrings.platformCredentials.nameDescription}

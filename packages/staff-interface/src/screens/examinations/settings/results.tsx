@@ -15,11 +15,11 @@ import {
   RadioGroup,
   Select,
 } from "../../../components/index.ts";
+import { useStrings } from "../../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
   examinationsStrings,
-} from "../../../locales/examinations/strings.ts";
-import { useStrings } from "../../../locales/localization.tsx";
+} from "../../../locales/part-strings.ts";
 import { type FieldsProps, Fixed, SettingsGroup } from "./group.tsx";
 import { READS, type Settings } from "./settings.ts";
 
@@ -58,9 +58,7 @@ export function ReadsField({
         label: words.reads[read],
       }))}
       value={settings.reads}
-      onChange={(reads) => {
-        onChange({ ...settings, reads });
-      }}
+      onChange={(reads) => onChange({ ...settings, reads })}
       {...errorAt(refusal, rules, "/candidates_read")}
     />
   );
@@ -108,9 +106,7 @@ export function ReleasedField({
         label: words.releasedWhen[released],
       }))}
       value={settings.released}
-      onChange={(released) => {
-        onChange({ ...settings, released });
-      }}
+      onChange={(released) => onChange({ ...settings, released })}
       {...errorAt(refusal, rules, "/results_released")}
     />
   );
@@ -140,9 +136,7 @@ export function CancelField({
       label={words.mayCancel}
       description={words.mayCancelDescription}
       isSelected={settings.mayCancel}
-      onChange={(mayCancel) => {
-        onChange({ ...settings, mayCancel });
-      }}
+      onChange={(mayCancel) => onChange({ ...settings, mayCancel })}
       {...errorAt(refusal, rules, "/candidates_may_cancel")}
     />
   );
@@ -178,9 +172,7 @@ export function SolutionsField({
         label: words.solutionsWhen[solutions],
       }))}
       value={settings.solutions}
-      onChange={(solutions) => {
-        onChange({ ...settings, solutions });
-      }}
+      onChange={(solutions) => onChange({ ...settings, solutions })}
       {...errorAt(refusal, rules, "/solutions_shown")}
     />
   );
@@ -214,9 +206,7 @@ export function ReportsField({
       label={words.reportsIssued}
       description={words.reportsDescription}
       isSelected={settings.scoreReports}
-      onChange={(scoreReports) => {
-        onChange({ ...settings, scoreReports });
-      }}
+      onChange={(scoreReports) => onChange({ ...settings, scoreReports })}
       {...errorAt(refusal, rules, "/score_reports")}
     />
   );
@@ -239,9 +229,7 @@ export function CommentsField({
       label={words.commentsShown}
       description={words.commentsDescription}
       isSelected={settings.commentsShown}
-      onChange={(commentsShown) => {
-        onChange({ ...settings, commentsShown });
-      }}
+      onChange={(commentsShown) => onChange({ ...settings, commentsShown })}
       {...errorAt(refusal, rules, "/marker_comments_shown")}
     />
   );
@@ -249,10 +237,10 @@ export function CommentsField({
 
 /**
  * The score board of the examination `id`, beside its address, once it is
- * created, and what it discloses (`specs/platform/staff-interface` "Settings of an examination
- * by when they act"). It is turned on in a draft alone, and on or off by
- * who may release results; a board needs results candidates read as they
- * end, of which the group says so where they are not.
+ * created, and what it discloses (`specs/platform/staff-interface/examinations`
+ * "Settings of an examination by when they act"). It is turned on in a draft
+ * alone, and on or off by who may release results; a board needs results
+ * candidates read as they end, of which the group says so where they are not.
  */
 export function ScoreBoardField({
   settings,
@@ -300,9 +288,7 @@ export function ScoreBoardField({
               label={words.boardShown}
               description={words.boardWarning}
               isSelected={settings.scoreBoard}
-              onChange={(scoreBoard) => {
-                onChange({ ...settings, scoreBoard });
-              }}
+              onChange={(scoreBoard) => onChange({ ...settings, scoreBoard })}
               {...errorAt(refusal, rules, "/score_board")}
             />
           ) : (

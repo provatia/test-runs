@@ -15,20 +15,20 @@
       "default": "./dist/shell/breaks.js"
     },
     "./content-styles": {
-      "types": "./dist/item/content-document.d.ts",
-      "default": "./dist/item/content-document.js"
+      "types": "./dist/content/content-document.d.ts",
+      "default": "./dist/content/content-document.js"
     },
     "./frame-script-hashes": {
-      "types": "./dist/frame-script-hashes.d.ts",
-      "default": "./dist/frame-script-hashes.js"
+      "types": "./dist/interactions/portable-custom/frame-script-hashes.d.ts",
+      "default": "./dist/interactions/portable-custom/frame-script-hashes.js"
     },
     "./languages": {
       "types": "./dist/locales/language-selection.d.ts",
       "default": "./dist/locales/language-selection.js"
     },
     "./last-volume": {
-      "types": "./dist/item/last-volume.d.ts",
-      "default": "./dist/item/last-volume.js"
+      "types": "./dist/content/last-volume.d.ts",
+      "default": "./dist/content/last-volume.js"
     },
     "./load-locale": {
       "types": "./dist/locales/selection.d.ts",
@@ -47,8 +47,8 @@
       "default": "./dist/shell/support-toggle.js"
     },
     "./volume-control": {
-      "types": "./dist/item/volume-control.d.ts",
-      "default": "./dist/item/volume-control.js"
+      "types": "./dist/content/volume-control.d.ts",
+      "default": "./dist/content/volume-control.js"
     }
   },
   "files": [
@@ -76,6 +76,7 @@
     "@playwright/test": "catalog:",
     "@provatia/browser-testing": "workspace:*",
     "@provatia/kernel-testing": "workspace:*",
+    "@provatia/player-testing": "workspace:*",
     "@storybook/addon-docs": "catalog:",
     "@storybook/web-components-vite": "catalog:",
     "axe-core": "catalog:",

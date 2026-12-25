@@ -2,7 +2,7 @@
   "primitive": {
     "color": {
       "$type": "color",
-      "$description": "The palette: ink on white, the yellow of the highlighter, the red of an error, and the blue of the focus ring, as docs/design.md decides.",
+      "$description": "The palette: ink on white, the yellow of the highlighter, the red of an error, and the blue of the focus ring, as docs/interface-design.md decides.",
       "neutral": {
         "0": {
           "$value": {
@@ -309,7 +309,7 @@
     "font": {
       "family": {
         "$type": "fontFamily",
-        "$description": "The system interface fonts, as docs/design.md decides: nothing is downloaded.",
+        "$description": "The system interface fonts, as docs/interface-design.md decides: nothing is downloaded.",
         "system": {
           "$value": [
             "system-ui",

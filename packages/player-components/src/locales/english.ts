@@ -1,4 +1,6 @@
-import type { Locale, QuestionNumbers } from "./locale.js";
+import type { ResponseConstraint } from "@provatia/kernel-client";
+
+import type { Locale, QuestionNumbers, TimeUnit } from "./locale.js";
 
 /** `count` things, each named `one`: "1 minute", "2 minutes". */
 function counted(count: number, one: string): string {
@@ -26,258 +28,317 @@ function question(place: QuestionNumbers | undefined): string {
 }
 
 /**
+ * The words of the player and its components in English, whose names and
+ * shape every other language has. A comment stands where a word does not tell
+ * its use.
+ */
+export const ENGLISH_STRINGS = {
+  navigation: {
+    /** Names the region that holds the moves. */
+    label: "Move between questions",
+    previous: "Back",
+    next: "Next",
+    /** Opens the page before the end, with what is still open. */
+    check: "Review",
+    endTestPart: "Go to the next part",
+    endTest: "End the test",
+  },
+  /** One for each state of the save indicator, as short as it can be. */
+  save: {
+    saving: "Saving",
+    kept: "On this device",
+    saved: "Saved",
+    unsaved: "Not saved",
+  },
+  notices: {
+    noReturn: "Once you go on from a question, you cannot come back to it.",
+    offline:
+      "You are offline. Keep answering this question: your answers are kept on this device, and sent when the network is back.",
+    offlineUnstored:
+      "You are offline, and this device could not keep your last answer. Leave this page open until it is saved.",
+    offlineMove:
+      "You are offline. The question opens by itself when the network is back. Your answers are kept on this device.",
+    offlineEnd:
+      "You are offline. The test ends as soon as the network is back: leave the page open until then. Your answers are kept on this device.",
+    slow: "This takes longer than usual. Leave the page open: it goes on by itself.",
+    unloaded:
+      "The next page did not load. Check your network, then reload this page: your answers are kept on this device.",
+    /** The kernel cannot take what was sent for now. */
+    unavailable:
+      "The test is busy for a moment. Leave the page open: your answers are kept on this device, and everything goes on by itself shortly.",
+    /**
+     * The operator has suspended the tenant, of which the candidate is told
+     * no reason, but whom to ask.
+     */
+    tenantSuspended:
+      "The service behind this test is suspended for now, while any time limit runs on. Leave the page open: your answers are kept on this device, and sent once the service is back. Ask whoever gave you the test what to do.",
+    online: "You are back online, and everything is saved.",
+    /** The connection is back, and the kernel lacks an answer. */
+    onlineUnsaved: "You are back online.",
+    minutesLeft: (minutes: number) =>
+      `${counted(minutes, "minute")} left. When the time is up, you need not press anything: every saved answer is kept.`,
+    /** `units` are the titles of parts of the test, here and below. */
+    minutesLeftFor: (minutes: number, units: string) =>
+      `${counted(minutes, "minute")} left for ${units}.`,
+    ended: (units: string) =>
+      `The time for ${units} is up. What you had saved there is kept.`,
+    unsaved: {
+      closed: (place?: QuestionNumbers) =>
+        `Your last change to ${question(place)} was not saved, because the question had already closed. What was saved before is kept.`,
+      ended: (place?: QuestionNumbers) =>
+        `Your last change to ${question(place)} arrived after the end, and was not saved. What was saved before is kept.`,
+      other: (place?: QuestionNumbers) =>
+        `Your last change to ${question(place)} was not saved. Give it again.`,
+      comment: (place?: QuestionNumbers) =>
+        `What you last wrote in your comment on ${question(place)} was not saved.`,
+    },
+    invalid:
+      "This answer needs a change before you go on. What to change stands beside it.",
+    held: "You cannot go on yet. Answer this question first.",
+    endAfterMinimumTime: (count: number, unit: TimeUnit) =>
+      `You can end the test in ${counted(count, unit)}, not before. Until then, you can go on with your answers.`,
+    partAfterMinimumTime: (count: number, unit: TimeUnit) =>
+      `You can go to the next part in ${counted(count, unit)}, not before. Until then, you can go on with your answers.`,
+    moveAfterMinimumTime: (count: number, unit: TimeUnit) =>
+      `You can go on in ${counted(count, unit)}, not before.`,
+    unsent:
+      "Your last answer could not be sent. Give it again before you go on.",
+    suspended:
+      "Paused. Your answers are kept, and you can go on here as soon as the pause is over.",
+  },
+  item: {
+    unloaded:
+      "Part of this question cannot be shown. Check your network, and try again. If it stays so, go on, and tell whoever gave you the test.",
+    retry: "Try again",
+    formulaLoading: "(formula loading…)",
+  },
+  /** Shown with the fields of a text, an inline choice, and a slider. */
+  answer: {
+    /** Names a field whose content gives it no name. */
+    label: "Answer",
+    /** Names the gap at `place` among the `count` of the question so. */
+    place: (place: number, count: number) =>
+      `Answer ${String(place)} of ${String(count)}`,
+    /**
+     * The first option of an inline choice, which stands for no choice,
+     * where the content gives no `data-prompt`.
+     */
+    choose: "Choose an answer",
+    /** Announces a field of a value that shows no answer recorded. */
+    none: "No answer",
+    notNumber:
+      "This is not a number, so it is not saved. Write a decimal with a point, as in 3.7.",
+    notWhole: "This is not a whole number, so it is not saved.",
+  },
+  /**
+   * Shown beside an interaction, by the kernel's code for the constraint that
+   * the response breaks, or for the maximum the component refused to pass,
+   * where the item's content declares no message of its own.
+   */
+  constraints: {
+    min_choices: "Choose more answers.",
+    max_choices: "No more answers can be chosen.",
+    min_associations: "Match more choices.",
+    max_associations: "No more choices can be matched.",
+    match_min: "Some choices need more matches.",
+    match_max: "A choice is matched more often than it may be.",
+    required_gap: "Fill every gap that needs an answer.",
+    min_strings: "Write more answers.",
+    max_strings: "Write fewer answers.",
+    pattern_mask: "This answer is not in the form asked for.",
+    min_plays: "Play the media before you go on.",
+  } satisfies Record<ResponseConstraint, string>,
+  choice: {
+    /**
+     * Describes a checkbox by its choice's place among the choices, which a
+     * radio button's group gives by itself.
+     */
+    place: (place: number, count: number) =>
+      `${String(place)} of ${String(count)}`,
+  },
+  order: {
+    up: "Up",
+    down: "Down",
+    add: "Add",
+    remove: "Remove",
+    choices: "Choices",
+    answer: "Your order",
+  },
+  association: {
+    pairs: "Your pairs",
+    /**
+     * Joins the two choices of a pair where it is read aloud, as "Mercury with
+     * Mars", so that two names of several words stay apart.
+     */
+    joint: "with",
+    remove: "Remove",
+    /**
+     * Refuses a pair, or a choice placed in a gap, that the match groups
+     * forbid, that is made already, or for which a choice's `match-max` leaves
+     * no room.
+     */
+    unpairable: "These cannot be paired.",
+    usedUp: "This choice is already used.",
+  },
+  gapMatch: {
+    choices: "Choices",
+    empty: "Empty gap",
+  },
+  /** Shown with the points the candidate places on an image. */
+  point: {
+    /** Comes before the coordinates of a point. */
+    label: "Point",
+    remove: "Remove",
+    keys: "The arrow keys move the cursor, by ten with Shift; Enter or the space bar places a point at the cursor, or removes the point there.",
+  },
+  upload: {
+    choose: "Choose a file",
+    reading: "Reading the file",
+    chosen: "Chosen:",
+    refused: "This type of file is not accepted.",
+    tooLarge: (megabytes: number) =>
+      `This file is larger than ${String(megabytes)} MB, the most that can be sent.`,
+    unreadable: "This file cannot be read.",
+  },
+  drawing: {
+    keys: "The arrow keys move the pen, by ten with Shift; the space bar adds a point to the line, and Escape ends it.",
+    endLine: "End the line",
+    clear: "Clear",
+    restore: "Bring the drawing back",
+  },
+  endAttempt: {
+    /** Names the button of an interaction that gives no `title`. */
+    label: "Submit this answer",
+  },
+  /** Shown by the counter of an extended text interaction. */
+  counter: {
+    left: (count: number) => `${counted(count, "character")} left`,
+    over: (count: number) => `${counted(count, "character")} over`,
+    characters: (count: number) => counted(count, "character"),
+    words: (count: number) => counted(count, "word"),
+    hide: "Hide the count",
+    show: "Show the count",
+  },
+  media: {
+    play: "Play",
+    pause: "Pause",
+    rewind: "Restart",
+    /** Comes before the count of the plays. */
+    plays: "Plays",
+    /**
+     * Labels the list of a video's caption tracks, and names a track that
+     * states no language, followed by its place in the list.
+     */
+    captions: "Captions",
+    captionsOff: "Off",
+    /** Turns the descriptions of a video on and off, shown and announced. */
+    audioDescription: "Description",
+    unloaded:
+      "This could not be loaded. Check your network, and press Play again.",
+    volume: "Volume",
+  },
+  portableCustom: {
+    /**
+     * Names the frame that shows the interaction by its place, counted from 1,
+     * among the portable custom interactions of its item, so that the frames
+     * of an item have names of their own.
+     */
+    frame: (place: number) => `Answer ${String(place)}`,
+    /** Shown where the interaction gives no message of its own. */
+    invalid: "This answer is not valid.",
+    unanswered:
+      "This answer could not be checked. Look at it once more, then go on.",
+    unreadable:
+      "This answer could not be read, and is not saved. Answer again. If it stays so, go on, and tell whoever gave you the test.",
+    silent:
+      "This part of the question has not started. Wait a moment. If it stays so, go on, and tell whoever gave you the test.",
+  },
+  progress: {
+    place: (place: QuestionNumbers, last: number) =>
+      `${numbered("Question", place)} of ${String(last)}`,
+    /**
+     * The numbers in the list of questions, whose name for them, `question`,
+     * holds these words, so that a person who controls by voice can say what
+     * they see.
+     */
+    numbers,
+    /** The place where the word for a question is not shown. */
+    shortPlace: (place: QuestionNumbers, last: number) =>
+      `${numbers(place)} of ${String(last)}`,
+    list: "Questions",
+    loading: "The list of questions is loading.",
+    unloaded:
+      "The list of questions did not load. Check the connection, and press again.",
+    unanswered:
+      "The list of questions did not load. Check your network, then reload this page: your answers are kept on this device.",
+    answered: (answered: number, count: number) =>
+      `${String(answered)} of ${String(count)} answered`,
+    /** Shown beside the place, as short as the narrowest screen asks. */
+    tally: (answered: number, unanswered: number) =>
+      `${String(answered)} answered, ${String(unanswered)} not`,
+    question: (place: QuestionNumbers) => numbered("Question", place),
+    /** `labels` are those of the choices, listed in the locale's words. */
+    answeredWith: (labels: string) => `answered with ${labels}`,
+    states: {
+      answered: "answered",
+      unanswered: "not answered",
+      flagged: "flagged",
+    },
+    flag: "Flag",
+  },
+  timers: {
+    label: (times: string) => `Time left: ${times}`,
+    /** Names the time left in the whole test, beside that of a part. */
+    whole: "In all",
+    hide: "Hide the time",
+    show: "Show the time",
+    /** Stands between the hours, the minutes, and the seconds. */
+    separator: ":",
+  },
+  toolbar: {
+    label: "Tools",
+    highlight: "Highlight",
+  },
+  readAloud: {
+    start: "Read the question aloud",
+    startFeedback: "Read the feedback aloud",
+    stop: "Stop reading",
+  },
+  masking: {
+    masked: (place: number) => `Choice ${String(place)}, hidden`,
+    reveal: (place: number) => `Show choice ${String(place)}`,
+  },
+  cards: {
+    download: (file: string) => `Download ${file}`,
+    downloadFailed: (file: string) =>
+      `${file} could not be downloaded. Try again.`,
+    /** The label of a term, which the content marks with its own language. */
+    glossary: (term: Node): (string | Node)[] => ["Definition of ", term],
+  },
+  player: {
+    /** The page gives no base URL or no candidate session token. */
+    noAttempt: "There is no test to show here.",
+    /** The attempt awaits a stage of an adaptive section. */
+    awaitingStage:
+      "The next question is being chosen. It appears here by itself.",
+    opening:
+      "Your test is opening. If this lasts, check your network: it opens by itself once the network is back.",
+    /** By the kernel's name of what ended the attempt. */
+    over: {
+      ended: "Done.",
+      time_limit_elapsed: "Your time is up.",
+      terminated: "Your test was ended.",
+      delivery_ended: "Time is up for everyone.",
+    },
+    allSaved: "All your answers are saved.",
+    sending: "Your last answer is still being sent. Leave this page open.",
+  },
+};
+
+/**
  * The English locale, which the player shows where it ships none of the
  * languages asked for. `loadLocale` loads it with a part of its own; a
  * module of the host's build takes it from
  * `@provatia/player-components/locales`.
- *
- * @example
- * ```ts
- * import "@provatia/player-components";
- * import { ENGLISH } from "@provatia/player-components/locales";
- *
- * const indicator = document.createElement("provatia-save-indicator");
- * indicator.locale = {
- *   ...ENGLISH,
- *   strings: {
- *     ...ENGLISH.strings,
- *     save: { ...ENGLISH.strings.save, saved: "All saved" },
- *   },
- * };
- * ```
  */
-export const ENGLISH: Locale = {
-  language: "en",
-  strings: {
-    navigation: {
-      label: "Move between questions",
-      previous: "Back",
-      next: "Next",
-      check: "Review",
-      endTestPart: "Go to the next part",
-      endTest: "End the test",
-    },
-    save: {
-      saving: "Saving",
-      kept: "On this device",
-      saved: "Saved",
-      unsaved: "Not saved",
-    },
-    notices: {
-      noReturn: "Once you go on from a question, you cannot come back to it.",
-      offline:
-        "You are offline. Keep answering this question: your answers are kept on this device, and sent when the network is back.",
-      offlineUnstored:
-        "You are offline, and this device could not keep your last answer. Leave this page open until it is saved.",
-      offlineMove:
-        "You are offline. The question opens by itself when the network is back. Your answers are kept on this device.",
-      offlineEnd:
-        "You are offline. The test ends as soon as the network is back: leave the page open until then. Your answers are kept on this device.",
-      slow: "This takes longer than usual. Leave the page open: it goes on by itself.",
-      unloaded:
-        "The next page did not load. Check your network, then reload this page: your answers are kept on this device.",
-      unavailable:
-        "The test is busy for a moment. Leave the page open: your answers are kept on this device, and everything goes on by itself shortly.",
-      tenantSuspended:
-        "The service behind this test is suspended for now, while any time limit runs on. Leave the page open: your answers are kept on this device, and sent once the service is back. Ask whoever gave you the test what to do.",
-      online: "You are back online, and everything is saved.",
-      onlineUnsaved: "You are back online.",
-      minutesLeft: (minutes) =>
-        `${counted(minutes, "minute")} left. When the time is up, you need not press anything: every saved answer is kept.`,
-      minutesLeftFor: (minutes, units) =>
-        `${counted(minutes, "minute")} left for ${units}.`,
-      ended: (units) =>
-        `The time for ${units} is up. What you had saved there is kept.`,
-      unsaved: {
-        closed: (place) =>
-          `Your last change to ${question(place)} was not saved, because the question had already closed. What was saved before is kept.`,
-        ended: (place) =>
-          `Your last change to ${question(place)} arrived after the end, and was not saved. What was saved before is kept.`,
-        other: (place) =>
-          `Your last change to ${question(place)} was not saved. Give it again.`,
-        comment: (place) =>
-          `What you last wrote in your comment on ${question(place)} was not saved.`,
-      },
-      invalid:
-        "This answer needs a change before you go on. What to change stands beside it.",
-      held: "You cannot go on yet. Answer this question first.",
-      endAfterMinimumTime: (count, unit) =>
-        `You can end the test in ${counted(count, unit)}, not before. Until then, you can go on with your answers.`,
-      partAfterMinimumTime: (count, unit) =>
-        `You can go to the next part in ${counted(count, unit)}, not before. Until then, you can go on with your answers.`,
-      moveAfterMinimumTime: (count, unit) =>
-        `You can go on in ${counted(count, unit)}, not before.`,
-      unsent:
-        "Your last answer could not be sent. Give it again before you go on.",
-      suspended:
-        "Paused. Your answers are kept, and you can go on here as soon as the pause is over.",
-    },
-    item: {
-      unloaded:
-        "Part of this question cannot be shown. Check your network, and try again. If it stays so, go on, and tell whoever gave you the test.",
-      retry: "Try again",
-      formulaLoading: "(formula loading…)",
-    },
-    answer: {
-      label: "Answer",
-      place: (place, count) => `Answer ${String(place)} of ${String(count)}`,
-      choose: "Choose an answer",
-      none: "No answer",
-      notNumber:
-        "This is not a number, so it is not saved. Write a decimal with a point, as in 3.7.",
-      notWhole: "This is not a whole number, so it is not saved.",
-    },
-    constraints: {
-      min_choices: "Choose more answers.",
-      max_choices: "No more answers can be chosen.",
-      min_associations: "Match more choices.",
-      max_associations: "No more choices can be matched.",
-      match_min: "Some choices need more matches.",
-      match_max: "A choice is matched more often than it may be.",
-      required_gap: "Fill every gap that needs an answer.",
-      min_strings: "Write more answers.",
-      max_strings: "Write fewer answers.",
-      pattern_mask: "This answer is not in the form asked for.",
-      min_plays: "Play the media before you go on.",
-    },
-    choice: {
-      place: (place, count) => `${String(place)} of ${String(count)}`,
-    },
-    order: {
-      up: "Up",
-      down: "Down",
-      add: "Add",
-      remove: "Remove",
-      choices: "Choices",
-      answer: "Your order",
-    },
-    association: {
-      pairs: "Your pairs",
-      joint: "with",
-      remove: "Remove",
-      unpairable: "These cannot be paired.",
-      usedUp: "This choice is already used.",
-    },
-    gapMatch: {
-      choices: "Choices",
-      empty: "Empty gap",
-    },
-    point: {
-      label: "Point",
-      remove: "Remove",
-      keys: "The arrow keys move the cursor, by ten with Shift; Enter or the space bar places a point at the cursor, or removes the point there.",
-    },
-    upload: {
-      choose: "Choose a file",
-      reading: "Reading the file",
-      chosen: "Chosen:",
-      refused: "This type of file is not accepted.",
-      tooLarge: (megabytes) =>
-        `This file is larger than ${String(megabytes)} MB, the most that can be sent.`,
-      unreadable: "This file cannot be read.",
-    },
-    drawing: {
-      keys: "The arrow keys move the pen, by ten with Shift; the space bar adds a point to the line, and Escape ends it.",
-      endLine: "End the line",
-      clear: "Clear",
-      restore: "Bring the drawing back",
-    },
-    endAttempt: {
-      label: "Submit this answer",
-    },
-    counter: {
-      left: (count) => `${counted(count, "character")} left`,
-      over: (count) => `${counted(count, "character")} over`,
-      characters: (count) => counted(count, "character"),
-      words: (count) => counted(count, "word"),
-      hide: "Hide the count",
-      show: "Show the count",
-    },
-    media: {
-      play: "Play",
-      pause: "Pause",
-      rewind: "Restart",
-      plays: "Plays",
-      captions: "Captions",
-      captionsOff: "Off",
-      audioDescription: "Description",
-      unloaded:
-        "This could not be loaded. Check your network, and press Play again.",
-      volume: "Volume",
-    },
-    portableCustom: {
-      frame: (place) => `Answer ${String(place)}`,
-      invalid: "This answer is not valid.",
-      unanswered:
-        "This answer could not be checked. Look at it once more, then go on.",
-      unreadable:
-        "This answer could not be read, and is not saved. Answer again. If it stays so, go on, and tell whoever gave you the test.",
-      silent:
-        "This part of the question has not started. Wait a moment. If it stays so, go on, and tell whoever gave you the test.",
-    },
-    progress: {
-      place: (place, last) =>
-        `${numbered("Question", place)} of ${String(last)}`,
-      numbers,
-      shortPlace: (place, last) => `${numbers(place)} of ${String(last)}`,
-      list: "Questions",
-      loading: "The list of questions is loading.",
-      unloaded:
-        "The list of questions did not load. Check the connection, and press again.",
-      unanswered:
-        "The list of questions did not load. Check your network, then reload this page: your answers are kept on this device.",
-      answered: (answered, count) =>
-        `${String(answered)} of ${String(count)} answered`,
-      tally: (answered, unanswered) =>
-        `${String(answered)} answered, ${String(unanswered)} not`,
-      question: (place) => numbered("Question", place),
-      answeredWith: (labels) => `answered with ${labels}`,
-      states: {
-        answered: "answered",
-        unanswered: "not answered",
-        flagged: "flagged",
-      },
-      flag: "Flag",
-    },
-    timers: {
-      label: (times) => `Time left: ${times}`,
-      whole: "In all",
-      hide: "Hide the time",
-      show: "Show the time",
-      separator: ":",
-    },
-    toolbar: {
-      label: "Tools",
-      highlight: "Highlight",
-    },
-    readAloud: {
-      start: "Read the question aloud",
-      startFeedback: "Read the feedback aloud",
-      stop: "Stop reading",
-    },
-    masking: {
-      masked: (place) => `Choice ${String(place)}, hidden`,
-      reveal: (place) => `Show choice ${String(place)}`,
-    },
-    cards: {
-      download: (file) => `Download ${file}`,
-      downloadFailed: (file) => `${file} could not be downloaded. Try again.`,
-      glossary: (term) => ["Definition of ", term],
-    },
-    player: {
-      noAttempt: "There is no test to show here.",
-      awaitingStage:
-        "The next question is being chosen. It appears here by itself.",
-      opening:
-        "Your test is opening. If this lasts, check your network: it opens by itself once the network is back.",
-      over: {
-        ended: "Done.",
-        time_limit_elapsed: "Your time is up.",
-        terminated: "Your test was ended.",
-        delivery_ended: "Time is up for everyone.",
-      },
-      allSaved: "All your answers are saved.",
-      sending: "Your last answer is still being sent. Leave this page open.",
-    },
-  },
-};
+export const ENGLISH: Locale = { language: "en", strings: ENGLISH_STRINGS };

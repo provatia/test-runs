@@ -7,12 +7,12 @@
 import type { ObservedEntry } from "@provatia/platform-client";
 import { type ReactNode, useId, useState } from "react";
 
-import { Button, Select } from "../../../components/index.ts";
+import { type Act, Button, Select } from "../../../components/index.ts";
 import { enteredNumber } from "../../../language/entered-number.ts";
-import { shownMinutes } from "../../../language/time.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { MINUTE_SECONDS } from "../../../time-units.ts";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { shownMinutes } from "../../../time/shown.ts";
+import { MINUTE_SECONDS } from "../../../time/units.ts";
 
 /** The minutes offered. */
 const MINUTES = [5, 10, 15, 30];
@@ -40,7 +40,7 @@ export function TimeChoice({
   /** To whom the time is given, as `More time for Citra`. */
   readonly label: string;
   readonly units: readonly string[];
-  readonly onGive: (body: object, minutes: number | string) => void;
+  readonly onGive: Act<[body: object, minutes: number | string]>;
 }): ReactNode {
   const words = examinationsStrings.useStrings().invigilation;
   const language = useLanguage();
@@ -63,12 +63,7 @@ export function TimeChoice({
       <ul className="staff-options" aria-label={label}>
         {MINUTES.map((minutes) => (
           <li key={minutes}>
-            <Button
-              variant="text"
-              onPress={() => {
-                give(minutes);
-              }}
-            >
+            <Button variant="text" onPress={() => give(minutes)}>
               {words.giveMinutes(shownMinutes(minutes, language))}
             </Button>
           </li>
@@ -89,9 +84,7 @@ export function TimeChoice({
             inputMode="numeric"
             size={4}
             value={other}
-            onChange={(event) => {
-              setOther(event.target.value);
-            }}
+            onChange={(event) => setOther(event.target.value)}
           />
           <Button type="submit">{words.give}</Button>
         </span>

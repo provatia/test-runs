@@ -2,11 +2,12 @@
 
 `@provatia/end-to-end` uses the services as people and clients do, in Chromium. Each directory but `steps/` is a suite of its own, with its Playwright configuration, its setup, its tests, and what they share. `steps/` holds what the suites with an assessment platform share:
 
-| File            | Holds                                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `staff.ts`      | The parts of the staff members in an examination, on the screens of the staff interface                                |
-| `candidate.ts`  | The part of a candidate, on the candidate pages and in the player                                                      |
-| `simulation.ts` | The examination an administrator publishes of a reference simulation, and the question screen as its candidates use it |
+| File                     | Holds                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `staff.ts`               | The parts of the staff members in an examination, on the screens of the staff interface                                |
+| `candidate.ts`           | The part of a candidate, on the candidate pages and in the player                                                      |
+| `simulation.ts`          | The examination an administrator publishes of a reference simulation, and the question screen as its candidates use it |
+| `written-simulations.ts` | A reference simulation, written from the sheet of its testing programme                                                |
 
 ```mermaid
 flowchart LR

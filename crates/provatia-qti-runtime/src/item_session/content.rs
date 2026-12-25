@@ -22,7 +22,7 @@ use super::visibility::Visibilities;
 use crate::expression::{ItemScope, Patterns};
 use crate::image::ItemImages;
 use crate::processing::Rule;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// An item this runtime runs, with what the runtime found in it when the
 /// content was built: its interactions, the rules of its template and
@@ -706,7 +706,7 @@ fn single_choice(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::ItemSupportError;
+    use crate::unsupported::ItemSupportError;
 
     /// An item with a `RESPONSE` of base type `identifier` and a `SCORE`,
     /// declared as `declarations` add, scored by `processing`.

@@ -1,8 +1,5 @@
 {
   "title": "A candidate who chose Fisika and Biologi takes the practice, the three compulsory subjects with their surveys, and those two subjects alone; a right answer of each kind scores 1, each subject the sum of its questions, and the total the subjects, while the practice and the surveys count for nothing; a score of 725.00 is Istimewa, and one below it has no predikat",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-10-26T07:00:00+07:00",
     "seed": 1,

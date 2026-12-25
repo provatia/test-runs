@@ -46,9 +46,7 @@ test.for([
     const { host } = showScreen(
       <SetPicker taken={new Set()} onAdd={() => undefined} />,
     );
-    onTestFinished(() => {
-      window.scrollTo({ top: 0 });
-    });
+    onTestFinished(() => window.scrollTo({ top: 0 }));
     const button = await shownButton(
       host,
       ITEM_BANK.assembly.addItem("Set 60"),

@@ -19,8 +19,8 @@ import {
 } from "../accessibility/active-supports.js";
 import { ResponseChangedEvent } from "../events.js";
 import type { Strings } from "../locales/locale.js";
-import type { RenderContext } from "../item/registry.js";
-import type { ResponseDeclaration } from "../item/response-declaration.js";
+import type { RenderContext } from "../content/registry.js";
+import type { ResponseDeclaration } from "../content/response-declaration.js";
 import { referencedElements } from "./aria.js";
 import type { InteractionComponent } from "./renderer.js";
 import { slotted } from "./slotted.js";

@@ -1,10 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import {
-  type InteractionArguments,
-  SAVE_STATE_IN_INDICATOR,
-  showInteraction,
-} from "./support.ts";
+import { type InteractionArguments, showInteraction } from "./support.ts";
 
 /** What a story of the media interaction shows. */
 interface Arguments extends InteractionArguments {
@@ -44,14 +40,6 @@ const META: Meta<Arguments> = {
     absentStates: {
       selected:
         "The plays counted are shown beside the control, as the Played story does, and nothing is selected.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only":
-        "Read-only, the controls refuse a play, as the Disabled story shows once the plays are spent.",
-      review:
-        "A review shows the plays counted read-only, its controls refusing a play as in the Disabled story.",
     },
   },
   args: {

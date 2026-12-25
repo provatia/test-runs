@@ -1,0 +1,312 @@
+/**
+ * What shows the pages of a candidate whose access code is accepted, from
+ * waiting to the result: it loads the player, the device check, and the
+ * score report as a page needs them, and draws each page. It loads once a
+ * code is entered, so that the entry page loads without it.
+ */
+import type { AttemptAccess } from "@provatia/platform-client";
+import { forgetVolume } from "@provatia/player-components/last-volume";
+import { loadLocale } from "@provatia/player-components/load-locale";
+import {
+  type CSSResultOrNative,
+  html,
+  nothing,
+  type TemplateResult,
+} from "lit";
+
+import type { Language, Locale, Strings } from "../../locales/locale.ts";
+import { retry, type Way } from "../flow.ts";
+import { messagePage } from "../pages.ts";
+import type { EnteredView, ReportView, View } from "../views.ts";
+import { BEFORE_START_STYLES, startPage, waitingPage } from "./before-start.ts";
+import { END_STYLES, endPage } from "./end-page.ts";
+import {
+  choose,
+  complete,
+  openReport,
+  retake,
+  review,
+  showResults,
+  startAttempt,
+} from "./flow.ts";
+import {
+  attemptPage,
+  PLAYER_STYLES,
+  type PlayerLocale,
+  type PlayerModule,
+  playerOf,
+  reviewPage,
+} from "./player-pages.ts";
+import { RESULT_STYLES, type ResultActions, resultPage } from "./results.ts";
+
+/** The page and the document of a score report. */
+type ReportDocument = typeof import("../../score-reports/report-page.ts");
+
+/** The styles of these pages, which the interface adopts as they load. */
+const STYLES = [
+  ...RESULT_STYLES,
+  BEFORE_START_STYLES,
+  ...END_STYLES,
+  PLAYER_STYLES,
+];
+
+/** The title of the page `view` in `strings`. */
+function titleOf(
+  strings: Strings,
+  view: Exclude<EnteredView, ReportView>,
+): string {
+  switch (view.page) {
+    case "end":
+      return view.end === undefined
+        ? strings.result.title
+        : strings.end[view.end];
+    case "start":
+      return strings.start.start;
+    default:
+      return strings[view.page].title;
+  }
+}
+
+/** What the pages are given by the element that holds them. */
+interface Holder {
+  /** The way of the candidate, which the controls of the pages lead on. */
+  readonly way: Way;
+  /** Adds `styles` to those of the element. */
+  readonly adopt: (styles: readonly CSSResultOrNative[]) => void;
+  /** Draws the page shown again. */
+  readonly redraw: () => void;
+}
+
+/** The pages of a candidate whose code is accepted. */
+export class EnteredPages {
+  readonly #holder: Holder;
+
+  /** The player, once it has loaded. */
+  #player: PlayerModule | undefined;
+
+  /** The player's own locale of each language of the pages, once loaded. */
+  readonly #playerLocales = new Map<Language, PlayerLocale>();
+
+  /** The strings the player is given, in the language of the pages. */
+  #playerLocale: PlayerLocale | undefined;
+
+  /** The page and the document of a score report, once loaded. */
+  #report: ReportDocument | undefined;
+
+  constructor(holder: Holder) {
+    this.#holder = holder;
+    holder.adopt(STYLES);
+  }
+
+  /** Loads the player, with its words in `language`. */
+  async loadPlayer(language: Language): Promise<void> {
+    [this.#player] = await Promise.all([
+      import("@provatia/player"),
+      this.#loadPlayerLocale(language),
+    ]);
+  }
+
+  /** Loads the page and the document of a score report, with their styles. */
+  async loadReport(): Promise<void> {
+    this.#report = await import("../../score-reports/report-page.ts");
+    this.#holder.adopt([...STYLES, this.#report.STYLES]);
+  }
+
+  /**
+   * Loads the device check, with the player's words in `language` for its
+   * control of the volume, for the waiting or start page of an examination
+   * that asks for one, so that the candidates of the others do without it.
+   */
+  async prepare(view: View, language: Language): Promise<void> {
+    if (
+      (view.page === "waiting" || view.page === "start") &&
+      view.entry.device_check !== "none"
+    ) {
+      await Promise.all([
+        import("../device-check/device-check.ts"),
+        this.#loadPlayerLocale(language),
+      ]);
+    }
+  }
+
+  /**
+   * Drops the highlights, the notes, and the answers this device holds of an
+   * attempt that continues on another (specs/player/attempt-controller
+   * "Highlights and notes leave the device" and "Responses leave a browser
+   * the attempt has left"). A highlight the device cannot remove is removed
+   * with the next attempt opened here.
+   */
+  forget(): void {
+    void this.#player?.forgetHighlights().catch(() => undefined);
+    void this.#player?.forgetHeldResponses().catch(() => undefined);
+  }
+
+  /** Has the recordings of the tab's next candidate start at the whole volume. */
+  forgetVolume(): void {
+    forgetVolume();
+  }
+
+  /** The title of the page `view`, with who holds the examination. */
+  title(view: EnteredView, { language, strings }: Locale): string {
+    const title =
+      view.page === "report"
+        ? (this.#report?.reportTitle(language) ?? "")
+        : titleOf(strings, view);
+    return `${title} – ${this.#organization ?? strings.product}`;
+  }
+
+  /** The page `view`, in `locale`. */
+  page(
+    view: EnteredView,
+    locale: Locale,
+  ): TemplateResult | typeof nothing | undefined {
+    const { way } = this.#holder;
+    const { strings } = locale;
+    const actions: ResultActions = {
+      onReview: (attempt) => {
+        void review(way, attempt);
+      },
+      onReport: (number) => {
+        void openReport(way, number);
+      },
+    };
+    switch (view.page) {
+      case "waiting":
+        return html`<main>${waitingPage(locale, view, actions)}</main>`;
+      case "start":
+        return html`<main>
+          ${startPage(
+            locale,
+            view,
+            (startCode) => {
+              void startAttempt(way, startCode);
+            },
+            actions,
+            this.#playerLocales.get(locale.language),
+          )}
+        </main>`;
+      case "attempt":
+        return attemptPage(
+          strings.attempt,
+          this.#playerOf(locale, view.access, () => {
+            void retake(way);
+          }),
+        );
+      case "serviceSuspended": {
+        const { title, explanation } = strings.serviceSuspended;
+        return html`<main>
+          ${messagePage(title, [explanation], {
+            label: strings.entry.retry,
+            onPress: () => {
+              void retry(way);
+            },
+          })}
+        </main>`;
+      }
+      case "end":
+        return html`<main>
+          ${endPage(
+            locale,
+            view,
+            {
+              onReview: actions.onReview,
+              onChoose: (chosen) => {
+                void choose(way, chosen);
+              },
+            },
+            this.#organization,
+          )}
+        </main>`;
+      case "result":
+        return html`<main>
+          ${resultPage(locale, view, actions, this.#organization)}
+        </main>`;
+      case "review":
+        return reviewPage(
+          strings.review,
+          this.#playerOf(locale, view.access, () => {
+            void review(way, view.access.attempt);
+          }),
+          () => {
+            void showResults(way);
+          },
+        );
+      case "report":
+        return html`<main class="report">
+          ${this.#report?.reportPage(
+            locale,
+            view,
+            strings.review.toResult,
+            () => {
+              void showResults(way);
+            },
+          )}
+        </main>`;
+    }
+  }
+
+  /** The name of the organisation that holds the candidate's examination. */
+  get #organization(): string | undefined {
+    return this.#holder.way.entry?.organization_name;
+  }
+
+  /** Loads the player's own locale in `language`. */
+  async #loadPlayerLocale(language: Language): Promise<void> {
+    if (!this.#playerLocales.has(language)) {
+      this.#playerLocales.set(language, await loadLocale([language]));
+    }
+  }
+
+  /**
+   * The strings of the player in the language of `locale`, the pages', whose
+   * button names the examination, once loaded.
+   */
+  #stringsOf({ language, strings }: Locale): PlayerLocale | undefined {
+    const locale = this.#playerLocales.get(language);
+    if (locale === undefined) {
+      // The pages changed language since the player loaded.
+      void this.#loadPlayerLocale(language).then(
+        () => {
+          this.#holder.redraw();
+        },
+        // The player stays unshown, and the next page asks again.
+        () => undefined,
+      );
+      return undefined;
+    }
+    if (this.#playerLocale?.language !== language) {
+      this.#playerLocale = {
+        ...locale,
+        strings: {
+          ...locale.strings,
+          navigation: {
+            ...locale.strings.navigation,
+            endTest: strings.attempt.end,
+          },
+        },
+      };
+    }
+    return this.#playerLocale;
+  }
+
+  /**
+   * The player of the attempt `access` gives, or of its review; `onRefused`
+   * is called when the kernel refuses its candidate session token.
+   */
+  #playerOf(
+    locale: Locale,
+    access: AttemptAccess,
+    onRefused: () => void,
+  ): TemplateResult | typeof nothing {
+    const player = this.#player;
+    const strings = this.#stringsOf(locale);
+    return player === undefined || strings === undefined
+      ? nothing
+      : playerOf(player, strings, access, {
+          onCompleted: (change, allSaved) => {
+            void complete(this.#holder.way, change, allSaved);
+          },
+          onRefused,
+        });
+  }
+}

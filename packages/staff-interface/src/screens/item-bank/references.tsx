@@ -3,8 +3,8 @@ import type { ReferencedBy, Scope } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { useLoaded } from "../../api/loading.ts";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Link } from "../../navigation/routing.tsx";
 
 /**

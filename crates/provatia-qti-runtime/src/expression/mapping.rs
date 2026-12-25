@@ -9,7 +9,7 @@ use provatia_qti::{BaseValue, MappingAttributes, ResponseDeclaration, Single, Va
 use super::area::{Area, Space};
 use super::float;
 use super::text::folded;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// The `qti-mapping` of a response variable, its keys read as values of the
 /// variable's base type.

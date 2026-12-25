@@ -458,7 +458,7 @@ An author's stylesheet, id, or ARIA reference therefore works across an item's c
 
 ### Shared vocabulary
 
-The player applies the QTI 3 Standardized Shared Vocabulary and CSS Classes. [`shared-css.ts`](../packages/player-components/src/item/shared-css.ts) holds the classes of its section 2 and says where it departs from them, and INT-062 and INT-064 record the readings of the rest. These present nothing:
+The player applies the QTI 3 Standardized Shared Vocabulary and CSS Classes. [`shared-css.ts`](../packages/player-components/src/content/shared-css.ts) holds the classes of its section 2 and says where it departs from them, and INT-062 and INT-064 record the readings of the rest. These present nothing:
 
 | Class or attribute | Because |
 |---|---|

@@ -8,13 +8,14 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useCallback } from "react";
 
-import { useEvery } from "../api/loading.ts";
+import { useEvery } from "../api/lists.ts";
 import { useOperation } from "../api/operation.ts";
 import { RefusalNotice } from "../api/refusal.tsx";
-import { Button, headingAfter, Row, Rows } from "../components/index.ts";
-import { shownMoment } from "../language/time.ts";
+import { Button, Row, Rows } from "../components/index.ts";
+import { headingAfter } from "../heading.ts";
 import type { Strings } from "../locales/locale.ts";
 import { useLanguage, useStrings } from "../locales/localization.tsx";
+import { shownMoment } from "../time/shown.ts";
 import { useToast } from "../toast.tsx";
 import { browserOf } from "./browser-name.ts";
 
@@ -91,10 +92,7 @@ export function OwnSessions(): ReactNode {
                     actions: (
                       <Button
                         label={words.endOf(name)}
-                        onPress={() => {
-                          // The operation shows a refusal, and never rejects.
-                          void end(session.id, name);
-                        }}
+                        onPress={() => end(session.id, name)}
                       >
                         {words.end}
                       </Button>
@@ -111,14 +109,7 @@ export function OwnSessions(): ReactNode {
       </Rows>
       {entries.length < 2 ? null : (
         <div className="staff-actions">
-          <Button
-            onPress={() => {
-              // The operation shows a refusal, and never rejects.
-              void endOthers();
-            }}
-          >
-            {words.endOthers}
-          </Button>
+          <Button onPress={endOthers}>{words.endOthers}</Button>
         </div>
       )}
     </section>

@@ -1,8 +1,5 @@
 {
   "title": "Each candidate is given one of two versions of each question of Matematika and Bahasa Indonesia, drawn at the start from the 120 the package holds, so that the test presents its 73 questions; the items drawn stay those of the attempt to its end",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-04-20T07:00:00+07:00",
     "seed": 7,

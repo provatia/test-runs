@@ -4,8 +4,8 @@ import {
   expectNoFrameOf,
   expectScriptBlocked,
 } from "@provatia/browser-testing/another-origin";
-import { answerPortable } from "@provatia/browser-testing/portable-answer";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
+import { answerPortable } from "@provatia/platform-testing/portable-answer";
 
 import {
   admitEvery,

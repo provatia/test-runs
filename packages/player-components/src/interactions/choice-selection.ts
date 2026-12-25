@@ -7,9 +7,9 @@
  * which the component tells with the message of the maximum.
  */
 
+import { responseOf, valuesOf } from "../content/response-values.js";
 import { activates, isShortcut } from "./activation.js";
 import type { InteractionElement } from "./interaction-element.js";
-import { responseOf, valuesOf } from "./values.js";
 
 /** How the choices of an interaction are selected. */
 interface SelectionRules {

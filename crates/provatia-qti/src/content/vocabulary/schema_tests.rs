@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{global_element, mathml, ssml, validation};
-use crate::read::Reporter;
+use crate::element::read::Reporter;
 use crate::xml::{self, Element};
 
 /// The schema documents, below `conformance/sources/purl.imsglobal.org/spec/`.
@@ -320,10 +320,8 @@ fn written_document(probes: &str) -> String {
 /// Whether each of `probes` is valid to `xmllint`, which names the line of
 /// each violation.
 fn valid_to_xmllint(probes: &[String]) -> Vec<bool> {
-    let directory =
-        std::env::temp_dir().join(format!("provatia-qti-schemas-{}", std::process::id()));
-    fs::create_dir_all(&directory).expect("the scratch directory is created");
-    let (schema, file) = (directory.join("probes.xsd"), directory.join("probes.xml"));
+    let directory = tempfile::tempdir().expect("the directory is created");
+    let [schema, file] = ["probes.xsd", "probes.xml"].map(|name| directory.path().join(name));
     fs::write(&schema, PROBES).expect("the schema is written");
     fs::write(&file, written_document(&probes.join("\n"))).expect("the probes are written");
     let output = Command::new("xmllint")
@@ -332,7 +330,6 @@ fn valid_to_xmllint(probes: &[String]) -> Vec<bool> {
         .env("XML_CATALOG_FILES", conformance().join("catalog.xml"))
         .output()
         .expect("xmllint runs; install libxml2's xmllint");
-    fs::remove_dir_all(&directory).expect("the scratch directory is removed");
     let report = String::from_utf8_lossy(&output.stderr);
     let mut valid = vec![true; probes.len()];
     for violation in report

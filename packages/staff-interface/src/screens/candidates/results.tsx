@@ -2,11 +2,11 @@
 import type { ResultsInExamination } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { usePages } from "../../api/loading.ts";
-import { shownDay } from "../../language/time.ts";
+import { usePages } from "../../api/lists.ts";
 import { Listing } from "../../lists/listing.tsx";
-import { candidatesStrings } from "../../locales/candidates/strings.ts";
 import { useLanguage } from "../../locales/localization.tsx";
+import { candidatesStrings } from "../../locales/part-strings.ts";
+import { shownDay } from "../../time/shown.ts";
 import { AttemptRow, useAttempts } from "../examinations/results/attempts.tsx";
 
 /** The results of the candidate record `id`. */

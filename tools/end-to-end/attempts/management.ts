@@ -150,11 +150,6 @@ export async function rescoreDelivery(
   });
 }
 
-/** Terminates `attempt`, which completes it, as a proctor does. */
-export async function terminateAttempt(attempt: string): Promise<void> {
-  await manage("POST", `/v1/attempts/${attempt}/termination`);
-}
-
 /** Erases every attempt of `candidate`, and returns the erasure's identifier. */
 export async function eraseCandidate(candidate: string): Promise<string> {
   const erasure = await manage("POST", "/v1/erasures", { candidate });

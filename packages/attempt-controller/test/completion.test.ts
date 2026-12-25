@@ -141,12 +141,9 @@ test("the review of an attempt another connection ends is retrieved, again after
   const kernel = new ScriptedKernel();
   const controller = await kernel.open(storeForEnvironment("review-again"));
   try {
-    await vi.waitFor(
-      () => {
-        expect(kernel.waitingRequests).toBe(1);
-      },
-      { timeout: MAX_WAIT_MILLISECONDS },
-    );
+    await vi.waitFor(() => expect(kernel.waitingRequests).toBe(1), {
+      timeout: MAX_WAIT_MILLISECONDS,
+    });
     kernel.failsRetrievals = true;
     kernel.endElsewhere();
     // The item the move reported is refused, as the attempt has ended since;

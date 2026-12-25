@@ -9,7 +9,7 @@ import "@provatia/tokens/tokens.css";
 import { userEvent } from "vitest/browser";
 
 import { initialSupports, type ProvatiaItem } from "../../src/index.ts";
-import "../../src/later-components.ts";
+import "../../src/shell/later-components.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import "../../src/shell/breaks.ts";
 import type { Presentation, RenderingFixture } from "./fixtures.ts";

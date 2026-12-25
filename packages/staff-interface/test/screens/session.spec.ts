@@ -88,8 +88,8 @@ async function signInAgain(
 }
 
 /**
- * platform/staff-interface#Session ended while marking
- * platform/staff-interface#Marker signed in
+ * platform/staff-interface/navigation#Session ended while marking
+ * platform/staff-interface/navigation#Marker signed in
  */
 test("a marker whose staff session ends with a response open signs in again, and is shown it with what they entered", async ({
   page,

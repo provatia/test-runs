@@ -8,9 +8,7 @@ const NARROW = "(width < 40rem)";
 function subscribe(listener: () => void): () => void {
   const narrow = window.matchMedia(NARROW);
   narrow.addEventListener("change", listener);
-  return () => {
-    narrow.removeEventListener("change", listener);
-  };
+  return () => narrow.removeEventListener("change", listener);
 }
 
 /** Whether the window is narrow now. */

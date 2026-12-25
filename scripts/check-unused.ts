@@ -18,9 +18,6 @@ import {
   trackedFiles,
 } from "./lib/workspace.ts";
 
-/** A module whose names its generator chooses. */
-const GENERATED = "/openapi.ts";
-
 /** The modules whose exports Storybook reads, each as a story. */
 const STORIES = /\.stories\.tsx?$/;
 
@@ -45,8 +42,7 @@ export function unusedNames(
 ): Finding[] {
   const modules = files.filter(({ path }) => /\.tsx?$/.test(path));
   const sources = modules.filter(
-    ({ path }) =>
-      !entries.has(path) && !path.endsWith(GENERATED) && !STORIES.test(path),
+    ({ path }) => !entries.has(path) && !STORIES.test(path),
   );
   // How many modules write each word, and which words the sources of the npm
   // packages outside the locales write.
@@ -58,6 +54,14 @@ export function unusedNames(
       writers.set(word, (writers.get(word) ?? 0) + 1);
       if (isShown) {
         shown.add(word);
+      }
+    }
+  }
+  // A string named after a value of an API is read by that value.
+  for (const { path, text } of files) {
+    if (path.endsWith("/openapi.json")) {
+      for (const [, value = ""] of text.matchAll(/"(\w+)"/g)) {
+        shown.add(value);
       }
     }
   }
@@ -77,8 +81,7 @@ export function unusedNames(
       .filter(({ path }) =>
         /\/src\/locales\/(?:[\w-]+\/)*english\.ts$/.test(path),
       )
-      // A name with an underscore is a value of an API, which chooses it.
-      .flatMap((file) => declared(file, /^ +([a-z][a-zA-Z]*)(?=:|\()/gm))
+      .flatMap((file) => declared(file, /^ +([a-z]\w*)(?=:|\()/gm))
       .filter(({ name }) => !shown.has(name)),
     ...files
       .filter(({ path }) => path.endsWith(".css"))
@@ -105,6 +108,9 @@ if (import.meta.main) {
     },
   );
   report(
-    unusedNames(trackedFiles(/^packages\/.+\.css$|\.tsx?$/), new Set(entries)),
+    unusedNames(
+      trackedFiles(/^packages\/.+\.css$|\.tsx?$|\/openapi\.json$/),
+      new Set(entries),
+    ),
   );
 }

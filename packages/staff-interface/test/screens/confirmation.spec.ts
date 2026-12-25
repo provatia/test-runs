@@ -264,7 +264,7 @@ for (const [name, prepare] of Object.entries(ACTIONS)) {
   });
 }
 
-/** platform/staff-interface#Releasing results */
+/** platform/staff-interface/actions#Releasing results */
 test("a release of 29 final results of 30 states that 29 are released, that 1 is not, and that it cannot be withdrawn", async ({
   page,
   baseURL,

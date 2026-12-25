@@ -89,8 +89,6 @@ export function useRenewal(
       // request never rejects, so neither does renew.
       void renew(ids);
     }
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [setFilled, last]);
 }

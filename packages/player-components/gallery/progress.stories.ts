@@ -1,11 +1,7 @@
 import type { ItemKey } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import {
-  focusOnceUpdated,
-  onceUpdated,
-  SAVE_STATE_IN_INDICATOR,
-} from "./support.ts";
+import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
 /** What a story of the progress shows. */
 interface Arguments {
@@ -85,9 +81,7 @@ function render(story: Arguments): HTMLElement {
   if (story.open) {
     // The list opens above the navigation, a row higher with a title.
     navigation.style.marginBlockStart = story.titled ? "24rem" : "20rem";
-    onceUpdated(progress, () => {
-      place(progress)?.click();
-    });
+    onceUpdated(progress, () => place(progress)?.click());
   }
   if (story.focused) {
     focusOnceUpdated(progress, place);
@@ -110,12 +104,6 @@ const META: Meta<Arguments> = {
   parameters: {
     absentStates: {
       invalid: "The progress takes no input that could be refused.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": "The progress takes no input that could be read-only.",
-      review: "A review shows no item on screen, so no progress.",
     },
   },
   args: {

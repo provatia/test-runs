@@ -2,13 +2,11 @@
 //! images that fill them.
 
 use super::{AssociableAttributes, ChoiceAttributes, Graphic, Prompt};
-use crate::content::walk::{walk_fields, walk_variants};
-use crate::content::{self, BlockStatic, BodyPart, CommonAttributes, ContentModel, Inline, Walk};
+use crate::content::walk::walk_fields;
+use crate::content::{BlockStatic, BodyPart, CommonAttributes, Inline, Walk};
 use crate::diagnostics::Location;
-use crate::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::{element, elements};
 use crate::simple_types::{Identifier, Identifiers, Lexical};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
-use crate::xml::Element;
 
 /// A `qti-gap-match-interaction`: the candidate fills the gaps of a passage
 /// with its texts and images.
@@ -43,6 +41,12 @@ pub struct GapMatchInteraction {
     pub location: Location,
 }
 
+element!(GapMatchInteraction at location = "qti-gap-match-interaction" [
+    response_identifier, shuffle, min_associations, max_associations,
+    data_min_selections_message, data_max_selections_message, data_choices_container_width,
+    ..attributes
+] { prompt, #[non_empty] choices, #[non_empty] content });
+
 impl GapMatchInteraction {
     /// The number of associations the candidate may make, 0 meaning no
     /// limit.
@@ -71,72 +75,10 @@ impl GapMatchInteraction {
         });
         gaps
     }
-
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let response_identifier = attributes.required(reporter, "response-identifier");
-        let shuffle = attributes.optional(reporter, "shuffle");
-        let min_associations = attributes.optional(reporter, "min-associations");
-        let max_associations = attributes.optional(reporter, "max-associations");
-        let data_min_selections_message =
-            attributes.optional(reporter, "data-min-selections-message");
-        let data_max_selections_message =
-            attributes.optional(reporter, "data-max-selections-message");
-        let data_choices_container_width =
-            attributes.optional(reporter, "data-choices-container-width");
-        let common = CommonAttributes::read(reporter, attributes);
-        let mut children = Children::new(reporter, element);
-        let prompt = children.read_optional(reporter, "qti-prompt", Prompt::read);
-        let choices = GapChoice::read_at_least_one(reporter, &mut children, element);
-        let content = super::read_block_statics(reporter, children, element);
-        Ok(Self {
-            response_identifier: response_identifier?,
-            shuffle: shuffle?,
-            min_associations: min_associations?,
-            max_associations: max_associations?,
-            data_min_selections_message: data_min_selections_message?,
-            data_max_selections_message: data_max_selections_message?,
-            data_choices_container_width: data_choices_container_width?,
-            attributes: common?,
-            prompt: prompt?,
-            choices: choices?,
-            content: content?,
-            location: Location::of(element),
-        })
-    }
 }
 
-impl WriteXml for GapMatchInteraction {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("response-identifier", &self.response_identifier)
-            .with_optional("shuffle", self.shuffle.as_ref())
-            .with_optional("min-associations", self.min_associations.as_ref())
-            .with_optional("max-associations", self.max_associations.as_ref())
-            .with_optional(
-                "data-min-selections-message",
-                self.data_min_selections_message.as_ref(),
-            )
-            .with_optional(
-                "data-max-selections-message",
-                self.data_max_selections_message.as_ref(),
-            )
-            .with_optional(
-                "data-choices-container-width",
-                self.data_choices_container_width.as_ref(),
-            );
-        writer.elements(
-            "qti-gap-match-interaction",
-            self.attributes.written(attributes),
-            |writer| {
-                write::each(writer, self.prompt.as_slice());
-                write::each(writer, &self.choices);
-                write::each(writer, &self.content);
-            },
-        );
-    }
-}
-
+// A block may be feedback the candidate may not see, so the last one goes
+// too, though the XSD requires one.
 walk_fields!(part GapMatchInteraction {
     prompt,
     #[non_empty] choices,
@@ -170,51 +112,12 @@ impl GapChoice {
             GapChoice::Img(img) => &img.associable,
         }
     }
-
-    /// Reads the one or more gap choices `children` holds next, within
-    /// `parent`.
-    pub(super) fn read_at_least_one(
-        reporter: &mut Reporter,
-        children: &mut Children<'_>,
-        parent: &Element,
-    ) -> Read<Vec<Self>> {
-        let mut choices = Vec::new();
-        while let Some(element) = children
-            .next_if(|name| matches!(read::qti_local(name), Some("qti-gap-text" | "qti-gap-img")))
-        {
-            choices.push(if read::qti_local(&element.name) == Some("qti-gap-text") {
-                GapText::read(reporter, element)
-                    .map(Box::new)
-                    .map(GapChoice::Text)
-            } else {
-                GapImg::read(reporter, element)
-                    .map(Box::new)
-                    .map(GapChoice::Img)
-            });
-        }
-        if choices.is_empty() {
-            return reporter.reject(
-                parent.position,
-                format!(
-                    "{} needs at least one qti-gap-text or qti-gap-img",
-                    parent.qualified
-                ),
-            );
-        }
-        read::all(choices)
-    }
 }
 
-impl WriteXml for GapChoice {
-    fn write(&self, writer: &mut Writer) {
-        match self {
-            GapChoice::Text(text) => text.write(writer),
-            GapChoice::Img(img) => img.write(writer),
-        }
-    }
-}
-
-walk_variants!(GapChoice { Text, Img });
+elements!(part GapChoice, "qti-gap-text or qti-gap-img" {
+    Text = "qti-gap-text",
+    Img = "qti-gap-img"
+});
 
 /// A `qti-gap-text`: a run of text that fills a gap.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -231,37 +134,9 @@ pub struct GapText {
     pub location: Location,
 }
 
-impl GapText {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let choice = ChoiceAttributes::read(reporter, &mut attributes);
-        let associable = AssociableAttributes::read(reporter, &mut attributes);
-        let common = CommonAttributes::read(reporter, attributes);
-        let content = content::read_mixed(reporter, element, ContentModel::INLINE_CHOICE);
-        Ok(Self {
-            choice: choice?,
-            associable: associable?,
-            attributes: common?,
-            content: content?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for GapText {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = self.associable.written(self.choice.written());
-        content::write_mixed(
-            writer,
-            "qti-gap-text",
-            attributes,
-            &self.attributes,
-            &self.content,
-        );
-    }
-}
-
-walk_fields!(part GapText { content });
+element!(part GapText at location = "qti-gap-text" [
+    ..choice, ..associable, ..attributes
+] mixed { content in INLINE_CHOICE });
 
 /// A `qti-gap-img`: an image that fills a gap.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -284,48 +159,9 @@ pub struct GapImg {
     pub location: Location,
 }
 
-impl GapImg {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let choice = ChoiceAttributes::read(reporter, &mut attributes);
-        let associable = AssociableAttributes::read(reporter, &mut attributes);
-        let object_label = attributes.optional(reporter, "object-label");
-        let top = attributes.optional(reporter, "top");
-        let left = attributes.optional(reporter, "left");
-        let common = CommonAttributes::read(reporter, attributes);
-        let mut children = Children::new(reporter, element);
-        let graphic = Graphic::read(reporter, &mut children, element);
-        children.finish(reporter);
-        Ok(Self {
-            choice: choice?,
-            associable: associable?,
-            object_label: object_label?,
-            top: top?,
-            left: left?,
-            attributes: common?,
-            graphic: graphic?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for GapImg {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = self
-            .associable
-            .written(self.choice.written())
-            .with_optional("object-label", self.object_label.as_ref())
-            .with_optional("top", self.top.as_ref())
-            .with_optional("left", self.left.as_ref());
-        writer.elements(
-            "qti-gap-img",
-            self.attributes.written(attributes),
-            |writer| self.graphic.write(writer),
-        );
-    }
-}
-
-walk_fields!(part GapImg { graphic });
+element!(part GapImg at location = "qti-gap-img" [
+    ..choice, ..associable, object_label, top, left, ..attributes
+] { graphic });
 
 /// A `qti-gap`: a place in the passage of a gap match interaction that a
 /// text or an image fills.
@@ -344,33 +180,4 @@ pub struct Gap {
     pub location: Location,
 }
 
-impl Gap {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let choice = ChoiceAttributes::read(reporter, &mut attributes);
-        let match_group = attributes.optional(reporter, "match-group");
-        let required = attributes.optional(reporter, "required");
-        let common = CommonAttributes::read(reporter, attributes);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            choice: choice?,
-            match_group: match_group?,
-            required: required?,
-            attributes: common?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for Gap {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = self
-            .choice
-            .written()
-            .with_optional("match-group", self.match_group.as_ref())
-            .with_optional("required", self.required.as_ref());
-        writer.empty("qti-gap", self.attributes.written(attributes));
-    }
-}
-
-walk_fields!(part Gap {});
+element!(part Gap at location = "qti-gap" [..choice, match_group, required, ..attributes] {});

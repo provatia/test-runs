@@ -2,10 +2,11 @@
 //! sessions of a test (QTI 3.0.1 information model, section 2.11.2).
 
 use crate::diagnostics::Location;
-use crate::read::{Attributes, Children, Read, Reporter};
+use crate::element::read::{Attributes, Children, Read, Reporter};
+use crate::element::write::{Writer, WrittenAttributes};
+use crate::element::{AttributeGroup, ElementType, attribute_group, element};
 use crate::simple_types::{Identifier, Identifiers};
 use crate::variables::BaseType;
-use crate::write::WrittenAttributes;
 use crate::xml::Element;
 
 /// The items of a test that an expression of outcome processing reads: on
@@ -25,33 +26,21 @@ pub struct ItemSubset {
     pub location: Location,
 }
 
-impl ItemSubset {
-    /// Reads an expression whose only attributes select its items.
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
+attribute_group!(ItemSubset at location [
+    section_identifier, include_category, exclude_category
+]);
+
+impl ElementType for ItemSubset {
+    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
-        let subset = Self::read_attributes(reporter, &mut attributes);
-        finish(reporter, attributes);
+        let subset = AttributeGroup::read(reporter, &mut attributes);
+        attributes.finish(reporter);
+        Children::new(reporter, element).finish(reporter);
         subset
     }
 
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with_optional("section-identifier", self.section_identifier.as_ref())
-            .with_optional("include-category", self.include_category.as_ref())
-            .with_optional("exclude-category", self.exclude_category.as_ref())
-    }
-
-    /// Reads the attributes of an expression that select its items.
-    fn read_attributes(reporter: &mut Reporter, attributes: &mut Attributes<'_>) -> Read<Self> {
-        let section_identifier = attributes.optional(reporter, "section-identifier");
-        let include_category = attributes.optional(reporter, "include-category");
-        let exclude_category = attributes.optional(reporter, "exclude-category");
-        Ok(Self {
-            section_identifier: section_identifier?,
-            include_category: include_category?,
-            exclude_category: exclude_category?,
-            location: Location::of(attributes.element()),
-        })
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        writer.empty(name, self.written(WrittenAttributes::new()));
     }
 }
 
@@ -73,30 +62,7 @@ pub struct TestVariables {
     pub base_type: Option<BaseType>,
 }
 
-impl TestVariables {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let items = ItemSubset::read_attributes(reporter, &mut attributes);
-        let variable_identifier = attributes.required(reporter, "variable-identifier");
-        let weight_identifier = attributes.optional(reporter, "weight-identifier");
-        let base_type = attributes.optional(reporter, "base-type");
-        finish(reporter, attributes);
-        Ok(Self {
-            items: items?,
-            variable_identifier: variable_identifier?,
-            weight_identifier: weight_identifier?,
-            base_type: base_type?,
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        self.items
-            .attributes()
-            .with("variable-identifier", &self.variable_identifier)
-            .with_optional("weight-identifier", self.weight_identifier.as_ref())
-            .with_optional("base-type", self.base_type)
-    }
-}
+element!(TestVariables [..items, variable_identifier, weight_identifier, base_type] {});
 
 /// `qti-outcome-maximum` or `qti-outcome-minimum`: the declared normal
 /// maximum or minimum of an outcome variable across the items of a test,
@@ -114,32 +80,4 @@ pub struct OutcomeBound {
     pub weight_identifier: Option<Identifier>,
 }
 
-impl OutcomeBound {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let items = ItemSubset::read_attributes(reporter, &mut attributes);
-        let outcome_identifier = attributes.required(reporter, "outcome-identifier");
-        let weight_identifier = attributes.optional(reporter, "weight-identifier");
-        finish(reporter, attributes);
-        Ok(Self {
-            items: items?,
-            outcome_identifier: outcome_identifier?,
-            weight_identifier: weight_identifier?,
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        self.items
-            .attributes()
-            .with("outcome-identifier", &self.outcome_identifier)
-            .with_optional("weight-identifier", self.weight_identifier.as_ref())
-    }
-}
-
-/// Reports the attributes not read, and any content, which these
-/// expressions do not allow.
-fn finish(reporter: &mut Reporter, attributes: Attributes<'_>) {
-    let element = attributes.element();
-    attributes.finish(reporter);
-    Children::new(reporter, element).finish(reporter);
-}
+element!(OutcomeBound [..items, outcome_identifier, weight_identifier] {});

@@ -11,18 +11,6 @@
  * https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setdoubleclicktime).
  * A press within it on what has just come to stand there may be meant for what
  * stood there before.
- *
- * @example
- * ```ts
- * import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
- *
- * const shownAt = performance.now();
- * document.body.addEventListener("click", (event) => {
- *   if (event.timeStamp - shownAt <= DOUBLE_CLICK_MILLISECONDS) {
- *     event.preventDefault();
- *   }
- * });
- * ```
  */
 export const DOUBLE_CLICK_MILLISECONDS = 500;
 
@@ -43,16 +31,6 @@ function focusedElement(): Element | null {
  * other key pressed there ends that. It is for where that press would do what
  * has no way back, or answer what nobody has read: who knows a menu presses
  * its first entry at once.
- *
- * @example
- * ```ts
- * import { moveFocus } from "@provatia/tokens/presses";
- *
- * const dialog = document.querySelector("dialog");
- * moveFocus(() => {
- *   dialog?.close();
- * });
- * ```
  */
 export function moveFocus(move: () => void): void {
   move();

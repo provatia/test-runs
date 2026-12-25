@@ -12,9 +12,9 @@ import type { ReactNode } from "react";
 
 import { ActorName } from "../../../api/actor-names.tsx";
 import { Table } from "../../../components/index.ts";
-import { shownTime } from "../../../language/time.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { shownTime } from "../../../time/shown.ts";
 
 /** The outcomes markers give values to, as the marks `given` hold them. */
 export function markedOutcomes(given: MarksOfResponse): readonly string[] {

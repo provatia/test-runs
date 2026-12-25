@@ -9,20 +9,15 @@ import type { ReactNode } from "react";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
-import {
-  focusHeading,
-  Highlight,
-  Popover,
-  Row,
-  Rows,
-} from "../../components/index.ts";
+import { Highlight, Popover, Row, Rows } from "../../components/index.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
-import { shownDate, shownWindow } from "../../language/time.ts";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
+import { focusHeading } from "../../heading.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
 import { ChangesLink, seesChanges } from "../../navigation/changes-link.tsx";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
+import { shownDate, shownWindow } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
 import { Publication } from "./publication.tsx";
 import { changesWhole, type Reach } from "./reach.ts";
@@ -195,10 +190,7 @@ function More({
               title: words.closeTitle(title),
               consequences: words.closeConsequences,
             }}
-            onConfirm={() => {
-              // The operation shows a refusal, and never rejects.
-              void close();
-            }}
+            onConfirm={close}
           />
         ) : (
           <ConfirmedButton
@@ -211,10 +203,7 @@ function More({
                   ? words.deleteClosedConsequences
                   : words.deleteDraftConsequences,
             }}
-            onConfirm={() => {
-              // The operation shows a refusal, and never rejects.
-              void remove();
-            }}
+            onConfirm={remove}
           />
         )}
         {seesChanges(scopes) ? <ChangesLink of={id} /> : null}
@@ -329,9 +318,7 @@ export function ExaminationScreen({
           <More
             examination={value}
             me={me}
-            onClosed={() => {
-              finish(words.isClosed(title));
-            }}
+            onClosed={() => finish(words.isClosed(title))}
           />
         ) : undefined
       }
@@ -344,9 +331,7 @@ export function ExaminationScreen({
             examination={value}
             read={{ tag, renew }}
             changes={changes}
-            onLater={(end) => {
-              finish(words.endsLater(end));
-            }}
+            onLater={(end) => finish(words.endsLater(end))}
           />
         </>
       ) : null}

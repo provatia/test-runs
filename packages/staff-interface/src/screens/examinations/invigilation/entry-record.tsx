@@ -10,16 +10,17 @@ import type {
 import { type ReactNode, useCallback, useMemo } from "react";
 
 import { ActorName, useActorNames } from "../../../api/actor-names.tsx";
-import { type Loaded, usePagedRows } from "../../../api/loading.ts";
+import { usePagedRows } from "../../../api/lists.ts";
+import { type Loaded } from "../../../api/loading.ts";
 import { Button, Row } from "../../../components/index.ts";
-import { shownTime } from "../../../language/time.ts";
 import { Listing } from "../../../lists/listing.tsx";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
   examinationsStrings,
-} from "../../../locales/examinations/strings.ts";
-import { useLanguage, useStrings } from "../../../locales/localization.tsx";
-import { MINUTE_SECONDS } from "../../../time-units.ts";
+} from "../../../locales/part-strings.ts";
+import { shownTime } from "../../../time/shown.ts";
+import { MINUTE_SECONDS } from "../../../time/units.ts";
 
 /**
  * How the QTI identifier of a test that the platform assembled begins, which

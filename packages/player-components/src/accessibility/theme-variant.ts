@@ -24,14 +24,6 @@ function lightness(color: string): number {
  * background that the candidate's document gives, light or dark; and the dark
  * variant, of light text on a dark background, while `invert-display-polarity`
  * is on without colours of its own.
- *
- * @example
- * ```ts
- * import { NO_SUPPORTS, supportedVariant } from "@provatia/player-components";
- *
- * const highContrast = { ...NO_SUPPORTS, names: new Set(["high-contrast"]) };
- * console.log(supportedVariant(highContrast)); // "high-contrast"
- * ```
  */
 export function supportedVariant(
   supports: ActiveSupports,
@@ -54,13 +46,6 @@ export function supportedVariant(
  * The stylesheet that gives a host around the item renderer the colours of its
  * own that the candidate's PNP document gives, once its code has loaded;
  * `undefined` where the supports turned on ask for none.
- *
- * @example
- * ```ts
- * import { NO_SUPPORTS, supportedColors } from "@provatia/player-components";
- *
- * console.log(await supportedColors(NO_SUPPORTS)); // undefined
- * ```
  */
 export async function supportedColors(
   supports: ActiveSupports,
@@ -76,17 +61,6 @@ export async function supportedColors(
  * the one the host page names there: while the supports name a variant,
  * the page's is kept, the last it named included, and once they name none
  * the page's is named again.
- *
- * @example
- * ```ts
- * import { VariantOverride } from "@provatia/player-components";
- *
- * const player = document.createElement("div");
- * const override = new VariantOverride(player);
- * override.apply("high-contrast");
- * override.apply(undefined);
- * console.log(player.hasAttribute("data-provatia-variant")); // false
- * ```
  */
 export class VariantOverride {
   readonly #host: Element;

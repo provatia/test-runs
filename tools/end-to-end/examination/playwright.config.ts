@@ -1,13 +1,10 @@
 import { defineConfig } from "@playwright/test";
-import { freePort } from "@provatia/browser-testing/ports";
+import { fakeMicrophone } from "@provatia/browser-testing/microphone";
+import { runPort } from "@provatia/browser-testing/ports";
 import { SUITE_CONFIGURATION } from "@provatia/browser-testing/suite-configuration";
 
-// The port the assessment platform is served on: free when the run starts,
-// so that runs share a machine. Each worker evaluates this file again with
-// the runner's environment, and so takes the runner's port.
-const port = (process.env["PROVATIA_PLATFORM_TEST_PORT"] ??= String(
-  await freePort(),
-));
+/** The port the assessment platform is served on. */
+const port = await runPort("PROVATIA_PLATFORM_TEST_PORT");
 
 /** The tag of the test that needs an organisation without a question. */
 const FIRST = /@first/;
@@ -36,13 +33,6 @@ export default defineConfig(SUITE_CONFIGURATION, {
     // A control that is missing fails the test at once, and not at the
     // end of the time the whole examination is given.
     actionTimeout: 10_000,
-    // A fake microphone, which the browser grants the recording interaction
-    // of a spoken answer.
-    launchOptions: {
-      args: [
-        "--use-fake-device-for-media-stream",
-        "--use-fake-ui-for-media-stream",
-      ],
-    },
+    launchOptions: fakeMicrophone(true),
   },
 });

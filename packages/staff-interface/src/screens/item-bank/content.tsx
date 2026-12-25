@@ -22,10 +22,9 @@ import { RefusalNotice } from "../../api/refusal.tsx";
 import { Notice, Popover } from "../../components/index.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { FileButton } from "../../forms/file-button.tsx";
-import { shownDay } from "../../language/time.ts";
 import { QuestionNote } from "../../lists/question-note.tsx";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import {
   part,
@@ -39,6 +38,7 @@ import {
   useNavigate,
   useQuery,
 } from "../../navigation/routing.tsx";
+import { shownDay } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
 import { MisfitRules, NotRun, Scores } from "./description.tsx";
 import { QuestionSetShown } from "./question-set.tsx";
@@ -317,10 +317,7 @@ function VersionScreen({
                   title: words.deleteTitle(content.title),
                   consequences: words.deleteConsequences(content.version),
                 }}
-                onConfirm={() => {
-                  // The operation shows a refusal, and never rejects.
-                  void remove();
-                }}
+                onConfirm={remove}
               />
             ) : null}
           </Popover>

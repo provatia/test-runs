@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
 /** The properties of a text field. */
-export interface TextFieldProps {
+interface TextFieldProps {
   /** The label, the field's accessible name. */
   readonly label: string;
   /**

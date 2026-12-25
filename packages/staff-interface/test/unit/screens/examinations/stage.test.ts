@@ -46,7 +46,7 @@ test("an open examination whose closing time has passed is not said to be open u
   expect(shownOpening(TO_COME, EXAMINATIONS, "en")).toMatch(/^Open until /);
 });
 
-// platform/staff-interface#Cohort scores refused
+// platform/staff-interface/examinations#Cohort scores refused
 test("a closed examination whose cohort scores were refused stands before its release", () => {
   const closed = {
     state: "closed",

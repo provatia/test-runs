@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { CheckboxGroup } from "../src/components/checkbox-group.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** The choices of the stories: the roles of a staff member. */
 const OPTIONS = [
@@ -26,17 +26,6 @@ const OPTIONS = [
 const META: Meta<typeof CheckboxGroup> = {
   title: "Controls/Checkbox group",
   component: CheckboxGroup,
-  parameters: {
-    absentStates: {
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "A checkbox group has no read-only state; choices that cannot change are shown as text.",
-      review: NO_RESPONSE,
-    },
-  },
   args: { label: "Roles", options: OPTIONS, value: [] },
 };
 

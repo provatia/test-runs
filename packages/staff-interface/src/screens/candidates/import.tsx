@@ -7,8 +7,8 @@ import type { ReactNode } from "react";
 
 import { Notice } from "../../components/index.ts";
 import { CsvImport } from "../../forms/csv-import.tsx";
-import { candidatesStrings } from "../../locales/candidates/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { candidatesStrings } from "../../locales/part-strings.ts";
 import { ActionLink } from "../../navigation/routing.tsx";
 
 /** A file of two rows, as the import takes it. */

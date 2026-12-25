@@ -1,7 +1,7 @@
 /** The Indonesian strings of the formula editor, which load with it. */
-import type { FormulaEditorStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
-export const INDONESIAN: FormulaEditorStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   formula: "Rumus",
   hint: "Ketik, misalnya 1/2 atau x^2, atau pakai tombolnya. Tombol panah berpindah di dalamnya.",
   parts: "Bagian rumus",

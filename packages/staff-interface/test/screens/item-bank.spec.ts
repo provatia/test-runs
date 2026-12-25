@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { answerPortable } from "@provatia/browser-testing/portable-answer";
+import { answerPortable } from "@provatia/platform-testing/portable-answer";
 import { testCatEngineUrl } from "@provatia/kernel-testing/environment";
 import { reach } from "@provatia/platform-testing/screen-check";
 import { importPackage } from "@provatia/platform-testing/staff-session";
@@ -239,7 +239,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   });
 }
 
-/** platform/staff-interface#Refused package */
+/** platform/staff-interface/actions#Refused package */
 test("each diagnostic of a refused package is listed with its file, line, and column", async ({
   page,
 }) => {
@@ -291,7 +291,7 @@ test("each diagnostic of a refused package is listed with its file, line, and co
   await expect(page.getByText("examination.zip")).toBeVisible();
 });
 
-/** platform/staff-interface#Preview of a portable custom interaction */
+/** platform/staff-interface/navigation#Preview of a portable custom interaction */
 test("a portable custom interaction runs in a preview, and the kernel records its response", async ({
   page,
 }) => {
@@ -412,7 +412,7 @@ test("chosen items are exported together, and an item is deleted once no test us
 test.describe("with a browser that prefers id-ID", () => {
   test.use({ locale: "id-ID" });
 
-  /** platform/staff-interface#Way back */
+  /** platform/staff-interface/questions#Way back */
   test("a question leads back to the area by the one name it has", async ({
     page,
   }) => {

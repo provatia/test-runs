@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { FileField } from "../src/components/file-field.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /**
  * `FileField` is a button that opens the browser's file chooser, with the
@@ -11,17 +11,6 @@ import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
 const META: Meta<typeof FileField> = {
   title: "Controls/File field",
   component: FileField,
-  parameters: {
-    absentStates: {
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "A file field has no read-only state; a file that cannot change is shown by its name.",
-      review: NO_RESPONSE,
-    },
-  },
   args: {
     label: "Choose a package",
     emptyText: "No package chosen",

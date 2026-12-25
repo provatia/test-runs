@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { type Refusal, RefusalNotice } from "../../../api/refusal.tsx";
 import { Notice } from "../../../components/index.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 
 /** The notice of `refusal`, that of the last reading; none without one. */
 export function Behind({

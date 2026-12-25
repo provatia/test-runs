@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import type { AppliedSupport } from "../src/index.ts";
 import "../src/shell/support-toggle.ts";
-import { focusOnceUpdated, SAVE_STATE_IN_INDICATOR } from "./support.ts";
+import { focusOnceUpdated } from "./support.ts";
 
 /** What a story of the support toggle shows. */
 interface Arguments {
@@ -56,14 +56,6 @@ const META: Meta<Arguments> = {
       disabled:
         "A support the PNP document prohibits has no toggle, so a toggle is never unavailable.",
       invalid: "The toggle takes no value that could be invalid.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only":
-        "A support changes how the attempt is shown, never a response, so the toggle stays operable while the attempt is read-only.",
-      review:
-        "The review shows its items with the supports turned on, which the toggle turns on and off as during the attempt, so it has no state of its own there.",
     },
   },
   args: {

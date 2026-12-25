@@ -1,8 +1,9 @@
 /** Highlights and notes by touch on a small screen. */
 import { expect, type Locator, test } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
-
-import { startPlanetsAttempt } from "../started-attempts.ts";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { openHostPage } from "@provatia/player-testing/host-page";
 
 /** The edges of `element` on the screen. */
 async function edgesOf(element: Locator) {
@@ -15,16 +16,16 @@ async function edgesOf(element: Locator) {
 test.use({ hasTouch: true });
 
 /** A PNP document that turns notes on. */
-const NOTES =
-  '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><note-taking-on-screen/><activate-at-initialization-set><note-taking-on-screen/></activate-at-initialization-set></access-for-all-pnp>';
+const NOTES = pnpDocument(
+  "<note-taking-on-screen/><activate-at-initialization-set><note-taking-on-screen/></activate-at-initialization-set>",
+);
 
 test("text selected on a small screen is highlighted with a tap, and its note opens within the width, its field in sight between the bars", async ({
   page,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt(
-    "highlights-touch",
-    NOTES,
-  );
+  const { candidateSessionToken } = await startAttemptOf(PLANETS, {
+    pnpDocument: NOTES,
+  });
   await openHostPage(page, candidateSessionToken);
   await page
     .getByText("Which planet is known as the red planet?")

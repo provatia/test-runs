@@ -5,7 +5,7 @@
 use provatia_qti::{BaseType, Identifier, VariableValue};
 
 use super::work::{self, MAX_WORK};
-use super::{ContainerOperation, Expression, ItemsExpression};
+use super::{ContainerOperation, Expression, ItemSubsetExpression};
 
 /// What an expression evaluates, at most: each value an expression gives
 /// takes no more units of work to copy than those its variables, constants,
@@ -56,13 +56,13 @@ impl Extent {
                 }
                 1
             }
-            Expression::Items(ItemsExpression::Values {
+            Expression::Items(ItemSubsetExpression::Values {
                 base_type: Some(base_type),
                 ..
             }) if holds_text(*base_type) => return None,
-            Expression::Items(ItemsExpression::Bound { .. } | ItemsExpression::Values { .. }) => {
-                items
-            }
+            Expression::Items(
+                ItemSubsetExpression::Bound { .. } | ItemSubsetExpression::Values { .. },
+            ) => items,
             _ => 1,
         };
         expression.operands().iter().try_fold(

@@ -1,14 +1,16 @@
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { eventWithinWait } from "@provatia/kernel-testing/waits";
 import { expect, inject, onTestFinished, test } from "vitest";
 
 import { CandidateClient } from "../../src/index.ts";
 
-/** The asset URLs of the current item of the attempt opened as `assets`. */
+/** The asset URLs of the first item of the planets test. */
 async function assetUrls(): Promise<{ image: URL; stylesheet: URL }> {
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const client = await CandidateClient.connect({
     baseUrl: inject("kernel"),
-    candidateSessionToken: providedAttempt("assets").candidateSessionToken,
+    candidateSessionToken,
   });
   const markup = new DOMParser().parseFromString(
     (await client.item()).markup,
@@ -33,12 +35,8 @@ async function assetUrls(): Promise<{ image: URL; stylesheet: URL }> {
  */
 function loads(element: HTMLImageElement | HTMLLinkElement): Promise<boolean> {
   return eventWithinWait(`the load of ${element.tagName}`, (occurred) => {
-    const load = () => {
-      occurred(true);
-    };
-    const error = () => {
-      occurred(false);
-    };
+    const load = () => occurred(true);
+    const error = () => occurred(false);
     element.addEventListener("load", load);
     element.addEventListener("error", error);
     return () => {
@@ -51,9 +49,7 @@ function loads(element: HTMLImageElement | HTMLLinkElement): Promise<boolean> {
 /** Adds `element` to `parent` until the test finishes. */
 function addForTest(parent: HTMLElement, element: HTMLElement): void {
   parent.append(element);
-  onTestFinished(() => {
-    element.remove();
-  });
+  onTestFinished(() => element.remove());
 }
 
 /** Loads `url` as an image of the page, which sends no credential. */

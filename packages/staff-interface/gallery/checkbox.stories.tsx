@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Checkbox } from "../src/components/checkbox.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /**
  * `Checkbox` is a native checkbox: a choice of its own, which the space key
@@ -11,17 +11,6 @@ import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
 const META: Meta<typeof Checkbox> = {
   title: "Controls/Checkbox",
   component: Checkbox,
-  parameters: {
-    absentStates: {
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "A checkbox has no read-only state; a choice that cannot change is shown as text.",
-      review: NO_RESPONSE,
-    },
-  },
   args: {
     label: "Marker",
     isSelected: false,

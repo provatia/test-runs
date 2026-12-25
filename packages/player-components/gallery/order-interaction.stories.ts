@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import {
-  type InteractionArguments,
-  NO_READ_ONLY,
-  SAVE_STATE_IN_INDICATOR,
-  showInteraction,
-} from "./support.ts";
+import { type InteractionArguments, showInteraction } from "./support.ts";
 
 /** What a story of the order interaction shows. */
 interface Arguments extends InteractionArguments {
@@ -40,17 +35,6 @@ const META: Meta<Arguments> = {
   title: "Interactions/Order interaction",
   component: "provatia-order-interaction",
   render,
-  parameters: {
-    absentStates: {
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the recorded response as the order of the choices, as the Selected story does.",
-    },
-  },
   args: {
     body: `<qti-order-interaction response-identifier="RESPONSE"><qti-prompt>Arrange the planets by their distance from the Sun, nearest first.</qti-prompt>${PLANETS}</qti-order-interaction>`,
   },

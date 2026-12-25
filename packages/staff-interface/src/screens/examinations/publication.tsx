@@ -22,8 +22,8 @@ import {
   lacksEngines,
 } from "../../forms/cat-engines.tsx";
 import { Form } from "../../forms/form.tsx";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
 import { FixedByPublication } from "./settings/fixed.tsx";
 import { SharedItems } from "./shared-items.tsx";
 
@@ -67,13 +67,12 @@ export function Publication({
       <Form
         operation={publishing}
         rules={rules}
-        onSubmit={() => {
+        onSubmit={async () => {
           if (shared.length > 0) {
             setAsking(true);
             return;
           }
-          // The operation shows a refusal, and never rejects.
-          void publish();
+          await publish();
         }}
       >
         {engines.length > 0 || lacksEngines(refusal) ? (
@@ -93,18 +92,13 @@ export function Publication({
         <Dialog
           title={words.publishTitle(examination.title)}
           confirmLabel={words.publish(examination.entries)}
-          onConfirm={() => {
+          onConfirm={async () => {
             // The focus is back on the button before the publication starts.
-            flushSync(() => {
-              setAsking(false);
-            });
-            // The operation shows a refusal, and never rejects.
-            void publish();
+            flushSync(() => setAsking(false));
+            await publish();
           }}
           cancelLabel={strings.cancel}
-          onCancel={() => {
-            setAsking(false);
-          }}
+          onCancel={() => setAsking(false)}
         >
           <SharedItems shared={shared} />
         </Dialog>

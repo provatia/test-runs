@@ -20,7 +20,7 @@ export default defineConfig({
         test: {
           name: "unit",
           setupFiles: ["test/unit/console.ts"],
-          include: ["test/{unit,components}/**/*.test.{ts,tsx}"],
+          include: ["test/unit/**/*.test.{ts,tsx}"],
           browser: chromium(),
         },
       },
@@ -33,7 +33,7 @@ export default defineConfig({
             {
               test: {
                 name: "recordings",
-                include: ["test/components/recordings.test.tsx"],
+                include: ["test/unit/components/recordings.test.tsx"],
                 browser: webkit(),
               },
             },

@@ -4,11 +4,12 @@
 use super::{AssessmentItemRef, Controls, SectionAssembly};
 use crate::content::TestRubricBlock;
 use crate::diagnostics::{DocumentError, Location};
+use crate::element::read::{self, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer};
+use crate::element::{ChildField, ElementType, element};
 use crate::extension::{Include, is_include};
-use crate::read::{self, Attributes, Children, Read, Reporter};
 use crate::simple_types::{ExtensionAttribute, Identifier, Lexical};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
-use crate::xml::{self, Element, Name, QTI};
+use crate::xml::{self, Element, QTI};
 
 /// A `qti-assessment-section`: item references and sections grouped, defined
 /// inline in a test or as the root of a section document.
@@ -43,6 +44,11 @@ pub struct AssessmentSection {
     /// Where the section was read from.
     pub location: Location,
 }
+
+element!(AssessmentSection at location = "qti-assessment-section" [
+    identifier, required, fixed, title with document_title, class, visible, keep_together,
+    ..extensions
+] { controls, assembly, rubric_blocks, members });
 
 impl AssessmentSection {
     /// Reads a section document, the document a `qti-assessment-section-ref`
@@ -89,7 +95,7 @@ impl AssessmentSection {
             root,
             QTI,
             "qti-assessment-section",
-            Self::read_element,
+            ElementType::read,
             crate::validate::section,
         )
     }
@@ -101,62 +107,6 @@ impl AssessmentSection {
     #[must_use]
     pub fn to_xml(&self) -> String {
         Writer::document(self)
-    }
-
-    pub(crate) fn read_element(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let required = attributes.optional(reporter, "required");
-        let fixed = attributes.optional(reporter, "fixed");
-        let title = attributes.title(reporter);
-        let class = attributes.optional(reporter, "class");
-        let visible = attributes.required(reporter, "visible");
-        let keep_together = attributes.optional(reporter, "keep-together");
-        let extensions = attributes.finish_with_extensions(reporter);
-        let mut children = Children::new(reporter, element);
-        let controls = Controls::read(reporter, &mut children);
-        let assembly = SectionAssembly::read(reporter, &mut children);
-        let rubric_blocks = children.each(reporter, "qti-rubric-block", TestRubricBlock::read);
-        let mut members = Vec::new();
-        while let Some(child) = children.next_if(SectionMember::is_member) {
-            members.push(SectionMember::read(reporter, child));
-        }
-        children.finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            title: title?,
-            required: required?,
-            fixed: fixed?,
-            class: class?,
-            visible: visible?,
-            keep_together: keep_together?,
-            extensions,
-            controls: controls?,
-            assembly: assembly?,
-            rubric_blocks: rubric_blocks?,
-            members: read::all(members)?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for AssessmentSection {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with_optional("required", self.required.as_ref())
-            .with_optional("fixed", self.fixed.as_ref())
-            .with("title", &self.title)
-            .with_optional("class", self.class.as_ref())
-            .with("visible", &self.visible)
-            .with_optional("keep-together", self.keep_together.as_ref())
-            .with_extensions(&self.extensions);
-        writer.elements("qti-assessment-section", attributes, |writer| {
-            self.controls.write(writer);
-            self.assembly.write(writer);
-            write::each(writer, &self.rubric_blocks);
-            write::each(writer, &self.members);
-        });
     }
 }
 
@@ -174,35 +124,40 @@ pub enum SectionMember {
 }
 
 impl SectionMember {
-    /// Whether `name` is that of a member of a section.
-    fn is_member(name: &Name) -> bool {
-        is_include(name)
-            || matches!(
-                read::qti_local(name),
-                Some(
-                    "qti-assessment-item-ref"
-                        | "qti-assessment-section"
-                        | "qti-assessment-section-ref"
-                )
-            )
-    }
-
-    /// Reads `element`, whose name [`SectionMember::is_member`] accepts.
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        match read::qti_local(&element.name) {
-            Some("qti-assessment-item-ref") => AssessmentItemRef::read(reporter, element)
-                .map(|item_ref| SectionMember::ItemRef(Box::new(item_ref))),
-            Some("qti-assessment-section") => AssessmentSection::read_element(reporter, element)
-                .map(|section| SectionMember::Section(Box::new(section))),
-            Some(_) => AssessmentSectionRef::read(reporter, element).map(SectionMember::SectionRef),
-            None => {
-                let read = |reporter: &mut Reporter, child: &Element, _: &Element| {
-                    Self::is_member(&child.name).then(|| Self::read(reporter, child))
-                };
+    /// Reads `element` as a member, if its name is that of one.
+    fn read(reporter: &mut Reporter, element: &Element) -> Option<Read<Self>> {
+        if is_include(&element.name) {
+            let read =
+                |reporter: &mut Reporter, child: &Element, _: &Element| Self::read(reporter, child);
+            return Some(
                 Include::read(reporter, element, &read)
-                    .map(|include| SectionMember::Include(Box::new(include)))
-            }
+                    .map(|include| SectionMember::Include(Box::new(include))),
+            );
         }
+        Some(match read::qti_local(&element.name)? {
+            "qti-assessment-item-ref" => {
+                ElementType::read(reporter, element).map(SectionMember::ItemRef)
+            }
+            "qti-assessment-section" => {
+                ElementType::read(reporter, element).map(SectionMember::Section)
+            }
+            "qti-assessment-section-ref" => {
+                ElementType::read(reporter, element).map(SectionMember::SectionRef)
+            }
+            _ => return None,
+        })
+    }
+}
+
+/// The members of a section, up to the first child that is none.
+impl ChildField for Vec<SectionMember> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let members = std::iter::from_fn(|| {
+            let member = SectionMember::read(reporter, children.peek()?)?;
+            children.next_element();
+            Some(member)
+        });
+        read::all(members.collect())
     }
 }
 
@@ -235,31 +190,6 @@ pub struct AssessmentSectionRef {
     pub location: Location,
 }
 
-impl AssessmentSectionRef {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let class = attributes.optional(reporter, "class");
-        let href = attributes.required(reporter, "href");
-        let extensions = attributes.finish_with_extensions(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            class: class?,
-            href: href?,
-            extensions,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for AssessmentSectionRef {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with_optional("class", self.class.as_ref())
-            .with("href", &self.href)
-            .with_extensions(&self.extensions);
-        writer.empty("qti-assessment-section-ref", attributes);
-    }
-}
+element!(AssessmentSectionRef at location = "qti-assessment-section-ref" [
+    identifier, class, href, ..extensions
+] {});

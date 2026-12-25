@@ -140,9 +140,7 @@ export class FinalAnswer {
           : html`<button
               class="provatia-button"
               data-variant="primary"
-              @click=${() => {
-                this.#confirm();
-              }}
+              @click=${() => this.#confirm()}
             >
               ${words.confirm(pending.text)}
             </button>`

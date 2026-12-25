@@ -89,6 +89,7 @@ test("an answer gives the entity tag it carries", async () => {
   });
 });
 
+/** platform/api-conventions#Refusal reported by the client library */
 test("a refusal gives its problem document, and one of another server its status alone", async () => {
   const problem = { status: 409, code: "attempt_open" };
   fetched.mockResolvedValueOnce(

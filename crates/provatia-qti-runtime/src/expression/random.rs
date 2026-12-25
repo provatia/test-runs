@@ -6,7 +6,7 @@ use provatia_qti::{Single, VariableValue};
 
 use super::{Parameter, Scope, Variables, float, integer};
 use crate::random::Random;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// `qti-random-integer`: an integer from `min` to `max` that is `min` plus a
 /// whole number of `step`s (QTI 3.0.1 information model, section 7.34).

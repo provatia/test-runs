@@ -1,7 +1,6 @@
 /**
- * What the entries of the gallery share: the reasons a control lacks the
- * states of a candidate's response, and the frames that show a control
- * focused or laid out from right to left.
+ * What the entries of the gallery share: the frames that show a control
+ * focused or laid out from right to left, and a face.
  */
 import {
   type ReactNode,
@@ -10,14 +9,6 @@ import {
   useRef,
   useState,
 } from "react";
-
-/**
- * Why a control of the staff interface has none of the states of a
- * candidate's response: held, held while the connection is lost, saved,
- * refused, and review.
- */
-export const NO_RESPONSE =
-  "A control of the staff interface holds no candidate's response, so it has no state of saving one and no review.";
 
 /**
  * Shows `children` with the first element `selector` finds focused, once

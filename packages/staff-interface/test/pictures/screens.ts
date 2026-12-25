@@ -8,16 +8,8 @@ import type { ContentDescription } from "@provatia/platform-client";
 import { selectWords } from "@provatia/platform-testing/staff-screens";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 
-import type { AccessNeedsStrings } from "../../src/locales/access-needs/strings.ts";
-import type { CandidatesStrings } from "../../src/locales/candidates/strings.ts";
-import type { CsvImportStrings } from "../../src/locales/csv-import/strings.ts";
-import type { ExaminationsStrings } from "../../src/locales/examinations/strings.ts";
-import type { ItemBankStrings } from "../../src/locales/item-bank/strings.ts";
-import type { Strings } from "../../src/locales/locale.ts";
-import type { NewTestStrings } from "../../src/locales/new-test/strings.ts";
-import type { QuestionStrings } from "../../src/locales/question/strings.ts";
-import type { SettingsStrings } from "../../src/locales/settings/strings.ts";
 import type { ScreenPath } from "../../src/navigation/paths.ts";
+import type { AllStrings } from "../strings.ts";
 import { ENGLISH_FOR_GUIDES } from "../test-templates.ts";
 import {
   ADMINISTRATOR,
@@ -160,16 +152,7 @@ const NEW_QUESTION = "/item-bank/questions/new";
 
 /** The states of each screen with a path, in the words `strings`. */
 export function screens(
-  strings: Strings &
-    ExaminationsStrings &
-    ItemBankStrings &
-    SettingsStrings & {
-      readonly candidates: CandidatesStrings;
-      readonly csvImport: CsvImportStrings;
-      readonly accessNeeds: AccessNeedsStrings;
-      readonly newTest: NewTestStrings;
-      readonly question: QuestionStrings;
-    },
+  strings: AllStrings,
 ): Readonly<Record<ScreenPath, States>> {
   const {
     examinations,
@@ -200,7 +183,7 @@ export function screens(
     (page) => page.getByLabel(question.isRight(2), { exact: true }).check(),
   );
   const ofKind = (
-    kind: keyof ItemBankStrings["questionKinds"],
+    kind: keyof AllStrings["questionKinds"],
     then: Step,
   ): Shown => ({
     at: NEW_QUESTION,
@@ -211,7 +194,7 @@ export function screens(
     ),
   });
   const ofFurtherKind = (
-    kind: keyof QuestionStrings["kindDescriptions"],
+    kind: keyof AllStrings["question"]["kindDescriptions"],
     text: string,
     ...then: readonly Step[]
   ): Shown => ({
@@ -1275,7 +1258,7 @@ export function screens(
 }
 
 /** The screens without a path of their own, in the words `strings`. */
-export function otherScreens(strings: Strings): States {
+export function otherScreens(strings: AllStrings): States {
   const signedOut = { "GET /v1/me": refusal(401, "unauthenticated") };
   return {
     "sign in": { at: "/", answers: signedOut },

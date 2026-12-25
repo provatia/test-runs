@@ -274,10 +274,12 @@ sequenceDiagram
   end
 ```
 
-Budi Santoso reads two texts aloud in the reference simulation of PTE Academic, whose spoken answers await a score for each of their traits:
+Budi Santoso reads two texts aloud in the [reference simulation](../../programmes/README.md#taking-a-reference-simulation) of PTE Academic, whose spoken answers await a score for each of their traits:
 
 ```sh
-(cd programmes/pte-academic/package && rm -f /tmp/provatia-spoken.zip && zip -q -r /tmp/provatia-spoken.zip .)
+target/debug/provatia-programmes write-simulations /tmp/provatia-simulations pte-academic >/dev/null
+spoken_package=/tmp/provatia-simulations/pte-academic/package
+(cd $spoken_package && rm -f /tmp/provatia-spoken.zip && zip -q -r /tmp/provatia-spoken.zip .)
 spoken_test=$(staff "$PROVATIA_PLATFORM_URL/v1/packages" --header "Content-Type: application/zip" \
   --data-binary @/tmp/provatia-spoken.zip | jq --raw-output '.content[] | select(.kind == "test") | .id')
 spoken=$(test=$spoken_test test_version=1 admitted_by=automatic held "Spoken English" "$budi")
@@ -292,7 +294,7 @@ read_aloud() {
   local revision
   revision=$(candidate "$attempt/moves" --json "{\"save\": \"to-$3\", \"from\": \"$1\", \"move\": \"$2\"}" | jq '.revision')
   candidate "$attempt/items/$3/files?response=RESPONSE&save=recording-$3&revision=$revision&name=answer.wav" \
-    --header "Content-Type: audio/wav" --data-binary @programmes/pte-academic/package/media/recording.wav >/dev/null
+    --header "Content-Type: audio/wav" --data-binary @$spoken_package/media/recording.wav >/dev/null
 }
 read_aloud INTRODUCTION-01 end_test_part READ_ALOUD-01
 read_aloud READ_ALOUD-01 next READ_ALOUD-02
@@ -325,7 +327,7 @@ jq --compact-output '(.responses.RESPONSE.base.file | {mime}), (.outcomes[] | {i
 response=$(jq --raw-output '.id' <<<"$taken")
 file=$(jq --raw-output '.responses.RESPONSE.base.file.id' <<<"$taken")
 program "$PROVATIA_PLATFORM_URL/v1/responses/$response/files/$file" > /tmp/provatia-spoken.wav
-cmp /tmp/provatia-spoken.wav programmes/pte-academic/package/media/recording.wav
+cmp /tmp/provatia-spoken.wav $spoken_package/media/recording.wav
 ```
 
 ```json

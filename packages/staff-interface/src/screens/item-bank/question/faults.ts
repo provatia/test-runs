@@ -1,5 +1,5 @@
 /** What a press found missing in a question, for the fields that lack it. */
-import type { QuestionStrings } from "../../../locales/question/strings.ts";
+import type { QuestionStrings } from "../../../locales/part-strings.ts";
 import type { Fault } from "./answers/asked.ts";
 
 /** What the fields of a question are told of what is missing. */

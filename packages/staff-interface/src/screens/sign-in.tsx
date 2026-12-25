@@ -1,8 +1,8 @@
 /**
- * The sign-in screen: an email address and a password, and then, on a step
- * of its own, the code of an authenticator app, which is sent once it is
- * whole. Every sign-in the assessment platform does not accept is answered
- * with one message, whatever was wrong (`specs/platform/staff-interface`
+ * The sign-in screen: an email address and a password, and then, on a step of
+ * its own, the code of an authenticator app, which is sent once it is whole.
+ * Every sign-in the assessment platform does not accept is answered with one
+ * message, whatever was wrong (`specs/platform/staff-interface/navigation`
  * "Sign-in that is not accepted"), and the email address entered is kept. One
  * that gets no answer asks for the next code alone.
  */

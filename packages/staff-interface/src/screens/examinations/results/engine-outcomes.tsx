@@ -15,8 +15,8 @@ import {
   enteredDecimal,
   enteredPoints,
 } from "../../../language/entered-number.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { useToast } from "../../../toast.tsx";
 import { SavedForm } from "../saved-form.tsx";
 
@@ -97,10 +97,7 @@ function OutcomeForm({
           <Button
             variant="text"
             label={words.leaveOutOf(name)}
-            onPress={() => {
-              // The operation shows a refusal, and never rejects.
-              save(() => give(null));
-            }}
+            onPress={() => save(() => give(null))}
           >
             {words.leaveOut}
           </Button>
@@ -112,7 +109,6 @@ function OutcomeForm({
           giving.refuse("/value");
           return;
         }
-        // The operation shows a refusal, and never rejects.
         save(() =>
           give((mayBeThousands ? enteredPoints : enteredDecimal)(value)),
         );

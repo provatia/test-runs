@@ -1,20 +1,21 @@
-import { perform } from "@provatia/browser-testing/actions";
+import { asRecorded } from "./recorded.ts";
 import { nextEvent } from "@provatia/browser-testing/events";
-import type { ItemAction } from "@provatia/browser-testing/fixture-actions";
-import {
-  activate,
-  MAX_TAB_PRESSES,
-} from "@provatia/browser-testing/modalities";
-import { sampleItemReferences } from "@provatia/browser-testing/sample-test";
 import {
   allThroughShadowRoots,
   focusedElement,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
-import { asRecorded } from "@provatia/kernel-testing/recorded";
+import {
+  attemptResult,
+  startAttemptOf,
+} from "@provatia/kernel-testing/management";
+import { SAMPLE } from "@provatia/kernel-testing/test-packages";
+import { perform } from "@provatia/player-testing/actions";
+import type { ItemAction } from "@provatia/player-testing/fixture-actions";
+import { activate, MAX_TAB_PRESSES } from "@provatia/player-testing/modalities";
+import { sampleItemReferences } from "@provatia/player-testing/sample-test";
 import { expect, test } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import SAMPLE_TEST from "../../../../content/sample/test.xml?raw";
 import {
@@ -202,8 +203,7 @@ async function checkFocusOrder(
 
 /** player/accessibility#Keyboard-only candidate */
 test("a candidate answers every interaction of the sample test, meeting each item's controls in their order, moves back and on, and ends the test with the keyboard alone, and the kernel holds every response", async () => {
-  const { attempt, candidateSessionToken } =
-    providedAttempt("every-interaction");
+  const { attempt, candidateSessionToken } = await startAttemptOf(SAMPLE);
   const player = placePlayer(candidateSessionToken);
   expect(SAMPLE_ITEMS).toHaveLength(21);
   const region = await control(player, "item");
@@ -235,7 +235,7 @@ test("a candidate answers every interaction of the sample test, meeting each ite
   await expect.poll(() => page.checkVisibility()).toBe(true);
   await activate(await whenShown(page, '[part="end-test"]'), "keyboard");
   await completed;
-  expect(await commands.attemptResult(attempt)).toMatchObject({
+  expect(await attemptResult(attempt)).toMatchObject({
     items: SAMPLE_ITEMS.map(({ key, responses }) => ({
       key,
       responses: asRecorded(responses),

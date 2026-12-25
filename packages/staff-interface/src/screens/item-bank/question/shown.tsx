@@ -7,8 +7,8 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { useFile } from "../../../api/file.ts";
 import { ReadInPlace } from "../../../api/reads.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
-import { type Answered, ItemShown } from "../../../shown/item-shown.tsx";
+import { type Answered, ItemShown } from "../../../item/item-shown.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { fileAddress } from "./files.tsx";
 import { XHTML } from "./words.ts";
 

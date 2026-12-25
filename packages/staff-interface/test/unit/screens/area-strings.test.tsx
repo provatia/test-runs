@@ -72,7 +72,7 @@ function stringsLoaded(): number {
     .filter(({ name }) => name.includes("/src/locales/")).length;
 }
 
-/** platform/staff-interface#Area opened once its link is neared */
+/** platform/staff-interface/loading#Area opened once its link is neared */
 test("the record of a candidate and the examinations they took wait for no strings once their area has loaded", async () => {
   const fetching = vi.spyOn(window, "fetch").mockImplementation((input) => {
     const path = input instanceof Request ? input.url : String(input);

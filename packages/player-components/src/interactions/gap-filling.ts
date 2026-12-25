@@ -2,7 +2,7 @@ import { ICON } from "@provatia/tokens/parts/icon";
 import { css, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 
-import { applyChoicesContainerWidth } from "../item/shared-css.js";
+import { applyChoicesContainerWidth } from "../content/shared-css.js";
 import { CHOICE_STATES, exposeAria } from "./aria.js";
 import { type Associable, Associations } from "./associations.js";
 import { DRAG_STYLES } from "./drag-styles.js";
@@ -148,9 +148,7 @@ export class GapFilling<Choice extends GapChoice> {
                 // An image is dragged by the pointer, not by the browser.
                 event.preventDefault();
               }}
-              @click=${(event: MouseEvent) => {
-                this.#press(event, choice);
-              }}
+              @click=${(event: MouseEvent) => this.#press(event, choice)}
             >
               <span
                 class="handle"

@@ -11,18 +11,17 @@ pub use companion::{
 pub use stimulus::{AssessmentStimulus, AssessmentStimulusRef, StimulusBody};
 
 use crate::catalog::CatalogInfo;
-use crate::content::{
-    self, Block, BodyPart, ContentModel, Direction, ModalFeedback, PortableCustomInteraction,
-};
+use crate::content::{Block, BodyPart, Direction, ModalFeedback, PortableCustomInteraction};
 use crate::diagnostics::DocumentError;
+use crate::element::read::{self};
+use crate::element::write::Writer;
+use crate::element::{ElementType, element};
 use crate::processing::{ResponseProcessing, TemplateProcessing, TemplateRule, each_rule};
-use crate::read::{self, Attributes, Children, Read, Reporter};
 use crate::simple_types::{ExtensionAttribute, Identifier, Language, Lexical};
 use crate::stylesheet::Stylesheet;
 use crate::variables::{
     ContextDeclaration, OutcomeDeclaration, ResponseDeclaration, TemplateDeclaration,
 };
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::{self, Element, QTI};
 
 /// A `qti-assessment-item`: one question, with its variables, the content
@@ -74,6 +73,15 @@ pub struct AssessmentItem {
     pub modal_feedbacks: Vec<ModalFeedback>,
 }
 
+element!(AssessmentItem = "qti-assessment-item" [
+    identifier, title with document_title, label, xml_lang = "xml:lang", tool_name, tool_version,
+    adaptive, time_dependent, ..extensions
+] {
+    context_declarations, response_declarations, outcome_declarations, template_declarations,
+    template_processing, stimulus_refs, companion_materials_info, stylesheets, item_body,
+    catalog_info, response_processing, modal_feedbacks
+});
+
 impl AssessmentItem {
     /// Reads an item document, rejecting it with every violation found.
     ///
@@ -110,7 +118,7 @@ impl AssessmentItem {
             root,
             QTI,
             "qti-assessment-item",
-            Self::read_element,
+            ElementType::read,
             crate::validate::item,
         )
     }
@@ -323,129 +331,6 @@ impl AssessmentItem {
         }
         interactions
     }
-
-    pub(crate) fn read_element(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let title = attributes.title(reporter);
-        let label = attributes.optional(reporter, "label");
-        let xml_lang = attributes.optional_xml(reporter, "lang");
-        let tool_name = attributes.optional(reporter, "tool-name");
-        let tool_version = attributes.optional(reporter, "tool-version");
-        let adaptive = attributes.optional(reporter, "adaptive");
-        let time_dependent = attributes.required(reporter, "time-dependent");
-        let extensions = attributes.finish_with_extensions(reporter);
-
-        let mut children = Children::new(reporter, element);
-        let context_declarations = children.each(
-            reporter,
-            "qti-context-declaration",
-            ContextDeclaration::read,
-        );
-        let response_declarations = children.each(
-            reporter,
-            "qti-response-declaration",
-            ResponseDeclaration::read,
-        );
-        let outcome_declarations = children.each(
-            reporter,
-            "qti-outcome-declaration",
-            OutcomeDeclaration::read,
-        );
-        let template_declarations = children.each(
-            reporter,
-            "qti-template-declaration",
-            TemplateDeclaration::read,
-        );
-        let template_processing = children.read_optional(
-            reporter,
-            "qti-template-processing",
-            TemplateProcessing::read,
-        );
-        let stimulus_refs = children.each(
-            reporter,
-            "qti-assessment-stimulus-ref",
-            AssessmentStimulusRef::read,
-        );
-        let companion_materials_info = children.read_optional(
-            reporter,
-            "qti-companion-materials-info",
-            CompanionMaterialsInfo::read,
-        );
-        let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let item_body = children.read_optional(reporter, "qti-item-body", ItemBody::read);
-        let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
-        let response_processing = children.read_optional(
-            reporter,
-            "qti-response-processing",
-            ResponseProcessing::read_element,
-        );
-        let modal_feedbacks = children.each(reporter, "qti-modal-feedback", ModalFeedback::read);
-        children.finish(reporter);
-
-        Ok(Self {
-            identifier: identifier?,
-            title: title?,
-            label: label?,
-            xml_lang: xml_lang?,
-            tool_name: tool_name?,
-            tool_version: tool_version?,
-            adaptive: adaptive?,
-            time_dependent: time_dependent?,
-            extensions,
-            context_declarations: context_declarations?,
-            response_declarations: response_declarations?,
-            outcome_declarations: outcome_declarations?,
-            template_declarations: template_declarations?,
-            template_processing: template_processing?,
-            stimulus_refs: stimulus_refs?,
-            companion_materials_info: companion_materials_info?,
-            stylesheets: stylesheets?,
-            item_body: item_body?,
-            catalog_info: catalog_info?,
-            response_processing: response_processing?,
-            modal_feedbacks: modal_feedbacks?,
-        })
-    }
-}
-
-impl WriteXml for AssessmentItem {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with("title", &self.title)
-            .with_optional("label", self.label.as_ref())
-            .with_optional("xml:lang", self.xml_lang.as_ref())
-            .with_optional("tool-name", self.tool_name.as_ref())
-            .with_optional("tool-version", self.tool_version.as_ref())
-            .with_optional("adaptive", self.adaptive.as_ref())
-            .with("time-dependent", &self.time_dependent)
-            .with_extensions(&self.extensions);
-        writer.elements("qti-assessment-item", attributes, |writer| {
-            write::each(writer, &self.context_declarations);
-            write::each(writer, &self.response_declarations);
-            write::each(writer, &self.outcome_declarations);
-            write::each(writer, &self.template_declarations);
-            if let Some(template_processing) = &self.template_processing {
-                template_processing.write(writer);
-            }
-            write::each(writer, &self.stimulus_refs);
-            if let Some(companion_materials_info) = &self.companion_materials_info {
-                companion_materials_info.write(writer);
-            }
-            write::each(writer, &self.stylesheets);
-            if let Some(item_body) = &self.item_body {
-                item_body.write(writer);
-            }
-            if let Some(catalog_info) = &self.catalog_info {
-                catalog_info.write(writer);
-            }
-            if let Some(response_processing) = &self.response_processing {
-                response_processing.write(writer);
-            }
-            write::each(writer, &self.modal_feedbacks);
-        });
-    }
 }
 
 /// A `qti-item-body`: the content presented to the candidate.
@@ -467,40 +352,6 @@ pub struct ItemBody {
     pub content: Vec<Block>,
 }
 
-impl ItemBody {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let id = attributes.optional(reporter, "id");
-        let class = attributes.optional(reporter, "class");
-        let xml_lang = attributes.optional_xml(reporter, "lang");
-        let label = attributes.optional(reporter, "label");
-        let dir = attributes.optional(reporter, "dir");
-        let data_catalog_idref = attributes.optional(reporter, "data-catalog-idref");
-        attributes.finish(reporter);
-        let content = content::read_non_empty_elements(reporter, element, ContentModel::ITEM_BODY);
-        Ok(Self {
-            id: id?,
-            class: class?,
-            xml_lang: xml_lang?,
-            label: label?,
-            dir: dir?,
-            data_catalog_idref: data_catalog_idref?,
-            content: content?,
-        })
-    }
-}
-
-impl WriteXml for ItemBody {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("id", self.id.as_ref())
-            .with_optional("class", self.class.as_ref())
-            .with_optional("xml:lang", self.xml_lang.as_ref())
-            .with_optional("label", self.label.as_ref())
-            .with_optional("dir", self.dir)
-            .with_optional("data-catalog-idref", self.data_catalog_idref.as_ref());
-        writer.elements("qti-item-body", attributes, |writer| {
-            write::each(writer, &self.content);
-        });
-    }
-}
+element!(ItemBody = "qti-item-body" [
+    id, class, xml_lang = "xml:lang", label, dir, data_catalog_idref
+] { #[non_empty] content });

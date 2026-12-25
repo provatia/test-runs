@@ -16,7 +16,8 @@ import {
   useState,
 } from "react";
 
-import { Button, focusHeading } from "./components/index.ts";
+import { type Act, Button } from "./components/index.ts";
+import { focusHeading } from "./heading.ts";
 import { useStrings } from "./locales/localization.tsx";
 import { usePath } from "./navigation/routing.tsx";
 import { listenTo } from "./window-events.ts";
@@ -36,7 +37,7 @@ export function hush(): void {
 interface Said {
   readonly text: string;
   /** Takes back what was done, where the API has a way to. */
-  readonly undo: (() => void) | undefined;
+  readonly undo: Act | undefined;
   /** The path of the screen that says it. */
   readonly path: string;
 }
@@ -60,9 +61,7 @@ export function Toasts({
     if (said === undefined || isHeld) {
       return undefined;
     }
-    const end = () => {
-      setSaid(undefined);
-    };
+    const end = () => setSaid(undefined);
     const timer = setTimeout(end, SHOWN_MILLISECONDS);
     const stopListening = listenTo([REFUSED], end);
     return () => {
@@ -72,12 +71,8 @@ export function Toasts({
   }, [said, isHeld]);
   /** What had the focus before it came here, which is given it back. */
   const cameFrom = useRef<EventTarget>(null);
-  const hold = () => {
-    setHeldAt(path);
-  };
-  const release = () => {
-    setHeldAt(undefined);
-  };
+  const hold = () => setHeldAt(path);
+  const release = () => setHeldAt(undefined);
   return (
     <SayContext value={setSaid}>
       {children}
@@ -126,13 +121,8 @@ export function Toasts({
  * Says what an operation of the screen did: the text it is given, with the
  * button that calls `undo` when it is given.
  */
-export function useToast(): (text: string, undo?: () => void) => void {
+export function useToast(): (text: string, undo?: Act) => void {
   const say = use(SayContext);
   const path = usePath();
-  return useCallback(
-    (text, undo) => {
-      say({ text, undo, path });
-    },
-    [say, path],
-  );
+  return useCallback((text, undo) => say({ text, undo, path }), [say, path]);
 }

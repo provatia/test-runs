@@ -1,4 +1,5 @@
 import { chromium } from "@provatia/browser-testing/vitest-browser";
+import { MANAGEMENT_COMMANDS } from "@provatia/kernel-testing/commands";
 import { TEST_WAITS } from "@provatia/kernel-testing/waits";
 import {
   defineConfig,
@@ -44,7 +45,7 @@ export default defineConfig({
             include,
             globalSetup,
             provide: { environment: "browser", sequences },
-            browser: chromium(),
+            browser: { ...chromium(), commands: MANAGEMENT_COMMANDS },
           },
         },
       ],

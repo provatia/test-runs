@@ -4,11 +4,12 @@
 use crate::catalog::CatalogInfo;
 use crate::content::{self, BlockStatic, CommonAttributes, ContentModel};
 use crate::diagnostics::DocumentError;
-use crate::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Read, Reporter};
+use crate::element::unsafe_markup::Url;
+use crate::element::write::{Writer, WrittenAttributes};
+use crate::element::{AttributeGroup, ElementType, NamedElement, element};
 use crate::simple_types::{ExtensionAttribute, Identifier, Language};
 use crate::stylesheet::Stylesheet;
-use crate::validate::unsafe_markup::Url;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::{self, Element, QTI};
 
 /// A `qti-assessment-stimulus`: content that items share.
@@ -36,6 +37,11 @@ pub struct AssessmentStimulus {
     pub catalog_info: Option<CatalogInfo>,
 }
 
+element!(AssessmentStimulus = "qti-assessment-stimulus" [
+    identifier, title with document_title, label, xml_lang = "xml:lang", tool_name, tool_version,
+    ..extensions
+] { stylesheets, stimulus_body, catalog_info });
+
 impl AssessmentStimulus {
     /// Reads a stimulus document, rejecting it with every violation found.
     ///
@@ -61,7 +67,7 @@ impl AssessmentStimulus {
             root,
             QTI,
             "qti-assessment-stimulus",
-            Self::read_element,
+            ElementType::read,
             // A stimulus declares no variable and refers to none.
             |_, _, _| {},
         )
@@ -75,54 +81,6 @@ impl AssessmentStimulus {
     pub fn to_xml(&self) -> String {
         Writer::document(self)
     }
-
-    pub(crate) fn read_element(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let title = attributes.title(reporter);
-        let label = attributes.optional(reporter, "label");
-        let xml_lang = attributes.optional_xml(reporter, "lang");
-        let tool_name = attributes.optional(reporter, "tool-name");
-        let tool_version = attributes.optional(reporter, "tool-version");
-        let extensions = attributes.finish_with_extensions(reporter);
-        let mut children = Children::new(reporter, element);
-        let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let stimulus_body = children.required(reporter, "qti-stimulus-body", StimulusBody::read);
-        let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
-        children.finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            title: title?,
-            label: label?,
-            xml_lang: xml_lang?,
-            tool_name: tool_name?,
-            tool_version: tool_version?,
-            extensions,
-            stylesheets: stylesheets?,
-            stimulus_body: stimulus_body?,
-            catalog_info: catalog_info?,
-        })
-    }
-}
-
-impl WriteXml for AssessmentStimulus {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with("title", &self.title)
-            .with_optional("label", self.label.as_ref())
-            .with_optional("xml:lang", self.xml_lang.as_ref())
-            .with_optional("tool-name", self.tool_name.as_ref())
-            .with_optional("tool-version", self.tool_version.as_ref())
-            .with_extensions(&self.extensions);
-        writer.elements("qti-assessment-stimulus", attributes, |writer| {
-            write::each(writer, &self.stylesheets);
-            self.stimulus_body.write(writer);
-            if let Some(catalog_info) = &self.catalog_info {
-                catalog_info.write(writer);
-            }
-        });
-    }
 }
 
 /// A `qti-stimulus-body`: the content of a stimulus, blocks of HTML and
@@ -135,9 +93,13 @@ pub struct StimulusBody {
     pub content: Vec<BlockStatic>,
 }
 
-impl StimulusBody {
+impl NamedElement for StimulusBody {
+    const NAME: &'static str = "qti-stimulus-body";
+}
+
+impl ElementType for StimulusBody {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, Attributes::new(element));
+        let attributes = CommonAttributes::read(reporter, &mut Attributes::new(element));
         let content =
             content::read_non_empty_elements(reporter, element, ContentModel::STIMULUS_BODY);
         Ok(Self {
@@ -145,15 +107,10 @@ impl StimulusBody {
             content: content?,
         })
     }
-}
 
-impl WriteXml for StimulusBody {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements(
-            "qti-stimulus-body",
-            self.attributes.written(WrittenAttributes::new()),
-            |writer| write::each(writer, &self.content),
-        );
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        let attributes = self.attributes.written(WrittenAttributes::new());
+        writer.children(name, attributes, &[&self.content]);
     }
 }
 
@@ -171,30 +128,6 @@ pub struct AssessmentStimulusRef {
     pub extensions: Vec<ExtensionAttribute>,
 }
 
-impl AssessmentStimulusRef {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let href = attributes.required(reporter, "href").map(|Url(href)| href);
-        let title = attributes.optional(reporter, "title");
-        let extensions = attributes.finish_with_extensions(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            href: href?,
-            title: title?,
-            extensions,
-        })
-    }
-}
-
-impl WriteXml for AssessmentStimulusRef {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with("href", &self.href)
-            .with_optional("title", self.title.as_ref())
-            .with_extensions(&self.extensions);
-        writer.empty("qti-assessment-stimulus-ref", attributes);
-    }
-}
+element!(AssessmentStimulusRef = "qti-assessment-stimulus-ref" [
+    identifier, href as Url, title, ..extensions
+] {});

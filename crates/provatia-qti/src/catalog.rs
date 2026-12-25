@@ -5,14 +5,16 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::content::{self, BodyPartMut, ContentModel, FlowStatic, Inline, Walk as _, walk_fields};
+use crate::content::{self, BodyPartMut, FlowStatic, Inline, Walk as _, walk_fields};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::unsafe_markup::Url;
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{self, ChildField, ElementType, NamedElement, element};
 use crate::pnp::{LanguageSupport, OnScreenTool, SimpleSupport, SupportName};
-use crate::read::{self, Attributes, Children, FromText, Read, Reporter};
 use crate::simple_types::{
-    ExtensionAttribute, ExtensionName, Identifier, Language, Lexical, MimeType, qti_enumeration,
+    ExtensionAttribute, ExtensionName, FromText, Identifier, Language, Lexical, MimeType,
+    qti_enumeration,
 };
-use crate::validate::unsafe_markup::Url;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 qti_enumeration! {
@@ -139,6 +141,8 @@ pub struct CatalogInfo {
     pub catalogs: Vec<Catalog>,
 }
 
+element!(part CatalogInfo = "qti-catalog-info" [] { #[non_empty] catalogs });
+
 impl CatalogInfo {
     /// Calls `visit` with each part of the cards' content, to be changed, as
     /// [`ItemBody::visit_mut`](crate::ItemBody::visit_mut) does for an item
@@ -154,27 +158,7 @@ impl CatalogInfo {
     pub fn visit_inline_mut(&mut self, mut visit: impl FnMut(&mut Inline)) {
         self.walk_inline_mut(&mut visit);
     }
-
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let catalogs = children.at_least_one(reporter, "qti-catalog", Catalog::read);
-        children.finish(reporter);
-        Ok(Self {
-            catalogs: catalogs?,
-        })
-    }
 }
-
-impl WriteXml for CatalogInfo {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements("qti-catalog-info", WrittenAttributes::new(), |writer| {
-            write::each(writer, &self.catalogs);
-        });
-    }
-}
-
-walk_fields!(part CatalogInfo { catalogs });
 
 /// A `qti-catalog`: the cards of the content that refers to it by its
 /// `id`, through `data-catalog-idref`.
@@ -186,13 +170,13 @@ pub struct Catalog {
     pub cards: Vec<Card>,
 }
 
-impl Catalog {
+impl ElementType for Catalog {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let id = attributes.required(reporter, "id");
         attributes.finish(reporter);
         let mut children = Children::new(reporter, element);
-        let cards = children.at_least_one(reporter, "qti-card", Card::read);
+        let cards = element::at_least_one(reporter, &mut children);
         children.finish(reporter);
         if let Ok(cards) = &cards {
             let mut supports = BTreeSet::new();
@@ -210,16 +194,15 @@ impl Catalog {
             cards: cards?,
         })
     }
+
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        let attributes = WrittenAttributes::new().with("id", &self.id);
+        writer.children(name, attributes, &[&self.cards]);
+    }
 }
 
-impl WriteXml for Catalog {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements(
-            "qti-catalog",
-            WrittenAttributes::new().with("id", &self.id),
-            |writer| write::each(writer, &self.cards),
-        );
-    }
+impl NamedElement for Catalog {
+    const NAME: &'static str = "qti-catalog";
 }
 
 walk_fields!(Catalog { cards });
@@ -234,6 +217,8 @@ pub struct Card {
     /// Its content.
     pub content: CardContent,
 }
+
+element!(part Card = "qti-card" [support, xml_lang = "xml:lang"] { content });
 
 impl Card {
     /// Writes the card as an XML element that declares the QTI namespace.
@@ -267,54 +252,7 @@ impl Card {
     pub fn to_xml(&self) -> String {
         Writer::element(self)
     }
-
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let support = attributes.required(reporter, "support");
-        let xml_lang = attributes.optional_xml(reporter, "lang");
-        attributes.finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let entries = children.each(reporter, "qti-card-entry", CardEntry::read);
-        let content = match entries {
-            Ok(entries) if entries.is_empty() => {
-                CardResources::read(reporter, &mut children).map(CardContent::Resources)
-            }
-            entries => entries.map(CardContent::Entries),
-        };
-        children.finish(reporter);
-        if let Ok(CardContent::Entries(entries)) = &content
-            && entries
-                .iter()
-                .filter(|entry| entry.default.as_ref().is_some_and(|flag| *flag.value()))
-                .count()
-                > 1
-        {
-            reporter.report(
-                element.position,
-                "qti-card has more than one qti-card-entry whose default is true",
-            );
-        }
-        Ok(Self {
-            support: support?,
-            xml_lang: xml_lang?,
-            content: content?,
-        })
-    }
 }
-
-impl WriteXml for Card {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("support", &self.support)
-            .with_optional("xml:lang", self.xml_lang.as_ref());
-        writer.elements("qti-card", attributes, |writer| match &self.content {
-            CardContent::Resources(resources) => resources.write(writer),
-            CardContent::Entries(entries) => write::each(writer, entries),
-        });
-    }
-}
-
-walk_fields!(part Card { content });
 
 /// The content of a card: its resources, or entries that each hold
 /// resources.
@@ -327,6 +265,34 @@ pub enum CardContent {
 }
 
 content::walk_variants!(CardContent { Resources, Entries });
+
+impl ChildField for CardContent {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let entries: Vec<CardEntry> = ChildField::read_from(reporter, children)?;
+        if entries.is_empty() {
+            return ChildField::read_from(reporter, children).map(CardContent::Resources);
+        }
+        let defaults = entries
+            .iter()
+            .filter(|entry| entry.default.as_ref().is_some_and(|flag| *flag.value()));
+        if defaults.count() > 1 {
+            reporter.report(
+                children.parent().position,
+                "qti-card has more than one qti-card-entry whose default is true",
+            );
+        }
+        Ok(CardContent::Entries(entries))
+    }
+}
+
+impl WriteXml for CardContent {
+    fn write(&self, writer: &mut Writer) {
+        match self {
+            CardContent::Resources(resources) => resources.write(writer),
+            CardContent::Entries(entries) => entries.write(writer),
+        }
+    }
+}
 
 /// A `qti-card-entry`: one form of a card's content, such as one of the
 /// languages it is given in.
@@ -343,35 +309,9 @@ pub struct CardEntry {
     pub resources: CardResources,
 }
 
-impl CardEntry {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let xml_lang = attributes.optional_xml(reporter, "lang");
-        let default = attributes.optional(reporter, "default");
-        let extensions = attributes.finish_with_extensions(reporter);
-        let mut children = Children::new(reporter, element);
-        let resources = CardResources::read(reporter, &mut children);
-        children.finish(reporter);
-        Ok(Self {
-            xml_lang: xml_lang?,
-            default: default?,
-            extensions,
-            resources: resources?,
-        })
-    }
-}
-
-impl WriteXml for CardEntry {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("xml:lang", self.xml_lang.as_ref())
-            .with_optional("default", self.default.as_ref())
-            .with_extensions(&self.extensions);
-        writer.elements("qti-card-entry", attributes, |writer| {
-            self.resources.write(writer);
-        });
-    }
-}
+element!(CardEntry = "qti-card-entry" [
+    xml_lang = "xml:lang", default, ..extensions
+] { resources });
 
 walk_fields!(CardEntry { resources });
 
@@ -384,21 +324,21 @@ pub struct CardResources {
     pub file_hrefs: Vec<FileHref>,
 }
 
-impl CardResources {
-    fn read(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let html_content = children.read_optional(reporter, "qti-html-content", HtmlContent::read);
-        let file_hrefs = children.each(reporter, "qti-file-href", FileHref::read);
+impl ChildField for CardResources {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let html_content = ChildField::read_from(reporter, children);
+        let file_hrefs = ChildField::read_from(reporter, children);
         Ok(Self {
             html_content: html_content?,
             file_hrefs: file_hrefs?,
         })
     }
+}
 
+impl WriteXml for CardResources {
     fn write(&self, writer: &mut Writer) {
-        if let Some(html_content) = &self.html_content {
-            html_content.write(writer);
-        }
-        write::each(writer, &self.file_hrefs);
+        self.html_content.write(writer);
+        self.file_hrefs.write(writer);
     }
 }
 
@@ -418,30 +358,9 @@ pub struct HtmlContent {
     pub content: Vec<FlowStatic>,
 }
 
-impl HtmlContent {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let xml_lang = attributes.optional_xml(reporter, "lang");
-        let extensions = attributes.finish_with_extensions(reporter);
-        let content = content::read_mixed(reporter, element, ContentModel::HTML_CONTENT);
-        Ok(Self {
-            xml_lang: xml_lang?,
-            extensions,
-            content: content?,
-        })
-    }
-}
-
-impl WriteXml for HtmlContent {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("xml:lang", self.xml_lang.as_ref())
-            .with_extensions(&self.extensions);
-        writer.mixed("qti-html-content", attributes, |writer| {
-            write::each(writer, &self.content);
-        });
-    }
-}
+element!(HtmlContent = "qti-html-content" [
+    xml_lang = "xml:lang", ..extensions
+] mixed { content in HTML_CONTENT });
 
 walk_fields!(HtmlContent { content });
 
@@ -455,7 +374,7 @@ pub struct FileHref {
     pub href: String,
 }
 
-impl FileHref {
+impl ElementType for FileHref {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let mime_type = attributes.required(reporter, "mime-type");
@@ -466,16 +385,15 @@ impl FileHref {
             href: href?,
         })
     }
+
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        let attributes = WrittenAttributes::new().with("mime-type", &self.mime_type);
+        writer.text_element(name, attributes, &self.href);
+    }
 }
 
-impl WriteXml for FileHref {
-    fn write(&self, writer: &mut Writer) {
-        writer.text_element(
-            "qti-file-href",
-            WrittenAttributes::new().with("mime-type", &self.mime_type),
-            &self.href,
-        );
-    }
+impl NamedElement for FileHref {
+    const NAME: &'static str = "qti-file-href";
 }
 
 walk_fields!(part FileHref {});

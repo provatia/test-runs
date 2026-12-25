@@ -8,7 +8,7 @@ import { useLoaded } from "../../../api/loading.ts";
 import type { Refusal } from "../../../api/refusal.tsx";
 import { useDrafts } from "../../../forms/draft-store.tsx";
 import { useStrings } from "../../../locales/localization.tsx";
-import { newTestStrings } from "../../../locales/new-test/strings.ts";
+import { newTestStrings } from "../../../locales/part-strings.ts";
 import type { Parent } from "../../../navigation/page.tsx";
 import { useQuery } from "../../../navigation/routing.tsx";
 import {

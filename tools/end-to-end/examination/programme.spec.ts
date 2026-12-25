@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
+import { endTest } from "@provatia/player-testing/end-test";
 import { createAdministrator } from "@provatia/platform-testing/platform";
 import { ENGLISH as WORDS } from "@provatia/staff-interface/strings";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";

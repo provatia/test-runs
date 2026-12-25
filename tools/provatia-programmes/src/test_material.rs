@@ -1,9 +1,7 @@
-//! What the tests share: a testing programme that every check passes, what
-//! the writer writes of its format sheet, and temporary directories.
+//! What the tests share: a testing programme that every check passes, and
+//! what the writer writes of its format sheet.
 
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use provatia_qti::{Cardinality, binding};
 use provatia_runtime_adapter::{OpenSession, apply, open};
@@ -187,14 +185,14 @@ pub(crate) fn written_file(format: &Value, path: &str) -> String {
     String::from_utf8(files[path].clone()).expect("text")
 }
 
-/// The `SCORE` of the item `path` of the package written from `format` for
-/// each of `answers`, the values of its responses by their identifiers.
-pub(crate) fn scores_of(format: &Value, path: &str, answers: &[Value]) -> Vec<f64> {
-    let directory = Scratch::new();
-    let item = directory.path().join("item.xml");
-    fs::write(&item, written_file(format, path)).expect("the item is written");
+/// The `SCORE` of the item `document` for each of `answers`, the values of its
+/// responses by their identifiers.
+pub(crate) fn scores_of(document: &str, answers: &[Value]) -> Vec<f64> {
+    let directory = tempfile::tempdir().expect("a directory");
+    let path = directory.path().join("item.xml");
+    fs::write(&path, document).expect("the item is written");
     let request = json!({
-        "subject": { "item": item.to_string_lossy() },
+        "subject": { "item": path.to_string_lossy() },
         "session": { "at": "2027-04-10T09:00:00+07:00", "seed": 1 },
     });
     let score = "SCORE".parse().expect("an identifier");
@@ -223,31 +221,3 @@ pub(crate) const EXPLAINED_ALONE: &str = r#"  <qti-response-processing>
       <qti-base-value base-type="identifier">EXPLANATION</qti-base-value>
     </qti-set-outcome-value>
   </qti-response-processing>"#;
-
-/// A temporary directory, removed when it is dropped.
-pub(crate) struct Scratch(PathBuf);
-
-impl Scratch {
-    pub(crate) fn new() -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let directory = std::env::temp_dir().join(format!(
-            "provatia-programmes-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&directory).expect("the directory is created");
-        Scratch(directory)
-    }
-
-    pub(crate) fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        // A directory left behind holds only a test's files, so nothing is
-        // lost when its removal fails.
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}

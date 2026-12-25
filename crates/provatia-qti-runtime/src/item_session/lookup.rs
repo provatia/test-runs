@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 use provatia_qti::{BaseValue, LookupTable as Model, OutcomeDeclaration, Single, VariableValue};
 
 use crate::expression::Number;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// The lookup table of an outcome variable, its values read as values of
 /// the variable's base type.

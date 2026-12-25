@@ -7,7 +7,7 @@ mod arithmetic;
 mod build;
 mod container;
 mod extent;
-mod items;
+mod item_subset;
 mod logic;
 mod mapping;
 mod number;
@@ -23,7 +23,7 @@ pub use pattern::PatternError;
 
 pub(crate) use area::Space;
 pub(crate) use extent::{Extent, holds_text};
-pub(crate) use items::{Count, ItemsExpression};
+pub(crate) use item_subset::{Count, ItemSubsetExpression};
 pub(crate) use number::Number;
 pub(crate) use parameter::Parameter;
 pub(crate) use pattern::{Pattern, Patterns};
@@ -56,7 +56,7 @@ pub(crate) enum Expression {
     /// declares under the second identifier.
     WeightedVariable(Identifier, Identifier),
     /// An expression of outcome processing over a subset of a test's items.
-    Items(ItemsExpression),
+    Items(ItemSubsetExpression),
     /// `qti-correct`: the correct response of a response variable.
     Correct(Identifier),
     /// `qti-default`: the default value of a variable.
@@ -320,7 +320,7 @@ pub(crate) trait Variables {
 
     /// The value of `expression`, in outcome processing; elsewhere no such
     /// expression is built.
-    fn items(&self, _expression: &ItemsExpression) -> VariableValue {
+    fn items(&self, _expression: &ItemSubsetExpression) -> VariableValue {
         VariableValue::Null
     }
 }
@@ -392,7 +392,7 @@ mod tests {
     use provatia_qti::{AssessmentItem, Lexical, ResponseRule};
 
     use super::*;
-    use crate::support::ItemSupportError;
+    use crate::unsupported::ItemSupportError;
 
     /// The variables of a session of the item of `evaluated`: `RESPONSE`
     /// holds `B`, its correct response is `A`, and its default `C`; `COUNT`

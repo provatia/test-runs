@@ -193,9 +193,7 @@ async function exchange<T>(
       ),
     );
   }, timeoutMilliseconds);
-  const abort = () => {
-    giveUp.abort(options.signal?.reason);
-  };
+  const abort = () => giveUp.abort(options.signal?.reason);
   options.signal?.addEventListener("abort", abort);
   if (options.signal?.aborted) {
     abort();

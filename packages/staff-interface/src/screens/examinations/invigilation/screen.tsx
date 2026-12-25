@@ -14,21 +14,23 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useMemo, useState } from "react";
 
-import { useEvery, useLoaded } from "../../../api/loading.ts";
+import { useEvery } from "../../../api/lists.ts";
+import { useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { type Refusal, RefusalNotice } from "../../../api/refusal.tsx";
 import {
+  type Act,
   Button,
   Highlight,
   Notice,
   Popover,
   Select,
 } from "../../../components/index.ts";
-import { shownRemaining } from "../../../language/time.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { Link } from "../../../navigation/routing.tsx";
+import { shownRemaining } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
 import { QuitPassword } from "../quit-password.tsx";
@@ -171,7 +173,7 @@ function Room({
     operation: "suspension" | "resumption" | "time",
     said: (count: number) => string,
     body?: object,
-    undo?: () => void,
+    undo?: Act,
   ) => {
     const within = { ...body, ...(room === "" ? {} : { room }) };
     const done = await everyone.send<Intervened>(
@@ -189,10 +191,7 @@ function Room({
     }
     onChanged();
   };
-  const resumeEveryone = () => {
-    // The operation shows a refusal, and never rejects.
-    void intervene("resumption", words.resumedCount);
-  };
+  const resumeEveryone = () => intervene("resumption", words.resumedCount);
   const haveAllFinished =
     counts.completed > 0 && counts.completed + counts.withdrawn === total;
   const [highlighted, rest] = words.needYou(needing);
@@ -247,16 +246,15 @@ function Room({
             {pausable === 0 ? null : (
               <Button
                 variant="text"
-                onPress={() => {
-                  // The operation shows a refusal, and never rejects.
-                  void intervene(
+                onPress={() =>
+                  intervene(
                     "suspension",
                     words.pausedCount,
                     undefined,
                     // It would let one go on who was paused, or on a break.
                     paused + onBreak === 0 ? resumeEveryone : undefined,
-                  );
-                }}
+                  )
+                }
               >
                 {words.pauseEveryone(pausable)}
               </Button>
@@ -272,14 +270,13 @@ function Room({
                 <TimeChoice
                   label={words.timeForEveryone}
                   units={counts.timed_units}
-                  onGive={(body, minutes) => {
-                    // The operation shows a refusal, and never rejects.
-                    void intervene(
+                  onGive={(body, minutes) =>
+                    intervene(
                       "time",
                       (count) => words.gaveEveryone(String(minutes), count),
                       body,
-                    );
-                  }}
+                    )
+                  }
                 />
               </>
             )}
@@ -326,10 +323,7 @@ function Room({
             entries={needs}
             left={left}
             onServed={onChanged}
-            onAdmitAll={(shown) => {
-              // The operation shows a refusal, and never rejects.
-              void admitEveryone(shown);
-            }}
+            onAdmitAll={admitEveryone}
             {...abilities}
           />
         </div>

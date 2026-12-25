@@ -155,9 +155,7 @@ test("moving, removing, and changing an item of an assembly of 100 renders no en
   const { assembly: words } = ITEM_BANK;
   // The name of an entry's list of versions is made as it is rendered.
   const naming = vi.spyOn(words, "versionOf");
-  onTestFinished(() => {
-    naming.mockRestore();
-  });
+  onTestFinished(() => naming.mockRestore());
   const rendered = () => naming.mock.calls.map(([name]) => name);
   const { host } = showScreen(
     <AssemblyEditor
@@ -196,7 +194,7 @@ test("moving, removing, and changing an item of an assembly of 100 renders no en
   expect(new Set(rendered())).toEqual(new Set(["Item itm_5"]));
 });
 
-/** platform/staff-interface#Setting that is not the default */
+/** platform/staff-interface/tests#Setting that is not the default */
 test("what the settings hold is read without opening them", async () => {
   const { assembly: words } = ITEM_BANK;
   const { host } = showEditor(
@@ -218,7 +216,7 @@ test("what the settings hold is read without opening them", async () => {
   expect(said()).toBe("Questions in order, score out of 100, pass mark 60");
 });
 
-/** platform/staff-interface#Class test */
+/** platform/staff-interface/tests#Class test */
 test("a test of a title, a time, and questions has one section and a score out of 100", async () => {
   const { assembly: words } = ITEM_BANK;
   const ids = Array.from({ length: 20 }, (_, index) => `itm_${String(index)}`);
@@ -372,7 +370,7 @@ test("the labels of a pass mark and of what has no topic are asked for once they
   });
 });
 
-/** platform/staff-interface#Rules not opened */
+/** platform/staff-interface/tests#Rules not opened */
 test("the rules nobody opened are sent as those of QTI", async () => {
   const { answering, itemSettings, submitNew } = ITEM_BANK.assembly;
   const { host, sent } = showEditor(
@@ -391,7 +389,7 @@ test("the rules nobody opened are sent as those of QTI", async () => {
   expect(sent()).not.toHaveProperty("parts.0.sections.0.rules");
 });
 
-/** platform/staff-interface#Explanations after the test chosen again */
+/** platform/staff-interface/tests#Explanations after the test chosen again */
 test("tries and complete answers are asked for, said, and sent only with explanations after each question", async () => {
   const { answering, explanationsWhen, itemSettings, submitNew, testSettings } =
     ITEM_BANK.assembly;
@@ -440,7 +438,7 @@ test("tries and complete answers are asked for, said, and sent only with explana
   expect(sent()).not.toHaveProperty("parts.0.sections.0.rules");
 });
 
-/** platform/staff-interface#Rule stated through the API */
+/** platform/staff-interface/tests#Rule stated through the API */
 test("a rule that the form does not ask is said and kept", async () => {
   const { answering, itemSettings, submitNew } = ITEM_BANK.assembly;
   const rules = { may_read_again: false };
@@ -456,7 +454,7 @@ test("a rule that the form does not ask is said and kept", async () => {
   });
 });
 
-/** platform/staff-interface#Refusal behind a closed row */
+/** platform/staff-interface/tests#Refusal behind a closed row */
 test("each refused time and text of instructions opens its row, and the first takes the focus", async () => {
   const { assembly: words } = ITEM_BANK;
   const { host } = showEditor(
@@ -623,7 +621,7 @@ test("what finds no room beside the name of a question stands under it at the en
   );
 });
 
-/** platform/staff-interface#Removal by a key pressed twice */
+/** platform/staff-interface/actions#Removal by a key pressed twice */
 test("Enter pressed twice on the control that removes a question removes that one, and not the next", async () => {
   const { host } = showEditor(draftOf(3), []);
   const removing = (index: number) =>

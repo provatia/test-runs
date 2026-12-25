@@ -40,9 +40,7 @@ function noTurn(): Response {
 /** Resolves with `noTurn()` as the platform does, after 10 seconds. */
 function noTurnInTime(): Promise<Response> {
   return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(noTurn());
-    }, 10_000);
+    setTimeout(() => resolve(noTurn()), 10_000);
   });
 }
 
@@ -62,7 +60,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** platform/staff-interface#Results while others are read */
+/** platform/staff-interface/loading#Results while others are read */
 test("a read refused until later is sent again then, and is said to load meanwhile", async () => {
   let isBusy = true;
   const asked = answerRequests(() => (isBusy ? noTurn() : "read"));
@@ -78,7 +76,7 @@ test("a read refused until later is sent again then, and is said to load meanwhi
   expect(asked()).toHaveLength(2);
 });
 
-/** platform/staff-interface#Results refused for long */
+/** platform/staff-interface/loading#Results refused for long */
 test("a read refused for 30 seconds is said to have failed, with the button that tries again", async () => {
   const asked = answerRequests(noTurnInTime);
   const { host } = showScreen(<Things />);
@@ -92,7 +90,7 @@ test("a read refused for 30 seconds is said to have failed, with the button that
   expect(asked()).toHaveLength(2);
 });
 
-/** platform/staff-interface#Results refused for long */
+/** platform/staff-interface/loading#Results refused for long */
 test("a read of a screen that is left, and a change, are not sent again", async () => {
   const asked = answerRequests(noTurn);
   const left = new AbortController();

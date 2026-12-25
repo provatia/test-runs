@@ -1,6 +1,6 @@
 import type { ReactiveElement } from "lit";
 
-import { adoptContentStyles } from "../item/content-document.js";
+import { adoptContentStyles } from "../content/content-document.js";
 import { type ActiveSupports, PRESENTED_SUPPORTS } from "./active-supports.js";
 
 /**

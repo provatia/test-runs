@@ -66,12 +66,10 @@ flowchart LR
 
 | Module | Holds |
 |---|---|
-| `item/` | The item renderer, `item.ts`, and an item as elements, `item-rendering.ts`. Each of its parts has a [shadow root](../../docs/player.md#how-content-is-shown) that keeps an author's stylesheets in |
-| `item/registry.ts`, `item/default-registry.ts` | Which renderer shows a QTI element, and the module of each interaction, and of MathML, loaded when an item first uses it |
-| `item/content-changes.ts`, `item/asset-renewal.ts` | Whether an item given again is shown anew, or kept with new asset URLs; and asking again for its files, loaded once their URLs are renewed or the connection is back |
+| `content/` | QTI content as elements, whichever document holds it: an item, a feedback, or a card. `registry.ts` holds which renderer shows a QTI element, and loads that of MathML when content first uses it; `content-changes.ts` tells whether content given again is shown anew, or kept with new asset URLs, and has `asset-renewal.ts` ask again for its files, loaded once their URLs are renewed or the connection is back |
+| `item/` | The item renderer, `item.ts`, and an item as elements, `item-rendering.ts`. Each of its parts has a [shadow root](../../docs/player.md#how-content-is-shown) that keeps an author's stylesheets in. `default-registry.ts` holds the module of each interaction, loaded when an item first uses it |
 | `highlights/` | The candidate's [highlights and notes](../../docs/player.md#highlights-and-notes) in an item, loaded once text is selected, "Highlight" is pressed, or the host gives a highlight |
-| `shell/` | What stands around a question, or in its place. None asks the kernel for anything: each is given what it shows, and dispatches what the candidate asks for |
-| `later-components.ts` | The components of the shell that load after the first question |
+| `shell/` | What stands around a question, or in its place. None asks the kernel for anything: each is given what it shows, and dispatches what the candidate asks for. `later-components.ts` holds those that load after the first question |
 | `interactions/` | A component for each interaction, the recording interaction's among them. `InteractionElement` holds what all share; `DelayedReport`, `ChoiceSelection`, `Pairing`, `GapFilling`, and `PointInteraction` what some do |
 | `accessibility/` | The supports of a PNP document, each loaded once it is on |
 | `localized-element.ts`, `locales/` | The words of the interface, each language a part loaded when first asked for, and what a component shows nothing without |

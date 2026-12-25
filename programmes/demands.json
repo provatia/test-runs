@@ -5,7 +5,7 @@
   "answer-locked-once-chosen": {
     "statement": "Once the candidate has chosen an option, the answer cannot be changed or removed.",
     "exception": "an option chosen becomes the answer once the candidate confirms it, and may be changed until then",
-    "reason": "WCAG 2.2 success criterion 3.3.4 asks that a response that cannot be changed be confirmed first (design decision \"Rules of an examination are settings of the delivery\")."
+    "reason": "WCAG 2.2 success criterion 3.3.4 asks that a response that cannot be changed be confirmed first (design decision \"The same behaviour, not the same look\")."
   },
   "answered-count-always-shown": {
     "statement": "The question screen always shows how many questions are answered and how many are not."
@@ -84,7 +84,7 @@
   "flags-cleared-before-the-end": {
     "statement": "Before a part ends, the candidate is told which questions are still flagged and opens them again from there, and the part ends before its time limit only once none is flagged.",
     "exception": "the candidate may end the part with questions flagged",
-    "reason": "A flag is a note that the candidate's device keeps for them and tells nobody, so nothing that decides an end can ask for it (design decision \"Rules of an examination are settings of the delivery\")."
+    "reason": "A flag is a note that the candidate's device keeps for them and tells nobody, so nothing that decides an end can ask for it (design decision \"The same behaviour, not the same look\")."
   },
   "form-to-blueprint-recorded": {
     "statement": "Each candidate is given a form drawn to the blueprint from a larger set of items, and the items they were given are recorded with their attempt."
@@ -307,7 +307,7 @@
   "subtests-on-the-clock": {
     "statement": "Each part opens and closes at a set time of day, so a candidate who starts late begins in the part under way and has lost the parts that closed.",
     "exception": "a part closes later for a candidate by their additional time for it, and by the time their attempt was suspended or granted in it or stayed in earlier parts past their close",
-    "reason": "WCAG 2.2 success criterion 2.2.1 asks that a time limit extend for who needs it, and an invigilator expects a suspension and a grant to keep a candidate's time (design decision \"Rules of an examination are settings of the delivery\")."
+    "reason": "WCAG 2.2 success criterion 2.2.1 asks that a time limit extend for who needs it, and an invigilator expects a suspension and a grant to keep a candidate's time (design decision \"The same behaviour, not the same look\")."
   },
   "tablet-delivery": {
     "statement": "A candidate answers every kind of question the programme sets on a tablet, by touch."
@@ -356,7 +356,7 @@
   "warning-in-the-last-seconds": {
     "statement": "The question screen warns the candidate when the seconds the programme states are left.",
     "exception": "the last warning comes with a minute left; from then on the time is shown, also where the candidate hid it, and counts each second",
-    "reason": "WCAG 2.2 success criterion 2.2.1 gives a person at least 20 seconds to act on a warning (design decision \"Rules of an examination are settings of the delivery\")."
+    "reason": "WCAG 2.2 success criterion 2.2.1 gives a person at least 20 seconds to act on a warning (design decision \"The same behaviour, not the same look\")."
   },
   "word-count-shown": {
     "statement": "While the candidate writes, the screen shows the number of words written."

@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import { type ActiveSupports, NO_SUPPORTS } from "../src/index.ts";
-import "../src/later-components.ts";
-import { SAVE_STATE_IN_INDICATOR } from "./support.ts";
+import "../src/shell/later-components.ts";
 import { READS_ALOUD } from "./supports.ts";
 
 /** Why the modal feedback has no story of a state of a choice. */
@@ -52,14 +51,6 @@ const META: Meta<Arguments> = {
       selected: NO_CHOICE,
       disabled: NO_CHOICE,
       invalid: NO_CHOICE,
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only":
-        "A read-only item renderer shows its modal feedback after its body, in no dialog, as its ReadOnly story shows.",
-      review:
-        "A review shows each item's modal feedback after its body, in no dialog.",
     },
   },
   args: {

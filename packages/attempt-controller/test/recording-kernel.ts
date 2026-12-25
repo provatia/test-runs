@@ -11,6 +11,7 @@ import { jsonResponse } from "@provatia/kernel-testing/responses";
 import {
   ATTEMPT,
   FIRST_ITEM,
+  movesFrom,
   RESPONSE,
   SECOND_ITEM,
 } from "./scripted-kernel.ts";
@@ -343,20 +344,7 @@ export class RecordingKernel {
             },
           ]
         : [],
-      moves: {
-        next: this.#position === FIRST_ITEM,
-        previous: this.#position === SECOND_ITEM,
-        items: [FIRST_ITEM, SECOND_ITEM],
-        answered: [],
-        chosen_labels: {},
-        without_interaction: [],
-        closed_unanswered: [],
-        end_test_part: false,
-        end_test: true,
-        next_submits: false,
-        next_needs_response: false,
-        next_ends_test: false,
-      },
+      moves: movesFrom(this.#position, [FIRST_ITEM, SECOND_ITEM]),
       item_state: "interacting",
       comments_allowed: false,
       asset_urls_valid_seconds: 100_000,

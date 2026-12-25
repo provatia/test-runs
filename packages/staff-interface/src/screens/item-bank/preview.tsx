@@ -26,12 +26,7 @@ import { request } from "../../api/api.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
-import {
-  Button,
-  focusHeading,
-  headingAfter,
-  Notice,
-} from "../../components/index.ts";
+import { Button, Notice } from "../../components/index.ts";
 import {
   type AttemptContext,
   contextFaults,
@@ -48,10 +43,13 @@ import {
 } from "../../forms/cat-engines.tsx";
 import { useDrafts } from "../../forms/draft-store.tsx";
 import { Form } from "../../forms/form.tsx";
+import { focusHeading, headingAfter } from "../../heading.ts";
 import { useElementLocale } from "../../language/element-locale.ts";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
-import { questionStrings } from "../../locales/question/strings.ts";
+import {
+  itemBankStrings,
+  questionStrings,
+} from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { useQuery } from "../../navigation/routing.tsx";
 import {
@@ -95,9 +93,7 @@ function Player({
     player.setAttribute("base-url", access.kernel_url);
     player.setAttribute("token", access.candidate_session_token);
     host.current?.replaceChildren(player);
-    return () => {
-      player.remove();
-    };
+    return () => player.remove();
   }, [player, access]);
   useEffect(() => {
     player.locale = locale;
@@ -110,9 +106,7 @@ function Player({
     };
     // The player tells the candidate of a failure once it shows the
     // attempt; one that kept it from showing any is the screen's to tell.
-    const failed = () => {
-      setIsUnread(!isLoaded);
-    };
+    const failed = () => setIsUnread(!isLoaded);
     player.addEventListener(AttemptLoadedEvent.type, loaded);
     player.addEventListener(PlayerFailedEvent.type, failed);
     player.addEventListener(AttemptCompletedEvent.type, onCompleted);
@@ -212,17 +206,10 @@ export function Preview({
   // The preview shown ends with the screen, and before another takes its
   // place.
   useEffect(
-    () =>
-      access === undefined
-        ? undefined
-        : () => {
-            end(access.id);
-          },
+    () => (access === undefined ? undefined : () => end(access.id)),
     [access],
   );
-  const complete = useCallback(() => {
-    setStage("completed");
-  }, []);
+  const complete = useCallback(() => setStage("completed"), []);
 
   return (
     <>
@@ -233,15 +220,15 @@ export function Preview({
           operation={starting}
           rules={rules}
           layout="section"
-          onSubmit={() => {
+          onSubmit={async () => {
             const faults = contextFaults(options.context);
             if (faults.length > 0) {
               starting.refuse(...faults);
               return;
             }
-            // The operation shows a refusal, and never rejects.
-            void start(options);
+            const started = start(options);
             focusHeading();
+            await started;
           }}
         >
           <ContextFields
@@ -249,9 +236,7 @@ export function Preview({
             context={options.context}
             rules={rules}
             refusal={starting.refusal}
-            onChange={(context) => {
-              setOptions({ ...options, context });
-            }}
+            onChange={(context) => setOptions({ ...options, context })}
           />
           {/* The one item of an item's preview is chosen by no engine. */}
           {"test" in content ? (
@@ -259,9 +244,7 @@ export function Preview({
               engines={options.engines}
               rules={rules}
               refusal={starting.refusal}
-              onChange={(engines) => {
-                setOptions({ ...options, engines });
-              }}
+              onChange={(engines) => setOptions({ ...options, engines })}
             />
           ) : null}
           <Button variant="primary" type="submit">
@@ -273,10 +256,9 @@ export function Preview({
           <RefusalNotice refusal={starting.refusal} />
           <div className="staff-actions">
             <Button
-              onPress={() => {
+              onPress={async () => {
                 if (!starting.isPending) {
-                  // The operation shows a refusal, and never rejects.
-                  void startAgain();
+                  await startAgain();
                 }
               }}
             >

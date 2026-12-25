@@ -4,15 +4,16 @@ import {
   UnreadableSavesError,
 } from "@provatia/attempt-controller";
 import { nextEvent } from "@provatia/browser-testing/events";
-import { storedSaves } from "@provatia/browser-testing/indexed-db";
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
 import { type AttemptId, ProblemError } from "@provatia/kernel-client";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
 import {
   defaultRegistry,
   interactionRenderer,
 } from "@provatia/player-components";
+import { storedSaves } from "@provatia/player-testing/indexed-db";
 import { expect, inject, onTestFinished, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -22,7 +23,12 @@ import {
   PlayerFailedEvent,
   PositionChangedEvent,
 } from "../../src/index.ts";
-import { endTest, interceptRequests, placePlayer } from "./placed-player.ts";
+import {
+  endTest,
+  interceptRequests,
+  openPlayer,
+  placePlayer,
+} from "./placed-player.ts";
 
 /**
  * player/composition#Attempt loaded
@@ -32,7 +38,7 @@ import { endTest, interceptRequests, placePlayer } from "./placed-player.ts";
  */
 test("the player tells the host when the attempt is loaded, the position changes, and the attempt is completed", async () => {
   expect(location.origin).not.toBe(new URL(inject("kernel")).origin);
-  const { attempt, candidateSessionToken } = providedAttempt("events");
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
   const element = placePlayer(candidateSessionToken);
   expect(
     await nextEvent<AttemptLoadedEvent>(element, AttemptLoadedEvent.type),
@@ -91,7 +97,7 @@ test("the player tells the host why when the kernel refuses the candidate sessio
 });
 
 test("the player tells the host of a refused candidate session token after the failure the attempt opened with", async () => {
-  const { attempt, candidateSessionToken } = providedAttempt("refused-later");
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
   // A record of the store's version whose save the store cannot read.
   await indexedDbStore().list(attempt as AttemptId);
   await storedSaves({
@@ -123,9 +129,7 @@ test("the player tells the host of a refused candidate session token after the f
 });
 
 test("the player tells the host when the kernel refuses a move", async () => {
-  const element = placePlayer(
-    providedAttempt("failed-move").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS);
   const next = await whenShown(element, '[part="next"]');
   interceptRequests(
     ({ method, url }) => method === "POST" && url.endsWith("/moves"),
@@ -165,9 +169,7 @@ test("the player tells the host when the module of an interaction's component fa
       defaultRegistry.define("qti-choice-interaction", builtIn);
     }
   });
-  const element = placePlayer(
-    providedAttempt("unloadable").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS);
   const failed = await nextEvent<PlayerFailedEvent>(
     element,
     PlayerFailedEvent.type,

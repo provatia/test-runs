@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 use crate::assembled_tests::{assemble, assembled, imported_items};
 use crate::instance::{Instance, SendChecked};
 use crate::support::{
-    Published, end, examination_of, import_package, open_window, package_of, publish, read,
-    signed_in, taken_attempt, within,
+    PreviewAttempt, Published, end, examination_of, import_package, open_window, package_of,
+    publish, read, signed_in, taken_attempt, within,
 };
 
 /// The points of each item, of which `PU` holds the first two and `PK` the
@@ -61,22 +61,22 @@ pub(crate) fn scored_package(items: &[(u32, &str)]) -> Vec<(String, Vec<u8>)> {
     package_of("points", &items)
 }
 
+/// The section `identifier` of `items`, with the least score `least`.
+fn section(identifier: &str, least: u32, items: &[String]) -> Value {
+    let items: Vec<Value> = items.iter().map(|item| json!({ "item": item })).collect();
+    json!({
+        "title": identifier,
+        "qti_identifier": identifier,
+        "pass_score": least,
+        "items": items,
+    })
+}
+
 /// An assembly of the sections `PU`, with a least score of 12, and `PK`, with 10, and a
 /// least score of 25 for the test, each in a test part of its own, of `items`,
 /// those of [`package`].
 pub(crate) fn tryout(items: &[String]) -> Value {
-    let part = |identifier: &str, least: u32, items: &[String]| {
-        let items: Vec<Value> = items.iter().map(|item| json!({ "item": item })).collect();
-        json!({
-            "title": identifier,
-            "sections": [{
-                "title": identifier,
-                "qti_identifier": identifier,
-                "pass_score": least,
-                "items": items,
-            }],
-        })
-    };
+    let part = |identifier: &str, least: u32, items: &[String]| json!({ "title": identifier, "sections": [section(identifier, least, items)] });
     json!({
         "title": "Tryout",
         "navigation_mode": "nonlinear",
@@ -147,6 +147,38 @@ pub(crate) async fn values(
             base.values().next().expect("a value").clone()
         })
         .collect()
+}
+
+/// platform/test-assembly#Least score of each section
+#[tokio::test]
+async fn a_candidate_passes_who_reaches_the_least_score_of_each_section() {
+    let (instance, session, credential) = signed_in(&[Role::Author]).await;
+    let points = scored_package(&[(65, "A"), (80, "A"), (165, "A"), (1, "A")]);
+    let items = imported_items(&instance, &session, &points).await;
+    let assembly = json!({
+        "title": "SKD CPNS",
+        "navigation_mode": "nonlinear",
+        "pass_label": "Passed",
+        "parts": [{
+            "title": "SKD",
+            "sections": [
+                section("TWK", 65, &items[..1]),
+                section("TIU", 80, &items[1..2]),
+                section("TKP", 166, &items[2..]),
+            ],
+        }],
+    });
+    let test = assembled(&instance, &session, &assembly).await;
+    for (last, reached, passes) in [("A", 166.0, true), ("B", 165.0, false)] {
+        let preview = PreviewAttempt::start(&instance, &session, &test, 1).await;
+        for (key, choice) in [("I1", "A"), ("I2", "A"), ("I3", "A"), ("I4", last)] {
+            preview.answer(key, choice).await;
+        }
+        let ended = preview.ended(&credential).await;
+        let scores = ["TWK", "TIU", "TKP"].map(|section| ended[section]["base"]["float"].as_f64());
+        assert_eq!(scores, [65.0, 80.0, reached].map(Some));
+        assert_eq!(ended["PASS"]["base"]["boolean"], passes, "{scores:?}");
+    }
 }
 
 /// platform/test-assembly#Least score of the test and of its sections

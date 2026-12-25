@@ -29,9 +29,7 @@ test("a search asks for nothing before it is typed in and once its typing pauses
     rendered.push(name);
     return addMember(name);
   });
-  onTestFinished(() => {
-    naming.mockRestore();
-  });
+  onTestFinished(() => naming.mockRestore());
   const { host, show } = showScreen(search(""));
   const field = host.querySelector("input");
   if (field === null) {

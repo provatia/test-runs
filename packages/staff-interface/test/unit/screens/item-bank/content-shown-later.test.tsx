@@ -13,7 +13,7 @@ vi.mock(
   },
 );
 
-/** platform/staff-interface#Question read before the player */
+/** platform/staff-interface/loading#Question read before the player */
 test("a question's page stays, with its heading and what is done with it, while the code that shows the question loads", async () => {
   answerRequests((path) =>
     path.endsWith("/description")

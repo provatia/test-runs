@@ -5,9 +5,9 @@ use std::fmt;
 
 use super::BaseType;
 use crate::diagnostics::excerpt;
-use crate::read::{self, Attributes, FromText, Read, Reporter};
-use crate::simple_types::{self, Canonical, Identifier, Lexical, Sealed};
-use crate::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::read::{self, Attributes, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::simple_types::{self, Canonical, FromText, Identifier, Lexical, Sealed};
 use crate::xml::Element;
 
 /// A point of a graphic: horizontal then vertical position.
@@ -162,7 +162,7 @@ impl BaseValue {
 
     /// Reads `text`, the content of `element`, as a value of `base_type`
     /// whose whitespace is handled as `whitespace` says.
-    pub(crate) fn read(
+    pub(crate) fn read_text(
         reporter: &mut Reporter,
         element: &Element,
         base_type: BaseType,
@@ -262,7 +262,7 @@ impl Value {
                 "qti-value needs a base-type attribute, since its declaration has none",
             );
         };
-        let value = BaseValue::read(reporter, element, effective, &text, Whitespace::Replace)?;
+        let value = BaseValue::read_text(reporter, element, effective, &text, Whitespace::Replace)?;
         Ok(Self {
             field_identifier: field_identifier?,
             base_type,

@@ -3,12 +3,9 @@
 
 use super::Prompt;
 use crate::content::CommonAttributes;
-use crate::content::walk::walk_fields;
 use crate::diagnostics::Location;
-use crate::read::{Attributes, Children, Read, Reporter};
+use crate::element::element;
 use crate::simple_types::{Identifier, Lexical, qti_enumeration};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
-use crate::xml::Element;
 
 qti_enumeration! {
     /// The format of the text an extended text interaction captures, which
@@ -54,56 +51,10 @@ pub struct TextEntryInteraction {
     pub location: Location,
 }
 
-impl TextEntryInteraction {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let response_identifier = attributes.required(reporter, "response-identifier");
-        let base = attributes.optional(reporter, "base");
-        let string_identifier = attributes.optional(reporter, "string-identifier");
-        let expected_length = attributes.optional(reporter, "expected-length");
-        let pattern_mask = attributes.optional(reporter, "pattern-mask");
-        let placeholder_text = attributes.optional(reporter, "placeholder-text");
-        let format = attributes.optional(reporter, "format");
-        let data_patternmask_message = attributes.optional(reporter, "data-patternmask-message");
-        let common = CommonAttributes::read(reporter, attributes);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            response_identifier: response_identifier?,
-            base: base?,
-            string_identifier: string_identifier?,
-            expected_length: expected_length?,
-            pattern_mask: pattern_mask?,
-            placeholder_text: placeholder_text?,
-            format: format?,
-            data_patternmask_message: data_patternmask_message?,
-            attributes: common?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for TextEntryInteraction {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("response-identifier", &self.response_identifier)
-            .with_optional("base", self.base.as_ref())
-            .with_optional("string-identifier", self.string_identifier.as_ref())
-            .with_optional("expected-length", self.expected_length.as_ref())
-            .with_optional("pattern-mask", self.pattern_mask.as_ref())
-            .with_optional("placeholder-text", self.placeholder_text.as_ref())
-            .with_optional("format", self.format.as_ref())
-            .with_optional(
-                "data-patternmask-message",
-                self.data_patternmask_message.as_ref(),
-            );
-        writer.empty(
-            "qti-text-entry-interaction",
-            self.attributes.written(attributes),
-        );
-    }
-}
-
-walk_fields!(part TextEntryInteraction {});
+element!(part TextEntryInteraction at location = "qti-text-entry-interaction" [
+    response_identifier, base, string_identifier, expected_length, pattern_mask, placeholder_text,
+    format, data_patternmask_message, ..attributes
+] {});
 
 /// A `qti-extended-text-interaction`: the candidate types one or more
 /// longer texts.
@@ -146,66 +97,7 @@ pub struct ExtendedTextInteraction {
     pub location: Location,
 }
 
-impl ExtendedTextInteraction {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let response_identifier = attributes.required(reporter, "response-identifier");
-        let base = attributes.optional(reporter, "base");
-        let string_identifier = attributes.optional(reporter, "string-identifier");
-        let expected_length = attributes.optional(reporter, "expected-length");
-        let pattern_mask = attributes.optional(reporter, "pattern-mask");
-        let placeholder_text = attributes.optional(reporter, "placeholder-text");
-        let max_strings = attributes.optional(reporter, "max-strings");
-        let min_strings = attributes.optional(reporter, "min-strings");
-        let expected_lines = attributes.optional(reporter, "expected-lines");
-        let format = attributes.optional(reporter, "format");
-        let data_patternmask_message = attributes.optional(reporter, "data-patternmask-message");
-        let common = CommonAttributes::read(reporter, attributes);
-        let mut children = Children::new(reporter, element);
-        let prompt = children.read_optional(reporter, "qti-prompt", Prompt::read);
-        children.finish(reporter);
-        Ok(Self {
-            response_identifier: response_identifier?,
-            base: base?,
-            string_identifier: string_identifier?,
-            expected_length: expected_length?,
-            pattern_mask: pattern_mask?,
-            placeholder_text: placeholder_text?,
-            max_strings: max_strings?,
-            min_strings: min_strings?,
-            expected_lines: expected_lines?,
-            format: format?,
-            data_patternmask_message: data_patternmask_message?,
-            attributes: common?,
-            prompt: prompt?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for ExtendedTextInteraction {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("response-identifier", &self.response_identifier)
-            .with_optional("base", self.base.as_ref())
-            .with_optional("string-identifier", self.string_identifier.as_ref())
-            .with_optional("expected-length", self.expected_length.as_ref())
-            .with_optional("pattern-mask", self.pattern_mask.as_ref())
-            .with_optional("placeholder-text", self.placeholder_text.as_ref())
-            .with_optional("max-strings", self.max_strings.as_ref())
-            .with_optional("min-strings", self.min_strings.as_ref())
-            .with_optional("expected-lines", self.expected_lines.as_ref())
-            .with_optional("format", self.format)
-            .with_optional(
-                "data-patternmask-message",
-                self.data_patternmask_message.as_ref(),
-            );
-        writer.elements(
-            "qti-extended-text-interaction",
-            self.attributes.written(attributes),
-            |writer| write::each(writer, self.prompt.as_slice()),
-        );
-    }
-}
-
-walk_fields!(part ExtendedTextInteraction { prompt });
+element!(part ExtendedTextInteraction at location = "qti-extended-text-interaction" [
+    response_identifier, base, string_identifier, expected_length, pattern_mask, placeholder_text,
+    max_strings, min_strings, expected_lines, format, data_patternmask_message, ..attributes
+] { prompt });

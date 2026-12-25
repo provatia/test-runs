@@ -6,8 +6,8 @@ import { userEvent } from "vitest/browser";
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../../src/locales/item-bank/english.ts";
 import { ENGLISH as WORDS } from "../../../../../src/locales/new-test/english.ts";
+import { questionStrings } from "../../../../../src/locales/part-strings.ts";
 import { ENGLISH as QUESTION } from "../../../../../src/locales/question/english.ts";
-import { questionStrings } from "../../../../../src/locales/question/strings.ts";
 import { SectionScreen } from "../../../../../src/screens/item-bank/new-test/section.tsx";
 import { Template } from "../../../../../src/screens/item-bank/new-test/template.tsx";
 import { PasteQuestions } from "../../../../../src/screens/item-bank/question/paste/paste-questions.tsx";
@@ -195,7 +195,7 @@ async function oneMissing(shown: Shown, bank: Bank): Promise<void> {
   bank.content = [...twk, ...tiu, ...tkp];
 }
 
-/** platform/staff-interface#Points still missing */
+/** platform/staff-interface/tests#Points still missing */
 test("a section names the points it lacks, and the creation leads to it", async () => {
   const bank: Bank = { content: [] };
   const requests = hold(bank);
@@ -230,7 +230,7 @@ test("a section names the points it lacks, and the creation leads to it", async 
   expect(requests().filter((path) => path.includes("/itm_"))).toEqual([]);
 });
 
-/** platform/staff-interface#Essay among questions of one answer */
+/** platform/staff-interface/tests#Essay among questions of one answer */
 test("a question of another kind says so beside it, and counts", async () => {
   const essay = listed("essay", { question_kinds: ["essay"] });
   hold({ content: [essay, listed(1)] });
@@ -245,7 +245,7 @@ test("a question of another kind says so beside it, and counts", async () => {
   expect(rowOf(host, "Question 1")?.textContent).not.toContain(note);
 });
 
-/** platform/staff-interface#Set for a section */
+/** platform/staff-interface/tests#Set for a section */
 test("a set of a section's points completes it, and one whose points are not certain says why not", async () => {
   hold({
     content: [
@@ -278,7 +278,7 @@ test("a set of a section's points completes it, and one whose points are not cer
   );
 });
 
-/** platform/staff-interface#Question for a place */
+/** platform/staff-interface/tests#Question for a place */
 test("each place shows what it asks for, and a question of other points why it cannot take one", async () => {
   hold({
     content: [
@@ -309,7 +309,7 @@ test("each place shows what it asks for, and a question of other points why it c
   expect(textOf(host, ".staff-sum mark")).toBe(words.lacks.questions(1));
 });
 
-/** platform/staff-interface#Question deleted since it was chosen */
+/** platform/staff-interface/tests#Question deleted since it was chosen */
 test("a question deleted since it was chosen is named, and no longer counts", async () => {
   const bank: Bank = { content: questions(1, 2) };
   hold(bank);
@@ -334,7 +334,7 @@ test("a question deleted since it was chosen is named, and no longer counts", as
   );
 });
 
-/** platform/staff-interface#Two templates over several days */
+/** platform/staff-interface/tests#Two templates over several days */
 test("what is chosen outlives the browser, and stays with its template", async () => {
   hold({ content: questions(1, 2) });
   const first = showScreen(sectionOf(CIVIL_SERVICE, "TWK"));
@@ -411,9 +411,7 @@ test("a test is created once however often its button is pressed, and a refusal 
     .toBe(words.refused("Question 30"));
 
   const { pathname } = window.location;
-  onTestFinished(() => {
-    window.history.replaceState(null, "", pathname);
-  });
+  onTestFinished(() => window.history.replaceState(null, "", pathname));
   bank.create = (body) => {
     sent.push(body);
     return Response.json({ id: "tst_1", version: 1 }, { status: 201 });
@@ -451,7 +449,7 @@ test("a test is created once however often its button is pressed, and a refusal 
   await expect.poll(() => host.querySelector("input")?.value).toBe("");
 });
 
-/** platform/staff-interface#Page of instructions among the sections */
+/** platform/staff-interface/tests#Page of instructions among the sections */
 test("a page of instructions stands in its place, with nothing to choose, and is neither missing nor sent", async () => {
   const bank: Bank = { content: questions(1, 2), templates: [WITH_PAGE] };
   hold(bank);
@@ -518,9 +516,7 @@ test("a test whose creation was not answered is not created again with what was 
   hold(bank);
   const { host, show } = showScreen(null);
   const { pathname } = window.location;
-  onTestFinished(() => {
-    window.history.replaceState(null, "", pathname);
-  });
+  onTestFinished(() => window.history.replaceState(null, "", pathname));
   const template: TestTemplate = {
     ...ENGLISH_FOR_GUIDES,
     parts: ENGLISH_FOR_GUIDES.parts.slice(-1),
@@ -555,7 +551,7 @@ test("a test whose creation was not answered is not created again with what was 
   await expect.poll(() => title()?.value).toBe("May");
 });
 
-/** platform/staff-interface#Questions pasted for a section */
+/** platform/staff-interface/tests#Questions pasted for a section */
 test("questions pasted for a section give what it asks for, and are chosen for it once they are saved", async () => {
   const saved: unknown[] = [];
   const bank: Bank = {
@@ -575,9 +571,7 @@ test("questions pasted for a section give what it asks for, and are chosen for i
       ({ textContent }) => textContent === text,
     );
   const { pathname } = window.location;
-  onTestFinished(() => {
-    window.history.replaceState(null, "", pathname);
-  });
+  onTestFinished(() => window.history.replaceState(null, "", pathname));
   window.history.replaceState(null, "", link(sectionWords.paste)?.href);
   show(<PasteQuestions />);
   await expect.poll(() => host.querySelector("textarea")).not.toBeNull();

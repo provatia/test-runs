@@ -8,17 +8,13 @@ import type { ListedContent, PlacedQuestion } from "@provatia/platform-client";
 import { type ReactNode, useCallback } from "react";
 
 import { useLoaded } from "../../api/loading.ts";
-import {
-  Button,
-  Modal,
-  Notice,
-  useStableCallback,
-} from "../../components/index.ts";
+import { Button, Modal, Notice } from "../../components/index.ts";
 import { ANYTHING } from "../../lists/content-search.tsx";
 import { ItemSearch } from "../../lists/item-search.tsx";
 import { QuestionNote } from "../../lists/question-note.tsx";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
+import { useStableCallback } from "../../stable-callback.ts";
 
 /** A question that takes a place in a test. */
 export type Replacement = Pick<
@@ -64,12 +60,7 @@ export function ReplacementPicker({
   });
   const button = useCallback(
     (item: ListedContent, label: string, text: string) => (
-      <Button
-        label={label}
-        onPress={() => {
-          use(item);
-        }}
-      >
+      <Button label={label} onPress={() => use(item)}>
         {text}
       </Button>
     ),

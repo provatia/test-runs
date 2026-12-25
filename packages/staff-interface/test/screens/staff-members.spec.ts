@@ -151,7 +151,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       ).toBeVisible();
     });
 
-    /** platform/staff-interface#Staff members imported */
+    /** platform/staff-interface/settings#Staff members imported */
     test("staff members are imported, and their links saved twice, with the keyboard alone, passing the screen check", async ({
       page,
     }) => {
@@ -234,8 +234,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
     });
 
     /**
-     * platform/staff-interface#Removing the name of someone who left
-     * platform/staff-interface#Former staff member in the audit trail
+     * platform/staff-interface/actions#Removing the name of someone who left
+     * platform/staff-interface/settings#Former staff member in the audit trail
      */
     test("the name and address of a staff member who left are removed with the keyboard alone, and every screen then names them alike and offers no change", async ({
       page,
@@ -449,7 +449,7 @@ test("an assignment to a closed examination is named by its title, and the scree
   expect(lists.toSorted()).toEqual(["?state=draft", "?state=published"]);
 });
 
-/** platform/staff-interface#Mistyped address of a staff member */
+/** platform/staff-interface/candidates#Mistyped address of a staff member */
 test("the email address of a staff member is changed beside their name", async ({
   page,
 }) => {

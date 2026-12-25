@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Notice } from "../src/components/notice.tsx";
-import { NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { RightToLeftFrame } from "./support.tsx";
 
 /**
  * `Notice` reports what an operation did, which a screen reader announces
@@ -17,12 +17,6 @@ const META: Meta<typeof Notice> = {
       disabled: "A notice takes no action to disable.",
       invalid:
         "A notice holds no value to refuse; the Error story reports a refusal.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": "A notice takes no value.",
-      review: NO_RESPONSE,
     },
   },
   args: { children: "The examination is published." },

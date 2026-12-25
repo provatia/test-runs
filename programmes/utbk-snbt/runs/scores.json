@@ -1,8 +1,5 @@
 {
   "title": "In every subtest a right answer scores 1 and a wrong one 0, Penalaran Umum sums its three groups, each subtest its questions, and the total the subtests, and the practice counts for nothing",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-04-20T07:00:00+07:00",
     "seed": 1

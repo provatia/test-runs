@@ -1,18 +1,15 @@
 //! Rubric blocks: instructions and guidance for the views of an item body,
 //! a test, a test part, or a section.
 
+use crate::element::element;
 use std::fmt;
 
 use crate::catalog::CatalogInfo;
 use crate::content::template::PrintedVariable;
-use crate::content::walk::walk_fields;
-use crate::content::{self, CommonAttributes, ContentModel, FlowStatic};
-use crate::content_inspection::Views;
-use crate::read::{Attributes, Children, FromText, Read, Reporter};
-use crate::simple_types::{ExtensionName, qti_enumeration};
+use crate::content::{CommonAttributes, FlowStatic};
+use crate::element::write::Writer;
+use crate::simple_types::{ExtensionName, FromText, Views, qti_enumeration};
 use crate::stylesheet::Stylesheet;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
-use crate::xml::Element;
 
 qti_enumeration! {
     /// A use of a rubric block that QTI defines.
@@ -73,56 +70,8 @@ pub struct RubricBlock {
     pub catalog_info: Option<CatalogInfo>,
 }
 
-impl RubricBlock {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let rubric_use = attributes.required(reporter, "use");
-        let view = attributes.required(reporter, "view");
-        let common = CommonAttributes::read(reporter, attributes);
-        let mut children = Children::new(reporter, element);
-        let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let content_body = content::read_required_content_body(
-            reporter,
-            &mut children,
-            element,
-            ContentModel::RUBRIC_BLOCK_CONTENT,
-        );
-        let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
-        children.finish(reporter);
-        Ok(Self {
-            rubric_use: rubric_use?,
-            view: view?,
-            attributes: common?,
-            stylesheets: stylesheets?,
-            content_body: content_body?,
-            catalog_info: catalog_info?,
-        })
-    }
-}
-
-impl WriteXml for RubricBlock {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("use", &self.rubric_use)
-            .with("view", &self.view);
-        writer.elements(
-            "qti-rubric-block",
-            self.attributes.written(attributes),
-            |writer| {
-                write::each(writer, &self.stylesheets);
-                content::write_content_body(writer, &self.content_body);
-                if let Some(catalog_info) = &self.catalog_info {
-                    catalog_info.write(writer);
-                }
-            },
-        );
-    }
-}
-
-walk_fields!(part RubricBlock {
-    stylesheets,
-    content_body,
-    catalog_info
+element!(part RubricBlock = "qti-rubric-block" [rubric_use = "use", view, ..attributes] {
+    stylesheets, content_body in RUBRIC_BLOCK_CONTENT, catalog_info
 });
 
 /// A `qti-rubric-block` of a test, a test part, or a section, whose content
@@ -144,6 +93,10 @@ pub struct TestRubricBlock {
     /// The `qti-printed-variable` the XSD admits after the content body.
     pub printed_variable: Option<PrintedVariable>,
 }
+
+element!(part TestRubricBlock = "qti-rubric-block" [view, rubric_use = "use", ..attributes] {
+    stylesheets, content_body in TEST_RUBRIC_BLOCK, catalog_info, printed_variable
+});
 
 impl TestRubricBlock {
     /// Writes the rubric block as an element of its own, in the QTI
@@ -176,64 +129,7 @@ impl TestRubricBlock {
     pub fn to_xml(&self) -> String {
         Writer::element(self)
     }
-
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let view = attributes.required(reporter, "view");
-        let rubric_use = attributes.optional(reporter, "use");
-        let common = CommonAttributes::read(reporter, attributes);
-        let mut children = Children::new(reporter, element);
-        let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let content_body = content::read_required_content_body(
-            reporter,
-            &mut children,
-            element,
-            ContentModel::TEST_RUBRIC_BLOCK,
-        );
-        let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
-        let printed_variable =
-            children.read_optional(reporter, "qti-printed-variable", PrintedVariable::read);
-        children.finish(reporter);
-        Ok(Self {
-            view: view?,
-            rubric_use: rubric_use?,
-            attributes: common?,
-            stylesheets: stylesheets?,
-            content_body: content_body?,
-            catalog_info: catalog_info?,
-            printed_variable: printed_variable?,
-        })
-    }
 }
-
-impl WriteXml for TestRubricBlock {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("view", &self.view)
-            .with_optional("use", self.rubric_use.as_ref());
-        writer.elements(
-            "qti-rubric-block",
-            self.attributes.written(attributes),
-            |writer| {
-                write::each(writer, &self.stylesheets);
-                content::write_content_body(writer, &self.content_body);
-                if let Some(catalog_info) = &self.catalog_info {
-                    catalog_info.write(writer);
-                }
-                if let Some(printed_variable) = &self.printed_variable {
-                    printed_variable.write(writer);
-                }
-            },
-        );
-    }
-}
-
-walk_fields!(part TestRubricBlock {
-    stylesheets,
-    content_body,
-    catalog_info,
-    printed_variable
-});
 
 #[cfg(test)]
 mod tests {

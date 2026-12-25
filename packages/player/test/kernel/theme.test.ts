@@ -1,10 +1,11 @@
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { expect, onTestFinished, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import "../../src/index.ts";
-import { placePlayer } from "./placed-player.ts";
+import { openPlayer, placePlayer } from "./placed-player.ts";
 
 /** The attributes whose text a browser shows or speaks for an element. */
 const SHOWN_ATTRIBUTES = ["alt", "title", "aria-label", "placeholder", "src"];
@@ -64,10 +65,8 @@ test("the player renders with the theme the host page supplies", async () => {
     --provatia-semantic-font-family-body: Georgia, serif;
   }`;
   document.head.append(theme);
-  onTestFinished(() => {
-    theme.remove();
-  });
-  const element = placePlayer(providedAttempt("theme").candidateSessionToken);
+  onTestFinished(() => theme.remove());
+  const element = await openPlayer(PLANETS);
   const next = await whenShown(element, '[part="next"]');
   expect(getComputedStyle(element)).toMatchObject({
     backgroundColor: "rgb(250, 244, 236)",
@@ -98,10 +97,8 @@ test("the player inside an element that names a variant renders with the host th
     variant.remove();
     theme.remove();
   });
-  const element = placePlayer(
-    providedAttempt("themed-variant").candidateSessionToken,
-    variant,
-  );
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
+  const element = placePlayer(candidateSessionToken, variant);
   const next = await whenShown(element, '[part="next"]');
   expect(getComputedStyle(element)).toMatchObject({
     backgroundColor: "rgb(28, 22, 18)",
@@ -112,9 +109,7 @@ test("the player inside an element that names a variant renders with the host th
 
 /** player/design-system#Default theme without a mark */
 test("the complete player in the default theme shows nothing that names Provatia", async () => {
-  const element = placePlayer(
-    providedAttempt("unmarked").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS);
   await whenShown(element, "[data-choice-identifier]");
   await whenShown(element, '[part="next"]');
   expect(namesOfProvatia(document.body)).toEqual([]);

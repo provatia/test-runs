@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import {
-  type InteractionArguments,
-  NO_READ_ONLY,
-  SAVE_STATE_IN_INDICATOR,
-  showInteraction,
-} from "./support.ts";
+import { type InteractionArguments, showInteraction } from "./support.ts";
 
 /** What a story of the graphic gap match interaction shows. */
 interface Arguments extends InteractionArguments {
@@ -46,17 +41,6 @@ const META: Meta<Arguments> = {
   title: "Interactions/Graphic gap match interaction",
   component: "provatia-graphic-gap-match-interaction",
   render,
-  parameters: {
-    absentStates: {
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the recorded response as the choices on the hotspots, as the Selected story does.",
-    },
-  },
   args: {
     prompt: "Mark Earth with the ringed planet, and Mars with its name.",
     maxAssociations: 2,

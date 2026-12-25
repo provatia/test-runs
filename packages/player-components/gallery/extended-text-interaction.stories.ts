@@ -5,7 +5,6 @@ import {
   bodyOf,
   type InteractionArguments,
   onceUpdated,
-  SAVE_STATE_IN_INDICATOR,
   showInteraction,
 } from "./support.ts";
 
@@ -60,11 +59,6 @@ const META: Meta<Arguments> = {
       selected:
         "The field holds the text typed, as the Answered story shows, and no selection.",
       disabled: "Nothing disables the field: the candidate may always type.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      review: "A review shows the response as the ReadOnly story does.",
     },
   },
   args: {

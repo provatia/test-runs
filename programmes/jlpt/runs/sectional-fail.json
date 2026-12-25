@@ -1,8 +1,5 @@
 {
   "title": "39 right answers of Language Knowledge・Reading give 120, and 6 of Listening 0, below its sectional pass mark: 120 in all fails",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-06T09:00:00+09:00",
     "seed": 1

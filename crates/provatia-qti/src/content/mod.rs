@@ -21,7 +21,7 @@ mod embedded;
 mod feedback;
 mod grouping;
 mod html;
-mod interaction;
+pub(crate) mod interaction;
 mod model;
 mod part;
 mod rubric;
@@ -73,14 +73,14 @@ pub(crate) use part::{Interaction, Part};
 pub(crate) use vocabulary::{MATHML, SSML};
 pub(crate) use walk::{Walk, prune_field, walk_fields, walk_variants};
 
+use crate::element::{Child, ElementType};
 use std::fmt;
 
 use crate::diagnostics::DocumentError;
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::extension::{ExtensionElement, Include, is_include};
-use crate::read::{self, Attributes, Children, FromText, Read, Reporter};
-use crate::simple_types::qti_enumeration;
-use crate::validate::unsafe_markup::Url;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
+use crate::simple_types::{FromText, qti_enumeration};
 use crate::xml::{self, Element, Node, QTI};
 use vocabulary::Vocabulary;
 
@@ -292,6 +292,38 @@ impl WriteXml for BlockStatic {
             BlockStatic::TemplateBlock(block) => block.write(writer),
             BlockStatic::RubricBlock(block) => block.write(writer),
         }
+    }
+}
+
+/// The blocks of an item body.
+impl Child for Block {
+    const NAMES: &'static str = "element";
+
+    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
+        let block = children.next_element()?;
+        let model = ContentModel::ITEM_BODY;
+        Some(recognize_or_reject(
+            reporter,
+            block,
+            children.parent(),
+            model,
+        ))
+    }
+}
+
+/// The blocks that a gap match or a hottext interaction holds last.
+impl Child for BlockStatic {
+    const NAMES: &'static str = "block of content";
+
+    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
+        let block = children.next_element()?;
+        let model = ContentModel::BLOCK_STATIC;
+        Some(recognize_or_reject(
+            reporter,
+            block,
+            children.parent(),
+            model,
+        ))
     }
 }
 
@@ -559,29 +591,6 @@ impl<T> Recognized<T> {
     }
 }
 
-/// Reads the attribute `local`, in no namespace, if present, holding a URL
-/// the candidate's browser may follow or load.
-pub(crate) fn read_url(
-    reporter: &mut Reporter,
-    attributes: &mut Attributes<'_>,
-    local: &str,
-) -> Read<Option<String>> {
-    attributes
-        .optional(reporter, local)
-        .map(|url| url.map(|Url(url)| url))
-}
-
-/// Reads `xml:base`, if present, the URL relative URLs inside the element
-/// resolve against.
-pub(crate) fn read_xml_base(
-    reporter: &mut Reporter,
-    attributes: &mut Attributes<'_>,
-) -> Read<Option<String>> {
-    attributes
-        .optional_xml(reporter, "base")
-        .map(|base| base.map(|Url(base)| base))
-}
-
 /// Reads element-only content of one kind, as `model` admits it.
 pub(crate) fn read_elements<T: Kind>(
     reporter: &mut Reporter,
@@ -644,54 +653,65 @@ pub(crate) fn read_mixed<T: Mixed>(
     read::all(content)
 }
 
-/// Writes an element with mixed content, whose attributes are its own,
-/// then the common ones.
-pub(crate) fn write_mixed<'a>(
-    writer: &mut Writer,
-    name: &str,
-    own: WrittenAttributes<'a>,
-    common: &'a CommonAttributes,
-    content: &[impl WriteXml],
-) {
-    writer.mixed(name, common.written(own), |writer| {
-        write::each(writer, content);
-    });
+/// A field that holds the content of a `qti-content-body`: a `Vec` where the
+/// element requires one, and an `Option` where it does not.
+pub(crate) trait BodyField: Sized {
+    /// Reads the next child, if it is a `qti-content-body`, as mixed content
+    /// that `model` admits.
+    fn read_body(
+        reporter: &mut Reporter,
+        children: &mut Children<'_>,
+        model: ContentModel,
+    ) -> Read<Self>;
+
+    fn write_body(&self, writer: &mut Writer);
 }
 
-/// Reads the `qti-content-body` that `children` holds next, if it holds
-/// one, as mixed content that `model` admits.
-pub(crate) fn read_content_body<T: Mixed>(
-    reporter: &mut Reporter,
-    children: &mut Children<'_>,
-    model: ContentModel,
-) -> Option<Read<Vec<T>>> {
-    children.optional("qti-content-body").map(|body| {
-        Attributes::new(body).finish(reporter);
-        read_mixed(reporter, body, model)
-    })
+impl<T: Mixed + WriteXml> BodyField for Option<Vec<T>> {
+    fn read_body(
+        reporter: &mut Reporter,
+        children: &mut Children<'_>,
+        model: ContentModel,
+    ) -> Read<Self> {
+        let body = children.optional("qti-content-body").map(|body| {
+            Attributes::new(body).finish(reporter);
+            read_mixed(reporter, body, model)
+        });
+        body.transpose()
+    }
+
+    fn write_body(&self, writer: &mut Writer) {
+        if let Some(content) = self {
+            content.write_body(writer);
+        }
+    }
 }
 
-/// Reads the `qti-content-body` that `children` must hold next, as mixed
-/// content that `model` admits, reporting its absence from `parent`.
-pub(crate) fn read_required_content_body<T: Mixed>(
-    reporter: &mut Reporter,
-    children: &mut Children<'_>,
-    parent: &Element,
-    model: ContentModel,
-) -> Read<Vec<T>> {
-    read_content_body(reporter, children, model).unwrap_or_else(|| {
-        reporter.reject(
-            parent.position,
-            format!("{} needs a qti-content-body", parent.qualified),
-        )
-    })
+impl<T: Mixed + WriteXml> BodyField for Vec<T> {
+    fn read_body(
+        reporter: &mut Reporter,
+        children: &mut Children<'_>,
+        model: ContentModel,
+    ) -> Read<Self> {
+        let content = Option::read_body(reporter, children, model)?;
+        match content {
+            Some(content) => Ok(content),
+            None => children.reject_parent(reporter, "needs a qti-content-body"),
+        }
+    }
+
+    fn write_body(&self, writer: &mut Writer) {
+        writer.mixed("qti-content-body", WrittenAttributes::new(), self);
+    }
 }
 
-/// Writes `content` as a `qti-content-body`.
-pub(crate) fn write_content_body(writer: &mut Writer, content: &[impl WriteXml]) {
-    writer.mixed("qti-content-body", WrittenAttributes::new(), |writer| {
-        write::each(writer, content);
-    });
+/// A [`BodyField`], to be written.
+pub(crate) struct Body<'a, T>(pub(crate) &'a T);
+
+impl<T: BodyField> WriteXml for Body<'_, T> {
+    fn write(&self, writer: &mut Writer) {
+        self.0.write_body(writer);
+    }
 }
 
 /// Reads `element`, an `xi:include` in content that `model` admits, whose

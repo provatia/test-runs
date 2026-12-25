@@ -1,8 +1,8 @@
 /** The strings in Indonesian that only the settings show. */
 import { shown } from "../indonesian.ts";
-import type { SettingsStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
-export const INDONESIAN: SettingsStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   staffMembers: {
     title: "Staf",
     purpose: "Siapa yang bekerja di sini, dan apa tugasnya.",

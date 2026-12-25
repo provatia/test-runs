@@ -141,7 +141,8 @@ fn read(
     Ok(value.normalized())
 }
 
-/// Parses an object keyed by `base_type`, the inverse of [`base`].
+/// Parses an object keyed by `base_type`, the inverse of
+/// [`base`](super::base).
 fn read_base(
     content: &Json,
     base_type: BaseType,
@@ -158,8 +159,8 @@ fn read_base(
     read_bare(value, base_type, file)
 }
 
-/// Parses a value of `base_type` without its key, the inverse of [`bare`],
-/// a file by `file`.
+/// Parses a value of `base_type` without its key, the inverse of
+/// [`bare`](super::bare), a file by `file`.
 fn read_bare(
     value: &Json,
     base_type: BaseType,

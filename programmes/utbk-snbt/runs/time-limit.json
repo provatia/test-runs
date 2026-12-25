@@ -1,8 +1,5 @@
 {
   "title": "The practice closes at 5 minutes, Pengetahuan dan Pemahaman Umum 15 minutes after it starts, and Literasi Ilmu Pengetahuan 42 minutes 30 seconds after it starts, each refusing an answer a second later and going on to the next subtest",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-04-20T07:00:00+07:00",
     "seed": 1

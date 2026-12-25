@@ -19,9 +19,10 @@ pub use operator::{
 pub use outcome::{ItemSubset, OutcomeBound, TestVariables};
 pub use random::{RandomFloat, RandomInteger};
 
-use crate::read::{self, Attributes, Children, Read, Reporter};
-use crate::variables::{BaseValue, Whitespace};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
+use crate::element::{Child, ChildField, ElementType, at_least_one};
+use crate::variables::BaseValue;
 use crate::xml::Element;
 
 /// The operators whose result is a boolean, which the QTI 3.0.1 XSD leaves
@@ -210,270 +211,214 @@ impl Expression {
             operand.visit(visit);
         }
     }
-
-    /// The name of the expression's element.
-    ///
-    /// ```
-    /// use provatia_qti::expression::{Expression, UnaryOperator};
-    ///
-    /// let not_null = Expression::Unary(UnaryOperator::Not, Box::new(Expression::Null));
-    /// assert_eq!(not_null.name(), "qti-not");
-    /// ```
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Expression::BaseValue(_) => "qti-base-value",
-            Expression::Variable(_) => "qti-variable",
-            Expression::Default(_) => "qti-default",
-            Expression::Correct(_) => "qti-correct",
-            Expression::MapResponse(_) => "qti-map-response",
-            Expression::MapResponsePoint(_) => "qti-map-response-point",
-            Expression::MathConstant(_) => "qti-math-constant",
-            Expression::Null => "qti-null",
-            Expression::RandomInteger(_) => "qti-random-integer",
-            Expression::RandomFloat(_) => "qti-random-float",
-            Expression::NumberCorrect(_) => "qti-number-correct",
-            Expression::NumberIncorrect(_) => "qti-number-incorrect",
-            Expression::NumberPresented(_) => "qti-number-presented",
-            Expression::NumberResponded(_) => "qti-number-responded",
-            Expression::NumberSelected(_) => "qti-number-selected",
-            Expression::OutcomeMaximum(_) => "qti-outcome-maximum",
-            Expression::OutcomeMinimum(_) => "qti-outcome-minimum",
-            Expression::TestVariables(_) => "qti-test-variables",
-            Expression::Variadic(operator, _) => operator.token(),
-            Expression::Container(operator, _) => operator.token(),
-            Expression::Binary(operator, _) => operator.token(),
-            Expression::Unary(operator, _) => operator.token(),
-            Expression::AnyN(_) => "qti-any-n",
-            Expression::CustomOperator(_) => "qti-custom-operator",
-            Expression::Equal(_) => "qti-equal",
-            Expression::EqualRounded(_) => "qti-equal-rounded",
-            Expression::FieldValue(_) => "qti-field-value",
-            Expression::Index(_) => "qti-index",
-            Expression::Inside(_) => "qti-inside",
-            Expression::MathOperator(..) => "qti-math-operator",
-            Expression::PatternMatch(_) => "qti-pattern-match",
-            Expression::Repeat(_) => "qti-repeat",
-            Expression::RoundTo(_) => "qti-round-to",
-            Expression::StatsOperator(..) => "qti-stats-operator",
-            Expression::StringMatch(_) => "qti-string-match",
-            Expression::Substring(_) => "qti-substring",
-            Expression::Sum(_) => "qti-sum",
-        }
-    }
-
-    /// Reads the expression `element`, a child of `parent` where an
-    /// expression is expected.
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element, parent: &Element) -> Read<Self> {
-        let Some(local) = read::qti_local(&element.name) else {
-            return read::not_allowed(reporter, element, parent);
-        };
-        if let Some(expression) = read_operator_of_no_attribute(reporter, element, local) {
-            return expression;
-        }
-        match local {
-            "qti-base-value" => read_base_value(reporter, element),
-            "qti-variable" => Variable::read(reporter, element).map(Expression::Variable),
-            "qti-default" => VariableReference::read(reporter, element).map(Expression::Default),
-            "qti-correct" => VariableReference::read(reporter, element).map(Expression::Correct),
-            "qti-map-response" => {
-                VariableReference::read(reporter, element).map(Expression::MapResponse)
-            }
-            "qti-map-response-point" => {
-                VariableReference::read(reporter, element).map(Expression::MapResponsePoint)
-            }
-            "qti-math-constant" => {
-                builtin::read_math_constant(reporter, element).map(Expression::MathConstant)
-            }
-            "qti-null" => {
-                Attributes::new(element).finish(reporter);
-                Children::new(reporter, element).finish(reporter);
-                Ok(Expression::Null)
-            }
-            "qti-random-integer" => {
-                RandomInteger::read(reporter, element).map(Expression::RandomInteger)
-            }
-            "qti-random-float" => RandomFloat::read(reporter, element).map(Expression::RandomFloat),
-            "qti-number-correct" => {
-                ItemSubset::read(reporter, element).map(Expression::NumberCorrect)
-            }
-            "qti-number-incorrect" => {
-                ItemSubset::read(reporter, element).map(Expression::NumberIncorrect)
-            }
-            "qti-number-presented" => {
-                ItemSubset::read(reporter, element).map(Expression::NumberPresented)
-            }
-            "qti-number-responded" => {
-                ItemSubset::read(reporter, element).map(Expression::NumberResponded)
-            }
-            "qti-number-selected" => {
-                ItemSubset::read(reporter, element).map(Expression::NumberSelected)
-            }
-            "qti-outcome-maximum" => {
-                OutcomeBound::read(reporter, element).map(Expression::OutcomeMaximum)
-            }
-            "qti-outcome-minimum" => {
-                OutcomeBound::read(reporter, element).map(Expression::OutcomeMinimum)
-            }
-            "qti-test-variables" => {
-                TestVariables::read(reporter, element).map(Expression::TestVariables)
-            }
-            "qti-custom-operator" => {
-                CustomOperator::read(reporter, element).map(Expression::CustomOperator)
-            }
-            "qti-any-n" => AnyN::read(reporter, element).map(Expression::AnyN),
-            "qti-equal" => Equal::read(reporter, element).map(Expression::Equal),
-            "qti-equal-rounded" => {
-                EqualRounded::read(reporter, element).map(Expression::EqualRounded)
-            }
-            "qti-field-value" => FieldValue::read(reporter, element).map(Expression::FieldValue),
-            "qti-index" => Index::read(reporter, element).map(Expression::Index),
-            "qti-inside" => Inside::read(reporter, element).map(Expression::Inside),
-            "qti-math-operator" => {
-                let (function, operands) = operator::read_math_operator(reporter, element)?;
-                Ok(Expression::MathOperator(function, operands))
-            }
-            "qti-pattern-match" => {
-                PatternMatch::read(reporter, element).map(Expression::PatternMatch)
-            }
-            "qti-repeat" => Repeat::read(reporter, element).map(Expression::Repeat),
-            "qti-round-to" => RoundTo::read(reporter, element).map(Expression::RoundTo),
-            "qti-stats-operator" => {
-                let (statistic, operand) = operator::read_stats_operator(reporter, element)?;
-                Ok(Expression::StatsOperator(statistic, operand))
-            }
-            "qti-string-match" => StringMatch::read(reporter, element).map(Expression::StringMatch),
-            "qti-substring" => Substring::read(reporter, element).map(Expression::Substring),
-            "qti-sum" => {
-                Attributes::new(element).finish(reporter);
-                let operands = read_operands(reporter, element, usize::MAX, read_numeric)?;
-                non_empty(reporter, element, operands).map(Expression::Sum)
-            }
-            _ => read::not_allowed(reporter, element, parent),
-        }
-    }
-
-    /// Reads the content of `parent`, an element whose content is one
-    /// expression, such as `qti-set-outcome-value` or `qti-pre-condition`.
-    pub(crate) fn read_content_of(reporter: &mut Reporter, parent: &Element) -> Read<Self> {
-        let mut children = Children::new(reporter, parent);
-        let expression = children
-            .next_element()
-            .map(|child| Expression::read(reporter, child, parent));
-        children.finish(reporter);
-        expression.unwrap_or_else(|| {
-            reporter.reject(
-                parent.position,
-                format!("{} needs an expression", parent.qualified),
-            )
-        })
-    }
-
-    /// The attributes of the expression's element as written.
-    fn attributes(&self) -> WrittenAttributes<'_> {
-        match self {
-            Expression::BaseValue(value) => {
-                WrittenAttributes::new().with("base-type", &value.base_type())
-            }
-            Expression::Variable(variable) => variable.attributes(),
-            Expression::Default(variable)
-            | Expression::Correct(variable)
-            | Expression::MapResponse(variable)
-            | Expression::MapResponsePoint(variable) => variable.attributes(),
-            Expression::MathConstant(constant) => WrittenAttributes::new().with("name", constant),
-            Expression::Null
-            | Expression::Variadic(..)
-            | Expression::Container(..)
-            | Expression::Binary(..)
-            | Expression::Unary(..)
-            | Expression::Sum(_) => WrittenAttributes::new(),
-            Expression::RandomInteger(random) => random.attributes(),
-            Expression::RandomFloat(random) => random.attributes(),
-            Expression::NumberCorrect(subset)
-            | Expression::NumberIncorrect(subset)
-            | Expression::NumberPresented(subset)
-            | Expression::NumberResponded(subset)
-            | Expression::NumberSelected(subset) => subset.attributes(),
-            Expression::OutcomeMaximum(bound) | Expression::OutcomeMinimum(bound) => {
-                bound.attributes()
-            }
-            Expression::TestVariables(variables) => variables.attributes(),
-            Expression::CustomOperator(custom) => custom.attributes(),
-            Expression::AnyN(any_n) => any_n.attributes(),
-            Expression::Equal(equal) => equal.attributes(),
-            Expression::EqualRounded(equal) => equal.attributes(),
-            Expression::FieldValue(field_value) => field_value.attributes(),
-            Expression::Index(index) => index.attributes(),
-            Expression::Inside(inside) => inside.attributes(),
-            Expression::MathOperator(function, _) => {
-                WrittenAttributes::new().with("name", function)
-            }
-            Expression::PatternMatch(pattern_match) => pattern_match.attributes(),
-            Expression::Repeat(repeat) => repeat.attributes(),
-            Expression::RoundTo(round_to) => round_to.attributes(),
-            Expression::StatsOperator(statistic, _) => {
-                WrittenAttributes::new().with("name", statistic)
-            }
-            Expression::StringMatch(string_match) => string_match.attributes(),
-            Expression::Substring(substring) => substring.attributes(),
-        }
-    }
 }
 
-impl WriteXml for Expression {
-    fn write(&self, writer: &mut Writer) {
-        let (name, attributes) = (self.name(), self.attributes());
-        if let Expression::BaseValue(value) = self {
-            writer.text_element(name, attributes, value.text());
-        } else {
-            writer.elements(name, attributes, |writer| {
-                write::each(writer, self.operands());
-                if let Expression::CustomOperator(custom) = self {
-                    write::each(writer, &custom.content);
+/// Names, reads, and writes the expressions: those of the table by the
+/// type their variant holds, and the others as said here.
+macro_rules! expressions {
+    ($($variant:ident = $name:literal,)+) => {
+        impl Expression {
+            /// The name of the expression's element.
+            ///
+            /// ```
+            /// use provatia_qti::expression::{Expression, UnaryOperator};
+            ///
+            /// let not_null = Expression::Unary(UnaryOperator::Not, Box::new(Expression::Null));
+            /// assert_eq!(not_null.name(), "qti-not");
+            /// ```
+            #[must_use]
+            pub fn name(&self) -> &'static str {
+                match self {
+                    $(Expression::$variant(_) => $name,)+
+                    Expression::Null => "qti-null",
+                    Expression::Variadic(operator, _) => operator.token(),
+                    Expression::Container(operator, _) => operator.token(),
+                    Expression::Binary(operator, _) => operator.token(),
+                    Expression::Unary(operator, _) => operator.token(),
+                    Expression::MathOperator(..) => "qti-math-operator",
+                    Expression::StatsOperator(..) => "qti-stats-operator",
+                    Expression::Sum(_) => "qti-sum",
                 }
-            });
+            }
         }
-    }
+
+        impl Child for Expression {
+            const NAMES: &'static str = "operand";
+
+            fn read_next(
+                reporter: &mut Reporter,
+                children: &mut Children<'_>,
+            ) -> Option<Read<Self>> {
+                let element = children.next_element()?;
+                let read = read::qti_local(&element.name).and_then(|name| match name {
+                    $($name => Some(
+                        ElementType::read(reporter, element).map(Expression::$variant),
+                    ),)+
+                    _ => read_untyped(reporter, element, name),
+                });
+                Some(read.unwrap_or_else(|| {
+                    read::not_allowed(reporter, element, children.parent())
+                }))
+            }
+
+            fn absence() -> String {
+                "needs an expression".to_owned()
+            }
+        }
+
+        impl WriteXml for Expression {
+            fn write(&self, writer: &mut Writer) {
+                let (name, none) = (self.name(), WrittenAttributes::new());
+                match self {
+                    $(Expression::$variant(expression) => expression.write_as(writer, name),)+
+                    Expression::Null => writer.empty(name, none),
+                    Expression::Variadic(_, operands)
+                    | Expression::Container(_, operands)
+                    | Expression::Sum(operands) => writer.children(name, none, &[operands]),
+                    Expression::Binary(_, operands) => writer.children(name, none, &[operands]),
+                    Expression::Unary(_, operand) => writer.children(name, none, &[operand]),
+                    Expression::MathOperator(function, operands) => {
+                        writer.children(name, none.with("name", function), &[operands]);
+                    }
+                    Expression::StatsOperator(statistic, operand) => {
+                        writer.children(name, none.with("name", statistic), &[operand]);
+                    }
+                }
+            }
+        }
+    };
 }
 
-/// Reads `element`, whose local name is `local`, when it is an operator of
-/// no attribute: of one, two, one or more, or any number of operands.
-fn read_operator_of_no_attribute(
+expressions! {
+    BaseValue = "qti-base-value",
+    Variable = "qti-variable",
+    Default = "qti-default",
+    Correct = "qti-correct",
+    MapResponse = "qti-map-response",
+    MapResponsePoint = "qti-map-response-point",
+    MathConstant = "qti-math-constant",
+    RandomInteger = "qti-random-integer",
+    RandomFloat = "qti-random-float",
+    NumberCorrect = "qti-number-correct",
+    NumberIncorrect = "qti-number-incorrect",
+    NumberPresented = "qti-number-presented",
+    NumberResponded = "qti-number-responded",
+    NumberSelected = "qti-number-selected",
+    OutcomeMaximum = "qti-outcome-maximum",
+    OutcomeMinimum = "qti-outcome-minimum",
+    TestVariables = "qti-test-variables",
+    AnyN = "qti-any-n",
+    CustomOperator = "qti-custom-operator",
+    Equal = "qti-equal",
+    EqualRounded = "qti-equal-rounded",
+    FieldValue = "qti-field-value",
+    Index = "qti-index",
+    Inside = "qti-inside",
+    PatternMatch = "qti-pattern-match",
+    Repeat = "qti-repeat",
+    RoundTo = "qti-round-to",
+    StringMatch = "qti-string-match",
+    Substring = "qti-substring",
+}
+
+/// Reads `element`, whose local name is `name`, as an expression whose
+/// variant holds no type of its own, if it is one.
+fn read_untyped(
     reporter: &mut Reporter,
     element: &Element,
-    local: &str,
+    name: &str,
 ) -> Option<Read<Expression>> {
-    let read = if let Some(operator) = VariadicOperator::from_token(local) {
-        Attributes::new(element).finish(reporter);
-        at_least_one(reporter, element).map(|operands| Expression::Variadic(operator, operands))
-    } else if let Some(operator) = ContainerOperator::from_token(local) {
-        Attributes::new(element).finish(reporter);
-        any_number(reporter, element).map(|operands| Expression::Container(operator, operands))
-    } else if let Some(operator) = BinaryOperator::from_token(local) {
-        Attributes::new(element).finish(reporter);
-        exactly(reporter, element).map(|operands| Expression::Binary(operator, Box::new(operands)))
+    let attributes = &mut Attributes::new(element);
+    let read = if let Some(operator) = VariadicOperator::from_token(name) {
+        operands(reporter, attributes, at_least_one)
+            .map(|operands| Expression::Variadic(operator, operands))
+    } else if let Some(operator) = ContainerOperator::from_token(name) {
+        operands(reporter, attributes, ChildField::read_from)
+            .map(|operands| Expression::Container(operator, operands))
+    } else if let Some(operator) = BinaryOperator::from_token(name) {
+        operands(reporter, attributes, ChildField::read_from)
+            .map(|operands| Expression::Binary(operator, operands))
+    } else if let Some(operator) = UnaryOperator::from_token(name) {
+        operands(reporter, attributes, ChildField::read_from)
+            .map(|operand| Expression::Unary(operator, operand))
     } else {
-        let operator = UnaryOperator::from_token(local)?;
-        Attributes::new(element).finish(reporter);
-        operand(reporter, element).map(|operand| Expression::Unary(operator, operand))
+        match name {
+            "qti-null" => operands(reporter, attributes, |_, _| Ok(Expression::Null)),
+            "qti-math-operator" => {
+                let function = attributes.required(reporter, "name");
+                let operands = operands(reporter, attributes, at_least_one);
+                function.and_then(|function| Ok(Expression::MathOperator(function, operands?)))
+            }
+            "qti-stats-operator" => {
+                let statistic = attributes.required(reporter, "name");
+                let operand = operands(reporter, attributes, ChildField::read_from);
+                statistic.and_then(|statistic| Ok(Expression::StatsOperator(statistic, operand?)))
+            }
+            "qti-sum" => {
+                let operands: Read<Vec<Numeric>> = operands(reporter, attributes, at_least_one);
+                operands.map(|operands| {
+                    Expression::Sum(
+                        operands
+                            .into_iter()
+                            .map(|Numeric(operand)| operand)
+                            .collect(),
+                    )
+                })
+            }
+            _ => return None,
+        }
     };
     Some(read)
 }
 
-/// Reads the operands of `element`: each of its children, at least one.
-fn at_least_one(reporter: &mut Reporter, element: &Element) -> Read<Vec<Expression>> {
-    let operands = any_number(reporter, element)?;
-    non_empty(reporter, element, operands)
+/// Reads the operands of the element whose attributes are read, with
+/// `read`, and reports what is left of both.
+fn operands<T>(
+    reporter: &mut Reporter,
+    attributes: &mut Attributes<'_>,
+    read: fn(&mut Reporter, &mut Children<'_>) -> Read<T>,
+) -> Read<T> {
+    attributes.finish(reporter);
+    let mut children = Children::new(reporter, attributes.element());
+    let operands = read(reporter, &mut children);
+    children.finish(reporter);
+    operands
 }
 
-/// Reads the operands of `element`: each of its children.
-fn any_number(reporter: &mut Reporter, element: &Element) -> Read<Vec<Expression>> {
-    read_operands(reporter, element, usize::MAX, Expression::read)
+/// The operand of an operator that takes one.
+impl ChildField for Box<Expression> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let [operand] = exactly(reporter, children)?;
+        Ok(Box::new(operand))
+    }
 }
 
-/// Reads the `N` operands of `element`, reporting each child beyond them.
-fn exactly<const N: usize>(reporter: &mut Reporter, element: &Element) -> Read<[Expression; N]> {
-    let operands = read_operands(reporter, element, N, Expression::read)?;
+impl WriteXml for Box<Expression> {
+    fn write(&self, writer: &mut Writer) {
+        Expression::write(self, writer);
+    }
+}
+
+/// The operands of an operator that takes two.
+impl ChildField for Box<[Expression; 2]> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        exactly(reporter, children).map(Box::new)
+    }
+}
+
+impl WriteXml for Box<[Expression; 2]> {
+    fn write(&self, writer: &mut Writer) {
+        write::each(writer, &self[..]);
+    }
+}
+
+/// Reads `N` operands, and reports it when there are fewer.
+fn exactly<const N: usize>(
+    reporter: &mut Reporter,
+    children: &mut Children<'_>,
+) -> Read<[Expression; N]> {
+    let operands = std::iter::from_fn(|| Expression::read_next(reporter, children));
+    let operands = read::all(operands.take(N).collect())?;
     let count = operands.len();
     operands.try_into().or_else(|_| {
         let needed = if N == 1 {
@@ -481,73 +426,27 @@ fn exactly<const N: usize>(reporter: &mut Reporter, element: &Element) -> Read<[
         } else {
             format!("{N} operands")
         };
-        reporter.reject(
-            element.position,
-            format!("{} needs {needed}; it has {count}", element.qualified),
-        )
+        children.reject_parent(reporter, &format!("needs {needed}; it has {count}"))
     })
 }
 
-/// Reads the one operand of `element`, reporting each child beyond it.
-fn operand(reporter: &mut Reporter, element: &Element) -> Read<Box<Expression>> {
-    let [operand] = exactly(reporter, element)?;
-    Ok(Box::new(operand))
-}
+/// An operand of `qti-sum`, which no operator whose result is a boolean may
+/// be.
+struct Numeric(Expression);
 
-/// Reads the children of `element` with `read`, at most `most` of them; any
-/// further child is reported as not allowed.
-fn read_operands(
-    reporter: &mut Reporter,
-    element: &Element,
-    most: usize,
-    read: fn(&mut Reporter, &Element, &Element) -> Read<Expression>,
-) -> Read<Vec<Expression>> {
-    let mut children = Children::new(reporter, element);
-    let mut operands = Vec::new();
-    while operands.len() < most
-        && let Some(child) = children.next_element()
-    {
-        operands.push(read(reporter, child, element));
-    }
-    children.finish(reporter);
-    read::all(operands)
-}
+impl Child for Numeric {
+    const NAMES: &'static str = Expression::NAMES;
 
-/// `operands`, the operands read of `element`, unless there are none.
-fn non_empty(
-    reporter: &mut Reporter,
-    element: &Element,
-    operands: Vec<Expression>,
-) -> Read<Vec<Expression>> {
-    if operands.is_empty() {
-        return reporter.reject(
-            element.position,
-            format!("{} needs at least one operand", element.qualified),
-        );
-    }
-    Ok(operands)
-}
-
-/// Reads an operand of `qti-sum`, which no operator whose result is a
-/// boolean may be.
-fn read_numeric(reporter: &mut Reporter, element: &Element, parent: &Element) -> Read<Expression> {
-    match read::qti_local(&element.name) {
-        Some(local) if BOOLEAN_EXPRESSIONS.contains(&local) => {
-            read::not_allowed(reporter, element, parent)
+    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
+        if children
+            .next_local()
+            .is_some_and(|name| BOOLEAN_EXPRESSIONS.contains(&name))
+        {
+            let element = children.next_element()?;
+            return Some(read::not_allowed(reporter, element, children.parent()));
         }
-        _ => Expression::read(reporter, element, parent),
+        Expression::read_next(reporter, children).map(|operand| operand.map(Numeric))
     }
-}
-
-/// Reads a `qti-base-value`: a value of the base type it states, whose text
-/// is an `xs:string` and is kept as written.
-fn read_base_value(reporter: &mut Reporter, element: &Element) -> Read<Expression> {
-    let mut attributes = Attributes::new(element);
-    let base_type = attributes.required(reporter, "base-type");
-    attributes.finish(reporter);
-    let text = read::text_content(reporter, element);
-    BaseValue::read(reporter, element, base_type?, &text, Whitespace::Preserve)
-        .map(Expression::BaseValue)
 }
 
 #[cfg(test)]

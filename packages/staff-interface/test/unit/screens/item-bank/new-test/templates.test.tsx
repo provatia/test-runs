@@ -30,7 +30,7 @@ function rowsOf(host: HTMLElement): readonly (readonly string[])[] {
   );
 }
 
-/** platform/staff-interface#Template found by a word */
+/** platform/staff-interface/tests#Template found by a word */
 test("the templates stand under what they are for, and a word of either language finds those that have it", async () => {
   const requests = answerRequests(() => TEST_TEMPLATES);
   const { host } = showScreen(<Templates />);
@@ -62,7 +62,7 @@ test("the templates stand under what they are for, and a word of either language
   expect(requests()).toEqual(["/v1/test-templates"]);
 });
 
-/** platform/staff-interface#Template found by a word */
+/** platform/staff-interface/tests#Template found by a word */
 test("a template shows its parts, their times and points, and which scores are estimates", async () => {
   answerRequests(() => ENGLISH_FOR_GUIDES);
   const { host } = showScreen(<Template id={ENGLISH_FOR_GUIDES.id} />);

@@ -15,7 +15,7 @@ import {
   showScreen,
 } from "../../../support.tsx";
 
-/** platform/staff-interface#Row far down a list */
+/** platform/staff-interface/actions#Row far down a list */
 test("why a candidate far down the list was not withdrawn is said in view, with the list where it was", async () => {
   const entries = Array.from({ length: 60 }, (_, index): Entry => {
     const name = `Candidate ${String(index + 1)}`;
@@ -43,9 +43,7 @@ test("why a candidate far down the list was not withdrawn is said in view, with 
   const { host } = showScreen(
     <ExaminationCandidates id="exm_1" scopes={["examinations:write"]} />,
   );
-  onTestFinished(() => {
-    window.scrollTo({ top: 0 });
-  });
+  onTestFinished(() => window.scrollTo({ top: 0 }));
   const button = await shownButton(
     host,
     EXAMINATIONS.examinations.withdrawCandidate("Candidate 60"),

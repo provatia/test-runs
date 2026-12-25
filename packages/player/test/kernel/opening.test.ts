@@ -3,7 +3,8 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { INDONESIAN } from "@provatia/player-components/locales";
 import { expect, inject, onTestFinished, test } from "vitest";
@@ -11,6 +12,7 @@ import { expect, inject, onTestFinished, test } from "vitest";
 import { AttemptLoadedEvent, PlayerFailedEvent } from "../../src/index.ts";
 import {
   interceptRequests,
+  openPlayer,
   placePlayer,
   recordRequests,
   type SentRequest,
@@ -27,8 +29,8 @@ function waiting(requests: () => SentRequest[], attempt: string) {
 
 test("a player given another candidate session token while opening closes the attempt it no longer shows", async () => {
   const requests = recordRequests();
-  const replaced = providedAttempt("replaced");
-  const replacing = providedAttempt("replacing");
+  const replaced = await startAttemptOf(PLANETS);
+  const replacing = await startAttemptOf(PLANETS);
   const element = placePlayer(replaced.candidateSessionToken);
   await element.updateComplete;
   const loaded = nextEvent<AttemptLoadedEvent>(
@@ -43,7 +45,7 @@ test("a player given another candidate session token while opening closes the at
 
 test("a player moved to another place in the page opens the attempt again", async () => {
   const requests = recordRequests();
-  const { attempt, candidateSessionToken } = providedAttempt("moved");
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
   const element = placePlayer(candidateSessionToken);
   await nextEvent(element, AttemptLoadedEvent.type);
   const reloaded = nextEvent<AttemptLoadedEvent>(
@@ -52,9 +54,7 @@ test("a player moved to another place in the page opens the attempt again", asyn
   );
   const container = document.createElement("div");
   document.body.append(container);
-  onTestFinished(() => {
-    container.remove();
-  });
+  onTestFinished(() => container.remove());
   container.append(element);
   expect((await reloaded).attempt).toBe(attempt);
   await expect.poll(() => waiting(requests, attempt)).toHaveLength(1);
@@ -67,9 +67,7 @@ test("an attempt opened without a connection is said to open by itself, and open
     () => isOffline,
     () => Promise.reject(new TypeError("Failed to fetch")),
   );
-  const element = placePlayer(
-    providedAttempt("opened-offline").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS);
   const errors: Event[] = [];
   element.addEventListener(PlayerFailedEvent.type, (event) => {
     errors.push(event);
@@ -86,9 +84,7 @@ test("an attempt opened without a connection is said to open by itself, and open
 
 test("a page that is shown again asks at once where the attempt stands, as the device may have slept", async () => {
   const requests = recordRequests();
-  const element = placePlayer(
-    providedAttempt("shown-again").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS);
   await whenShown(element, '[data-choice-identifier="ChoiceB"]');
   const asked = () => requests().filter(({ url }) => url.endsWith("/state"));
   expect(asked()).toEqual([]);
@@ -99,12 +95,10 @@ test("a page that is shown again asks at once where the attempt stands, as the d
 /** player/composition#Player without an attempt */
 test("a player without a base URL or a candidate session token sends no request and tells, as a status in its locale, that it has no test to show, until both are given", async () => {
   const requests = recordRequests();
-  const { attempt, candidateSessionToken } = providedAttempt("configured");
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
   const element = document.createElement("provatia-player");
   document.body.append(element);
-  onTestFinished(() => {
-    element.remove();
-  });
+  onTestFinished(() => element.remove());
   // The player's words come with a part of their own.
   const expectStatus = async (text: string, language: string) => {
     await expect

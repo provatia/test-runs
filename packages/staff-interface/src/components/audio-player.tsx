@@ -6,7 +6,7 @@
 import "./audio-player.css";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { MINUTE_SECONDS } from "../time-units.ts";
+import { MINUTE_SECONDS } from "../time/units.ts";
 import { Button } from "./button.tsx";
 
 /**
@@ -22,7 +22,7 @@ function clock(seconds: number): string {
 }
 
 /** The properties of a player of a recording. */
-export interface AudioPlayerProps {
+interface AudioPlayerProps {
   /** The address of the recording, as an object URL of its file. */
   readonly source: string;
   /** Names the group of the controls, as `Recording 1`. */
@@ -100,29 +100,17 @@ export function AudioPlayer({
         ref={audio}
         src={source}
         preload="metadata"
-        onLoadedMetadata={(event) => {
-          measured(event.currentTarget);
-        }}
-        onDurationChange={(event) => {
-          measured(event.currentTarget);
-        }}
+        onLoadedMetadata={(event) => measured(event.currentTarget)}
+        onDurationChange={(event) => measured(event.currentTarget)}
         onTimeUpdate={(event) => {
           const media = event.currentTarget;
           // WebKit may give a last time short of the end it reached.
           setReached(media.ended ? media.duration : media.currentTime);
         }}
-        onPlay={() => {
-          setPlaying(true);
-        }}
-        onPause={() => {
-          setPlaying(false);
-        }}
-        onEnded={(event) => {
-          setReached(event.currentTarget.duration);
-        }}
-        onError={() => {
-          setUnplayable(true);
-        }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={(event) => setReached(event.currentTarget.duration)}
+        onError={() => setUnplayable(true)}
       />
       {isUnplayable ? (
         <p className="provatia-notice" data-tone="error">
@@ -147,20 +135,10 @@ export function AudioPlayer({
           >
             {isPlaying ? pauseLabel : playLabel}
           </Button>
-          <Button
-            isDisabled={!isReady}
-            onPress={() => {
-              move(-STEP_SECONDS);
-            }}
-          >
+          <Button isDisabled={!isReady} onPress={() => move(-STEP_SECONDS)}>
             {backLabel}
           </Button>
-          <Button
-            isDisabled={!isReady}
-            onPress={() => {
-              move(STEP_SECONDS);
-            }}
-          >
+          <Button isDisabled={!isReady} onPress={() => move(STEP_SECONDS)}>
             {forwardLabel}
           </Button>
           <span className="provatia-audio-place">

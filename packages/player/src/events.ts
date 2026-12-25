@@ -8,16 +8,6 @@ import type { AnnouncedTool } from "@provatia/player-components";
 /**
  * The attempt is loaded and its first item is shown, or the attempt is
  * completed already.
- *
- * @example
- * ```ts
- * import { AttemptLoadedEvent } from "@provatia/player";
- *
- * const player = document.createElement("provatia-player");
- * player.addEventListener(AttemptLoadedEvent.type, (event) => {
- *   console.log(event.attempt, event.position);
- * });
- * ```
  */
 export class AttemptLoadedEvent extends Event {
   static readonly type = "provatia-attempt-loaded";
@@ -39,16 +29,6 @@ export class AttemptLoadedEvent extends Event {
 
 /**
  * The candidate is at another item, by their own move or by the kernel's.
- *
- * @example
- * ```ts
- * import { PositionChangedEvent } from "@provatia/player";
- *
- * const player = document.createElement("provatia-player");
- * player.addEventListener(PositionChangedEvent.type, (event) => {
- *   console.log(event.position);
- * });
- * ```
  */
 export class PositionChangedEvent extends Event {
   static readonly type = "provatia-position-changed";
@@ -64,16 +44,6 @@ export class PositionChangedEvent extends Event {
 
 /**
  * The attempt is completed, by the candidate or by the kernel.
- *
- * @example
- * ```ts
- * import { AttemptCompletedEvent } from "@provatia/player";
- *
- * const player = document.createElement("provatia-player");
- * player.addEventListener(AttemptCompletedEvent.type, (event) => {
- *   console.log(`attempt ${event.attempt} is completed: ${event.change}`);
- * });
- * ```
  */
 export class AttemptCompletedEvent extends Event {
   static readonly type = "provatia-attempt-completed";
@@ -190,16 +160,6 @@ export class ToolAnnouncedEvent extends Event {
  * item declares otherwise, which a `ToolAnnouncedEvent` then announces
  * again. The player shows nothing in the tool's slot until it announces
  * the tool again, and the host removes the element it assigned there.
- *
- * @example
- * ```ts
- * import { ToolWithdrawnEvent } from "@provatia/player";
- *
- * const player = document.createElement("provatia-player");
- * player.addEventListener(ToolWithdrawnEvent.type, (event) => {
- *   player.querySelector(`[slot="tool-${event.tool.name}"]`)?.remove();
- * });
- * ```
  */
 export class ToolWithdrawnEvent extends Event {
   static readonly type = "provatia-tool-withdrawn";

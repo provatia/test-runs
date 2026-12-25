@@ -5,9 +5,9 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::Value;
+use tempfile::TempDir;
 
 use crate::fixtures::{Fixture, FixtureId};
 
@@ -15,40 +15,25 @@ pub(crate) const README: &str = include_str!("../../../conformance/README.md");
 
 /// A directory of its own under the system's temporary directory, removed
 /// when the value is dropped.
-pub(crate) struct Scratch(PathBuf);
+pub(crate) struct Scratch(TempDir);
 
 impl Scratch {
     pub(crate) fn new() -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let directory = std::env::temp_dir().join(format!(
-            "provatia-conformance-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&directory).expect("the directory is created");
-        Scratch(directory)
+        Scratch(tempfile::tempdir().expect("the directory is created"))
     }
 
     pub(crate) fn path(&self) -> &Path {
-        &self.0
+        self.0.path()
     }
 
     /// Writes `text` to the file at `relative`, creating the directories
     /// that lead to it.
     pub(crate) fn write(&self, relative: &str, text: &str) {
-        let path = self.0.join(relative);
+        let path = self.path().join(relative);
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("the directory is created");
         }
         fs::write(&path, text).expect("the file is written");
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        // A directory left behind holds only a test's files, so nothing is
-        // lost when its removal fails.
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

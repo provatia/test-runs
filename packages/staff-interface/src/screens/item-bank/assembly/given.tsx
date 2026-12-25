@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 
 import { Checkbox, TextField } from "../../../components/index.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import type { DraftSection } from "./draft.ts";
 
 /** The choice of what `section` gives. */
@@ -30,9 +30,7 @@ export function GivenFields({
       <Checkbox
         label={words.shuffle}
         isSelected={section.isShuffled}
-        onChange={(isShuffled) => {
-          onChange({ isShuffled });
-        }}
+        onChange={(isShuffled) => onChange({ isShuffled })}
       />
       <TextField
         label={words.select}
@@ -41,9 +39,7 @@ export function GivenFields({
         inputMode="numeric"
         autoComplete="off"
         value={section.select}
-        onChange={(select) => {
-          onChange({ select });
-        }}
+        onChange={(select) => onChange({ select })}
         {...(members.includes("select") ? { errorMessage: rule } : {})}
       />
     </>

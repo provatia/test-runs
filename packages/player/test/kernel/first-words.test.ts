@@ -7,13 +7,14 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
 import { INDONESIAN } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
 
 import { AttemptLoadedEvent } from "../../src/index.ts";
-import { interceptRequests, placePlayer, textOf } from "./placed-player.ts";
+import { interceptRequests, openPlayer, textOf } from "./placed-player.ts";
 import { englishOnly, shownTexts } from "./words.ts";
 
 test("the question of a PNP document that asks for Indonesian is shown in its words from its first update, and none in English", async () => {
@@ -36,9 +37,9 @@ test("the question of a PNP document that asks for Indonesian is shown in its wo
       return send();
     },
   );
-  const shown = placePlayer(
-    providedAttempt("indonesian-interface-waiting").candidateSessionToken,
-  );
+  const shown = await openPlayer(PLANETS, {
+    pnpDocument: pnpDocument('<language-of-interface xml:lang="id"/>'),
+  });
   page.player = shown;
   // The question is shown as the attempt is loaded, in the words of the
   // candidate's language from its first update.

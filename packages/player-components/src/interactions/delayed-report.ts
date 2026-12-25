@@ -33,9 +33,7 @@ export class DelayedReport implements ReactiveController {
   constructor(host: DelayingHost, report: () => void) {
     this.#host = host;
     this.#report = report;
-    this.#flush = () => {
-      this.flush();
-    };
+    this.#flush = () => this.flush();
     this.#flushWhenHidden = () => {
       if (document.visibilityState === "hidden") {
         this.flush();

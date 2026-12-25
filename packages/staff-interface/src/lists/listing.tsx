@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from "react";
 
-import type { Pages } from "../api/loading.ts";
+import type { Pages } from "../api/lists.ts";
 import { RefusalNotice } from "../api/refusal.tsx";
 import { Pagination, Rows } from "../components/index.ts";
 import { useStrings } from "../locales/localization.tsx";

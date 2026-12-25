@@ -7,15 +7,15 @@
  * fixture with actions runs once in each modality, without them once.
  * `conformance/README.md` describes the format.
  */
-import { perform } from "@provatia/browser-testing/actions";
-import type { BreakAction } from "@provatia/browser-testing/fixture-actions";
+import { findThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
+import type { QtiValue } from "@provatia/kernel-client";
+import { perform } from "@provatia/player-testing/actions";
+import type { BreakAction } from "@provatia/player-testing/fixture-actions";
 import {
   activate,
   modalitiesOf,
   type Modality,
-} from "@provatia/browser-testing/modalities";
-import { findThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
-import type { QtiValue } from "@provatia/kernel-client";
+} from "@provatia/player-testing/modalities";
 import { beforeAll, expect, test } from "vitest";
 import { commands } from "vitest/browser";
 

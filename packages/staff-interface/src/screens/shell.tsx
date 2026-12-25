@@ -17,17 +17,18 @@ import { type ReactNode, useEffect } from "react";
 import { ActorNames } from "../api/actor-names.tsx";
 import { ReadsOfScreen } from "../api/reads.tsx";
 import { Icon } from "../components/icon.tsx";
-import { localTimeZone } from "../components/index.ts";
 import { Drafts } from "../forms/draft-store.tsx";
 import { shownLanguage } from "../language/language.ts";
-import { accessNeedsStrings } from "../locales/access-needs/strings.ts";
-import { candidatesStrings } from "../locales/candidates/strings.ts";
-import { csvImportStrings } from "../locales/csv-import/strings.ts";
-import { examinationsStrings } from "../locales/examinations/strings.ts";
-import { itemBankStrings } from "../locales/item-bank/strings.ts";
 import type { Language } from "../locales/locale.ts";
 import { useLanguage, useStrings } from "../locales/localization.tsx";
-import { settingsStrings } from "../locales/settings/strings.ts";
+import {
+  accessNeedsStrings,
+  candidatesStrings,
+  csvImportStrings,
+  examinationsStrings,
+  itemBankStrings,
+  settingsStrings,
+} from "../locales/part-strings.ts";
 import { type AreaName, areasOf } from "../navigation/areas.ts";
 import { Page } from "../navigation/page.tsx";
 import {
@@ -43,6 +44,7 @@ import {
   type ScreenPath,
 } from "../navigation/paths.ts";
 import { Link, preloadWhenNeared, usePath } from "../navigation/routing.tsx";
+import { localTimeZone } from "../time/time-zone.ts";
 import { Toasts } from "../toast.tsx";
 import { IdentityAsking } from "./identity/asking.tsx";
 import type { PathsOf, Screens } from "./screens.ts";

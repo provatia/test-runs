@@ -2,11 +2,11 @@ import type { EntryRecord, Report } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import { useLoaded } from "../../../../src/api/loading.ts";
-import { shownClock, shownTime } from "../../../../src/language/time.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { EntryRecordSection } from "../../../../src/screens/examinations/invigilation/entry-record.tsx";
 import { ReportScreen } from "../../../../src/screens/examinations/report.tsx";
+import { shownClock, shownTime } from "../../../../src/time/shown.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -79,7 +79,7 @@ test("time given is said in minutes of the right number", async () => {
     .toContain("Ani was given 1 minute.");
 });
 
-/** platform/staff-interface#Breaks read afterwards */
+/** platform/staff-interface/examinations#Breaks read afterwards */
 test("the report says when each break ended and what ended it, and the record calls it a break", async () => {
   const taken = {
     type: "break.taken",
@@ -177,7 +177,7 @@ async function recordAndReport(happenings: readonly object[]) {
   return { record: record.textContent, report: report.textContent };
 }
 
-/** platform/staff-interface#Move read afterwards */
+/** platform/staff-interface/examinations#Move read afterwards */
 test("the record of an entry moved and the report name the examination it went to, and why", async () => {
   const { record, report } = await recordAndReport([
     {

@@ -3,7 +3,7 @@ import type { CatalogCard } from "@provatia/kernel-client";
 
 import { RenderingFailedEvent } from "../events.js";
 import type { Locale } from "../locales/locale.js";
-import type { Registry } from "../item/registry.js";
+import type { Registry } from "../content/registry.js";
 import type { ActiveSupports } from "./active-supports.js";
 import type { CardPresentation } from "./catalog-cards.js";
 

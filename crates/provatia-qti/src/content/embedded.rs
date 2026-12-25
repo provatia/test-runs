@@ -1,12 +1,12 @@
 //! Embedded content: images, pictures, objects, sounds, and videos.
 
-use crate::content::html::HtmlElement;
 use crate::content::walk::{walk_fields, walk_variants};
-use crate::content::{self, CommonAttributes, ContentModel, FlowStatic, Length};
-use crate::read::{self, Attributes, Children, Read, Reporter};
+use crate::content::{CommonAttributes, FlowStatic, Length};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::unsafe_markup::{Srcset, Url};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{AttributeGroup, ElementType, Named, attribute_group, element};
 use crate::simple_types::{Lexical, MimeType, qti_enumeration};
-use crate::validate::unsafe_markup::{Srcset, Url};
-use crate::write::{Writer, WrittenAttributes};
 use crate::xml::{Element, Node};
 
 qti_enumeration! {
@@ -140,38 +140,7 @@ pub struct Img {
     pub attributes: CommonAttributes,
 }
 
-impl HtmlElement for Img {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let src = attributes.required(reporter, "src").map(|Url(src)| src);
-        let alt = attributes.required(reporter, "alt");
-        let longdesc = super::read_url(reporter, &mut attributes, "longdesc");
-        let height = attributes.optional(reporter, "height");
-        let width = attributes.optional(reporter, "width");
-        let common = CommonAttributes::read(reporter, attributes);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            src: src?,
-            alt: alt?,
-            longdesc: longdesc?,
-            height: height?,
-            width: width?,
-            attributes: common?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with("src", &self.src)
-            .with("alt", &self.alt)
-            .with_optional("longdesc", self.longdesc.as_ref())
-            .with_optional("height", self.height.as_ref())
-            .with_optional("width", self.width.as_ref());
-        writer.empty(name, self.attributes.written(attributes));
-    }
-}
-
-walk_fields!(part Img {});
+element!(part Img [src as Url, alt, longdesc as Url, height, width, ..attributes] {});
 
 /// A `picture`: an image with alternative sources, from which the browser
 /// chooses.
@@ -185,12 +154,12 @@ pub struct Picture {
     pub img: Img,
 }
 
-impl HtmlElement for Picture {
+impl ElementType for Picture {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, Attributes::new(element));
+        let attributes = CommonAttributes::read(reporter, &mut Attributes::new(element));
         let mut children = Children::new(reporter, element);
         let sources = children.at_least_one(reporter, "source", |reporter, element| {
-            Source::read(reporter, element, "picture", "srcset")
+            read_source(reporter, element, "picture", "srcset")
         });
         let img = match children.optional("img") {
             Some(img) => Img::read(reporter, img),
@@ -207,16 +176,11 @@ impl HtmlElement for Picture {
         })
     }
 
-    fn write(&self, writer: &mut Writer, name: &str) {
-        writer.elements(
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        writer.children(
             name,
             self.attributes.written(WrittenAttributes::new()),
-            |writer| {
-                for source in &self.sources {
-                    source.write(writer, "source");
-                }
-                self.img.write(writer, "img");
-            },
+            &[&Named("source", &self.sources), &Named("img", &self.img)],
         );
     }
 }
@@ -241,55 +205,28 @@ pub struct Source {
     pub attributes: CommonAttributes,
 }
 
-impl Source {
-    /// Reads a source of `parent`, whose resource its attribute `required`
-    /// names: "This characteristic must be present" of `src`, and `srcset`
-    /// "is required when 'source' is used in 'picture'" (QTI 3.0.1
-    /// information model, Tables 5.135.1 and 5.135.3).
-    fn read(
-        reporter: &mut Reporter,
-        element: &Element,
-        parent: &str,
-        required: &str,
-    ) -> Read<Self> {
-        if element.attribute(None, required).is_none() {
-            reporter.report(
-                element.position,
-                format!("source of {parent} needs the attribute {required}"),
-            );
-        }
-        let mut attributes = Attributes::new(element);
-        let src = super::read_url(reporter, &mut attributes, "src");
-        let mime_type = attributes.optional(reporter, "type");
-        let srcset = attributes
-            .optional(reporter, "srcset")
-            .map(|srcset| srcset.map(|Srcset(srcset)| srcset));
-        let media = attributes.optional(reporter, "media");
-        let sizes = attributes.optional(reporter, "sizes");
-        let common = CommonAttributes::read(reporter, attributes);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            src: src?,
-            mime_type: mime_type?,
-            srcset: srcset?,
-            media: media?,
-            sizes: sizes?,
-            attributes: common?,
-        })
-    }
+element!(part Source [
+    src as Url, mime_type = "type", srcset as Srcset, media, sizes, ..attributes
+] {});
 
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("src", self.src.as_ref())
-            .with_optional("type", self.mime_type.as_ref())
-            .with_optional("srcset", self.srcset.as_ref())
-            .with_optional("media", self.media.as_ref())
-            .with_optional("sizes", self.sizes.as_ref());
-        writer.empty(name, self.attributes.written(attributes));
+/// Reads a `source` of `parent`, whose resource its attribute `required`
+/// names: "This characteristic must be present" of `src`, and `srcset` "is
+/// required when 'source' is used in 'picture'" (QTI 3.0.1 information
+/// model, Tables 5.135.1 and 5.135.3).
+fn read_source(
+    reporter: &mut Reporter,
+    source: &Element,
+    parent: &str,
+    required: &str,
+) -> Read<Source> {
+    if source.attribute(None, required).is_none() {
+        reporter.report(
+            source.position,
+            format!("source of {parent} needs the attribute {required}"),
+        );
     }
+    Source::read(reporter, source)
 }
-
-walk_fields!(part Source {});
 
 /// An `object`: an external resource, with the content shown in its place
 /// when the resource cannot be.
@@ -309,36 +246,9 @@ pub struct Object {
     pub content: Vec<FlowStatic>,
 }
 
-impl HtmlElement for Object {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let data = attributes.required(reporter, "data").map(|Url(data)| data);
-        let mime_type = attributes.required(reporter, "type");
-        let width = attributes.optional(reporter, "width");
-        let height = attributes.optional(reporter, "height");
-        let common = CommonAttributes::read(reporter, attributes);
-        let content = content::read_mixed(reporter, element, ContentModel::OBJECT);
-        Ok(Self {
-            data: data?,
-            mime_type: mime_type?,
-            width: width?,
-            height: height?,
-            attributes: common?,
-            content: content?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with("data", &self.data)
-            .with("type", &self.mime_type)
-            .with_optional("width", self.width.as_ref())
-            .with_optional("height", self.height.as_ref());
-        content::write_mixed(writer, name, attributes, &self.attributes, &self.content);
-    }
-}
-
-walk_fields!(part Object { content });
+element!(part Object [
+    data as Url, mime_type = "type", width, height, ..attributes
+] mixed { content in OBJECT });
 
 /// A `param`: a parameter of the `object` holding it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -353,34 +263,7 @@ pub struct Param {
     pub mime_type: Option<MimeType>,
 }
 
-impl HtmlElement for Param {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let name = attributes.required(reporter, "name");
-        let value = attributes.required(reporter, "value");
-        let valuetype = attributes.required(reporter, "valuetype");
-        let mime_type = attributes.optional(reporter, "type");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            name: name?,
-            value: value?,
-            valuetype: valuetype?,
-            mime_type: mime_type?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with("name", &self.name)
-            .with("value", &self.value)
-            .with("valuetype", &self.valuetype)
-            .with_optional("type", self.mime_type.as_ref());
-        writer.empty(name, attributes);
-    }
-}
-
-walk_fields!(part Param {});
+element!(part Param [name, value, valuetype, mime_type = "type"] {});
 
 /// The attributes `audio` and `video` share.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -403,40 +286,9 @@ pub struct MediaAttributes {
     pub controls: Option<Controls>,
 }
 
-impl MediaAttributes {
-    fn read(reporter: &mut Reporter, attributes: &mut Attributes<'_>) -> Read<Self> {
-        let src = super::read_url(reporter, attributes, "src");
-        let crossorigin = attributes.optional(reporter, "crossorigin");
-        let preload = attributes.optional(reporter, "preload");
-        let autoplay = attributes.optional(reporter, "autoplay");
-        let mediagroup = attributes.optional(reporter, "mediagroup");
-        let r#loop = attributes.optional(reporter, "loop");
-        let muted = attributes.optional(reporter, "muted");
-        let controls = attributes.optional(reporter, "controls");
-        Ok(Self {
-            src: src?,
-            crossorigin: crossorigin?,
-            preload: preload?,
-            autoplay: autoplay?,
-            mediagroup: mediagroup?,
-            r#loop: r#loop?,
-            muted: muted?,
-            controls: controls?,
-        })
-    }
-
-    fn written<'a>(&'a self, attributes: WrittenAttributes<'a>) -> WrittenAttributes<'a> {
-        attributes
-            .with_optional("src", self.src.as_ref())
-            .with_optional("crossorigin", self.crossorigin)
-            .with_optional("preload", self.preload)
-            .with_optional("autoplay", self.autoplay)
-            .with_optional("mediagroup", self.mediagroup.as_ref())
-            .with_optional("loop", self.r#loop)
-            .with_optional("muted", self.muted)
-            .with_optional("controls", self.controls)
-    }
-}
+attribute_group!(MediaAttributes [
+    src as Url, crossorigin, preload, autoplay, mediagroup, r#loop = "loop", muted, controls
+]);
 
 /// A piece of the content of an `audio` or a `video`: its sources, then its
 /// tracks, with text among them for a browser that plays neither.
@@ -461,11 +313,11 @@ pub struct Audio {
     pub content: Vec<MediaContent>,
 }
 
-impl HtmlElement for Audio {
+impl ElementType for Audio {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let media = MediaAttributes::read(reporter, &mut attributes);
-        let common = CommonAttributes::read(reporter, attributes);
+        let common = CommonAttributes::read(reporter, &mut attributes);
         let content = read_media_content(reporter, element);
         Ok(Self {
             media: media?,
@@ -474,14 +326,9 @@ impl HtmlElement for Audio {
         })
     }
 
-    fn write(&self, writer: &mut Writer, name: &str) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes = self.media.written(WrittenAttributes::new());
-        write_media(
-            writer,
-            name,
-            self.attributes.written(attributes),
-            &self.content,
-        );
+        writer.mixed(name, self.attributes.written(attributes), &self.content);
     }
 }
 
@@ -505,14 +352,16 @@ pub struct Video {
     pub content: Vec<MediaContent>,
 }
 
-impl HtmlElement for Video {
+impl ElementType for Video {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let media = MediaAttributes::read(reporter, &mut attributes);
-        let poster = super::read_url(reporter, &mut attributes, "poster");
+        let poster = attributes
+            .optional(reporter, "poster")
+            .map(|poster| poster.map(|Url(poster)| poster));
         let width = attributes.optional(reporter, "width");
         let height = attributes.optional(reporter, "height");
-        let common = CommonAttributes::read(reporter, attributes);
+        let common = CommonAttributes::read(reporter, &mut attributes);
         let content = read_media_content(reporter, element);
         Ok(Self {
             media: media?,
@@ -524,19 +373,14 @@ impl HtmlElement for Video {
         })
     }
 
-    fn write(&self, writer: &mut Writer, name: &str) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes = self
             .media
             .written(WrittenAttributes::new())
             .with_optional("poster", self.poster.as_ref())
             .with_optional("width", self.width.as_ref())
             .with_optional("height", self.height.as_ref());
-        write_media(
-            writer,
-            name,
-            self.attributes.written(attributes),
-            &self.content,
-        );
+        writer.mixed(name, self.attributes.written(attributes), &self.content);
     }
 }
 
@@ -558,48 +402,36 @@ pub struct Track {
     pub attributes: CommonAttributes,
 }
 
-impl Track {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let kind = attributes.optional(reporter, "kind");
-        let src = attributes.required(reporter, "src").map(|Url(src)| src);
-        let srclang = attributes.optional(reporter, "srclang");
-        let default = attributes.optional(reporter, "default");
-        let common = CommonAttributes::read(reporter, attributes);
-        Children::new(reporter, element).finish(reporter);
-        // "This attribute must be present if the tag's kind attribute is in
-        // the subtitles state" (QTI 3.0.1 information model, Table 5.163.3).
-        if matches!(
-            (&kind, &srclang),
-            (Ok(Some(TrackKind::Subtitles)), Ok(None))
-        ) {
-            reporter.report(
-                element.position,
-                "track of the kind subtitles needs the attribute srclang",
-            );
-        }
-        Ok(Self {
-            kind: kind?,
-            src: src?,
-            srclang: srclang?,
-            default: default?,
-            attributes: common?,
-        })
-    }
+element!(part Track [kind, src as Url, srclang, default, ..attributes] {});
 
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("kind", self.kind)
-            .with("src", &self.src)
-            .with_optional("srclang", self.srclang.as_ref())
-            .with_optional("default", self.default);
-        writer.empty(name, self.attributes.written(attributes));
+/// Reads a `track`, whose `srclang` "must be present if the tag's kind
+/// attribute is in the subtitles state" (QTI 3.0.1 information model, Table
+/// 5.163.3).
+fn read_track(reporter: &mut Reporter, track: &Element) -> Read<Track> {
+    let read = Track::read(reporter, track);
+    let holds_subtitles = track
+        .attribute(None, "kind")
+        .is_some_and(|kind| kind.value == TrackKind::Subtitles.token());
+    if holds_subtitles && track.attribute(None, "srclang").is_none() {
+        reporter.report(
+            track.position,
+            "track of the kind subtitles needs the attribute srclang",
+        );
     }
+    read
 }
 
-walk_fields!(part Track {});
-
 walk_variants!(MediaContent { Source, Track } else { Text });
+
+impl WriteXml for MediaContent {
+    fn write(&self, writer: &mut Writer) {
+        match self {
+            MediaContent::Text(text) => writer.text(text),
+            MediaContent::Source(source) => source.write_as(writer, "source"),
+            MediaContent::Track(track) => track.write_as(writer, "track"),
+        }
+    }
+}
 
 /// Reads the content of an `audio` or a `video`: `source` elements, then
 /// `track` elements, with text among them.
@@ -612,34 +444,16 @@ fn read_media_content(reporter: &mut Reporter, parent: &Element) -> Read<Vec<Med
             Node::Text { text, .. } => Ok(MediaContent::Text(text.clone())),
             Node::Element(element) => match read::qti_local(&element.name) {
                 Some("source") if !tracks_begun => {
-                    Source::read(reporter, element, &parent.name.local, "src")
+                    read_source(reporter, element, &parent.name.local, "src")
                         .map(MediaContent::Source)
                 }
                 Some("track") => {
                     tracks_begun = true;
-                    Track::read(reporter, element).map(MediaContent::Track)
+                    read_track(reporter, element).map(MediaContent::Track)
                 }
                 _ => read::not_allowed(reporter, element, parent),
             },
         })
         .collect();
     read::all(content)
-}
-
-/// Writes an `audio` or a `video`.
-fn write_media(
-    writer: &mut Writer,
-    name: &str,
-    attributes: WrittenAttributes<'_>,
-    content: &[MediaContent],
-) {
-    writer.mixed(name, attributes, |writer| {
-        for piece in content {
-            match piece {
-                MediaContent::Text(text) => writer.text(text),
-                MediaContent::Source(source) => source.write(writer, "source"),
-                MediaContent::Track(track) => track.write(writer, "track"),
-            }
-        }
-    });
 }

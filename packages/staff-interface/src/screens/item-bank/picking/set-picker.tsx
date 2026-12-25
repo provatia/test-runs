@@ -9,15 +9,15 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
-import { usePages } from "../../../api/loading.ts";
+import { usePages } from "../../../api/lists.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice, RefusedGroup } from "../../../api/refusal.tsx";
 import { Button, Row } from "../../../components/index.ts";
 import { ANYTHING, contentPath } from "../../../lists/content-search.tsx";
 import { Listing } from "../../../lists/listing.tsx";
 import { SearchField } from "../../../lists/search-field.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 
 /** The question sets of the item bank, one of which `onAdd` is given. */
 export function SetPicker({
@@ -85,10 +85,7 @@ export function SetPicker({
               taken.has(set.id) ? undefined : (
                 <Button
                   label={assembly.addItem(set.title)}
-                  onPress={() => {
-                    // The operation shows a refusal, and never rejects.
-                    void add(set);
-                  }}
+                  onPress={() => add(set)}
                 >
                   {assembly.add}
                 </Button>

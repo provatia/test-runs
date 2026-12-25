@@ -5,7 +5,11 @@ import {
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
 import type { ResponseId, SaveId } from "@provatia/kernel-client";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import {
+  resumeAttempt,
+  suspendAttempt,
+} from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import {
   LIMIT_TEST_MILLISECONDS,
   LIMIT_WAIT_MILLISECONDS,
@@ -20,6 +24,7 @@ import {
   interceptRequests,
   moveTo,
   noticesOf,
+  openPlayer,
   placePlayer,
   recordRequests,
   textOf,
@@ -107,9 +112,7 @@ test("a break taken by the keyboard hides the question, its title, and the answe
 
 /** player/shell#Candidate without breaks */
 test("a candidate who is granted no breaks meets no control and no text of one", async () => {
-  const element = placePlayer(
-    providedAttempt("without-breaks").candidateSessionToken,
-  );
+  const element = await openPlayer(PLANETS);
   await whenShown(element, '[part="next"]');
   await whenShown(element, "provatia-item");
   expect(held(element)).not.toMatch(/break/i);
@@ -122,12 +125,12 @@ test("a client that suspends an attempt on a break takes it over: the player sho
   const element = placePlayer(candidateSessionToken);
   await takeBreak(element);
   await expect.poll(() => headingOf(element)).toBe(ON_BREAK);
-  await commands.suspendAttempt(attempt);
+  await suspendAttempt(attempt);
   await expect
     .poll(() => noticesOf(element))
     .toEqual([ENGLISH.strings.notices.suspended]);
   expect(offersReturn(element)).toBe(false);
-  await commands.resumeAttempt(attempt);
+  await resumeAttempt(attempt);
   await whenShown(element, "textarea");
   expect(offersReturn(element)).toBe(false);
 });
@@ -174,7 +177,7 @@ test("a break that a client ends leaves the question hidden until the candidate 
   const element = placePlayer(candidateSessionToken);
   await takeBreak(element);
   await expect.poll(() => headingOf(element)).toBe(ON_BREAK);
-  await commands.resumeAttempt(attempt);
+  await resumeAttempt(attempt);
   await expect
     .poll(() => headingOf(element))
     .toBe("Your break is over. The time of the test is running.");

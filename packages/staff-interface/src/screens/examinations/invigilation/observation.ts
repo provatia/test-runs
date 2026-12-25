@@ -2,7 +2,8 @@
  * The observation of an examination's room, its counts and who needs the
  * invigilator, or of one entry with its open attempt, read again and again
  * while a screen shows it on a page that is not hidden
- * (`specs/platform/staff-interface` "Invigilation follows the examination").
+ * (`specs/platform/staff-interface/invigilation` "Invigilation follows the
+ * examination").
  */
 import {
   type Answer,
@@ -13,8 +14,7 @@ import {
 } from "@provatia/platform-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { request } from "../../../api/api.ts";
-import { readEvery } from "../../../api/loading.ts";
+import { readEvery, request } from "../../../api/api.ts";
 import { useRead } from "../../../api/reads.tsx";
 import type { Refusal } from "../../../api/refusal.tsx";
 
@@ -131,9 +131,7 @@ function useFollowed<Value>(
       callOff?.();
     };
   }, [key, readings]);
-  const reload = useCallback(() => {
-    setReadings((count) => count + 1);
-  }, []);
+  const reload = useCallback(() => setReadings((count) => count + 1), []);
   // It is read again by itself, which needs no button.
   useRead(held.value === undefined && held.refusal === undefined);
   return { ...held, reload };

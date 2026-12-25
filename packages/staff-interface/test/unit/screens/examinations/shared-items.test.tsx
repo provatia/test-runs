@@ -11,6 +11,7 @@ import {
   settle,
   showScreen,
 } from "../../../support.tsx";
+import { DRAFT } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -19,34 +20,10 @@ const WORDS = EXAMINATIONS.examinations;
  * questions it does not share on purpose with the morning examination.
  */
 const AFTERNOON: ExaminationInFull = {
+  ...DRAFT,
   id: "exm_2",
   title: "UTBK, afternoon",
-  test: "tst_1",
-  test_version: 2,
-  opens_at: "2047-01-11T13:00:00Z",
-  closes_at: "2047-01-11T15:00:00Z",
-  attempt_limit: 1,
-  offered_needs: [],
-  other_offered: [],
-  candidates_read: "score",
-  admitted_by: "invigilator",
-  device_check: "none",
-  end_waits_for_answers: false,
-  answers_final_when_chosen: false,
-  time_warning_minutes: 5,
-  results_released: "by_staff",
-  candidates_may_cancel: false,
-  score_board: false,
-  score_reports: false,
-  marker_comments_shown: false,
-  safe_exam_browser: false,
-  marking: { markers: 1 },
-  state: "draft",
-  created_at: "2046-12-01T08:00:00Z",
   entries: 30,
-  rooms: [],
-  entries_waiting: 0,
-  replacements: [],
   shared_items: [
     {
       examination: "exm_1",
@@ -57,7 +34,7 @@ const AFTERNOON: ExaminationInFull = {
   ],
 };
 
-/** platform/staff-interface#Afternoon examination about to be published */
+/** platform/staff-interface/examinations#Afternoon examination about to be published */
 test("the page of a draft and the confirmation of its publication name each examination it shares questions with", async () => {
   const asked = answerRequests(() => AFTERNOON);
   const { host } = showScreen(

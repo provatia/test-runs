@@ -1,6 +1,6 @@
 # @provatia/staff-interface
 
-The staff interface of the assessment platform: the single-page application in which the staff members of an organisation sign in and do their work, a React application on [components](#the-components) of its own that makes every request through the assessment platform's API. What it does is `specs/platform/staff-interface`, and how it looks and behaves [Design](../../docs/design.md).
+The staff interface of the assessment platform: the single-page application in which the staff members of an organisation sign in and do their work, a React application on [components](#the-components) of its own that makes every request through the assessment platform's API. What it does is in the specs of `specs/platform/staff-interface/`, and how it looks and behaves in [Interface design](../../docs/interface-design.md).
 
 ## Use
 
@@ -16,7 +16,7 @@ It needs a browser with the [Popover API](https://developer.mozilla.org/en-US/do
 
 ## Where things are
 
-The package exports no module: its build is the bundle of `index.html`.
+Its build is the bundle of `index.html`. What the package exports are its English strings, by which the [end-to-end tests](../../tools/end-to-end/README.md) find what they press.
 
 | Path | Holds |
 |---|---|
@@ -32,13 +32,14 @@ The package exports no module: its build is the bundle of `index.html`.
 | `src/screens/candidates/` | The candidate records, their import, the record of one with its photo, and the groups |
 | `src/screens/settings/` | The staff members, their import, and their assignments, the platform credentials, the audit trail, how long closed examinations are kept, and the photos of candidates |
 | `src/components/` | The [components](#the-components) the screens are built of, and their styles, `components.css` |
-| `src/api/` | What a screen reads from the API, once, again and again, a page at a time or whole, `loading.ts`, and what the screen shown still waits for, `reads.tsx`; a request a staff member starts, under an idempotency key, `operation.ts`; and its refusal, in the words of the locale, at the field the API names, `refusal.tsx` |
+| `src/api/` | What a screen reads from the API, once or again and again, `loading.ts`; a list of it, a page at a time or whole, `lists.ts`; what the screen shown still waits for, `reads.tsx`; a request a staff member starts, under an idempotency key, `operation.ts`; and its refusal, in the words of the locale, at the field the API names, `refusal.tsx` |
 | `src/forms/` | The form of a request, `form.tsx`; what was entered and not sent, which waits for the staff member who left its screen, `drafts.tsx`; the button of what is asked about first, `confirmed-button.tsx`; the buttons that add to a list, which say when it is full, `add-buttons.tsx`; the page of an import of comma-separated values, `csv-import.tsx`; and the fields that several screens have, such as those of the access needs, `access-needs/` |
-| `src/lists/` | The rows of a list, `listing.tsx`; those chosen, `choices.tsx`; the searches; and a list whose rows are acted on at once, which leaves out a press meant for what stood there a moment before, `steady.tsx` |
-| `src/locales/` | The strings, English and Indonesian, whose names the English ones give, and `localization.tsx`, which gives a screen those of the language shown; those that only some screens show stand in a directory of their own, one for each area, such as `examinations/`, and for what several share, such as `access-needs/`, and load with those screens |
-| `src/language/` | The languages by their names, and how times and numbers are written in the one shown |
-| `src/time-units.ts` | The units of time, in seconds and in milliseconds |
-| `src/toast.tsx`, `src/keys.ts` | What an operation did, with the way to take it back where the API has one; and the keys that do what a button does, with the choice that turns them off |
+| `src/lists/` | The rows of a list, `listing.tsx`; those chosen, `choices.tsx`; the searches; an examination to choose, `examination-choice.ts`; and a list whose rows are acted on at once, which leaves out a press meant for what stood there a moment before, `steady.tsx` |
+| `src/locales/` | The strings, English and Indonesian, whose names the English ones give, and `localization.tsx`, which gives a screen those of the language shown; those that only some screens show stand in a directory of their own, one for each area, such as `examinations/`, and for what several share, such as `access-needs/`, are read through `part-strings.ts`, and load with those screens |
+| `src/item/` | An item as a candidate had it, with an answer to it, and a recording, which the examinations and the item bank show |
+| `src/language/` | The languages by their names, and how numbers and names are written in the one shown |
+| `src/time/` | How a time is written in the language shown, `shown.ts`, in the time zone of the browser; the instant of a time that is entered, `wall-clock.ts`; and the units of time |
+| `src/toast.tsx`, `src/keys.ts`, `src/heading.ts` | What an operation did, with the way to take it back where the API has one; the keys that do what a button does, with the choice that turns them off; and the focus on the heading, once the control that had it is gone |
 | `src/staff.css` | The layout that the screens share, on the tokens of [`@provatia/tokens`](../tokens/README.md); what one area alone has stands with its screens, in `examinations.css` and `item-bank.css` |
 
 ## How it works
@@ -120,14 +121,14 @@ pnpm --filter @provatia/staff-interface serve-gallery
 | `Pagination` | A button to the previous page and one to the next, for a list whose API gives a cursor and no count |
 | `OrderedList` | Numbered entries, each with an arrow that moves it up and one that moves it down |
 | `OrderedRows` | A list of `Row`s whose order counts and stays, each after its number |
-| `Icon` | An icon of `@provatia/tokens/icons`, [where the design has one](../../docs/design.md#looks) |
+| `Icon` | An icon of `@provatia/tokens/icons`, [where the design has one](../../docs/interface-design.md#looks) |
 | `Highlight` | The highlighter, over the words that say what needs someone now |
 | `Notice` | What an operation did, as a status, or why it was refused, as an alert |
 
 They wear the [parts of `@provatia/tokens`](../tokens/README.md#parts), set no `style`, and take every value from a token, which `scripts/check-component-styles.ts` checks. Why they are as they are:
 
 - **They are native elements.** The browser gives them their keys, their focus, and their place in the accessibility tree, and every string they show or announce comes from the screen.
-- **A key or a press too soon confirms nothing.** The dialog starts with the focus on the button that cancels, as the [dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) advises for a step not easily reversed. Escape cancels it, and the focus returns to the control that opened it. A press of a pointer within 400 ms of its opening, as the second of two, is left out.
+- **A key or a press too soon confirms nothing.** The dialog starts with the focus on the button that cancels, as the [dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) advises for a step not easily reversed. Escape cancels it, and the focus returns to the control that opened it. A press of a pointer within 500 ms of its opening, as the second of two, is left out.
 - **The focus is not lost, nor taken.** A popover gives it to the first thing it holds, and an answer to the heading or to the next row, only while it is where it was: the browser tells that a popover is open some time after, when a person may be at a field in it. A button that leads to no page, or moves an entry no further, stays focusable, and the focus stays on the button of the entry moved. A status announces the page or the entry's new place.
 - **A time reads the same in every browser.** The date and time field has a field for each part, as the date input of the GOV.UK Design System. As RFC 5545 reads a local time, one that a clock shows twice is the earlier, and one it skips is taken by the offset before the change, so that 02:30 on a night whose clocks skip from 02:00 to 03:00 is 03:30. `wall-clock.ts` converts them with the browser's time zone data.
 - **A value can be copied on any page.** Where the browser does not let the page write to the clipboard, as on one that is not [secure](https://w3c.github.io/clipboard-apis/#clipboard-interface), the copy field selects the value.
@@ -136,12 +137,12 @@ They wear the [parts of `@provatia/tokens`](../tokens/README.md#parts), set no `
 
 | Command | Runs |
 |---|---|
-| `pnpm --filter @provatia/staff-interface test` | The unit tests, in Chromium: each component, in `test/components/`, and the modules of `src/` that hold a rule of their own, in `test/unit/`, each at its module's place |
+| `pnpm --filter @provatia/staff-interface test` | The unit tests, in Chromium, of the components and of the modules that hold a rule of their own, each in `test/unit/` at its module's place |
 | `pnpm --filter @provatia/staff-interface test-kernel` | The tests of the screens in `test/screens/`, against a running kernel and the assessment platform their setup starts, on the bundle `pnpm build` writes |
 | `pnpm --filter @provatia/staff-interface build-gallery`, then `scripts/test-gallery.sh packages/staff-interface` | The tests of the gallery: each story as its screenshot and by the axe-core rules of WCAG 2.2 level AA, in each variant, in the [container image that took the screenshots](../player-components/README.md#tests); and each entry's page of documentation |
 | `scripts/test-gallery.sh packages/staff-interface --config test/pictures`, after `pnpm build` | `test/pictures/`: a screenshot of each screen in each state that looks otherwise, 1,280 and 320 pixels wide, as `screens.ts` lists them and `stand-in.ts` answers them, in the same image |
 | `pnpm --filter @provatia/staff-interface test-screen-reader` | `test/screen-reader/`, the staff interface's part of the [screen reader run](../../docs/testing.md#screen-reader-run), after `build-gallery`, on a macOS host, never in CI |
-| `pnpm check-bundle-size`, after `pnpm build` | Fails when the compressed first load exceeds `platform/staff-interface#First load of the staff interface` |
+| `pnpm check-bundle-size`, after `pnpm build` | Fails when the compressed first load exceeds `platform/staff-interface/loading#First load of the staff interface` |
 
 The tests of the screens need the variables and the kernel of [Suites against a kernel](../../docs/testing.md#suites-against-a-kernel), `PROVATIA_OPERATOR_CREDENTIAL` and `PROVATIA_PLATFORM_DATABASE_URL` among them, the test CAT engine at its default address, and `provatia-platform` built by `cargo build`. Their setup starts the platform with [`@provatia/platform-testing`](../../tools/platform-testing/README.md), serving the bundle on a port free when the run starts, and signs an administrator in once, whose staff session the tests share. `test/screens/every-screen.spec.ts` goes through every path of `src/navigation/paths.ts`, in English and Indonesian, and runs the screen check of each: the keyboard alone, the axe-core rules of WCAG 2.2 level AA in each variant, no horizontal scrolling at 320 CSS pixels, every string from a locale, and every request to an endpoint `docs/platform-api/openapi.json` names. A run of every file fails for an operation that no test requested from the screen `test/screens/operations.ts` gives it.
 

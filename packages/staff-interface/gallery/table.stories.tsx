@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Table, type TableColumn } from "../src/components/table.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** An entry of an examination, as the stories list them. */
 interface ListedEntry {
@@ -52,12 +52,6 @@ const META: Meta<typeof Table<ListedEntry>> = {
         "A table offers no selection of its own: a cell may hold a check box.",
       disabled: "A table takes no action to disable.",
       invalid: "A table shows values and refuses none.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": "A table shows values and takes none.",
-      review: NO_RESPONSE,
     },
   },
   args: {

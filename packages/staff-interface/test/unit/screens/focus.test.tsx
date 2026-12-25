@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import { shownTime } from "../../../src/language/time.ts";
 import { ENGLISH as NEEDS } from "../../../src/locales/access-needs/english.ts";
 import { ENGLISH as CANDIDATES } from "../../../src/locales/candidates/english.ts";
 import { ENGLISH } from "../../../src/locales/english.ts";
@@ -14,6 +13,7 @@ import { ItemBank } from "../../../src/screens/item-bank/list.tsx";
 import { PreviewScreen } from "../../../src/screens/item-bank/preview.tsx";
 import { PhotoSettings } from "../../../src/screens/settings/photos.tsx";
 import { StaffMemberScreen } from "../../../src/screens/settings/staff-members/staff-member.tsx";
+import { shownTime } from "../../../src/time/shown.ts";
 import { Toasts } from "../../../src/toast.tsx";
 import {
   answerRequests,
@@ -211,7 +211,7 @@ test("removing an assignment of a staff member gives the focus to the heading, a
   expect(room.value).toBe("Lab 2");
 });
 
-/** platform/staff-interface#Room of an assignment */
+/** platform/staff-interface/examinations#Room of an assignment */
 test("a room of an assignment is chosen among those of the examination, and another left empty is refused, since it would assign every room", async () => {
   const words = SETTINGS.staffMembers;
   const sent: unknown[] = [];
@@ -380,7 +380,7 @@ test("a preview started again and refused gives the focus to the heading", async
   }
 });
 
-/** platform/staff-interface#Removal of needs that is not taken back */
+/** platform/staff-interface/candidates#Removal of needs that is not taken back */
 test("access needs whose removal cannot be taken back say why", async () => {
   let isRemoved = false;
   answerRequests((_, body) => {

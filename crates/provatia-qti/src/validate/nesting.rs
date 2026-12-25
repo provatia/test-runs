@@ -2,8 +2,8 @@
 //! assertion that states it for the two kinds.
 
 use super::Report;
+use crate::content::interaction::InteractionKind;
 use crate::content::{BodyPart, Interaction};
-use crate::content_inspection::InteractionKind;
 use crate::diagnostics::Location;
 use crate::extension::{ExtensionElement, ExtensionNode};
 use crate::xml::QTI;

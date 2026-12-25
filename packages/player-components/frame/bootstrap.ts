@@ -291,17 +291,13 @@ declare function define(
               node.dispatchEvent(new Event("error"));
             }, wait * 1000);
             for (const settled of ["load", "error"]) {
-              node.addEventListener(settled, () => {
-                clearTimeout(timer);
-              });
+              node.addEventListener(settled, () => clearTimeout(timer));
             }
           },
         });
         requirejs(
           message.modules,
-          () => {
-            constructInteraction(message);
-          },
+          () => constructInteraction(message),
           (error) => {
             send({ type: "unloaded", modules: error.requireModules ?? [] });
           },
@@ -350,9 +346,7 @@ declare function define(
         // will call getResponse and getState before calling oncompleted".
         const report = reportOf(instance);
         if (instance !== undefined) {
-          guarded(() => {
-            bridge.oncompleted(instance);
-          }, undefined);
+          guarded(() => bridge.oncompleted(instance), undefined);
         }
         send({ type: "completed", request: message.request, ...report });
         break;

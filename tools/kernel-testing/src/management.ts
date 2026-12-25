@@ -6,166 +6,33 @@
 import { testCatEngineCredentials } from "./cat-engine.ts";
 import { apiCredential, kernelUrl } from "./environment.ts";
 import { packageArchive } from "./package-archive.ts";
-import { PLANETS_PACKAGE } from "./planets-package.ts";
 import { type RequestBody, sendToKernel } from "./requests.ts";
+import { CONTENT, type TestPackage } from "./test-packages.ts";
 
-/**
- * A content package, the QTI identifier of the test it holds, and whether
- * its adaptive sections name the test CAT engine, whose credentials its
- * deliveries then carry.
- */
-export interface TestPackage {
-  readonly directory: URL;
-  readonly test: string;
-  readonly catEngine?: true;
+/** The settings a delivery has beside its test, as the API names them. */
+interface DeliverySettings {
+  /** What a candidate may see of a completed attempt. */
+  readonly review_policy?: "none" | "responses" | "responses_and_solutions";
+  /** When its attempts end at the latest, an RFC 3339 time. */
+  readonly ends_at?: string;
+  /** How long the breaks of an attempt last together at most. */
+  readonly break_seconds?: number | undefined;
+  readonly part_schedule?: readonly {
+    readonly test_part: string;
+    readonly opens_at: string;
+    readonly closes_at: string;
+  }[];
 }
 
-/**
- * What a candidate may see of a completed attempt, a delivery's
- * `review_policy`.
- */
-export type ReviewPolicy = "none" | "responses" | "responses_and_solutions";
+/** What sets an attempt apart from one without any of it. */
+export interface Opening extends Omit<DeliverySettings, "ends_at"> {
+  /** The PNP document of the candidate, who has none otherwise. */
+  readonly pnpDocument?: string | undefined;
+  /** How many seconds after it is made the delivery ends. */
+  readonly endsInSeconds?: number;
+}
 
-/** The planets package, `content/planets/`. */
-export const PLANETS: TestPackage = {
-  directory: PLANETS_PACKAGE,
-  test: "planets",
-};
-
-/**
- * The operations package, `content/operations/`: an upload, a choice item
- * with feedback, a drawing, a media interaction, and a choice of two whose
- * responses are validated, each open to comments.
- */
-export const OPERATIONS: TestPackage = {
-  directory: new URL("../../../content/operations/", import.meta.url),
-  test: "operations-mars",
-};
-
-/**
- * The linear test of the operations package: a test part navigated in
- * linear mode and submitted individually, of `I5`, whose responses are
- * validated, and then `I2`, so that moving on submits `I5`.
- */
-export const OPERATIONS_LINEAR: TestPackage = {
-  directory: OPERATIONS.directory,
-  test: "operations-linear",
-};
-
-/**
- * The package of portable custom interactions, `content/portable/`: the
- * first test module's interaction, as `MOON` and as `VALIDATED`, which
- * validates responses, the second's, as `FORBIDDEN`, and the first's
- * again, as `SCORED`, whose markup prints its score.
- */
-export const PORTABLE: TestPackage = {
-  directory: new URL("../../../content/portable/", import.meta.url),
-  test: "portable-moons",
-};
-
-/**
- * The linear test of the package of portable custom interactions: a test
- * part navigated in linear mode and submitted individually, of
- * `VALIDATED` and then `MOON`, so that moving on submits `VALIDATED`.
- */
-export const PORTABLE_LINEAR: TestPackage = {
-  directory: PORTABLE.directory,
-  test: "portable-linear",
-};
-
-/**
- * The test of the package of portable custom interactions whose test part
- * is submitted simultaneously, of `MOON` alone.
- */
-export const PORTABLE_SIMULTANEOUS: TestPackage = {
-  directory: PORTABLE.directory,
-  test: "portable-simultaneous",
-};
-
-/**
- * The package of the player guide's example, `content/moons/`: one item,
- * `MOONS`, whose portable custom interaction counts.
- */
-export const MOONS: TestPackage = {
-  directory: new URL("../../../content/moons/", import.meta.url),
-  test: "moons",
-};
-
-/**
- * The companion tools package, `content/companion-tools/`: two items,
- * `ORBIT`, whose companion materials declare a scientific calculator and a
- * digital material, and `MOONS`, which declares none, as `content/README.md`
- * describes.
- */
-export const COMPANION_TOOLS: TestPackage = {
-  directory: new URL("../../../content/companion-tools/", import.meta.url),
-  test: "companion-tools-mars",
-};
-
-/**
- * The timing package, `content/timing/`: a test part navigated in linear
- * mode, whose first section's time limit elapses 2 s after it starts, in
- * a test that has 5 minutes left 6 s after it starts.
- */
-export const TIMING: TestPackage = {
-  directory: new URL("../../../content/timing/", import.meta.url),
-  test: "timing-planets",
-};
-
-/**
- * The adaptive package, `content/adaptive/`: one adaptive section whose
- * items the test CAT engine selects, a stage of one item and then one of
- * two, each held until `releaseStage` lets it go.
- */
-export const ADAPTIVE: TestPackage = {
-  directory: new URL("../../../content/adaptive/", import.meta.url),
-  test: "adaptive-planets",
-  catEngine: true,
-};
-
-/**
- * The sample package, `content/sample/`: an item of each standard
- * interaction and a portable custom interaction, in a test part submitted
- * individually, the twentieth, `END_ATTEMPT`, holding an end-attempt
- * interaction bound to `HINT`.
- */
-export const SAMPLE: TestPackage = {
-  directory: new URL("../../../content/sample/", import.meta.url),
-  test: "sample",
-};
-
-/**
- * The test of the sample package whose test part is submitted
- * simultaneously, of `END_ATTEMPT` alone.
- */
-export const SAMPLE_SIMULTANEOUS: TestPackage = {
-  directory: SAMPLE.directory,
-  test: "sample-simultaneous",
-};
-
-/**
- * The templates package, `content/templates/`, and its test: templated items, a
- * portable custom interaction that adds two template variables, a branch rule,
- * and a section whose time limit elapses 2 s after it starts.
- */
-export const TEMPLATES: TestPackage = {
-  directory: new URL("../../../content/templates/", import.meta.url),
-  test: "templates-mars",
-};
-
-/**
- * The adaptive test of the templates package: one section, of a 600 s
- * time limit, whose items the test CAT engine selects a stage of one at a
- * time, each held until `releaseStage` lets it go, and whose outcome
- * processing records the durations of the test and of the section.
- */
-export const TEMPLATES_ADAPTIVE: TestPackage = {
-  directory: TEMPLATES.directory,
-  test: "templates-adaptive",
-  catEngine: true,
-};
-
-/** An attempt and a candidate session token for it. */
+/** An attempt, and what a candidate connects to it with. */
 export interface StartedAttempt {
   readonly attempt: string;
   readonly candidateSessionToken: string;
@@ -222,31 +89,28 @@ export async function importedTest(testPackage: TestPackage): Promise<string> {
   if (held !== undefined) {
     return held;
   }
+  const directory = new URL(testPackage.directory, CONTENT);
   const imported = await manage(
     "POST",
     "/v1/packages",
-    packageArchive(testPackage.directory),
+    packageArchive(directory),
   );
   const test = (
     imported["tests"] as { id: string; qti_identifier: string }[]
   ).find(({ qti_identifier }) => qti_identifier === testPackage.test);
   if (test === undefined) {
-    throw new Error(
-      `${testPackage.directory.pathname} holds no test ${testPackage.test}`,
-    );
+    throw new Error(`${directory.pathname} holds no test ${testPackage.test}`);
   }
   return test.id;
 }
 
 /**
- * Delivers the latest version of the test of `testPackage` under
- * `reviewPolicy`, ending at `endsAt`, an RFC 3339 time, where one is given,
+ * Delivers the latest version of the test of `testPackage` with `settings`,
  * importing the package when the tenant does not hold its test.
  */
 export async function deliverPackage(
   testPackage: TestPackage,
-  reviewPolicy: ReviewPolicy = "none",
-  endsAt?: string,
+  settings: DeliverySettings = {},
 ): Promise<string> {
   const test = await importedTest(testPackage);
   const { version } = (await manage("GET", `/v1/tests/${test}`)) as {
@@ -255,21 +119,12 @@ export async function deliverPackage(
   const delivery = await manage("POST", "/v1/deliveries", {
     test,
     test_version: version,
-    review_policy: reviewPolicy,
-    ...(endsAt === undefined ? {} : { ends_at: endsAt }),
+    ...settings,
     ...(testPackage.catEngine === true
       ? { cat_engine_credentials: [testCatEngineCredentials()] }
       : {}),
   });
   return delivery["id"] as string;
-}
-
-/**
- * Delivers the latest version of the repository's planets test, importing
- * the planets package when the tenant does not hold it.
- */
-export function deliverPlanets(): Promise<string> {
-  return deliverPackage(PLANETS);
 }
 
 /**
@@ -291,6 +146,37 @@ export async function startAttempt(
       started["candidate_session_token"] as { token: string }
     ).token,
   };
+}
+
+/** The deliveries that attempts share, by their test and settings. */
+const deliveries = new Map<string, Promise<string>>();
+
+/**
+ * Starts an attempt of the test of `testPackage` for a candidate of its
+ * own. The attempts of one test with the same settings share a delivery,
+ * which the first of them makes; one that ends some seconds from now is
+ * shared by none.
+ */
+export async function startAttemptOf(
+  testPackage: TestPackage,
+  { pnpDocument, endsInSeconds, ...settings }: Opening = {},
+): Promise<StartedAttempt> {
+  let delivery: Promise<string>;
+  if (endsInSeconds === undefined) {
+    const key = JSON.stringify([testPackage, settings]);
+    delivery = deliveries.get(key) ?? deliverPackage(testPackage, settings);
+    deliveries.set(key, delivery);
+  } else {
+    // An import takes seconds, and the time of the delivery runs from here.
+    await importedTest(testPackage);
+    const endsAt = new Date(Date.now() + endsInSeconds * 1000).toISOString();
+    delivery = deliverPackage(testPackage, { ...settings, ends_at: endsAt });
+  }
+  return startAttempt(
+    await delivery,
+    `candidate-${crypto.randomUUID()}`,
+    pnpDocument,
+  );
 }
 
 /**
@@ -315,6 +201,11 @@ export async function suspendAttempt(attempt: string): Promise<void> {
 /** Resumes `attempt` after its suspension. */
 export async function resumeAttempt(attempt: string): Promise<void> {
   await manage("POST", `/v1/attempts/${attempt}/resumption`);
+}
+
+/** Terminates `attempt`, which completes it, as a proctor does. */
+export async function terminateAttempt(attempt: string): Promise<void> {
+  await manage("POST", `/v1/attempts/${attempt}/termination`);
 }
 
 /** The result of the completed attempt `attempt`. */

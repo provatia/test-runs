@@ -2,10 +2,13 @@
  * The shapes of the places of a picture, in its pixels, as the API has them.
  * Whatever is asked of a shape, what comes of it lies within the picture.
  */
-import type { Stated } from "./asked.ts";
+import type { Question } from "@provatia/platform-client";
 
 /** A shape, as the API states it. */
-export type Shape = Stated<"places">["places"][number] extends infer Place
+export type Shape = Extract<
+  Question,
+  { kind: "places" }
+>["places"][number] extends infer Place
   ? Place extends { readonly shape: string }
     ? Omit<Place, "id" | "name">
     : never

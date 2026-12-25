@@ -5,11 +5,12 @@ import {
   type ResponseId,
   type SaveId,
 } from "@provatia/kernel-client";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { OPERATIONS } from "@provatia/kernel-testing/test-packages";
 import { expect, inject, test } from "vitest";
 
 import "../../src/index.ts";
-import "../../src/later-components.ts";
+import "../../src/shell/later-components.ts";
 import { bodyRoot, placeInPage } from "../placed-item.ts";
 
 /**
@@ -19,9 +20,10 @@ import { bodyRoot, placeInPage } from "../placed-item.ts";
 const RED_PLANET = "I2" as ItemKey;
 
 test("the item renderer and the test feedback show the feedback the kernel returns after a submission", async () => {
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS);
   const client = await CandidateClient.connect({
     baseUrl: inject("kernel"),
-    candidateSessionToken: providedAttempt("feedback").candidateSessionToken,
+    candidateSessionToken,
   });
   await client.move({
     save: crypto.randomUUID() as SaveId,

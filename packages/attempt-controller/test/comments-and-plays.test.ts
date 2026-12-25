@@ -62,12 +62,9 @@ test("a play is sent as a play rather than a save, shown at once, and counted on
     expect(controller.snapshot.responses).toEqual({
       PLAYS: { base: { integer: 1 } },
     });
-    await vi.waitFor(
-      () => {
-        expect(kernel.plays).toHaveLength(1);
-      },
-      { timeout: MAX_WAIT_MILLISECONDS },
-    );
+    await vi.waitFor(() => expect(kernel.plays).toHaveLength(1), {
+      timeout: MAX_WAIT_MILLISECONDS,
+    });
     kernel.dropsAcknowledgments = false;
     // The first pause before a request is sent again.
     await pass(1000);

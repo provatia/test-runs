@@ -51,9 +51,7 @@ function hurryClock() {
   const clock = vi
     .spyOn(performance, "now")
     .mockImplementation(() => now() * 10);
-  onTestFinished(() => {
-    clock.mockRestore();
-  });
+  onTestFinished(() => clock.mockRestore());
 }
 
 /**

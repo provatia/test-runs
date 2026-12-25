@@ -1,8 +1,5 @@
 {
   "title": "23 right answers give 80, below 145, whose level appears as ＊",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-14T09:00:00+07:00",
     "seed": 1

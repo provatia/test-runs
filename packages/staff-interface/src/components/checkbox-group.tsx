@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { ChoiceGroup, type ChoiceGroupProps } from "./choice.tsx";
 
 /** The properties of a checkbox group. */
-export interface CheckboxGroupProps<
+interface CheckboxGroupProps<
   Value extends string,
 > extends ChoiceGroupProps<Value> {
   /** The values chosen. */

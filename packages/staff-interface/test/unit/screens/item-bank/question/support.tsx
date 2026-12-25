@@ -10,9 +10,11 @@ import { beforeAll, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH as ITEM_BANK } from "../../../../../src/locales/item-bank/english.ts";
+import {
+  questionStrings,
+  textEditorStrings,
+} from "../../../../../src/locales/part-strings.ts";
 import { ENGLISH } from "../../../../../src/locales/question/english.ts";
-import { questionStrings } from "../../../../../src/locales/question/strings.ts";
-import { textEditorStrings } from "../../../../../src/locales/text-editor/strings.ts";
 import { Parts } from "../../../../../src/navigation/parts.tsx";
 import { screenAt } from "../../../../../src/navigation/paths.ts";
 import { navigate, usePath } from "../../../../../src/navigation/routing.tsx";
@@ -109,9 +111,7 @@ export async function open(path = "/item-bank/questions/new") {
   };
   return {
     host,
-    close: () => {
-      show(null);
-    },
+    close: () => show(null),
     labelled,
     textOf,
     option: (number: number) => textOf(ENGLISH.option(number)),

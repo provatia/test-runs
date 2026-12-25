@@ -26,7 +26,7 @@ function running(id: string, opens: string, waiting: number) {
   } satisfies Partial<ListedExamination>;
 }
 
-/** platform/staff-interface#One filled button of the list */
+/** platform/staff-interface/examinations#One filled button of the list */
 test("the list fills the button of the first examination someone waits in, and otherwise the creation of one", async () => {
   let waiting = 1;
   answerRequests((path) => ({
@@ -54,7 +54,7 @@ test("the list fills the button of the first examination someone waits in, and o
   await expect.poll(filled).toEqual([WORDS.create]);
 });
 
-/** platform/staff-interface#Practice test open for months in the list */
+/** platform/staff-interface/examinations#Practice test open for months in the list */
 test("an open examination whose candidates enter alone stands after those that need someone, and leads to its results", async () => {
   answerRequests((path) => ({
     data: path.includes("state=published")
@@ -82,7 +82,7 @@ test("an open examination whose candidates enter alone stands after those that n
     ]);
 });
 
-/** platform/staff-interface#List of examinations that is not read */
+/** platform/staff-interface/loading#List of examinations that is not read */
 test("a list that is not read is not said to need nobody, and its refusal is said once", async () => {
   refuseRequests((path) => !path.includes("state=draft"));
   const { host } = showScreen(<Examinations scopes={["examinations:write"]} />);
@@ -96,7 +96,7 @@ test("a list that is not read is not said to need nobody, and its refusal is sai
   expect(host.textContent).not.toContain(WORDS.none);
 });
 
-/** platform/staff-interface#Connection lost while a screen follows */
+/** platform/staff-interface/loading#Connection lost while a screen follows */
 test("a connection lost while the list is shown is said once, over the examinations read last", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
@@ -125,7 +125,7 @@ test("a connection lost while the list is shown is said once, over the examinati
   expect(host.textContent).toContain("Planets");
 });
 
-/** platform/staff-interface#Examinations of a new organisation */
+/** platform/staff-interface/examinations#Examinations of a new organisation */
 test("the examinations of an organisation without a test lead an author to a new one, with importing one beside it", async () => {
   answerRequests(() => ({ data: [] }));
   const { host, show } = showScreen(

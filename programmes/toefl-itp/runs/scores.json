@@ -1,8 +1,5 @@
 {
   "title": "A right answer scores 1 and a wrong one 0, each section's points convert to its scaled score by the table the package carries, and the total is the sum of the scaled scores times ten thirds, rounded, with an answer changed and the questions of Reading opened in any order",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-02-06T08:00:00+07:00",
     "seed": 1

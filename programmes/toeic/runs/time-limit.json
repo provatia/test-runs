@@ -1,8 +1,5 @@
 {
   "title": "Questions of Reading open in any order and an answer changes, Reading closes at 75 minutes after it starts, and the answer given before counts",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-12T09:00:00+07:00",
     "seed": 1,

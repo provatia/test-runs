@@ -179,7 +179,7 @@ export function unnamed(
   text: string,
 ): string[] {
   // The few lines that name a spec, since each scenario is looked for anew.
-  const references = (text.match(/[a-z-]+\/[a-z-]+#.*$/gm) ?? []).join("\n");
+  const references = (text.match(/[a-z/-]+#.*$/gm) ?? []).join("\n");
   return [...scenarios].filter(
     (scenario) =>
       !new RegExp(`${RegExp.escape(scenario)}${TITLE_END}`, "m").test(
@@ -197,11 +197,12 @@ export function unknownReferences(
   titles: ReadonlySet<string>,
   files: readonly TrackedFile[],
 ): Finding[] {
-  const names = new Set(
-    specs.map(({ path }) => SPEC_FILE.exec(path)?.[1] ?? ""),
+  // A spec that is gone is named like the others of its directory.
+  const directories = new Set(
+    specs.map(({ path }) => SPEC_FILE.exec(path)?.[1]?.split("/")[0] ?? ""),
   );
   const reference = new RegExp(
-    `(?<![\\w/-])(?:${[...names].map((name) => RegExp.escape(name)).join("|")})#[^\\n\\\\\`":]+?${TITLE_END}`,
+    `(?<![\\w/-])(?:${[...directories].map((name) => RegExp.escape(name)).join("|")})(?:/[a-z-]+)+#[^\\n\\\\\`":]+?${TITLE_END}`,
     "gm",
   );
   return files.flatMap((file) =>
@@ -227,7 +228,7 @@ export function unknownQuotations(
   files: readonly TrackedFile[],
 ): Finding[] {
   const quotation = new RegExp(
-    `\\bspecs/([a-z-]+/[a-z-]+)\`?,?${GAP}("[^"]+"(?:,?${GAP}(?:(?:and|or)${GAP})?"[^"]+")*)`,
+    `\\bspecs/([a-z-]+(?:/[a-z-]+)+)\`?,?${GAP}("[^"]+"(?:,?${GAP}(?:(?:and|or)${GAP})?"[^"]+")*)`,
     "g",
   );
   const gaps = new RegExp(GAP, "g");

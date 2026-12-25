@@ -1,4 +1,4 @@
-import { MATHML_NAMESPACE } from "../item/content-document.js";
+import { MATHML_NAMESPACE } from "../content/content-document.js";
 import { languageOf } from "./languages.js";
 import { speak } from "./speech.js";
 import { type SpokenSettings, spokenSettings } from "./spoken-settings.js";
@@ -185,9 +185,7 @@ function readSegments(
  */
 function play(recording: HTMLAudioElement, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    const done = () => {
-      resolve();
-    };
+    const done = () => resolve();
     recording.addEventListener("ended", done, { once: true });
     recording.addEventListener("error", done, { once: true });
     signal.addEventListener(

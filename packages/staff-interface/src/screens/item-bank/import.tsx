@@ -20,8 +20,8 @@ import {
   Rows,
 } from "../../components/index.ts";
 import { Form, onceSent } from "../../forms/form.tsx";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
 
@@ -91,14 +91,7 @@ export function ImportPackage(): ReactNode {
       title={words.import}
       parent={{ to: "/item-bank", title: strings.areas.itemBank }}
     >
-      <Form
-        operation={importing}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void importFile();
-        }}
-      >
+      <Form operation={importing} rules={rules} onSubmit={importFile}>
         <FileField
           label={strings.files.choose}
           emptyText={strings.files.none}

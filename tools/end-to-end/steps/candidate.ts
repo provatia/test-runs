@@ -3,7 +3,7 @@
  * and in the player they show, in English.
  */
 import { expect, type Page } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
+import { endTest } from "@provatia/player-testing/end-test";
 
 /** Enters `accessCode` on the entry page. */
 export async function enterCode(page: Page, accessCode: string): Promise<void> {

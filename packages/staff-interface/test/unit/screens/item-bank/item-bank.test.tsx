@@ -29,7 +29,7 @@ import {
   showScreen,
 } from "../../../support.tsx";
 
-/** platform/staff-interface#Preview while the kernel is out of reach */
+/** platform/staff-interface/questions#Preview while the kernel is out of reach */
 test("a preview that no option would mend is offered again, and asks for no option", async () => {
   const requests = answerRequests((path) =>
     path.endsWith("/description")
@@ -202,7 +202,7 @@ test.for([true, false])(
   },
 );
 
-/** platform/staff-interface#Item written for another system */
+/** platform/staff-interface/questions#Item written for another system */
 test("what of a version cannot be run is told in plain words, with its place", () => {
   const { host } = showScreen(
     <NotRun
@@ -217,7 +217,7 @@ test("what of a version cannot be run is told in plain words, with its place", (
   );
 });
 
-/** platform/staff-interface#Kinds of question of a test */
+/** platform/staff-interface/questions#Kinds of question of a test */
 test("the page of a test names the kinds of question it asks", async () => {
   answerRequests((path) =>
     path.endsWith("/description")
@@ -250,7 +250,7 @@ test("the page of a test names the kinds of question it asks", async () => {
     );
 });
 
-/** platform/staff-interface#Item written for another system */
+/** platform/staff-interface/questions#Item written for another system */
 test.for([true, false])(
   "an item is offered for preview unless a part of it is another system's: %s",
   async (isOfAnother) => {
@@ -336,7 +336,7 @@ test("a search that is refused says so once, and not that nothing was found", as
   expect(host.textContent).not.toContain(words.noMatch);
 });
 
-/** platform/staff-interface#Earlier version of a test opened */
+/** platform/staff-interface/questions#Earlier version of a test opened */
 test.for([
   [
     "test",
@@ -418,7 +418,7 @@ test.for([
   },
 );
 
-/** platform/staff-interface#Question set whose last change was cut off */
+/** platform/staff-interface/tests#Question set whose last change was cut off */
 test("the page of a question set whose last change was cut off says so and leads to changing it again", async () => {
   answerRequests((path) =>
     path.startsWith("/v1/question-sets/")

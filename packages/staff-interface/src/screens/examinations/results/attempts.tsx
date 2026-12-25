@@ -14,17 +14,17 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useMemo } from "react";
 
-import type { Pages } from "../../../api/loading.ts";
+import type { Pages } from "../../../api/lists.ts";
 import { Row } from "../../../components/index.ts";
 import { grouped } from "../../../language/grouped.ts";
-import { shownMoment } from "../../../language/time.ts";
+import type { Language } from "../../../locales/locale.ts";
+import { useLanguage } from "../../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
   examinationsStrings,
-} from "../../../locales/examinations/strings.ts";
-import type { Language } from "../../../locales/locale.ts";
-import { useLanguage } from "../../../locales/localization.tsx";
+} from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
+import { shownMoment } from "../../../time/shown.ts";
 
 /** An attempt, with the entry that made it. */
 export interface AttemptOf<Value extends ResultsOfEntry> {
@@ -90,11 +90,11 @@ function Reports({
         <li key={number}>
           {withdrawn === undefined
             ? words.reportIssued(
-                grouped(number, " "),
+                grouped(number),
                 shownMoment(issued, language, false),
               )
             : words.reportWithdrawn(
-                grouped(number, " "),
+                grouped(number),
                 shownMoment(issued, language, false),
                 shownMoment(withdrawn, language, false),
               )}

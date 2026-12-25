@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { ENGLISH } from "../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../src/locales/examinations/english.ts";
 import { ENGLISH as SETTINGS } from "../../src/locales/settings/english.ts";
-import { HOUR_MILLISECONDS } from "../../src/time-units.ts";
+import { HOUR_MILLISECONDS } from "../../src/time/units.ts";
 import {
   enrolledMember,
   importMarkedPackage,
@@ -93,7 +93,7 @@ async function printSlips(page: Page, id: string) {
   return page.locator(".staff-slips li");
 }
 
-/** platform/staff-interface#Screen of one room */
+/** platform/staff-interface/invigilation#Screen of one room */
 test("with a room chosen, the invigilation screen lists its entries alone, and the control that admits everyone admits those who wait there", async ({
   page,
   baseURL,
@@ -134,7 +134,7 @@ test("with a room chosen, the invigilation screen lists its entries alone, and t
   ]);
 });
 
-/** platform/staff-interface#Whole room paused */
+/** platform/staff-interface/invigilation#Whole room paused */
 test("with a room chosen, a pause of the whole room suspends the attempts of that room alone", async ({
   page,
   baseURL,
@@ -232,7 +232,7 @@ test("a room is saved though the entry is read slowly, the change sent on what w
   expect(await asStaff<Entry>("GET", entry)).toMatchObject({ room: "Lab 2" });
 });
 
-/** platform/staff-interface#Settings changed by two people */
+/** platform/staff-interface/actions#Settings changed by two people */
 test("a room saved after a colleague gave another is refused in plain words, and saved once asked again", async ({
   page,
 }) => {
@@ -260,7 +260,7 @@ test("a room saved after a colleague gave another is refused in plain words, and
 });
 
 /**
- * platform/staff-interface#Slips the day before
+ * platform/staff-interface/examinations#Slips the day before
  * platform/audit#Photo returned to an administrator
  */
 test("slips printed the afternoon before hold each candidate's photo, and each photo printed is recorded", async ({
@@ -320,7 +320,7 @@ test("slips printed from the browser's own menu hold each candidate's photo", as
   await expect(photos.first()).toBeVisible();
 });
 
-/** platform/staff-interface#Slips printed two days before */
+/** platform/staff-interface/examinations#Slips printed two days before */
 test("slips printed two days before say from when the photo is printed, and hold none", async ({
   page,
   baseURL,
@@ -339,7 +339,7 @@ test("slips printed two days before say from when the photo is printed, and hold
   await expect(page.locator(".staff-slip-photo")).toHaveCount(0);
 });
 
-/** platform/staff-interface#Slips of one room */
+/** platform/staff-interface/examinations#Slips of one room */
 test("an invigilator assigned to a room prints the slips of its candidates, and the pages say that the others print theirs", async ({
   page,
   baseURL,

@@ -161,27 +161,31 @@ function entered(context: AttemptContext): readonly Variable[] {
   );
 }
 
+/**
+ * The values `context` gives its variables, by name, without those that no
+ * field can show.
+ */
+export function contextValues(
+  context: AttemptContext,
+): Readonly<Record<string, QtiValue>> {
+  return Object.fromEntries(
+    entered(context).map(({ name, baseType, value }) => [
+      name,
+      baseType === "identifiers"
+        ? { list: { identifier: value.split(/[\s,]+/).filter(Boolean) } }
+        : { base: { [baseType]: valueOf(baseType, value) } },
+    ]),
+  );
+}
+
 /** The members of a request that state `context`. */
 export function contextMembers(context: AttemptContext): ContextMembers {
-  const variables = entered(context);
+  const values = contextValues(context);
   return {
     ...(context.environment === ""
       ? {}
       : { environment_identifier: context.environment }),
-    ...(variables.length === 0
-      ? {}
-      : {
-          context_values: Object.fromEntries(
-            variables.map(({ name, baseType, value }) => [
-              name,
-              baseType === "identifiers"
-                ? {
-                    list: { identifier: value.split(/[\s,]+/).filter(Boolean) },
-                  }
-                : { base: { [baseType]: valueOf(baseType, value) } },
-            ]),
-          ),
-        }),
+    ...(Object.keys(values).length === 0 ? {} : { context_values: values }),
   };
 }
 
@@ -263,9 +267,7 @@ export function ContextFields({
           name="environment_identifier"
           autoComplete="off"
           value={context.environment}
-          onChange={(environment) => {
-            onChange({ ...context, environment });
-          }}
+          onChange={(environment) => onChange({ ...context, environment })}
           {...errorAt(refusal, rules, "/environment_identifier")}
         />
       ) : null}
@@ -283,9 +285,7 @@ export function ContextFields({
               name={`variable-${String(index)}`}
               autoComplete="off"
               value={variable.name}
-              onChange={(name) => {
-                change(variable.key, { name });
-              }}
+              onChange={(name) => change(variable.key, { name })}
               {...errorAt(refusal, rules, pointerOf(variable.name))}
             />
             <Select<BaseType>
@@ -295,18 +295,14 @@ export function ContextFields({
                 value: baseType,
                 label: words.baseTypes[baseType],
               }))}
-              onChange={(baseType) => {
-                change(variable.key, { baseType });
-              }}
+              onChange={(baseType) => change(variable.key, { baseType })}
             />
             <TextField
               label={words.variableValue}
               name={`value-${String(index)}`}
               autoComplete="off"
               value={variable.value}
-              onChange={(value) => {
-                change(variable.key, { value });
-              }}
+              onChange={(value) => change(variable.key, { value })}
             />
             <Button
               label={words.removeVariable(variable.name || String(index + 1))}

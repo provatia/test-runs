@@ -31,7 +31,8 @@ pub(super) struct ItemInstance {
     pub(super) template_defaults: BTreeMap<Identifier, VariableValue>,
     /// Its session, or `None` while the candidate was never at the item,
     /// whose session is derived from the seed and the template defaults
-    /// when needed ([`TestSession::derived_session`]).
+    /// when needed
+    /// ([`TestSession::derived_session`](super::TestSession::derived_session)).
     pub(super) session: Option<ItemSession>,
 }
 

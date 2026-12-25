@@ -2,12 +2,9 @@
 //! attempt.
 
 use crate::content::CommonAttributes;
-use crate::content::walk::walk_fields;
 use crate::diagnostics::Location;
-use crate::read::{Attributes, Children, Read, Reporter};
+use crate::element::element;
 use crate::simple_types::{Identifier, Lexical};
-use crate::write::{WriteXml, Writer, WrittenAttributes};
-use crate::xml::Element;
 
 /// A `qti-end-attempt-interaction`: a control, typically asking for a
 /// hint, that ends the attempt and sets its response variable to true.
@@ -28,35 +25,6 @@ pub struct EndAttemptInteraction {
     pub location: Location,
 }
 
-impl EndAttemptInteraction {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let response_identifier = attributes.required(reporter, "response-identifier");
-        let title = attributes.required(reporter, "title");
-        let count_attempt = attributes.optional(reporter, "count-attempt");
-        let common = CommonAttributes::read(reporter, attributes);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            response_identifier: response_identifier?,
-            title: title?,
-            count_attempt: count_attempt?,
-            attributes: common?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for EndAttemptInteraction {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("response-identifier", &self.response_identifier)
-            .with("title", &self.title)
-            .with_optional("count-attempt", self.count_attempt.as_ref());
-        writer.empty(
-            "qti-end-attempt-interaction",
-            self.attributes.written(attributes),
-        );
-    }
-}
-
-walk_fields!(part EndAttemptInteraction {});
+element!(part EndAttemptInteraction at location = "qti-end-attempt-interaction" [
+    response_identifier, title, count_attempt, ..attributes
+] {});

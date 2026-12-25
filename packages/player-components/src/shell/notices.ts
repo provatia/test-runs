@@ -8,7 +8,7 @@ import { NOTICE } from "@provatia/tokens/parts/notice";
 import { css, html, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
-import { heldFor } from "../interactions/values.js";
+import { heldFor } from "../content/response-values.js";
 import type { QuestionNumbers } from "../locales/locale.js";
 import { numbersOf, questionsOf } from "./questions.js";
 import { TEXT_STYLES } from "./text-styles.js";

@@ -1,10 +1,10 @@
 /**
- * The requests of the API a staff session makes. One that is refused
- * because the staff session has ended says so to the whole interface, which
- * then asks the staff member to sign in again
- * (`specs/platform/staff-interface` "Ended staff session"). One that asks who
- * the staff member is waits until they have said so, and is then sent again
- * as it was ("Confirmation where it is asked for"). A read for which the
+ * The requests of the API a staff session makes. One that is refused because
+ * the staff session has ended says so to the whole interface, which then asks
+ * the staff member to sign in again
+ * (`specs/platform/staff-interface/navigation` "Ended staff session"). One that
+ * asks who the staff member is waits until they have said so, and is then sent
+ * again as it was ("Confirmation where it is asked for"). A read for which the
  * assessment platform has no room is sent again when it says so ("Reads sent
  * again").
  */
@@ -166,4 +166,52 @@ export async function requestFile(
 ): Promise<Answer<Blob>> {
   const sent = repeatable(method, options);
   return answered(() => sendForFile(method, path, sent), act);
+}
+
+/** A page of a list of the API. */
+export interface Page<Value> {
+  readonly data: readonly Value[];
+  readonly next_cursor?: string;
+}
+
+/** `path` with the query parameter `name` set to `value`. */
+export function withParameter(
+  path: string,
+  name: string,
+  value: string,
+): string {
+  return `${path}${path.includes("?") ? "&" : "?"}${name}=${encodeURIComponent(value)}`;
+}
+
+/**
+ * Reads every entry of the list `path`, a page after another, each once its
+ * cursor is known. `onPage` is given the entries read so far. Answers with
+ * them, or with the refusal of a page.
+ */
+export async function readEvery<Value>(
+  path: string,
+  {
+    signal,
+    onPage,
+  }: {
+    readonly signal?: AbortSignal;
+    readonly onPage?: (entries: readonly Value[]) => void;
+  } = {},
+): Promise<Answer<readonly Value[]>> {
+  const entries: Value[] = [];
+  let cursor: string | undefined;
+  do {
+    const answer = await request<Page<Value>>(
+      "GET",
+      cursor === undefined ? path : withParameter(path, "cursor", cursor),
+      signal === undefined ? {} : { signal },
+    );
+    if (!answer.ok) {
+      return answer;
+    }
+    entries.push(...answer.value.data);
+    cursor = answer.value.next_cursor;
+    onPage?.([...entries]);
+  } while (cursor !== undefined);
+  return { ok: true, value: entries };
 }

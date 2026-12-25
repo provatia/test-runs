@@ -57,12 +57,9 @@ test("an attempt whose test part closes before the next opens shows no item, the
   const kernel = new ScriptedKernel();
   const controller = await kernel.open(storeForEnvironment("awaiting-part"));
   try {
-    await vi.waitFor(
-      () => {
-        expect(kernel.waitingRequests).toBe(1);
-      },
-      { timeout: MAX_WAIT_MILLISECONDS },
-    );
+    await vi.waitFor(() => expect(kernel.waitingRequests).toBe(1), {
+      timeout: MAX_WAIT_MILLISECONDS,
+    });
     kernel.awaitTestPart(ENGLISH, 900);
     const awaiting = await firstSnapshot(
       controller,

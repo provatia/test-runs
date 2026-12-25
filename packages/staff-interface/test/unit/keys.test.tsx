@@ -21,12 +21,7 @@ function Screen({ onPress }: { readonly onPress: () => void }): ReactNode {
       <p>{isOn ? "on" : "off"}</p>
       <input aria-label="Comment" />
       <textarea aria-label="Answer" readOnly value="Rust." />
-      <button
-        type="button"
-        onClick={() => {
-          setIsOn(!isOn);
-        }}
-      >
+      <button type="button" onClick={() => setIsOn(!isOn)}>
         Turn
       </button>
     </>

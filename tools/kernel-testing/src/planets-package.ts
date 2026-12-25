@@ -1,14 +1,7 @@
-/**
- * The planets package, `content/planets/`, which `content/README.md` describes,
- * and the items its test presents, read from its documents.
- */
+/** The items that the planets test presents, read from its package. */
 import { readFileSync } from "node:fs";
 
-/** The planets package's directory. */
-export const PLANETS_PACKAGE = new URL(
-  "../../../content/planets/",
-  import.meta.url,
-);
+import { CONTENT, PLANETS } from "./test-packages.ts";
 
 /** An item of the planets test. */
 interface PlanetsItem {
@@ -39,8 +32,8 @@ function onlyMatch(document: string, pattern: RegExp, path: string): string {
  * document in another form makes it throw.
  */
 export function planetsItems(): readonly PlanetsItem[] {
-  const read = (path: string) =>
-    readFileSync(new URL(path, PLANETS_PACKAGE), "utf8");
+  const directory = new URL(PLANETS.directory, CONTENT);
+  const read = (path: string) => readFileSync(new URL(path, directory), "utf8");
   const references = [
     ...read("test.xml").matchAll(
       /<qti-assessment-item-ref\b[^>]*\shref="([^"]*)"/g,

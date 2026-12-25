@@ -8,12 +8,13 @@ use crate::catalog::CatalogInfo;
 use crate::content::walk::walk_fields;
 use crate::content::{CommonAttributes, ContentModel, FlowStatic, Kind, Recognized};
 use crate::diagnostics::Location;
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::unsafe_markup::Url;
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{ElementType, NamedElement, element};
 use crate::extension::ExtensionElement;
-use crate::read::{self, Attributes, Children, Read, Reporter};
 use crate::simple_types::Identifier;
 use crate::stylesheet::Stylesheet;
-use crate::validate::unsafe_markup::Url;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::{Element, QTI};
 
 /// A `qti-portable-custom-interaction`: an interaction implemented by
@@ -48,6 +49,13 @@ pub struct PortableCustomInteraction {
     /// Where it was read from.
     pub location: Location,
 }
+
+element!(part PortableCustomInteraction at location = "qti-portable-custom-interaction" [
+    response_identifier, custom_interaction_type_identifier, module, ..attributes
+] {
+    prompt, interaction_modules, interaction_markup, template_variables, context_variables,
+    stylesheets, catalog_info
+});
 
 impl PortableCustomInteraction {
     /// The properties its modules are given: each of its `data-` attributes
@@ -132,79 +140,7 @@ impl PortableCustomInteraction {
             .filter(|name| met.insert(*name))
             .collect()
     }
-
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let response_identifier = attributes.required(reporter, "response-identifier");
-        let custom_interaction_type_identifier =
-            attributes.required(reporter, "custom-interaction-type-identifier");
-        let module = attributes.optional(reporter, "module");
-        let common = CommonAttributes::read(reporter, attributes);
-        let mut children = Children::new(reporter, element);
-        let prompt = children.read_optional(reporter, "qti-prompt", Prompt::read);
-        let interaction_modules = children.read_optional(
-            reporter,
-            "qti-interaction-modules",
-            InteractionModules::read,
-        );
-        let interaction_markup =
-            children.required(reporter, "qti-interaction-markup", InteractionMarkup::read);
-        let template_variables =
-            children.each(reporter, "qti-template-variable", TemplateVariable::read);
-        let context_variables =
-            children.each(reporter, "qti-context-variable", ContextVariable::read);
-        let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
-        children.finish(reporter);
-        Ok(Self {
-            response_identifier: response_identifier?,
-            custom_interaction_type_identifier: custom_interaction_type_identifier?,
-            module: module?,
-            attributes: common?,
-            prompt: prompt?,
-            interaction_modules: interaction_modules?,
-            interaction_markup: interaction_markup?,
-            template_variables: template_variables?,
-            context_variables: context_variables?,
-            stylesheets: stylesheets?,
-            catalog_info: catalog_info?,
-            location: Location::of(element),
-        })
-    }
 }
-
-impl WriteXml for PortableCustomInteraction {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("response-identifier", &self.response_identifier)
-            .with(
-                "custom-interaction-type-identifier",
-                &self.custom_interaction_type_identifier,
-            )
-            .with_optional("module", self.module.as_ref());
-        writer.elements(
-            "qti-portable-custom-interaction",
-            self.attributes.written(attributes),
-            |writer| {
-                write::each(writer, self.prompt.as_slice());
-                write::each(writer, self.interaction_modules.as_slice());
-                self.interaction_markup.write(writer);
-                write::each(writer, &self.template_variables);
-                write::each(writer, &self.context_variables);
-                write::each(writer, &self.stylesheets);
-                write::each(writer, self.catalog_info.as_slice());
-            },
-        );
-    }
-}
-
-walk_fields!(part PortableCustomInteraction {
-    prompt,
-    interaction_modules,
-    interaction_markup,
-    stylesheets,
-    catalog_info
-});
 
 /// A `qti-interaction-modules`: where the modules of a portable custom
 /// interaction are loaded from.
@@ -221,39 +157,9 @@ pub struct InteractionModules {
     pub modules: Vec<InteractionModule>,
 }
 
-impl InteractionModules {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let primary_configuration = attributes.optional(reporter, "primary-configuration");
-        let secondary_configuration = attributes.optional(reporter, "secondary-configuration");
-        attributes.finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let modules =
-            children.at_least_one(reporter, "qti-interaction-module", InteractionModule::read);
-        children.finish(reporter);
-        Ok(Self {
-            primary_configuration: primary_configuration?.map(|Url(url)| url),
-            secondary_configuration: secondary_configuration?.map(|Url(url)| url),
-            modules: modules?,
-        })
-    }
-}
-
-impl WriteXml for InteractionModules {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("primary-configuration", self.primary_configuration.as_ref())
-            .with_optional(
-                "secondary-configuration",
-                self.secondary_configuration.as_ref(),
-            );
-        writer.elements("qti-interaction-modules", attributes, |writer| {
-            write::each(writer, &self.modules);
-        });
-    }
-}
-
-walk_fields!(part InteractionModules {});
+element!(part InteractionModules = "qti-interaction-modules" [
+    primary_configuration as Url, secondary_configuration as Url
+] { #[non_empty] modules });
 
 /// A `qti-interaction-module`: one module a portable custom interaction
 /// loads.
@@ -269,31 +175,11 @@ pub struct InteractionModule {
     pub fallback_path: Option<String>,
 }
 
-impl InteractionModule {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let id = attributes.required(reporter, "id");
-        let primary_path = attributes.optional(reporter, "primary-path");
-        let fallback_path = attributes.optional(reporter, "fallback-path");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            id: id?,
-            primary_path: primary_path?.map(|Url(url)| url),
-            fallback_path: fallback_path?.map(|Url(url)| url),
-        })
-    }
-}
+element!(InteractionModule = "qti-interaction-module" [
+    id, primary_path as Url, fallback_path as Url
+] {});
 
-impl WriteXml for InteractionModule {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("id", &self.id)
-            .with_optional("primary-path", self.primary_path.as_ref())
-            .with_optional("fallback-path", self.fallback_path.as_ref());
-        writer.empty("qti-interaction-module", attributes);
-    }
-}
+walk_fields!(InteractionModule {});
 
 /// A `qti-interaction-markup`: the markup a portable custom interaction's
 /// modules may render.
@@ -305,7 +191,7 @@ pub struct InteractionMarkup {
     pub templates: Vec<Template>,
 }
 
-impl InteractionMarkup {
+impl ElementType for InteractionMarkup {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         Attributes::new(element).finish(reporter);
         let mut children = Children::new(reporter, element);
@@ -329,19 +215,18 @@ impl InteractionMarkup {
             templates,
         })
     }
-}
 
-impl WriteXml for InteractionMarkup {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements(
-            "qti-interaction-markup",
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        writer.children(
+            name,
             WrittenAttributes::new(),
-            |writer| {
-                write::each(writer, &self.content);
-                write::each(writer, &self.templates);
-            },
+            &[&self.content, &self.templates],
         );
     }
+}
+
+impl NamedElement for InteractionMarkup {
+    const NAME: &'static str = "qti-interaction-markup";
 }
 
 walk_fields!(InteractionMarkup { content, templates });
@@ -365,9 +250,7 @@ impl Template {
 
 impl WriteXml for Template {
     fn write(&self, writer: &mut Writer) {
-        writer.elements("template", WrittenAttributes::new(), |writer| {
-            write::each(writer, &self.content);
-        });
+        writer.children("template", WrittenAttributes::new(), &[&self.content]);
     }
 }
 
@@ -383,26 +266,9 @@ pub struct TemplateVariable {
     pub location: Location,
 }
 
-impl TemplateVariable {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let template_identifier = attributes.required(reporter, "template-identifier");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            template_identifier: template_identifier?,
-            location: Location::of(element),
-        })
-    }
-}
+element!(TemplateVariable at location = "qti-template-variable" [template_identifier] {});
 
-impl WriteXml for TemplateVariable {
-    fn write(&self, writer: &mut Writer) {
-        let attributes =
-            WrittenAttributes::new().with("template-identifier", &self.template_identifier);
-        writer.empty("qti-template-variable", attributes);
-    }
-}
+walk_fields!(TemplateVariable {});
 
 /// A `qti-context-variable`: a context variable whose value the modules of
 /// a portable custom interaction receive when they start.
@@ -414,25 +280,9 @@ pub struct ContextVariable {
     pub location: Location,
 }
 
-impl ContextVariable {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            location: Location::of(element),
-        })
-    }
-}
+element!(ContextVariable at location = "qti-context-variable" [identifier] {});
 
-impl WriteXml for ContextVariable {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new().with("identifier", &self.identifier);
-        writer.empty("qti-context-variable", attributes);
-    }
-}
+walk_fields!(ContextVariable {});
 
 /// The name of the member of HTML's `dataset` for the attribute named
 /// `data-` and `name`: each `-` followed by an ASCII lower-case letter

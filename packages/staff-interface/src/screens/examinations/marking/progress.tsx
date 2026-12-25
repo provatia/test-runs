@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { useLoaded } from "../../../api/loading.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button, Row, Rows } from "../../../components/index.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { questionName } from "../question.ts";
 import { FOLLOWED_AFTER_MILLISECONDS } from "../stage.ts";
@@ -50,10 +50,7 @@ export function Progress({
         questionName(item, areaStrings),
       )}
       variant={purpose === "mark" ? "primary" : "secondary"}
-      onPress={() => {
-        // The operation shows a refusal, and never rejects.
-        void next(item.item, purpose);
-      }}
+      onPress={() => next(item.item, purpose)}
     >
       {words.takes[purpose]}
     </Button>

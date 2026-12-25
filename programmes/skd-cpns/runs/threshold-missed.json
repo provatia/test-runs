@@ -1,8 +1,5 @@
 {
   "title": "TKP of 165, one short of its threshold, fails, whatever TWK and TIU",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1

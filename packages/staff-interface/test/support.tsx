@@ -10,15 +10,17 @@ import { expect, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { Drafts } from "../src/forms/draft-store.tsx";
-import { accessNeedsStrings } from "../src/locales/access-needs/strings.ts";
-import { candidatesStrings } from "../src/locales/candidates/strings.ts";
-import { csvImportStrings } from "../src/locales/csv-import/strings.ts";
 import { ENGLISH } from "../src/locales/english.ts";
-import { examinationsStrings } from "../src/locales/examinations/strings.ts";
-import { itemBankStrings } from "../src/locales/item-bank/strings.ts";
 import { LocaleContext } from "../src/locales/localization.tsx";
-import { newTestStrings } from "../src/locales/new-test/strings.ts";
-import { settingsStrings } from "../src/locales/settings/strings.ts";
+import {
+  accessNeedsStrings,
+  candidatesStrings,
+  csvImportStrings,
+  examinationsStrings,
+  itemBankStrings,
+  newTestStrings,
+  settingsStrings,
+} from "../src/locales/part-strings.ts";
 
 // A screen is shown at once, as it is where its area was loaded before.
 await itemBankStrings.load("en");
@@ -115,9 +117,7 @@ export function answerRequests(
         given instanceof Response ? given : Response.json(given),
       );
     });
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   return () => paths;
 }
 

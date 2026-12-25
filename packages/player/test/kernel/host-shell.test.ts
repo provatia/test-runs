@@ -1,4 +1,6 @@
 import { AttemptController, memoryStore } from "@provatia/attempt-controller";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { TIMING } from "@provatia/kernel-testing/test-packages";
 import {
   LIMIT_TEST_MILLISECONDS,
   LIMIT_WAIT_MILLISECONDS,
@@ -10,7 +12,7 @@ import {
   ResponseChangedEvent,
 } from "@provatia/player-components";
 import { expect, inject, onTestFinished, test } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { textOf } from "./placed-player.ts";
 
@@ -19,14 +21,12 @@ test(
   "a host's own layout of the item renderer and the timers, without the navigation, shows items and timers, and the host moves the candidate through the attempt controller",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startTimedAttempt();
+    const { candidateSessionToken } = await startAttemptOf(TIMING);
     const controller = await AttemptController.open(
       { baseUrl: inject("kernel"), candidateSessionToken },
       { store: memoryStore() },
     );
-    onTestFinished(() => {
-      controller.close();
-    });
+    onTestFinished(() => controller.close());
 
     // The host's layout: the timers beside the item, and a control of its
     // own that moves on.
@@ -42,9 +42,7 @@ test(
     onward.textContent = "Onward";
     layout.append(timers, item, onward);
     document.body.append(layout);
-    onTestFinished(() => {
-      layout.remove();
-    });
+    onTestFinished(() => layout.remove());
     const show = () => {
       const { snapshot } = controller;
       timers.timers = snapshot.timers;

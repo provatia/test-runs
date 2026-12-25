@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 
 import { Button } from "../src/components/button.tsx";
 import { Dialog, type DialogProps } from "../src/components/dialog.tsx";
-import { NO_RESPONSE, RightToLeftPage } from "./support.tsx";
+import { RightToLeftPage } from "./support.tsx";
 
 /** Why the dialog has no story of a state of a field. */
 const NO_VALUE =
@@ -14,22 +14,12 @@ function OpenedDialog(props: DialogProps): ReactNode {
   const [isOpen, setIsOpen] = useState(true);
   return (
     <>
-      <Button
-        onPress={() => {
-          setIsOpen(true);
-        }}
-      >
-        Release results
-      </Button>
+      <Button onPress={() => setIsOpen(true)}>Release results</Button>
       {isOpen ? (
         <Dialog
           {...props}
-          onConfirm={() => {
-            setIsOpen(false);
-          }}
-          onCancel={() => {
-            setIsOpen(false);
-          }}
+          onConfirm={() => setIsOpen(false)}
+          onCancel={() => setIsOpen(false)}
         />
       ) : null}
     </>
@@ -59,12 +49,6 @@ const META: Meta<typeof Dialog> = {
       disabled:
         "A dialog asks only for an action that is possible, so both its buttons act.",
       invalid: NO_VALUE,
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": NO_VALUE,
-      review: NO_RESPONSE,
     },
   },
   args: {

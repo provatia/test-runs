@@ -3,6 +3,7 @@
  * microphone, which the browser grants the page as a candidate allows it.
  */
 import { expect, type Page } from "@playwright/test";
+import { fakeMicrophone } from "@provatia/browser-testing/microphone";
 import {
   ENGLISH as PLAYER_ENGLISH,
   INDONESIAN as PLAYER_INDONESIAN,
@@ -18,7 +19,6 @@ import {
   deviceCheckOf,
   enterCode,
   expectPage,
-  fakeMicrophone,
   ORGANIZATION,
   publishedExamination,
   startPage,
@@ -26,10 +26,7 @@ import {
   withdraw,
 } from "./support.ts";
 
-/** The English strings of the pages. */
-const STRINGS = ENGLISH.strings;
-
-test.use(fakeMicrophone(true));
+test.use({ launchOptions: fakeMicrophone(true) });
 
 /** The name of the player's control of the volume, in English. */
 const VOLUME = PLAYER_ENGLISH.strings.media.volume;
@@ -118,7 +115,7 @@ function heldMedia(page: Page) {
   });
 }
 
-for (const [browserLocale, { language, strings }, player] of [
+for (const [browserLocale, strings, player] of [
   ["en-US", ENGLISH, PLAYER_ENGLISH],
   ["id-ID", INDONESIAN, PLAYER_INDONESIAN],
 ] as const) {
@@ -133,7 +130,7 @@ for (const [browserLocale, { language, strings }, player] of [
      * platform/candidate-interface#Check by keyboard and screen reader
      * platform/candidate-interface#Device check
      */
-    test(`a candidate in ${language} plays the sound, records 5 seconds, and hears them back with the keyboard alone, each step taking the focus and each sound said, but no second of the recording, and is then shown Start`, async ({
+    test(`a candidate in ${player.language} plays the sound, records 5 seconds, and hears them back with the keyboard alone, each step taking the focus and each sound said, but no second of the recording, and is then shown Start`, async ({
       page,
     }) => {
       const examination = await publishedExamination("nothing", {
@@ -203,7 +200,7 @@ test("the sample and the recording are played by an audio element, the recording
   page,
 }) => {
   await holdMedia(page);
-  const words = STRINGS.deviceCheck;
+  const words = ENGLISH.deviceCheck;
   const examination = await publishedExamination("nothing", {
     deviceCheck: "sound_and_microphone",
   });
@@ -241,7 +238,7 @@ test("the sample and the recording are played by an audio element, the recording
     sounds: 0,
   });
   await start.click();
-  await expectPage(page, STRINGS.attempt.title);
+  await expectPage(page, ENGLISH.attempt.title);
   await expect(page.locator("provatia-device-check")).toHaveCount(0);
 });
 
@@ -249,7 +246,7 @@ test("the sample and the recording are played by an audio element, the recording
 test("a candidate who presses twice that they heard the sound has not started", async ({
   page,
 }) => {
-  const words = STRINGS.deviceCheck;
+  const words = ENGLISH.deviceCheck;
   const examination = await publishedExamination("nothing", {
     deviceCheck: "sound",
   });
@@ -269,14 +266,14 @@ test("a candidate who presses twice that they heard the sound has not started", 
 
   expect(sent).not.toContain("POST /v1/entry/attempts");
   await start.click();
-  await expectPage(page, STRINGS.attempt.title);
+  await expectPage(page, ENGLISH.attempt.title);
 });
 
 /** platform/candidate-interface#Sound not heard */
 test("a candidate who did not hear the sound is told to tell the invigilator, and is shown Start once they go on without the check", async ({
   page,
 }) => {
-  const words = STRINGS.deviceCheck;
+  const words = ENGLISH.deviceCheck;
   const examination = await publishedExamination("nothing", {
     deviceCheck: "sound_and_microphone",
   });
@@ -291,7 +288,7 @@ test("a candidate who did not hear the sound is told to tell the invigilator, an
   await expect(step).toBeFocused();
   await expect(button(words.again)).toBeVisible();
   await expect(start).toHaveCount(0);
-  await checkScreen(page, STRINGS, [
+  await checkScreen(page, ENGLISH, [
     CANDIDATE_NAME,
     examination.reference,
     examination.title,
@@ -300,7 +297,7 @@ test("a candidate who did not hear the sound is told to tell the invigilator, an
   await button(words.goOn).click();
   await expect(step).toHaveText(words.skipped);
   await start.click();
-  await expectPage(page, STRINGS.attempt.title);
+  await expectPage(page, ENGLISH.attempt.title);
 });
 
 /** platform/candidate-interface#Computer without a sound output */
@@ -314,7 +311,7 @@ test("a candidate whose browser plays no sound to its end is asked whether they 
       }
     };
   });
-  const words = STRINGS.deviceCheck;
+  const words = ENGLISH.deviceCheck;
   const examination = await publishedExamination("nothing", {
     deviceCheck: "sound",
   });
@@ -345,7 +342,7 @@ test("a candidate whose browser lets no page set the volume is offered no contro
       }
     };
   });
-  const words = STRINGS.deviceCheck;
+  const words = ENGLISH.deviceCheck;
   const examination = await publishedExamination("nothing", {
     deviceCheck: "sound",
   });
@@ -361,7 +358,7 @@ test("a candidate whose browser lets no page set the volume is offered no contro
 test("a candidate who sets the volume to 50% in the check hears the first recording of the test at 50%", async ({
   page,
 }) => {
-  const words = STRINGS.deviceCheck;
+  const words = ENGLISH.deviceCheck;
   const examination = await publishedExamination("nothing", {
     archive: editedPackage("operations", [
       // The first item, instead of a report to write.
@@ -409,11 +406,11 @@ test("a candidate who follows one who set the volume to 0% in the same tab hears
   await expect(range).toHaveAttribute("aria-valuetext", "0%");
   await withdraw(first);
   await page
-    .getByRole("button", { name: STRINGS.toEntry, exact: true })
+    .getByRole("button", { name: ENGLISH.toEntry, exact: true })
     .click();
 
-  await page.getByLabel(STRINGS.entry.accessCode).fill(next.accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await page.getByLabel(ENGLISH.entry.accessCode).fill(next.accessCode);
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   await admitEvery(next);
 
   await expect(range).toHaveAttribute("aria-valuetext", "100%");
@@ -424,14 +421,14 @@ test("a candidate admitted by their code who did not hear the sound is told to t
   page,
 }) => {
   await holdMedia(page);
-  const words = STRINGS.deviceCheck;
+  const words = ENGLISH.deviceCheck;
   const examination = await publishedExamination("nothing", {
     admittedBy: "automatic",
     deviceCheck: "sound",
   });
   const { step, status, button, start } = deviceCheckOf(page);
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.start.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.start.heading(CANDIDATE_NAME));
   await button(words.play).click();
   await expect(status).toHaveText(words.soundEnded);
 
@@ -448,6 +445,6 @@ test("a candidate admitted by their code who did not hear the sound is told to t
   await button(words.heard).click();
   await expect(step).toHaveText(words.passed.sound);
   await start.click();
-  await expectPage(page, STRINGS.attempt.title);
+  await expectPage(page, ENGLISH.attempt.title);
   expect((await heldMedia(page)).microphones).toBe(0);
 });

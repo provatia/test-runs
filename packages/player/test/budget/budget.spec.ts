@@ -8,19 +8,16 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
 import { listeningPort } from "@provatia/browser-testing/ports";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { MOONS, PLANETS } from "@provatia/kernel-testing/test-packages";
+import { openHostPage } from "@provatia/player-testing/host-page";
 import {
   benchmarkIndex,
   calibrate,
   type Calibration,
-} from "@provatia/browser-testing/reference-device";
-import { MOONS } from "@provatia/kernel-testing/management";
+} from "@provatia/player-testing/reference-device";
 
-import {
-  startPackageAttempt,
-  startPlanetsAttempt,
-} from "../started-attempts.ts";
 import { promptVisibleAt, watchPrompt } from "./prompt-visible.ts";
 
 /** How many times the frame's answer to the validity check is timed. */
@@ -101,9 +98,9 @@ async function emulateReferenceDevice(page: Page): Promise<void> {
  * Opens the player for a new attempt on the reference device, or skips the
  * test on a machine slower than the device.
  */
-async function openPlayer(page: Page, name: string): Promise<void> {
+async function openPlayer(page: Page): Promise<void> {
   await emulateReferenceDevice(page);
-  const { candidateSessionToken } = await startPlanetsAttempt(`budget-${name}`);
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   await openHostPage(page, candidateSessionToken);
 }
 
@@ -148,7 +145,7 @@ test("the first item is visible within 2.5 seconds on the reference device", asy
   page,
 }) => {
   await page.addInitScript(watchPrompt);
-  await openPlayer(page, "first-item");
+  await openPlayer(page);
   await expect(page.locator('[part="prompt"]')).toBeVisible({
     timeout: 10_000,
   });
@@ -161,7 +158,7 @@ test("the first item is visible within 2.5 seconds on the reference device", asy
 test("selecting a choice is followed by the next paint within 200 ms on the reference device", async ({
   page,
 }) => {
-  await openPlayer(page, "input");
+  await openPlayer(page);
   const choice = page.locator('[data-choice-identifier="ChoiceB"]');
   await expect(choice).toBeVisible({ timeout: 10_000 });
   await page.evaluate(() => {
@@ -209,10 +206,7 @@ test("selecting a choice is followed by the next paint within 200 ms on the refe
 test("the frame of a portable custom interaction answers the validity check well within 1 second on the reference device", async ({
   page,
 }) => {
-  const { candidateSessionToken } = await startPackageAttempt(
-    MOONS,
-    "validity",
-  );
+  const { candidateSessionToken } = await startAttemptOf(MOONS);
   await emulateReferenceDevice(page);
   await openHostPage(page, candidateSessionToken);
   // The field stays empty, which the interaction calls invalid: an answer

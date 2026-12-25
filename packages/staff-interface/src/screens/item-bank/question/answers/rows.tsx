@@ -16,7 +16,7 @@ import {
 } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
 import { useStrings } from "../../../../locales/localization.tsx";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { directionOf } from "../text/direction.ts";
 import { placesOf, wordsOf } from "../words.ts";
 import {
@@ -33,7 +33,7 @@ import {
   withMoved,
 } from "./asked.ts";
 import { choosesNoMoreThanRight, isStated } from "./choose.ts";
-import type { RowsProps } from "./fields.tsx";
+import type { RowsProps } from "./props.ts";
 
 /** The points of `draft`, or of each of its gaps. */
 export function PointsField({
@@ -56,9 +56,7 @@ export function PointsField({
         inputMode="decimal"
         autoComplete="off"
         value={points}
-        onChange={(typed) => {
-          onChange({ points: typed });
-        }}
+        onChange={(typed) => onChange({ points: typed })}
         {...faults.at(place("points"))}
       />
     </div>
@@ -96,9 +94,7 @@ export function WrongAnswers({
             inputMode="decimal"
             autoComplete="off"
             value={wrongCosts}
-            onChange={(typed) => {
-              onChange({ wrongCosts: typed });
-            }}
+            onChange={(typed) => onChange({ wrongCosts: typed })}
             {...faults.at(place("wrongCosts"))}
           />
         </div>
@@ -171,9 +167,7 @@ export function PointsFor({ draft, isScored, onChange }: RowsProps): ReactNode {
         label={words.pointsFor}
         options={options}
         value={value}
-        onChange={(chosen) => {
-          onChange({ pointsFor: chosen });
-        }}
+        onChange={(chosen) => onChange({ pointsFor: chosen })}
       />
     </Details>
   );
@@ -216,9 +210,7 @@ export function Choose({
             inputMode="numeric"
             autoComplete="off"
             value={choose.least}
-            onChange={(least) => {
-              change({ least });
-            }}
+            onChange={(least) => change({ least })}
           />
           {isOfRight ? null : (
             <TextField
@@ -226,9 +218,7 @@ export function Choose({
               inputMode="numeric"
               autoComplete="off"
               value={choose.greatest}
-              onChange={(greatest) => {
-                change({ greatest });
-              }}
+              onChange={(greatest) => change({ greatest })}
             />
           )}
         </div>
@@ -248,9 +238,7 @@ export function Choose({
           lang={language}
           dir={directionOf(language)}
           value={choose.text}
-          onChange={(text) => {
-            change({ text });
-          }}
+          onChange={(text) => change({ text })}
         />
       ) : null}
     </Details>

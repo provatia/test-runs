@@ -531,9 +531,14 @@ impl Converted<'_> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    use serde_json::json;
 
     use crate::package::TEST;
-    use crate::test_material::{EXPLAINED_ALONE, files_error, programme, written_file};
+    use crate::sheets::Programme;
+    use crate::test_material::{EXPLAINED_ALONE, files_error, programme, scores_of, written_file};
 
     #[test]
     fn a_score_of_several_sections_sums_their_questions() {
@@ -960,5 +965,108 @@ mod tests {
             ),
             "{test}"
         );
+    }
+
+    /// The `SCORE` that the rule of `test` gives for `scaled`, the scaled
+    /// score of each of its parts.
+    fn total(test: &str, scaled: &[(&str, f64)]) -> f64 {
+        let setting = r#"<qti-set-outcome-value identifier="SCORE">"#;
+        let end = "</qti-set-outcome-value>";
+        let (_, rule) = test.split_once(setting).expect("the test sets its score");
+        let (expression, _) = rule.split_once(end).expect("the rule ends");
+        let expression = scaled
+            .iter()
+            .fold(expression.to_owned(), |text, (part, value)| {
+                text.replace(
+                    &format!(r#"<qti-variable identifier="{part}_SCALED"/>"#),
+                    &format!(r#"<qti-base-value base-type="float">{value}</qti-base-value>"#),
+                )
+            });
+        let item = format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body><p>.</p></qti-item-body>
+  <qti-response-processing>{setting}{expression}{end}</qti-response-processing>
+</qti-assessment-item>"#
+        );
+        scores_of(&item, &[json!({})])[0]
+    }
+
+    /// The bands are counted in halves and the sections of TOEFL ITP in
+    /// points, so that the expected total is a division of whole numbers, the
+    /// half up. `programmes/<programme>/format.json` cites the rule of each
+    /// owner.
+    #[test]
+    fn the_total_of_each_programme_that_rounds_one_is_that_of_its_owner_for_every_sum() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../programmes");
+        let tests: BTreeMap<String, String> = Programme::discover(&root)
+            .expect("the testing programmes")
+            .into_iter()
+            .map(|programme| (programme.name, written_file(&programme.format, TEST)))
+            .collect();
+        let total = |programme: &str, scaled: &[(&str, f64)]| total(&tests[programme], scaled);
+        for halves in 0..=54_u32 {
+            let each = [
+                halves.min(18),
+                halves.saturating_sub(18).min(18),
+                halves.saturating_sub(36),
+            ];
+            let [listening, reading, writing] = each.map(|band| f64::from(band) / 2.0);
+            let parts = [
+                ("LISTENING", listening),
+                ("READING", reading),
+                ("WRITING", writing),
+            ];
+            let expected = f64::from((2 * halves + 3) / 6) / 2.0;
+            for programme in ["ielts-academic", "ielts-general-training"] {
+                assert_eq!(total(programme, &parts), expected, "{programme}: {parts:?}");
+            }
+            // The paper of the form not taken gives band 0.
+            let of_both_forms = [
+                ("LISTENING", listening),
+                ("READING_ACADEMIC", reading),
+                ("READING_GENERAL", 0.0),
+                ("WRITING_ACADEMIC", 0.0),
+                ("WRITING_GENERAL", writing),
+            ];
+            assert_eq!(
+                total("ielts-for-ukvi", &of_both_forms),
+                expected,
+                "{of_both_forms:?}"
+            );
+        }
+        for halves in 8..=48_u32 {
+            let over = halves - 8;
+            let band = |part: u32| f64::from(2 + over.saturating_sub(part * 10).min(10)) / 2.0;
+            let parts = [
+                ("READING", band(0)),
+                ("LISTENING", band(1)),
+                ("WRITING", band(2)),
+                ("SPEAKING", band(3)),
+            ];
+            let expected = f64::from((halves + 2) / 4) / 2.0;
+            assert_eq!(total("toefl-ibt", &parts), expected, "toefl-ibt: {parts:?}");
+        }
+        for points in 93..=203_u32 {
+            let over = points - 93;
+            let part = |start: u32, most: u32| f64::from(31 + over.saturating_sub(start).min(most));
+            let parts = [
+                ("LISTENING", part(0, 37)),
+                ("STRUCTURE", part(37, 37)),
+                ("READING", part(74, 36)),
+            ];
+            let expected = f64::from((20 * points + 3) / 6);
+            assert_eq!(total("toefl-itp", &parts), expected, "toefl-itp: {parts:?}");
+        }
+        let examples = [([5.0, 5.0, 5.0, 5.5], 5.0), ([5.0, 5.0, 5.5, 5.5], 5.5)];
+        for ([reading, listening, writing, speaking], published) in examples {
+            let parts = [
+                ("READING", reading),
+                ("LISTENING", listening),
+                ("WRITING", writing),
+                ("SPEAKING", speaking),
+            ];
+            assert_eq!(total("toefl-ibt", &parts), published, "an example of ETS");
+        }
     }
 }

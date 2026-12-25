@@ -3,7 +3,7 @@ import type { Node } from "prosemirror-model";
 import type { ReactNode } from "react";
 
 import { Checkbox, TextField } from "../../../../components/index.ts";
-import { textEditorStrings } from "../../../../locales/text-editor/strings.ts";
+import { textEditorStrings } from "../../../../locales/part-strings.ts";
 
 /** A picture of a text. */
 export interface Picture {
@@ -73,9 +73,7 @@ export function Descriptions({
         <Checkbox
           label={words.decorates(index + 1, pictures.length)}
           isSelected={alt === ""}
-          onChange={(decorates) => {
-            onDescribe(picture, decorates ? "" : null);
-          }}
+          onChange={(decorates) => onDescribe(picture, decorates ? "" : null)}
         />
       </div>
     );

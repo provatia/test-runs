@@ -1,8 +1,5 @@
 {
   "title": "A subject's score of 95.00 or more, 29 right answers of 30, is Istimewa, and one below it, 28 of 30, has no predikat",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-04-20T07:00:00+07:00",
     "seed": 1

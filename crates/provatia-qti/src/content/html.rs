@@ -7,20 +7,11 @@ use crate::content::grouping::{
 };
 use crate::content::table::Table;
 use crate::content::text::{A, Bdo, HtmlText, PhrasingElement, Q, Rtc, Ruby};
-use crate::content::walk::walk_fields;
 use crate::content::{CommonAttributes, ContentModel, Kind, Recognized};
-use crate::read::{self, Attributes, Children, Read, Reporter};
-use crate::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::read::{self, Reporter};
+use crate::element::write::{WriteXml, Writer};
+use crate::element::{ElementType, element};
 use crate::xml::Element;
-
-/// The model of an element of the HTML subset. The XSD gives several
-/// elements one type, such as `p` and `em`, so the enum holding a model
-/// names its element.
-pub(crate) trait HtmlElement: Sized {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self>;
-
-    fn write(&self, writer: &mut Writer, name: &str);
-}
 
 /// Defines the model of elements whose only attributes are the common ones
 /// and whose content is mixed content of one kind, as one content model of
@@ -39,38 +30,7 @@ macro_rules! mixed_element {
             pub content: Vec<$crate::content::$kind>,
         }
 
-        impl $crate::content::html::HtmlElement for $name {
-            fn read(
-                reporter: &mut $crate::read::Reporter,
-                element: &$crate::xml::Element,
-            ) -> $crate::read::Read<Self> {
-                let attributes = $crate::content::CommonAttributes::read(
-                    reporter,
-                    $crate::read::Attributes::new(element),
-                );
-                let content = $crate::content::read_mixed(
-                    reporter,
-                    element,
-                    $crate::content::ContentModel::$model,
-                );
-                Ok(Self {
-                    attributes: attributes?,
-                    content: content?,
-                })
-            }
-
-            fn write(&self, writer: &mut $crate::write::Writer, name: &str) {
-                $crate::content::write_mixed(
-                    writer,
-                    name,
-                    $crate::write::WrittenAttributes::new(),
-                    &self.attributes,
-                    &self.content,
-                );
-            }
-        }
-
-        $crate::content::walk_fields!(part $name { content });
+        $crate::element::element!(part $name [..attributes] mixed { content in $model });
     };
 }
 
@@ -104,7 +64,7 @@ macro_rules! html_elements {
                 Recognized::Read(match read::qti_local(&element.name) {
                     $(
                         Some($name) if model.admits(ContentModel::$group) => {
-                            <$type as HtmlElement>::read(reporter, element)
+                            <$type as ElementType>::read(reporter, element)
                                 .map(|read| $kind::$variant(Box::new(read)))
                         }
                     )+
@@ -116,7 +76,7 @@ macro_rules! html_elements {
         impl WriteXml for $kind {
             fn write(&self, writer: &mut Writer) {
                 match self {
-                    $($kind::$variant(element) => element.write(writer, $name),)+
+                    $($kind::$variant(element) => element.write_as(writer, $name),)+
                 }
             }
         }
@@ -269,18 +229,4 @@ pub struct EmptyElement {
     pub attributes: CommonAttributes,
 }
 
-impl HtmlElement for EmptyElement {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, Attributes::new(element));
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            attributes: attributes?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        writer.empty(name, self.attributes.written(WrittenAttributes::new()));
-    }
-}
-
-walk_fields!(part EmptyElement {});
+element!(part EmptyElement [..attributes] {});

@@ -1,10 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { createAdministrator } from "@provatia/platform-testing/platform";
 import {
   recordApiRequests,
   undescribedRequests,
 } from "@provatia/platform-testing/screen-check";
+import { endTest } from "@provatia/player-testing/end-test";
 import { ENGLISH as WORDS } from "@provatia/staff-interface/strings";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
 import { ENGLISH as ITEM_BANK } from "@provatia/staff-interface/strings/item-bank";
@@ -44,7 +45,9 @@ const CORRECTED: Readonly<Record<string, Written["kind"]>> = {
 
 /** The PNP document of who asks for words explained, and in `language`. */
 function needsOf(language: string): string {
-  return `<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><activate-at-initialization-set><glossary-on-screen/><keyword-translation/></activate-at-initialization-set><keyword-translation xml:lang="${language}"/></access-for-all-pnp>`;
+  return pnpDocument(
+    `<activate-at-initialization-set><glossary-on-screen/><keyword-translation/></activate-at-initialization-set><keyword-translation xml:lang="${language}"/>`,
+  );
 }
 
 /** Puts the `count` questions of `topic` in a new test called `title`. */

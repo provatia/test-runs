@@ -10,16 +10,17 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
-import { useEvery, useLoaded } from "../../../api/loading.ts";
+import { useEvery } from "../../../api/lists.ts";
+import { useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { errorAt, RefusalNotice } from "../../../api/refusal.tsx";
 import { Button, Select, TextField } from "../../../components/index.ts";
 import { Form } from "../../../forms/form.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
+import { examinationChoice } from "../../../lists/examination-choice.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
-import { examinationChoice } from "../../../shown/examination-choice.ts";
 import { useToast } from "../../../toast.tsx";
 import { nameOf } from "./observation.ts";
 
@@ -67,9 +68,8 @@ export function MoveEntryScreen({
       <Form
         operation={moving}
         rules={words.rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void moving
+        onSubmit={() =>
+          moving
             .send<MovedEntry>("POST", `${path}/move`, {
               body: { examination: to, reason },
             })
@@ -78,8 +78,8 @@ export function MoveEntryScreen({
                 say(words.moved(name));
                 navigate(`/examinations/${id}/invigilation`);
               }
-            });
-        }}
+            })
+        }
       >
         <Select
           label={words.to}

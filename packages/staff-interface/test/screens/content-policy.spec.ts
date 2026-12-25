@@ -6,7 +6,7 @@ import {
 
 import { test } from "./support.ts";
 
-/** platform/staff-interface#Staff interface in a frame */
+/** platform/staff-interface/navigation#Staff interface in a frame */
 test("a page of another origin cannot show the staff interface in a frame", async ({
   page,
   baseURL,
@@ -14,7 +14,7 @@ test("a page of another origin cannot show the staff interface in a frame", asyn
   await expectNoFrameOf(page, `${baseURL ?? ""}/`, "#root");
 });
 
-/** platform/staff-interface#Script of another origin */
+/** platform/staff-interface/navigation#Script of another origin */
 test("a script of another origin a page of the staff interface is made to load is blocked", async ({
   page,
 }) => {

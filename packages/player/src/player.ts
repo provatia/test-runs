@@ -281,9 +281,7 @@ export class ProvatiaPlayer extends LitElement {
     this.locale = undefined;
     this.registry = defaultRegistry;
     this.#isRecording = () => this.#itemRenderer()?.isRecording === true;
-    this.#confirmLeaving = (event) => {
-      event.preventDefault();
-    };
+    this.#confirmLeaving = (event) => event.preventDefault();
     this.#reconnect = () => {
       if (this.#opening === undefined) {
         this.#controller?.reconnect();
@@ -297,9 +295,7 @@ export class ProvatiaPlayer extends LitElement {
         this.#controller?.reconnect();
       }
     };
-    this.#rearrange = () => {
-      this.requestUpdate();
-    };
+    this.#rearrange = () => this.requestUpdate();
     new FocusInSight(this, (bar) => {
       if (this.#checking !== undefined && this.#asked !== undefined) {
         // Why the end that was asked for waits stands below the control.

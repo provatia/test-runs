@@ -1,25 +1,30 @@
 {
   "name": "@provatia/kernel-testing",
   "version": "0.0.0",
-  "description": "Helpers for the tests of the npm packages, the end-to-end tests, the browser helpers, and the performance suite: requests to a kernel, management requests that prepare attempts, the global setup that provides them, content packages as the kernel imports them, the candidate file a response refers to, a stand-in's answers, and how long a test waits. Not released.",
+  "description": "What the tests that need a kernel share. Not released.",
   "private": true,
   "type": "module",
   "exports": {
     "./candidate-files": "./src/candidate-files.ts",
     "./cat-engine": "./src/cat-engine.ts",
+    "./commands": "./src/commands.ts",
     "./environment": "./src/environment.ts",
     "./event-log": "./src/event-log.ts",
-    "./management": "./src/management.ts",
+    "./management": {
+      "browser": "./src/management-in-browser.ts",
+      "default": "./src/management.ts"
+    },
     "./package-archive": "./src/package-archive.ts",
-    "./provided": "./src/provided.ts",
-    "./recorded": "./src/recorded.ts",
+    "./planets-package": "./src/planets-package.ts",
+    "./pnp-document": "./src/pnp-document.ts",
     "./requests": "./src/requests.ts",
     "./responses": "./src/responses.ts",
     "./setup": "./src/setup.ts",
-    "./planets-package": "./src/planets-package.ts",
+    "./test-packages": "./src/test-packages.ts",
     "./waits": "./src/waits.ts"
   },
   "scripts": {
-    "check-types": "tsc"
+    "check-types": "tsc",
+    "test": "vitest run"
   }
 }

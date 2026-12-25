@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { useFieldIds } from "../../../../components/field-parts.tsx";
 import { RadioGroup } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { wordsOf } from "../words.ts";
 import { MAX_OPTIONS, withOption, written } from "./asked.ts";
-import type { AnswersProps } from "./fields.tsx";
 import { Lines } from "./lines.tsx";
+import type { AnswersProps } from "./props.ts";
 import { MAX_COLUMNS } from "./statements.ts";
 
 /** The statements and the columns of `draft`. */
@@ -69,9 +69,7 @@ export function Statements({
               />
             </div>
           )}
-          onChange={(changed) => {
-            onChange({ statements: changed });
-          }}
+          onChange={(changed) => onChange({ statements: changed })}
           onAdd={() => {
             onChange({
               statements: withOption(statements, [
@@ -97,9 +95,7 @@ export function Statements({
           most={MAX_COLUMNS}
           label={words.column}
           addLabel={words.addColumn}
-          onChange={(changed) => {
-            onChange({ columns: changed });
-          }}
+          onChange={(changed) => onChange({ columns: changed })}
           onAdd={() => {
             // A column that was removed is still named by what it was right for.
             onChange({

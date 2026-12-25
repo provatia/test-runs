@@ -1,6 +1,10 @@
-import { copyGlobalAttributes } from "./html-subset.js";
+import { copyGlobalAttributes } from "../content/html-subset.js";
 import { interactionRenderer } from "../interactions/renderer.js";
-import { Registry, type RenderContext, type Renderer } from "./registry.js";
+import {
+  Registry,
+  type RenderContext,
+  type Renderer,
+} from "../content/registry.js";
 
 /**
  * The QTI element `element` of content shown as an element `tagName`
@@ -190,14 +194,6 @@ function extendedTextInteraction(
  * built-in renderers, each interaction's component loaded when an item
  * first uses it. The feedback, template content, and rubric blocks that
  * reach it are those the kernel presents, so each is shown.
- *
- * @example
- * ```ts
- * import { defaultRegistry } from "@provatia/player-components";
- *
- * // Whether the player has a component of its own for order interactions.
- * console.log(defaultRegistry.get("qti-order-interaction") !== undefined);
- * ```
  */
 export const defaultRegistry = new Registry();
 defaultRegistry.define("qti-prompt", container("div"));

@@ -8,14 +8,15 @@ mod include;
 pub(crate) use include::is_include;
 pub use include::{Fallback, FallbackNode, Include, IncludeNode, IncludeParse};
 
+use crate::element::Child;
 use std::sync::Arc;
 
 use crate::content::{walk_fields, walk_variants};
 use crate::diagnostics::Location;
-use crate::read::{self, Attributes, Children, Reporter};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::unsafe_markup;
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::simple_types::ExtensionAttribute;
-use crate::validate::unsafe_markup;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::{Element, Name, Node, QTI};
 
 /// An element that a QTI element admits without declaring it, such as the
@@ -65,14 +66,6 @@ pub struct ExtensionElement {
 }
 
 impl ExtensionElement {
-    /// Reads the children of `parent`, whose declaration admits any number
-    /// of elements of other namespaces (`##other`) and nothing else: each
-    /// such element is kept, and any other content is reported.
-    pub(crate) fn read_children(reporter: &mut Reporter, parent: &Element) -> Vec<Self> {
-        let children = Children::new(reporter, parent);
-        Self::read_remaining(reporter, children)
-    }
-
     /// Reads the children not yet matched of an element whose declaration
     /// admits, after them, any number of elements of other namespaces
     /// (`##other`) and nothing else: each such element is kept, and any
@@ -213,6 +206,18 @@ impl ExtensionElement {
     }
 }
 
+/// The elements of other namespaces (`##other`) that some declarations admit
+/// after the children they name.
+impl Child for ExtensionElement {
+    const NAMES: &'static str = "element of another namespace";
+
+    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
+        children
+            .next_if(|name| read::is_outside(name, QTI))
+            .map(|element| Ok(Self::read(reporter, element)))
+    }
+}
+
 impl WriteXml for ExtensionElement {
     fn write(&self, writer: &mut Writer) {
         // Each element binds its namespace, or undeclares the default one,
@@ -231,9 +236,7 @@ impl WriteXml for ExtensionElement {
         let attributes = WrittenAttributes::new()
             .binding(binding.0, binding.1)
             .with_extensions(&self.attributes);
-        writer.mixed(&name, attributes, |writer| {
-            write::each(writer, &self.content);
-        });
+        writer.mixed(&name, attributes, &self.content);
     }
 }
 

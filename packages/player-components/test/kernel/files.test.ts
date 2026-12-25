@@ -5,8 +5,6 @@
  * kernel's file.
  */
 import { AttemptController, memoryStore } from "@provatia/attempt-controller";
-import { perform } from "@provatia/browser-testing/actions";
-import type { ItemAction } from "@provatia/browser-testing/fixture-actions";
 import {
   CandidateClient,
   type FileId,
@@ -15,7 +13,10 @@ import {
   type ResponseId,
 } from "@provatia/kernel-client";
 import { candidateFileOf } from "@provatia/kernel-testing/candidate-files";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { OPERATIONS } from "@provatia/kernel-testing/test-packages";
+import { perform } from "@provatia/player-testing/actions";
+import type { ItemAction } from "@provatia/player-testing/fixture-actions";
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
 import { expect, inject, test } from "vitest";
@@ -124,7 +125,9 @@ async function drawnPixels(
  * player/rendering#Drawing on an image no browser writes
  */
 test("the files the upload and drawing interactions report are uploaded, and the kernel keeps each byte for byte with its media type", async () => {
-  const { candidateSessionToken } = providedAttempt("files");
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS, {
+    review_policy: "responses",
+  });
   const connection = { baseUrl: inject("kernel"), candidateSessionToken };
   const controller = await AttemptController.open(connection, {
     store: memoryStore(),
@@ -162,7 +165,7 @@ test("the files the upload and drawing interactions report are uploaded, and the
 });
 
 test("a drawing the kernel holds as a file is drawn again from that file when its item is retrieved again", async () => {
-  const { candidateSessionToken } = providedAttempt("redrawing");
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS);
   const connection = { baseUrl: inject("kernel"), candidateSessionToken };
   const drawing = await reported("rendering/drawing/svg-canvas");
   const first = await AttemptController.open(connection, {

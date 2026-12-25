@@ -6,9 +6,9 @@
  */
 import type { ListedExamination } from "@provatia/platform-client";
 
-import { shownEnd } from "../../language/time.ts";
-import type { ExaminationsStrings } from "../../locales/examinations/strings.ts";
 import type { Language } from "../../locales/locale.ts";
+import type { ExaminationsStrings } from "../../locales/part-strings.ts";
+import { shownEnd } from "../../time/shown.ts";
 
 /** How long where one stands is shown before it is read again. */
 export const FOLLOWED_AFTER_MILLISECONDS = 10_000;

@@ -5,12 +5,13 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useMemo } from "react";
 
-import { useLoaded, usePagedRows } from "../../api/loading.ts";
+import { usePagedRows } from "../../api/lists.ts";
+import { useLoaded } from "../../api/loading.ts";
 import { Row } from "../../components/index.ts";
 import { Listing } from "../../lists/listing.tsx";
 import { QuestionNote } from "../../lists/question-note.tsx";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Link } from "../../navigation/routing.tsx";
 import { itemsPath } from "./assembly/contents.ts";
 import { wordsOf } from "./question/words.ts";

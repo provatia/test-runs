@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
 import { planetsItems } from "@provatia/kernel-testing/planets-package";
+import { endTest } from "@provatia/player-testing/end-test";
 
 import { learningPlatformUrl, RESOURCE_LINK } from "./addresses.ts";
 

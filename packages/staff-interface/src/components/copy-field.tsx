@@ -6,12 +6,12 @@
 import "./copy-field.css";
 import { type ReactNode, useRef, useState } from "react";
 
+import { copyText } from "../clipboard.ts";
 import { Button } from "./button.tsx";
-import { copyText } from "./clipboard.ts";
 import { FieldNotes, useFieldIds } from "./field-parts.tsx";
 
 /** The properties of a copy field. */
-export interface CopyFieldProps {
+interface CopyFieldProps {
   /** The label, the accessible name of the value with its button. */
   readonly label: string;
   /** The value. */

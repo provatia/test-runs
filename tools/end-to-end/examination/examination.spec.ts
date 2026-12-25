@@ -1,5 +1,4 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
 import { createAdministrator } from "@provatia/platform-testing/platform";
 import {
   type ApiRequest,
@@ -8,6 +7,7 @@ import {
   requestsOutsideCandidateEndpoints,
   undescribedRequests,
 } from "@provatia/platform-testing/screen-check";
+import { endTest } from "@provatia/player-testing/end-test";
 import { ENGLISH as WORDS } from "@provatia/staff-interface/strings";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
 import { ENGLISH as ITEM_BANK } from "@provatia/staff-interface/strings/item-bank";
@@ -144,7 +144,7 @@ async function giveToClass(
 /**
  * The first of the suite, since the organisation has no question before it.
  *
- * platform/staff-interface#From an empty item bank to an examination
+ * platform/staff-interface/questions#From an empty item bank to an examination
  */
 test(
   "an administrator of a new organisation writes a question, previews it, saves it, and gives it to a class with the keyboard alone, each step offered where the one before it ends, and a candidate answers it",
@@ -355,9 +355,9 @@ test("a spoken answer is asked for, recorded, and heard by the marker who marks 
 });
 
 /**
- * platform/staff-interface#From a package to released results
- * platform/staff-interface#Requests of a whole examination
- * platform/staff-interface#Break seen as it starts
+ * platform/staff-interface/navigation#From a package to released results
+ * platform/staff-interface/navigation#Requests of a whole examination
+ * platform/staff-interface/invigilation#Break seen as it starts
  * platform/candidate-interface#Requests of an attempt
  */
 test("an examination is held by its staff and taken by 3 candidates through both interfaces alone, from the import of a package to results released, and one corrected", async ({

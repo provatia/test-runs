@@ -14,14 +14,11 @@ import {
 } from "react";
 
 import { type Refusal, RefusedGroup } from "../../../api/refusal.tsx";
-import {
-  Button,
-  OrderedList,
-  useStableCallback,
-} from "../../../components/index.ts";
+import { Button, OrderedList } from "../../../components/index.ts";
 import { Details } from "../../../forms/form.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
+import { useStableCallback } from "../../../stable-callback.ts";
 import { useToast } from "../../../toast.tsx";
 import { ItemPicker, type Taking } from "../picking/item-picker.tsx";
 import type { Contents } from "./contents.ts";
@@ -275,9 +272,7 @@ export function ItemsEditor({
       {items.length === 0 && isPicking ? null : (
         <Button
           label={isPicking ? words.stopAddingTo(name) : words.addItemsTo(name)}
-          onPress={() => {
-            setIsPicking((before) => !before);
-          }}
+          onPress={() => setIsPicking((before) => !before)}
         >
           {isPicking ? words.stopAdding : words.addItems}
         </Button>

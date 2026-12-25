@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
+import { endTest } from "@provatia/player-testing/end-test";
 import type {
   CandidateReport,
   ReportDocumentRequest,
@@ -26,8 +26,6 @@ import {
   test,
 } from "./support.ts";
 
-/** The English strings of the pages and of the reports. */
-const { strings: STRINGS } = ENGLISH;
 const REPORT = REPORT_STRINGS.en;
 
 /** The path under which the assessment platform shows each report. */
@@ -99,7 +97,7 @@ async function examinationTaken(
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   }
   await endTest(page);
-  await expectPage(page, STRINGS.end.allSaved(STRINGS.end.ended));
+  await expectPage(page, ENGLISH.end.allSaved(ENGLISH.end.ended));
   return examination;
 }
 
@@ -124,7 +122,7 @@ async function issuedReport(
 /** The report the page of the candidate of `page` opens, as it opens. */
 async function openReport(page: Page): Promise<CandidateReport> {
   const answer = page.waitForResponse(/\/v1\/entry\/reports\//);
-  await page.getByRole("button", { name: STRINGS.result.report }).click();
+  await page.getByRole("button", { name: ENGLISH.result.report }).click();
   return (await (await answer).json()) as CandidateReport;
 }
 
@@ -171,7 +169,7 @@ test("a released result offers its score report, which prints on a page and down
     page.getByText(`${REPORT.number}: ${grouped(number)}`),
   ).toBeVisible();
   await expect(page.getByRole("img", { name: REPORT.qrCode })).toBeVisible();
-  await checkScreen(page, { pages: STRINGS, report: REPORT }, [
+  await checkScreen(page, { pages: ENGLISH, report: REPORT }, [
     examination.title,
     CANDIDATE_NAME,
     examination.reference,
@@ -208,7 +206,7 @@ test("a released result offers its score report, which prints on a page and down
   );
   await page.unroute(document);
 
-  await page.getByRole("button", { name: STRINGS.review.toResult }).click();
+  await page.getByRole("button", { name: ENGLISH.review.toResult }).click();
   await expectPage(page, examination.title);
   await page.goto(report.page);
   await expect(
@@ -252,7 +250,7 @@ test("a number typed with the keyboard, in lower case and hyphens, shows whether
     REPORT.name,
     REPORT.entryNumber,
     REPORT.completed,
-    STRINGS.result.score,
+    ENGLISH.result.score,
   ]);
   await expect(page.locator("#report dd").last()).toHaveText("1 of 12");
   for (const written of await page.locator("#report dd span").all()) {
@@ -260,7 +258,7 @@ test("a number typed with the keyboard, in lower case and hyphens, shows whether
   }
   await expect(page.getByText(examination.reference)).toHaveCount(0);
   const { entry_number: entryNumber } = await entryOf(examination);
-  await checkScreen(page, { pages: STRINGS, report: REPORT }, [
+  await checkScreen(page, { pages: ENGLISH, report: REPORT }, [
     examination.title,
     CANDIDATE_NAME,
     String(entryNumber),
@@ -294,7 +292,7 @@ test("the lookup page opened without a number asks for one at Check, takes one t
   await expect(page.locator("#description")).toHaveText(
     REPORT.lookUp.description,
   );
-  await checkScreen(page, { pages: STRINGS, report: REPORT });
+  await checkScreen(page, { pages: ENGLISH, report: REPORT });
   // Check pressed with no number asks for one, and looks nothing up.
   await page.getByRole("button", { name: REPORT.lookUp.check }).press("Enter");
   await expect(page.locator("#description")).toHaveText(REPORT.lookUp.empty);
@@ -383,7 +381,7 @@ test.describe("with a browser that prefers Indonesian", () => {
       opening(words.lookUp.signedAgain),
     );
     const { entry_number: entryNumber } = await entryOf(examination);
-    await checkScreen(page, { pages: INDONESIAN.strings, report: words }, [
+    await checkScreen(page, { pages: INDONESIAN, report: words }, [
       examination.title,
       CANDIDATE_NAME,
       String(entryNumber),
@@ -409,16 +407,16 @@ test("a result of a terminated attempt offers no report, and says why", async ({
   await terminate(examination);
   // The end page discards the entry token.
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    STRINGS.end.terminated,
+    ENGLISH.end.terminated,
   );
   await closeAndRelease(examination);
 
   await enterCode(page, examination.accessCode);
 
   await expectPage(page, examination.title);
-  await expect(page.getByText(STRINGS.result.noReport)).toBeVisible();
+  await expect(page.getByText(ENGLISH.result.noReport)).toBeVisible();
   await expect(
-    page.getByRole("button", { name: STRINGS.result.report }),
+    page.getByRole("button", { name: ENGLISH.result.report }),
   ).toHaveCount(0);
 });
 
@@ -437,9 +435,9 @@ test("a released result that awaits a mark offers no report, and says that one i
   await enterCode(page, examination.accessCode);
 
   await expectPage(page, examination.title);
-  await expect(page.getByText(STRINGS.result.awaitingMarks)).toBeVisible();
-  await expect(page.getByText(STRINGS.result.reportPending)).toBeVisible();
+  await expect(page.getByText(ENGLISH.result.awaitingMarks)).toBeVisible();
+  await expect(page.getByText(ENGLISH.result.reportPending)).toBeVisible();
   await expect(
-    page.getByRole("button", { name: STRINGS.result.report }),
+    page.getByRole("button", { name: ENGLISH.result.report }),
   ).toHaveCount(0);
 });

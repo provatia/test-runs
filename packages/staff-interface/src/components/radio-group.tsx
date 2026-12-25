@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { ChoiceGroup, type ChoiceGroupProps } from "./choice.tsx";
 
 /** The properties of a radio group. */
-export interface RadioGroupProps<
+interface RadioGroupProps<
   Value extends string,
 > extends ChoiceGroupProps<Value> {
   /** The value chosen, or `undefined` while none is. */
@@ -28,9 +28,7 @@ export function RadioGroup<Value extends string>({
       {...group}
       type="radio"
       isSelected={(each) => each === value}
-      onChange={(chosen) => {
-        onChange?.(chosen);
-      }}
+      onChange={(chosen) => onChange?.(chosen)}
     />
   );
 }

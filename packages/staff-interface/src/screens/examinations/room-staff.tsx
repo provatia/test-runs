@@ -7,10 +7,10 @@ import type { ExaminationInFull, StaffMember } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { staffMemberName } from "../../api/actor-names.tsx";
-import { useEvery } from "../../api/loading.ts";
+import { useEvery } from "../../api/lists.ts";
 import { Highlight, Row, Rows } from "../../components/index.ts";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Link } from "../../navigation/routing.tsx";
 
 /**

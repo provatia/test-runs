@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import {
-  type InteractionArguments,
-  NO_READ_ONLY,
-  SAVE_STATE_IN_INDICATOR,
-  showInteraction,
-} from "./support.ts";
+import { type InteractionArguments, showInteraction } from "./support.ts";
 
 /** What a story of the inline choice interaction shows. */
 interface Arguments extends InteractionArguments {
@@ -43,13 +38,6 @@ const META: Meta<Arguments> = {
   parameters: {
     absentStates: {
       disabled: "Nothing disables the list: the candidate may always pick.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the recorded response as the option picked, as the Selected story does.",
     },
   },
   args: {

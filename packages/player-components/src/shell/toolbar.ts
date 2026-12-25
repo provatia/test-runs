@@ -178,11 +178,7 @@ export class ProvatiaToolbar extends LocalizedElement {
       lang=${this.locale.language}
       aria-label=${this.locale.strings.toolbar.label}
     >
-      <slot
-        @slotchange=${() => {
-          this.#arrange();
-        }}
-      ></slot>
+      <slot @slotchange=${() => this.#arrange()}></slot>
     </div>`;
   }
 }

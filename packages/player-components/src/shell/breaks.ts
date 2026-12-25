@@ -32,22 +32,6 @@ const BREAK_WORDS: ShippedWords<BreakStrings> = {
  * The candidate asks for a break, or, where `isWanted` is false, takes that
  * back: dispatched by `<provatia-break-control>`, it
  * bubbles to the host.
- *
- * @example
- * ```ts
- * import type { AttemptController } from "@provatia/attempt-controller";
- * import "@provatia/player-components/breaks";
- *
- * declare const controller: AttemptController;
- *
- * document.body.addEventListener("provatia-take-break", (event) => {
- *   if (event.isWanted) {
- *     void controller.takeBreak();
- *   } else {
- *     controller.takeBreakBack();
- *   }
- * });
- * ```
  */
 export class TakeBreakEvent extends Event {
   static readonly type = "provatia-take-break";
@@ -64,18 +48,6 @@ export class TakeBreakEvent extends Event {
 /**
  * The candidate returns from a break, or asks for the question after one
  * that has ended: dispatched by `<provatia-break>`, it bubbles to the host.
- *
- * @example
- * ```ts
- * import type { AttemptController } from "@provatia/attempt-controller";
- * import "@provatia/player-components/breaks";
- *
- * declare const controller: AttemptController;
- *
- * document.body.addEventListener("provatia-return-from-break", () => {
- *   void controller.returnFromBreak();
- * });
- * ```
  */
 export class ReturnFromBreakEvent extends Event {
   static readonly type = "provatia-return-from-break";
@@ -206,9 +178,7 @@ export class ProvatiaBreakControl extends BreakElement {
   #close(): void {
     const dialog = this.#dialog;
     if (dialog?.open === true) {
-      moveFocus(() => {
-        dialog.close();
-      });
+      moveFocus(() => dialog.close());
     }
   }
 
@@ -238,9 +208,7 @@ export class ProvatiaBreakControl extends BreakElement {
             return;
           }
           if (!this.#isSlow && this.isRecording()) {
-            moveFocus(() => {
-              this.#dialog?.showModal();
-            });
+            moveFocus(() => this.#dialog?.showModal());
           } else {
             this.#tell(!this.#isSlow);
           }
@@ -277,9 +245,7 @@ export class ProvatiaBreakControl extends BreakElement {
           <button
             part="keep-recording"
             class="provatia-button"
-            @click=${() => {
-              this.#close();
-            }}
+            @click=${() => this.#close()}
           >
             ${strings.keepRecording}
           </button>
@@ -287,9 +253,7 @@ export class ProvatiaBreakControl extends BreakElement {
             part="end-recording"
             class="provatia-button"
             data-variant="primary"
-            @click=${() => {
-              this.#tell(true);
-            }}
+            @click=${() => this.#tell(true)}
           >
             ${strings.endRecording}
           </button>

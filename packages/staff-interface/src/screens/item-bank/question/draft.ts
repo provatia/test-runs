@@ -254,7 +254,7 @@ export function likeOf(
  * `draft`, which was new or a change, as a change of `stored`, an earlier
  * state of it.
  */
-export function changeOf(
+export function asChangeOf(
   draft: Draft,
   { id: item, version, question, root, path }: StoredQuestion,
 ): Draft {

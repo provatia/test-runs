@@ -1,11 +1,13 @@
 /** A button of the staff interface, a native one. */
 import type { KeyboardEvent, ReactNode } from "react";
 
+import type { Act } from "./act.ts";
+
 /** What a button does on a screen. */
 export type ButtonVariant = "primary" | "secondary" | "text";
 
 /** The properties of a button. */
-export interface ButtonProps {
+interface ButtonProps {
   /** What the button shows, its accessible name unless `label` gives one. */
   readonly children: ReactNode;
   /**
@@ -33,7 +35,7 @@ export interface ButtonProps {
   /** The key that does the same, which the button shows. */
   readonly shortcut?: string;
   /** What a press does. */
-  readonly onPress?: () => void;
+  readonly onPress?: Act;
 }
 
 /**

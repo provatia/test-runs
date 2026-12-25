@@ -685,12 +685,9 @@ test.each([
         ...(retryAfter === undefined ? {} : { retryAfter }),
       };
       controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
-      await vi.waitFor(
-        () => {
-          expect(kernel.proxiedAt).toHaveLength(1);
-        },
-        { timeout: MAX_WAIT_MILLISECONDS },
-      );
+      await vi.waitFor(() => expect(kernel.proxiedAt).toHaveLength(1), {
+        timeout: MAX_WAIT_MILLISECONDS,
+      });
       await pass(sentAfter[0] ?? 0);
       expect(kernel.proxiedAt).toHaveLength(2);
       expect(controller.snapshot.saves).toEqual({ RESPONSE: "held" });

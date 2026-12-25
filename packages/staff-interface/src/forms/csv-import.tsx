@@ -9,8 +9,8 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { type Operation, useOperation } from "../api/operation.ts";
 import { errorAt } from "../api/refusal.tsx";
 import { Button, FileField, Notice, Table } from "../components/index.ts";
-import { csvImportStrings } from "../locales/csv-import/strings.ts";
 import { useStrings } from "../locales/localization.tsx";
+import { csvImportStrings } from "../locales/part-strings.ts";
 import { Page } from "../navigation/page.tsx";
 import { Form, onceSent } from "./form.tsx";
 
@@ -116,14 +116,7 @@ export function CsvImport<Answer>({
 
   return (
     <Page title={words.title} parent={parent}>
-      <Form
-        operation={importing}
-        rules={words.rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void importFile();
-        }}
-      >
+      <Form operation={importing} rules={words.rules} onSubmit={importFile}>
         <FileField
           label={strings.files.choose}
           emptyText={strings.files.none}

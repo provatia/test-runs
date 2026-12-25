@@ -44,9 +44,7 @@ export function placeInPage(element: Element): void {
     }
   }
   document.body.append(element);
-  onTestFinished(() => {
-    element.remove();
-  });
+  onTestFinished(() => element.remove());
 }
 
 /**

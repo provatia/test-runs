@@ -40,7 +40,7 @@ async function expectMovedTo(page: Page, title: string): Promise<void> {
   await expect(heading).toBeFocused();
 }
 
-/** platform/staff-interface#First screen of a staff member */
+/** platform/staff-interface/loading#First screen of a staff member */
 test("the first screen downloads the strings of one language and no code of the player or of an area, which loads when it is opened", async ({
   page,
 }) => {
@@ -72,7 +72,7 @@ test("the first screen downloads the strings of one language and no code of the 
   expect(holdingNow(ITEM_BANK_IN_INDONESIAN.assembly.purpose)).toBe(0);
 });
 
-/** platform/staff-interface#Examination opened */
+/** platform/staff-interface/loading#Examination opened */
 test("an invigilator who opens an examination downloads neither code nor words of the item bank", async ({
   page,
   baseURL,
@@ -94,7 +94,7 @@ test("an invigilator who opens an examination downloads neither code nor words o
   }
 });
 
-/** platform/staff-interface#Formula never opened */
+/** platform/staff-interface/loading#Formula never opened */
 test("a question without a formula is written and saved without the code of the formula editor", async ({
   page,
 }) => {
@@ -128,7 +128,7 @@ test("a question without a formula is written and saved without the code of the 
   await expect.poll(formulas).not.toEqual([]);
 });
 
-/** platform/staff-interface#Area that does not load */
+/** platform/staff-interface/loading#Area that does not load */
 test("an area that does not load says so in its place, and is shown once the page is loaded again", async ({
   page,
 }) => {
@@ -167,7 +167,7 @@ test("a page whose language does not load says so in that language", async ({
   );
 });
 
-/** platform/staff-interface#Too many requests of one address */
+/** platform/staff-interface/loading#Too many requests of one address */
 test("a page whose first request the proxy turns away says why, and is shown once it is asked for again", async ({
   page,
 }) => {

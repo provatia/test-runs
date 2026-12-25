@@ -17,14 +17,14 @@ import {
   staffMemberName,
   useActorNames,
 } from "../../api/actor-names.tsx";
-import { useLoaded, usePages } from "../../api/loading.ts";
+import { usePages } from "../../api/lists.ts";
+import { useLoaded } from "../../api/loading.ts";
 import { Row, Select, TextField } from "../../components/index.ts";
 import { isNamed } from "../../language/named.ts";
-import { shownTime } from "../../language/time.ts";
 import { Listing } from "../../lists/listing.tsx";
 import type { Strings } from "../../locales/locale.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
-import { settingsStrings } from "../../locales/settings/strings.ts";
+import { settingsStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import {
   ActionLink,
@@ -32,6 +32,7 @@ import {
   replaceQuery,
   useQuery,
 } from "../../navigation/routing.tsx";
+import { shownTime } from "../../time/shown.ts";
 import { useIsNarrow } from "./narrow.ts";
 
 /** The actor the API names for a command of the operator. */
@@ -191,9 +192,7 @@ function FilterRow({
             : [{ value: actor, label: actor }]),
           ...[...names].map(([value, label]) => ({ value, label })),
         ]}
-        onChange={(chosen) => {
-          onFilter({ ...filter, actor: chosen });
-        }}
+        onChange={(chosen) => onFilter({ ...filter, actor: chosen })}
       />
       <Select<string>
         label={words.action}
@@ -205,25 +204,19 @@ function FilterRow({
             label,
           })),
         ]}
-        onChange={(chosen) => {
-          onFilter({ ...filter, action: chosen });
-        }}
+        onChange={(chosen) => onFilter({ ...filter, action: chosen })}
       />
       <TextField
         label={words.from}
         type="date"
         value={from}
-        onChange={(day) => {
-          onFilter({ ...filter, from: day });
-        }}
+        onChange={(day) => onFilter({ ...filter, from: day })}
       />
       <TextField
         label={words.until}
         type="date"
         value={until}
-        onChange={(day) => {
-          onFilter({ ...filter, until: day });
-        }}
+        onChange={(day) => onFilter({ ...filter, until: day })}
       />
     </div>
   );

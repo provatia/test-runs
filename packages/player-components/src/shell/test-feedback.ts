@@ -15,15 +15,15 @@ import {
   contentChange,
   isContentChanged,
   renewAssets,
-} from "../item/content-changes.js";
-import { qtiElement } from "../item/content-document.js";
+} from "../content/content-changes.js";
+import { qtiElement } from "../content/content-document.js";
 import { defaultRegistry } from "../item/default-registry.js";
 import { RenderingFailedEvent } from "../events.js";
 import {
   type FeedbackSection,
   feedbackSection,
-} from "../item/feedback-section.js";
-import type { Registry } from "../item/registry.js";
+} from "../content/feedback-section.js";
+import type { Registry } from "../content/registry.js";
 import { LaterElement } from "./later-element.js";
 
 /**

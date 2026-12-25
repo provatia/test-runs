@@ -919,7 +919,7 @@ An examination SHALL state as `device_check` what its candidates check before St
 - **THEN** the examination is returned with that check
 
 ### Requirement: Room of an entry
-An entry SHALL hold the room of 1 to 100 characters that a request with `examinations:write` gives it until the close, or none, and the entry's slip (`specs/platform/staff-interface` "Access codes are handed out"), the invigilation screen, and the attendance list of `specs/platform/invigilation` "Attendance list" SHALL show it.
+An entry SHALL hold the room of 1 to 100 characters that a request with `examinations:write` gives it until the close, or none, and the entry's slip (`specs/platform/staff-interface/examinations` "Access codes are handed out"), the invigilation screen, and the attendance list of `specs/platform/invigilation` "Attendance list" SHALL show it.
 
 #### Scenario: Room on the slip
 - **WHEN** an invigilator gives an entry the room "Lab 2" and prints the examination's slips

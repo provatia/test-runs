@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Select } from "../src/components/select.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** The choices of the stories: what an examination's candidates read. */
 const OPTIONS = [
@@ -17,17 +17,6 @@ const OPTIONS = [
 const META: Meta<typeof Select> = {
   title: "Controls/Select",
   component: Select,
-  parameters: {
-    absentStates: {
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "A select has no read-only state; a choice that cannot change is shown as text.",
-      review: NO_RESPONSE,
-    },
-  },
   args: {
     label: "What candidates read after the release",
     options: OPTIONS,

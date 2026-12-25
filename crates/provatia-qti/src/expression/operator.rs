@@ -1,18 +1,18 @@
 //! The operators, which compute a value from the values of other
 //! expressions (QTI 3.0.1 information model, section 2.11.3).
 
+use crate::element::{Child, ElementType, element};
 use std::fmt;
 
-use super::{Expression, at_least_one, exactly, operand};
+use super::Expression;
 use crate::diagnostics::Location;
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{Writer, WrittenAttributes};
 use crate::extension::ExtensionElement;
-use crate::read::{self, Attributes, Children, FromText, Read, Reporter};
-use crate::shape::{Coords, Shape};
 use crate::simple_types::{
-    self, ExtensionAttribute, Identifier, IntOrIdentifier, Lexical, NumberOrVariable,
-    qti_enumeration,
+    self, Coords, ExtensionAttribute, FromText, Identifier, IntOrIdentifier, Lexical,
+    NumberOrVariable, Shape, qti_enumeration,
 };
-use crate::write::WrittenAttributes;
 use crate::xml::{Element, QTI};
 
 crate::enumeration! {
@@ -270,27 +270,7 @@ pub struct AnyN {
     pub location: Location,
 }
 
-impl AnyN {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let min = attributes.required(reporter, "min");
-        let max = attributes.required(reporter, "max");
-        attributes.finish(reporter);
-        let operands = at_least_one(reporter, element);
-        Ok(Self {
-            min: min?,
-            max: max?,
-            operands: operands?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with("min", &self.min)
-            .with("max", &self.max)
-    }
-}
+element!(AnyN at location [min, max] { #[non_empty] operands });
 
 /// `qti-equal`: whether two numbers are equal, exactly or within a
 /// tolerance.
@@ -310,33 +290,9 @@ pub struct Equal {
     pub location: Location,
 }
 
-impl Equal {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let tolerance_mode = attributes.optional(reporter, "tolerance-mode");
-        let tolerance = attributes.optional(reporter, "tolerance");
-        let include_lower_bound = attributes.optional(reporter, "include-lower-bound");
-        let include_upper_bound = attributes.optional(reporter, "include-upper-bound");
-        attributes.finish(reporter);
-        let operands = exactly(reporter, element);
-        Ok(Self {
-            tolerance_mode: tolerance_mode?,
-            tolerance: tolerance?,
-            include_lower_bound: include_lower_bound?,
-            include_upper_bound: include_upper_bound?,
-            operands: Box::new(operands?),
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with_optional("tolerance-mode", self.tolerance_mode)
-            .with_optional("tolerance", self.tolerance.as_ref())
-            .with_optional("include-lower-bound", self.include_lower_bound.as_ref())
-            .with_optional("include-upper-bound", self.include_upper_bound.as_ref())
-    }
-}
+element!(Equal at location [
+    tolerance_mode, tolerance, include_lower_bound, include_upper_bound
+] { operands });
 
 /// `qti-equal-rounded`: whether two numbers are equal once rounded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -351,27 +307,7 @@ pub struct EqualRounded {
     pub location: Location,
 }
 
-impl EqualRounded {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let rounding_mode = attributes.optional(reporter, "rounding-mode");
-        let figures = attributes.required(reporter, "figures");
-        attributes.finish(reporter);
-        let operands = exactly(reporter, element);
-        Ok(Self {
-            rounding_mode: rounding_mode?,
-            figures: figures?,
-            operands: Box::new(operands?),
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with_optional("rounding-mode", self.rounding_mode)
-            .with("figures", &self.figures)
-    }
-}
+element!(EqualRounded at location [rounding_mode, figures] { operands });
 
 /// `qti-field-value`: one field of a record.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -384,23 +320,7 @@ pub struct FieldValue {
     pub location: Location,
 }
 
-impl FieldValue {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let field_identifier = attributes.required(reporter, "field-identifier");
-        attributes.finish(reporter);
-        let operand = operand(reporter, element);
-        Ok(Self {
-            field_identifier: field_identifier?,
-            operand: operand?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new().with("field-identifier", &self.field_identifier)
-    }
-}
+element!(FieldValue at location [field_identifier] { operand });
 
 /// `qti-index`: the value at a position of an ordered container.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -413,23 +333,7 @@ pub struct Index {
     pub location: Location,
 }
 
-impl Index {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let n = attributes.required(reporter, "n");
-        attributes.finish(reporter);
-        let operand = operand(reporter, element);
-        Ok(Self {
-            n: n?,
-            operand: operand?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new().with("n", &self.n)
-    }
-}
+element!(Index at location [n] { operand });
 
 /// `qti-inside`: whether a point, or any point of a container, is inside an
 /// area.
@@ -445,27 +349,7 @@ pub struct Inside {
     pub location: Location,
 }
 
-impl Inside {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let shape = attributes.required(reporter, "shape");
-        let coords = attributes.required(reporter, "coords");
-        attributes.finish(reporter);
-        let operand = operand(reporter, element);
-        Ok(Self {
-            shape: shape?,
-            coords: coords?,
-            operand: operand?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with("shape", &self.shape)
-            .with("coords", &self.coords)
-    }
-}
+element!(Inside at location [shape, coords] { operand });
 
 /// `qti-pattern-match`: whether a string matches a regular expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -478,6 +362,8 @@ pub struct PatternMatch {
     /// Where it was read from.
     pub location: Location,
 }
+
+element!(PatternMatch at location [pattern] { operand });
 
 impl PatternMatch {
     /// The template variable whose value is the regular expression, when
@@ -506,22 +392,6 @@ impl PatternMatch {
         let name = self.pattern.strip_prefix('{')?.strip_suffix('}')?;
         name.parse().ok()
     }
-
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let pattern = attributes.required(reporter, "pattern");
-        attributes.finish(reporter);
-        let operand = operand(reporter, element);
-        Ok(Self {
-            pattern: pattern?,
-            operand: operand?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new().with("pattern", &self.pattern)
-    }
 }
 
 /// `qti-repeat`: an ordered container filled with the values of its
@@ -536,23 +406,7 @@ pub struct Repeat {
     pub location: Location,
 }
 
-impl Repeat {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let number_repeats = attributes.required(reporter, "number-repeats");
-        attributes.finish(reporter);
-        let operands = at_least_one(reporter, element);
-        Ok(Self {
-            number_repeats: number_repeats?,
-            operands: operands?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new().with("number-repeats", &self.number_repeats)
-    }
-}
+element!(Repeat at location [number_repeats] { #[non_empty] operands });
 
 /// `qti-round-to`: a number rounded to a number of figures, as a float.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -567,27 +421,7 @@ pub struct RoundTo {
     pub location: Location,
 }
 
-impl RoundTo {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let rounding_mode = attributes.required(reporter, "rounding-mode");
-        let figures = attributes.required(reporter, "figures");
-        attributes.finish(reporter);
-        let operand = operand(reporter, element);
-        Ok(Self {
-            rounding_mode: rounding_mode?,
-            figures: figures?,
-            operand: operand?,
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with("rounding-mode", &self.rounding_mode)
-            .with("figures", &self.figures)
-    }
-}
+element!(RoundTo at location [rounding_mode, figures] { operand });
 
 /// `qti-string-match`: whether two strings are the same, or the first holds
 /// the second.
@@ -606,27 +440,7 @@ pub struct StringMatch {
     pub location: Location,
 }
 
-impl StringMatch {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let case_sensitive = attributes.required(reporter, "case-sensitive");
-        let substring = attributes.optional(reporter, "substring");
-        attributes.finish(reporter);
-        let operands = exactly(reporter, element);
-        Ok(Self {
-            case_sensitive: case_sensitive?,
-            substring: substring?,
-            operands: Box::new(operands?),
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with("case-sensitive", &self.case_sensitive)
-            .with_optional("substring", self.substring.as_ref())
-    }
-}
+element!(StringMatch at location [case_sensitive, substring] { operands });
 
 /// `qti-substring`: whether the first string is part of the second.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -639,47 +453,7 @@ pub struct Substring {
     pub location: Location,
 }
 
-impl Substring {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let case_sensitive = attributes.required(reporter, "case-sensitive");
-        attributes.finish(reporter);
-        let operands = exactly(reporter, element);
-        Ok(Self {
-            case_sensitive: case_sensitive?,
-            operands: Box::new(operands?),
-            location: Location::of(element),
-        })
-    }
-
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new().with("case-sensitive", &self.case_sensitive)
-    }
-}
-
-/// Reads a `qti-math-operator`: its function and its operands.
-pub(super) fn read_math_operator(
-    reporter: &mut Reporter,
-    element: &Element,
-) -> Read<(MathFunction, Vec<Expression>)> {
-    let mut attributes = Attributes::new(element);
-    let function = attributes.required(reporter, "name");
-    attributes.finish(reporter);
-    let operands = at_least_one(reporter, element);
-    Ok((function?, operands?))
-}
-
-/// Reads a `qti-stats-operator`: its statistic and its operand.
-pub(super) fn read_stats_operator(
-    reporter: &mut Reporter,
-    element: &Element,
-) -> Read<(Statistic, Box<Expression>)> {
-    let mut attributes = Attributes::new(element);
-    let statistic = attributes.required(reporter, "name");
-    attributes.finish(reporter);
-    let operand = operand(reporter, element);
-    Ok((statistic?, operand?))
-}
+element!(Substring at location [case_sensitive] { operands });
 
 /// `qti-custom-operator`: an operation QTI leaves to a vendor, kept as
 /// written.
@@ -700,32 +474,34 @@ pub struct CustomOperator {
     pub location: Location,
 }
 
-impl CustomOperator {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
+impl ElementType for CustomOperator {
+    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let class = attributes.optional(reporter, "class");
         let definition = attributes.optional(reporter, "definition");
         let extensions = attributes.finish_with_namespaced_extensions(reporter, QTI);
         let mut children = Children::new(reporter, element);
-        let mut operands = Vec::new();
-        while let Some(child) = children.next_if(|name| read::qti_local(name).is_some()) {
-            operands.push(Expression::read(reporter, child, element));
-        }
+        let operands = std::iter::from_fn(|| {
+            children.next_local()?;
+            Expression::read_next(reporter, &mut children)
+        });
+        let operands = read::all(operands.collect());
         let content = ExtensionElement::read_remaining(reporter, children);
         Ok(Self {
             class: class?,
             definition: definition?,
             extensions,
-            operands: read::all(operands)?,
+            operands: operands?,
             content,
             location: Location::of(element),
         })
     }
 
-    pub(super) fn attributes(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        let attributes = WrittenAttributes::new()
             .with_optional("class", self.class.as_ref())
             .with_optional("definition", self.definition.as_ref())
-            .with_extensions(&self.extensions)
+            .with_extensions(&self.extensions);
+        writer.children(name, attributes, &[&self.operands, &self.content]);
     }
 }

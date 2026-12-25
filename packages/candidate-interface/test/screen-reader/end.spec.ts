@@ -19,7 +19,7 @@ test("VoiceOver says that the examination is over and every answer saved when an
   page,
   voiceOver,
 }) => {
-  const { end, waiting } = ENGLISH.strings;
+  const { end, waiting } = ENGLISH;
   const examination = await publishedExamination("nothing");
   await page.goto(PAGES);
   await enterCode(page, examination.accessCode);

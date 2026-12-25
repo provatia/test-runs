@@ -31,7 +31,7 @@ pub enum ItemsNeeded {
 
 /// Where a move the checks accept leads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Target {
+pub(super) enum Destination {
     /// To the item at this position of the current test part, which is
     /// navigated in nonlinear mode.
     Item(usize),
@@ -60,21 +60,21 @@ impl TestSession {
         content: &TestContent,
         at: Timestamp,
         to: Move,
-    ) -> Result<Target, TestInputError> {
+    ) -> Result<Destination, TestInputError> {
         self.accept(content)?;
         if !content.linear(&self.test_part) {
             if to == Move::Next
                 && let Some(slot) = self.stage_next(content)
             {
                 self.require_all_restored(content)?;
-                return Ok(Target::Stage(slot));
+                return Ok(Destination::Stage(slot));
             }
             let target = self
                 .nonlinear_target(content, &to)
                 .ok_or(TestInputError::Move(to))?;
             self.require_restored(content, self.position)?;
             self.require_restored(content, target)?;
-            return Ok(Target::Item(target));
+            return Ok(Destination::Item(target));
         }
         if to != Move::Next {
             return Err(TestInputError::Move(to));
@@ -100,7 +100,7 @@ impl TestSession {
             moved.forward(content, at)?;
             self.require_minimums(content, at, &moved)?;
         }
-        Ok(Target::Forward)
+        Ok(Destination::Forward)
     }
 
     /// The items the move `to` needs restored, found from the plan, the
@@ -241,7 +241,7 @@ impl TestSession {
     }
 
     /// Moves forward from the current item of a test part navigated in
-    /// linear mode, which the candidate leaves, as [`Target::Forward`]
+    /// linear mode, which the candidate leaves, as [`Destination::Forward`]
     /// leads. In a part with individual submission, the move first submits
     /// the item left, and ends each timed unit holding it whose maximum
     /// time had elapsed and whose time limits allow late submission; where

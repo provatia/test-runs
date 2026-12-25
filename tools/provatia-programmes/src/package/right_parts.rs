@@ -295,7 +295,8 @@ mod tests {
     /// part of which has a point.
     fn scored(kind: &Value, incorrect: i32, answers: &[Value]) -> Vec<f64> {
         let scoring = json!({ "correct": 1, "incorrect": incorrect, "unanswered": 0 });
-        scores_of(&format(kind, &scoring), "items/listening1-01.xml", answers)
+        let item = written_file(&format(kind, &scoring), "items/listening1-01.xml");
+        scores_of(&item, answers)
     }
 
     fn identifiers(chosen: &[&str]) -> Value {

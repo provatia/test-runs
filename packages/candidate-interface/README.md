@@ -12,29 +12,20 @@ pnpm --filter @provatia/candidate-interface serve
 
 Vite serves the pages and sends the candidate endpoints' requests to the platform `PROVATIA_PLATFORM_URL` names, `http://127.0.0.1:8082` when it is unset; `pnpm --filter @provatia/candidate-interface build` writes the bundle to `dist/`, built for `/candidate/`, the path the assessment platform serves it under ([Pages](../../docs/platform.md#pages)), with `frame-script-hashes.json` as the staff interface's build writes it.
 
-## Exports
+## Where things are
 
 The package exports no module: its build is the bundle of `index.html`, and then, apart, that of `board.html`, the score board at `/candidate/board.html#` and the examination's identifier, which `vite build --mode board` writes beside it so that neither page loads a chunk the other shares, and that of `report.html`, the lookup page, which `--mode report` writes so too and the assessment platform shows at `/reports/` and a report's number.
 
 | Path | Holds |
 |---|---|
-| `unopened.html` | What each page says, in both languages, where its script has not run within 5 seconds, as in a browser too old for it. The build puts it into the page's element, whose shadow root then covers it |
-| `src/app.ts` | `<provatia-candidate>`, the interface: it shows the page the flow leads to, in the candidate's language, with the player for an attempt and its review |
-| `src/flow.ts` | The candidate's flow up to an accepted access code: the entry token in the tab's session storage, the requests that follow it, and the page each answer leads to, without an element or a text |
-| `src/pages.ts` | The entry and message pages, each a template of native elements that wear the [parts of `@provatia/tokens`](../tokens/README.md#parts) |
-| `src/accepted-code/` | What loads once an access code is accepted: `flow.ts`, the flow from the waiting page to the result; `pages.ts`, the waiting, start, attempt, end, result, and review pages, with their styles; and `drawing.ts`, which draws them and loads what each needs: the player, a score report, and the device check |
-| `src/device-check.ts` | `<provatia-device-check>`, the check of the candidate's sound, and microphone, before Start |
-| `src/api.ts` | The requests of the candidate endpoints |
-| `src/board.ts` | `<provatia-score-board>`, the score board, read every 10 seconds while it is shown |
-| `src/report-document.ts` | The score report a candidate opens from a result: its page, which prints on one A4 sheet with its QR code, and the request of its PDF document; loaded as a report is opened |
-| `src/report-values.ts` | The values of a report as its pages show them, which the report and the lookup page share |
-| `src/lookup.ts` | `<provatia-report-lookup>`, the lookup page: a number typed or taken from the address, and what its report shows |
-| `src/language.ts`, `src/tab-storage.ts` | The choice of the language, and where the tab keeps it beside the entry token |
-| `src/page-locale.ts` | The locale of a page that anyone opens, the board and the lookup page |
-| `src/refusal-notice.ts` | Why a control was refused, above the control |
-| `src/value-list.ts`, `src/column.ts`, `src/unseen.ts` | The list of labels and values, the column of a page, and what only a screen reader reads, which the entries share |
-| `src/values.ts` | The text of an outcome's value, which the result pages and the board share |
+| `src/entry/` | The pages of a candidate's entry, from the access code to the result: `app.ts`, `<provatia-candidate>`, which shows the page the flow leads to, in the candidate's language, with the player for an attempt and its review; `flow.ts`, the flow up to an accepted access code: the entry token in the tab's session storage, the requests that follow it, `api.ts`, and the page each answer leads to, one of `views.ts`, without an element or a text; and `pages.ts`, the entry and message pages, each a template of native elements that wear the [parts of `@provatia/tokens`](../tokens/README.md#parts) |
+| `src/entry/accepted-code/` | What loads once an access code is accepted: `flow.ts`, the flow from the waiting page to the result; the pages, `before-start.ts`, `player-pages.ts`, `end-page.ts`, and `results.ts`, each with its styles; and `drawing.ts`, which draws them and loads what each needs: the player, a score report, and the device check |
+| `src/entry/device-check/` | `<provatia-device-check>`, the check of the candidate's sound, and microphone, before Start |
+| `src/score-board.ts` | `<provatia-score-board>`, the score board, read every 10 seconds while it is shown |
+| `src/score-reports/` | `report-page.ts`, the score report a candidate opens from a result: its page, which prints on one A4 sheet with its QR code, and the request of its PDF document, loaded as a report is opened; `lookup.ts`, `<provatia-report-lookup>`, the lookup page: a number typed or taken from the address, and what its report shows; and the values of a report, which both show |
+| `src/page/` | What the pages of all three share: their column, the choice of their language, where the tab keeps it beside the entry token, the symbols of a code that is typed, why a control was refused, and the value of an outcome |
 | `src/locales/` | The strings of each locale, English and Indonesian: in `first/` those of the entry and message pages, and beside it those of every page, which `load.ts` loads, of the score board, and of the score reports |
+| `unopened.html` | What each page says, in both languages, where its script has not run within 5 seconds, as in a browser too old for it. The build puts it into the page's element, whose shadow root then covers it |
 
 ## How it works
 
@@ -113,20 +104,20 @@ The language is the first for which a locale exists of those the candidate's PNP
 
 | Command | Runs |
 |---|---|
-| `pnpm --filter @provatia/candidate-interface test` | The unit tests of the candidate's flow, in Node.js, on answers each test gives, and of what a report's page asks its PDF document to print and of its QR code |
+| `pnpm --filter @provatia/candidate-interface test` | The unit tests of the candidate's flow, in Node.js, each in `test/unit/` at its module's place, on answers each test gives, and of what a report's page asks its PDF document to print and of its QR code |
 | `pnpm --filter @provatia/candidate-interface test-kernel` | The tests of the pages in `test/pages/`, against a running kernel and the assessment platform their setup starts, on the bundle `pnpm build` writes |
-| `scripts/test-gallery.sh packages/candidate-interface`, after `pnpm build` | `test/gallery/`: a screenshot of each page and state, 1,280 and 320 pixels wide and in each variant, compared with those committed, and that none scrolls sideways. `stand-in.ts` answers the files and the requests, so neither a platform nor a kernel runs |
+| `scripts/test-gallery.sh packages/candidate-interface`, after `pnpm build` | `test/pictures/`: a screenshot of each page and state, 1,280 and 320 pixels wide and in each variant, compared with those committed, and that none scrolls sideways. `stand-in.ts` answers the files and the requests, so neither a platform nor a kernel runs |
 | `pnpm --filter @provatia/candidate-interface test-screen-reader` | `test/screen-reader/`, the candidate interface's part of the [screen reader run](../../docs/testing.md#screen-reader-run): what VoiceOver says as a candidate enters and is admitted, on a macOS host, never in CI |
 | `pnpm check-bundle-size`, after `pnpm build` | Fails when the compressed first load, the code of the page, the stylesheet, and the strings of `src/locales/first/` in the language that has the most, exceeds its budget: `platform/candidate-interface#First load of the candidate interface`; and so those of the score board, `platform/score-board#First load of the board`, and of the lookup page |
 
-The tests of the pages run by `pnpm test-with-kernel packages/candidate-interface` ([Suites against a kernel](../../docs/testing.md#suites-against-a-kernel)); their setup starts the platform with [`@provatia/platform-testing`](../../tools/platform-testing/README.md), serving the bundle, signs a staff member in, with whom each test publishes an examination of `content/examination` through the API, and the tests open the pages at `/candidate/`. They run the screen check of the entry, waiting, start, end, and result pages and of a review in English and Indonesian, with the keyboard alone, and of the device check, the score board, a score report, and the lookup page, and hold every request of every test to a candidate endpoint of the platform or of the kernel, and every link, form, `target`, and window that any page of any test renders to the candidate pages, as [`recordWaysOut`](../../tools/browser-testing/README.md#layout) records them.
+The tests of the pages run by `pnpm test-with-kernel packages/candidate-interface` ([Suites against a kernel](../../docs/testing.md#suites-against-a-kernel)); their setup starts the platform with [`@provatia/platform-testing`](../../tools/platform-testing/README.md), serving the bundle, signs a staff member in, with whom each test publishes an examination of `content/examination` through the API, and the tests open the pages at `/candidate/`. They run the screen check of the entry, waiting, start, end, and result pages and of a review in English and Indonesian, with the keyboard alone, and of the device check, the score board, a score report, and the lookup page, and hold every request of every test to a candidate endpoint of the platform or of the kernel, and every link, form, `target`, and window that any page of any test renders to the candidate pages, as [`recordWaysOut`](../../tools/player-testing/README.md#layout) records them.
 
 The criteria of WCAG 2.2 level A and AA, by what checks them on the pages around the player, whose own are in [its table](../player-components/README.md#tests):
 
 | Criteria | Checked by |
 |---|---|
 | 1.1.1, 1.2.2, 1.3.1, 1.3.5, 1.4.1 to 1.4.4, 1.4.12, 2.1.1, 2.2.1, 2.2.2, 2.4.1, 2.4.2, 2.4.4, 2.5.3, 2.5.8, 3.1.1, 3.1.2, 3.3.2, 4.1.2 | The axe-core rules, in part, on each page the screen check above is run on |
-| 1.4.4, 1.4.10 | `accessibility.spec.ts`: each page 320 pixels wide, and with its text at 200 %; `test/gallery/` for the pages it does not reach |
+| 1.4.4, 1.4.10 | `accessibility.spec.ts`: each page 320 pixels wide, and with its text at 200 %; `test/pictures/` for the pages it does not reach |
 | 1.4.11 | The tests of `@provatia/tokens`, on the colours the components put side by side |
 | 2.1.1, 2.1.2, 2.4.3 | `accessibility.spec.ts` and `device-check.spec.ts`, which take the candidate from the access code to the review by the keyboard alone, and find the focus on each page's heading |
 | 3.3.1, 3.3.3 | `entry.spec.ts`, which reads what is said of a code that is wrong or not whole |

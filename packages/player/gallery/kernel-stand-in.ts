@@ -82,9 +82,7 @@ function change(
   signal: AbortSignal | null | undefined,
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
-    signal?.addEventListener("abort", () => {
-      reject(signal.reason as Error);
-    });
+    signal?.addEventListener("abort", () => reject(signal.reason as Error));
     if (moved !== undefined) {
       window.addEventListener(
         AttemptLoadedEvent.type,

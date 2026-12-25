@@ -5,8 +5,8 @@ import { css, html, nothing, type PropertyValues } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 
-import { copyAria, copySupportAttributes } from "../item/html-subset.js";
-import { applyChoicesContainerWidth } from "../item/shared-css.js";
+import { copyAria, copySupportAttributes } from "../content/html-subset.js";
+import { applyChoicesContainerWidth } from "../content/shared-css.js";
 import { DRAG_STYLES } from "./drag-styles.js";
 import { type DragPoint, followDrag, startsDrag } from "./dragging.js";
 import { GRIP_ICON } from "./icons.js";
@@ -16,7 +16,7 @@ import {
 } from "./interaction-element.js";
 import { LABEL_STYLES } from "./label-styles.js";
 import { slottedContent } from "./slotted.js";
-import { responseOf, valuesOf } from "./values.js";
+import { responseOf, valuesOf } from "../content/response-values.js";
 
 /** The lists of the order interaction: the candidate's order and the rest. */
 type List = "answer" | "choices";
@@ -391,9 +391,7 @@ class ProvatiaOrderInteraction extends InteractionElement {
             ? `up-${String(choice)} down-${String(choice)}`
             : `add-${String(choice)}`
         }
-        @pointerdown=${(event: PointerEvent) => {
-          this.#drag(event, identifier);
-        }}
+        @pointerdown=${(event: PointerEvent) => this.#drag(event, identifier)}
       >
         ${GRIP_ICON}
       </span>
@@ -440,9 +438,7 @@ class ProvatiaOrderInteraction extends InteractionElement {
                   this.focusAfterUpdate(`#remove-${String(choice)}`);
                 },
                 this.#isFull,
-                () => {
-                  this.refuse("max_choices");
-                },
+                () => this.refuse("max_choices"),
               )
         }
       </span>

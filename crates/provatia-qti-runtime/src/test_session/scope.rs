@@ -14,11 +14,13 @@ use provatia_qti::{
 };
 
 use super::setup::SessionContext;
-use super::{ItemKey, Place, TestContent, TestSession, items};
-use crate::expression::{ItemScope, ItemsExpression, Pattern, Scope, Variables, Work, holds_text};
+use super::{ItemKey, Place, TestContent, TestSession, item_subset};
+use crate::expression::{
+    ItemScope, ItemSubsetExpression, Pattern, Scope, Variables, Work, holds_text,
+};
 use crate::item_session::{BuiltIn, ItemSession, QTI_CONTEXT};
 use crate::random::Random;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// What the expressions of a test may name: the test's outcome variables,
 /// its context variables and the built-in `QTI_CONTEXT`, and, given the
@@ -51,7 +53,7 @@ impl<'t> TestScope<'t> {
         let named = ItemVariable::of(identifier, |reference| places.contains_key(reference))?;
         let place = places.get(&named.key.reference)?;
         let variable = if self.groups.is_some() {
-            items::mapped(place, &named.variable).clone()
+            item_subset::mapped(place, &named.variable).clone()
         } else {
             named.variable
         };
@@ -182,7 +184,7 @@ impl RunningVariables<'_> {
                 let instance = self.session.items.get(&position)?;
                 let place = self.session.place_at(self.content, position)?;
                 let variable = if self.outcome_processing {
-                    items::mapped(place, &named.variable)
+                    item_subset::mapped(place, &named.variable)
                 } else {
                     &named.variable
                 };
@@ -254,7 +256,7 @@ impl Variables for RunningVariables<'_> {
             return duration;
         }
         self.item(identifier, |session, place, variable| {
-            if items::awaited(session, place).any(|outcome| outcome == variable) {
+            if item_subset::awaited(session, place).any(|outcome| outcome == variable) {
                 self.reads_unsettled.set(true);
             }
             session.submitted(variable)
@@ -297,17 +299,17 @@ impl Variables for RunningVariables<'_> {
             self.content.place(reference).is_some()
         })
         .and_then(|named| self.content.place(&named.key.reference))
-        .map(|(_, place)| items::weight_of(place, weight));
+        .map(|(_, place)| item_subset::weight_of(place, weight));
         let value = self.value(identifier);
         match factor {
-            Some(factor) => items::weighted(value, factor),
+            Some(factor) => item_subset::weighted(value, factor),
             // A test outcome variable takes no weight.
             None => value,
         }
     }
 
-    fn items(&self, expression: &ItemsExpression) -> VariableValue {
-        items::value(self.session, self.content, expression, self.reads_unsettled)
+    fn items(&self, expression: &ItemSubsetExpression) -> VariableValue {
+        item_subset::value(self.session, self.content, expression, self.reads_unsettled)
     }
 }
 

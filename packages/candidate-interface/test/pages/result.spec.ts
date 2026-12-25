@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
 import type { CandidatesRead } from "@provatia/platform-client";
 import { editedPackage } from "@provatia/platform-testing/packages";
 import { scrollsHorizontally } from "@provatia/platform-testing/screen-check";
+import { endTest } from "@provatia/player-testing/end-test";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import { INDONESIAN } from "../../src/locales/indonesian.ts";
@@ -23,11 +23,8 @@ import {
   test,
 } from "./support.ts";
 
-/** The English strings of the pages. */
-const { strings: STRINGS } = ENGLISH;
-
 /** The heading once a candidate has ended and every answer is saved. */
-const DONE = STRINGS.end.allSaved(STRINGS.end.ended);
+const DONE = ENGLISH.end.allSaved(ENGLISH.end.ended);
 
 /**
  * An examination whose candidates read `candidatesRead`, in which the
@@ -53,7 +50,7 @@ async function examinationTaken(
 
 /** The control that opens the review of an attempt on `page`. */
 function reviewOf(page: Page) {
-  return page.getByRole("button", { name: STRINGS.result.review });
+  return page.getByRole("button", { name: ENGLISH.result.review });
 }
 
 /** platform/candidate-interface#Result with a review of responses */
@@ -78,7 +75,7 @@ test("a released result shows its score of the maximum, and opens each item with
   await expect(page.getByText("Completed on")).toBeVisible();
 
   await reviewOf(page).click();
-  await expectPage(page, STRINGS.review.title);
+  await expectPage(page, ENGLISH.review.title);
   const review = page.locator("provatia-review");
   await expect(review).toBeVisible();
   const answer = review.getByRole("radio", { name: "Two" });
@@ -87,7 +84,7 @@ test("a released result shows its score of the maximum, and opens each item with
     review.getByText("How many moons does Mars have?"),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: STRINGS.review.toResult }).click();
+  await page.getByRole("button", { name: ENGLISH.review.toResult }).click();
   await expectPage(page, examination.title);
   await expect(page.locator("provatia-player")).toHaveCount(0);
   // The review opens as often as the candidate asks.
@@ -95,7 +92,7 @@ test("a released result shows its score of the maximum, and opens each item with
   await expect(answer).toBeChecked();
   // The next person at the computer is asked for an access code.
   await page.reload();
-  await expectPage(page, STRINGS.entry.title);
+  await expectPage(page, ENGLISH.entry.title);
 });
 
 /** platform/candidate-interface#Answers of the first attempt before the second */
@@ -115,17 +112,17 @@ test("a candidate with attempts left opens the answers of the first from the sta
   await expect(page.locator(".score")).toHaveText(/^\s*1\s+of 12\s*$/);
 
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.start.heading(CANDIDATE_NAME));
-  const start = page.getByRole("button", { name: STRINGS.start.start });
+  await expectPage(page, ENGLISH.start.heading(CANDIDATE_NAME));
+  const start = page.getByRole("button", { name: ENGLISH.start.start });
   await expect(start).toBeVisible();
   await reviewOf(page).click();
-  await expectPage(page, STRINGS.review.title);
+  await expectPage(page, ENGLISH.review.title);
   await expect(
     page.locator("provatia-review").getByRole("radio", { name: "Two" }),
   ).toBeChecked();
-  const back = page.getByRole("button", { name: STRINGS.review.toResult });
+  const back = page.getByRole("button", { name: ENGLISH.review.toResult });
   await back.click();
-  await expectPage(page, STRINGS.start.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.start.heading(CANDIDATE_NAME));
 
   await start.click();
   await expect(page.locator("provatia-item [part=body]")).toBeVisible();
@@ -208,12 +205,12 @@ test("a released result shows the outcomes the test declares for candidates that
   for (const label of await page.locator(".total .label span, dt span").all()) {
     await expect(label).toHaveAttribute("lang", "");
   }
-  await expect(page.getByText(STRINGS.result.rank("1", "1"))).toBeVisible();
-  const cut = page.getByText(STRINGS.result.withinCut);
+  await expect(page.getByText(ENGLISH.result.rank("1", "1"))).toBeVisible();
+  const cut = page.getByText(ENGLISH.result.withinCut);
   await expect(cut).toBeVisible();
   await expect(cut.locator("span")).toHaveText(CUT_LABEL);
   await expect(cut.locator("span")).toHaveAttribute("lang", "");
-  await expect(page.getByText(STRINGS.result.cutRule)).toBeVisible();
+  await expect(page.getByText(ENGLISH.result.cutRule)).toBeVisible();
   await expect(page.getByText("RAW")).toHaveCount(0);
   for (const row of await page.locator(".values > div").all()) {
     const label = await row.locator("dt").boundingBox();
@@ -241,17 +238,17 @@ test("a closed examination whose results are not released says so in the languag
   await close(examination);
   await enterCode(page, examination.accessCode);
 
-  await expectPage(page, STRINGS.closed.title);
-  await expect(page.getByText(STRINGS.closed.notReleased)).toBeVisible();
+  await expectPage(page, ENGLISH.closed.title);
+  await expect(page.getByText(ENGLISH.closed.notReleased)).toBeVisible();
   await expect(page.locator(".score")).toHaveCount(0);
   await expect(reviewOf(page)).toHaveCount(0);
 
   await page
-    .getByRole("combobox", { name: STRINGS.language })
+    .getByRole("combobox", { name: ENGLISH.language })
     .selectOption("id");
-  await expectPage(page, INDONESIAN.strings.closed.title);
-  await page.getByRole("button", { name: INDONESIAN.strings.toEntry }).click();
-  await expectPage(page, INDONESIAN.strings.entry.title);
+  await expectPage(page, INDONESIAN.closed.title);
+  await page.getByRole("button", { name: INDONESIAN.toEntry }).click();
+  await expectPage(page, INDONESIAN.entry.title);
 });
 
 /** platform/candidate-interface#Examination whose candidates read nothing */
@@ -262,8 +259,8 @@ test("a released examination whose candidates read nothing says that it is close
   await closeAndRelease(examination);
   await enterCode(page, examination.accessCode);
 
-  await expectPage(page, STRINGS.closed.title);
-  await expect(page.getByText(STRINGS.closed.notShown)).toBeVisible();
+  await expectPage(page, ENGLISH.closed.title);
+  await expect(page.getByText(ENGLISH.closed.notShown)).toBeVisible();
   await expect(page.locator(".score")).toHaveCount(0);
   await expect(reviewOf(page)).toHaveCount(0);
 });
@@ -279,12 +276,12 @@ test("a review the assessment platform does not open leaves the result shown, an
   await reviewOf(page).click();
 
   await expect(page.locator(".provatia-notice")).toHaveText(
-    STRINGS.result.unavailable,
+    ENGLISH.result.unavailable,
   );
   await expect(page.locator(".score")).toHaveText(/^\s*1\s+of 12\s*$/);
   await page.unroute("**/v1/entry/attempts/**");
   await reviewOf(page).click();
-  await expectPage(page, STRINGS.review.title);
+  await expectPage(page, ENGLISH.review.title);
 });
 
 test("a review whose player does not load leaves the result shown, and opens once it can", async ({
@@ -297,9 +294,9 @@ test("a review whose player does not load leaves the result shown, and opens onc
   await page.route("**/assets/*.js", (route) => route.abort());
   await reviewOf(page).click();
   await expect(page.locator(".provatia-notice")).toHaveText(
-    STRINGS.result.unavailable,
+    ENGLISH.result.unavailable,
   );
   await page.unroute("**/assets/*.js");
   await reviewOf(page).click();
-  await expectPage(page, STRINGS.review.title);
+  await expectPage(page, ENGLISH.review.title);
 });

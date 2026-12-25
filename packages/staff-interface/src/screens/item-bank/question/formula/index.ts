@@ -1,5 +1,5 @@
 /** The formula editor, which loads when a formula is first opened. */
-import { formulaEditorStrings } from "../../../../locales/formula-editor/strings.ts";
+import { formulaEditorStrings } from "../../../../locales/part-strings.ts";
 import { part } from "../../../../navigation/parts.tsx";
 import type { FormulaEditorProps } from "./formula-editor.tsx";
 

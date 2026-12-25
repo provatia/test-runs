@@ -120,9 +120,7 @@ export function useQueue(entries: readonly ObservedEntry[]): Queue {
         setOrder((before) => before.filter(({ entry }) => left.has(entry)));
       }
     }, LOOK_MILLISECONDS);
-    return () => {
-      clearInterval(timer);
-    };
+    return () => clearInterval(timer);
   }, [isSettling, kept]);
 
   const of = (areStarting: boolean) =>

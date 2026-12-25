@@ -25,9 +25,7 @@ function Field({ draftKey }: { readonly draftKey: string }): ReactNode {
     <>
       <output>{text}</output>
       <button
-        onClick={(event) => {
-          setText(event.currentTarget.dataset["typed"] ?? "");
-        }}
+        onClick={(event) => setText(event.currentTarget.dataset["typed"] ?? "")}
       >
         Type
       </button>
@@ -48,9 +46,7 @@ async function opened(owner: string, draftKey: string) {
       button.click();
       await drawn();
     },
-    send: () => {
-      buttonOf(host, "Send").click();
-    },
+    send: () => buttonOf(host, "Send").click(),
   };
 }
 
@@ -61,7 +57,7 @@ function isAsking(): boolean {
   return leaving.defaultPrevented;
 }
 
-/** platform/staff-interface#Browser killed half-way */
+/** platform/staff-interface/actions#Browser killed half-way */
 test("a mark half entered is there when its marker opens the interface again, until it is sent", async () => {
   await (await opened("stf_ani", "mark rsp_1")).type();
   expect(isAsking()).toBe(false);
@@ -71,7 +67,7 @@ test("a mark half entered is there when its marker opens the interface again, un
   expect((await opened("stf_ani", "mark rsp_1")).text()).toBe("");
 });
 
-/** platform/staff-interface#Another staff member at the same computer */
+/** platform/staff-interface/actions#Another staff member at the same computer */
 test("a draft is neither shown to another staff member nor left in the browser once they sign in", async () => {
   await (await opened("stf_ani", "mark rsp_1")).type();
   const other = await opened("stf_budi", "mark rsp_1");
@@ -98,9 +94,7 @@ test("a browser that keeps nothing more asks before the page is left", async () 
   storing.mockImplementation(() => {
     throw new DOMException("full", "QuotaExceededError");
   });
-  onTestFinished(() => {
-    storing.mockRestore();
-  });
+  onTestFinished(() => storing.mockRestore());
   await (await opened("stf_ani", "assembly")).type();
   expect(isAsking()).toBe(true);
 });
@@ -109,9 +103,7 @@ test("a browser that keeps nothing more asks before the page is left", async () 
 function otherTab(): Storage {
   const frame = document.createElement("iframe");
   document.body.append(frame);
-  onTestFinished(() => {
-    frame.remove();
-  });
+  onTestFinished(() => frame.remove());
   const { contentWindow: tab } = frame;
   if (tab === null) {
     throw new Error("the frame has no page");
@@ -119,7 +111,7 @@ function otherTab(): Storage {
   return tab.localStorage;
 }
 
-/** platform/staff-interface#Two tabs with a new question each */
+/** platform/staff-interface/actions#Two tabs with a new question each */
 test("what is typed in one tab is neither written over nor deleted by another, and the browser asks before the tab that alone holds it is left", async () => {
   const here = await opened("stf_ani", "question");
   await here.type();
@@ -155,9 +147,7 @@ test("a tab that only read a draft follows the tab that writes it, and asks noth
     events += 1;
   };
   window.addEventListener("storage", count);
-  onTestFinished(() => {
-    window.removeEventListener("storage", count);
-  });
+  onTestFinished(() => window.removeEventListener("storage", count));
   other.setItem(name, JSON.stringify({ draft: "Names the oxide" }));
   other.removeItem(name);
   await expect.poll(() => events).toBeGreaterThan(1);

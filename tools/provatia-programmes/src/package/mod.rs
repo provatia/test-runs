@@ -36,23 +36,38 @@ use self::texts::{passage, schedule};
 use crate::Result;
 use crate::format_sheet::{FormatSheet, Part, QuestionKind, Section, Shared};
 use crate::layout::{Group, Item};
+use crate::sheets::Programme;
 
-/// The directory of the reference simulation, in that of its programme.
+/// The directory of the package, in that of a reference simulation.
 pub(crate) const PACKAGE: &str = "package";
 
 /// The test document, at the root of the package.
 pub(crate) const TEST: &str = "test.xml";
 
-/// The cohort scores an examination of the reference simulation states,
+/// The cohort scores that the examinations of a reference simulation state,
 /// beside its package, as `POST /v1/examinations` takes them.
-pub(crate) const COHORT_SCORES: &str = "cohort-scores.json";
+const COHORT_SCORES: &str = "cohort-scores.json";
 
 /// The namespace and schema of a QTI document, as attributes of its root.
 const SCHEMA: &str = r#"xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd""#;
 
-/// The files of the reference simulation of the programme `name`, whose
-/// format sheet is `sheet`, by their paths in the package.
+/// Writes the reference simulation of `programme` to `directory`, in place of
+/// what an earlier one left there.
+pub(crate) fn write_simulation(programme: &Programme, directory: &Path) -> Result<()> {
+    let sheet = FormatSheet::new(&programme.format)?;
+    write(&directory.join(PACKAGE), &files(&programme.name, &sheet)?)?;
+    let cohort = directory.join(COHORT_SCORES);
+    match cohort_scores(&sheet)? {
+        Some(scores) => fs::write(cohort, scores)?,
+        None if cohort.exists() => fs::remove_file(cohort)?,
+        None => {}
+    }
+    Ok(())
+}
+
+/// The files of the package of the programme `name`, whose format sheet is
+/// `sheet`, by their paths in it.
 pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut files = BTreeMap::new();
     let mut resources = Vec::new();
@@ -212,7 +227,7 @@ fn item_identifier(section: &Section, index: usize) -> String {
 
 /// The items of the place of `item` in `section`: the item alone, or each
 /// of its parallel versions, numbered from 1 after it.
-pub(crate) fn versions(section: &Section, item: &Item<'_>) -> Vec<String> {
+fn versions(section: &Section, item: &Item<'_>) -> Vec<String> {
     let question = item_identifier(section, item.first);
     match &section.parallel_forms {
         None => vec![question],
@@ -243,62 +258,6 @@ fn document(lines: &[String]) -> String {
         .collect()
 }
 
-/// Each file of `directory`, shown as `path`, that differs from `files`:
-/// one they do not hold, one they hold otherwise, and one they hold and the
-/// directory lacks.
-pub(crate) fn differences(
-    directory: &Path,
-    path: &str,
-    files: &BTreeMap<String, Vec<u8>>,
-) -> Result<Vec<String>> {
-    let mut held = BTreeMap::new();
-    if directory.exists() {
-        collect(directory, directory, &mut held)?;
-    }
-    let mut problems = Vec::new();
-    for (name, content) in &held {
-        match files.get(name) {
-            None => problems.push(format!(
-                "{path}/{name}: the command does not write the file"
-            )),
-            Some(written) if written != content => {
-                problems.push(format!(
-                    "{path}/{name}: differs from what the command writes"
-                ));
-            }
-            Some(_) => {}
-        }
-    }
-    problems.extend(
-        files
-            .keys()
-            .filter(|name| !held.contains_key(*name))
-            .map(|name| {
-                format!("{path}/{name}: the command writes the file, and the directory lacks it")
-            }),
-    );
-    Ok(problems)
-}
-
-/// Adds each file below `directory` to `held`, by its path from `root`.
-fn collect(root: &Path, directory: &Path, held: &mut BTreeMap<String, Vec<u8>>) -> Result<()> {
-    for entry in fs::read_dir(directory)? {
-        let path = entry?.path();
-        if path.is_dir() {
-            collect(root, &path, held)?;
-        } else {
-            let name = path
-                .strip_prefix(root)?
-                .components()
-                .map(|component| component.as_os_str().to_string_lossy())
-                .collect::<Vec<_>>()
-                .join("/");
-            held.insert(name, fs::read(&path)?);
-        }
-    }
-    Ok(())
-}
-
 /// Writes `files` to `directory`, after removing what it held.
 pub(crate) fn write(directory: &Path, files: &BTreeMap<String, Vec<u8>>) -> Result<()> {
     if directory.exists() {
@@ -317,51 +276,31 @@ pub(crate) fn write(directory: &Path, files: &BTreeMap<String, Vec<u8>>) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_material::{Scratch, programme};
+    use crate::test_material::programme;
 
-    const PATH: &str = "programmes/toefl-itp/package";
-
-    fn written() -> BTreeMap<String, Vec<u8>> {
-        let sheet = FormatSheet::new(&programme().format).expect("the sheet is read");
-        files("toefl-itp", &sheet).expect("the package is written")
-    }
-
+    /// programmes/coverage#Written over an earlier one
     #[test]
-    fn a_file_the_command_does_not_write_is_named() {
-        // programmes/coverage#File the command does not write
-        let scratch = Scratch::new();
-        let files = written();
-        write(scratch.path(), &files).expect("the package is written");
-        fs::create_dir_all(scratch.path().join("sounds")).expect("the directory is made");
-        fs::write(scratch.path().join("sounds/recording.ogg"), b"OggS")
-            .expect("the file is written");
-        fs::write(scratch.path().join(TEST), b"<qti-assessment-test/>")
-            .expect("the file is written");
-        fs::remove_file(scratch.path().join("imsmanifest.xml")).expect("the file is removed");
+    fn a_simulation_written_over_an_earlier_one_leaves_nothing_of_it() {
+        let directory = tempfile::tempdir().expect("a directory");
+        let mut earlier = programme();
+        earlier.format["parts"][0]["sections"][0]["questionKinds"][0]["recording"] =
+            serde_json::json!(true);
+        write_simulation(&earlier, directory.path()).expect("the simulation is written");
+        fs::write(directory.path().join(COHORT_SCORES), "[]").expect("the file is written");
+        write_simulation(&programme(), directory.path()).expect("the simulation is written");
+        let names = |path: &str| -> BTreeSet<String> {
+            let entries = fs::read_dir(directory.path().join(path)).expect("a directory");
+            let entries = entries.map(|entry| entry.expect("an entry").file_name());
+            entries
+                .map(|name| name.to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(names("."), BTreeSet::from([PACKAGE.to_owned()]));
         assert_eq!(
-            differences(scratch.path(), PATH, &files).expect("the package is read"),
-            [
-                format!("{PATH}/sounds/recording.ogg: the command does not write the file"),
-                format!("{PATH}/test.xml: differs from what the command writes"),
-                format!(
-                    "{PATH}/imsmanifest.xml: the command writes the file, and the directory lacks it"
-                ),
-            ]
+            names(PACKAGE),
+            ["imsmanifest.xml", "items", TEST].map(str::to_owned).into()
         );
-    }
-
-    #[test]
-    fn writing_a_package_again_changes_no_file() {
-        // programmes/coverage#Written twice
-        let scratch = Scratch::new();
-        write(scratch.path(), &written()).expect("the package is written");
-        let mut first = BTreeMap::new();
-        collect(scratch.path(), scratch.path(), &mut first).expect("the package is read");
-        write(scratch.path(), &written()).expect("the package is written again");
-        let mut second = BTreeMap::new();
-        collect(scratch.path(), scratch.path(), &mut second).expect("the package is read");
-        assert_eq!(first, second);
-        assert_eq!(first.len(), 102, "100 items, the test, and the manifest");
+        assert_eq!(names("package/items").len(), 100);
     }
 
     #[test]
@@ -516,10 +455,6 @@ mod tests {
         let second = String::from_utf8(files["items/listening1-01-2.xml"].clone()).expect("text");
         assert_eq!(first.replace("listening1-01-1", "listening1-01-2"), second);
         assert!(!files.contains_key("items/listening1-01.xml"));
-        assert_eq!(
-            crate::compare::problems("test.xml", &FormatSheet::new(&format).expect("read"), &test),
-            Vec::<String>::new()
-        );
     }
 
     #[test]

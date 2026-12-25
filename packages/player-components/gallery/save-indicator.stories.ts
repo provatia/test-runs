@@ -40,9 +40,6 @@ const META: Meta<Arguments> = {
       selected: NO_CONTROL,
       disabled: NO_CONTROL,
       invalid: NO_CONTROL,
-      "read-only": NO_CONTROL,
-      review:
-        "The indicator tells where the answers stand, which a review leaves as they were.",
     },
   },
   args: { state: "saving", direction: "ltr" },

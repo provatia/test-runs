@@ -2,7 +2,7 @@ import { FIELD } from "@provatia/tokens/parts/field";
 import { css, html, nothing, type PropertyValues } from "lit";
 import { ref } from "lit/directives/ref.js";
 
-import { INPUT_WIDTH_CHARACTERS } from "../item/shared-css.js";
+import { INPUT_WIDTH_CHARACTERS } from "../content/shared-css.js";
 import { exposeAria, FIELD_STATES } from "./aria.js";
 import {
   INLINE_INTERACTION_STYLES,
@@ -92,9 +92,7 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
   ];
 
   /** Looks again when the page or its text changes in size. */
-  readonly #resizes = new ResizeObserver(() => {
-    this.#lookForRoom();
-  });
+  readonly #resizes = new ResizeObserver(() => this.#lookForRoom());
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();

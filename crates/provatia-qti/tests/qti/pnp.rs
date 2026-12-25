@@ -3,7 +3,6 @@
 //! and validated against the profile's XSD.
 
 use std::fs;
-use std::path::PathBuf;
 
 use provatia_qti::pnp::{
     AdditionalTestingTime, DeclaredTime, PnpDocument, PnpEntry, SetMember, Support, SupportName,
@@ -12,6 +11,8 @@ use provatia_qti::pnp::{
 use provatia_qti::{ExtensionAttribute, ExtensionElement, ExtensionNode, Lexical, Location};
 
 use crate::support;
+
+const PNP_XSD: &str = "imsqtiv3p0_afa3p0pnp_v1p0.xsd";
 
 /// The namespace the examples of the guide are written in.
 const GUIDE_NAMESPACE: &str = "http://www.imsglobal.org/xsd/qtiv3p0/imsafa3p0pnp_v1p0";
@@ -406,10 +407,6 @@ fn guide_example(number: usize) -> String {
     fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
-fn pnp_xsd() -> PathBuf {
-    support::source("purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_afa3p0pnp_v1p0.xsd")
-}
-
 /// The test of interpretation INT-007 of the conformance suite.
 /// The test of interpretation INT-008 of the conformance suite.
 /// qti/content-model#Read, write, read
@@ -462,7 +459,7 @@ fn the_pnp_examples_of_the_guide_read_as_their_table_states() {
         .iter()
         .map(|(name, output)| (name.as_str(), output.clone()))
         .collect();
-    support::validate_against(&pnp_xsd(), &written);
+    support::validate_against(PNP_XSD, &written);
 }
 
 /// The test of interpretation INT-007 of the conformance suite.
@@ -527,7 +524,7 @@ fn every_element_and_attribute_of_the_profile_round_trips() {
         )
     })
     .collect();
-    support::validate_against(&pnp_xsd(), &written);
+    support::validate_against(PNP_XSD, &written);
 }
 
 #[test]

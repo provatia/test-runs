@@ -3,7 +3,7 @@ import { expect, onTestFinished, test } from "vitest";
 
 import { useOperation } from "../../src/api/operation.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
-import { questionStrings } from "../../src/locales/question/strings.ts";
+import { questionStrings } from "../../src/locales/part-strings.ts";
 import { navigate } from "../../src/navigation/routing.tsx";
 import { MissingSummary } from "../../src/screens/item-bank/question/form.tsx";
 import { Toasts, useToast } from "../../src/toast.tsx";
@@ -34,9 +34,7 @@ function Members({ onUndo }: { readonly onUndo: () => void }): ReactNode {
 /** The screen, where Ani was just removed, and the number of undos. */
 async function removed() {
   window.history.replaceState(null, "", "/candidates/groups/grp_1");
-  onTestFinished(() => {
-    window.history.replaceState(null, "", "/");
-  });
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
   const undone: string[] = [];
   const { host } = showScreen(
     <Toasts>
@@ -76,17 +74,13 @@ test("what was done is said on the next screen too, and is taken back on its own
   expect(() => buttonOf(host, ENGLISH.undo)).toThrow();
 });
 
-/** platform/staff-interface#Refusal after a removal */
+/** platform/staff-interface/actions#Refusal after a removal */
 test("what was done is said no longer once the next operation is refused, for the first time or again, and what is said after a refusal stays", async () => {
   function Group(): ReactNode {
     const say = useToast();
     const { refuse } = useOperation();
-    const remove = () => {
-      say("Ani is out of the group.", () => undefined);
-    };
-    const save = () => {
-      refuse("/title");
-    };
+    const remove = () => say("Ani is out of the group.", () => undefined);
+    const save = () => refuse("/title");
     return (
       <>
         <button onClick={remove}>Remove Ani</button>
@@ -128,20 +122,10 @@ test("what was done is said no longer once a question says what it lacks", async
     return (
       <>
         {isChecked ? <MissingSummary said="Not saved." faults={[]} /> : null}
-        <button
-          onClick={() => {
-            say("Part 2 is removed.", () => undefined);
-          }}
-        >
+        <button onClick={() => say("Part 2 is removed.", () => undefined)}>
           Remove part 2
         </button>
-        <button
-          onClick={() => {
-            setIsChecked(true);
-          }}
-        >
-          Save
-        </button>
+        <button onClick={() => setIsChecked(true)}>Save</button>
       </>
     );
   }

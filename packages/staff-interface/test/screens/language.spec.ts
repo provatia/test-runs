@@ -19,7 +19,7 @@ import {
 test.describe("with a browser that prefers English", () => {
   test.use({ locale: "en-US" });
 
-  /** platform/staff-interface#Staff member's choice */
+  /** platform/staff-interface/accessibility#Staff member's choice */
   test("the language a staff member chooses is shown on another computer", async ({
     page,
     browser,
@@ -55,29 +55,5 @@ test.describe("with a browser that prefers English", () => {
     ).toEqual([]);
     expect(undescribedRequests(requests)).toEqual([]);
     await other.close();
-  });
-});
-
-test.describe("with a browser that prefers Japanese", () => {
-  test.use({ locale: "ja-JP" });
-
-  /** platform/staff-interface#Browser language without a locale */
-  test("a staff member who has made no choice is shown English", async ({
-    page,
-  }) => {
-    const enrolled = await enrolledAdministrator(
-      uniqueEmailAddress(),
-      DISPLAY_NAME,
-    );
-    await signIn(page, enrolled, enrolled.step);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Examinations",
-    );
-    expect(
-      await stringsOutsideLocale(page, LANGUAGES[0].strings, [
-        DISPLAY_NAME,
-        ...Object.values(DATA),
-      ]),
-    ).toEqual([]);
   });
 });

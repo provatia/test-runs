@@ -14,25 +14,25 @@ import {
   useState,
 } from "react";
 
-import { useEvery, usePages } from "../../api/loading.ts";
+import { useEvery, usePages } from "../../api/lists.ts";
 import { ReadInPlace } from "../../api/reads.tsx";
-import {
-  instantOf,
-  localTimeZone,
-  Popover,
-  type WallClock,
-  wallClockOf,
-} from "../../components/index.ts";
+import { type Act, Popover } from "../../components/index.ts";
+import { SearchField } from "../../lists/search-field.tsx";
+import { useLanguage } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
 import {
   shownClock,
   shownDay,
   shownEnd,
   shownMinutes,
-} from "../../language/time.ts";
-import { SearchField } from "../../lists/search-field.tsx";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
-import { useLanguage } from "../../locales/localization.tsx";
-import { DAY_MILLISECONDS, MINUTE_MILLISECONDS } from "../../time-units.ts";
+} from "../../time/shown.ts";
+import { localTimeZone } from "../../time/time-zone.ts";
+import { DAY_MILLISECONDS, MINUTE_MILLISECONDS } from "../../time/units.ts";
+import {
+  instantOf,
+  type WallClock,
+  wallClockOf,
+} from "../../time/wall-clock.ts";
 import { READS, type Settings } from "./settings/settings.ts";
 
 /** The hours most examinations start at. */
@@ -88,7 +88,7 @@ export function Options<Value>({
   /** Whether other options are awaited, and none of these is chosen. */
   readonly isAwaitingOthers?: boolean;
   readonly isChosen?: (value: Value) => boolean;
-  readonly onChoose: (value: Value) => void;
+  readonly onChoose: Act<[value: Value]>;
 }): ReactNode {
   return (
     <ul
@@ -215,7 +215,7 @@ export function GroupChoice<Other = never>({
   onChoose,
 }: {
   readonly others?: readonly Option<Other>[];
-  readonly onChoose: (chosen: Group | Other) => void;
+  readonly onChoose: Act<[chosen: Group | Other]>;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const {
@@ -346,9 +346,7 @@ export function Sentence({
           label={words.anotherDay}
           type="date"
           value={dateOf(clock)}
-          onEnter={(entered) => {
-            open(dayOf(entered));
-          }}
+          onEnter={(entered) => open(dayOf(entered))}
         />
       </Popover>
     ),
@@ -360,9 +358,7 @@ export function Sentence({
             label: shownClock(at({ hour, minute: 0 }), language),
           }))}
           isChosen={(hour) => hour === clock.hour && clock.minute === 0}
-          onChoose={(hour) => {
-            open({ hour, minute: 0 });
-          }}
+          onChoose={(hour) => open({ hour, minute: 0 })}
         />
         <Another
           label={words.anotherTime}
@@ -390,17 +386,13 @@ export function Sentence({
             label: shownMinutes(length, language),
           }))}
           isChosen={(length) => length === minutes}
-          onChoose={(length) => {
-            last(length);
-          }}
+          onChoose={(length) => last(length)}
         />
         <Another
           label={words.anotherLength}
           type="number"
           value={String(minutes)}
-          onEnter={(entered) => {
-            last(Number(entered));
-          }}
+          onEnter={(entered) => last(Number(entered))}
         />
         <Another
           label={words.lastDay}
@@ -427,9 +419,7 @@ export function Sentence({
             label: words.reads[read],
           }))}
           isChosen={(read) => read === settings.reads}
-          onChoose={(reads) => {
-            onChange({ reads });
-          }}
+          onChoose={(reads) => onChange({ reads })}
         />
       </Popover>
     ),

@@ -1,7 +1,7 @@
 /**
  * The strings in English of the screens on which a question is written,
  * which load with them. They use none of the words of QTI
- * (`specs/platform/staff-interface` "Words of the editor").
+ * (`specs/platform/staff-interface/questions` "Words of the editor").
  */
 import { counted } from "../english.ts";
 import { SIGN_LANGUAGES } from "../sign-languages/english.ts";

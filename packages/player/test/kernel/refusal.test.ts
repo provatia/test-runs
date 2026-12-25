@@ -1,7 +1,9 @@
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { TIMING } from "@provatia/kernel-testing/test-packages";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import "../../src/index.ts";
 import {
@@ -13,7 +15,7 @@ import {
 
 /** player/shell#Refused response */
 test("when the kernel refuses a held response because time had elapsed, the player tells which response and why", async () => {
-  const { candidateSessionToken } = await commands.startTimedAttempt();
+  const { candidateSessionToken } = await startAttemptOf(TIMING);
   // Saves wait until the section's time has run out, so that the response
   // is held until then.
   const elapsed = Promise.withResolvers<undefined>();

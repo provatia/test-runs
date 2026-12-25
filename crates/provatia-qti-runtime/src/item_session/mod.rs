@@ -10,8 +10,8 @@ mod labels;
 mod lookup;
 mod presentation;
 mod processing;
-mod record;
 mod reevaluation;
+mod saving;
 mod setup;
 mod shuffle;
 mod template;
@@ -28,7 +28,7 @@ pub use setup::{Context, ItemSetup};
 pub(crate) use content::Declarations;
 pub(crate) use lookup::LookupTable;
 pub(crate) use presentation::Printer;
-pub(crate) use record::is_qti_context;
+pub(crate) use saving::is_qti_context;
 pub(crate) use variables::{BuiltIn, QTI_CONTEXT};
 pub(crate) use visibility::Visibility;
 

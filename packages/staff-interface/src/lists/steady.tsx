@@ -123,9 +123,7 @@ export function useSteady<List extends HTMLElement>(): readonly [
     }
     const growing = new ResizeObserver(look);
     growing.observe(shown);
-    return () => {
-      growing.disconnect();
-    };
+    return () => growing.disconnect();
   });
 
   const leaveOut = useCallback((press: MouseEvent) => {

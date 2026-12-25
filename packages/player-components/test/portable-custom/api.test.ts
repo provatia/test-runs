@@ -4,12 +4,12 @@
  * methods of the instance the component calls, each of which the first
  * test module reports.
  */
+import { nextEvent } from "@provatia/browser-testing/events";
+import type { ItemKey, ResponseId } from "@provatia/kernel-client";
 import {
   reportCount,
   reportsUntil,
-} from "@provatia/browser-testing/api-reports";
-import { nextEvent } from "@provatia/browser-testing/events";
-import type { ItemKey, ResponseId } from "@provatia/kernel-client";
+} from "@provatia/player-testing/api-reports";
 import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import { commands, page } from "vitest/browser";
 

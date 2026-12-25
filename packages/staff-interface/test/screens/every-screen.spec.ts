@@ -197,7 +197,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale, timezoneId: TIME_ZONE });
 
-    /** platform/staff-interface#Automated check of every screen */
+    /** platform/staff-interface/accessibility#Automated check of every screen */
     test("every screen the interface has a path of meets WCAG 2.2 level AA in each variant, needs no horizontal scrolling 320 pixels wide or enlarged four times, has no control over another, and shows no string of no locale", async ({
       page,
       baseURL,
@@ -253,7 +253,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   });
 }
 
-/** platform/staff-interface#Every address as every role */
+/** platform/staff-interface/navigation#Every address as every role */
 for (const role of [
   "author",
   "invigilator",
@@ -329,7 +329,7 @@ const UNREAD: ReadonlySet<ScreenPath> = new Set([
   "/settings/platform-credentials/new",
 ]);
 
-/** platform/staff-interface#Slow or lost connection */
+/** platform/staff-interface/loading#Slow or lost connection */
 test("every screen whose data is slow says that it is loading, one that gets none offers to try again, and it then shows what it is of", async ({
   page,
   baseURL,

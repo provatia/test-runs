@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import { type ActiveSupports, NO_SUPPORTS } from "../src/index.ts";
-import "../src/later-components.ts";
-import { SAVE_STATE_IN_INDICATOR } from "./support.ts";
+import "../src/shell/later-components.ts";
 import { READS_ALOUD } from "./supports.ts";
 
 /** Why the test feedback has no story of a state of a control. */
@@ -49,13 +48,6 @@ const META: Meta<Arguments> = {
       selected: NO_CONTROLS,
       disabled: NO_CONTROLS,
       invalid: NO_CONTROLS,
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_CONTROLS,
-      review:
-        "A review shows the test feedback the kernel returns for it, as the Default story does.",
     },
   },
   args: {

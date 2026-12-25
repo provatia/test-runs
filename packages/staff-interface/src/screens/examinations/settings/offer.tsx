@@ -8,8 +8,8 @@ import {
   ContextFields,
   useContextShown,
 } from "../../../forms/attempt-context.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { type FieldsProps, Fixed, SettingsGroup } from "./group.tsx";
 import type { Settings } from "./settings.ts";
 
@@ -33,9 +33,7 @@ export function TitleField({
       autoComplete="off"
       isRequired={usual === ""}
       value={settings.title}
-      onChange={(title) => {
-        onChange({ ...settings, title });
-      }}
+      onChange={(title) => onChange({ ...settings, title })}
       {...errorAt(refusal, rules, "/title")}
     />
   );
@@ -80,9 +78,7 @@ export function OfferFields({
         autoComplete="off"
         isRequired
         value={settings.attemptLimit}
-        onChange={(attemptLimit) => {
-          onChange({ ...settings, attemptLimit });
-        }}
+        onChange={(attemptLimit) => onChange({ ...settings, attemptLimit })}
         {...errorAt(refusal, rules, "/attempt_limit")}
       />
     </>
@@ -125,9 +121,7 @@ export function MarkingFields({
           { value: "2", label: words.twoMarkers },
         ]}
         value={String(marking.markers)}
-        onChange={(markers) => {
-          change({ markers: Number(markers) });
-        }}
+        onChange={(markers) => change({ markers: Number(markers) })}
         {...errorAt(refusal, rules, "/marking/markers")}
       />
       {marking.markers === 1 ? null : (
@@ -140,9 +134,7 @@ export function MarkingFields({
             autoComplete="off"
             isRequired
             value={marking.tolerance}
-            onChange={(tolerance) => {
-              change({ tolerance });
-            }}
+            onChange={(tolerance) => change({ tolerance })}
             {...errorAt(refusal, rules, "/marking/tolerance")}
           />
           <Select<Resolution | "">
@@ -155,9 +147,7 @@ export function MarkingFields({
                 label: words.resolutions[resolution],
               })),
             ]}
-            onChange={(resolution) => {
-              change({ resolution });
-            }}
+            onChange={(resolution) => change({ resolution })}
             {...errorAt(refusal, rules, "/marking/resolution")}
           />
         </>
@@ -262,9 +252,7 @@ export function SettingsContext({
         context={settings.context}
         rules={rules}
         refusal={refusal}
-        onChange={(context) => {
-          onChange({ ...settings, context });
-        }}
+        onChange={(context) => onChange({ ...settings, context })}
       />
     </SettingsGroup>
   ) : null;

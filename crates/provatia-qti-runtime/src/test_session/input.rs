@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use provatia_qti::{Identifier, VariableValue};
 
 use super::instance::ItemInstance;
-use super::navigation::Target;
+use super::navigation::Destination;
 use super::{ItemKey, Move, Phase, Plan, TestContent, TestInputError, TestSession};
 use crate::item_session::{ItemContent, ItemInputError, ItemSession, ItemState};
 use crate::time::Timestamp;
@@ -136,8 +136,8 @@ impl TestSession {
     ) -> Result<(), TestInputError> {
         self.timed(content, at, |session| {
             match session.check_move(content, at, to)? {
-                Target::Forward => session.forward(content, at),
-                Target::Stage(slot) => {
+                Destination::Forward => session.forward(content, at),
+                Destination::Stage(slot) => {
                     session.leave_item(content, at, session.position)?;
                     session.start();
                     let test_part = session.test_part.clone();
@@ -146,7 +146,7 @@ impl TestSession {
                     }
                     Ok(())
                 }
-                Target::Item(target) => {
+                Destination::Item(target) => {
                     if target != session.position {
                         session.leave_item(content, at, session.position)?;
                         session.reach_item(content, at, target)?;

@@ -7,7 +7,7 @@ mod characters;
 mod position;
 mod reader;
 
-pub use crate::write::{Writer, WrittenAttributes};
+pub use crate::element::write::{Writer, WrittenAttributes};
 pub(crate) use characters::{CHARACTERS, has_more_characters_than, is_whitespace};
 pub use characters::{is_char, replace_inadmissible};
 

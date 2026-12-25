@@ -1,3 +1,4 @@
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { expect, inject, test, vi } from "vitest";
 
 import {
@@ -227,8 +228,9 @@ test.runIf(inject("environment") === "node")(
 
 test("the snapshot holds the attempt's PNP document and the supports its sets name, as the candidate session gives them", async () => {
   const kernel = new ScriptedKernel();
-  kernel.pnpDocument =
-    '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><line-reader/><magnification/><activate-at-initialization-set><line-reader/></activate-at-initialization-set><activate-as-option-set><magnification/></activate-as-option-set></access-for-all-pnp>';
+  kernel.pnpDocument = pnpDocument(
+    "<line-reader/><magnification/><activate-at-initialization-set><line-reader/></activate-at-initialization-set><activate-as-option-set><magnification/></activate-as-option-set>",
+  );
   kernel.supports = {
     active: ["line-reader"],
     offered: ["magnification"],
@@ -249,12 +251,10 @@ async function inTime<T>(operation: Promise<T>): Promise<T> {
   void operation.finally(() => {
     isDone = true;
   });
-  await vi.waitFor(
-    () => {
-      expect(isDone).toBe(true);
-    },
-    { interval: 500, timeout: 20_000 },
-  );
+  await vi.waitFor(() => expect(isDone).toBe(true), {
+    interval: 500,
+    timeout: 20_000,
+  });
   return operation;
 }
 
@@ -315,9 +315,7 @@ async function openUnlisted(kernel: ScriptedKernel) {
   return {
     controller,
     held: async () => (await memory.list(controller.snapshot.attempt)).saves,
-    list: () => {
-      listed.resolve(undefined);
-    },
+    list: () => listed.resolve(undefined),
   };
 }
 

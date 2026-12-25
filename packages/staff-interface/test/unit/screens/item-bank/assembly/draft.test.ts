@@ -2,18 +2,20 @@ import type { Assembly, QuestionSet } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import {
-  assemblyOf,
   changed,
   type Draft,
-  draftOf,
   hasOtherRules,
   newDraft,
   partsOf,
+  sectionOf,
+} from "../../../../../src/screens/item-bank/assembly/draft.ts";
+import {
+  assemblyOf,
+  draftOf,
   pointersOf,
   questionSetOf,
-  sectionOf,
   sectionOfStored,
-} from "../../../../../src/screens/item-bank/assembly/draft.ts";
+} from "../../../../../src/screens/item-bank/assembly/request.ts";
 
 /** An assembly of two test parts, as the API returns one. */
 const ASSEMBLY = {
@@ -191,7 +193,7 @@ test("rules that would hold nobody where answers are sent together are kept in t
   expect(assemblyOf(after)).not.toHaveProperty("parts.0.sections.0.rules");
 });
 
-/** platform/staff-interface#Rule stated through the API */
+/** platform/staff-interface/tests#Rule stated through the API */
 test("a rule that a test part states holds in each of its sections, and in one that is added", () => {
   const [first, second] = ASSEMBLY.parts;
   const draft = draftOf(
@@ -218,7 +220,7 @@ test("a rule that a test part states holds in each of its sections, and in one t
   expect(hasOtherRules({ may_comment: true }, draft)).toBe(false);
 });
 
-/** platform/staff-interface#Section that closes the one before */
+/** platform/staff-interface/tests#Section that closes the one before */
 test("a test part begins with each section that closes the one before", () => {
   const bare = newDraft(PROPOSED, [sectionOf(["itm_1"])]);
   const two = changed(bare, { kind: "add section" });
@@ -280,7 +282,7 @@ test("a number that is none is sent as entered, for the API to refuse", () => {
   );
 });
 
-/** platform/staff-interface#Section scores chosen */
+/** platform/staff-interface/tests#Section scores chosen */
 test("candidates read the total, and by choice each section or each topic, with the name of what has none", () => {
   const choose = (draft: Draft, scoresShown: Draft["scoresShown"]) =>
     assemblyOf(changed(draft, { kind: "settings", settings: { scoresShown } }));
@@ -385,7 +387,7 @@ test("each section and item is named by its place in the request", () => {
   );
 });
 
-/** platform/staff-interface#Explanations left as they are */
+/** platform/staff-interface/tests#Explanations left as they are */
 test("a new test has explanations after it", () => {
   const draft = newDraft(PROPOSED, [sectionOf([])]);
   expect(assemblyOf(draft)).toHaveProperty("explanations_shown", "after_test");

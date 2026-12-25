@@ -23,12 +23,12 @@ import {
 const LANGUAGES = [
   {
     browserLocale: "en-US",
-    strings: ENGLISH.strings,
+    strings: ENGLISH,
     player: { ...PLAYER_ENGLISH.strings, later: PLAYER_ENGLISH_LATER },
   },
   {
     browserLocale: "id-ID",
-    strings: INDONESIAN.strings,
+    strings: INDONESIAN,
     player: { ...PLAYER_INDONESIAN.strings, later: PLAYER_INDONESIAN_LATER },
   },
 ] as const;

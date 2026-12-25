@@ -2,11 +2,11 @@
 import type { ResultOfOneAttempt, Scope } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
-import { shownMoment } from "../../../../../src/language/time.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { AttemptResult } from "../../../../../src/screens/examinations/results/attempt-result.tsx";
 import { ExaminationResults } from "../../../../../src/screens/examinations/results/examination-results.tsx";
 import { WithdrawalScreen } from "../../../../../src/screens/examinations/results/withdrawal.tsx";
+import { shownMoment } from "../../../../../src/time/shown.ts";
 import {
   answerRequests,
   buttonOf,
@@ -48,7 +48,7 @@ const RESULT: ResultOfOneAttempt = {
 /** Where the result leads to its withdrawal, or to the way back. */
 const LEADS = 'a[href="/examinations/exm_1/results/att_1/withdrawal"]';
 
-/** platform/staff-interface#Result withdrawn and given back */
+/** platform/staff-interface/results#Result withdrawn and given back */
 test("the candidate of a released result is withdrawn with a reason, which the result then says, and reinstated with another", async () => {
   let result = RESULT;
   const sent: unknown[] = [];
@@ -166,7 +166,7 @@ test("a result of an open examination, of a moved entry, or read by who releases
   }
 });
 
-/** platform/staff-interface#Withdrawn candidate in the list of results */
+/** platform/staff-interface/results#Withdrawn candidate in the list of results */
 test("the row of a withdrawn candidate says so, and gives them no rank", async () => {
   const entry = {
     entry: "ent_1",

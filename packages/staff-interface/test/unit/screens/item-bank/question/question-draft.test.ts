@@ -259,7 +259,7 @@ test.for(Object.entries(QUESTIONS))(
   },
 );
 
-/** platform/staff-interface#Picture of a question from a package */
+/** platform/staff-interface/questions#Picture of a question from a package */
 test("another like a question names each file from the head of the root, where it is stored", () => {
   const at = (named: (file: string) => string): Question => ({
     ...COMMON,
@@ -771,7 +771,7 @@ function listOf(gaps: Draft["gaps"]) {
   return list;
 }
 
-/** platform/staff-interface#Right choice of many gaps */
+/** platform/staff-interface/questions#Right choice of many gaps */
 test.for([2, 3, 4])(
   "the right choice of a gap stands at each of its %i places about equally often",
   (count) => {
@@ -820,7 +820,7 @@ test("the match of an entry, and the word of a gap, stand at each place about eq
   });
 });
 
-/** platform/staff-interface#Names of the choices of many gaps */
+/** platform/staff-interface/questions#Names of the choices of many gaps */
 test("the name of the right choice of a gap, of a match, and of the word made one first comes at each place about equally often", () => {
   const placeOf = (name: string | undefined, names: readonly string[]) =>
     names.toSorted().indexOf(name ?? "");
@@ -856,7 +856,7 @@ test("the name of the right choice of a gap, of a match, and of the word made on
   });
 });
 
-/** platform/staff-interface#Word right in two gaps */
+/** platform/staff-interface/questions#Word right in two gaps */
 test("a word right in two gaps may be used no more often than the others, but where they were stated apart", () => {
   const usesOf = (words: readonly (number | undefined)[]) => {
     const question = statedBy({
@@ -889,7 +889,7 @@ test("a word right in two gaps may be used no more often than the others, but wh
   expect(usesOf([undefined, undefined])).toEqual([undefined, undefined]);
 });
 
-/** platform/staff-interface#Right place drawn first */
+/** platform/staff-interface/questions#Right place drawn first */
 test("the places of a picture are stated row by row from its top, in whatever order they were drawn", () => {
   const at = (left: number, top: number) =>
     ({ shape: "rectangle", left, top, width: 30, height: 20 }) as const;
@@ -925,7 +925,7 @@ test("the places of a picture are stated row by row from its top, in whatever or
   expect(placesOf("labels")).toEqual(["p3", "p2", "p1", "p0"]);
 });
 
-/** platform/staff-interface#Saved list of a gap */
+/** platform/staff-interface/questions#Saved list of a gap */
 test("the list of a saved gap keeps its order as something else of the question changes", () => {
   const list = {
     id: "g1",
@@ -1168,7 +1168,7 @@ test("gaps and marked words say what they lack, and where", () => {
   ]);
 });
 
-/** platform/staff-interface#Letters left out of a word */
+/** platform/staff-interface/questions#Letters left out of a word */
 test("a gap with dashes has one for each character of its first answer, as a reader tells them apart, and at most 20", () => {
   const gapsOf = (word: string) => ({
     ...withGapFor(EMPTY.gaps, "g1", word),
@@ -1199,7 +1199,7 @@ test("a gap with dashes has one for each character of its first answer, as a rea
   expect(lacksOf("")).toEqual([["accepted", "question-gap-g1-accepted-0"]]);
 });
 
-/** platform/staff-interface#Number with dashes */
+/** platform/staff-interface/questions#Number with dashes */
 test("a number with dashes has one for each character of it as it is saved", () => {
   const gaps = withGap(
     { ...EMPTY.gaps, filled: "typed", hasDashes: true },
@@ -1211,7 +1211,7 @@ test("a number with dashes has one for each character of it as it is saved", () 
   ).toMatchObject({ gaps: [{ accepted: ["2.5"], width: 3 }] });
 });
 
-/** platform/staff-interface#Dashes that a client counted */
+/** platform/staff-interface/questions#Dashes that a client counted */
 test("the dashes of a saved gap stay until its first answer changes", () => {
   const long = "a".repeat(25);
   const question: Question = {

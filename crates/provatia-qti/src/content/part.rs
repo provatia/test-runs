@@ -4,6 +4,7 @@
 //! MathML and SSML trees, and the inclusions.
 
 use crate::catalog::{Card, CatalogInfo, FileHref};
+use crate::content::interaction::InteractionKind;
 use crate::content::interactions;
 use crate::content::{
     A, AssociableHotspot, AssociateInteraction, Audio, Bdi, Bdo, BlockQuote, ChoiceAttributes,
@@ -19,7 +20,6 @@ use crate::content::{
     Table, TableCell, TableRow, TableSection, TemplateBlock, TemplateInline, TestRubricBlock,
     TextEntryInteraction, Track, UploadInteraction, Video, Walk,
 };
-use crate::content_inspection::InteractionKind;
 use crate::diagnostics::Location;
 use crate::extension::{ExtensionElement, Include};
 use crate::simple_types::Identifier;
@@ -55,8 +55,8 @@ macro_rules! is_part {
 /// Defines [`BodyPart`] and [`BodyPartMut`], a variant of each for every
 /// part, the interactions of the table of [`interactions!`] first, and
 /// [`HtmlPart`] and [`HtmlPartMut`] for the elements of the HTML subset that
-/// load no resource; [`Part`] for the type of each part [`walk_fields!`]
-/// walks; [`BodyPart::visit_content`], which walks the content of such a
+/// load no resource; [`Part`] for the type of each part that
+/// [`walk_fields!`](super::walk_fields) walks; [`BodyPart::visit_content`], which walks the content of such a
 /// part; [`BodyPart::interaction`]; [`BodyPart::attributes`]; and
 /// [`BodyPart::is_html`]. A part of `qti`, `resources`, or `html` carries
 /// the common attributes in its field `attributes`, and one of `leaves`

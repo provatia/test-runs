@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { RadioGroup } from "../src/components/radio-group.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** The choices of the stories: how an examination settles two marks. */
 const OPTIONS = [
@@ -19,17 +19,6 @@ const OPTIONS = [
 const META: Meta<typeof RadioGroup> = {
   title: "Controls/Radio group",
   component: RadioGroup,
-  parameters: {
-    absentStates: {
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "A radio group has no read-only state; a choice that cannot change is shown as text.",
-      review: NO_RESPONSE,
-    },
-  },
   args: {
     label: "Score of two marks that differ",
     options: OPTIONS,

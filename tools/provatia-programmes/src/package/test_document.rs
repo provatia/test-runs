@@ -521,6 +521,23 @@ mod tests {
         assert_eq!(files_error(&format), "reported: TOTAL is no test outcome");
     }
 
+    /// programmes/coverage#Items of several questions
+    #[test]
+    fn a_section_of_items_of_ten_questions_has_a_tenth_as_many_items() {
+        let mut format = programme().format;
+        format["parts"][0]["sections"][0]["questionKinds"] =
+            serde_json::json!([{ "interaction": "completeWords", "together": 10 }]);
+        let files = files("toefl-itp", &FormatSheet::new(&format).expect("the sheet"));
+        let files = files.expect("the package is written");
+        let text = |path: &str| String::from_utf8(files[path].clone()).expect("text");
+        let item = r#"<qti-assessment-item-ref identifier="listening1-"#;
+        assert_eq!(text(TEST).matches(item).count(), 5);
+        for first in ["01", "11", "21", "31", "41"] {
+            let item = text(&format!("items/listening1-{first}.xml"));
+            assert!(item.contains(r#" data-questions="10""#), "{item}");
+        }
+    }
+
     #[test]
     fn a_router_part_leads_by_its_points_to_the_upper_or_the_lower_part() {
         let mut format = programme().format;

@@ -1,7 +1,7 @@
 /**
  * The cohort scores of an examination: how its last computation ended, the
- * control that computes them again, and the scores it states, changed until
- * its first release (`specs/platform/staff-interface` "Settings of an
+ * control that computes them again, and the scores it states, changed until its
+ * first release (`specs/platform/staff-interface/examinations` "Settings of an
  * examination by when they act" and "Refused cohort scores stand first").
  */
 import type {
@@ -23,13 +23,13 @@ import {
 } from "../../components/index.ts";
 import { useEntered, useRemoval } from "../../forms/form.tsx";
 import { enteredPoints } from "../../language/entered-number.ts";
-import { shownMoment } from "../../language/time.ts";
+import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
   examinationsStrings,
-} from "../../locales/examinations/strings.ts";
-import { useLanguage, useStrings } from "../../locales/localization.tsx";
+} from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
+import { shownMoment } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
 import { changesWhole, type Reach } from "./reach.ts";
 import { SavedForm } from "./saved-form.tsx";
@@ -193,10 +193,7 @@ function ScoresForm({
           {words.save}
         </Button>
       }
-      onSubmit={() => {
-        // The operation shows a refusal, and never rejects.
-        void save();
-      }}
+      onSubmit={save}
     >
       <div ref={list} className="staff-section">
         {scores.length === 0 ? <p>{words.none}</p> : null}
@@ -212,25 +209,19 @@ function ScoresForm({
                   { value: "irt_2pl", label: words.irt_2pl },
                 ]}
                 value={score.method}
-                onChange={(method) => {
-                  change(index, { method });
-                }}
+                onChange={(method) => change(index, { method })}
               />
               <TextField
                 label={words.target}
                 value={score.target}
-                onChange={(target) => {
-                  change(index, { target });
-                }}
+                onChange={(target) => change(index, { target })}
                 {...field(index, "target")}
               />
               {score.method === "standardised" ? (
                 <TextField
                   label={words.source}
                   value={score.source}
-                  onChange={(source) => {
-                    change(index, { source });
-                  }}
+                  onChange={(source) => change(index, { source })}
                   {...field(index, "source")}
                 />
               ) : (
@@ -246,9 +237,7 @@ function ScoresForm({
                   <TextField
                     label={words.difficulty}
                     value={score.difficulty}
-                    onChange={(difficulty) => {
-                      change(index, { difficulty });
-                    }}
+                    onChange={(difficulty) => change(index, { difficulty })}
                     {...field(index, "difficulty")}
                   />
                 </>
@@ -257,27 +246,21 @@ function ScoresForm({
                 label={words.itemsOf}
                 description={words.itemsOfDescription}
                 value={score.itemsOf}
-                onChange={(itemsOf) => {
-                  change(index, { itemsOf });
-                }}
+                onChange={(itemsOf) => change(index, { itemsOf })}
                 {...field(index, "items_of")}
               />
               <TextField
                 label={words.mean}
                 inputMode="decimal"
                 value={score.mean}
-                onChange={(mean) => {
-                  change(index, { mean });
-                }}
+                onChange={(mean) => change(index, { mean })}
                 {...field(index, "mean")}
               />
               <TextField
                 label={words.deviation}
                 inputMode="decimal"
                 value={score.deviation}
-                onChange={(deviation) => {
-                  change(index, { deviation });
-                }}
+                onChange={(deviation) => change(index, { deviation })}
                 {...field(index, "standard_deviation")}
               />
               <Button
@@ -293,11 +276,7 @@ function ScoresForm({
             </fieldset>
           );
         })}
-        <Button
-          onPress={() => {
-            setScores([...scores, EMPTY]);
-          }}
-        >
+        <Button onPress={() => setScores([...scores, EMPTY])}>
           {words.add}
         </Button>
       </div>
@@ -342,13 +321,7 @@ function LastComputation({
       {mayAsk && examination.state === "closed" ? (
         <>
           <p>{words.withoutWithdrawn}</p>
-          <Button
-            isDisabled={scoring?.computing === true}
-            onPress={() => {
-              // The operation shows a refusal, and never rejects.
-              void ask();
-            }}
-          >
+          <Button isDisabled={scoring?.computing === true} onPress={ask}>
             {words.computeAgain}
           </Button>
         </>

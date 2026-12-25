@@ -74,9 +74,7 @@ export function startService(
   });
   // Read as text, so that a character split between chunks stays whole.
   child.stdout.setEncoding("utf8");
-  child.stdout.on("data", (text: string) => {
-    keepLog(name, text);
-  });
+  child.stdout.on("data", (text: string) => keepLog(name, text));
   const service: Service = {
     name,
     child,

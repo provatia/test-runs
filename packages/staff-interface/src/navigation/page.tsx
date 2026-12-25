@@ -8,7 +8,7 @@ import { moveFocus } from "@provatia/tokens/presses";
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { type Refusal, RefusalNotice } from "../api/refusal.tsx";
-import { hasMoved } from "../components/index.ts";
+import { hasMoved } from "../heading.ts";
 import { usePageTitle } from "../locales/localization.tsx";
 import { Link } from "./routing.tsx";
 
@@ -46,9 +46,7 @@ export function Page({
     if (hasMoved()) {
       // An address may lead to a part of the screen, as `leaveFrom` has it.
       const part = document.getElementById(window.location.hash.slice(1));
-      moveFocus(() => {
-        (part ?? shown.current)?.focus();
-      });
+      moveFocus(() => (part ?? shown.current)?.focus());
     }
   }, []);
   return (

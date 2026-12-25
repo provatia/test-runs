@@ -24,7 +24,7 @@ export interface TableColumn<Value> {
 }
 
 /** The properties of a table. */
-export interface TableProps<Value> {
+interface TableProps<Value> {
   /** The accessible name of the table and of its region. */
   readonly label: string;
   /**

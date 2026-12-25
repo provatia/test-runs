@@ -64,7 +64,7 @@ async function move(
   expect(data.map((entry) => entry.name)).toEqual([name]);
 }
 
-/** platform/staff-interface#Candidate taken ill */
+/** platform/staff-interface/invigilation#Candidate taken ill */
 test("ending an attempt is confirmed as the measure for misconduct, which offers the move to a make-up examination in its place", async ({
   page,
   baseURL,
@@ -83,7 +83,7 @@ test("ending an attempt is confirmed as the measure for misconduct, which offers
   await move(page, name, makeUp);
 });
 
-/** platform/staff-interface#Candidate taken ill moved from their screen */
+/** platform/staff-interface/examinations#Candidate taken ill moved from their screen */
 test("a candidate taken ill is moved from their screen without choosing to end their attempt", async ({
   page,
   baseURL,

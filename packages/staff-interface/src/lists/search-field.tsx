@@ -5,7 +5,8 @@
  */
 import { type ReactNode, useEffect, useState } from "react";
 
-import { TextField, useStableCallback } from "../components/index.ts";
+import { TextField } from "../components/index.ts";
+import { useStableCallback } from "../stable-callback.ts";
 
 /**
  * How long the typing pauses before the list is asked for. Chosen: who types
@@ -34,12 +35,8 @@ export function SearchField({
     if (text === undefined) {
       return undefined;
     }
-    const timer = setTimeout(() => {
-      search(text.trim());
-    }, PAUSE_MILLISECONDS);
-    return () => {
-      clearTimeout(timer);
-    };
+    const timer = setTimeout(() => search(text.trim()), PAUSE_MILLISECONDS);
+    return () => clearTimeout(timer);
   }, [text, search]);
   return (
     <div

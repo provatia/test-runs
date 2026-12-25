@@ -3,6 +3,7 @@
  * examination an administrator prepares of it, and the question screen as
  * its candidates use it.
  */
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { existsSync, readFileSync } from "node:fs";
 
 import {
@@ -12,12 +13,12 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { checkAnswers } from "@provatia/browser-testing/end-test";
 import { createAdministrator } from "@provatia/platform-testing/platform";
 import {
   changeThrough,
   signIn,
 } from "@provatia/platform-testing/staff-screens";
+import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import {
   acceptInvitation,
@@ -30,6 +31,7 @@ import {
   publish,
   stateCohortScores,
 } from "./staff.ts";
+import { writeSimulation } from "./written-simulations.ts";
 
 /** The time zone of the browsers. */
 export const TIME_ZONE = "Asia/Jakarta";
@@ -128,11 +130,8 @@ export async function publishExamination(
     emailAddress,
   );
   await signIn(administrator, enrolled, enrolled.step);
-  await importPackage(
-    administrator,
-    new URL(`../../../programmes/${programme}/package/`, import.meta.url),
-    test,
-  );
+  const simulation = writeSimulation(programme);
+  await importPackage(administrator, new URL("package/", simulation), test);
   const group = `${test} ${mark}`;
   await importCandidates(administrator, candidates, group);
   const id = await createExamination(administrator, {
@@ -150,11 +149,7 @@ export async function publishExamination(
     checksMicrophone,
     ...(markers === undefined ? {} : { markers }),
   });
-  // The cohort scores the reference simulation states beside its package.
-  const cohort = new URL(
-    `../../../programmes/${programme}/cohort-scores.json`,
-    import.meta.url,
-  );
+  const cohort = new URL("cohort-scores.json", simulation);
   if (existsSync(cohort)) {
     await stateCohortScores(
       administrator,
@@ -190,7 +185,9 @@ export async function publishExamination(
 }
 
 /** The PNP document that asks for keyword translation into Indonesian. */
-export const KEYWORDS_IN_INDONESIAN = `<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><keyword-translation xml:lang="id"/><activate-at-initialization-set><keyword-translation/></activate-at-initialization-set></access-for-all-pnp>`;
+export const KEYWORDS_IN_INDONESIAN = pnpDocument(
+  '<keyword-translation xml:lang="id"/><activate-at-initialization-set><keyword-translation/></activate-at-initialization-set>',
+);
 
 /**
  * Gives the candidate record of `reference`, through the staff session of

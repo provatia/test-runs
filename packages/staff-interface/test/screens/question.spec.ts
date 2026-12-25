@@ -27,7 +27,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
-    /** platform/staff-interface#Preview of an unsaved question */
+    /** platform/staff-interface/questions#Preview of an unsaved question */
     test("a question is written, previewed, and saved with the keyboard alone, each screen passing the screen check", async ({
       page,
     }) => {
@@ -122,7 +122,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await expect(field(words.text)).toHaveText("");
     });
 
-    /** platform/staff-interface#Question written with the keyboard */
+    /** platform/staff-interface/questions#Question written with the keyboard */
     test("a question with a superscript, a picture, and an option moved up is written and saved with the keyboard alone", async ({
       page,
     }) => {
@@ -189,7 +189,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await expect(field(words.isRight(3))).toBeChecked();
     });
 
-    /** platform/staff-interface#Question written on a phone */
+    /** platform/staff-interface/questions#Question written on a phone */
     test("a new question on a phone has controls a finger hits, and does not scroll sideways", async ({
       page,
     }) => {
@@ -340,7 +340,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await check();
     });
 
-    /** platform/staff-interface#Two columns of an imported question */
+    /** platform/staff-interface/questions#Two columns of an imported question */
     test("an imported question keeps its two columns as a word of it, its look, and its instructions are changed with the keyboard, each screen passing the screen check", async ({
       page,
     }) => {
@@ -658,7 +658,7 @@ test("a formula being written is drawn in the fonts it needs, each a file of the
   expect(refused).toEqual([]);
 });
 
-/** platform/staff-interface#Answer to a save lost, and the page opened again */
+/** platform/staff-interface/actions#Answer to a save lost, and the page opened again */
 test("a question and a question set that are stored, and whose answers are lost, are changed and not stored twice once the page is loaded again", async ({
   page,
 }) => {

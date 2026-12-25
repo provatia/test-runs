@@ -1,6 +1,9 @@
 /** What the screens that enter candidates in an examination share. */
 import { detailsAt, type Refusal } from "../../api/refusal.tsx";
 
+/** The pointer of the room in a request that gives one. */
+export const ROOM = "/room";
+
 /** The pointer of the group in a request that enters its candidates. */
 export const GROUP = "/group";
 

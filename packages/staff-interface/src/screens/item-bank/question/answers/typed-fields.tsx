@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 import { Button, RadioGroup, TextField } from "../../../../components/index.ts";
 import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { directionOf } from "../text/direction.ts";
 import type { Asked } from "./asked.ts";
-import type { AnswersProps } from "./fields.tsx";
+import type { AnswersProps } from "./props.ts";
 import { MAX_ACCEPTED, maybeThousands } from "./typed.ts";
 
 /** Whether candidates type a number or a text, and what is right of it. */
@@ -45,9 +45,7 @@ export function TypedAnswer({
             ? words.typedNumberDescription
             : words.typedTextDescription
         }
-        onChange={(chosen) => {
-          onChange({ answer: chosen });
-        }}
+        onChange={(chosen) => onChange({ answer: chosen })}
       />
       <div ref={list} className="provatia-field">
         {accepted.map((text, index) => (
@@ -94,9 +92,7 @@ export function TypedAnswer({
           buttons={[
             {
               label: words.addAccepted,
-              onPress: () => {
-                onChange({ accepted: [...accepted, ""] });
-              },
+              onPress: () => onChange({ accepted: [...accepted, ""] }),
             },
           ]}
         />

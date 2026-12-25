@@ -137,9 +137,7 @@ export class WrittenAnswerEditing {
         this.#say(this.#words.locale()?.strings.editing.outside ?? "");
       });
     }
-    root.addEventListener("dragstart", (event) => {
-      event.preventDefault();
-    });
+    root.addEventListener("dragstart", (event) => event.preventDefault());
     root.addEventListener("focusin", (event) => {
       this.#field = fieldOf(event) ?? this.#field;
     });
@@ -212,9 +210,7 @@ export class WrittenAnswerEditing {
                 // The field keeps the focus and its selection.
                 event.preventDefault();
               }}
-              @click=${() => {
-                this.#edit(edit, this.#field ?? this.#fields()[0]);
-              }}
+              @click=${() => this.#edit(edit, this.#field ?? this.#fields()[0])}
             >
               ${words[edit]}
             </button>`,

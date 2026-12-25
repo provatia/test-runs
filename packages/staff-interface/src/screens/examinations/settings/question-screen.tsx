@@ -9,9 +9,11 @@ import {
   SupportFields,
 } from "../../../forms/access-needs/fields.tsx";
 import { saidSupports } from "../../../forms/access-needs/needs.ts";
-import { accessNeedsStrings } from "../../../locales/access-needs/strings.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import {
+  accessNeedsStrings,
+  examinationsStrings,
+} from "../../../locales/part-strings.ts";
 import { type FieldsProps, Fixed, SettingsGroup } from "./group.tsx";
 import { type OutlinedPart, ScheduleField } from "./times.tsx";
 
@@ -60,9 +62,7 @@ export function QuestionScreenFields({
             label={words.endWaits}
             description={words.endWaitsDescription}
             isSelected={settings.endWaits}
-            onChange={(endWaits) => {
-              onChange({ ...settings, endWaits });
-            }}
+            onChange={(endWaits) => onChange({ ...settings, endWaits })}
             {...errorAt(refusal, rules, "/end_waits_for_answers")}
           />
           <Checkbox
@@ -105,9 +105,7 @@ export function QuestionScreenFields({
             value={settings.supports}
             refusal={refusal}
             pointer={OFFERED_NEEDS}
-            onChange={(supports) => {
-              onChange({ ...settings, supports });
-            }}
+            onChange={(supports) => onChange({ ...settings, supports })}
           />
           <OtherNeedsNote stated={settings.otherSupports} prohibited={[]} />
         </fieldset>

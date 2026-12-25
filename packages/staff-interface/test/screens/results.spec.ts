@@ -94,8 +94,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
     ];
 
     /**
-     * platform/staff-interface#Parent who asks about a score
-     * platform/staff-interface#Result without a file
+     * platform/staff-interface/results#Parent who asks about a score
+     * platform/staff-interface/results#Result without a file
      */
     test("results are read, released for one candidate and then for the others, exported, and followed to an attempt with the keyboard alone, each screen passing the screen check", async ({
       page,
@@ -218,7 +218,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(heading).toHaveText(first?.name ?? "");
     });
 
-    /** platform/staff-interface#Only the results */
+    /** platform/staff-interface/navigation#Only the results */
     test("who has the results role alone finds a closed examination, reads its marks, and releases its results with the keyboard alone, and is offered nothing that changes one, each screen passing the screen check", async ({
       page,
       baseURL,
@@ -274,7 +274,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await check();
     });
 
-    /** platform/staff-interface#Parent who asks who decided */
+    /** platform/staff-interface/results#Parent who asks who decided */
     test("a score is corrected beside the marks it came from with the keyboard alone, each screen passing the screen check", async ({
       page,
       baseURL,
@@ -398,7 +398,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   });
 }
 
-/** platform/staff-interface#Results on a phone */
+/** platform/staff-interface/accessibility#Results on a phone */
 test("the results of an examination on a page 320 CSS pixels wide show each candidate with their score, and nothing scrolls sideways", async ({
   page,
   baseURL,
@@ -496,7 +496,7 @@ test("cohort scores are computed again from their screen", async ({ page }) => {
   await expect(toastOf(page)).toContainText(words.asked);
 });
 
-/** platform/staff-interface#Ability the CAT engine left out */
+/** platform/staff-interface/results#Ability the CAT engine left out */
 test("a score the CAT engine left out is named on the result, and given or changed there", async ({
   page,
   baseURL,

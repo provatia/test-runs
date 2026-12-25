@@ -14,9 +14,6 @@ import {
   test,
 } from "./support.ts";
 
-/** The English strings of the pages. */
-const STRINGS = ENGLISH.strings;
-
 /** What defines the player's element, which the pages' code names and does not define. */
 const PLAYER_CODE = /customElements\.define\(["'`]provatia-player["'`]/;
 
@@ -38,12 +35,12 @@ test("the entry page downloads no code of the player, which loads while the cand
   const holdsPlayer = async () =>
     (await Promise.all(scripts)).some((script) => PLAYER_CODE.test(script));
   await page.goto(PAGES);
-  await expectPage(page, STRINGS.entry.title);
+  await expectPage(page, ENGLISH.entry.title);
   expect(scripts.length).toBeGreaterThan(0);
   expect(await holdsPlayer()).toBe(false);
 
   await enterCode(page, examination.accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   await expect.poll(holdsPlayer).toBe(true);
   // The player's own scripts are still arriving, and a read that the end of
   // the test cuts off fails it.
@@ -57,7 +54,7 @@ test("a player that does not load at Start is said so, starts no attempt, and Tr
 }) => {
   const examination = await publishedExamination("nothing");
   await page.goto(PAGES);
-  await expectPage(page, STRINGS.entry.title);
+  await expectPage(page, ENGLISH.entry.title);
   // The pages of an accepted code load; the player does not.
   await page.route(SCRIPTS, async (route) => {
     const response = await route.fetch();
@@ -67,15 +64,15 @@ test("a player that does not load at Start is said so, starts no attempt, and Tr
       await route.fulfill({ response });
     }
   });
-  await page.getByLabel(STRINGS.entry.accessCode).fill(examination.accessCode);
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await page.getByLabel(ENGLISH.entry.accessCode).fill(examination.accessCode);
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   await admitEvery(examination);
   await pressStart(page);
-  await expectPage(page, STRINGS.unanswered.title);
+  await expectPage(page, ENGLISH.unanswered.title);
   expect((await entryOf(examination)).attempt_count).toBe(0);
 
   await page.unroute(SCRIPTS);
-  await page.getByRole("button", { name: STRINGS.entry.retry }).click();
+  await page.getByRole("button", { name: ENGLISH.entry.retry }).click();
   await pressStart(page);
   await expect(page.locator("provatia-item [part=body]")).toBeVisible();
 });
@@ -85,14 +82,14 @@ test("pages of an accepted code that do not load are said so, and Try again show
 }) => {
   const examination = await publishedExamination("nothing");
   await page.goto(PAGES);
-  await expectPage(page, STRINGS.entry.title);
+  await expectPage(page, ENGLISH.entry.title);
   await page.route(SCRIPTS, (route) => route.abort());
-  await page.getByLabel(STRINGS.entry.accessCode).fill(examination.accessCode);
-  await expectPage(page, STRINGS.unanswered.title);
+  await page.getByLabel(ENGLISH.entry.accessCode).fill(examination.accessCode);
+  await expectPage(page, ENGLISH.unanswered.title);
 
   await page.unroute(SCRIPTS);
-  await page.getByRole("button", { name: STRINGS.entry.retry }).click();
-  await expectPage(page, STRINGS.waiting.heading(CANDIDATE_NAME));
+  await page.getByRole("button", { name: ENGLISH.entry.retry }).click();
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 });
 
 /** platform/candidate-interface#Page that takes long to load */
@@ -108,7 +105,7 @@ test("a page whose entry is not answered for says that it is loading, and then s
     await route.continue();
   });
   await page.reload();
-  await expect(page.getByText(STRINGS.reading)).toHaveCSS("opacity", "1");
+  await expect(page.getByText(ENGLISH.reading)).toHaveCSS("opacity", "1");
   answered.resolve(undefined);
   await expect(body).toBeVisible();
 });

@@ -1,8 +1,5 @@
 {
   "title": "A right answer scores 2.5 and each section the sum of its 20: 20 of Reading and 4 of Listening give 60, the pass mark of manufacturing",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-06-04T09:30:00+07:00",
     "seed": 1

@@ -3,7 +3,6 @@
  * `conformance/schemas/rendering-fixture.schema.json` defines them, and what
  * each gives the player to show, as a delivery system would.
  */
-import type { Action } from "@provatia/browser-testing/fixture-actions";
 import type {
   CatalogCard,
   ItemView,
@@ -12,6 +11,7 @@ import type {
   ResponseId,
   Supports,
 } from "@provatia/kernel-client";
+import type { Action } from "@provatia/player-testing/fixture-actions";
 
 import { FIXTURES_PATH, KERNEL_ORIGIN } from "../portable-custom/origins.ts";
 

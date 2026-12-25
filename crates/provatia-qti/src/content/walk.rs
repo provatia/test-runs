@@ -63,15 +63,12 @@ impl ItemBody {
     /// Removes each part of the body that `keep` refuses, with the parts
     /// inside it, `keep` called in the order of [`ItemBody::visit`] on the
     /// parts left. A part a field holds where the model requires one, such
-    /// as the image of a graphic interaction, is kept. These lists, which
-    /// the XSD requires to hold one part or more, keep their parts when
-    /// `keep` refuses them all, each pruned inside: the choices of a choice,
-    /// order, associate, inline choice, hotspot, graphic order, graphic
-    /// associate, and gap match interaction, the gap choices and hotspots of
-    /// a graphic gap match interaction, the sources of a `picture`, the rows
-    /// of a `table` without row groups and of a row group, and the cells of
-    /// a `tr`. The blocks of a gap match and a hottext interaction, which
-    /// may be feedback the candidate may not see, are kept by `keep` alone.
+    /// as the image of a graphic interaction, is kept. A list the XSD
+    /// requires to hold one part or more, such as the choices of a choice
+    /// interaction or the cells of a `tr`, keeps its parts when `keep`
+    /// refuses them all, each pruned inside. Only the blocks of a gap match
+    /// and of a hottext interaction, which may be feedback the candidate may
+    /// not see, are kept by `keep` alone.
     pub fn retain(&mut self, mut keep: impl FnMut(BodyPart<'_>) -> bool) {
         self.content.prune(&mut keep);
     }
@@ -169,7 +166,7 @@ pub(crate) trait Walk {
 /// content. A field marked `#[non_empty]` is a list the XSD requires to
 /// hold one part or more, none of which is feedback or a rubric block,
 /// pruned by [`Walk::prune_non_empty`]. A struct named after `part` is the
-/// part that [`Part`] gives.
+/// part that [`Part`](super::part::Part) gives.
 macro_rules! walk_fields {
     (part $type:ident $(<$held:ident>)? { $($fields:tt)* }) => {
         $crate::content::walk_fields!(@implement $type $(<$held>)? { $($fields)* } {
@@ -189,7 +186,7 @@ macro_rules! walk_fields {
     };
     (
         @implement $type:ident $(<$held:ident>)?
-        { $($(#[$non_empty:ident])? $field:ident),+ }
+        { $($(#[$non_empty:ident])? $field:ident $(in $model:ident)? $(= $name:literal)?),+ }
         { $($as_part:tt)* }
     ) => {
         impl $crate::content::Walk for $type $(<$held>)? {
@@ -440,10 +437,10 @@ mod tests {
 
     /// An item with a list the XSD requires to hold one part or more of
     /// each kind: two choices, a table without row groups, a row group, a
-    /// row's cells, a picture's sources, and a gap match interaction's
-    /// choices; and a gap match and a hottext interaction whose only block
-    /// is feedback.
-    const REQUIRED_LISTS: &str = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="Planets" time-dependent="false"><qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="GAP" cardinality="single" base-type="directedPair"/><qti-response-declaration identifier="HOTTEXT" cardinality="single" base-type="identifier"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/><qti-item-body><qti-choice-interaction response-identifier="CHOICE"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-choice-interaction><table><tr><td>Phobos</td></tr></table><table><tbody><tr><td>Deimos</td></tr></tbody></table><p><picture><source srcset="large.png"/><img src="mars.png" alt="Mars"/></picture></p><qti-gap-match-interaction response-identifier="GAP"><qti-gap-text identifier="T" match-max="1">Phobos</qti-gap-text><qti-feedback-block outcome-identifier="FEEDBACK" identifier="F" show-hide="show"><qti-content-body><p>Mars has the moon <qti-gap identifier="G"/>.</p></qti-content-body></qti-feedback-block></qti-gap-match-interaction><qti-hottext-interaction response-identifier="HOTTEXT"><qti-feedback-block outcome-identifier="FEEDBACK" identifier="H" show-hide="show"><qti-content-body><p>The <qti-hottext identifier="R">red</qti-hottext> planet.</p></qti-content-body></qti-feedback-block></qti-hottext-interaction></qti-item-body></qti-assessment-item>"#;
+    /// row's cells, a picture's sources, a gap match interaction's choices,
+    /// and a position object stage's interactions; and a gap match and a
+    /// hottext interaction whose only block is feedback.
+    const REQUIRED_LISTS: &str = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="Planets" time-dependent="false"><qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="GAP" cardinality="single" base-type="directedPair"/><qti-response-declaration identifier="HOTTEXT" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="POSITION" cardinality="single" base-type="point"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/><qti-item-body><qti-choice-interaction response-identifier="CHOICE"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-choice-interaction><table><tr><td>Phobos</td></tr></table><table><tbody><tr><td>Deimos</td></tr></tbody></table><p><picture><source srcset="large.png"/><img src="mars.png" alt="Mars"/></picture></p><qti-gap-match-interaction response-identifier="GAP"><qti-gap-text identifier="T" match-max="1">Phobos</qti-gap-text><qti-feedback-block outcome-identifier="FEEDBACK" identifier="F" show-hide="show"><qti-content-body><p>Mars has the moon <qti-gap identifier="G"/>.</p></qti-content-body></qti-feedback-block></qti-gap-match-interaction><qti-hottext-interaction response-identifier="HOTTEXT"><qti-feedback-block outcome-identifier="FEEDBACK" identifier="H" show-hide="show"><qti-content-body><p>The <qti-hottext identifier="R">red</qti-hottext> planet.</p></qti-content-body></qti-feedback-block></qti-hottext-interaction><qti-position-object-stage><img src="mars.png" alt="Mars"/><qti-position-object-interaction response-identifier="POSITION"><img src="phobos.png" alt="Phobos"/></qti-position-object-interaction></qti-position-object-stage></qti-item-body></qti-assessment-item>"#;
 
     /// qti/item-processing#Pruning every part of a required list
     #[test]
@@ -460,6 +457,7 @@ mod tests {
                         | BodyPart::Html(HtmlPart::TableRow(_) | HtmlPart::TableCell(_))
                         | BodyPart::Source(_)
                         | BodyPart::GapText(_)
+                        | BodyPart::PositionObjectInteraction(_)
                 )
             });
         assert_eq!(item.to_xml(), written);

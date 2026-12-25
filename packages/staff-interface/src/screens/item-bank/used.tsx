@@ -2,7 +2,7 @@
  * Where a question, a passage, or a question set is used, and what a
  * correction of it reaches: a test keeps the version it was assembled with
  * until it is changed itself, and an examination until it is rescored
- * (`specs/platform/staff-interface` "What a correction reaches").
+ * (`specs/platform/staff-interface/questions` "What a correction reaches").
  */
 import type {
   ListedContent,
@@ -12,10 +12,10 @@ import type {
 } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { usePages } from "../../api/loading.ts";
+import { usePages } from "../../api/lists.ts";
 import { Row } from "../../components/index.ts";
 import { Listing } from "../../lists/listing.tsx";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
+import { itemBankStrings } from "../../locales/part-strings.ts";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
 
 /** The examinations of `test`, each a link that rescores it with `item`. */

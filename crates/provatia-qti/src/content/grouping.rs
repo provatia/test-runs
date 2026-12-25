@@ -1,13 +1,15 @@
 //! Elements that group content: divisions, sections, lists, quotations,
 //! disclosure widgets, and figures.
 
-use crate::content::html::{HtmlElement, mixed_element};
+use crate::content::html::mixed_element;
 use crate::content::text::{HtmlText, PhrasingElement};
-use crate::content::walk::{walk_fields, walk_variants};
+use crate::content::walk::walk_fields;
 use crate::content::{self, CommonAttributes, ContentModel, FlowStatic};
-use crate::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{Attributes, Children, Read, Reporter};
+use crate::element::unsafe_markup::Url;
+use crate::element::write::{self, Writer, WrittenAttributes};
+use crate::element::{AttributeGroup, ElementType, element, elements};
 use crate::simple_types::Lexical;
-use crate::write::{self, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 mixed_element! {
@@ -31,32 +33,7 @@ pub struct List {
     pub items: Vec<FlowElement>,
 }
 
-impl HtmlElement for List {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, Attributes::new(element));
-        let mut children = Children::new(reporter, element);
-        let items = children.each(reporter, "li", FlowElement::read);
-        children.finish(reporter);
-        Ok(Self {
-            attributes: attributes?,
-            items: items?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        writer.elements(
-            name,
-            self.attributes.written(WrittenAttributes::new()),
-            |writer| {
-                for item in &self.items {
-                    item.write(writer, "li");
-                }
-            },
-        );
-    }
-}
-
-walk_fields!(part List { items });
+element!(part List [..attributes] { items = "li" });
 
 /// A `dl`: a description list, of terms and their descriptions.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,43 +44,7 @@ pub struct DescriptionList {
     pub items: Vec<DescriptionListItem>,
 }
 
-impl HtmlElement for DescriptionList {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, Attributes::new(element));
-        let mut children = Children::new(reporter, element);
-        let mut items = Vec::with_capacity(element.content.len());
-        while let Some(child) = children
-            .next_if(|name| read::qti_local(name).is_some_and(|local| matches!(local, "dt" | "dd")))
-        {
-            items.push(match child.name.local.as_str() {
-                "dt" => HtmlText::read(reporter, child).map(DescriptionListItem::Dt),
-                _ => FlowElement::read(reporter, child).map(DescriptionListItem::Dd),
-            });
-        }
-        children.finish(reporter);
-        Ok(Self {
-            attributes: attributes?,
-            items: read::all(items)?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        writer.elements(
-            name,
-            self.attributes.written(WrittenAttributes::new()),
-            |writer| {
-                for item in &self.items {
-                    match item {
-                        DescriptionListItem::Dt(term) => term.write(writer, "dt"),
-                        DescriptionListItem::Dd(description) => description.write(writer, "dd"),
-                    }
-                }
-            },
-        );
-    }
-}
-
-walk_fields!(part DescriptionList { items });
+element!(part DescriptionList [..attributes] { items });
 
 /// An item of a description list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,7 +55,7 @@ pub enum DescriptionListItem {
     Dd(FlowElement),
 }
 
-walk_variants!(DescriptionListItem { Dt, Dd });
+elements!(part DescriptionListItem, "dt or dd" { Dt = "dt", Dd = "dd" });
 
 /// A `blockquote`: a quotation from another source.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,26 +68,7 @@ pub struct BlockQuote {
     pub content: Vec<FlowStatic>,
 }
 
-impl HtmlElement for BlockQuote {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let cite = super::read_url(reporter, &mut attributes, "cite");
-        let common = CommonAttributes::read(reporter, attributes);
-        let content = content::read_mixed(reporter, element, ContentModel::GROUPING);
-        Ok(Self {
-            cite: cite?,
-            attributes: common?,
-            content: content?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with_optional("cite", self.cite.as_ref());
-        content::write_mixed(writer, name, attributes, &self.attributes, &self.content);
-    }
-}
-
-walk_fields!(part BlockQuote { content });
+element!(part BlockQuote [cite as Url, ..attributes] mixed { content in GROUPING });
 
 mixed_element! {
     /// A `bdi`: text isolated from the direction of the text around it.
@@ -167,11 +89,11 @@ pub struct Details {
     pub content: Vec<FlowStatic>,
 }
 
-impl HtmlElement for Details {
+impl ElementType for Details {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let open = attributes.optional(reporter, "open");
-        let common = CommonAttributes::read(reporter, attributes);
+        let common = CommonAttributes::read(reporter, &mut attributes);
         let mut children = Children::new(reporter, element);
         let summary = match children.optional("summary") {
             Some(summary) => PhrasingElement::read(reporter, summary),
@@ -189,10 +111,10 @@ impl HtmlElement for Details {
         })
     }
 
-    fn write(&self, writer: &mut Writer, name: &str) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes = WrittenAttributes::new().with_optional("open", self.open.as_ref());
         writer.elements(name, self.attributes.written(attributes), |writer| {
-            self.summary.write(writer, "summary");
+            self.summary.write_as(writer, "summary");
             write::each(writer, &self.content);
         });
     }

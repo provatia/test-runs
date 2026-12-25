@@ -107,7 +107,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
-    /** platform/staff-interface#Uploaded drawing marked */
+    /** platform/staff-interface/results#Uploaded drawing marked */
     test("a marker marks a file, leaves an essay and takes it again, and decides between two marks with the keyboard alone, each screen passing the screen check", async ({
       page,
       baseURL,
@@ -243,7 +243,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   });
 }
 
-/** platform/staff-interface#Marks by keys */
+/** platform/staff-interface/results#Marks by keys */
 test("the list follows the responses handed in, a digit gives the mark and Enter records it, the next response opens, and neither key acts while a comment is typed or once the keys are off", async ({
   page,
   baseURL,

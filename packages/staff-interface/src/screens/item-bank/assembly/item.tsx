@@ -7,8 +7,8 @@ import { memo, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { Button, Select, TextField } from "../../../components/index.ts";
 import { QuestionNote } from "../../../lists/question-note.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import type { Change, DraftItem, Place, SectionName } from "./draft.ts";
 import { WITHOUT_MAXIMUM } from "./refused.ts";
 import { VersionSelect } from "./version.tsx";
@@ -176,9 +176,7 @@ export const ItemEntry = memo(function ItemEntry({
       <Button
         label={words.removeItem(name)}
         variant="text"
-        onPress={() => {
-          onRemove(item, name);
-        }}
+        onPress={() => onRemove(item, name)}
       >
         {words.remove}
       </Button>
@@ -191,9 +189,7 @@ export const ItemEntry = memo(function ItemEntry({
             setMovedFrom(undefined);
             onMoved(item, name, to);
           }}
-          onCancel={() => {
-            setMovedFrom(undefined);
-          }}
+          onCancel={() => setMovedFrom(undefined)}
         />
       )}
     </div>

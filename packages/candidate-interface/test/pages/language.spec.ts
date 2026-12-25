@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { stringsOutsideLocale } from "@provatia/platform-testing/screen-check";
 import { INDONESIAN as PLAYER_INDONESIAN } from "@provatia/player-components/locales";
 
@@ -20,8 +21,9 @@ import {
 } from "./support.ts";
 
 /** A PNP document that asks for an interface in Javanese, then Indonesian. */
-const PNP =
-  '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><language-of-interface xml:lang="jv"/><language-of-interface xml:lang="id"/></access-for-all-pnp>';
+const PNP = pnpDocument(
+  '<language-of-interface xml:lang="jv"/><language-of-interface xml:lang="id"/>',
+);
 
 /** What the first item of the examination package and its test show. */
 const CONTENT = [
@@ -47,12 +49,10 @@ test("a candidate whose PNP document asks for Indonesian waits and takes the exa
   await enterCode(page, examination.accessCode);
 
   const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText(
-    INDONESIAN.strings.waiting.heading(CANDIDATE_NAME),
-  );
+  await expect(heading).toHaveText(INDONESIAN.waiting.heading(CANDIDATE_NAME));
   await expect(page.locator("html")).toHaveAttribute("lang", "id");
   expect(
-    await stringsOutsideLocale(page, INDONESIAN.strings, [
+    await stringsOutsideLocale(page, INDONESIAN, [
       CANDIDATE_NAME,
       examination.reference,
       examination.title,
@@ -65,11 +65,9 @@ test("a candidate whose PNP document asks for Indonesian waits and takes the exa
   ).toHaveAttribute("lang", "");
 
   await admitEvery(examination);
-  await expect(heading).toHaveText(
-    INDONESIAN.strings.start.heading(CANDIDATE_NAME),
-  );
+  await expect(heading).toHaveText(INDONESIAN.start.heading(CANDIDATE_NAME));
   expect(
-    await stringsOutsideLocale(page, INDONESIAN.strings, [
+    await stringsOutsideLocale(page, INDONESIAN, [
       CANDIDATE_NAME,
       examination.reference,
       examination.title,
@@ -89,7 +87,7 @@ test("a candidate whose PNP document asks for Indonesian waits and takes the exa
   expect(
     await stringsOutsideLocale(
       page,
-      { pages: INDONESIAN.strings, player: PLAYER_INDONESIAN.strings },
+      { pages: INDONESIAN, player: PLAYER_INDONESIAN.strings },
       CONTENT,
     ),
   ).toEqual([]);
@@ -107,25 +105,21 @@ test("a candidate who chooses Indonesian on the waiting page reads the pages in 
   const examination = await publishedExamination("nothing");
   await enterCode(page, examination.accessCode);
   const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText(
-    ENGLISH.strings.waiting.heading(CANDIDATE_NAME),
-  );
+  await expect(heading).toHaveText(ENGLISH.waiting.heading(CANDIDATE_NAME));
   const choice = page.getByRole("combobox", {
-    name: ENGLISH.strings.language,
+    name: ENGLISH.language,
   });
   // As a keyboard reaches it; Playwright chooses without focusing.
   await choice.focus();
   await choice.selectOption("id");
 
-  await expect(heading).toHaveText(
-    INDONESIAN.strings.waiting.heading(CANDIDATE_NAME),
-  );
+  await expect(heading).toHaveText(INDONESIAN.waiting.heading(CANDIDATE_NAME));
   await expect(page.locator("html")).toHaveAttribute("lang", "id");
   await expect(
-    page.getByRole("combobox", { name: INDONESIAN.strings.language }),
+    page.getByRole("combobox", { name: INDONESIAN.language }),
   ).toBeFocused();
   expect(
-    await stringsOutsideLocale(page, INDONESIAN.strings, [
+    await stringsOutsideLocale(page, INDONESIAN, [
       CANDIDATE_NAME,
       examination.reference,
       examination.title,
@@ -133,9 +127,7 @@ test("a candidate who chooses Indonesian on the waiting page reads the pages in 
     ]),
   ).toEqual([]);
   await page.reload();
-  await expect(heading).toHaveText(
-    INDONESIAN.strings.waiting.heading(CANDIDATE_NAME),
-  );
+  await expect(heading).toHaveText(INDONESIAN.waiting.heading(CANDIDATE_NAME));
   await expect(page.locator("html")).toHaveAttribute("lang", "id");
 });
 
@@ -145,21 +137,19 @@ test("a candidate who chooses Indonesian on the entry page keeps what they typed
 }) => {
   const examination = await publishedExamination("nothing");
   await page.goto(PAGES);
-  const field = page.getByLabel(ENGLISH.strings.entry.accessCode);
+  const field = page.getByLabel(ENGLISH.entry.accessCode);
   await field.fill(examination.accessCode.slice(0, 4));
   const choice = page.getByRole("combobox");
   await choice.focus();
   await choice.selectOption("id");
 
   const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText(INDONESIAN.strings.entry.title);
+  await expect(heading).toHaveText(INDONESIAN.entry.title);
   await expect(choice).toBeFocused();
-  const typed = page.getByLabel(INDONESIAN.strings.entry.accessCode);
+  const typed = page.getByLabel(INDONESIAN.entry.accessCode);
   await expect(typed).toHaveValue(examination.accessCode.slice(0, 4));
   await typed.fill(examination.accessCode);
-  await expect(heading).toHaveText(
-    INDONESIAN.strings.waiting.heading(CANDIDATE_NAME),
-  );
+  await expect(heading).toHaveText(INDONESIAN.waiting.heading(CANDIDATE_NAME));
 
   await page.goto(`${PAGES}board.html#exm_none`);
   await expect(heading).toHaveText(BOARD_STRINGS.id.gone.title);
@@ -176,7 +166,7 @@ test("a language chosen while the page after the access code loads is that of th
   const examination = await publishedExamination("nothing");
   await page.goto(PAGES);
   const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText(ENGLISH.strings.entry.title);
+  await expect(heading).toHaveText(ENGLISH.entry.title);
   const loaded = Promise.withResolvers<undefined>();
   // The strings of the pages after the code; what decides which comes first.
   const strings = "**/assets/english-*.js";
@@ -186,9 +176,7 @@ test("a language chosen while the page after the access code loads is that of th
   });
   const asked = page.waitForRequest(strings);
   const entered = page.waitForResponse("**/v1/entry");
-  await page
-    .getByLabel(ENGLISH.strings.entry.accessCode)
-    .fill(examination.accessCode);
+  await page.getByLabel(ENGLISH.entry.accessCode).fill(examination.accessCode);
   await asked;
   await (await entered).finished();
   // The page reads the answer, and asks for the next page.
@@ -196,14 +184,12 @@ test("a language chosen while the page after the access code loads is that of th
   await page.getByRole("combobox").selectOption("id");
   loaded.resolve(undefined);
 
-  await expect(heading).toHaveText(
-    INDONESIAN.strings.waiting.heading(CANDIDATE_NAME),
-  );
+  await expect(heading).toHaveText(INDONESIAN.waiting.heading(CANDIDATE_NAME));
 });
 
-for (const [language, locale, differences] of [
-  ["English", ENGLISH, {}],
-  ["Indonesian", INDONESIAN, { pnpDocument: PNP }],
+for (const [language, tag, strings, differences] of [
+  ["English", "en", ENGLISH, {}],
+  ["Indonesian", "id", INDONESIAN, { pnpDocument: PNP }],
 ] as const) {
   /** platform/candidate-interface#Refused while the page asks nothing */
   test(`a candidate who reads ${language} and is refused while their page asks nothing is told so in ${language} once it asks again, without their name`, async ({
@@ -212,19 +198,17 @@ for (const [language, locale, differences] of [
     const examination = await publishedExamination("nothing", differences);
     await enterCode(page, examination.accessCode);
     const heading = page.getByRole("heading", { level: 1 });
-    await expect(heading).toHaveText(
-      locale.strings.waiting.heading(CANDIDATE_NAME),
-    );
+    await expect(heading).toHaveText(strings.waiting.heading(CANDIDATE_NAME));
     // The tab keeps its entry token, and asks nothing until it is back.
     await page.goto("about:blank");
     await refuse(examination);
     await page.goto(PAGES);
 
-    await expect(heading).toHaveText(locale.strings.refused.title);
-    await expect(page.locator("html")).toHaveAttribute("lang", locale.language);
-    expect(
-      await stringsOutsideLocale(page, locale.strings, [ORGANIZATION]),
-    ).toEqual([]);
+    await expect(heading).toHaveText(strings.refused.title);
+    await expect(page.locator("html")).toHaveAttribute("lang", tag);
+    expect(await stringsOutsideLocale(page, strings, [ORGANIZATION])).toEqual(
+      [],
+    );
   });
 
   /** platform/candidate-interface#Moved to another examination during the attempt */
@@ -235,22 +219,20 @@ for (const [language, locale, differences] of [
     const makeUp = await publishedExamination("nothing");
     await enterCode(page, examination.accessCode);
     const heading = page.getByRole("heading", { level: 1 });
-    await expect(heading).toHaveText(
-      locale.strings.waiting.heading(CANDIDATE_NAME),
-    );
+    await expect(heading).toHaveText(strings.waiting.heading(CANDIDATE_NAME));
     await admitEvery(examination);
-    await pressStart(page, locale);
+    await pressStart(page, strings);
     await expect(page.locator("provatia-item [part=body]")).toBeVisible();
     await page.goto("about:blank");
     await move(examination, makeUp);
     await page.goto(PAGES);
 
-    await expect(heading).toHaveText(locale.strings.end.over);
-    await expect(page.getByText(locale.strings.end.savedKept)).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("lang", locale.language);
-    expect(
-      await stringsOutsideLocale(page, locale.strings, [ORGANIZATION]),
-    ).toEqual([]);
+    await expect(heading).toHaveText(strings.end.over);
+    await expect(page.getByText(strings.end.savedKept)).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", tag);
+    expect(await stringsOutsideLocale(page, strings, [ORGANIZATION])).toEqual(
+      [],
+    );
   });
 }
 
@@ -262,15 +244,13 @@ test("the entry page a refused candidate goes back to is in the language of the 
   });
   await enterCode(page, examination.accessCode);
   const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText(
-    INDONESIAN.strings.waiting.heading(CANDIDATE_NAME),
-  );
+  await expect(heading).toHaveText(INDONESIAN.waiting.heading(CANDIDATE_NAME));
 
   await refuse(examination);
-  await expect(heading).toHaveText(INDONESIAN.strings.refused.title);
-  await page.getByRole("button", { name: INDONESIAN.strings.toEntry }).click();
+  await expect(heading).toHaveText(INDONESIAN.refused.title);
+  await page.getByRole("button", { name: INDONESIAN.toEntry }).click();
 
-  await expect(heading).toHaveText(ENGLISH.strings.entry.title);
+  await expect(heading).toHaveText(ENGLISH.entry.title);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
@@ -281,9 +261,9 @@ test.describe("in a browser that prefers Indonesian", () => {
   test("the entry page is shown in Indonesian", async ({ page }) => {
     await page.goto(PAGES);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      INDONESIAN.strings.entry.title,
+      INDONESIAN.entry.title,
     );
     await expect(page.locator("html")).toHaveAttribute("lang", "id");
-    expect(await stringsOutsideLocale(page, INDONESIAN.strings)).toEqual([]);
+    expect(await stringsOutsideLocale(page, INDONESIAN)).toEqual([]);
   });
 });

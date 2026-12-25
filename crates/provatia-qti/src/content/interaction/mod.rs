@@ -48,13 +48,12 @@ pub use slider::SliderInteraction;
 pub use text_entry::{ExtendedTextInteraction, TextEntryInteraction, TextFormat};
 pub use upload::UploadInteraction;
 
-use crate::content::walk::{walk_fields, walk_variants};
-use crate::content::{
-    self, BlockStatic, CommonAttributes, ContentModel, FlowStatic, Recognized, ShowHide,
-};
-use crate::read::{self, Attributes, Children, Read, Reporter};
+use crate::content::walk::walk_variants;
+use crate::content::{CommonAttributes, FlowStatic, Recognized, ShowHide};
+use crate::element::read::{self, Reporter};
+use crate::element::write::{WriteXml, Writer};
+use crate::element::{ElementType, attribute_group, element};
 use crate::simple_types::{Identifier, Identifiers, Lexical};
-use crate::write::{WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 /// The attributes every choice of an interaction has, from a simple choice
@@ -70,27 +69,7 @@ pub struct ChoiceAttributes {
     pub show_hide: Option<ShowHide>,
 }
 
-impl ChoiceAttributes {
-    /// Reads the attributes of a choice from `attributes`.
-    fn read(reporter: &mut Reporter, attributes: &mut Attributes<'_>) -> Read<Self> {
-        let identifier = attributes.required(reporter, "identifier");
-        let template_identifier = attributes.optional(reporter, "template-identifier");
-        let show_hide = attributes.optional(reporter, "show-hide");
-        Ok(Self {
-            identifier: identifier?,
-            template_identifier: template_identifier?,
-            show_hide: show_hide?,
-        })
-    }
-
-    /// The attributes of a choice as written, which open its element's.
-    fn written(&self) -> WrittenAttributes<'_> {
-        WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with_optional("template-identifier", self.template_identifier.as_ref())
-            .with_optional("show-hide", self.show_hide)
-    }
-}
+attribute_group!(ChoiceAttributes [identifier, template_identifier, show_hide]);
 
 /// The attributes of a choice the candidate associates with others a
 /// bounded number of times: a simple associable choice, a gap text, a gap
@@ -106,27 +85,7 @@ pub struct AssociableAttributes {
     pub match_min: Option<Lexical<u64>>,
 }
 
-impl AssociableAttributes {
-    /// Reads the attributes of an associable choice from `attributes`.
-    fn read(reporter: &mut Reporter, attributes: &mut Attributes<'_>) -> Read<Self> {
-        let match_group = attributes.optional(reporter, "match-group");
-        let match_max = attributes.required(reporter, "match-max");
-        let match_min = attributes.optional(reporter, "match-min");
-        Ok(Self {
-            match_group: match_group?,
-            match_max: match_max?,
-            match_min: match_min?,
-        })
-    }
-
-    /// `attributes`, followed by those of an associable choice as written.
-    fn written<'a>(&'a self, attributes: WrittenAttributes<'a>) -> WrittenAttributes<'a> {
-        attributes
-            .with_optional("match-group", self.match_group.as_ref())
-            .with("match-max", &self.match_max)
-            .with_optional("match-min", self.match_min.as_ref())
-    }
-}
+attribute_group!(AssociableAttributes [match_group, match_max, match_min]);
 
 /// Expands the macro `$callback` with the tokens `$passed`, followed by the
 /// table of every interaction, in the order of its element's name: its kind,
@@ -174,6 +133,22 @@ macro_rules! interactions {
 }
 
 pub(crate) use interactions;
+
+/// Defines [`InteractionKind`] from the table of interactions.
+macro_rules! interaction_kinds {
+    (interactions {
+        $($kind:ident($interaction:ident) = $element:literal $feature:literal [$($class:ident)*],)+
+    }) => {
+        crate::enumeration! {
+            /// A kind of interaction, whose token is the name of its element.
+            pub InteractionKind {
+                $(#[doc = concat!("`", $element, "`.")] $kind = $element,)+
+            }
+        }
+    };
+}
+
+interactions!(interaction_kinds {});
 
 /// Defines [`BlockInteraction`] and [`InlineInteraction`] from the table of
 /// [`interactions!`], sorting its entries into the two classes.
@@ -251,69 +226,6 @@ macro_rules! interaction_classes {
 
 interactions!(interaction_classes {});
 
-/// Defines an enum of HTML elements, one of which a content model requires
-/// next, a variant for each, holding the model of the element's type in the
-/// XSD, with the reading of the element, its writing, and the walk over it.
-/// `$needs` names the elements in the message on their absence. The
-/// interactions of this module expand it in their own files, so it names
-/// each item by its `$crate` path.
-macro_rules! html_alternatives {
-    (
-        $(#[$meta:meta])*
-        $kind:ident needs $needs:literal {
-            $($variant:ident($type:ident) = $name:literal,)+
-        }
-    ) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, PartialEq, Eq)]
-        pub enum $kind {
-            $(#[doc = concat!("`", $name, "`.")] $variant(Box<$type>),)+
-        }
-
-        impl $kind {
-            /// Reads the element `children` must hold next, within `parent`.
-            pub(super) fn read(
-                reporter: &mut $crate::read::Reporter,
-                children: &mut $crate::read::Children<'_>,
-                parent: &$crate::xml::Element,
-            ) -> $crate::read::Read<Self> {
-                type ReadVariant =
-                    fn(&mut $crate::read::Reporter, &$crate::xml::Element) -> $crate::read::Read<$kind>;
-                let next = children.next_with(|name| -> Option<ReadVariant> {
-                    match $crate::read::qti_local(name)? {
-                        $($name => Some(|reporter, element| {
-                            <$type as $crate::content::html::HtmlElement>::read(reporter, element)
-                                .map(|read| $kind::$variant(Box::new(read)))
-                        }),)+
-                        _ => None,
-                    }
-                });
-                match next {
-                    Some((element, read)) => read(reporter, element),
-                    None => reporter.reject(
-                        parent.position,
-                        format!("{} needs {}", parent.qualified, $needs),
-                    ),
-                }
-            }
-        }
-
-        impl $crate::write::WriteXml for $kind {
-            fn write(&self, writer: &mut $crate::write::Writer) {
-                match self {
-                    $($kind::$variant(element) => {
-                        <$type as $crate::content::html::HtmlElement>::write(element, writer, $name);
-                    })+
-                }
-            }
-        }
-
-        $crate::content::walk::walk_variants!($kind { $($variant),+ });
-    };
-}
-
-use html_alternatives;
-
 /// A `qti-prompt`: the question or instruction of an interaction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prompt {
@@ -323,44 +235,4 @@ pub struct Prompt {
     pub content: Vec<FlowStatic>,
 }
 
-impl Prompt {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, Attributes::new(element));
-        let content = content::read_mixed(reporter, element, ContentModel::PROMPT);
-        Ok(Self {
-            attributes: attributes?,
-            content: content?,
-        })
-    }
-}
-
-impl WriteXml for Prompt {
-    fn write(&self, writer: &mut Writer) {
-        content::write_mixed(
-            writer,
-            "qti-prompt",
-            WrittenAttributes::new(),
-            &self.attributes,
-            &self.content,
-        );
-    }
-}
-
-walk_fields!(part Prompt { content });
-
-/// Reads the children left in `children`, which the content model of
-/// `parent` admits only as one or more blocks other than interactions.
-fn read_block_statics(
-    reporter: &mut Reporter,
-    children: Children<'_>,
-    parent: &Element,
-) -> Read<Vec<BlockStatic>> {
-    let blocks = content::read_remaining(reporter, children, parent, ContentModel::BLOCK_STATIC)?;
-    if blocks.is_empty() {
-        return reporter.reject(
-            parent.position,
-            format!("{} needs at least one block of content", parent.qualified),
-        );
-    }
-    Ok(blocks)
-}
+element!(part Prompt = "qti-prompt" [..attributes] mixed { content in PROMPT });

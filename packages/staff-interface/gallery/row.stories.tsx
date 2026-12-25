@@ -4,7 +4,7 @@ import { Button } from "../src/components/button.tsx";
 import { Highlight } from "../src/components/highlight.tsx";
 import { Portrait } from "../src/components/portrait.tsx";
 import { Row } from "../src/components/rows.tsx";
-import { FACE, FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FACE, FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** Why a row lacks the states of a control. */
 const NO_CONTROL = "A row holds controls, and is none itself.";
@@ -21,12 +21,6 @@ const META: Meta<typeof Row> = {
       selected: "A row that is chosen holds a checkbox, which says so.",
       disabled: NO_CONTROL,
       invalid: NO_CONTROL,
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": NO_CONTROL,
-      review: NO_RESPONSE,
     },
   },
   args: {

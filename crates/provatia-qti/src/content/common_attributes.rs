@@ -1,9 +1,11 @@
 //! The attributes that the elements of content share.
 
-use super::{AriaAttributes, Direction, SuppressTts, aria, read_xml_base};
-use crate::read::{Attributes, Read, Reporter};
+use super::{AriaAttributes, Direction, SuppressTts, aria};
+use crate::element::AttributeGroup;
+use crate::element::read::{Attributes, Read, Reporter};
+use crate::element::unsafe_markup::Url;
+use crate::element::write::WrittenAttributes;
 use crate::simple_types::{ExtensionAttribute, Identifier, Language};
-use crate::write::WrittenAttributes;
 
 /// The attributes that the elements of content share, from those of the
 /// HTML subset to interactions, feedback, rubric blocks, and template
@@ -40,20 +42,22 @@ pub struct CommonAttributes {
     pub extensions: Vec<ExtensionAttribute>,
 }
 
-impl CommonAttributes {
+impl AttributeGroup for CommonAttributes {
     /// Reads the common attributes from what remains of `attributes` once
     /// the element's own have been taken.
-    pub(crate) fn read(reporter: &mut Reporter, mut attributes: Attributes<'_>) -> Read<Self> {
+    fn read(reporter: &mut Reporter, attributes: &mut Attributes<'_>) -> Read<Self> {
         let id = attributes.optional(reporter, "id");
         let class = attributes.optional(reporter, "class");
         let lang = attributes.optional(reporter, "lang");
-        let xml_lang = attributes.optional_xml(reporter, "lang");
+        let xml_lang = attributes.optional(reporter, "xml:lang");
         let label = attributes.optional(reporter, "label");
         let element = attributes.element().name.local.as_str();
         let xml_base = if ELEMENTS_WITHOUT_XML_BASE.contains(&element) {
             Ok(None)
         } else {
-            read_xml_base(reporter, &mut attributes)
+            attributes
+                .optional(reporter, "xml:base")
+                .map(|base| base.map(|Url(base)| base))
         };
         let dir = attributes.optional(reporter, "dir");
         let data_catalog_idref = attributes.optional(reporter, "data-catalog-idref");
@@ -64,7 +68,7 @@ impl CommonAttributes {
         } else {
             "aria-keyshorts"
         };
-        let aria = AriaAttributes::read(reporter, &mut attributes, undeclared_aria);
+        let aria = AriaAttributes::read(reporter, attributes, undeclared_aria);
         if let Ok(Some(aria)) = &aria {
             aria::check_role(reporter, attributes.element(), aria.role);
         }
@@ -86,10 +90,7 @@ impl CommonAttributes {
     }
 
     /// Adds the common attributes to those of an element being written.
-    pub(crate) fn written<'a>(
-        &'a self,
-        attributes: WrittenAttributes<'a>,
-    ) -> WrittenAttributes<'a> {
+    fn written<'a>(&'a self, attributes: WrittenAttributes<'a>) -> WrittenAttributes<'a> {
         let attributes = attributes
             .with_optional("id", self.id.as_ref())
             .with_optional("class", self.class.as_ref())
@@ -107,7 +108,9 @@ impl CommonAttributes {
         };
         attributes.with_extensions(&self.extensions)
     }
+}
 
+impl CommonAttributes {
     /// Its `data-` attributes in no namespace, each by name with its value
     /// as written: `data-catalog-idref`, `data-qti-suppress-tts`, and
     /// `data-ssml`, then those kept among its further attributes.

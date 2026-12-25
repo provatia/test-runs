@@ -1,7 +1,7 @@
 //! The checks of the values one declaration of a variable holds.
 
 use crate::diagnostics::{Position, excerpt};
-use crate::read::Reporter;
+use crate::element::read::Reporter;
 use crate::validate::Report;
 use crate::variables::{BaseType, BaseValue, LookupTable, OutcomeDeclaration, ResponseDeclaration};
 

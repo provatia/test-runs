@@ -3,7 +3,8 @@ import { SELECT } from "@provatia/tokens/parts/select";
 import { css, html, nothing, type PropertyValues } from "lit";
 import { ref } from "lit/directives/ref.js";
 
-import { copyAria, copySupportAttributes } from "../item/html-subset.js";
+import { copyAria, copySupportAttributes } from "../content/html-subset.js";
+import { responseOf, valuesOf } from "../content/response-values.js";
 import { exposeAria, exposeChoice, FIELD_STATES } from "./aria.js";
 import {
   INLINE_INTERACTION_STYLES,
@@ -12,7 +13,6 @@ import {
 } from "./interaction-element.js";
 import { slottedCards, slottedContent } from "./slotted.js";
 import { textAlternativeOf } from "./text-alternative.js";
-import { responseOf, valuesOf } from "./values.js";
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
 
 /** An inline choice as the component shows it. */

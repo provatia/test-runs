@@ -75,10 +75,7 @@ function LanguageField({
           { value: "en", label: strings.languages.en },
           { value: "id", label: strings.languages.id },
         ]}
-        onChange={(choice) => {
-          // The operation shows a refusal, and never rejects.
-          void choose(choice);
-        }}
+        onChange={choose}
       />
     </>
   );
@@ -110,14 +107,7 @@ function PasswordForm(): ReactNode {
   return (
     <section className="staff-form">
       <h2>{strings.account.passwordHeading}</h2>
-      <Form
-        operation={changing}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void change();
-        }}
-      >
+      <Form operation={changing} rules={rules} onSubmit={change}>
         <TextField
           label={strings.account.currentPassword}
           type="password"
@@ -212,10 +202,7 @@ export function Account({
                   consequences: words.signOutConsequences,
                 },
               })}
-          onConfirm={() => {
-            // The operation shows a refusal, and never rejects.
-            void signOut();
-          }}
+          onConfirm={signOut}
         />
       }
     >

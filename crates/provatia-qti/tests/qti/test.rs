@@ -4,8 +4,8 @@
 
 use provatia_qti::content::{FlowStatic, ShowHide};
 use provatia_qti::{
-    AssessmentSection, AssessmentTest, Controls, ExtensionNode, Identifier, SectionAssembly,
-    SectionMember, TestFeedbackAccess, TestPartSection, xml,
+    AssessmentItem, AssessmentSection, AssessmentTest, Controls, ExtensionNode, Identifier,
+    SectionAssembly, SectionMember, TestFeedbackAccess, TestPartSection, xml,
 };
 
 use crate::support;
@@ -341,6 +341,26 @@ fn a_test_part_holds_sections_inline_and_by_reference() {
         .map(|item_ref| item_ref.identifier.as_str())
         .collect();
     assert_eq!(references, ["I1"], "a section document's items are its own");
+}
+
+#[test]
+fn a_refused_element_is_named_as_the_document_writes_it() {
+    let test = r#"<q:qti-assessment-test xmlns:q="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
+  <q:qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"/>
+</q:qti-assessment-test>"#;
+    let refused = AssessmentTest::read(test).expect_err("a test part holds a section");
+    assert_eq!(
+        refused.to_string(),
+        "2:3: q:qti-test-part needs at least one qti-assessment-section or qti-assessment-section-ref"
+    );
+    let item = r#"<q:qti-assessment-item xmlns:q="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="mars" title="Mars" time-dependent="false">
+  <q:qti-template-processing/>
+</q:qti-assessment-item>"#;
+    let refused = AssessmentItem::read(item).expect_err("template processing holds a rule");
+    assert_eq!(
+        refused.to_string(),
+        "2:3: q:qti-template-processing needs at least one rule"
+    );
 }
 
 #[test]

@@ -5,14 +5,16 @@
 import type { ListedCandidateRecord, Scope } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
 
-import { usePages } from "../../api/loading.ts";
+import { usePages } from "../../api/lists.ts";
 import { Row } from "../../components/index.ts";
 import { candidatesStarting } from "../../lists/candidate-search.tsx";
 import { Listing } from "../../lists/listing.tsx";
 import { SearchField } from "../../lists/search-field.tsx";
-import { candidatesStrings } from "../../locales/candidates/strings.ts";
-import { csvImportStrings } from "../../locales/csv-import/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import {
+  candidatesStrings,
+  csvImportStrings,
+} from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
 

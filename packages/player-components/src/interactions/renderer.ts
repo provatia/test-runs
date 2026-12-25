@@ -6,10 +6,10 @@ import type {
 } from "@provatia/kernel-client";
 
 import type { ActiveSupports } from "../accessibility/active-supports.js";
-import { copyGlobalAttributes } from "../item/html-subset.js";
+import { copyGlobalAttributes } from "../content/html-subset.js";
 import type { Locale } from "../locales/locale.js";
-import type { RenderContext, Renderer } from "../item/registry.js";
-import type { ResponseDeclaration } from "../item/response-declaration.js";
+import type { RenderContext, Renderer } from "../content/registry.js";
+import type { ResponseDeclaration } from "../content/response-declaration.js";
 
 /**
  * What the item renderer gives the component of an interaction, a built-in

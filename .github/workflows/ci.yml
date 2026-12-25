@@ -98,12 +98,16 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/qti-schemas
       - uses: ./.github/actions/report-fonts
-      - run: conformance/validate-documents.sh conformance/fixtures content programmes crates/provatia-platform/src/content/test_templates/written
+      - run: conformance/validate-documents.sh conformance/fixtures content crates/provatia-platform/src/content/test_templates/written
       - run: docker compose --file local-services/compose.yaml up --detach --wait postgres
       - run: cargo test --locked --no-fail-fast ${{ needs.changes.outputs.crates }}
-      - name: Check the testing programmes
+      - name: Check the testing programmes, and validate the documents of their reference simulations
         if: "!cancelled() && contains(needs.changes.outputs.crates, 'provatia-programmes')"
-        run: cargo run --locked --package provatia-programmes -- check
+        run: |
+          cargo build --locked --package provatia-programmes
+          target/debug/provatia-programmes check
+          target/debug/provatia-programmes write-simulations "$RUNNER_TEMP/simulations"
+          conformance/validate-documents.sh "$RUNNER_TEMP/simulations"
       - name: Check the conformance suite, and compare its report on provatia-qti-runtime with the committed one
         if: "!cancelled() && contains(needs.changes.outputs.crates, 'provatia-conformance')"
         shell: bash

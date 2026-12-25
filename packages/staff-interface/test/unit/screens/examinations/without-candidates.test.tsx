@@ -45,7 +45,7 @@ const ADDING = [
   expect.stringContaining(`/examinations/${DRAFT.id}/candidates`),
 ];
 
-/** platform/staff-interface#Draft without a candidate */
+/** platform/staff-interface/examinations#Draft without a candidate */
 test("a draft that nobody takes leads to adding candidates, and is published without them", async () => {
   const { host, asked, filled } = pageOf(DRAFT);
   await expect.poll(filled).toEqual([ADDING]);
@@ -60,7 +60,7 @@ test("a draft that nobody takes leads to adding candidates, and is published wit
     .toContain(`/v1/examinations/${DRAFT.id}/publication`);
 });
 
-/** platform/staff-interface#Open examination without a candidate */
+/** platform/staff-interface/examinations#Open examination without a candidate */
 test.for([
   ["before it opens", "2099-01-11T08:00:00Z"],
   ["once it is open", "2026-01-11T08:00:00Z"],

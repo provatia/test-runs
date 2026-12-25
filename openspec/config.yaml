@@ -6,7 +6,7 @@ context: |
   and a candidate interface, and, under programmes/, the measure of which
   testing programmes it simulates. CONTRIBUTING.md holds the standard every
   change meets, its rules of writing, numbers, and repeats included;
-  docs/glossary.md the terms; docs/design.md the interfaces; and AGENTS.md
+  docs/glossary.md the terms; docs/interface-design.md the interfaces; and AGENTS.md
   how an agent works.
 
 rules:

@@ -15,7 +15,7 @@ test("VoiceOver says the name of a candidate who enters their access code with t
   page,
   voiceOver,
 }) => {
-  const { attempt, entry, language, start, waiting } = ENGLISH.strings;
+  const { attempt, entry, language, start, waiting } = ENGLISH;
   const examination = await publishedExamination("nothing");
   await page.goto(PAGES);
   await expectPage(page, entry.title);

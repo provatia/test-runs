@@ -6,7 +6,7 @@
 import { beforeAll, expect, onTestFinished, test } from "vitest";
 import { commands } from "vitest/browser";
 
-import { FRAME_SCRIPT_HASHES } from "../../src/frame-script-hashes.ts";
+import { FRAME_SCRIPT_HASHES } from "../../src/interactions/portable-custom/frame-script-hashes.ts";
 import "../../src/index.ts";
 import {
   ASSETS_PATH,

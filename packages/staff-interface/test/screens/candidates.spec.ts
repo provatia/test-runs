@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { reach } from "@provatia/platform-testing/screen-check";
 
 import { ENGLISH as NEEDS } from "../../src/locales/access-needs/english.ts";
@@ -14,8 +15,9 @@ import {
 } from "./support.ts";
 
 /** A PNP document that gives 15 minutes more, and prohibits captions. */
-const PNP =
-  '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><additional-testing-time><fixed-minutes>15</fixed-minutes></additional-testing-time><prohibit-set><captions/></prohibit-set></access-for-all-pnp>';
+const PNP = pnpDocument(
+  "<additional-testing-time><fixed-minutes>15</fixed-minutes></additional-testing-time><prohibit-set><captions/></prohibit-set>",
+);
 
 /** `text` with a capital where it begins. */
 const sentenceCase = (text: string) =>
@@ -126,7 +128,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(heading).toHaveText(name);
       await expect(page.getByText(words.tookNone)).toBeVisible();
 
-      // platform/staff-interface#More time given with the keyboard
+      // platform/staff-interface/candidates#More time given with the keyboard
       await open(needs.change);
       await type(needs.time, needs.times.half);
       await toggle(needs.supports["text-appearance"].label);
@@ -137,7 +139,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       // The notice stays while the focus is on it, however long the check.
       await reach(page, page.getByRole("button", { name: strings.undo }));
       await check();
-      // platform/staff-interface#Need set by mistake
+      // platform/staff-interface/candidates#Need set by mistake
       await press(strings.undo);
       await expect(noNeeds).toBeVisible();
       await expectSaid(needs.removed);
@@ -145,7 +147,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
         page.getByRole("button", { name: strings.undo }),
       ).toHaveCount(0);
 
-      // platform/staff-interface#Document from elsewhere in the form
+      // platform/staff-interface/candidates#Document from elsewhere in the form
       await open(needs.document);
       await press(needs.addDocument);
       await expect(error).toHaveText([needs.documentRule]);
@@ -204,7 +206,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await press(strings.undo);
       await expect(members).toHaveCount(1);
 
-      // platform/staff-interface#Mistyped group
+      // platform/staff-interface/candidates#Mistyped group
       const renamed = `${group} A`;
       await type(words.groupName, renamed);
       await page.keyboard.press("Enter");
@@ -224,7 +226,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expectSaid(words.groupDeleted(renamed));
       await expect(main.getByRole("link", { name: renamed })).toHaveCount(0);
 
-      // platform/staff-interface#Misspelt name of a candidate
+      // platform/staff-interface/candidates#Misspelt name of a candidate
       await page.goto("/candidates");
       await type(words.startsWith, mark);
       await follow(name);

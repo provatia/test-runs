@@ -31,7 +31,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
-    /** platform/staff-interface#Colleague entered before the question */
+    /** platform/staff-interface/actions#Colleague entered before the question */
     test("a colleague is added once the administrator confirms who they are, with the keyboard alone", async ({
       page,
     }) => {

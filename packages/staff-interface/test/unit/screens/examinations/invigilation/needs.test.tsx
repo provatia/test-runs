@@ -60,7 +60,7 @@ function admitOf(host: HTMLElement, name: string): HTMLElement {
   return buttonOf(host, words.forCandidate(words.admit, name, name));
 }
 
-/** platform/staff-interface#Notice that moves the rows */
+/** platform/staff-interface/actions#Notice that moves the rows */
 test("a press of a pointer on a row that has just moved is left out, whatever moved it, and a key is always meant", async () => {
   const requests = answerRequests(() => ({}));
   const entries = [waits("Ani", 1), waits("Budi", 2)];
@@ -129,7 +129,7 @@ test("the focus goes to the next one's name after an admission, and stays with w
   expect(document.activeElement).toBe(search);
 });
 
-/** platform/staff-interface#Enter pressed once more as the focus moves on */
+/** platform/staff-interface/actions#Enter pressed once more as the focus moves on */
 test("Enter pressed again as the focus comes to the next one's name does nothing, and pressed later opens their page", async () => {
   answerRequests(() => ({}));
   const { host } = showScreen(

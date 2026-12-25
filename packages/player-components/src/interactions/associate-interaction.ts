@@ -146,9 +146,7 @@ class ProvatiaAssociateInteraction extends InteractionElement {
                   exposeAria(choice.element, button, this, CHOICE_STATES);
                 }
               })}
-              @click=${() => {
-                this.#pairing.press(choice);
-              }}
+              @click=${() => this.#pairing.press(choice)}
             >
               <slot name=${`choice-${String(index)}`}></slot>
             </button>`,
@@ -157,9 +155,7 @@ class ProvatiaAssociateInteraction extends InteractionElement {
       ${this.#pairing.pairsTemplate(
         (_, index, place) =>
           html`<slot name=${`pair-${String(index)}-${String(place)}`}></slot>`,
-        (index) => {
-          this.#remove(index);
-        },
+        (index) => this.#remove(index),
       )}
       ${this.messagesTemplate()}`;
   }

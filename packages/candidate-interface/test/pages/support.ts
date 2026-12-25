@@ -30,7 +30,7 @@ import {
   recordWaysOut,
   type WayOut,
   waysOutOf,
-} from "@provatia/browser-testing/ways-out";
+} from "@provatia/player-testing/ways-out";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import type { Strings } from "../../src/locales/locale.ts";
@@ -91,16 +91,16 @@ export const test = base.extend<{
 /** Enters `accessCode` on the entry page, in English, as a paste does. */
 export async function enterCode(page: Page, accessCode: string): Promise<void> {
   await page.goto(PAGES);
-  await page.getByLabel(ENGLISH.strings.entry.accessCode).fill(accessCode);
+  await page.getByLabel(ENGLISH.entry.accessCode).fill(accessCode);
 }
 
 /**
- * Presses Start on the start page `page` shows, whose strings are those of
- * `locale`, once the page has come.
+ * Presses Start on the start page `page` shows in the language of `strings`,
+ * once the page has come.
  */
 export async function pressStart(
   page: Page,
-  { strings } = ENGLISH,
+  strings: Strings = ENGLISH,
 ): Promise<void> {
   await page.getByRole("button", { name: strings.start.start }).click();
 }
@@ -276,7 +276,7 @@ export async function startAttempt(
   examination: PublishedExamination,
 ): Promise<void> {
   await enterCode(page, examination.accessCode);
-  await expectPage(page, ENGLISH.strings.waiting.heading(CANDIDATE_NAME));
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
   await admitEvery(examination);
   await pressStart(page);
   await expect(page.locator("provatia-item [part=body]")).toBeVisible();
@@ -403,23 +403,6 @@ export async function closeAndRelease(
 }
 
 /**
- * The options of Chromium with its fake microphone, which the browser grants
- * a page where `isAllowed`, as a candidate allows it, and refuses otherwise.
- * On macOS, Chromium asks the system for a microphone even for its fake
- * one, so the terminal the tests run from needs access to it.
- */
-export function fakeMicrophone(isAllowed: boolean) {
-  return {
-    launchOptions: {
-      args: [
-        "--use-fake-device-for-media-stream",
-        `--use-fake-ui-for-media-stream${isAllowed ? "" : "=deny"}`,
-      ],
-    },
-  };
-}
-
-/**
  * The start page of `examination`, whose code the candidate entered in the
  * language of `strings` and an invigilator admitted, unless it admits by
  * code.
@@ -427,7 +410,7 @@ export function fakeMicrophone(isAllowed: boolean) {
 export async function startPage(
   page: Page,
   examination: PublishedExamination,
-  strings: Strings = ENGLISH.strings,
+  strings: Strings = ENGLISH,
 ): Promise<void> {
   await page.goto(PAGES);
   await page.getByLabel(strings.entry.accessCode).fill(examination.accessCode);
@@ -444,7 +427,7 @@ export function deviceCheckOf(page: Page) {
     status: check.getByRole("status"),
     timer: check.getByRole("timer"),
     button: (name: string) => check.getByRole("button", { name, exact: true }),
-    start: page.getByRole("button", { name: ENGLISH.strings.start.start }),
+    start: page.getByRole("button", { name: ENGLISH.start.start }),
   };
 }
 

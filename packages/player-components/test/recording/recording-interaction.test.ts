@@ -185,9 +185,7 @@ test("a recorder that never says it has stopped does not keep the item waiting, 
   const stop = vi
     .spyOn(MediaRecorder.prototype, "stop")
     .mockImplementation(() => undefined);
-  onTestFinished(() => {
-    stop.mockRestore();
-  });
+  onTestFinished(() => stop.mockRestore());
   await item.endRecording();
   expect(reported.map(({ state }) => state)).toEqual(["recording", "recorded"]);
   const { data } = (reported[1]?.value as { base: { file: { data: string } } })
@@ -198,9 +196,7 @@ test("a recorder that never says it has stopped does not keep the item waiting, 
 /** player/rendering#Microphone lost while recording */
 test("a microphone lost while it records ends the recording, which reports what it recorded", async () => {
   const start = vi.spyOn(MediaRecorder.prototype, "start");
-  onTestFinished(() => {
-    start.mockRestore();
-  });
+  onTestFinished(() => start.mockRestore());
   const { item, component, reported } = await placeRecording({
     preparation: 0,
     response: 45,
@@ -361,9 +357,7 @@ test("taken from the page by a break while the browser asks for the microphone, 
         mediaDevices: { getUserMedia: () => new Promise(() => undefined) },
       },
     } as unknown as Window);
-  onTestFinished(() => {
-    frame.mockRestore();
-  });
+  onTestFinished(() => frame.mockRestore());
   const { item, component } = await placeRecording({
     preparation: 20,
     response: 40,

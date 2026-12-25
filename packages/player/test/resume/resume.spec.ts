@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { DEFAULT_DATABASE_NAME } from "@provatia/attempt-controller";
-import { checkAnswers } from "@provatia/browser-testing/end-test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
-import { storedSaves } from "@provatia/browser-testing/indexed-db";
 import { CandidateClient } from "@provatia/kernel-client";
 import { kernelUrl } from "@provatia/kernel-testing/environment";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { checkAnswers } from "@provatia/player-testing/end-test";
+import { openHostPage } from "@provatia/player-testing/host-page";
+import { storedSaves } from "@provatia/player-testing/indexed-db";
 
-import { startEssay, startPlanetsAttempt } from "../started-attempts.ts";
+import { startEssay } from "../essay.ts";
 
 const CHOICE_B = { RESPONSE: { base: { identifier: "ChoiceB" } } };
 
@@ -23,7 +25,7 @@ async function recordedResponses(candidateSessionToken: string) {
 test("after a reload the player shows the same item with the saved response", async ({
   page,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt("reload");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   await openHostPage(page, candidateSessionToken);
   await page.locator('[data-choice-identifier="ChoiceB"]').check();
   await expect(
@@ -43,7 +45,7 @@ test("a response held when the page was closed offline is sent when it is opened
   browser,
   context,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt("offline");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const first = await context.newPage();
   await openHostPage(first, candidateSessionToken);
   await expect(
@@ -82,7 +84,7 @@ test("a response held when the page was closed offline is sent when it is opened
 test("leaving the page while a response is held and not saved asks the browser to confirm", async ({
   context,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt("leaving");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const page = await context.newPage();
   await openHostPage(page, candidateSessionToken);
   await expect(
@@ -104,7 +106,7 @@ test("leaving the page while a response is held and not saved asks the browser t
 test("leaving the page once every response is saved asks nothing", async ({
   context,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt("left-saved");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const page = await context.newPage();
   await openHostPage(page, candidateSessionToken);
   await page.locator('[data-choice-identifier="ChoiceB"]').check();
@@ -126,7 +128,7 @@ test("text typed just before the page is reloaded is shown again", async ({
   page,
 }) => {
   page.on("dialog", (dialog) => void dialog.accept());
-  await openHostPage(page, await startEssay("typing-reloaded"));
+  await openHostPage(page, await startEssay());
   const field = page.locator("provatia-extended-text-interaction textarea");
   await field.pressSequentially("Its dust holds iron.");
   await page.reload();
@@ -138,7 +140,7 @@ test("leaving the page while the candidate types asks the browser to confirm", a
   context,
 }) => {
   const page = await context.newPage();
-  await openHostPage(page, await startEssay("typing-left"));
+  await openHostPage(page, await startEssay());
   await page
     .locator("provatia-extended-text-interaction textarea")
     .pressSequentially("Iron");
@@ -155,7 +157,7 @@ test("a candidate whose connection drops after the first question still reads th
   context,
   page,
 }) => {
-  const { candidateSessionToken } = await startPlanetsAttempt("offline-end");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const words = page.waitForResponse(/\/later-english-[^/]*\.js$/);
   await openHostPage(page, candidateSessionToken);
   await (await words).finished();

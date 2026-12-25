@@ -3,11 +3,9 @@
 
 use super::Controls;
 use crate::diagnostics::Location;
+use crate::element::element;
 use crate::expression::Expression;
-use crate::read::{Attributes, Children, Read, Reporter};
 use crate::simple_types::{ExtensionAttribute, Identifier, Identifiers, Lexical};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
-use crate::xml::Element;
 
 /// A `qti-assessment-item-ref`: an item of the test, by reference to its
 /// document.
@@ -45,59 +43,9 @@ pub struct AssessmentItemRef {
     pub location: Location,
 }
 
-impl AssessmentItemRef {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let required = attributes.optional(reporter, "required");
-        let fixed = attributes.optional(reporter, "fixed");
-        let class = attributes.optional(reporter, "class");
-        let href = attributes.required(reporter, "href");
-        let category = attributes.optional(reporter, "category");
-        let extensions = attributes.finish_with_extensions(reporter);
-        let mut children = Children::new(reporter, element);
-        let controls = Controls::read(reporter, &mut children);
-        let variable_mappings =
-            children.each(reporter, "qti-variable-mapping", VariableMapping::read);
-        let weights = children.each(reporter, "qti-weight", Weight::read);
-        let template_defaults =
-            children.each(reporter, "qti-template-default", TemplateDefault::read);
-        children.finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            required: required?,
-            fixed: fixed?,
-            class: class?,
-            href: href?,
-            category: category?,
-            extensions,
-            controls: controls?,
-            variable_mappings: variable_mappings?,
-            weights: weights?,
-            template_defaults: template_defaults?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for AssessmentItemRef {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with_optional("required", self.required.as_ref())
-            .with_optional("fixed", self.fixed.as_ref())
-            .with_optional("class", self.class.as_ref())
-            .with("href", &self.href)
-            .with_optional("category", self.category.as_ref())
-            .with_extensions(&self.extensions);
-        writer.elements("qti-assessment-item-ref", attributes, |writer| {
-            self.controls.write(writer);
-            write::each(writer, &self.variable_mappings);
-            write::each(writer, &self.weights);
-            write::each(writer, &self.template_defaults);
-        });
-    }
-}
+element!(AssessmentItemRef at location = "qti-assessment-item-ref" [
+    identifier, required, fixed, class, href, category, ..extensions
+] { controls, variable_mappings, weights, template_defaults });
 
 /// A `qti-variable-mapping`: an outcome variable of an item, known to the
 /// test's outcome processing by another name.
@@ -109,28 +57,7 @@ pub struct VariableMapping {
     pub target_identifier: Identifier,
 }
 
-impl VariableMapping {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let source_identifier = attributes.required(reporter, "source-identifier");
-        let target_identifier = attributes.required(reporter, "target-identifier");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            source_identifier: source_identifier?,
-            target_identifier: target_identifier?,
-        })
-    }
-}
-
-impl WriteXml for VariableMapping {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("source-identifier", &self.source_identifier)
-            .with("target-identifier", &self.target_identifier);
-        writer.empty("qti-variable-mapping", attributes);
-    }
-}
+element!(VariableMapping = "qti-variable-mapping" [source_identifier, target_identifier] {});
 
 /// A `qti-weight`: a factor the test's outcome processing may scale an
 /// item's integer or float outcome by, which makes the result a float.
@@ -142,28 +69,7 @@ pub struct Weight {
     pub value: Lexical<f64>,
 }
 
-impl Weight {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let value = attributes.required(reporter, "value");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            value: value?,
-        })
-    }
-}
-
-impl WriteXml for Weight {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with("value", &self.value);
-        writer.empty("qti-weight", attributes);
-    }
-}
+element!(Weight = "qti-weight" [identifier, value] {});
 
 /// A `qti-template-default`: a value for a template variable of an item,
 /// computed by the test, that replaces the variable's default. In a linear
@@ -177,25 +83,4 @@ pub struct TemplateDefault {
     pub expression: Expression,
 }
 
-impl TemplateDefault {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let template_identifier = attributes.required(reporter, "template-identifier");
-        attributes.finish(reporter);
-        let expression = Expression::read_content_of(reporter, element);
-        Ok(Self {
-            template_identifier: template_identifier?,
-            expression: expression?,
-        })
-    }
-}
-
-impl WriteXml for TemplateDefault {
-    fn write(&self, writer: &mut Writer) {
-        let attributes =
-            WrittenAttributes::new().with("template-identifier", &self.template_identifier);
-        writer.elements("qti-template-default", attributes, |writer| {
-            self.expression.write(writer);
-        });
-    }
-}
+element!(TemplateDefault = "qti-template-default" [template_identifier] { expression });

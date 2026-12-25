@@ -1,7 +1,7 @@
 import { pressEnterAt } from "@provatia/browser-testing/keys";
 import type { Entry, ExaminationInFull } from "@provatia/platform-client";
 import { expect, onTestFinished, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
@@ -103,7 +103,7 @@ function draftOf(answer: (path: string, body?: string) => unknown) {
   );
 }
 
-/** platform/staff-interface#Candidate taken off a draft by mistake */
+/** platform/staff-interface/actions#Candidate taken off a draft by mistake */
 test("a candidate removed from a draft by mistake comes back with their own room, additional time, and context", async () => {
   const entries = "/v1/examinations/exm_1/entries";
   const held: Entry = {
@@ -227,7 +227,7 @@ test("the groups are read once their choice is opened, and asked for again there
   expect(group.closest(":popover-open")).not.toBeNull();
 });
 
-/** platform/staff-interface#Group of another room's candidates */
+/** platform/staff-interface/actions#Group of another room's candidates */
 test("a group refused for its candidates of other rooms says so, and whom to ask", async () => {
   const { host } = draftOf((path, body) =>
     path.startsWith("/v1/groups")
@@ -245,7 +245,7 @@ test("a group refused for its candidates of other rooms says so, and whom to ask
     .toBe(WORDS.groupOfOtherRooms);
 });
 
-/** platform/staff-interface#Group of another room's candidates */
+/** platform/staff-interface/actions#Group of another room's candidates */
 test.for([
   [
     "for its candidates of other rooms",
@@ -272,9 +272,7 @@ test.for([
             : { data: path.startsWith("/v1/groups") ? [YEAR_12] : [] },
     );
     window.history.replaceState(null, "", `/examinations/new?test=${chosen}`);
-    onTestFinished(() => {
-      window.history.replaceState(null, "", "/");
-    });
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
     const { host } = showScreen(
       <Toasts>
         <NewExamination scopes={["examinations:write"]} />
@@ -290,10 +288,14 @@ test.for([
 );
 
 /**
- * Saves what the questions read of Ani, whose entry holds `values`: the page,
- * and the changes that were sent.
+ * Saves what the questions read of Ani, whose entry holds `values`, once
+ * `change` has entered something else: the page, and the changes that were
+ * sent.
  */
-async function savedValues(values: NonNullable<Entry["context_values"]>) {
+async function savedValues(
+  values: NonNullable<Entry["context_values"]>,
+  change?: () => Promise<void>,
+) {
   const entries = "/v1/examinations/exm_1/entries";
   const held: Entry = {
     ...entryOf("Ani", "absent"),
@@ -310,7 +312,9 @@ async function savedValues(values: NonNullable<Entry["context_values"]>) {
     return path.startsWith(entries) ? { data: [held] } : undefined;
   });
   (await shownButton(host, WORDS.entryContextOf("Ani"))).click();
-  press(await shownButton(host, ENGLISH.save));
+  const save = await shownButton(host, ENGLISH.save);
+  await change?.();
+  press(save);
   await expect.poll(() => sent).toHaveLength(1);
   await drawn();
   return { host, sent };
@@ -347,7 +351,7 @@ const ROW = [
   WORDS.removeCandidate("Ani"),
 ];
 
-/** platform/staff-interface#Test without context variables */
+/** platform/staff-interface/examinations#Test without context variables */
 test("the row of an entry speaks of nothing that questions read where the test declares no context variable", async () => {
   const { shown, asked } = await controlsOf({
     declares_context_variables: false,
@@ -356,8 +360,8 @@ test("the row of an entry speaks of nothing that questions read where the test d
   expect(asked).toEqual([]);
 });
 
-/** platform/staff-interface#Entries of a test that declares a context variable */
-/** platform/staff-interface#Entries while the kernel is out of reach */
+/** platform/staff-interface/examinations#Entries of a test that declares a context variable */
+/** platform/staff-interface/examinations#Entries while the kernel is out of reach */
 test.for([
   ["that its test declares context variables", true],
   ["nothing of its test", undefined],
@@ -372,7 +376,7 @@ test.for([
   },
 );
 
-/** platform/staff-interface#Value of a test that declares none any more */
+/** platform/staff-interface/examinations#Value of a test that declares none any more */
 test("the values of an entry stand in their fields once they are saved", async () => {
   const { host } = await savedValues({
     SUBJECT: { base: { string: "physics" } },
@@ -385,13 +389,26 @@ test("the values of an entry stand in their fields once they are saved", async (
 });
 
 test("a value of an entry that is changed through the API alone stays as the others are saved", async () => {
-  const physics = { base: { string: "physics" } };
-  const { host, sent } = await savedValues({
-    SPAN: { base: { duration: "PT1H" } },
-    SUBJECT: physics,
-  });
+  const { host, sent } = await savedValues(
+    {
+      SPAN: { base: { duration: "PT1H" } },
+      SUBJECT: { base: { string: "physics" } },
+    },
+    () => page.getByLabelText(ENGLISH.context.variableValue).fill("biology"),
+  );
   expect(host.textContent).toContain(ENGLISH.context.others("SPAN"));
-  expect(sent).toEqual([{ context_values: { SUBJECT: physics } }]);
+  expect(sent).toEqual([
+    { context_values: { SUBJECT: { base: { string: "biology" } } } },
+  ]);
+});
+
+test("a value of an entry that is given another type is rid of the one before", async () => {
+  const { sent } = await savedValues({ LEVEL: { base: { string: "4" } } }, () =>
+    page.getByLabelText(ENGLISH.context.variableType).selectOptions("integer"),
+  );
+  expect(sent).toEqual([
+    { context_values: { LEVEL: { base: { string: null, integer: 4 } } } },
+  ]);
 });
 
 /**
@@ -427,7 +444,7 @@ async function ownTime(attempts: number, seconds?: number) {
   return { opened, sent };
 }
 
-/** platform/staff-interface#Seven and a half minutes more for one candidate */
+/** platform/staff-interface/examinations#Seven and a half minutes more for one candidate */
 test("a candidate is given time of their own by the button named for it, which asks for no context variable", async () => {
   const { opened, sent } = await ownTime(0);
   const [field, ...others] =
@@ -442,7 +459,7 @@ test("a candidate is given time of their own by the button named for it, which a
   await expect.poll(() => sent).toEqual([{ additional_seconds: { P1: 450 } }]);
 });
 
-/** platform/staff-interface#Own time once the attempt has started */
+/** platform/staff-interface/examinations#Own time once the attempt has started */
 test.for([
   [450, `${WORDS.additionalTimeFixed}Moons: 7:30`],
   [undefined, WORDS.noAdditionalTime],

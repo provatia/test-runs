@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { voiceOverTest as test } from "@guidepup/playwright";
 import { expect, type Page } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
-import { sampleItemReferences } from "@provatia/browser-testing/sample-test";
-import { SAMPLE } from "@provatia/kernel-testing/management";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { SAMPLE } from "@provatia/kernel-testing/test-packages";
+import { openHostPage } from "@provatia/player-testing/host-page";
+import { sampleItemReferences } from "@provatia/player-testing/sample-test";
 import { ENGLISH } from "@provatia/player-components/locales";
 
 import type { ProvatiaItem } from "../../src/index.ts";
-import { startPackageAttempt } from "../started-attempts.ts";
 
 /** The directory of the rendering fixtures, which the item page shows. */
 const FIXTURES = new URL(
@@ -316,10 +316,7 @@ test("VoiceOver says the name, state, and role of each control of every interact
   page,
   voiceOver,
 }) => {
-  const { candidateSessionToken } = await startPackageAttempt(
-    SAMPLE,
-    "screen-reader",
-  );
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
   await openHostPage(page, candidateSessionToken);
   await shown(page, SAMPLE_ITEMS[0]?.key ?? "");
   await voiceOver.navigateToWebContent();

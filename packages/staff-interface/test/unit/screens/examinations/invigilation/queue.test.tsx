@@ -48,9 +48,7 @@ function queueOf(entries: readonly ObservedEntry[]) {
     looked: () => held.queue?.looked.map(({ id }) => id),
     came: () => held.queue?.came.map(({ id }) => id),
     served: () => [...(held.queue?.served ?? [])],
-    touch: () => {
-      held.queue?.onTouch();
-    },
+    touch: () => held.queue?.onTouch(),
     observe: (given: readonly ObservedEntry[]) => {
       show(<Holder given={given} />);
     },

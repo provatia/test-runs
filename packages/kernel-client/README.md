@@ -23,17 +23,17 @@ console.log(view.item, view.markup);
 
 ```mermaid
 flowchart LR
-  description["docs/kernel-api/openapi.json"] -- "generate-types" --> generated["src/openapi.ts"]
+  description["docs/kernel-api/openapi.json"] -- "openapi-typescript" --> generated["src/openapi.ts"]
   generated --> types["src/types.ts<br/>identifiers of their own"]
   types --> client["CandidateClient"]
   client -- "candidate endpoints" --> kernel[("kernel")]
 ```
 
-The types are generated from the committed OpenAPI description into `src/openapi.ts` by `pnpm --filter @provatia/kernel-client generate-types`, so a change of the API that the client does not follow fails its type check.
+The build writes the types from the description of the API, and they are not committed, so a change of the API that the client does not follow fails its type check. Every member is `readonly`, and an object schema without properties holds any object, as JSON Schema reads it.
 
 ## Tests
 
 | Command | Runs |
 |---|---|
-| `pnpm --filter @provatia/kernel-client test` | Unit tests, including the comparison of `src/openapi.ts` with the generator's output |
+| `pnpm --filter @provatia/kernel-client test` | Unit tests |
 | `pnpm --filter @provatia/kernel-client test-kernel` | Tests against a kernel ([Testing](../../docs/testing.md#suites-against-a-kernel)) |

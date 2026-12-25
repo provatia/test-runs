@@ -5,10 +5,10 @@
 import type { ReactNode } from "react";
 
 /** Whether a notice reports what was done or why it was refused. */
-export type NoticeTone = "info" | "error";
+type NoticeTone = "info" | "error";
 
 /** The properties of a notice. */
-export interface NoticeProps {
+interface NoticeProps {
   /** What the notice says. */
   readonly children: ReactNode;
   /** `error` for a refusal; `info` otherwise. */

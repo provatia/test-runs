@@ -7,16 +7,17 @@
 import type { ListedContent } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
 
-import { Button, Modal, useStableCallback } from "../../../components/index.ts";
+import { Button, Modal } from "../../../components/index.ts";
 import { ItemSearch } from "../../../lists/item-search.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import {
   part,
   Parts,
   reloadPage,
   Unavailable,
 } from "../../../navigation/parts.tsx";
+import { useStableCallback } from "../../../stable-callback.ts";
 
 /** The preview, which loads the player. */
 const Preview = part(async () => (await import("../preview.tsx")).Preview);
@@ -57,9 +58,7 @@ export function ItemPicker({
   const language = useLanguage();
   const [said, setSaid] = useState("");
   const [previewed, setPreviewed] = useState<ListedContent>();
-  const close = () => {
-    setPreviewed(undefined);
-  };
+  const close = () => setPreviewed(undefined);
   const Heading = level && (`h${String(level)}` as "h2" | "h3" | "h4" | "h5");
   const add = useStableCallback((items: readonly ListedContent[]) => {
     onAdd(items);
@@ -83,9 +82,7 @@ export function ItemPicker({
         <Button
           label={itemBank.previewTitle(item.title)}
           variant="text"
-          onPress={() => {
-            setPreviewed(item);
-          }}
+          onPress={() => setPreviewed(item)}
         >
           {itemBank.preview}
         </Button>

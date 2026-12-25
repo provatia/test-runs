@@ -8,14 +8,14 @@ import type { ReactNode } from "react";
 
 import { ActorName } from "../../../api/actor-names.tsx";
 import { Row, Rows } from "../../../components/index.ts";
-import { shownMoment } from "../../../language/time.ts";
+import type { Language } from "../../../locales/locale.ts";
+import { useLanguage } from "../../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
   examinationsStrings,
-} from "../../../locales/examinations/strings.ts";
-import type { Language } from "../../../locales/locale.ts";
-import { useLanguage } from "../../../locales/localization.tsx";
+} from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
+import { shownMoment } from "../../../time/shown.ts";
 import { questionName } from "../question.ts";
 
 /** Something that made the result what it is. */

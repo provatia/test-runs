@@ -1,14 +1,14 @@
 /**
- * The other examinations that can show questions of a draft that it does
- * not share on purpose, each with how many, which its page and the
- * confirmation of its publication name (`specs/platform/staff-interface`
- * "Shared items before the publication").
+ * The other examinations that can show questions of a draft that it does not
+ * share on purpose, each with how many, which its page and the confirmation of
+ * its publication name (`specs/platform/staff-interface/examinations` "Shared
+ * items before the publication").
  */
 import type { ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { Notice } from "../../components/index.ts";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
+import { examinationsStrings } from "../../locales/part-strings.ts";
 
 /** The examinations that share questions with a draft. */
 export type Shared = NonNullable<ExaminationInFull["shared_items"]>;

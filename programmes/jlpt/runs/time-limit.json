@@ -1,8 +1,5 @@
 {
   "title": "Language Knowledge (Vocabulary) closes at 20 minutes, going on to Grammar・Reading, and the answer given before counts",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-06T09:00:00+09:00",
     "seed": 1

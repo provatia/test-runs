@@ -304,9 +304,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
       >
         ${text}
       </button>`;
-    const turn = () => {
-      this.#turn();
-    };
+    const turn = () => this.#turn();
     const [text, leading] =
       this.asked === "move"
         ? [
@@ -314,9 +312,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
             action(
               "go-on",
               check.goOn,
-              () => {
-                this.#ask(new NavigateEvent({ move: "next" }));
-              },
+              () => this.#ask(new NavigateEvent({ move: "next" })),
               "primary",
             ),
           ]
@@ -328,9 +324,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
                 action(
                   "end-test-part",
                   navigation.endTestPart,
-                  () => {
-                    this.#ask(new NavigateEvent({ move: "end_test_part" }));
-                  },
+                  () => this.#ask(new NavigateEvent({ move: "end_test_part" })),
                   "primary",
                 ),
               ]
@@ -341,9 +335,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
                 action(
                   "end-test",
                   navigation.endTest,
-                  () => {
-                    this.#ask(new EndTestEvent());
-                  },
+                  () => this.#ask(new EndTestEvent()),
                   "primary",
                 ),
               ];

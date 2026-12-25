@@ -12,44 +12,26 @@ import type {
   ExaminationInFull,
   ListedCandidateRecord,
   Scope,
-  Test,
 } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import {
-  type Changing,
   type Every,
-  useChanging,
   useEvery,
-  useLoaded,
   usePagedRows,
   usePages,
-} from "../../api/loading.ts";
+} from "../../api/lists.ts";
+import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
-import { ReadInPlace } from "../../api/reads.tsx";
-import { errorAt, RefusalNotice, RefusedGroup } from "../../api/refusal.tsx";
+import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
 import {
+  type Act,
   Button,
-  headingAfter,
   Popover,
   Row,
   TextField,
-  useStableCallback,
 } from "../../components/index.ts";
-import {
-  type AttemptContext,
-  contextFaults,
-  ContextFields,
-  contextMembers,
-  contextOf,
-  contextRules,
-  useContextShown,
-} from "../../forms/attempt-context.tsx";
-import { Form, useEntered } from "../../forms/form.tsx";
-import {
-  enteredSeconds,
-  writtenSeconds,
-} from "../../language/entered-number.ts";
+import { headingAfter } from "../../heading.ts";
 import {
   candidatesStarting,
   CandidatesToAdd,
@@ -57,13 +39,17 @@ import {
 import { Listing } from "../../lists/listing.tsx";
 import { SearchField } from "../../lists/search-field.tsx";
 import { SteadySection } from "../../lists/steady.tsx";
-import { candidatesStrings } from "../../locales/candidates/strings.ts";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import {
+  candidatesStrings,
+  examinationsStrings,
+} from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
+import { useStableCallback } from "../../stable-callback.ts";
 import { useToast } from "../../toast.tsx";
-import { GROUP, isGroupOfOtherRooms } from "./entering.ts";
+import { GROUP, isGroupOfOtherRooms, ROOM } from "./entering.ts";
+import { EntryChanges } from "./entry-changes.tsx";
 import { useFiltered } from "./filtered.ts";
 import { offeredPath } from "./offered.ts";
 import { GroupChoice } from "./sentence.tsx";
@@ -71,110 +57,6 @@ import { GroupChoice } from "./sentence.tsx";
 /** What an entry is found by: its candidate, and its room. */
 function textOf(entry: Entry): string {
   return `${entry.name ?? ""} ${entry.reference ?? entry.candidate_record} ${entry.room ?? ""}`;
-}
-
-/** The pointer of the room in a request that gives one. */
-const ROOM = "/room";
-
-/**
- * The entry at `path`, read for the tag a change of it is made on, which
- * `children` changes once it is read: a list gives no tag.
- */
-function ReadEntry({
-  path,
-  children,
-}: {
-  readonly path: string;
-  readonly children: (entry: Entry, changing: Changing<Entry>) => ReactNode;
-}): ReactNode {
-  const loaded = useLoaded<Entry>(path);
-  const changing = useChanging(loaded);
-  return changing.value === undefined ? (
-    <RefusalNotice refusal={loaded.refusal} />
-  ) : (
-    children(changing.value, changing)
-  );
-}
-
-/** What changes an entry, as `ReadEntry` gives it. */
-interface EntryChangeProps {
-  /** The path of the entry in the API. */
-  readonly path: string;
-  readonly entry: Entry;
-  readonly changing: Changing<Entry>;
-  readonly name: string;
-  readonly onSaved: () => void;
-}
-
-/** What sends a change of the entry at `path`, and the change that is sent. */
-function useEntryChange({ path, changing, onSaved }: EntryChangeProps) {
-  const say = useToast();
-  const saving = useOperation();
-  /** Merges `body` into the entry, and says `said` once it is saved. */
-  const change = async (body: object, said: string) => {
-    const saved = await saving.send<Entry>("PATCH", path, {
-      body,
-      mediaType: "application/merge-patch+json",
-      changes: changing.read,
-    });
-    if (saved !== undefined) {
-      changing.onChanged(saved.value, saved.tag);
-      say(said);
-      onSaved();
-    }
-  };
-  return { saving, change };
-}
-
-/**
- * The room of `entry`, named `name`, which a staff member gives, changes,
- * or takes away; `onSaved` follows a change.
- */
-function EntryRoom(entered: EntryChangeProps): ReactNode {
-  const { entry, name } = entered;
-  const strings = useStrings();
-  const words = examinationsStrings.useStrings().examinations;
-  const { saving, change } = useEntryChange(entered);
-  const [room, setRoom] = useEntered(entry.room ?? "");
-  const rules = { [ROOM]: words.roomRule };
-  const save = (given: string | null) =>
-    change({ room: given }, words.roomSaved(name));
-  return (
-    <div data-stays-open="">
-      <Form
-        operation={saving}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void save(room.trim() === "" ? null : room.trim());
-        }}
-      >
-        <TextField
-          label={words.room}
-          description={words.roomDescription}
-          autoComplete="off"
-          value={room}
-          onChange={setRoom}
-          {...errorAt(saving.refusal, rules, ROOM)}
-        />
-        <Button variant="primary" type="submit">
-          {strings.save}
-        </Button>
-      </Form>
-      {entry.room === null ? null : (
-        <Button
-          variant="text"
-          onPress={() => {
-            setRoom("");
-            // The operation shows a refusal, and never rejects.
-            void save(null);
-          }}
-        >
-          {words.noRoom}
-        </Button>
-      )}
-    </div>
-  );
 }
 
 /** The candidates of the organisation that are not entered, to be added. */
@@ -190,7 +72,7 @@ function NotEntered({
   readonly entered: ReadonlySet<string>;
   /** Whether nobody who is entered has it. */
   readonly isAlone: boolean;
-  readonly onAdd: (records: readonly ListedCandidateRecord[]) => void;
+  readonly onAdd: Act<[records: readonly ListedCandidateRecord[]]>;
 }): ReactNode {
   const candidateWords = candidatesStrings.useStrings();
   const found = usePages<ListedCandidateRecord>(candidatesStarting(sought));
@@ -213,255 +95,6 @@ function NotEntered({
       />
     </section>
   );
-}
-
-/** A test part or section a candidate may be given time of their own in. */
-interface OutlinedUnit {
-  readonly identifier: string;
-  readonly title: string;
-}
-
-/** The test parts and sections of `test`, in order. */
-function unitsOf(test: Test): readonly OutlinedUnit[] {
-  return test.parts.flatMap((part) => [
-    { identifier: part.identifier, title: part.title ?? part.identifier },
-    ...part.sections.map((section) => ({
-      identifier: section.identifier,
-      title: section.title ?? section.identifier,
-    })),
-  ]);
-}
-
-/**
- * The time of their own that the candidate of `entry`, named `name`, is given
- * in each of `units`, until their attempt starts.
- */
-function EntryTime({
-  units,
-  ...entered
-}: EntryChangeProps & {
-  /** The test parts and sections of the test, each by its identifier. */
-  readonly units: readonly OutlinedUnit[];
-}): ReactNode {
-  const { entry, name } = entered;
-  const strings = useStrings();
-  const words = examinationsStrings.useStrings().examinations;
-  const { saving, change } = useEntryChange(entered);
-  const held = entry.additional_seconds ?? {};
-  const [times, setTimes] = useEntered<Readonly<Record<string, string>>>(
-    Object.fromEntries(
-      Object.entries(held).map(([unit, seconds]) => [
-        unit,
-        writtenSeconds(seconds),
-      ]),
-    ),
-  );
-  if (entry.attempt_count > 0) {
-    return (
-      <>
-        <p>
-          {Object.keys(held).length === 0
-            ? words.noAdditionalTime
-            : words.additionalTimeFixed}
-        </p>
-        {units.map(({ identifier, title }) =>
-          held[identifier] === undefined ? null : (
-            <p key={identifier}>
-              <span lang="">{title}</span>: {writtenSeconds(held[identifier])}
-            </p>
-          ),
-        )}
-      </>
-    );
-  }
-  const rules = { "/additional_seconds": words.additionalTimeRule };
-  const save = () => {
-    const seconds = Object.fromEntries(
-      Object.entries(times)
-        .filter(([, time]) => time.trim() !== "")
-        .map(([unit, time]) => [unit, enteredSeconds(time)]),
-    );
-    return change(
-      {
-        additional_seconds: Object.keys(seconds).length === 0 ? null : seconds,
-      },
-      words.contextSaved(name),
-    );
-  };
-  return (
-    <div data-stays-open="">
-      <Form
-        operation={saving}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void save();
-        }}
-      >
-        <fieldset className="staff-group">
-          <legend>{words.additionalTime}</legend>
-          <p>{words.additionalTimeDescription}</p>
-          {errorAt(saving.refusal, rules, "/additional_seconds")
-            .errorMessage === undefined ? null : (
-            <RefusedGroup>{words.additionalTimeRule}</RefusedGroup>
-          )}
-          {units.map(({ identifier, title }) => (
-            <TextField
-              key={identifier}
-              label={words.additionalTimeOf(title)}
-              inputMode="numeric"
-              autoComplete="off"
-              value={times[identifier] ?? ""}
-              onChange={(time) => {
-                setTimes({ ...times, [identifier]: time });
-              }}
-            />
-          ))}
-        </fieldset>
-        <Button variant="primary" type="submit">
-          {strings.save}
-        </Button>
-      </Form>
-    </div>
-  );
-}
-
-/**
- * What the items read of the candidate of `entry`, named `name`, in the
- * place of what the examination states, changed by a merge patch that
- * removes with `null` what was emptied.
- */
-function EntryContext(entered: EntryChangeProps): ReactNode {
-  const { entry, name } = entered;
-  const strings = useStrings();
-  const words = examinationsStrings.useStrings().examinations;
-  const { saving, change } = useEntryChange(entered);
-  const [context, setContext] = useEntered<AttemptContext>(
-    contextOf(undefined, entry.context_values),
-  );
-  const rules = contextRules(context, strings);
-  const save = async () => {
-    const faults = contextFaults(context);
-    if (faults.length > 0) {
-      saving.refuse(...faults);
-      return;
-    }
-    await change(
-      {
-        context_values: {
-          ...Object.fromEntries(
-            Object.keys(entry.context_values ?? {})
-              .filter((held) => !context.others.includes(held))
-              .map((held) => [held, null]),
-          ),
-          ...contextMembers(context).context_values,
-        },
-      },
-      words.contextSaved(name),
-    );
-  };
-  // The popover stays open as its buttons are pressed, so that what was
-  // saved, or refused, is said where it was entered.
-  return (
-    <div data-stays-open="">
-      <Form
-        operation={saving}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void save();
-        }}
-      >
-        <ContextFields
-          context={context}
-          rules={rules}
-          refusal={saving.refusal}
-          onChange={setContext}
-        />
-        <Button variant="primary" type="submit">
-          {strings.save}
-        </Button>
-      </Form>
-    </div>
-  );
-}
-
-/**
- * The time of their own of an entry in the parts and sections of the test at
- * `test`, both read as it is opened.
- */
-function ReadEntryTime({
-  test,
-  path,
-  name,
-  onSaved,
-}: Omit<EntryChangeProps, "entry" | "changing"> & {
-  /** The path of the test in the API. */
-  readonly test: string;
-}): ReactNode {
-  const { value, refusal, retry } = useLoaded<Test>(test, { isAside: true });
-  return (
-    <ReadEntry path={path}>
-      {(entry, changing) =>
-        value === undefined ? (
-          <ReadInPlace
-            isAwaited={refusal === undefined}
-            refusal={refusal}
-            onRetry={retry}
-          />
-        ) : (
-          <EntryTime
-            path={path}
-            entry={entry}
-            changing={changing}
-            name={name}
-            units={unitsOf(value)}
-            onSaved={onSaved}
-          />
-        )
-      }
-    </ReadEntry>
-  );
-}
-
-/**
- * The button that opens what the questions read of the candidate of `entry`,
- * where they read anything of them.
- */
-function EntryContextControl({
-  path,
-  entry,
-  name,
-  isDeclared,
-  onSaved,
-}: Omit<EntryChangeProps, "changing"> & {
-  /** Whether the test declares context variables. */
-  readonly isDeclared: boolean;
-}): ReactNode {
-  const words = examinationsStrings.useStrings().examinations;
-  const isShown = useContextShown(
-    isDeclared,
-    entry.context_values !== undefined,
-  );
-  return isShown ? (
-    <Popover
-      label={words.entryContext}
-      name={words.entryContextOf(name)}
-      look="text"
-    >
-      <ReadEntry path={path}>
-        {(read, changing) => (
-          <EntryContext
-            path={path}
-            entry={read}
-            changing={changing}
-            name={name}
-            onSaved={onSaved}
-          />
-        )}
-      </ReadEntry>
-    </Popover>
-  ) : null;
 }
 
 /**
@@ -553,7 +186,7 @@ function Entered({
     method: "POST" | "DELETE",
     entryPath: string,
     said: string,
-    undo?: () => void,
+    undo?: Act,
   ) => {
     const done = await changing.send(method, `${path}/${entryPath}`, {
       isAnew: true,
@@ -565,31 +198,27 @@ function Entered({
     onChanged();
     return done !== undefined;
   };
-  // The operations show their refusals, and never reject.
-  const remove = useStableCallback((entry: Entry, name: string) => {
+  const remove = useStableCallback(async (entry: Entry, name: string) => {
     const focusAfter = headingAfter();
-    void carryOut("DELETE", entry.id, words.removed(name), () => {
-      void enterAgain(entry);
-    }).then((isRemoved) => {
-      // The button pressed goes with its row.
-      if (isRemoved) {
-        focusAfter({ preventScroll: true });
-      }
-    });
-  });
-  const reinstate = useStableCallback((entry: Entry, name: string) => {
-    void carryOut("POST", `${entry.id}/reinstatement`, words.reinstated(name));
-  });
-  const withdraw = useStableCallback((entry: Entry, name: string) => {
-    void carryOut(
-      "POST",
-      `${entry.id}/withdrawal`,
-      words.withdrawn(name),
-      () => {
-        reinstate(entry, name);
-      },
+    const isRemoved = await carryOut(
+      "DELETE",
+      entry.id,
+      words.removed(name),
+      () => enterAgain(entry),
     );
+    // The button pressed goes with its row.
+    if (isRemoved) {
+      focusAfter({ preventScroll: true });
+    }
   });
+  const reinstate = useStableCallback((entry: Entry, name: string) =>
+    carryOut("POST", `${entry.id}/reinstatement`, words.reinstated(name)),
+  );
+  const withdraw = useStableCallback((entry: Entry, name: string) =>
+    carryOut("POST", `${entry.id}/withdrawal`, words.withdrawn(name), () =>
+      reinstate(entry, name),
+    ),
+  );
   const row = useCallback(
     (entry: Entry) => {
       const reference = entry.reference ?? entry.candidate_record;
@@ -631,52 +260,20 @@ function Entered({
             !isOpen && act === undefined ? undefined : (
               <>
                 {isOpen ? (
-                  <>
-                    <Popover
-                      label={words.room}
-                      name={words.roomOf(name)}
-                      look="text"
-                    >
-                      <ReadEntry path={`${path}/${entry.id}`}>
-                        {(read, changing) => (
-                          <EntryRoom
-                            path={`${path}/${entry.id}`}
-                            entry={read}
-                            changing={changing}
-                            name={name}
-                            onSaved={reload}
-                          />
-                        )}
-                      </ReadEntry>
-                    </Popover>
-                    <Popover
-                      label={words.additionalTime}
-                      name={words.additionalTimeFor(name)}
-                      look="text"
-                    >
-                      <ReadEntryTime
-                        test={test}
-                        path={`${path}/${entry.id}`}
-                        name={name}
-                        onSaved={reload}
-                      />
-                    </Popover>
-                    <EntryContextControl
-                      path={`${path}/${entry.id}`}
-                      entry={entry}
-                      name={name}
-                      isDeclared={isDeclared}
-                      onSaved={reload}
-                    />
-                  </>
+                  <EntryChanges
+                    path={`${path}/${entry.id}`}
+                    entry={entry}
+                    name={name}
+                    test={test}
+                    isDeclared={isDeclared}
+                    onSaved={reload}
+                  />
                 ) : null}
                 {act === undefined ? null : (
                   <Button
                     label={act.name}
                     variant="text"
-                    onPress={() => {
-                      act.carryOut(entry, name);
-                    }}
+                    onPress={() => act.carryOut(entry, name)}
                   >
                     {act.label}
                   </Button>
@@ -733,12 +330,7 @@ function Entered({
             {...errorAt(adding.refusal, { [ROOM]: words.roomRule }, ROOM)}
           />
           <Popover label={words.addGroup} isFinal>
-            <GroupChoice
-              onChoose={({ id: group }) => {
-                // The operation shows a refusal, and never rejects.
-                void add({ group });
-              }}
-            />
+            <GroupChoice onChoose={({ id: group }) => add({ group })} />
           </Popover>
         </div>
       ) : entries.length < 10 ? null : (
@@ -764,10 +356,9 @@ function Entered({
           sought={sought}
           entered={enteredRecords}
           isAlone={found.length === 0}
-          onAdd={(records) => {
-            // The operation shows a refusal, and never rejects.
-            void add({ candidate_records: records.map(({ id }) => id) });
-          }}
+          onAdd={(records) =>
+            add({ candidate_records: records.map(({ id }) => id) })
+          }
         />
       ) : null}
     </>

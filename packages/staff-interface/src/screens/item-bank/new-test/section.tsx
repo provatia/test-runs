@@ -1,8 +1,9 @@
 /**
  * The screen of a section of a test template: what an author has chosen for
  * it, the points that gives beside those it asks for, and where others are
- * found (`specs/platform/staff-interface` "Filling a template").
+ * found (`specs/platform/staff-interface/tests` "Filling a template").
  */
+import { useStableCallback } from "../../../stable-callback.ts";
 import "./new-test.css";
 import type {
   ListedContent,
@@ -27,13 +28,14 @@ import {
   OrderedList,
   Row,
   Rows,
-  useStableCallback,
 } from "../../../components/index.ts";
 import { useDraft } from "../../../forms/drafts.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
+import {
+  itemBankStrings,
+  newTestStrings,
+} from "../../../locales/part-strings.ts";
 import { useKindNames } from "../../../lists/kind-names.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
-import { newTestStrings } from "../../../locales/new-test/strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
@@ -140,9 +142,7 @@ function ChosenList({
             <Button
               label={assembly.removeItem(each.title)}
               variant="text"
-              onPress={() => {
-                onRemove(each);
-              }}
+              onPress={() => onRemove(each)}
             >
               {assembly.remove}
             </Button>
@@ -339,9 +339,7 @@ function SectionOfTemplate({
           <ChosenList
             section={section}
             chosen={chosen}
-            onChange={(moved) => {
-              change(() => moved);
-            }}
+            onChange={(moved) => change(() => moved)}
             onRemove={remove}
           />
         </details>
@@ -364,9 +362,7 @@ function SectionOfTemplate({
             <Button
               key={String(ofSets)}
               isPressed={isOfSets === ofSets}
-              onPress={() => {
-                setIsOfSets(ofSets);
-              }}
+              onPress={() => setIsOfSets(ofSets)}
             >
               {ofSets ? words.sets : words.questions}
             </Button>

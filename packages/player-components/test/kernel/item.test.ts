@@ -1,5 +1,6 @@
 import { CandidateClient } from "@provatia/kernel-client";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { OPERATIONS, PLANETS } from "@provatia/kernel-testing/test-packages";
 import { expect, inject, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -10,9 +11,10 @@ import { bodyRoot, placeInPage } from "../placed-item.ts";
  * player/rendering#Content stylesheet
  */
 test("the item renderer shows an item with its stylesheet, which reaches its content and nothing outside it", async () => {
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const client = await CandidateClient.connect({
     baseUrl: inject("kernel"),
-    candidateSessionToken: providedAttempt("item").candidateSessionToken,
+    candidateSessionToken,
   });
   const item = document.createElement("provatia-item");
   item.base = inject("kernel");
@@ -46,9 +48,10 @@ test("the item renderer shows an item with its stylesheet, which reaches its con
 
 /** player/rendering#Printed variable */
 test("the item renderer shows the value the kernel returns for a printed template variable", async () => {
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS);
   const client = await CandidateClient.connect({
     baseUrl: inject("kernel"),
-    candidateSessionToken: providedAttempt("printed").candidateSessionToken,
+    candidateSessionToken,
   });
   const item = document.createElement("provatia-item");
   item.base = inject("kernel");
@@ -62,9 +65,10 @@ test("the item renderer shows the value the kernel returns for a printed templat
 
 /** player/composition#One item inside a lesson page */
 test("the item renderer placed alone shows an item view and gives the host the candidate's responses as events", async () => {
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const client = await CandidateClient.connect({
     baseUrl: inject("kernel"),
-    candidateSessionToken: providedAttempt("standalone").candidateSessionToken,
+    candidateSessionToken,
   });
   const view = await client.item();
   const lesson = document.createElement("article");

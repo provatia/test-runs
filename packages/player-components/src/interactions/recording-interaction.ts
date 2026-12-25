@@ -23,7 +23,7 @@ import type {
   ItemStatus,
   PortableCustomInteractionComponent,
 } from "./renderer.js";
-import { valuesOf } from "./values.js";
+import { valuesOf } from "../content/response-values.js";
 
 /** What the recording interaction is doing, or why it cannot. */
 type Phase =
@@ -392,9 +392,7 @@ class ProvatiaRecordingInteraction
     for (const track of stream.getTracks()) {
       // Told when the microphone is gone, as one unplugged, and not when the
       // component frees it.
-      track.addEventListener("ended", () => {
-        this.#lose();
-      });
+      track.addEventListener("ended", () => this.#lose());
     }
     this.#listen();
   }

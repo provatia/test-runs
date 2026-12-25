@@ -291,7 +291,7 @@ In the item as presented, a list the XSD requires to hold one part or more, such
 - **THEN** the item as presented keeps the choices, since the XSD requires a choice interaction to hold one or more
 
 ### Requirement: Hidden blocks of an interaction
-Feedback and template content that is hidden SHALL be in no item as presented, wherever it stands. The blocks of a gap match or hottext interaction are no list the XSD requires to hold one part or more, so such an interaction is presented without a block when all are hidden.
+Feedback and template content that is hidden SHALL be in no item as presented, wherever it stands. So a gap match or hottext interaction is presented without a block when all of its blocks are hidden, though the XSD requires one.
 
 #### Scenario: Hidden feedback that is the only block of an interaction
 - **WHEN** the only block of a gap match or hottext interaction is a feedback block its outcome hides

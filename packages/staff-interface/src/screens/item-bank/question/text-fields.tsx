@@ -5,8 +5,8 @@
 import type { PlayedSound, Sound } from "@provatia/platform-client";
 import { type ReactNode, type RefObject, useRef } from "react";
 
-import { useStableCallback } from "../../../components/index.ts";
-import { questionStrings } from "../../../locales/question/strings.ts";
+import { questionStrings } from "../../../locales/part-strings.ts";
+import { useStableCallback } from "../../../stable-callback.ts";
 import { HelpWithWords, useAids, Videos } from "./aids-fields.tsx";
 import type { Place } from "./answers/asked.ts";
 import { soundsOf } from "./answers/texts.ts";
@@ -105,9 +105,7 @@ export function TextFields<Each extends Sound | PlayedSound>({
               prefix,
               taken: Object.keys(aids.help),
               onMade: () => undefined,
-              onShow: (id) => {
-                show(`help-${id}`);
-              },
+              onShow: (id) => show(`help-${id}`),
             },
           ]}
           placesRef={handle}

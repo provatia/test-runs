@@ -2,10 +2,10 @@
 import type { QuestionKind, TemplateSection } from "@provatia/platform-client";
 import { useCallback } from "react";
 
-import { shownDuration } from "../../../language/time.ts";
 import { useKindNames } from "../../../lists/kind-names.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { newTestStrings } from "../../../locales/new-test/strings.ts";
+import { newTestStrings } from "../../../locales/part-strings.ts";
+import { shownDuration } from "../../../time/shown.ts";
 import type { Lack } from "./filled.ts";
 
 /**

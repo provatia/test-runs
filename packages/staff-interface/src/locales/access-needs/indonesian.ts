@@ -1,11 +1,11 @@
 /** The strings of the access needs in Indonesian. */
 import { SIGN_LANGUAGES } from "../sign-languages/indonesian.ts";
-import type { AccessNeedsStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
 /** What stands beside a support that needs content of its own. */
 const IN_QUESTIONS = "Tampil hanya bila soalnya memuatnya.";
 
-export const INDONESIAN: AccessNeedsStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   heading: "Kebutuhan khusus",
   none: "Tidak ada, misalnya waktu tambahan atau teks yang lebih besar.",
   purpose: "Berlaku di setiap ujian yang dimulai dari sekarang.",

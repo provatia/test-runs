@@ -12,6 +12,11 @@ import {
   type ItemKey,
   type SaveId,
 } from "@provatia/kernel-client";
+import {
+  type Opening,
+  startAttemptOf,
+} from "@provatia/kernel-testing/management";
+import type { TestPackage } from "@provatia/kernel-testing/test-packages";
 import { expect, inject, onTestFinished, vi } from "vitest";
 
 import type { ProvatiaPlayer } from "../../src/index.ts";
@@ -35,10 +40,20 @@ export function placePlayer(
   element.setAttribute("base-url", inject("kernel"));
   element.setAttribute("token", candidateSessionToken);
   parent.append(element);
-  onTestFinished(() => {
-    element.remove();
-  });
+  onTestFinished(() => element.remove());
   return element;
+}
+
+/**
+ * A player of an attempt of the test of `testPackage` that `opening` sets
+ * apart, placed in the page until the test finishes.
+ */
+export async function openPlayer(
+  testPackage: TestPackage,
+  opening: Opening = {},
+): Promise<ProvatiaPlayer> {
+  const { candidateSessionToken } = await startAttemptOf(testPackage, opening);
+  return placePlayer(candidateSessionToken);
 }
 
 /**
@@ -164,9 +179,7 @@ export function interceptRequests(
         ? answer(() => send(input, init), request)
         : send(input, init);
     });
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
 }
 
 /**
@@ -175,9 +188,7 @@ export function interceptRequests(
  */
 export function recordRequests(): () => SentRequest[] {
   const fetching = vi.spyOn(window, "fetch");
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   return () =>
     fetching.mock.calls.map(([input, init]) => sentRequest(input, init));
 }

@@ -2,11 +2,6 @@
  * A portable custom interaction in the review of a completed attempt: the
  * status and the state it is constructed with.
  */
-import {
-  type Report,
-  reportCount,
-  reportsUntil,
-} from "@provatia/browser-testing/api-reports";
 import { findThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
 import type {
   AttemptReview,
@@ -14,12 +9,17 @@ import type {
   ResponseId,
 } from "@provatia/kernel-client";
 import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
+import {
+  type Report,
+  reportCount,
+  reportsUntil,
+} from "@provatia/player-testing/api-reports";
 import { beforeAll, expect, test, vi } from "vitest";
 import { commands, page } from "vitest/browser";
 
 import "../../src/index.ts";
 import { ResponseChangedEvent } from "../../src/index.ts";
-import "../../src/later-components.ts";
+import "../../src/shell/later-components.ts";
 import { placeInPage } from "../placed-item.ts";
 import { KERNEL_ORIGIN } from "./origins.ts";
 import { itemMarkup, portableInteraction } from "./placed-interaction.ts";

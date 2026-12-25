@@ -11,15 +11,7 @@ import {
 } from "@provatia/platform-testing/screen-check";
 import { answerWith } from "@provatia/platform-testing/stand-in";
 
-import { ENGLISH as ACCESS_NEEDS } from "../../src/locales/access-needs/english.ts";
-import { ENGLISH as CANDIDATES } from "../../src/locales/candidates/english.ts";
-import { ENGLISH as CSV_IMPORT } from "../../src/locales/csv-import/english.ts";
-import { ENGLISH } from "../../src/locales/english.ts";
-import { ENGLISH as EXAMINATIONS } from "../../src/locales/examinations/english.ts";
-import { ENGLISH as ITEM_BANK } from "../../src/locales/item-bank/english.ts";
-import { ENGLISH as NEW_TEST } from "../../src/locales/new-test/english.ts";
-import { ENGLISH as QUESTION } from "../../src/locales/question/english.ts";
-import { ENGLISH as SETTINGS } from "../../src/locales/settings/english.ts";
+import { ALL_ENGLISH } from "../strings.ts";
 import { otherScreens, screens } from "./screens.ts";
 import { fileAt, NOW, ORGANIZATION } from "./stand-in.ts";
 
@@ -87,7 +79,7 @@ function wholeness(
       );
     } while (underWay.size > 0 && unanswered().length === 0);
     await expect(
-      page.getByRole("status").filter({ hasText: ENGLISH.fetching }),
+      page.getByRole("status").filter({ hasText: ALL_ENGLISH.fetching }),
     ).toHaveCount(0);
   };
 }
@@ -117,25 +109,15 @@ for (const [device, options] of Object.entries(DEVICES)) {
     test.use(options);
     const { width } = options.viewport;
     for (const [name, { at, answers = {}, then }] of [
-      ...Object.values(
-        screens({
-          ...ENGLISH,
-          ...EXAMINATIONS,
-          ...ITEM_BANK,
-          ...SETTINGS,
-          candidates: CANDIDATES,
-          csvImport: CSV_IMPORT,
-          accessNeeds: ACCESS_NEEDS,
-          newTest: NEW_TEST,
-          question: QUESTION,
-        }),
-      ).flatMap((states) => Object.entries(states)),
-      ...Object.entries(otherScreens(ENGLISH)),
+      ...Object.values(screens(ALL_ENGLISH)).flatMap((states) =>
+        Object.entries(states),
+      ),
+      ...Object.entries(otherScreens(ALL_ENGLISH)),
     ]) {
       /**
-       * platform/staff-interface#Screen changed
-       * platform/staff-interface#Text enlarged on a phone
-       * platform/staff-interface#Three things to do with a candidate on a phone
+       * platform/staff-interface/accessibility#Screen changed
+       * platform/staff-interface/accessibility#Text enlarged on a phone
+       * platform/staff-interface/accessibility#Three things to do with a candidate on a phone
        */
       test(`screen: ${name}`, async ({ page }) => {
         await page.clock.setFixedTime(NOW);
@@ -161,7 +143,7 @@ for (const [device, options] of Object.entries(DEVICES)) {
         await whole();
         await then?.(page);
         await whole();
-        // platform/staff-interface "Minimum width"
+        // platform/staff-interface/accessibility "Minimum width"
         expect(await scrollsHorizontally(page)).toBe(false);
         // What moves under the pointer as the window grows shows at times
         // that it is pointed at, and at others not.

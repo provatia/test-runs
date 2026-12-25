@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt::{self, Display, Formatter};
 use std::vec::IntoIter;
 
-use crate::content::{BodyPart, interactions};
-use crate::content_inspection::view::Views;
+use crate::content::BodyPart;
+use crate::content::interaction::InteractionKind;
 use crate::item::{AssessmentItem, AssessmentStimulus};
-use crate::simple_types::Identifier;
+use crate::simple_types::{Identifier, Views};
 use crate::test::{
     AssessmentItemRef, AssessmentSection, AssessmentTest, Member, NavigationMode, SectionAssembly,
     SubmissionMode, TestPartSection, TimeLimits,
@@ -145,22 +145,6 @@ pub struct SectionsDescription {
     /// does not stand for one, by the identifier of the reference.
     pub questions: BTreeMap<Identifier, usize>,
 }
-
-/// Defines [`InteractionKind`] from the table of interactions.
-macro_rules! interaction_kinds {
-    (interactions {
-        $($kind:ident($interaction:ident) = $element:literal $feature:literal [$($class:ident)*],)+
-    }) => {
-        crate::enumeration! {
-            /// A kind of interaction, whose token is the name of its element.
-            pub InteractionKind {
-                $(#[doc = concat!("`", $element, "`.")] $kind = $element,)+
-            }
-        }
-    };
-}
-
-interactions!(interaction_kinds {});
 
 /// An interaction that a document uses, by what tells it from another. It is
 /// written as the name of its element, followed for a portable custom

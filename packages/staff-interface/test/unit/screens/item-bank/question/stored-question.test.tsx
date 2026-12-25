@@ -21,7 +21,7 @@ test("a change sends the question whole with the version it was read in, and wha
   const { host, labelled } = await open("/item-bank/itm_2/revision");
   await expect.poll(() => host.querySelector("[role=textbox]")).not.toBeNull();
   await userEvent.click(labelled(ENGLISH.isRight(2)));
-  /** platform/staff-interface#Change of a question */
+  /** platform/staff-interface/actions#Change of a question */
   await drawn();
   expect(Object.keys(localStorage)).toEqual([]);
   press(buttonOf(host, ENGLISH.saveChange));
@@ -35,7 +35,7 @@ test("a change sends the question whole with the version it was read in, and wha
     .toContain(COMMON.content.questionKinds.choice);
 });
 
-/** platform/staff-interface#Variant with another right answer */
+/** platform/staff-interface/questions#Variant with another right answer */
 test("another like a question starts as that one stands, outlives the browser, and is stored as a new one filed under its topic", async () => {
   const sent: (readonly [string, unknown])[] = [];
   contentPage(1, (path, body) => {
@@ -82,7 +82,7 @@ test("another like a question starts as that one stands, outlives the browser, a
   ]);
 });
 
-/** platform/staff-interface#Order chosen by the author */
+/** platform/staff-interface/questions#Order chosen by the author */
 test("the order an author gives the list of a gap is saved, and stays as another choice is added", async () => {
   let sent: unknown;
   const question = {
@@ -323,7 +323,7 @@ test.for<
   },
 );
 
-/** platform/staff-interface#Imported slider item */
+/** platform/staff-interface/questions#Imported slider item */
 test("the page of a question with a slider says that candidates move one and that it is not changed here, and offers its preview", async () => {
   contentPage(3, (path) =>
     path === "/v1/questions/itm_2?version=3"
@@ -344,7 +344,7 @@ test("the page of a question with a slider says that candidates move one and tha
   expect(links).not.toContain("/item-bank/itm_2/revision");
 });
 
-/** platform/staff-interface#Colleague saved meanwhile */
+/** platform/staff-interface/questions#Colleague saved meanwhile */
 test("a change saved after a colleague's says which version it is, and leads to theirs", async () => {
   contentPage(3, (path) =>
     path === "/v1/questions/itm_2/versions"
@@ -365,7 +365,7 @@ test("a change saved after a colleague's says which version it is, and leads to 
   expect(links).toContain("/item-bank/itm_2/versions/2");
 });
 
-/** platform/staff-interface#Wrong key found after an examination */
+/** platform/staff-interface/questions#Wrong key found after an examination */
 test("the page of a question names the tests that keep an earlier version of it, and leads to changing each and to rescoring its examinations", async () => {
   const planets = {
     id: "tst_1",

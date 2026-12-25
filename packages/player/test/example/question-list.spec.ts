@@ -3,9 +3,9 @@
  * before that code is there, in the bundle as a page loads it.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
-
-import { startPlanetsAttempt } from "../started-attempts.ts";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { openHostPage } from "@provatia/player-testing/host-page";
 
 /** The chunk that holds the code of the list. */
 const LIST_CHUNK = /\/bundle\/assets\/question-list-[\w-]+\.js$/;
@@ -14,8 +14,8 @@ const LOADING = "Daftar soal sedang dimuat.";
 const UNLOADED = "Daftar soal tidak termuat. Periksa koneksi, lalu tekan lagi.";
 
 /** Opens an attempt on `page`, and gives what the tests press and read. */
-async function opened(page: Page, name: string) {
-  const { candidateSessionToken } = await startPlanetsAttempt(name);
+async function opened(page: Page) {
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   await openHostPage(page, candidateSessionToken);
   const place = page.locator('provatia-progress [part="place"]');
   await expect(place).toBeVisible();
@@ -37,7 +37,7 @@ test("the list asked for before it has loaded says so, lets the candidate answer
     await arrived;
     await route.continue();
   });
-  const { place, told, list, choice } = await opened(page, "list-late");
+  const { place, told, list, choice } = await opened(page);
   await place.click();
   await expect(told).toHaveText(LOADING);
   // By the keyboard, since WebKit gives a control that is clicked no focus.
@@ -61,7 +61,7 @@ test("Escape while the list loads takes back that it was asked for, and it stays
     await arrived;
     await route.continue();
   });
-  const { place, told, list } = await opened(page, "list-unwanted");
+  const { place, told, list } = await opened(page);
   await place.press("Enter");
   await expect(told).toHaveText(LOADING);
   await page.keyboard.press("Escape");
@@ -79,7 +79,7 @@ test("the list that did not load says so, and the next press opens it", async ({
   page,
 }) => {
   await page.route(LIST_CHUNK, (route) => route.abort());
-  const { place, told, list, choice } = await opened(page, "list-unloaded");
+  const { place, told, list, choice } = await opened(page);
   await place.click();
   await expect(told).toHaveText(UNLOADED);
   await choice.click();
@@ -98,7 +98,7 @@ test("the list that did not load opens by itself once the network is back", asyn
   page,
 }) => {
   await page.route(LIST_CHUNK, (route) => route.abort());
-  const { place, told, list } = await opened(page, "list-offline");
+  const { place, told, list } = await opened(page);
   await context.setOffline(true);
   await place.click();
   await expect(told).toHaveText(UNLOADED);

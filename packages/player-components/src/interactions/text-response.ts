@@ -1,7 +1,7 @@
 import type { QtiValue } from "@provatia/kernel-client";
 
-import type { ResponseDeclaration } from "../item/response-declaration.js";
-import { responseOf } from "./values.js";
+import type { ResponseDeclaration } from "../content/response-declaration.js";
+import { responseOf } from "../content/response-values.js";
 
 /** The lexical form of an `xs:double`, QTI's float, trimmed. */
 const DOUBLE = /^([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?|-?INF|NaN)$/;

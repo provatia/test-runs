@@ -4,8 +4,8 @@ import { asStaff } from "@provatia/platform-testing/staff-session";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../src/locales/item-bank/english.ts";
+import type { AllStrings } from "../strings.ts";
 import {
-  type AllStrings,
   handsOn,
   importMarkedPackage,
   LANGUAGES,
@@ -396,7 +396,7 @@ test("a section that closes the one before begins a test part of its own, and is
   ]);
 });
 
-/** platform/staff-interface#Identifiers of a revised test */
+/** platform/staff-interface/tests#Identifiers of a revised test */
 test("a section keeps the QTI identifier that the API gave it, and shows none", async ({
   page,
 }) => {
@@ -451,7 +451,7 @@ test("a section keeps the QTI identifier that the API gave it, and shows none", 
   });
 });
 
-/** platform/staff-interface#Section scores chosen */
+/** platform/staff-interface/tests#Section scores chosen */
 test("the scores of the sections are chosen with the total, and the choice stands on the next version", async ({
   page,
 }) => {
@@ -488,7 +488,7 @@ test("the scores of the sections are chosen with the total, and the choice stand
   await expect(ofSections).toBeChecked();
 });
 
-/** platform/staff-interface#Pass mark of a school */
+/** platform/staff-interface/tests#Pass mark of a school */
 test("the score of a new test is out of 100, and a candidate with 27 of 35 right answers passes it at 75", async ({
   page,
   baseURL,

@@ -6,29 +6,14 @@
 import type { ReactNode } from "react";
 
 import { part } from "../../../../navigation/parts.tsx";
-import type { Faults } from "../faults.ts";
-import type { Asked, Kind, Place } from "./asked.ts";
+import type { Kind } from "./asked.ts";
 import { isStated } from "./choose.ts";
 import { Essay, Spoken } from "./marked-fields.tsx";
 import { Options } from "./options-fields.tsx";
+import type { AnswersProps, RowsProps } from "./props.ts";
 import { Choose, PointsFor, WrongAnswers } from "./rows.tsx";
 import { Statements } from "./statements-fields.tsx";
 import { Typed } from "./typed-fields.tsx";
-
-/** The properties of the answers of a question. */
-export interface AnswersProps {
-  readonly draft: Asked;
-  /** The place of each field. */
-  readonly place: Place;
-  /** Whether it gives points of its own, as a part may not. */
-  readonly isScored: boolean;
-  readonly faults: Faults;
-  readonly onChange: (change: Partial<Asked>) => void;
-  /** Makes the place `id` of the text words like the others again. */
-  readonly onUnmark: (id: string) => void;
-  /** Takes the row of each place, of which one just made has the focus. */
-  readonly rowRef: (row: HTMLElement | null) => void;
-}
 
 /** What shows something of the answers of a question. */
 type Shows = (props: AnswersProps) => ReactNode;
@@ -55,9 +40,6 @@ export const FIELDS: Readonly<Record<Kind, Shows>> = {
   labels: part(async () => (await import("./picture-fields.tsx")).Labels),
   parts: part(async () => (await import("./parts-fields.tsx")).PartsOfQuestion),
 };
-
-/** The properties of what stands below the fields. */
-export type RowsProps = Omit<AnswersProps, "onUnmark" | "rowRef">;
 
 /** What candidates choose, and what the points are for. */
 function OfSeveral(props: RowsProps): ReactNode {

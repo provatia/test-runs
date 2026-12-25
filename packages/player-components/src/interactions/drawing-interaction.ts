@@ -2,9 +2,10 @@ import type { QtiValue } from "@provatia/kernel-client";
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { css, html, nothing, type PropertyValues, svg } from "lit";
 
+import { loadedUrl } from "../content/html-subset.js";
+import { valuesOf } from "../content/response-values.js";
 import { UnloadableImageError } from "../errors.js";
 import { RenderingFailedEvent } from "../events.js";
-import { loadedUrl } from "../item/html-subset.js";
 import { DelayedReport } from "./delayed-report.js";
 import { followDrag, startsDrag } from "./dragging.js";
 import {
@@ -24,7 +25,6 @@ import {
   InteractionElement,
 } from "./interaction-element.js";
 import { textAlternativeOf } from "./text-alternative.js";
-import { valuesOf } from "./values.js";
 
 /**
  * The media types a canvas encodes, by the extension of an image's file,
@@ -137,9 +137,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
    * on, such as an image just loaded, so that the next update draws all.
    */
   #isStale = true;
-  readonly #delayed = new DelayedReport(this, () => {
-    this.#record();
-  });
+  readonly #delayed = new DelayedReport(this, () => this.#record());
 
   /** Records the points added since the drawing was last recorded, if any. */
   readResponse(): Promise<void> {
@@ -539,12 +537,8 @@ class ProvatiaDrawingInteraction extends InteractionElement {
           this.#delayed.delay();
         }
       },
-      dropped: () => {
-        finish(true);
-      },
-      canceled: () => {
-        finish(false);
-      },
+      dropped: () => finish(true),
+      canceled: () => finish(false),
     });
   }
 
@@ -628,12 +622,8 @@ class ProvatiaDrawingInteraction extends InteractionElement {
                 aria-label=${source === undefined ? "" : textAlternativeOf(source)}
                 aria-describedby=${this.hasPrompt ? "prompt keys" : "keys"}
                 aria-disabled=${this.#mayDraw ? nothing : "true"}
-                @pointerdown=${(event: PointerEvent) => {
-                  this.#press(event);
-                }}
-                @keydown=${(event: KeyboardEvent) => {
-                  this.#key(event);
-                }}
+                @pointerdown=${(event: PointerEvent) => this.#press(event)}
+                @keydown=${(event: KeyboardEvent) => this.#key(event)}
                 @focus=${(event: FocusEvent) => {
                   this.#showsPen = (event.target as Element).matches(
                     ":focus-visible",
@@ -672,9 +662,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
           aria-disabled=${
             this.readOnly || this.#pointLine === undefined ? "true" : nothing
           }
-          @click=${() => {
-            this.#endLine();
-          }}
+          @click=${() => this.#endLine()}
         >
           ${strings.endLine}
         </button>
@@ -685,9 +673,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
               ? nothing
               : "true"
           }
-          @click=${() => {
-            this.#clear();
-          }}
+          @click=${() => this.#clear()}
         >
           ${this.#cleared === undefined ? strings.clear : strings.restore}
         </button>

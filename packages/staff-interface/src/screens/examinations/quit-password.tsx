@@ -10,7 +10,7 @@ import { type ReactNode, useState } from "react";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button } from "../../components/index.ts";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
+import { examinationsStrings } from "../../locales/part-strings.ts";
 
 /** The quit password of the examination `id`. */
 export function QuitPassword({ id }: { readonly id: string }): ReactNode {
@@ -28,10 +28,9 @@ export function QuitPassword({ id }: { readonly id: string }): ReactNode {
     <div className="staff-step">
       <p>{words.description}</p>
       <Button
-        onPress={() => {
+        onPress={async () => {
           if (password === undefined) {
-            // The operation shows a refusal, and never rejects.
-            void show();
+            await show();
           } else {
             setPassword(undefined);
           }

@@ -1,12 +1,8 @@
 import { MAX_COMMENT_BYTES } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import "../src/later-components.ts";
-import {
-  focusOnceUpdated,
-  onceUpdated,
-  SAVE_STATE_IN_INDICATOR,
-} from "./support.ts";
+import "../src/shell/later-components.ts";
+import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
 /** What a story of the comment shows. */
 interface Arguments {
@@ -68,9 +64,6 @@ const META: Meta<Arguments> = {
       selected: "A comment is text, which nothing selects.",
       disabled:
         "The player shows the comment only where the item allows comments; while the attempt is suspended it is read-only, as the Read-only story shows.",
-      held: "A comment is not held on the device: the kernel saves it, as the Saved story shows.",
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      review: "A review shows no comment.",
     },
   },
   args: {

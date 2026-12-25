@@ -3,9 +3,9 @@
  * templates show.
  */
 import { shown } from "../indonesian.ts";
-import type { NewTestStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
-export const INDONESIAN: NewTestStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   ways: {
     fromTemplate: "Dari templat",
     fromScratch: "Dari nol",

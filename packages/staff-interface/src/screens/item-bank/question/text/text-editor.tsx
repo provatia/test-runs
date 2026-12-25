@@ -3,6 +3,7 @@
  * description, and the error that every field has, with buttons for its
  * markup. Its value is the markup the API takes.
  */
+import { useStableCallback } from "../../../../stable-callback.ts";
 import "./text-editor.css";
 import { BOLD, ITALIC, SUBSCRIPT, SUPERSCRIPT } from "@provatia/tokens/icons";
 import type { Node, Slice } from "prosemirror-model";
@@ -34,14 +35,9 @@ import {
   useFieldIds,
 } from "../../../../components/field-parts.tsx";
 import { Icon } from "../../../../components/icon.tsx";
-import {
-  Button,
-  Notice,
-  Popover,
-  useStableCallback,
-} from "../../../../components/index.ts";
+import { Button, Notice, Popover } from "../../../../components/index.ts";
 import { useLanguage, useStrings } from "../../../../locales/localization.tsx";
-import { textEditorStrings } from "../../../../locales/text-editor/strings.ts";
+import { textEditorStrings } from "../../../../locales/part-strings.ts";
 import {
   Parts,
   reloadPage,
@@ -515,12 +511,7 @@ export function TextEditor({
           </Button>
         </>
       ) : null}
-      <Button
-        variant="text"
-        onPress={() => {
-          setFormula({});
-        }}
-      >
+      <Button variant="text" onPress={() => setFormula({})}>
         {words.formula}
       </Button>
     </>
@@ -545,9 +536,7 @@ export function TextEditor({
         className={
           isLabelHidden ? "provatia-visually-hidden" : "provatia-field-label"
         }
-        onClick={() => {
-          editor.current?.focus();
-        }}
+        onClick={() => editor.current?.focus()}
       >
         {label}
       </span>

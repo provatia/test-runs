@@ -1,12 +1,13 @@
 /**
  * What the closed rows of a test and of its sections say of what holds
- * (`specs/platform/staff-interface` "Form of a test from scratch").
+ * (`specs/platform/staff-interface/tests` "Form of a test from scratch").
  */
 import { enteredSeconds } from "../../../language/entered-number.ts";
 import { sentenceCase } from "../../../language/sentence-case.ts";
-import { shownDuration } from "../../../language/time.ts";
-import type { ItemBankStrings } from "../../../locales/item-bank/strings.ts";
 import type { Language } from "../../../locales/locale.ts";
+import type { ItemBankStrings } from "../../../locales/part-strings.ts";
+import { shownDuration } from "../../../time/shown.ts";
+import { isBlank } from "../question/words.ts";
 import {
   type Draft,
   type DraftSection,
@@ -16,7 +17,6 @@ import {
   takesSingleAnswers,
   USUAL_RULES,
 } from "./draft.ts";
-import { isBlank } from "../question/words.ts";
 
 type Words = ItemBankStrings["assembly"];
 

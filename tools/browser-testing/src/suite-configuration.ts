@@ -24,3 +24,15 @@ export const SUITE_CONFIGURATION = defineConfig({
   ],
   use: { screenshot: "only-on-failure", trace: "retain-on-failure" },
 });
+
+/**
+ * The project of a suite that hears VoiceOver, which runs once per machine
+ * and reads the window in front, so its tests run one at a time in a browser
+ * with a window.
+ */
+export const SCREEN_READER_PROJECT = {
+  name: "screen-reader",
+  testDir: "test/screen-reader",
+  workers: 1,
+  use: { browserName: "chromium", headless: false },
+} as const;

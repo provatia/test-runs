@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import {
-  type InteractionArguments,
-  NO_READ_ONLY,
-  SAVE_STATE_IN_INDICATOR,
-  showInteraction,
-} from "./support.ts";
+import { type InteractionArguments, showInteraction } from "./support.ts";
 
 /** What a story of the position object interaction shows. */
 interface Arguments extends InteractionArguments {
@@ -46,13 +41,6 @@ const META: Meta<Arguments> = {
         "The stage shows the object placed, as the Placed story does, and no selection.",
       disabled:
         "The stage stays a control once max-choices are placed, so that the object can be placed elsewhere.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the recorded response as the object placed, as the Placed story does.",
     },
   },
   args: {

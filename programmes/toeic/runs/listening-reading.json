@@ -1,8 +1,5 @@
 {
   "title": "Ten right answers of Listening give 60 on its scale, 25 of Reading 115 on its own, a wrong one nothing, and the total is their sum, 175; Speaking and Writing, not taken, have no score",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-12T09:00:00+07:00",
     "seed": 1,

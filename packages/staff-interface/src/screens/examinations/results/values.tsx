@@ -7,9 +7,9 @@ import type { QtiValue } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { FileButton } from "../../../forms/file-button.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { UnscannedFiles } from "../../../shown/unscanned-files.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { UnscannedFiles } from "../unscanned-files.tsx";
 
 /** Values by the identifier of the variable that holds each. */
 type Values = Readonly<Record<string, QtiValue>>;

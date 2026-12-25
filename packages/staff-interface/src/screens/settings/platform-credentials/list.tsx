@@ -2,18 +2,18 @@
 import type { PlatformCredential } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { usePages } from "../../../api/loading.ts";
+import { usePages } from "../../../api/lists.ts";
 import { Row } from "../../../components/index.ts";
-import { shownMoment } from "../../../language/time.ts";
 import { Listing } from "../../../lists/listing.tsx";
 import type { Language } from "../../../locales/locale.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import {
   type SettingsStrings,
   settingsStrings,
-} from "../../../locales/settings/strings.ts";
+} from "../../../locales/part-strings.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { shownMoment } from "../../../time/shown.ts";
 
 /** Whether `credential` is valid, and until or since when. */
 export function credentialState(

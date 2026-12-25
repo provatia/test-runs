@@ -4,17 +4,17 @@
  */
 import { nextEvent } from "@provatia/browser-testing/events";
 import {
+  allThroughShadowRoots,
+  findThroughShadowRoots,
+} from "@provatia/browser-testing/shadow-roots";
+import {
   choicePart,
   interactionPart,
   OVERLAY_PART,
   PAIR_PARTS,
   PLAY_PART,
   REWIND_PART,
-} from "@provatia/browser-testing/parts";
-import {
-  allThroughShadowRoots,
-  findThroughShadowRoots,
-} from "@provatia/browser-testing/shadow-roots";
+} from "@provatia/player-testing/parts";
 import { expect } from "vitest";
 import { page } from "vitest/browser";
 

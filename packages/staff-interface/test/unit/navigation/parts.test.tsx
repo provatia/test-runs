@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { part, Parts } from "../../../src/navigation/parts.tsx";
 import { showScreen } from "../../support.tsx";
 
-/** platform/staff-interface#Link neared without a connection */
+/** platform/staff-interface/loading#Link neared without a connection */
 test("a part whose code did not come as its link was neared is loaded as it is shown", async () => {
   let isConnected = false;
   const Candidates = part(() =>
@@ -23,7 +23,7 @@ test("a part whose code did not come as its link was neared is loaded as it is s
   await expect.poll(() => host.textContent).toBe("Candidates");
 });
 
-/** platform/staff-interface#Area that does not load */
+/** platform/staff-interface/loading#Area that does not load */
 test("a part whose code does not come as it is shown is asked for once, and said not to load", async () => {
   let asked = 0;
   const Candidates = part(() => {

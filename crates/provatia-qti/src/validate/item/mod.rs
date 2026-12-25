@@ -14,8 +14,8 @@ pub(super) use variables::ItemVariables;
 
 use super::{Report, body, expressions};
 use crate::diagnostics::Position;
+use crate::element::read::Reporter;
 use crate::item::AssessmentItem;
-use crate::read::Reporter;
 use declarations::{map_keys, mapped_base_type};
 use processing::{excluded_expressions, response_processing};
 

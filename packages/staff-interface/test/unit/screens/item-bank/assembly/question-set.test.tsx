@@ -222,7 +222,7 @@ test("a test that keeps an earlier version of a set counts the questions of that
   await expect.poll(() => host.textContent).toContain(assembly.summary(1, 2));
 });
 
-/** platform/staff-interface#Change returned to after a colleague's */
+/** platform/staff-interface/actions#Change returned to after a colleague's */
 test.for<[string, () => ReactNode]>([
   ["a test", () => <ChangedTest id="tst_1" />],
   ["a question set", () => <ChangedQuestionSet id="sec_1" />],

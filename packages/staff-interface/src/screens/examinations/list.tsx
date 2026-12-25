@@ -5,16 +5,17 @@
 import type { ListedExamination, Scope, Test } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { useEvery, useLoaded, usePages } from "../../api/loading.ts";
+import { useEvery, usePages } from "../../api/lists.ts";
+import { useLoaded } from "../../api/loading.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
 import { Highlight, Row, Rows } from "../../components/index.ts";
 import { useKeys } from "../../keys.ts";
-import { shownWindow } from "../../language/time.ts";
 import { Listing } from "../../lists/listing.tsx";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
+import { shownWindow } from "../../time/shown.ts";
 import {
   FOLLOWED_AFTER_MILLISECONDS,
   needsNobody,

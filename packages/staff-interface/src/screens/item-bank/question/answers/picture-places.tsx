@@ -3,6 +3,7 @@
  * pointer, by the arrow keys, or by its position in percent, and each has a
  * name, by which a screen reader calls it.
  */
+import { useStableCallback } from "../../../../stable-callback.ts";
 import "./picture-places.css";
 import {
   type KeyboardEvent,
@@ -25,13 +26,14 @@ import {
   FileField,
   Notice,
   TextField,
-  useStableCallback,
 } from "../../../../components/index.ts";
 import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
 import { enteredDecimal } from "../../../../language/entered-number.ts";
-import { questionStrings } from "../../../../locales/question/strings.ts";
-import { textEditorStrings } from "../../../../locales/text-editor/strings.ts";
+import {
+  questionStrings,
+  textEditorStrings,
+} from "../../../../locales/part-strings.ts";
 import type { Faults } from "../faults.ts";
 import { useAddressOf, useStoring } from "../files.tsx";
 import { directionOf } from "../text/direction.ts";
@@ -356,9 +358,7 @@ export function PicturePlaces({
   const marksRule = faults.at(place("places-right")).errorMessage;
   const adds = (kind: DrawnKind, label: string) => ({
     label,
-    onPress: () => {
-      add(newShape(kind, picture));
-    },
+    onPress: () => add(newShape(kind, picture)),
   });
   /** A field of the place shown, which puts it where `shapeOf` says. */
   const field = (
@@ -375,9 +375,7 @@ export function PicturePlaces({
           side === "left" || side === "width" ? picture.width : picture.height;
         change(id, { shape: shapeOf((percent * whole) / 100) });
       }}
-      onLeave={() => {
-        say(places.findIndex((one) => one.id === id) + 1, shape);
-      }}
+      onLeave={() => say(places.findIndex((one) => one.id === id) + 1, shape)}
     />
   );
 
@@ -422,9 +420,7 @@ export function PicturePlaces({
                     });
                   }
                 }}
-                onError={() => {
-                  setIsUnread(true);
-                }}
+                onError={() => setIsUnread(true)}
               />
               <svg>
                 {isMeasured
@@ -445,12 +441,8 @@ export function PicturePlaces({
                             one.name.trim(),
                           )}
                           aria-current={isShown ? true : undefined}
-                          onFocus={() => {
-                            setSelected(one.id);
-                          }}
-                          onKeyDown={(event) => {
-                            onKeyDown(event, one);
-                          }}
+                          onFocus={() => setSelected(one.id)}
+                          onKeyDown={(event) => onKeyDown(event, one)}
                         >
                           <DrawnShape shape={shape} picture={picture} />
                           <PlaceNumber {...drawn} number={index + 1} />
@@ -504,10 +496,7 @@ export function PicturePlaces({
             }
             acceptedFileTypes={PICTURES}
             isDisabled={isPending}
-            onSelect={(chosen) => {
-              // The operation shows a refusal, and never rejects.
-              void store(chosen, take);
-            }}
+            onSelect={(chosen) => store(chosen, take)}
             {...(pictureRule === undefined
               ? {}
               : { errorMessage: pictureRule })}
@@ -528,9 +517,7 @@ export function PicturePlaces({
             lang={language}
             dir={directionOf(language)}
             value={picture.description}
-            onChange={(shows) => {
-              onChange({ ...picture, description: shows });
-            }}
+            onChange={(shows) => onChange({ ...picture, description: shows })}
             {...faults.at(place("picture-shows"))}
           />
         </div>
@@ -557,9 +544,7 @@ export function PicturePlaces({
                 key={one.id}
                 className="staff-picture-row"
                 data-shown={one.id === shown?.id ? true : undefined}
-                onFocus={() => {
-                  setSelected(one.id);
-                }}
+                onFocus={() => setSelected(one.id)}
               >
                 {before?.(one, index + 1)}
                 <span className="staff-picture-row-number" aria-hidden="true">
@@ -573,9 +558,7 @@ export function PicturePlaces({
                     dir={directionOf(language)}
                     autoComplete="off"
                     value={one.name}
-                    onChange={(name) => {
-                      change(one.id, { name });
-                    }}
+                    onChange={(name) => change(one.id, { name })}
                     {...faults.at(place(`place-${one.id}-name`))}
                   />
                 </div>
@@ -583,9 +566,7 @@ export function PicturePlaces({
                   variant="text"
                   label={onPicture.removePlace(index + 1)}
                   onPress={() => {
-                    removeOne(() => {
-                      onChange(withoutPlace(picture, one.id));
-                    });
+                    removeOne(() => onChange(withoutPlace(picture, one.id)));
                   }}
                 >
                   {words.remove}

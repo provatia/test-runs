@@ -8,7 +8,7 @@ use provatia_qti::{Single, VariableValue, decimal};
 use super::number::Number;
 use super::rounding::Rounding;
 use super::{Parameter, Scope, Variables, boolean};
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// `qti-and` or `qti-or`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

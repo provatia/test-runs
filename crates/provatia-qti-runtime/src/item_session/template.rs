@@ -13,7 +13,7 @@ use super::{ItemContent, ItemSession, StoppedProcessing};
 use crate::expression::{Expression, ItemScope, Pattern, Patterns, Scope, Work};
 use crate::processing::Condition;
 use crate::random::Random;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// The number of times template processing runs at most, a constraint that
 /// is false restarting it: "The maximum number of times that the operations

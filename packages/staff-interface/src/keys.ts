@@ -6,7 +6,7 @@
  */
 import { useLayoutEffect, useSyncExternalStore } from "react";
 
-import { useStableCallback } from "./components/index.ts";
+import { useStableCallback } from "./stable-callback.ts";
 import { listenTo } from "./window-events.ts";
 
 /** Where the browser keeps that the keys are off. */
@@ -81,9 +81,7 @@ export function useKeys(press: (key: string) => boolean): boolean {
       return undefined;
     }
     window.addEventListener("keydown", pressed);
-    return () => {
-      window.removeEventListener("keydown", pressed);
-    };
+    return () => window.removeEventListener("keydown", pressed);
   }, [isOn, pressed]);
   return isOn;
 }

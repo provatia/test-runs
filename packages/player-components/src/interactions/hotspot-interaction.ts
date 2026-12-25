@@ -99,12 +99,8 @@ class ProvatiaHotspotInteraction extends GraphicInteraction {
                   class="hotspot"
                   data-choice-identifier=${identifier}
                   aria-label=${this.hotspotName(hotspot)}
-                  @click=${() => {
-                    this.#selection.activate(identifier);
-                  }}
-                  @keydown=${(event: KeyboardEvent) => {
-                    this.#key(index, event);
-                  }}
+                  @click=${() => this.#selection.activate(identifier)}
+                  @keydown=${(event: KeyboardEvent) => this.#key(index, event)}
                   ${ref((shown) => {
                     if (shown !== undefined) {
                       exposeChoice(hotspot, shown, this, states);

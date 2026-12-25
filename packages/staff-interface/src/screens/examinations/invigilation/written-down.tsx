@@ -2,13 +2,13 @@
 import type { ListedIncident } from "@provatia/platform-client";
 import { type ReactNode, useCallback } from "react";
 
-import { usePages } from "../../../api/loading.ts";
+import { usePages } from "../../../api/lists.ts";
 import { Row } from "../../../components/index.ts";
-import { shownTime } from "../../../language/time.ts";
 import { Listing } from "../../../lists/listing.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
+import { shownTime } from "../../../time/shown.ts";
 import { Written } from "./entry-record.tsx";
 import { OBSERVED_AFTER_MILLISECONDS } from "./observation.ts";
 

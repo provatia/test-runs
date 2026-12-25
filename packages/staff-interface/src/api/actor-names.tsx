@@ -21,7 +21,7 @@ import {
 
 import type { Strings } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
-import { readEvery } from "./loading.ts";
+import { readEvery } from "./api.ts";
 
 /**
  * The name `member` is shown by: their own, or, once it is removed, one that
@@ -96,9 +96,7 @@ export function ActorNames({
     // readEvery never rejects, so neither does this; an actor whose name is
     // not read is shown by its identifier.
     void readNames();
-    return () => {
-      reading.abort();
-    };
+    return () => reading.abort();
   }, [isNeeded, isAdministrator]);
   const read = useCallback(() => {
     if (!isRead.current) {

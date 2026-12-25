@@ -71,6 +71,8 @@ flowchart LR
 | Read | Each element, attribute, and value against the XSD, and the rules about one element alone, such as the names of extension attributes | Never: an element that cannot be read is reported, and reading goes on |
 | Check | What one element cannot show: that references name what the document declares, identifiers are unique, an interaction is bound to a variable it can set, branch rules lead forward, and the Schematron assertions hold | Never, and is left out when the model could not be built |
 
+The declaration of an element is one statement after its struct, `element!`, which says what each field holds: an attribute, a group of them, or children. Reading, writing, and the walk over content follow from it. `src/element/statement.rs` explains the statement, and its test shows one with what follows from it. A new element takes its struct, its statement, and its name in each enum of what may stand where it does. An element that no statement fits implements `ElementType` by hand.
+
 A rejected document comes back with its first `MAX_DIAGNOSTICS_REPORTED` violations in document order, and the count of the rest. A value a violation quotes is cut by `excerpt` to its first `MAX_QUOTED_BYTES`, 1,024 bytes.
 
 ### What a model keeps

@@ -1,14 +1,20 @@
 import { indexedDbStore } from "@provatia/attempt-controller";
 import { nextEvent } from "@provatia/browser-testing/events";
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
-import { typeText } from "@provatia/browser-testing/typing";
 import type {
   AttemptId,
   ItemKey,
   ResponseId,
   SaveId,
 } from "@provatia/kernel-client";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import {
+  attemptResult,
+  resumeAttempt,
+  startAttemptOf,
+  suspendAttempt,
+  terminateAttempt,
+} from "@provatia/kernel-testing/management";
+import { SAMPLE } from "@provatia/kernel-testing/test-packages";
 import {
   LIMIT_TEST_MILLISECONDS,
   LIMIT_WAIT_MILLISECONDS,
@@ -18,8 +24,8 @@ import {
   ResponseDelayedEvent,
 } from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
+import { typeText } from "@provatia/player-testing/typing";
 import { expect, test } from "vitest";
-import { commands } from "vitest/browser";
 
 import {
   AttemptCompletedEvent,
@@ -59,7 +65,7 @@ async function fieldOf(player: ProvatiaPlayer): Promise<HTMLTextAreaElement> {
 
 /** player/rendering#Next pressed while typing */
 test("200 characters typed before the candidate presses Next are sent in one save, before the move", async () => {
-  const { candidateSessionToken } = providedAttempt("typed-before-moving");
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
   await moveTo(candidateSessionToken, ESSAY);
   const requests = recordRequests();
   const player = placePlayer(candidateSessionToken);
@@ -82,7 +88,7 @@ test("200 characters typed before the candidate presses Next are sent in one sav
 });
 
 test("text typed as the host removes the player is held, and sent when the attempt is opened again", async () => {
-  const { candidateSessionToken } = providedAttempt("typed-when-removed");
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
   await moveTo(candidateSessionToken, ESSAY);
   const first = placePlayer(candidateSessionToken);
   typeText(await fieldOf(first), "Its dust holds iron.");
@@ -99,8 +105,8 @@ test("text typed as the host removes the player is held, and sent when the attem
  * types after pressing Next, before the kernel's answer to the move, which
  * waits until `release` is called.
  */
-async function typeAfterNext(opening: string, text: string) {
-  const { candidateSessionToken } = providedAttempt(opening);
+async function typeAfterNext(text: string) {
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
   await moveTo(candidateSessionToken, ESSAY);
   const answered = Promise.withResolvers<undefined>();
   const asked = Promise.withResolvers<undefined>();
@@ -121,18 +127,13 @@ async function typeAfterNext(opening: string, text: string) {
   return {
     player,
     client: await candidateClient(candidateSessionToken),
-    release: () => {
-      answered.resolve(undefined);
-    },
+    release: () => answered.resolve(undefined),
   };
 }
 
 /** player/shell#Typing after Next */
 test("text typed after Next, before the next item is shown, is saved with the item it was typed on", async () => {
-  const { player, client, release } = await typeAfterNext(
-    "typed-after-next",
-    "Iron.",
-  );
+  const { player, client, release } = await typeAfterNext("Iron.");
   release();
   await expect
     .poll(() => textOf(player, ".qti-item-body"))
@@ -155,7 +156,7 @@ test("text typed after Next, before the next item is shown, is saved with the it
  * player/composition#Answer given after the end
  */
 test("text typed until the kernel has ended the attempt is not recorded, and the candidate and the host are told", async () => {
-  const { candidateSessionToken } = providedAttempt("typed-after-end");
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
   await moveTo(candidateSessionToken, ESSAY);
   // The player learns that the attempt has ended, and that the kernel refuses
   // the last answer, each once the test lets it.
@@ -200,8 +201,8 @@ test("text typed until the kernel has ended the attempt is not recorded, and the
  * typed "Iron." just before the player learnt that a client had suspended the
  * attempt.
  */
-async function typeAsSuspended(opening: string) {
-  const { attempt, candidateSessionToken } = providedAttempt(opening);
+async function typeAsSuspended() {
+  const { attempt, candidateSessionToken } = await startAttemptOf(SAMPLE);
   await moveTo(candidateSessionToken, ESSAY);
   const typed = Promise.withResolvers<undefined>();
   interceptRequests(
@@ -214,7 +215,7 @@ async function typeAsSuspended(opening: string) {
   );
   const player = placePlayer(candidateSessionToken);
   const field = await fieldOf(player);
-  await commands.suspendAttempt(attempt);
+  await suspendAttempt(attempt);
   typeText(field, "Iron.");
   typed.resolve(undefined);
   await expect
@@ -225,12 +226,10 @@ async function typeAsSuspended(opening: string) {
 
 /** player/rendering#Page closed while the attempt is suspended */
 test("text typed as a client suspends the attempt is in its field, and in the kernel, where the page is closed before the attempt resumes", async () => {
-  const { attempt, candidateSessionToken, player } = await typeAsSuspended(
-    "closed-while-suspended",
-  );
+  const { attempt, candidateSessionToken, player } = await typeAsSuspended();
   player.remove();
   const again = placePlayer(candidateSessionToken);
-  await commands.resumeAttempt(attempt);
+  await resumeAttempt(attempt);
   expect((await fieldOf(again)).value).toBe("Iron.");
   const client = await candidateClient(candidateSessionToken);
   await expect
@@ -240,12 +239,12 @@ test("text typed as a client suspends the attempt is in its field, and in the ke
 
 /** player/shell#Attempt ended while it is suspended */
 test("text typed as a client suspends the attempt is told as not saved where the attempt ends before it resumes", async () => {
-  const { attempt, player } = await typeAsSuspended("ended-while-suspended");
+  const { attempt, player } = await typeAsSuspended();
   const completed = nextEvent<AttemptCompletedEvent>(
     player,
     AttemptCompletedEvent.type,
   );
-  await commands.terminateAttempt(attempt);
+  await terminateAttempt(attempt);
   expect((await completed).allSaved).toBe(false);
   await expect
     .poll(() => noticesOf(player))
@@ -254,9 +253,7 @@ test("text typed as a client suspends the attempt is told as not saved where the
 
 /** player/shell#Page closed before the end was answered */
 test("a page opened again tells of the last change that the end of the attempt overtook on the page before", async () => {
-  const { attempt, candidateSessionToken } = providedAttempt(
-    "overtaken-by-the-end",
-  );
+  const { attempt, candidateSessionToken } = await startAttemptOf(SAMPLE);
   await (await candidateClient(candidateSessionToken)).end();
   // What the page before left on the device.
   const store = indexedDbStore();
@@ -281,8 +278,8 @@ test("a page opened again tells of the last change that the end of the attempt o
  * A player at an upload interaction whose candidate has chosen a file that the
  * device has to fetch first, and never reads.
  */
-async function chooseFile(opening: string) {
-  const { candidateSessionToken } = providedAttempt(opening);
+async function chooseFile() {
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
   await moveTo(candidateSessionToken, "UPLOAD");
   const player = placePlayer(candidateSessionToken);
   const input = (await whenShown(
@@ -301,7 +298,7 @@ async function chooseFile(opening: string) {
 
 /** player/shell#File read as the candidate answers beside it */
 test("a file that is still being read is not said to be saved once another answer of the question is", async () => {
-  const { player } = await chooseFile("file-beside-text");
+  const { player } = await chooseFile();
   const saved = Promise.withResolvers<undefined>();
   interceptRequests(
     ({ method, url }) => method === "POST" && url.endsWith("/responses"),
@@ -327,7 +324,7 @@ test("a file that is still being read is not said to be saved once another answe
 });
 
 test("a file still being read as the attempt moves on is no longer said to be saved, though the item gives another answer as it leaves", async () => {
-  const { player, candidateSessionToken } = await chooseFile("file-left");
+  const { player, candidateSessionToken } = await chooseFile();
   const beside = document.createElement("span");
   player.append(beside);
   beside.dispatchEvent(new ResponseDelayedEvent());
@@ -351,7 +348,7 @@ test("a file still being read as the attempt moves on is no longer said to be sa
 
 /** player/shell#File read as the attempt ends */
 test("a file that is still being read as the attempt ends is not said to be saved, and the host is told of the end", async () => {
-  const { player, candidateSessionToken } = await chooseFile("file-after-end");
+  const { player, candidateSessionToken } = await chooseFile();
   const completed = nextEvent<AttemptCompletedEvent>(
     player,
     AttemptCompletedEvent.type,
@@ -363,10 +360,7 @@ test("a file that is still being read as the attempt ends is not said to be save
 
 /** player/shell#Typing after Next on an item that closes */
 test("text typed after Next on an item that has closed is not recorded, and the candidate is told of which item and why", async () => {
-  const { player, client, release } = await typeAfterNext(
-    "typed-after-closing",
-    "Iron.",
-  );
+  const { player, client, release } = await typeAfterNext("Iron.");
   // The item takes one attempt, so a submission closes it.
   await client.submit(ESSAY as ItemKey, {
     save: crypto.randomUUID() as SaveId,
@@ -381,7 +375,7 @@ test("text typed after Next on an item that has closed is not recorded, and the 
 
 /** player/shell#Save state while the candidate types */
 test("the save indicator shows text just typed as being saved, and as saved once the kernel has it", async () => {
-  const { candidateSessionToken } = providedAttempt("typed-indicated");
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
   await moveTo(candidateSessionToken, ESSAY);
   const requests = recordRequests();
   const player = placePlayer(candidateSessionToken);
@@ -404,8 +398,9 @@ test(
   "in the last 5 seconds until the delivery's end, what the candidate types is reported each second, and the kernel holds it",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { attempt, candidateSessionToken } =
-      await commands.startEndingAttempt(ENDING_SECONDS);
+    const { attempt, candidateSessionToken } = await startAttemptOf(SAMPLE, {
+      endsInSeconds: ENDING_SECONDS,
+    });
     await moveTo(candidateSessionToken, ESSAY);
     const player = placePlayer(candidateSessionToken);
     const field = await fieldOf(player);
@@ -419,9 +414,7 @@ test(
     });
     // A key every 50 ms leaves no pause, so that a report is made after 5 s
     // at the most, or for a second of the last 5 alone.
-    const typing = setInterval(() => {
-      typeText(field, "a");
-    }, KEY_MILLISECONDS);
+    const typing = setInterval(() => typeText(field, "a"), KEY_MILLISECONDS);
     try {
       for (const time of ["00:04", "00:01"]) {
         await expect
@@ -437,7 +430,7 @@ test(
       clearInterval(typing);
     }
     expect(reports).toBeGreaterThanOrEqual(4);
-    const { items } = (await commands.attemptResult(attempt)) as {
+    const { items } = (await attemptResult(attempt)) as {
       items: { key: string; responses: { RESPONSE: unknown } }[];
     };
     expect(items.find(({ key }) => key === ESSAY)?.responses.RESPONSE).toEqual({

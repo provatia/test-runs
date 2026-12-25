@@ -6,6 +6,7 @@ import { type ReactNode, useRef } from "react";
 
 import type { Operation } from "../../api/operation.ts";
 import type { FieldRules } from "../../api/refusal.tsx";
+import type { Act } from "../../components/index.ts";
 import { Form } from "../../forms/form.tsx";
 
 /** The form, whose fields are `children`. */
@@ -28,7 +29,7 @@ export function SavedForm({
   readonly isSaving: boolean;
   /** What stands under the fields, the button that saves them first. */
   readonly buttons: ReactNode;
-  readonly onSubmit: () => void;
+  readonly onSubmit: Act;
   readonly children: ReactNode;
 }): ReactNode {
   const end = useRef<HTMLDivElement>(null);

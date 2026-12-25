@@ -50,9 +50,7 @@ export function ContentSearch({
   return (
     <SearchField
       label={words.titleContains}
-      onSearch={(title) => {
-        seek({ title });
-      }}
+      onSearch={(title) => seek({ title })}
     >
       {topics.length === 0 ? null : (
         <Select<string>
@@ -62,9 +60,7 @@ export function ContentSearch({
             ...topics.map((topic) => ({ value: topic, label: topic })),
           ]}
           value={sought.topic}
-          onChange={(topic) => {
-            seek({ topic });
-          }}
+          onChange={(topic) => seek({ topic })}
         />
       )}
       <Select<Sought["question_kind"]>
@@ -76,9 +72,7 @@ export function ContentSearch({
           ).map(([value, label]) => ({ value, label })),
         ]}
         value={sought.question_kind}
-        onChange={(question_kind) => {
-          seek({ question_kind });
-        }}
+        onChange={(question_kind) => seek({ question_kind })}
       />
     </SearchField>
   );

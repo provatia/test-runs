@@ -8,8 +8,9 @@ import { type ReactNode, useState } from "react";
 import { useChanging, useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { errorAt } from "../../api/refusal.tsx";
-import { Button, headingAfter, TextField } from "../../components/index.ts";
+import { type Act, Button, TextField } from "../../components/index.ts";
 import { Form, onceSent } from "../../forms/form.tsx";
+import { headingAfter } from "../../heading.ts";
 import { enteredNumber } from "../../language/entered-number.ts";
 import { useStrings } from "../../locales/localization.tsx";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
@@ -45,7 +46,7 @@ export function RetentionScreen({
   readonly member: "photo_retention_days" | "examination_retention_days";
   readonly words: RetentionWords;
   readonly lead: (organization: Organization) => ReactNode;
-  readonly turnOff: (onTurnedOff: () => void) => ReactNode;
+  readonly turnOff: (onTurnedOff: Act) => ReactNode;
   readonly onSaved?: (organization: Organization) => void;
 }): ReactNode {
   const strings = useStrings();
@@ -94,10 +95,7 @@ export function RetentionScreen({
         <Form
           operation={saving}
           rules={rules}
-          onSubmit={() => {
-            // The operation shows a refusal, and never rejects.
-            void change(enteredNumber(days ?? String(held ?? "")));
-          }}
+          onSubmit={() => change(enteredNumber(days ?? String(held ?? "")))}
         >
           <TextField
             label={words.retention}
@@ -118,10 +116,7 @@ export function RetentionScreen({
       {held === null ? null : (
         <section className="staff-section">
           <h2>{words.turnOff}</h2>
-          {turnOff(() => {
-            // The operation shows a refusal, and never rejects.
-            void change(null);
-          })}
+          {turnOff(() => change(null))}
         </section>
       )}
     </Page>

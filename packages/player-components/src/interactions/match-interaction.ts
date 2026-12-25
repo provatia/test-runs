@@ -180,9 +180,7 @@ class ProvatiaMatchInteraction extends InteractionElement {
                         exposeAria(target.element, button, this, CHOICE_STATES);
                       }
                     })}
-                    @click=${() => {
-                      this.#toggle(source, target);
-                    }}
+                    @click=${() => this.#toggle(source, target)}
                   >
                     <slot
                       name=${`target-${String(row)}-${String(column)}`}

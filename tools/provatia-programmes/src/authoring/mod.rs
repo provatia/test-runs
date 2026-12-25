@@ -9,16 +9,15 @@ mod scores;
 mod test;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::Path;
 
 use provatia_platform::content::questions::QuestionKind;
 use provatia_qti::xml;
 
 use crate::Result;
 use crate::filled::filled;
+use crate::format_sheet::FormatSheet;
 use crate::matrix::{row, table};
-use crate::package::TEST;
+use crate::package::{self, TEST};
 use crate::sheets::Programme;
 use crate::templates::Templates;
 use questions::Written;
@@ -116,27 +115,18 @@ pub(crate) struct Authoring {
 }
 
 impl Authoring {
-    /// Who brings what the package of `programme` in `directory` asks for,
+    /// Who brings what the reference simulation of `programme` asks for,
     /// which candidates `templates` serve.
-    pub(crate) fn of_package(
-        programme: &Programme,
-        templates: &Templates,
-        directory: &Path,
-    ) -> Result<Self> {
+    pub(crate) fn of_simulation(programme: &Programme, templates: &Templates) -> Result<Self> {
+        let files = package::files(&programme.name, &FormatSheet::new(&programme.format)?)?;
+        let test = str::from_utf8(&files[TEST])?;
         let mut documents = BTreeMap::new();
-        for folder in ["items", "stimuli"] {
-            let path = directory.join(folder);
-            if !path.exists() {
-                continue;
-            }
-            for entry in fs::read_dir(&path)? {
-                let entry = entry?;
-                let name = entry.file_name().to_string_lossy().into_owned();
-                documents.insert(format!("{folder}/{name}"), crate::read(&entry.path())?);
+        for (path, file) in &files {
+            if path.starts_with("items/") || path.starts_with("stimuli/") {
+                documents.insert(path.clone(), str::from_utf8(file)?.to_owned());
             }
         }
-        let test = crate::read(&directory.join(TEST))?;
-        Self::of(programme, templates, &test, &documents)
+        Self::of(programme, templates, test, &documents)
     }
 
     /// Who brings what the test document `test` of `programme` and the items
@@ -251,7 +241,6 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::format_sheet::FormatSheet;
     use crate::package::files;
     use crate::templates;
     use crate::test_material::{add_instructions, citation, programme, template_list};

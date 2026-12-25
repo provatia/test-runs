@@ -1,10 +1,10 @@
 /**
- * The staff interface: the screen of a sign-in link, or, once the
- * assessment platform says whether the browser holds a staff session, the
- * sign-in screen or the shell, each in the language
- * `specs/platform/staff-interface` "Localisation" decides. A staff session
- * that ends while a screen is open leaves the screen as it is, behind the
- * sign-in screen, for the staff member to return to.
+ * The staff interface: the screen of a sign-in link, or, once the assessment
+ * platform says whether the browser holds a staff session, the sign-in screen
+ * or the shell, each in the language
+ * `specs/platform/staff-interface/accessibility` "Localisation" decides. A
+ * staff session that ends while a screen is open leaves the screen as it is,
+ * behind the sign-in screen, for the staff member to return to.
  */
 import { type Me, request } from "@provatia/platform-client";
 import {
@@ -175,12 +175,8 @@ export function App(): ReactNode {
               <Shell
                 key={me.id}
                 me={me}
-                onChanged={(changed) => {
-                  setSession({ me: changed });
-                }}
-                onSignedOut={() => {
-                  setSession({ instead: "signIn" });
-                }}
+                onChanged={(changed) => setSession({ me: changed })}
+                onSignedOut={() => setSession({ instead: "signIn" })}
               />
             </Activity>
           )}

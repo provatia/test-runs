@@ -164,9 +164,7 @@ export class Pairing<Choice extends Associable> {
                     aria-labelledby=${`remove-${String(index)} pair-${String(index)}`}
                     aria-disabled=${this.#host.readOnly ? "true" : nothing}
                     lang=${language}
-                    @click=${() => {
-                      removed(index);
-                    }}
+                    @click=${() => removed(index)}
                   >
                     ${strings.association.remove}
                   </button>

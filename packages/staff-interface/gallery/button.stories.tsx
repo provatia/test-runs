@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Button } from "../src/components/button.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /**
  * `Button` is a native button. A screen's operation is its `primary` one,
@@ -15,12 +15,6 @@ const META: Meta<typeof Button> = {
   parameters: {
     absentStates: {
       invalid: "A button holds no value to refuse.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": "A button holds no value to show without changing it.",
-      review: NO_RESPONSE,
     },
   },
   args: { children: "Import package" },

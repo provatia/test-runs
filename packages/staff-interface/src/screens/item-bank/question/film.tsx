@@ -8,7 +8,7 @@ import { type ReactNode, useState } from "react";
 import { useAddress, useFile } from "../../../api/file.ts";
 import { ReadInPlace } from "../../../api/reads.tsx";
 import { Button } from "../../../components/index.ts";
-import { questionStrings } from "../../../locales/question/strings.ts";
+import { questionStrings } from "../../../locales/part-strings.ts";
 
 /** The properties of a video. */
 interface FilmProps {
@@ -61,9 +61,7 @@ export function Film(props: FilmProps): ReactNode {
     <div>
       <Button
         label={words.showOf(props.label)}
-        onPress={() => {
-          setIsAsked(true);
-        }}
+        onPress={() => setIsAsked(true)}
       >
         {words.show}
       </Button>

@@ -8,7 +8,7 @@ import { Button } from "../../../../components/index.ts";
 import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
 import { useStrings } from "../../../../locales/localization.tsx";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import type { Faults } from "../faults.ts";
 import { TextEditor } from "../text/text-editor.tsx";
 import { wordsOf } from "../words.ts";
@@ -115,9 +115,7 @@ export function Lines<Line extends DraftOption>({
                       {index === 0 ? null : (
                         <Button
                           variant="text"
-                          onPress={() => {
-                            move(index, index - 1);
-                          }}
+                          onPress={() => move(index, index - 1)}
                         >
                           {words.moveUp}
                         </Button>
@@ -125,9 +123,7 @@ export function Lines<Line extends DraftOption>({
                       {index === lines.length - 1 ? null : (
                         <Button
                           variant="text"
-                          onPress={() => {
-                            move(index, index + 1);
-                          }}
+                          onPress={() => move(index, index + 1)}
                         >
                           {words.moveDown}
                         </Button>

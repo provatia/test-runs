@@ -246,16 +246,14 @@ export function SignInLink(): ReactNode {
           <dl className="staff-key">
             <dt>{strings.signInLink.key}</dt>
             <dd>
-              <code>{grouped(step.enrollment.secret, " ")}</code>
+              <code>{grouped(step.enrollment.secret)}</code>
             </dd>
           </dl>
           <p>{strings.signInLink.keyShownOnce}</p>
           <CodeField
             value={code}
             onChange={setCode}
-            onWhole={(whole) => {
-              start(() => confirm(whole));
-            }}
+            onWhole={(whole) => start(() => confirm(whole))}
             errorMessage={fieldError?.text}
           />
           <Button variant="primary" type="submit">

@@ -109,12 +109,9 @@ test("the timers stand still while the attempt is suspended", async () => {
   kernel.remainingTimes = warmUp(120);
   const controller = await kernel.open(storeForEnvironment("timers-suspended"));
   try {
-    await vi.waitFor(
-      () => {
-        expect(kernel.waitingRequests).toBe(1);
-      },
-      { timeout: MAX_WAIT_MILLISECONDS },
-    );
+    await vi.waitFor(() => expect(kernel.waitingRequests).toBe(1), {
+      timeout: MAX_WAIT_MILLISECONDS,
+    });
     await pass(10_000);
     kernel.suspend();
     await firstSnapshot(

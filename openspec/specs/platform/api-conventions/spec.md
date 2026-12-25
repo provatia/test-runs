@@ -204,9 +204,9 @@ The assessment platform SHALL serve an OpenAPI description of its API, without a
 ### Requirement: Client library
 The assessment platform's API SHALL have a TypeScript client library whose types are generated from the published description, and which the staff interface and the candidate interface use for every request they make to it.
 
-#### Scenario: Endpoint added to the description
-- **WHEN** an endpoint is added to the API and the client library's types are not generated again
-- **THEN** the check that compares them fails
+#### Scenario: Refusal reported by the client library
+- **WHEN** the assessment platform refuses a request sent through the client library
+- **THEN** the library reports the problem document of the refusal, with its code
 
 ### Requirement: Public endpoints
 The API SHALL have public endpoints, which accept no token and read a score board, a score report and its keys, or the configuration and quit page of Safe Exam Browser.

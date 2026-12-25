@@ -587,13 +587,13 @@ A replacement that would still have shown the candidate something else is left o
 - The attempt controller has no DOM dependency, and the components call no endpoint of the kernel. The save queue, retries, timers, and the waiting request are in the controller; the queue is kept on the device, in IndexedDB in a browser.
 - Each interaction's code is a chunk loaded when an item uses it, and so is each support that stands apart from the interactions, such as read-aloud or the line reader (`specs/player/performance` "Load only what the item needs").
 - The renderer maps QTI elements to components through a registry. Components are `provatia-*` custom elements, since the registry is shared by the page and a host may load another library that registers `qti-*`.
-- The gallery shows every component in every state, and is the source of the visual tests. `docs/design.md` holds the visual direction.
+- The gallery shows every component in every state, and is the source of the visual tests. `docs/interface-design.md` holds the visual direction.
 
 *Alternative: one player with configuration options.* Each need its options did not foresee becomes a request for another option.
 
 #### A candidate sees one question, and no promise that is not kept
 
-`docs/design.md` gives a candidate one question, the time, and "Saved". Each word of the player follows a fact of the attempt controller or of the kernel:
+`docs/interface-design.md` gives a candidate one question, the time, and "Saved". Each word of the player follows a fact of the attempt controller or of the kernel:
 
 | The candidate is told | Known from | Because |
 |---|---|---|
@@ -960,7 +960,7 @@ A question set is a section with a life of its own, which several tests hold and
 
 #### The rules for answering are QTI's item session control, in sentences
 
-The rules for answering of a test part and a section are QTI's item session control, with QTI's defaults, in sentences. `rules` of a test part hold them all, and `rules` of a section what it states otherwise. The API takes all seven at both, since the certification guide counts "Only features fully supported" and describes S-1 by the seven (Appendix A); the form asks for the three that an author has a use for, by section (`specs/platform/staff-interface` "Rules of a test in plain words"). A question set brings no rules, so those that candidates move through together have one answer, which their test part states. Explanations and solutions may be shown unless a rule says no, so that the examination decides.
+The rules for answering of a test part and a section are QTI's item session control, with QTI's defaults, in sentences. `rules` of a test part hold them all, and `rules` of a section what it states otherwise. The API takes all seven at both, since the certification guide counts "Only features fully supported" and describes S-1 by the seven (Appendix A); the form asks for the three that an author has a use for, by section (`specs/platform/staff-interface/tests` "Rules of a test in plain words"). A question set brings no rules, so those that candidates move through together have one answer, which their test part states. Explanations and solutions may be shown unless a rule says no, so that the examination decides.
 
 Three of them hold nobody in a test part that submits its answers together, so they are refused there, with the reason. The QTI 3.0.1 information model says of such a part, in section 2.8.2, "By definition the candidate can take one and only one attempt at each item", and of `allow-skipping` and `validate-responses`, in sections 7.19.6 and 7.19.7, that the value "is only applicable when the item is in a" test part "with individual submission mode".
 
@@ -1361,7 +1361,7 @@ The staff interface is a single-page application of React components that calls 
 
 #### An act asks first only where the API cannot take it back
 
-Everything of an examination is reached from its page (`docs/design.md`, "Where things are"). How a press answers follows from what the API can take back:
+Everything of an examination is reached from its page (`docs/interface-design.md`, "Where things are"). How a press answers follows from what the API can take back:
 
 | Act | Taken back by the API | So the interface |
 |---|---|---|
@@ -1387,7 +1387,7 @@ Everything of an examination is reached from its page (`docs/design.md`, "Where 
 | The formula editor, with its words | When a formula is first opened |
 | Each kind of question beyond the first six | When it is first chosen |
 
-A part is a dynamic `import()`, which the build gives a file of its own. Each first load has a budget, held as the player's is (`specs/platform/staff-interface` "First load of the staff interface", `specs/platform/candidate-interface` "First load of the candidate interface"). A file's name derives from its content, so a page that misses a part after a release says so, and loading it again gives the new release.
+A part is a dynamic `import()`, which the build gives a file of its own. Each first load has a budget, held as the player's is (`specs/platform/staff-interface/loading` "First load of the staff interface", `specs/platform/candidate-interface` "First load of the candidate interface"). A file's name derives from its content, so a page that misses a part after a release says so, and loading it again gives the new release.
 
 A request on a timer is due only while its page is shown, and at once when it is shown again, through one function of `@provatia/platform-client`; the candidate's waiting request stays open in a hidden page, since an admission answers it. A table renders a row again only when the row or its columns change, and shows 100 entries at a time, but the list of those who wait, which stays whole so that nobody is missed. The names of those who act are read once a staff session. The end page of a terminated attempt waits for the close with the waiting request for its entry, which the close answers as an admission does: it wakes the requests of the entries it changes and of those whose attempt is completed.
 
@@ -1584,7 +1584,7 @@ What threatens an examination or a person's data stands in `docs/threat-model.md
 | Risk | Mitigation |
 |---|---|
 | The scope is large for one maintainer | Each unit has a check that does not depend on reading its code, and what needs a person each day, such as advisories, is watched by a workflow |
-| The player and the staff interface are large and hard to check automatically, and there is no designer | Each interaction is built against its rendering fixture; each control in a gallery before a screen uses it; `docs/design.md` decides the look once |
+| The player and the staff interface are large and hard to check automatically, and there is no designer | Each interaction is built against its rendering fixture; each control in a gallery before a screen uses it; `docs/interface-design.md` decides the look once |
 | Capacity above what the test hardware runs is calculated | From the measurements `docs/kernel.md` "Capacity" cites |
 | QTI is ambiguous in places | Fixtures cite their passage, and the interpretation record states each reading |
 | CAT 1.0 or PNP 3.0 is revised | CAT is confined to the runtime's stage inputs and the client, PNP to one model type |

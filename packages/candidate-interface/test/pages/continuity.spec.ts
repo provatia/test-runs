@@ -3,8 +3,8 @@ import {
   DEFAULT_DATABASE_NAME,
   HIGHLIGHTS_DATABASE_NAME,
 } from "@provatia/attempt-controller";
-import { endTest } from "@provatia/browser-testing/end-test";
-import { storedSaves } from "@provatia/browser-testing/indexed-db";
+import { endTest } from "@provatia/player-testing/end-test";
+import { storedSaves } from "@provatia/player-testing/indexed-db";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import {
@@ -20,11 +20,8 @@ import {
   test,
 } from "./support.ts";
 
-/** The English strings of the pages. */
-const { strings: STRINGS } = ENGLISH;
-
 /** The heading once a candidate has ended and every answer is saved. */
-const DONE = STRINGS.end.allSaved(STRINGS.end.ended);
+const DONE = ENGLISH.end.allSaved(ENGLISH.end.ended);
 
 /** The item `page` shows in the player. */
 function itemOf(page: Page) {
@@ -67,8 +64,8 @@ test("the next candidate at the same computer is asked for an access code, and s
   const next = await context.newPage();
   await next.goto(PAGES);
 
-  await expectPage(next, STRINGS.entry.title);
-  await expect(next.getByLabel(STRINGS.entry.accessCode)).toHaveValue("");
+  await expectPage(next, ENGLISH.entry.title);
+  await expect(next.getByLabel(ENGLISH.entry.accessCode)).toHaveValue("");
   await expect(next.getByText(CANDIDATE_NAME)).toHaveCount(0);
   await expect(next.getByText(examination.title)).toHaveCount(0);
 });
@@ -83,7 +80,7 @@ test("a tab opened beside one that takes an attempt asks for an access code", as
   const beside = await context.newPage();
   await beside.goto(PAGES);
 
-  await expectPage(beside, STRINGS.entry.title);
+  await expectPage(beside, ENGLISH.entry.title);
   await expect(itemOf(page)).toBeVisible();
 });
 
@@ -118,8 +115,8 @@ test("a candidate readmitted on a second computer goes on there, and the first s
   );
   const second = await computer.newPage();
   await enterCode(second, examination.accessCode);
-  await expectPage(second, STRINGS.waiting.heading(CANDIDATE_NAME));
-  await expect(second.getByText(STRINGS.waiting.resumes)).toBeVisible();
+  await expectPage(second, ENGLISH.waiting.heading(CANDIDATE_NAME));
+  await expect(second.getByText(ENGLISH.waiting.resumes)).toBeVisible();
   // Until the readmission, the first computer keeps the attempt.
   await expect(itemOf(page)).toBeVisible();
   await readmit(examination);
@@ -128,8 +125,8 @@ test("a candidate readmitted on a second computer goes on there, and the first s
   // An answer the first computer can no longer send, which it holds.
   await page.getByRole("radio", { name: "One" }).click();
 
-  await expectPage(page, STRINGS.elsewhere.title);
-  await expect(page.getByText(STRINGS.elsewhere.explanation)).toBeVisible();
+  await expectPage(page, ENGLISH.elsewhere.title);
+  await expect(page.getByText(ENGLISH.elsewhere.explanation)).toBeVisible();
   await expect(page.locator("provatia-player")).toHaveCount(0);
   await expect.poll(highlights).toEqual([]);
   await expect
@@ -142,6 +139,6 @@ test("a candidate readmitted on a second computer goes on there, and the first s
   await expect(itemOf(second)).toBeVisible();
   // The tab keeps no token of the attempt.
   await page.reload();
-  await expectPage(page, STRINGS.entry.title);
+  await expectPage(page, ENGLISH.entry.title);
   await computer.close();
 });

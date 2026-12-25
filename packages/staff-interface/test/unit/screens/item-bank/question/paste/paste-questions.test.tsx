@@ -5,12 +5,14 @@ import { userEvent } from "vitest/browser";
 
 import { ENGLISH as COMMON } from "../../../../../../src/locales/english.ts";
 import { INDONESIAN as COMMON_IN_INDONESIAN } from "../../../../../../src/locales/indonesian.ts";
-import { itemBankStrings } from "../../../../../../src/locales/item-bank/strings.ts";
 import { LocaleContext } from "../../../../../../src/locales/localization.tsx";
-import { newTestStrings } from "../../../../../../src/locales/new-test/strings.ts";
+import {
+  itemBankStrings,
+  newTestStrings,
+  questionStrings,
+} from "../../../../../../src/locales/part-strings.ts";
 import { ENGLISH } from "../../../../../../src/locales/question/english.ts";
 import { INDONESIAN } from "../../../../../../src/locales/question/indonesian.ts";
-import { questionStrings } from "../../../../../../src/locales/question/strings.ts";
 import { usePath } from "../../../../../../src/navigation/routing.tsx";
 import { PasteQuestions } from "../../../../../../src/screens/item-bank/question/paste/paste-questions.tsx";
 import {
@@ -143,7 +145,7 @@ const THREE = [
   "B. Earth",
 ].join("\n");
 
-/** platform/staff-interface#Three questions, one without an answer */
+/** platform/staff-interface/questions#Three questions, one without an answer */
 test("three questions are shown as they were read, and saved once the right option of the one without an answer is chosen", async () => {
   const { stored, count } = bank();
   const { host, field } = open();
@@ -183,7 +185,7 @@ test("three questions are shown as they were read, and saved once the right opti
   await expect.poll(() => Object.keys(localStorage)).toEqual([]);
 });
 
-/** platform/staff-interface#Explanation of a question without an answer line */
+/** platform/staff-interface/questions#Explanation of a question without an answer line */
 test("an explanation is shown with its question before that is saved, and saved with it", async () => {
   const { stored } = bank();
   const { host, field } = open();
@@ -223,7 +225,7 @@ test("an explanation is shown with its question before that is saved, and saved 
     ]);
 });
 
-/** platform/staff-interface#Saving interrupted */
+/** platform/staff-interface/questions#Saving interrupted */
 test("saving again after the network failed, in a browser that was killed, repeats none of the questions saved", async () => {
   const all = Array.from({ length: 100 }, (_, index) =>
     [
@@ -330,7 +332,7 @@ function lossesOf(host: HTMLElement): readonly HTMLAnchorElement[] {
   return [...(section?.querySelectorAll("a") ?? [])];
 }
 
-/** platform/staff-interface#A picture that was left out is not forgotten */
+/** platform/staff-interface/questions#A picture that was left out is not forgotten */
 test("a question saved without its picture stays in the list, in a browser opened again too, until it was opened or put aside", async () => {
   bank();
   const { host, field } = open();
@@ -439,9 +441,7 @@ test("questions pasted under a topic are each filed there, and one whose topic w
       }
       return Promise.resolve(Response.json({ data: [] }));
     });
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   const { host, field } = open();
   paste(field, THREE.split("\n").slice(0, 8).join("\n"));
   const topic = host.querySelector<HTMLInputElement>("[name=topic]");
@@ -473,7 +473,7 @@ function fieldOf(host: HTMLElement, label: string): HTMLInputElement {
   return named.control;
 }
 
-/** platform/staff-interface#Thirty questions of five points */
+/** platform/staff-interface/questions#Thirty questions of five points */
 test("the points and the topic entered once are those of every question", async () => {
   const { stored, filed } = bank();
   const { host, field } = open();
@@ -521,7 +521,7 @@ test("one question keeps the points entered for it, and none is saved while the 
   ]);
 });
 
-/** platform/staff-interface#Section in which a wrong answer costs a point */
+/** platform/staff-interface/questions#Section in which a wrong answer costs a point */
 test("the page opened with points and a cost of a wrong answer shows both, and keeps its text apart", async () => {
   const { stored } = bank();
   const { host: plain, field: ofPlain } = open();
@@ -551,7 +551,7 @@ test("the page opened with points and a cost of a wrong answer shows both, and k
   expect([...stored.values()]).toMatchObject([{ points: 4, wrong_costs: 1 }]);
 });
 
-/** platform/staff-interface#Seven questions about a passage */
+/** platform/staff-interface/questions#Seven questions about a passage */
 test("questions pasted from the page of a passage are each saved as one about it, and the page names it and leads back to it", async () => {
   const { stored } = bank();
   paste(open().field, THREE);
@@ -602,7 +602,7 @@ const ofFive = (answer: string) =>
     answer,
   ].join("\n");
 
-/** platform/staff-interface#Five options from five points to one */
+/** platform/staff-interface/questions#Five options from five points to one */
 test("a question whose options each give points is saved with those, the most of them for its right option", async () => {
   const { stored } = bank();
   window.history.replaceState(null, "", "?points=4&wrong_costs=1");
@@ -629,7 +629,7 @@ test("a question whose options each give points is saved with those, the most of
   expect(question).not.toHaveProperty("wrong_costs");
 });
 
-/** platform/staff-interface#Letter left out */
+/** platform/staff-interface/questions#Letter left out */
 test("an option left out of the points is named, and the question is saved once they are entered", async () => {
   const { stored, count } = bank();
   const { host, field } = open("id");

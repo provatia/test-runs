@@ -5,9 +5,11 @@
 import type { ReactNode } from "react";
 
 import { RefusedGroup } from "../../../api/refusal.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { textEditorStrings } from "../../../locales/text-editor/strings.ts";
+import {
+  itemBankStrings,
+  textEditorStrings,
+} from "../../../locales/part-strings.ts";
 import {
   part,
   Parts,

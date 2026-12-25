@@ -9,8 +9,8 @@ import { useOperation } from "../../api/operation.ts";
 import { errorAt } from "../../api/refusal.tsx";
 import { Button, TextField } from "../../components/index.ts";
 import { Form, onceSent } from "../../forms/form.tsx";
-import { candidatesStrings } from "../../locales/candidates/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { candidatesStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { Link } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
@@ -53,14 +53,7 @@ export function RegisterCandidate(): ReactNode {
         </p>
       )}
       <div ref={fields}>
-        <Form
-          operation={registering}
-          rules={rules}
-          onSubmit={() => {
-            // The operation shows a refusal, and never rejects.
-            void register();
-          }}
-        >
+        <Form operation={registering} rules={rules} onSubmit={register}>
           <TextField
             label={words.name}
             name="name"

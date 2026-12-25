@@ -1,8 +1,5 @@
 {
   "title": "Once Script and Vocabulary ends, none of its questions opens again; in Listening Comprehension a question left does not open again",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-14T09:00:00+07:00",
     "seed": 1

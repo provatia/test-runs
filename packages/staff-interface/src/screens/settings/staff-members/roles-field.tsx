@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { CheckboxGroup } from "../../../components/index.ts";
 import { useStrings } from "../../../locales/localization.tsx";
-import { settingsStrings } from "../../../locales/settings/strings.ts";
+import { settingsStrings } from "../../../locales/part-strings.ts";
 
 /** The roles, from the one that does the most. */
 export const ROLES: readonly Role[] = [

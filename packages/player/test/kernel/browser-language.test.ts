@@ -6,14 +6,15 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
 import { expect, onTestFinished, test } from "vitest";
 
 // Defines the player.
 import "../../src/index.ts";
 
-import { interceptRequests, placePlayer } from "./placed-player.ts";
+import { interceptRequests, openPlayer } from "./placed-player.ts";
 
 /** Has the browser prefer Indonesian until the test finishes. */
 function preferIndonesian(): void {
@@ -64,9 +65,9 @@ test("an opening of a PNP document that asks for Indonesian, told as slow before
       return send();
     },
   );
-  const shown = placePlayer(
-    providedAttempt("indonesian-interface-slow-opening").candidateSessionToken,
-  );
+  const shown = await openPlayer(PLANETS, {
+    pnpDocument: pnpDocument('<language-of-interface xml:lang="id"/>'),
+  });
   page.player = shown;
   await expect
     .poll(
@@ -84,9 +85,7 @@ test("an opening of a PNP document that asks for Indonesian, told as slow before
 /** player/design-system#Interface language of the browser */
 test("a PNP document that names no interface language is shown in the language the browser prefers", async () => {
   preferIndonesian();
-  const shown = placePlayer(
-    providedAttempt("indonesian-browser").candidateSessionToken,
-  );
+  const shown = await openPlayer(PLANETS);
   await whenShown(shown, '[data-choice-identifier="ChoiceA"]');
   expect(shownLanguage(shown)).toBe("id");
 });

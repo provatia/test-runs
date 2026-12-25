@@ -15,9 +15,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc --project tsconfig.build.json",
+    "build": "openapi-typescript \"../../docs/platform-api/openapi.json\" --immutable --output src/openapi.ts && tsc --project tsconfig.build.json",
     "check-types": "tsc",
-    "generate-types": "node scripts/generate-types.ts",
     "test": "vitest run"
   },
   "devDependencies": {

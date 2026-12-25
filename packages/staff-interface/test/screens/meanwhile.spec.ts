@@ -91,7 +91,7 @@ async function observed(
 }
 
 test.describe("a colleague acts meanwhile", () => {
-  /** platform/staff-interface#Examination closed while its close is asked about */
+  /** platform/staff-interface/actions#Examination closed while its close is asked about */
   test("a question that is open stays the one that was asked when the examination is closed", async ({
     page,
   }) => {
@@ -124,7 +124,7 @@ test.describe("a colleague acts meanwhile", () => {
     expect(made).toEqual([`POST /v1/examinations/${id}/close`]);
   });
 
-  /** platform/staff-interface#Examination published and closed by a colleague */
+  /** platform/staff-interface/examinations#Examination published and closed by a colleague */
   test("the list follows an examination that is published and closed", async ({
     page,
   }) => {
@@ -155,7 +155,7 @@ test.describe("a colleague acts meanwhile", () => {
     expect(await row(words.now).count()).toBe(0);
   });
 
-  /** platform/staff-interface#Candidate who comes as everyone is admitted */
+  /** platform/staff-interface/actions#Candidate who comes as everyone is admitted */
   test("the button that admits everyone admits those the invigilator sees, and nobody who came since", async ({
     page,
     baseURL,
@@ -190,7 +190,7 @@ test.describe("a colleague acts meanwhile", () => {
     ]);
   });
 
-  /** platform/staff-interface#Refused once let in */
+  /** platform/staff-interface/actions#Refused once let in */
   test("a refusal of a candidate admitted meanwhile says that they wait no more, and nothing of their code", async ({
     page,
     baseURL,
@@ -224,7 +224,7 @@ test.describe("a colleague acts meanwhile", () => {
     );
   });
 
-  /** platform/staff-interface#Result that becomes final while the release is asked about */
+  /** platform/staff-interface/actions#Result that becomes final while the release is asked about */
   test("a release releases the results its button counts, and none that became final since", async ({
     page,
     baseURL,
@@ -250,7 +250,7 @@ test.describe("a colleague acts meanwhile", () => {
     ).toHaveLength(1);
   });
 
-  /** platform/staff-interface#Settings changed by two people */
+  /** platform/staff-interface/actions#Settings changed by two people */
   test("settings saved after a colleague's change are refused, shown with the colleague's, and keep what each changed once saved again", async ({
     page,
   }) => {
@@ -292,7 +292,7 @@ test.describe("a colleague acts meanwhile", () => {
     });
   });
 
-  /** platform/staff-interface#Test changed by two authors */
+  /** platform/staff-interface/actions#Test changed by two authors */
   test("of two authors who change a test at the same time, the later is told of the other's version", async ({
     page,
   }) => {
@@ -322,7 +322,7 @@ test.describe("a colleague acts meanwhile", () => {
     await expect(page).toHaveURL(`/item-bank/${id}/versions/3`);
   });
 
-  /** platform/staff-interface#Role taken away meanwhile */
+  /** platform/staff-interface/actions#Role taken away meanwhile */
   test("a name saved after a colleague took a role away is refused, shown without the role, and saved again without giving it back", async ({
     page,
   }) => {
@@ -404,7 +404,7 @@ test.describe("a colleague acts meanwhile", () => {
     await expect(main).toContainText(words.rules.former_staff_member);
   });
 
-  /** platform/staff-interface#One suspended before everyone */
+  /** platform/staff-interface/actions#One suspended before everyone */
   test("a pause of the whole room is not taken back for one who was paused before it", async ({
     page,
     baseURL,
@@ -439,7 +439,7 @@ test.describe("a colleague acts meanwhile", () => {
 });
 
 test.describe("the connection is slow or lost meanwhile", () => {
-  /** platform/staff-interface#Candidates added in quick succession */
+  /** platform/staff-interface/actions#Candidates added in quick succession */
   test("candidates added one after another are all entered, however slow the answers are", async ({
     page,
   }) => {
@@ -465,7 +465,7 @@ test.describe("the connection is slow or lost meanwhile", () => {
     await expect(page.getByRole("main")).toContainText(words.enteredCount(3));
   });
 
-  /** platform/staff-interface#Answer that comes late */
+  /** platform/staff-interface/actions#Answer that comes late */
   test("an answer that comes once the staff member has gone elsewhere leaves them there", async ({
     page,
   }) => {
@@ -505,7 +505,7 @@ test.describe("the connection is slow or lost meanwhile", () => {
     await expect(page.getByRole("link", { name })).toBeVisible();
   });
 
-  /** platform/staff-interface#Connection lost after a mark */
+  /** platform/staff-interface/actions#Connection lost after a mark */
   test("a mark that is recorded as the connection is lost is said to be recorded, and nothing is said of what is left", async ({
     page,
     baseURL,
@@ -578,7 +578,7 @@ test.describe("the connection is slow or lost meanwhile", () => {
     await expect(behind).toHaveCount(0);
   });
 
-  /** platform/staff-interface#Connection lost while signing in again */
+  /** platform/staff-interface/navigation#Connection lost while signing in again */
   anyoneTest(
     "a sign-in again whose answer is lost keeps what was entered, and is tried again",
     async ({ page }) => {
@@ -618,7 +618,7 @@ test.describe("the connection is slow or lost meanwhile", () => {
   );
 });
 
-/** platform/staff-interface#Candidate withdrawn by mistake */
+/** platform/staff-interface/actions#Candidate withdrawn by mistake */
 test("a candidate withdrawn by mistake is entered again by the press that takes it back, with the code they have", async ({
   page,
 }) => {
@@ -646,31 +646,6 @@ test("a candidate withdrawn by mistake is entered again by the press that takes 
   expect(disclosed[0]?.access_code).toBe(codes[0]?.access_code);
 });
 
-/** platform/staff-interface#Candidate taken off a draft by mistake */
-test("a candidate taken off a draft by mistake is entered again by the press that takes it back", async ({
-  page,
-}) => {
-  const words = EXAMINATIONS.examinations;
-  const mark = await importMarkedPackage();
-  const records = await registerMarked(mark, 2);
-  const { id } = await markedDraft(mark);
-  await asStaff("POST", `/v1/examinations/${id}/entries`, {
-    candidate_records: records.map((record) => record.id),
-  });
-  await page.goto(`/examinations/${id}/candidates`);
-  const { name = "" } = records[0] ?? {};
-  const rows = page
-    .getByRole("list", { name: words.entries })
-    .getByRole("listitem");
-  await page.getByRole("button", { name: words.removeCandidate(name) }).click();
-  await expect(toastOf(page)).toContainText(words.removed(name));
-  await expect(rows).toHaveCount(1);
-  await expect(rows).not.toContainText(name);
-  await toastOf(page).getByRole("button", { name: ENGLISH.undo }).click();
-  await expect(rows).toHaveCount(2);
-  await expect(rows.filter({ hasText: name })).toHaveCount(1);
-});
-
 test("a long list stays where it is as a candidate far down is withdrawn", async ({
   page,
 }) => {
@@ -692,7 +667,7 @@ test("a long list stays where it is as a candidate far down is withdrawn", async
 });
 
 test.describe("the screen is left half-way", () => {
-  /** platform/staff-interface#Comment half written */
+  /** platform/staff-interface/actions#Comment half written */
   test("a comment, a note of what happened, and the reason of a correction are there on return, and gone once they are sent", async ({
     page,
     baseURL,
@@ -769,7 +744,7 @@ test.describe("the screen is left half-way", () => {
     );
   });
 
-  /** platform/staff-interface#Signing out with something half entered */
+  /** platform/staff-interface/actions#Signing out with something half entered */
   test("an examination half made is there on return, until it is thrown away, and signing out asks first", async ({
     page,
   }) => {
@@ -803,7 +778,7 @@ test.describe("the screen is left half-way", () => {
     await expect(page.getByText(ENGLISH.restored)).toHaveCount(0);
   });
 
-  /** platform/staff-interface#Signing out with something half entered */
+  /** platform/staff-interface/actions#Signing out with something half entered */
   test("signing out with an examination half made is carried out once it is confirmed", async ({
     page,
     baseURL,
@@ -851,7 +826,7 @@ test.describe("the screen is left half-way", () => {
     await expect(undo).toHaveCount(0);
   });
 
-  /** platform/staff-interface#Refusal after a removal */
+  /** platform/staff-interface/actions#Refusal after a removal */
   test("what was removed is offered back no longer once the test is refused, whose reason is seen whole on a narrow screen", async ({
     page,
   }) => {

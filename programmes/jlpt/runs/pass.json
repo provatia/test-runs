@@ -1,8 +1,5 @@
 {
-  "title": "30 right answers of Language Knowledge・Reading give 90, and 7 of Listening 19, its sectional pass mark: 109 passes",
-  "subject": {
-    "test": "../package/test.xml"
-  },
+  "title": "30 right answers of Language Knowledge・Reading give 90, and 7 of Listening 19, its sectional pass mark: 109 passes, with A, B, and C for the shares of right answers in Vocabulary, Grammar, and Reading",
   "session": {
     "at": "2026-12-06T09:00:00+09:00",
     "seed": 1

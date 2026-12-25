@@ -24,7 +24,7 @@ use crate::image::ItemImages;
 use crate::item_session::{BuiltIn, ItemContent, QTI_CONTEXT};
 use crate::processing::Rule;
 use crate::random::Random;
-use crate::support::{self, ItemSupportError, TestSupportError};
+use crate::unsupported::{self, ItemSupportError, TestSupportError};
 
 /// A test this runtime runs, the section documents its section references
 /// include, and the items its references resolve to, with what the runtime
@@ -192,7 +192,7 @@ impl TestContent {
             adaptive,
             ..
         } = walked;
-        support::check_test(&test, sections).map_err(TestContentError::Unsupported)?;
+        unsupported::check_test(&test, sections).map_err(TestContentError::Unsupported)?;
         let by_reference: BTreeMap<Identifier, &Place> = places
             .iter()
             .map(|place| (place.key.reference.clone(), place))

@@ -1,8 +1,5 @@
 {
   "title": "Each trait of a spoken or a written answer is marked, an answer without a point for its content or its form scores nothing, a question of two skills adds its points to both, each right part of an answer scores and a wrong option or word takes one back, never below 0, and the overall score and those of the four skills convert by the table the package carries",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-04-10T09:00:00+07:00",
     "seed": 1

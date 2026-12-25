@@ -10,23 +10,19 @@ import type {
 } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { useChanging, useLoaded, usePages } from "../../api/loading.ts";
+import { usePages } from "../../api/lists.ts";
+import { useChanging, useLoaded } from "../../api/loading.ts";
 import { type Read, useOperation } from "../../api/operation.ts";
 import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
-import {
-  Button,
-  headingAfter,
-  Popover,
-  Row,
-  TextField,
-} from "../../components/index.ts";
+import { Button, Popover, Row, TextField } from "../../components/index.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { Form, useEntered } from "../../forms/form.tsx";
+import { headingAfter } from "../../heading.ts";
 import { CandidateSearch } from "../../lists/candidate-search.tsx";
 import { Listing } from "../../lists/listing.tsx";
 import { SteadySection } from "../../lists/steady.tsx";
-import { candidatesStrings } from "../../locales/candidates/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { candidatesStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { Link, useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
@@ -57,12 +53,7 @@ function AddMembers({
     <section className="staff-section">
       <h2>{words.addMembers}</h2>
       <RefusalNotice refusal={adding.refusal} isOfRows />
-      <CandidateSearch
-        onAdd={(records) => {
-          // The operation shows a refusal, and never rejects.
-          void add(records);
-        }}
-      />
+      <CandidateSearch onAdd={add} />
     </section>
   );
 }
@@ -98,14 +89,7 @@ function RenameForm({
   return (
     <section className="staff-form">
       <h2>{words.renameGroup}</h2>
-      <Form
-        operation={saving}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void save();
-        }}
-      >
+      <Form operation={saving} rules={rules} onSubmit={save}>
         <TextField
           label={words.groupName}
           description={words.renameGroupDescription}
@@ -149,10 +133,7 @@ function More({ group }: { readonly group: Group }): ReactNode {
             title: words.deleteGroupTitle(group.name),
             consequences: words.deleteGroupConsequences,
           }}
-          onConfirm={() => {
-            // The operation shows a refusal, and never rejects.
-            void remove();
-          }}
+          onConfirm={remove}
         />
       </Popover>
       <RefusalNotice refusal={deleting.refusal} />
@@ -200,10 +181,7 @@ export function GroupScreen({
       `/v1/groups/${id}/members/${record.id}`,
     );
     if (removed !== undefined) {
-      say(words.memberRemoved(record.name), () => {
-        // The operation shows a refusal, and never rejects.
-        void addAgain(record);
-      });
+      say(words.memberRemoved(record.name), () => addAgain(record));
       // The button pressed goes with the row of the member.
       focusAfter({ preventScroll: true });
       members.reload();
@@ -232,10 +210,7 @@ export function GroupScreen({
                   <Button
                     label={words.removeMember(record.name)}
                     variant="text"
-                    onPress={() => {
-                      // The operation shows a refusal, and never rejects.
-                      void remove(record);
-                    }}
+                    onPress={() => remove(record)}
                   >
                     {words.remove}
                   </Button>
@@ -249,12 +224,7 @@ export function GroupScreen({
       </SteadySection>
       {isWriter ? (
         <>
-          <AddMembers
-            group={group}
-            onAdded={() => {
-              members.reload();
-            }}
-          />
+          <AddMembers group={group} onAdded={() => members.reload()} />
           <RenameForm group={group} read={read} onChanged={onChanged} />
         </>
       ) : null}

@@ -3,11 +3,11 @@
 //! and time limits.
 
 use crate::diagnostics::Location;
+use crate::element::read::{Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer};
+use crate::element::{ChildField, element};
 use crate::expression::Expression;
-use crate::read::{Attributes, Children, Read, Reporter};
 use crate::simple_types::{Identifier, Lexical, NonNegative};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
-use crate::xml::Element;
 
 /// The pre-conditions, branch rules, item session control, and time limits
 /// of a test part, a section, or an item reference, each of which may be
@@ -25,18 +25,12 @@ pub struct Controls {
     pub time_limits: Option<TimeLimits>,
 }
 
-impl Controls {
-    /// Reads the controls from the children that may declare them, which
-    /// come next in `children`.
-    pub(crate) fn read(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let pre_conditions = children.each(reporter, "qti-pre-condition", PreCondition::read);
-        let branch_rules = children.each(reporter, "qti-branch-rule", BranchRule::read);
-        let item_session_control = children.read_optional(
-            reporter,
-            "qti-item-session-control",
-            ItemSessionControl::read,
-        );
-        let time_limits = children.read_optional(reporter, "qti-time-limits", TimeLimits::read);
+impl ChildField for Controls {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let pre_conditions = ChildField::read_from(reporter, children);
+        let branch_rules = ChildField::read_from(reporter, children);
+        let item_session_control = ChildField::read_from(reporter, children);
+        let time_limits = ChildField::read_from(reporter, children);
         Ok(Self {
             pre_conditions: pre_conditions?,
             branch_rules: branch_rules?,
@@ -48,14 +42,10 @@ impl Controls {
 
 impl WriteXml for Controls {
     fn write(&self, writer: &mut Writer) {
-        write::each(writer, &self.pre_conditions);
-        write::each(writer, &self.branch_rules);
-        if let Some(item_session_control) = &self.item_session_control {
-            item_session_control.write(writer);
-        }
-        if let Some(time_limits) = &self.time_limits {
-            time_limits.write(writer);
-        }
+        self.pre_conditions.write(writer);
+        self.branch_rules.write(writer);
+        self.item_session_control.write(writer);
+        self.time_limits.write(writer);
     }
 }
 
@@ -70,23 +60,7 @@ pub struct PreCondition {
     pub expression: Expression,
 }
 
-impl PreCondition {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let expression = Expression::read_content_of(reporter, element);
-        Ok(Self {
-            expression: expression?,
-        })
-    }
-}
-
-impl WriteXml for PreCondition {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements("qti-pre-condition", WrittenAttributes::new(), |writer| {
-            self.expression.write(writer);
-        });
-    }
-}
+element!(PreCondition = "qti-pre-condition" [] { expression });
 
 /// A `qti-branch-rule`: a condition evaluated once its test part, section,
 /// or item has been presented, which jumps forward to its target when true.
@@ -106,28 +80,7 @@ pub struct BranchRule {
     pub location: Location,
 }
 
-impl BranchRule {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let target = attributes.required(reporter, "target");
-        attributes.finish(reporter);
-        let expression = Expression::read_content_of(reporter, element);
-        Ok(Self {
-            target: target?,
-            expression: expression?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for BranchRule {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new().with("target", &self.target);
-        writer.elements("qti-branch-rule", attributes, |writer| {
-            self.expression.write(writer);
-        });
-    }
-}
+element!(BranchRule at location = "qti-branch-rule" [target] { expression });
 
 /// A `qti-item-session-control`: constraints on the item sessions of a test
 /// part, a section, or an item reference. A constraint declared nearer the
@@ -157,43 +110,10 @@ pub struct ItemSessionControl {
     pub validate_responses: Option<Lexical<bool>>,
 }
 
-impl ItemSessionControl {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let max_attempts = attributes.optional(reporter, "max-attempts");
-        let show_feedback = attributes.optional(reporter, "show-feedback");
-        let allow_review = attributes.optional(reporter, "allow-review");
-        let show_solution = attributes.optional(reporter, "show-solution");
-        let allow_comment = attributes.optional(reporter, "allow-comment");
-        let allow_skipping = attributes.optional(reporter, "allow-skipping");
-        let validate_responses = attributes.optional(reporter, "validate-responses");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            max_attempts: max_attempts?,
-            show_feedback: show_feedback?,
-            allow_review: allow_review?,
-            show_solution: show_solution?,
-            allow_comment: allow_comment?,
-            allow_skipping: allow_skipping?,
-            validate_responses: validate_responses?,
-        })
-    }
-}
-
-impl WriteXml for ItemSessionControl {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("max-attempts", self.max_attempts.as_ref())
-            .with_optional("show-feedback", self.show_feedback.as_ref())
-            .with_optional("allow-review", self.allow_review.as_ref())
-            .with_optional("show-solution", self.show_solution.as_ref())
-            .with_optional("allow-comment", self.allow_comment.as_ref())
-            .with_optional("allow-skipping", self.allow_skipping.as_ref())
-            .with_optional("validate-responses", self.validate_responses.as_ref());
-        writer.empty("qti-item-session-control", attributes);
-    }
-}
+element!(ItemSessionControl = "qti-item-session-control" [
+    max_attempts, show_feedback, allow_review, show_solution, allow_comment, allow_skipping,
+    validate_responses
+] {});
 
 /// A `qti-time-limits`: the time a candidate is allowed for a test, a test
 /// part, a section, or an item. An item's time is the duration of its
@@ -210,32 +130,6 @@ pub struct TimeLimits {
     pub allow_late_submission: Option<Lexical<bool>>,
 }
 
-impl TimeLimits {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let min_time = attributes
-            .optional(reporter, "min-time")
-            .map(|time| time.map(|NonNegative(time)| time));
-        let max_time = attributes
-            .optional(reporter, "max-time")
-            .map(|time| time.map(|NonNegative(time)| time));
-        let allow_late_submission = attributes.optional(reporter, "allow-late-submission");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            min_time: min_time?,
-            max_time: max_time?,
-            allow_late_submission: allow_late_submission?,
-        })
-    }
-}
-
-impl WriteXml for TimeLimits {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("min-time", self.min_time.as_ref())
-            .with_optional("max-time", self.max_time.as_ref())
-            .with_optional("allow-late-submission", self.allow_late_submission.as_ref());
-        writer.empty("qti-time-limits", attributes);
-    }
-}
+element!(TimeLimits = "qti-time-limits" [
+    min_time as NonNegative, max_time as NonNegative, allow_late_submission
+] {});

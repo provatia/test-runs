@@ -1,8 +1,9 @@
 //! Simple types of the QTI 3.0.1 binding: identifiers, lists of them, and
 //! references to IDs; languages; numbers and booleans that keep the text
 //! they were written as, decimals among them; numbers that a variable or an
-//! identifier may give instead; media types; attributes kept as written;
-//! and the definition of enumerations.
+//! identifier may give instead; media types; shapes and their coordinates;
+//! the images of a `srcset`; views; attributes kept as written; and the
+//! definition of enumerations.
 //!
 //! The binding's types read their text as XML Schema does: whitespace is
 //! the four characters XML names so (space, tab, carriage return, and line
@@ -11,20 +12,32 @@
 mod enumeration;
 mod identifier;
 mod number;
+mod shape;
+pub(crate) mod srcset;
+mod view;
 
 pub(crate) use enumeration::qti_enumeration;
 pub use identifier::{IdReferences, Identifier, IdentifierError, Identifiers};
 pub(crate) use identifier::{is_name_continuation, is_ncname};
 pub use number::{Canonical, Decimal, IntOrIdentifier, Lexical, NumberOrVariable, parse_double};
 pub(crate) use number::{NonNegative, Positive, Sealed, signed_digits};
+pub use shape::{Coords, Shape};
+pub use view::{View, Views};
 
 use std::fmt;
 use std::str::FromStr;
 use std::sync::Arc;
 use thiserror::Error;
 
-use crate::read::FromText;
 use crate::xml;
+
+/// A value read from the text of an attribute or of a simple element.
+pub(crate) trait FromText: Sized {
+    /// What a valid text looks like, completing "expected ...".
+    const EXPECTED: &'static str;
+
+    fn from_text(text: &str) -> Option<Self>;
+}
 
 /// An attribute in another namespace, or one an element accepts without
 /// declaring it, kept as written. Reading keeps none that would run script

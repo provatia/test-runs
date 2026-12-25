@@ -6,9 +6,9 @@ import {
   useFieldIds,
 } from "../../../../components/field-parts.tsx";
 import { TextField } from "../../../../components/index.ts";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { TextEditor } from "../text/text-editor.tsx";
-import type { AnswersProps } from "./fields.tsx";
+import type { AnswersProps } from "./props.ts";
 
 /** The guide by which markers mark the answers to `draft`. */
 function Guide({ draft, place, faults, onChange }: AnswersProps): ReactNode {
@@ -21,9 +21,7 @@ function Guide({ draft, place, faults, onChange }: AnswersProps): ReactNode {
         language={draft.language}
         value={draft.guide}
         isChecked={faults.isChecked}
-        onChange={(guide) => {
-          onChange({ guide });
-        }}
+        onChange={(guide) => onChange({ guide })}
       />
     </div>
   );
@@ -44,18 +42,14 @@ export function Essay(props: AnswersProps): ReactNode {
             inputMode="numeric"
             autoComplete="off"
             value={draft.leastWords}
-            onChange={(leastWords) => {
-              onChange({ leastWords });
-            }}
+            onChange={(leastWords) => onChange({ leastWords })}
           />
           <TextField
             label={words.greatestWords}
             inputMode="numeric"
             autoComplete="off"
             value={draft.greatestWords}
-            onChange={(greatestWords) => {
-              onChange({ greatestWords });
-            }}
+            onChange={(greatestWords) => onChange({ greatestWords })}
           />
         </div>
         <FieldNotes
@@ -82,9 +76,7 @@ export function Spoken(props: AnswersProps): ReactNode {
             inputMode="numeric"
             autoComplete="off"
             value={draft.prepareSeconds}
-            onChange={(prepareSeconds) => {
-              onChange({ prepareSeconds });
-            }}
+            onChange={(prepareSeconds) => onChange({ prepareSeconds })}
             {...faults.at(place("prepare"))}
           />
         </div>
@@ -94,9 +86,7 @@ export function Spoken(props: AnswersProps): ReactNode {
             inputMode="numeric"
             autoComplete="off"
             value={draft.speakSeconds}
-            onChange={(speakSeconds) => {
-              onChange({ speakSeconds });
-            }}
+            onChange={(speakSeconds) => onChange({ speakSeconds })}
             {...faults.at(place("speak"))}
           />
         </div>

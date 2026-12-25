@@ -365,7 +365,7 @@ A colour is written as CSS Object Model serialises a computed colour, as `rgb(25
 
 ### Provatia's driver
 
-`packages/player-components/test/rendering/` runs the fixtures against Provatia's player in Chromium, and `tools/browser-testing/src/actions.ts` says how it performs each action. A fixture without actions runs once; one with actions runs once in each modality:
+`packages/player-components/test/rendering/` runs the fixtures against Provatia's player in Chromium, and `tools/player-testing/src/actions.ts` says how it performs each action. A fixture without actions runs once; one with actions runs once in each modality:
 
 | Modality | Runs | How the candidate acts |
 |---|---|---|

@@ -1,9 +1,7 @@
 //! Items written elsewhere, read as questions, or refused with what a
 //! question would lose.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::Path;
+use std::collections::BTreeMap;
 
 use provatia_platform::content::questions::documents::choices::{PointsFor, ScoredOption};
 use provatia_platform::content::questions::documents::help::{Help, SignedVideo, Translation};
@@ -12,7 +10,6 @@ use provatia_platform::content::questions::documents::points::Points;
 use provatia_platform::content::questions::documents::videos::{Captions, Video};
 use provatia_platform::content::questions::documents::{Answers, Obstacle, Question};
 
-use super::points_shown::fault_of_points;
 use super::scoring::{score_by, several};
 use super::{answer_option, identifier, question};
 
@@ -249,89 +246,4 @@ fn what_a_question_would_lose_is_named() {
         matches!(refused.as_slice(), [Obstacle::Unreadable(_)]),
         "{refused:?}"
     );
-}
-
-/// The path and document of each item of the reference simulations.
-fn reference_items() -> Vec<(String, String)> {
-    let programmes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../programmes");
-    let mut items = Vec::new();
-    for programme in fs::read_dir(programmes).expect("the simulations are listed") {
-        let directory = programme.expect("an entry").path().join("package/items");
-        let Ok(files) = fs::read_dir(directory) else {
-            continue;
-        };
-        for file in files {
-            let path = file.expect("a file").path();
-            if path.extension().is_some_and(|extension| extension == "xml") {
-                let document = fs::read_to_string(&path).expect("the item is read");
-                items.push((path.display().to_string(), document));
-            }
-        }
-    }
-    items.sort();
-    items
-}
-
-/// What of the items of the reference simulations no question holds. An item
-/// that is not read has one of them, and each keeps one from being read.
-const OBSTACLES: [&str; 32] = [
-    "an interaction is missing, which a question of the assessment platform states",
-    "aria-label of qti-text-entry-interaction is nothing a question of the assessment platform states so",
-    "data-questions of qti-assessment-item is nothing a question of the assessment platform states so",
-    "external-scored of qti-outcome-declaration is missing, which a question of the assessment platform states",
-    "identifier of qti-variable is nothing a question of the assessment platform states so",
-    "normal-minimum of qti-outcome-declaration is missing, which a question of the assessment platform states",
-    "placeholder-text of qti-text-entry-interaction is nothing a question of the assessment platform states so",
-    "qti-and is nothing a question of the assessment platform holds there",
-    "qti-base-value is nothing a question of the assessment platform holds there",
-    "qti-correct-response is missing, which a question of the assessment platform states",
-    "qti-correct-response is nothing a question of the assessment platform holds there",
-    "qti-match is missing, which a question of the assessment platform states",
-    "qti-order-interaction is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration CONTENT is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration DEVELOPMENT is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration FORM is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration GRAMMAR is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration LINGUISTIC_RANGE is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration ORAL_FLUENCY is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration PRONUNCIATION is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration SCORE is missing, which a question of the assessment platform states",
-    "qti-outcome-declaration SPELLING is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration VOCABULARY is nothing a question of the assessment platform holds there",
-    "qti-outcome-declaration VOCABULARY_RANGE is nothing a question of the assessment platform holds there",
-    "qti-response-condition is missing, which a question of the assessment platform states",
-    "qti-response-condition is nothing a question of the assessment platform holds there",
-    "qti-response-else is nothing a question of the assessment platform holds there",
-    "qti-set-outcome-value is nothing a question of the assessment platform holds there",
-    "qti-sum is missing, which a question of the assessment platform states",
-    "the item holds the weight IRT_A, measured for it as candidates were given it, which a change of it would make false",
-    "the item holds the weight IRT_B, measured for it as candidates were given it, which a change of it would make false",
-    "the right column of a statement in qti-correct-response is missing, which a question of the assessment platform states",
-];
-
-#[test]
-fn the_items_of_the_reference_simulations_are_read_as_scored_unless_a_named_part_would_be_lost() {
-    let mut reasons = BTreeMap::<Vec<String>, usize>::new();
-    let mut read = BTreeMap::<String, [usize; 2]>::new();
-    for (path, document) in &reference_items() {
-        let programme = path.rsplit('/').nth(3).unwrap_or_default();
-        let [read, all] = read.entry(programme.to_owned()).or_default();
-        *all += 1;
-        match Question::read(document) {
-            Ok(question) => {
-                assert_eq!(fault_of_points(&question, document), None, "{path}");
-                *read += 1;
-            }
-            Err(obstacles) => {
-                let named = obstacles.iter().map(ToString::to_string).collect();
-                *reasons.entry(named).or_default() += 1;
-            }
-        }
-    }
-    println!("items read of all, by programme: {read:?}");
-    for (named, count) in &reasons {
-        println!("{count}: {named:?}");
-    }
-    let named: BTreeSet<_> = reasons.keys().flatten().map(String::as_str).collect();
-    assert_eq!(named, BTreeSet::from(OBSTACLES));
 }

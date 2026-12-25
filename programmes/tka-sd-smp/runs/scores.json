@@ -1,8 +1,5 @@
 {
   "title": "A right answer of each kind scores 1, each subject's points convert to its score from 0 to 100 by the table the package carries, and the practice and the surveys count for nothing",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-04-20T07:00:00+07:00",
     "seed": 1

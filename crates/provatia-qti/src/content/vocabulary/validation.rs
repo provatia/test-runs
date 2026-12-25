@@ -9,7 +9,7 @@ use super::{mathml, ssml};
 use crate::content::{self, HtmlInline, Kind, Recognized};
 use crate::content_inspection::carries_reference;
 use crate::diagnostics::excerpt;
-use crate::read::{self, Reporter};
+use crate::element::read::{self, Reporter};
 use crate::xml::{self, Attribute, Element, Name, Node, XSI};
 
 /// The number of elements a diagnostic names as expected before it gives

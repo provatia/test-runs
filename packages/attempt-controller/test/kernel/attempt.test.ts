@@ -8,9 +8,11 @@ import {
 } from "@provatia/kernel-client";
 import { candidateFileOf } from "@provatia/kernel-testing/candidate-files";
 import {
-  otherCandidateSessionToken,
-  providedAttempt,
-} from "@provatia/kernel-testing/provided";
+  issueCandidateSessionToken,
+  startAttemptOf,
+} from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { OPERATIONS, PLANETS } from "@provatia/kernel-testing/test-packages";
 import { expect, inject, test } from "vitest";
 
 import { fileData } from "../../src/file-response.ts";
@@ -99,9 +101,8 @@ test("the tests run without a DOM in Node.js and with one in the browser", () =>
  * The project that runs in Node.js verifies the second scenario.
  */
 test("a candidate completes an attempt through the controller", async () => {
-  const controller = await open(
-    providedAttempt("completion").candidateSessionToken,
-  );
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
+  const controller = await open(candidateSessionToken);
   try {
     expect(controller.snapshot).toMatchObject({
       state: "in_progress",
@@ -138,7 +139,7 @@ test("a candidate completes an attempt through the controller", async () => {
       failure: undefined,
     });
     expect(
-      await (await connect(otherCandidateSessionToken("completion"))).state(),
+      await (await connect(await issueCandidateSessionToken(attempt))).state(),
     ).toMatchObject({
       state: "completed",
     });
@@ -148,11 +149,10 @@ test("a candidate completes an attempt through the controller", async () => {
 });
 
 test("an ending made from another connection is adopted", async () => {
-  const controller = await open(
-    providedAttempt("ending").candidateSessionToken,
-  );
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
+  const controller = await open(candidateSessionToken);
   try {
-    await (await connect(otherCandidateSessionToken("ending"))).end();
+    await (await connect(await issueCandidateSessionToken(attempt))).end();
     const ended = await firstSnapshot(
       controller,
       (snapshot) => snapshot.state === "completed",
@@ -164,12 +164,11 @@ test("an ending made from another connection is adopted", async () => {
 });
 
 test("a move made from another connection is adopted", async () => {
-  const controller = await open(
-    providedAttempt("position").candidateSessionToken,
-  );
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
+  const controller = await open(candidateSessionToken);
   try {
     await (
-      await connect(otherCandidateSessionToken("position"))
+      await connect(await issueCandidateSessionToken(attempt))
     ).move({
       save: crypto.randomUUID() as SaveId,
       from: "I1" as ItemKey,
@@ -186,9 +185,12 @@ test("a move made from another connection is adopted", async () => {
 });
 
 test("a candidate takes a break after an answer, returns to the question by another connection, and takes a second one", async () => {
-  const controller = await open(
-    providedAttempt("breaks").candidateSessionToken,
-  );
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS, {
+    pnpDocument: pnpDocument(
+      "<environment><breaks>true</breaks></environment>",
+    ),
+  });
+  const controller = await open(candidateSessionToken);
   try {
     expect(controller.snapshot.breaks).toEqual({
       state: "none",
@@ -201,7 +203,7 @@ test("a candidate takes a break after an answer, returns to the question by anot
       breaks: { state: "running" },
       item: undefined,
     });
-    const other = await connect(otherCandidateSessionToken("breaks"));
+    const other = await connect(await issueCandidateSessionToken(attempt));
     const current = (await other.state()).breaks?.current;
     if (current === undefined) {
       throw new Error("the state names no break");
@@ -229,7 +231,9 @@ test("a candidate takes a break after an answer, returns to the question by anot
 });
 
 test("a candidate uploads a file, comments, receives feedback, and reviews the completed attempt", async () => {
-  const { candidateSessionToken } = providedAttempt("operations");
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS, {
+    review_policy: "responses_and_solutions",
+  });
   const controller = await open(candidateSessionToken);
   try {
     expect(controller.snapshot.item).toMatchObject({
@@ -326,7 +330,7 @@ test.runIf(inject("environment") === "node")(
     const { png } = await import("@provatia/media-testing/png");
     const photo = new Blob([new Uint8Array(png(NOISE))], { type: "image/png" });
     expect(photo.size).toBeGreaterThan(TWO_MEBIBYTES);
-    const { candidateSessionToken } = providedAttempt("upload");
+    const { candidateSessionToken } = await startAttemptOf(OPERATIONS);
     const controller = await open(candidateSessionToken);
     try {
       controller.respond(FIRST, RESPONSE, await fileValue(photo, "photo.png"));
@@ -351,7 +355,7 @@ test.runIf(inject("environment") === "node")(
 );
 
 test("a media interaction's plays reach the kernel through the controller's play operation", async () => {
-  const { candidateSessionToken } = providedAttempt("playing");
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS);
   const controller = await open(candidateSessionToken);
   try {
     await controller.navigate({ move: "item", item: MEDIA });
@@ -374,7 +378,7 @@ test("a media interaction's plays reach the kernel through the controller's play
 });
 
 test("a drawing the kernel holds as a file is shown with its bytes when the item is retrieved again", async () => {
-  const { candidateSessionToken } = providedAttempt("drawing");
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS);
   const first = await open(candidateSessionToken);
   let drawing: QtiValue;
   try {

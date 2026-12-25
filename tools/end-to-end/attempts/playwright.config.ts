@@ -1,18 +1,14 @@
 import { defineConfig } from "@playwright/test";
-import { HOST_PAGE } from "@provatia/browser-testing/host-page";
-import { freePort } from "@provatia/browser-testing/ports";
+import { runPort } from "@provatia/browser-testing/ports";
 import { SUITE_CONFIGURATION } from "@provatia/browser-testing/suite-configuration";
+import { HOST_PAGE } from "@provatia/player-testing/host-page";
 
-// The port the host page is served on: free when the run starts, so that
-// runs share a machine. Each worker evaluates this file again with the
-// runner's environment, and so takes the runner's port.
-const hostPagePort = (process.env["PROVATIA_HOST_PAGE_PORT"] ??= String(
-  await freePort(),
-));
+/** The port the host page is served on. */
+const hostPagePort = await runPort("PROVATIA_HOST_PAGE_PORT");
 
 /**
  * The attempts run in Chromium against a running kernel, on the host
- * page of `@provatia/browser-testing`, whose origin differs from the
+ * page of `@provatia/player-testing`, whose origin differs from the
  * kernel's, with the player bundle `pnpm build` writes, which the player's
  * script `serve-page` serves, once `setup.ts` has imported the templates
  * package.

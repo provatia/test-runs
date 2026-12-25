@@ -3,13 +3,13 @@ import { MAX_FILE_BYTES, type QtiValue } from "@provatia/kernel-client";
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { css, html, nothing, type PropertyValues } from "lit";
 
+import { valuesOf } from "../content/response-values.js";
 import { ResponseDelayedEvent, ResponseKeptEvent } from "../events.js";
 import type { Locale } from "../locales/locale.js";
 import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
-import { valuesOf } from "./values.js";
 
 /**
  * Whether a file of the media type `type` is one of `accepted`, media types

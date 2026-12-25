@@ -1,8 +1,9 @@
 /**
- * Those who need the invigilator, each with the button for it: whose attempt
- * is paused or goes on at another computer, and who waits to start, the
- * longest first, beside their photo where the organisation holds photos
- * (`specs/platform/staff-interface` "Photo beside the waiting entry").
+ * Those who need the invigilator, each with the button for it: whose attempt is
+ * paused or goes on at another computer, and who waits to start, the longest
+ * first, beside their photo where the organisation holds photos
+ * (`specs/platform/staff-interface/invigilation` "Photo beside the waiting
+ * entry").
  */
 import type { EntryRefusal, ObservedEntry } from "@provatia/platform-client";
 import { moveFocus } from "@provatia/tokens/presses";
@@ -17,17 +18,18 @@ import {
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import {
+  type Act,
   Button,
-  focusHeading,
   Portrait,
   Row,
   Rows,
 } from "../../../components/index.ts";
-import { minutesSince, shownMinutes } from "../../../language/time.ts";
+import { focusHeading } from "../../../heading.ts";
 import { useSteady } from "../../../lists/steady.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
+import { minutesSince, shownMinutes } from "../../../time/shown.ts";
 import { nameOf, referenceOf } from "./observation.ts";
 import { isNeeding, isStarting, useQueue } from "./queue.ts";
 
@@ -126,10 +128,7 @@ const Need = memo(function Need({
     <Button
       label={words.forCandidate(text, name, reference)}
       variant={variant}
-      onPress={() => {
-        // The operation shows a refusal, and never rejects.
-        void serve(service);
-      }}
+      onPress={() => serve(service)}
     >
       {text}
     </Button>
@@ -212,7 +211,7 @@ export function Needs({
   readonly left: readonly EntryRefusal[];
   readonly onServed: () => void;
   /** Admits those who wait to start, as they are shown. */
-  readonly onAdmitAll: (shown: readonly ObservedEntry[]) => void;
+  readonly onAdmitAll: Act<[shown: readonly ObservedEntry[]]>;
 }): ReactNode {
   const words = examinationsStrings.useStrings().invigilation;
   const { looked, starting, served: gone, came, onTouch } = useQueue(entries);
@@ -241,9 +240,7 @@ export function Needs({
     if (next === undefined) {
       focusHeading();
     } else {
-      moveFocus(() => {
-        next.focus({ preventScroll: true });
-      });
+      moveFocus(() => next.focus({ preventScroll: true }));
     }
   }, [servedLast, list]);
   const served = useCallback(

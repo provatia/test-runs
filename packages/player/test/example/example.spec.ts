@@ -1,10 +1,15 @@
 import { readdirSync } from "node:fs";
 
+import {
+  attemptResult,
+  startAttemptOf,
+} from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import type { Locale } from "@provatia/player-components";
 import { expect, type Page, test } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
-import { attemptResult } from "@provatia/kernel-testing/management";
+import { endTest } from "@provatia/player-testing/end-test";
+import { openHostPage } from "@provatia/player-testing/host-page";
 import { planetsItems } from "@provatia/kernel-testing/planets-package";
 
 import {
@@ -13,7 +18,6 @@ import {
   type Manifest,
   staticImportClosure,
 } from "../../../../scripts/bundles/manifest.ts";
-import { startPlanetsAttempt } from "../started-attempts.ts";
 
 /** The directory of the bundle the host page loads. */
 const BUNDLE = new URL("../../dist/bundle/", import.meta.url);
@@ -22,8 +26,9 @@ const BUNDLE = new URL("../../dist/bundle/", import.meta.url);
  * The PNP document of the example's attempt, which activates the
  * calculator and offers the line reader.
  */
-const PNP_DOCUMENT =
-  '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><line-reader/><calculator-on-screen/><activate-as-option-set><line-reader/></activate-as-option-set><activate-at-initialization-set><calculator-on-screen/></activate-at-initialization-set></access-for-all-pnp>';
+const PNP_DOCUMENT = pnpDocument(
+  "<line-reader/><calculator-on-screen/><activate-as-option-set><line-reader/></activate-as-option-set><activate-at-initialization-set><calculator-on-screen/></activate-at-initialization-set>",
+);
 
 /**
  * The files of the bundle's chunks that hold the code of read-aloud and of
@@ -101,10 +106,9 @@ async function answerPlanets(page: Page): Promise<void> {
 test("the example page of the player guide runs the planets test in Indonesian, in the host's colours, with its calculator and the line reader the PNP document offers", async ({
   page,
 }) => {
-  const { attempt, candidateSessionToken } = await startPlanetsAttempt(
-    "example",
-    PNP_DOCUMENT,
-  );
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS, {
+    pnpDocument: PNP_DOCUMENT,
+  });
   await openHostPage(page, candidateSessionToken);
   const { navigation } = await indonesianStrings(page);
   await page.getByRole("textbox", { name: "Kalkulator" }).fill("687 + 365");
@@ -130,10 +134,9 @@ test("a candidate whose PNP document neither activates nor offers spoken complet
   const chunks = readAloudChunks();
   expect(chunks).not.toEqual([]);
   const downloaded = recordChunks(page);
-  const { candidateSessionToken } = await startPlanetsAttempt(
-    "without-spoken",
-    PNP_DOCUMENT,
-  );
+  const { candidateSessionToken } = await startAttemptOf(PLANETS, {
+    pnpDocument: PNP_DOCUMENT,
+  });
   await openHostPage(page, candidateSessionToken);
   await answerPlanets(page);
   expect([...downloaded].filter((file) => chunks.includes(file))).toEqual([]);
@@ -156,7 +159,10 @@ test("a candidate who completes a test of only choice items downloads the initia
     ...chunkFiles(manifest, choice),
     // What loads once the first item shows.
     ...lateParts.map((file) => `assets/${file}`),
-    ...chunkFiles(manifest, "../player-components/dist/later-components.js"),
+    ...chunkFiles(
+      manifest,
+      "../player-components/dist/shell/later-components.js",
+    ),
     ...chunkFiles(manifest, "../player-components/dist/shell/question-list.js"),
     ...chunkFiles(
       manifest,
@@ -182,7 +188,7 @@ test("a candidate who completes a test of only choice items downloads the initia
     .map(([, { file }]) => file);
   expect(others).not.toEqual([]);
   const downloaded = recordChunks(page);
-  const { candidateSessionToken } = await startPlanetsAttempt("only-choice");
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   await openHostPage(page, candidateSessionToken);
   await answerPlanets(page);
   // The review's code renders its frame once it has loaded, after the end;

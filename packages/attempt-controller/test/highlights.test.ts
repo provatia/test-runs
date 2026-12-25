@@ -1,5 +1,5 @@
-import { storedSaves } from "@provatia/browser-testing/indexed-db";
 import type { AttemptId } from "@provatia/kernel-client";
+import { storedSaves } from "@provatia/player-testing/indexed-db";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
 import {

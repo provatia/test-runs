@@ -9,7 +9,6 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import { snapshotOf } from "../samples/attempts.ts";
 import type { MinimumTimeHold } from "../src/index.ts";
-import { SAVE_STATE_IN_INDICATOR } from "./support.ts";
 
 /** What a story of the notices shows. */
 interface Arguments {
@@ -84,12 +83,6 @@ const META: Meta<Arguments> = {
       focused: NO_CONTROL,
       selected: NO_CONTROL,
       disabled: NO_CONTROL,
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost":
-        "The notice of a lost connection comes after 3 seconds, which a story would wait for; the tests of the notices do.",
-      saved: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_CONTROL,
-      review: "A review has nothing the candidate must know besides.",
     },
   },
   args: {

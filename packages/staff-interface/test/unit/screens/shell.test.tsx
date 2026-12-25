@@ -65,7 +65,7 @@ function headingOf(host: HTMLElement): string | undefined {
   return host.querySelector("h1")?.textContent;
 }
 
-/** platform/staff-interface#Marker signed in */
+/** platform/staff-interface/navigation#Marker signed in */
 test("a marker is shown the marking, and no navigation, since it is all there is", async () => {
   const requests = answerRequests(() => ({ examinations: [] }));
   const host = show(member(["marker"], ["marks:write"]));
@@ -92,7 +92,7 @@ test("the path of an area the roles do not give shows no screen of it", () => {
 // A screen whose code is held is shown by the next frames. React reveals
 // one whose code it had to await 300 ms later at the soonest.
 
-/** platform/staff-interface#Area opened once its link is neared */
+/** platform/staff-interface/loading#Area opened once its link is neared */
 test("an area whose link was pointed at or focused is shown at once when it is opened", async () => {
   answerRequests(() => ({ data: [] }));
   const host = show(member(["invigilator"], INVIGILATOR_SCOPES));
@@ -111,7 +111,7 @@ test("an area whose link was pointed at or focused is shown at once when it is o
   expect(headingOf(host)).toBe("Candidates");
 });
 
-/** platform/staff-interface#Area opened once its link is neared */
+/** platform/staff-interface/loading#Area opened once its link is neared */
 test("a staff member's first screen is shown with its code", async () => {
   answerRequests(() => ({ data: [] }));
   // An author, whose first area no test of this file has shown.

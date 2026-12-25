@@ -166,17 +166,13 @@ export class ProvatiaComment extends LaterElement {
           this.#isEdited = field.value !== (this.comment ?? "");
           this.requestUpdate();
         }}
-        @change=${() => {
-          this.save();
-        }}
+        @change=${() => this.save()}
       ></textarea>
       <button
         class="provatia-button"
         part="save"
         aria-disabled=${this.readOnly ? "true" : "false"}
-        @click=${() => {
-          this.save();
-        }}
+        @click=${() => this.save()}
       >
         ${strings.save}
       </button>

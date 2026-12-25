@@ -2,7 +2,7 @@
   "semantic": {
     "color": {
       "$type": "color",
-      "$description": "Colours of the high-contrast variant, used when the candidate's system asks for more contrast, as docs/design.md decides.",
+      "$description": "Colours of the high-contrast variant, used when the candidate's system asks for more contrast, as docs/interface-design.md decides.",
       "surface": {
         "default": {
           "$value": "{primitive.color.neutral.0}"

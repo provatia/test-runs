@@ -28,9 +28,7 @@ export function useNear<Shown extends Element>(): readonly [
       { rootMargin: MARGIN },
     );
     watching.observe(shown);
-    return () => {
-      watching.disconnect();
-    };
+    return () => watching.disconnect();
   }, [isNear]);
   return [place, isNear];
 }

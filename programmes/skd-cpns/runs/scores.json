@@ -1,8 +1,5 @@
 {
   "title": "Each option scores its weight, an unanswered question 0, each section the sum of its questions, and the total the sum of the sections, with answers changed and questions opened in any order",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1

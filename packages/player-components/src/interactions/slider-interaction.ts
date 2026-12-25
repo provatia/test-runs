@@ -1,13 +1,13 @@
 import { css, html, nothing, type PropertyValues } from "lit";
 import { ref } from "lit/directives/ref.js";
 
+import { responseOf, valuesOf } from "../content/response-values.js";
 import { exposeAria, FIELD_STATES } from "./aria.js";
 import { booleanAttribute } from "./boolean-attribute.js";
 import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
-import { responseOf, valuesOf } from "./values.js";
 
 /** The keys that move a range, which commit the value it shows. */
 const RANGE_KEYS = new Set([

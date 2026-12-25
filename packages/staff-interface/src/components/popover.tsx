@@ -11,7 +11,7 @@ import { moveFocus } from "@provatia/tokens/presses";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 /** The properties of a popover. */
-export interface PopoverProps {
+interface PopoverProps {
   /** What the button that opens it shows. */
   readonly label: ReactNode;
   /** The button's accessible name, when it is another than `label`. */
@@ -85,9 +85,7 @@ export function Popover({
             popover.current?.hidePopover();
           }
         }}
-        onBeforeToggle={() => {
-          setWasOpened(true);
-        }}
+        onBeforeToggle={() => setWasOpened(true)}
         onToggle={(event) => {
           // The event comes some time after the popover has opened: whoever has
           // gone on in it, or elsewhere, by then keeps the focus.

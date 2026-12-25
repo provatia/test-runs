@@ -167,9 +167,7 @@ class Candidate {
       (controller) => {
         if (!page.signal.aborted) {
           this.#controller = controller;
-          controller.subscribe((snapshot) => {
-            this.#see(snapshot);
-          });
+          controller.subscribe((snapshot) => this.#see(snapshot));
           this.#see(controller.snapshot);
         }
       },

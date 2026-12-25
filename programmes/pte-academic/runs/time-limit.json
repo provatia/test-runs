@@ -1,8 +1,5 @@
 {
   "title": "Speaking and Writing closes 84 minutes after it starts, Reading 23 minutes after it and Listening 31 minutes after that, each going on by itself, and no question of an ended part opens again",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-04-10T09:00:00+07:00",
     "seed": 1

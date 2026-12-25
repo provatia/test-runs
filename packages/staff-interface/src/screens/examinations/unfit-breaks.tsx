@@ -1,8 +1,8 @@
 /**
  * What the page of a draft says of the candidates whose breaks may not fit
  * before the end for everyone, with the end that would be late enough
- * (`specs/platform/staff-interface` "Limit of breaks on the examination's
- * form"). It says how many, and never who.
+ * (`specs/platform/staff-interface/examinations` "Limit of breaks on the
+ * examination's form"). It says how many, and never who.
  */
 import type { Examination, ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -10,11 +10,11 @@ import type { ReactNode } from "react";
 import { type Read, useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button, Notice } from "../../components/index.ts";
-import { shownEnd } from "../../language/time.ts";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
 import { useLanguage } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Link } from "../../navigation/routing.tsx";
-import { MINUTE_MILLISECONDS } from "../../time-units.ts";
+import { shownEnd } from "../../time/shown.ts";
+import { MINUTE_MILLISECONDS } from "../../time/units.ts";
 
 /** The first whole minute from `instant` on, as an end is entered. */
 function wholeMinute(instant: string): string {
@@ -87,16 +87,7 @@ export function UnfitBreaksNotice({
       <p>
         {said} {words.breaksFitBy(shown)}
       </p>
-      {changes ? (
-        <Button
-          onPress={() => {
-            // The operation shows a refusal, and never rejects.
-            void move();
-          }}
-        >
-          {words.endLater(shown)}
-        </Button>
-      ) : null}
+      {changes ? <Button onPress={move}>{words.endLater(shown)}</Button> : null}
       <RefusalNotice refusal={moving.refusal} />
     </Notice>
   );

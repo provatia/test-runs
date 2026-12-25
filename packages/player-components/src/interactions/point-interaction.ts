@@ -8,6 +8,7 @@ import {
   type TemplateResult,
 } from "lit";
 
+import { responseOf, valuesOf } from "../content/response-values.js";
 import { activates } from "./activation.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import {
@@ -18,7 +19,6 @@ import {
   type Point,
 } from "./graphic.js";
 import { textAlternativeOf } from "./text-alternative.js";
-import { responseOf, valuesOf } from "./values.js";
 
 /**
  * What the select point and the position object interaction share: the
@@ -211,9 +211,7 @@ export abstract class PointInteraction extends GraphicInteraction {
                   this.place(point);
                 }
               }}
-              @keydown=${(event: KeyboardEvent) => {
-                this.#key(event);
-              }}
+              @keydown=${(event: KeyboardEvent) => this.#key(event)}
               @focus=${(event: FocusEvent) => {
                 this.#showsCursor = (event.target as Element).matches(
                   ":focus-visible",

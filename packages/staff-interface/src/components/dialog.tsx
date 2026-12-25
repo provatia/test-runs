@@ -9,6 +9,7 @@ import { moveFocus } from "@provatia/tokens/presses";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
+import type { Act } from "./act.ts";
 import { Button } from "./button.tsx";
 import { isMeant } from "./meant.ts";
 
@@ -53,9 +54,7 @@ export function Modal({
     return () => {
       // The browser returns the focus as the dialog closes, and not as it
       // is taken from the page.
-      moveFocus(() => {
-        shown?.close();
-      });
+      moveFocus(() => shown?.close());
     };
   }, [isAlert]);
   // At the end of the page, since a dialog within a popover is hidden as the
@@ -96,7 +95,7 @@ export interface DialogProps {
   /** What the button that confirms shows: the operation, as a verb. */
   readonly confirmLabel: string;
   /** What the confirmation does. */
-  readonly onConfirm: () => void;
+  readonly onConfirm: Act;
   /** What the button that cancels shows. */
   readonly cancelLabel: string;
   /** What a press of that button or of the Escape key does. */

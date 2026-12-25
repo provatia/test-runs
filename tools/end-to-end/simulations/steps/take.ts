@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { writeSimulation } from "../../steps/written-simulations.ts";
 import type { Hand } from "./hands.ts";
 
 /**
@@ -29,10 +30,7 @@ const RECORDING = "urn:provatia:interaction:recording";
  * interaction.
  */
 export function kindsOfPackage(programme: string): ReadonlySet<string> {
-  const items = new URL(
-    `../../../../programmes/${programme}/package/items/`,
-    import.meta.url,
-  );
+  const items = new URL("package/items/", writeSimulation(programme));
   const kinds = new Set<string>();
   for (const name of readdirSync(items)) {
     const item = readFileSync(new URL(name, items), "utf8");

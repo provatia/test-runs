@@ -112,7 +112,7 @@ test("a request that asks who the staff member is goes on once they confirm, wit
   ]);
 });
 
-/** platform/staff-interface#Question left */
+/** platform/staff-interface/actions#Question left */
 test("a question left with Escape does nothing, says nothing, and gives the focus back", async () => {
   const { host, done, requests } = resetting();
   buttonOf(host, "Ani").focus();
@@ -183,7 +183,7 @@ test("a request refused with a cookie that was just replaced is sent again, and 
   expect(ended).toBe(1);
 });
 
-/** platform/staff-interface#Others ended at once */
+/** platform/staff-interface/settings#Others ended at once */
 test("one's own staff sessions name their browsers, and all but the one in use are ended at once", async () => {
   const session = (id: string, current: boolean, header: string | null) => ({
     id,

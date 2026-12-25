@@ -2,12 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import { itemMarkup } from "../samples/items.ts";
 import { SubmitItemEvent } from "../src/index.ts";
-import {
-  bodyOf,
-  focusOnceUpdated,
-  NO_READ_ONLY,
-  SAVE_STATE_IN_INDICATOR,
-} from "./support.ts";
+import { bodyOf, focusOnceUpdated } from "./support.ts";
 
 /** What a story of the end-attempt interaction shows. */
 interface Arguments {
@@ -67,13 +62,6 @@ const META: Meta<Arguments> = {
       disabled: "Nothing disables the button.",
       invalid:
         "The response is true once the button is activated, and is never invalid.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the item as submitted, and the button as the Default story does.",
     },
   },
   args: {

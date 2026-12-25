@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from "react";
 
-import { TextField } from "../components/index.ts";
+import { type Act, TextField } from "../components/index.ts";
 import { useStrings } from "../locales/localization.tsx";
 
 /** The digits of a code. */
@@ -19,7 +19,7 @@ export function CodeField({
 }: {
   readonly value: string;
   readonly onChange: (code: string) => void;
-  readonly onWhole?: (code: string) => void;
+  readonly onWhole?: Act<[code: string]>;
   readonly errorMessage?: string | undefined;
 }): ReactNode {
   const { signIn: words } = useStrings();

@@ -13,16 +13,16 @@ import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button } from "../../../components/index.ts";
 import { useDrafts } from "../../../forms/draft-store.tsx";
 import { FileButton } from "../../../forms/file-button.tsx";
-import { shownClock } from "../../../language/time.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
+import { filesOf, ItemShown } from "../../../item/item-shown.tsx";
+import { Recording } from "../../../item/recording.tsx";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
-import { filesOf, ItemShown } from "../../../shown/item-shown.tsx";
-import { Recording } from "../../../shown/recording.tsx";
-import { UnscannedFiles } from "../../../shown/unscanned-files.tsx";
+import { shownClock } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { questionName } from "../question.ts";
+import { UnscannedFiles } from "../unscanned-files.tsx";
 import { markDraft, MarkForm } from "./mark-form.tsx";
 import { awaitingOf, useTaking } from "./taking.ts";
 
@@ -181,13 +181,7 @@ export function TakenResponseScreen({
             </p>
           )}
           <RefusalNotice refusal={returning.refusal} />
-          <Button
-            variant="text"
-            onPress={() => {
-              // The operation shows a refusal, and never rejects.
-              void giveBack();
-            }}
-          >
+          <Button variant="text" onPress={giveBack}>
             {words.return}
           </Button>
           <p>{words.returnPurpose}</p>

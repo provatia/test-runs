@@ -1,12 +1,12 @@
 /**
- * An operation a staff member starts on a screen: one request at a time,
- * its refusal kept until the next, and a request that creates or acts sent
- * again under the same idempotency key, so that one whose answer was lost
- * is carried out once. A press while a request awaits its answer is left out
- * of a form, which would do the same twice, and waits its turn in a list,
- * where it is of another row. A change is made on what the screen read, and
- * is refused when someone changed it since, which the screen then reads
- * again (`specs/platform/staff-interface` "An act is on what was shown").
+ * An operation a staff member starts on a screen: one request at a time, its
+ * refusal kept until the next, and a request that creates or acts sent again
+ * under the same idempotency key, so that one whose answer was lost is carried
+ * out once. A press while a request awaits its answer is left out of a form,
+ * which would do the same twice, and waits its turn in a list, where it is of
+ * another row. A change is made on what the screen read, and is refused when
+ * someone changed it since, which the screen then reads again
+ * (`specs/platform/staff-interface/actions` "An act is on what was shown").
  */
 import type { Answer, RequestOptions } from "@provatia/platform-client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -273,9 +273,7 @@ export function useOperation({
   const refuse = useCallback((...fields: readonly string[]) => {
     setRefusal(fields.length === 0 ? undefined : refusalOf(fields));
   }, []);
-  const refuseFile = useCallback(() => {
-    setRefusal(fileChanged());
-  }, []);
+  const refuseFile = useCallback(() => setRefusal(fileChanged()), []);
   return {
     isPending,
     refusal,

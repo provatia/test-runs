@@ -2,7 +2,9 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { type Locale } from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { INDONESIAN } from "@provatia/player-components/locales";
@@ -10,7 +12,7 @@ import { expect, inject, onTestFinished, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import "../../src/index.ts";
-import { placePlayer, textOf } from "./placed-player.ts";
+import { openPlayer, textOf } from "./placed-player.ts";
 import {
   englishOnly,
   fixedStrings,
@@ -62,17 +64,20 @@ function languageOf(element: Element): string | null {
 }
 
 /**
- * Shows the attempt of `opening` in a player given `given`, or no locale,
- * selects a choice, and checks that every interface string the player then
+ * Opens an attempt whose candidate's PNP document asks for the language `asked`,
+ * or who has none, in a player given `given`, or no locale, selects a choice, and checks that every interface string the player then
  * shows is that of `locale`, marked with its language, and that none is a
  * string of another locale the packages ship.
  */
 async function expectLocaleShown(
-  opening: string,
+  asked: string | undefined,
   locale: Locale,
   given: Locale | undefined = locale,
 ) {
-  const element = placePlayer(providedAttempt(opening).candidateSessionToken);
+  const element = await openPlayer(PLANETS, {
+    pnpDocument:
+      asked && pnpDocument(`<language-of-interface xml:lang="${asked}"/>`),
+  });
   element.locale = given;
   const { strings } = locale;
   await userEvent.click(
@@ -114,41 +119,37 @@ async function expectLocaleShown(
 
 /** player/design-system#Indonesian interface */
 test("a player given the Indonesian locale shows every interface string in Indonesian", async () => {
-  await expectLocaleShown("indonesian", INDONESIAN);
+  await expectLocaleShown(undefined, INDONESIAN);
 });
 
 /** player/design-system#Host-supplied locale */
 test("a player given a locale of a language the packages do not ship shows that locale's strings", async () => {
-  await expectLocaleShown("malay", HOST_LOCALE);
+  await expectLocaleShown(undefined, HOST_LOCALE);
 });
 
 /** player/design-system#Interface language from the PNP document */
 test("a player given no locale shows the interface in the language the attempt's PNP document asks for", async () => {
-  await expectLocaleShown("indonesian-interface", INDONESIAN, undefined);
+  await expectLocaleShown("id", INDONESIAN, undefined);
 });
 
 /** player/design-system#Host locale over the PNP document */
 test("a player given a locale shows the interface in it, whatever language the attempt's PNP document asks for", async () => {
-  await expectLocaleShown("indonesian-interface-english-host", ENGLISH);
+  await expectLocaleShown("id", ENGLISH);
 });
 
 /** player/design-system#Interface language without a locale */
 test("a player given no locale shows the interface in English when the packages ship no locale of the language the PNP document asks for", async () => {
-  await expectLocaleShown("japanese-interface", ENGLISH, undefined);
+  await expectLocaleShown("ja", ENGLISH, undefined);
 });
 
 test("a page that names Indonesian shows the player's first words and first item in Indonesian, and none in English", async () => {
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
   const element = document.createElement("provatia-player");
   element.setAttribute("language", "id");
   element.setAttribute("base-url", inject("kernel"));
-  element.setAttribute(
-    "token",
-    providedAttempt("indonesian-language").candidateSessionToken,
-  );
+  element.setAttribute("token", candidateSessionToken);
   document.body.append(element);
-  onTestFinished(() => {
-    element.remove();
-  });
+  onTestFinished(() => element.remove());
   const english = englishOnly();
   const texts = await textsUntilFirstItem(element);
   expect(texts.filter((text) => english.has(text))).toEqual([]);

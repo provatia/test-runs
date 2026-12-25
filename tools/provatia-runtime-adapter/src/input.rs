@@ -12,7 +12,6 @@ use provatia_qti_runtime::{
     ExternalScore, ItemKey, ItemSession, Move, Restored, StageOutcomes, TestContent, TestSession,
     Timestamp,
 };
-use provatia_service::log::chain;
 use serde_json::Value as Json;
 
 use crate::session::{self, ContentError, OpenSession};
@@ -222,7 +221,7 @@ fn apply_to_test(
             if accepted {
                 *content = content
                     .with_item_version(&key.reference, version)
-                    .map_err(|error| chain(&error))?;
+                    .map_err(|error| session::with_causes(&error))?;
             }
             accepted
         }

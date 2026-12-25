@@ -51,9 +51,7 @@ test("cohort scores that are saved leave the focus on their button, as numbers, 
       }
       return held();
     });
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   const { host } = showScreen(<CohortScores id="exm_1" me={SCORER} />);
   await expect.poll(() => host.querySelectorAll("fieldset").length).toBe(1);
   const field = () =>
@@ -72,7 +70,7 @@ test("cohort scores that are saved leave the focus on their button, as numbers, 
   await expect.poll(() => sent).toEqual(['"500"', '"510"']);
 });
 
-/** platform/staff-interface#Mean of a thousand */
+/** platform/staff-interface/accessibility#Mean of a thousand */
 test("a mean of a thousand is refused with how it is written, and not saved as 1", async () => {
   const words = EXAMINATIONS.results.cohort;
   const sent: string[] = [];
@@ -129,7 +127,7 @@ test("a cohort score removed leaves the focus on the button that adds one", asyn
   expect(document.activeElement).toBe(buttonOf(host, words.add));
 });
 
-/** platform/staff-interface#Cohort scores after a withdrawal */
+/** platform/staff-interface/results#Cohort scores after a withdrawal */
 test("the cohort scores of a closed examination say beside their computation that withdrawn candidates are left out", async () => {
   const words = EXAMINATIONS.results.cohort;
   answerRequests(() => ({

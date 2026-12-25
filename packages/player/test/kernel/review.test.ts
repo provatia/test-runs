@@ -1,7 +1,13 @@
 import { whenShown } from "@provatia/browser-testing/shadow-roots";
 import { nextEvent } from "@provatia/browser-testing/events";
 import type { SaveId } from "@provatia/kernel-client";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import {
+  attemptResult,
+  type Opening,
+  startAttemptOf,
+} from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { OPERATIONS } from "@provatia/kernel-testing/test-packages";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
 import {
   LIMIT_TEST_MILLISECONDS,
@@ -18,6 +24,7 @@ import {
   endTest,
   interceptRequests,
   noticesOf,
+  openPlayer,
   placePlayer,
   textOf,
 } from "./placed-player.ts";
@@ -35,12 +42,15 @@ const ENDING_SECONDS = 15;
 const WRONG = "Think of the colour of rust.";
 
 /**
- * Answers the operations package's I2 with `choice` in a player of the
- * attempt the opening `name` started, ends the attempt, and returns the
+ * Answers the operations package's I2 with `choice` in a player of an
+ * attempt that `opening` sets apart, ends the attempt, and returns the
  * player's review once the kernel's review shows.
  */
-async function reviewOf(name: string, choice: string): Promise<HTMLElement> {
-  const element = placePlayer(providedAttempt(name).candidateSessionToken);
+async function reviewOf(
+  opening: Opening,
+  choice: string,
+): Promise<HTMLElement> {
+  const element = await openPlayer(OPERATIONS, opening);
   await userEvent.click(await whenShown(element, '[part="next"]'));
   await userEvent.click(
     await whenShown(element, `[data-choice-identifier="${choice}"]`),
@@ -85,7 +95,7 @@ async function commentField(
 
 /** player/shell#Review not permitted */
 test("under the review policy none, the player shows that the attempt is complete, with the test feedback of its end", async () => {
-  const review = await reviewOf("review-none", "ChoiceB");
+  const review = await reviewOf({ review_policy: "none" }, "ChoiceB");
   const player = (review.getRootNode() as ShadowRoot).host as HTMLElement;
   expect(textOf(player, ".over")).toBe(
     `${ENGLISH.strings.player.over.ended} ${ENGLISH.strings.player.allSaved}`,
@@ -95,7 +105,7 @@ test("under the review policy none, the player shows that the attempt is complet
 });
 
 test("under the review policy responses, the player shows each item read-only with the candidate's response, and no solution", async () => {
-  const review = await reviewOf("review-responses", "ChoiceB");
+  const review = await reviewOf({ review_policy: "responses" }, "ChoiceB");
   const answered = reviewedItems(review).at(-1);
   await answered?.updateComplete;
   expect(answered?.readOnly).toBe(true);
@@ -108,7 +118,10 @@ test("under the review policy responses, the player shows each item read-only wi
 
 /** player/shell#Review with solutions */
 test("under the review policy responses_and_solutions, the player shows each item read-only with the response, the correct response, the score, and the feedback as its explanation", async () => {
-  const review = await reviewOf("review-solutions", "ChoiceA");
+  const review = await reviewOf(
+    { review_policy: "responses_and_solutions" },
+    "ChoiceA",
+  );
   const [answered, correct, explanation] = reviewedItems(review).slice(-3);
   await answered?.updateComplete;
   await correct?.updateComplete;
@@ -156,7 +169,15 @@ test("the review shows its items at the magnification the PNP document activates
       });
     },
   );
-  const review = await reviewOf("review-supports", "ChoiceB");
+  const review = await reviewOf(
+    {
+      review_policy: "responses",
+      pnpDocument: pnpDocument(
+        '<magnification><all-content zoom-amount="2"/></magnification><glossary-on-screen/><activate-at-initialization-set><magnification/><glossary-on-screen/></activate-at-initialization-set>',
+      ),
+    },
+    "ChoiceB",
+  );
   const [reviewed] = reviewedItems(review);
   if (!reviewed) {
     throw new Error("the review shows no item");
@@ -180,9 +201,7 @@ test("the review shows its items at the magnification the PNP document activates
 
 /** player/shell#Comment allowed */
 test("where the item allows comments, the player saves the candidate's comment and shows it on returning to the item", async () => {
-  const element: ProvatiaPlayer = placePlayer(
-    providedAttempt("commenting").candidateSessionToken,
-  );
+  const element: ProvatiaPlayer = await openPlayer(OPERATIONS);
   const comment = "Question 2 has two correct answers";
   await userEvent.fill(await commentField(element), comment);
   await userEvent.click(await whenShown(element, '[part="save"]'));
@@ -203,9 +222,7 @@ test("where the item allows comments, the player saves the candidate's comment a
 });
 
 test("a comment the candidate leaves without pressing Save is saved with its item, and the next item's field is empty", async () => {
-  const element: ProvatiaPlayer = placePlayer(
-    providedAttempt("commenting-moving-on").candidateSessionToken,
-  );
+  const element: ProvatiaPlayer = await openPlayer(OPERATIONS);
   const comment = "The picture is missing";
   await userEvent.fill(await commentField(element), comment);
   await userEvent.click(await whenShown(element, '[part="next"]'));
@@ -237,7 +254,7 @@ test("a comment being typed as another page starts a break is saved once the can
 
 /** player/shell#Comment typed as the attempt ends */
 test("a comment being typed as the attempt ends is told as not saved, and the end is not told as all saved", async () => {
-  const { candidateSessionToken } = providedAttempt("commenting-after-end");
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS);
   const element: ProvatiaPlayer = placePlayer(candidateSessionToken);
   await userEvent.click(await commentField(element));
   await userEvent.keyboard("The picture is missing");
@@ -257,8 +274,10 @@ test(
   "a comment being typed in the last 5 seconds until the delivery's end is in the result",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { attempt, candidateSessionToken } =
-      await commands.startEndingAttempt(ENDING_SECONDS, true);
+    const { attempt, candidateSessionToken } = await startAttemptOf(
+      OPERATIONS,
+      { endsInSeconds: ENDING_SECONDS },
+    );
     const element: ProvatiaPlayer = placePlayer(candidateSessionToken);
     let isAllSaved: boolean | undefined;
     element.addEventListener(AttemptCompletedEvent.type, ({ allSaved }) => {
@@ -269,7 +288,7 @@ test(
     await expect
       .poll(() => isAllSaved, { timeout: LIMIT_WAIT_MILLISECONDS })
       .toBe(true);
-    const { items } = (await commands.attemptResult(attempt)) as {
+    const { items } = (await attemptResult(attempt)) as {
       items: { comment: string | null }[];
     };
     expect(items[0]?.comment).toBe("The picture is missing");

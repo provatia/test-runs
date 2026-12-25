@@ -7,8 +7,10 @@ use provatia_qti::results::{
 use provatia_qti::{
     BaseType, Cardinality, File, Identifier, Pair, Point, Single, VariableValue, View, Views, xml,
 };
-use provatia_service_testing::validate_against_schema;
 
+use crate::support;
+
+const RESULTS_XSD: &str = "imsqti_resultv3p0_v1p0.xsd";
 const DATESTAMP: &str = "2026-12-05T09:02:11.903Z";
 
 /// Two values of `base_type`, and the text of each.
@@ -184,7 +186,7 @@ fn result(variables: &[Variable]) -> AssessmentResult {
 fn a_result_of_every_base_type_and_cardinality_is_valid_and_holds_each_value() {
     let (variables, texts): (Vec<Variable>, Vec<Vec<&str>>) = variables().into_iter().unzip();
     let document = result(&variables).to_xml();
-    validate_against_schema("imsqti_resultv3p0_v1p0.xsd", &document);
+    support::validate_against(RESULTS_XSD, &[("the result", document.clone())]);
 
     let root = xml::parse(&document).expect("the document reads");
     let mut results = 0;
@@ -238,7 +240,11 @@ fn a_result_of_a_test_alone_and_one_of_nothing_are_valid() {
         test: None,
         items: Vec::new(),
     };
-    for result in [test_alone, nothing] {
-        validate_against_schema("imsqti_resultv3p0_v1p0.xsd", &result.to_xml());
-    }
+    support::validate_against(
+        RESULTS_XSD,
+        &[
+            ("the result of a test alone", test_alone.to_xml()),
+            ("the result of nothing", nothing.to_xml()),
+        ],
+    );
 }

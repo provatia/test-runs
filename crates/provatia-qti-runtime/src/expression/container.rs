@@ -11,7 +11,7 @@ use super::{
     Expression, Parameter, Patterns, Scope, Variables, boolean, compared, evaluate_all,
     evaluate_both, integer,
 };
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// The number of rounds of `qti-repeat`, and of the values it builds, above
 /// which it is NULL, so that a number of repeats written in content bounds

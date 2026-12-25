@@ -26,7 +26,7 @@ import {
   write,
 } from "./support.tsx";
 
-/** platform/staff-interface#Question with nothing opened */
+/** platform/staff-interface/questions#Question with nothing opened */
 test("a new question asks for its text, four options, and the right one, and says what the rest is", async () => {
   const { host, labelled, options } = await open();
   expect(options()).toEqual(["", "", "", ""]);
@@ -233,7 +233,7 @@ test("a question that is refused stays as it was typed", async () => {
   expect(shown.options()).toEqual(["Venus", "Mars", "", ""]);
 });
 
-/** platform/staff-interface#Question half written */
+/** platform/staff-interface/actions#Question half written */
 test("a question half written is there after the browser was killed, with a way to begin anew", async () => {
   const first = await open();
   await write(first);
@@ -348,7 +348,7 @@ test("each language is offered once, under the code that stands for it now", asy
   }
 });
 
-/** platform/staff-interface#To an essay and back */
+/** platform/staff-interface/questions#To an essay and back */
 test("a kind that is returned to is as it was left, and the text was kept throughout", async () => {
   const shown = await open();
   const { host, labelled, options, textOf } = shown;
@@ -356,7 +356,7 @@ test("a kind that is returned to is as it was left, and the text was kept throug
   await userEvent.selectOptions(labelled(ENGLISH.kind), "essay");
   expect(textOf(ENGLISH.text).textContent).toBe("Which planet is red?");
   expect(options()).toEqual([]);
-  /** platform/staff-interface#Range that a candidate has to be told */
+  /** platform/staff-interface/questions#Range that a candidate has to be told */
   expect(host.textContent).toContain(ENGLISH.wordsDescription);
   await userEvent.selectOptions(labelled(ENGLISH.kind), "one_answer");
   expect(textOf(ENGLISH.text).textContent).toBe("Which planet is red?");
@@ -392,7 +392,7 @@ test("a choice that takes the place of a removed one is right for no statement t
   expect(chosen()).toEqual([]);
 });
 
-/** platform/staff-interface#Right answer that may be thousands */
+/** platform/staff-interface/accessibility#Right answer that may be thousands */
 test("a right number that may be meant as thousands says what it counts as", async () => {
   const { host, labelled } = await open();
   await userEvent.selectOptions(labelled(ENGLISH.kind), "typed");
@@ -414,7 +414,7 @@ test("a right number that may be meant as thousands says what it counts as", asy
   expect(host.textContent).not.toContain(ENGLISH.countsAs(1.5, 1500));
 });
 
-/** platform/staff-interface#Author who needs none of them */
+/** platform/staff-interface/questions#Author who needs none of them */
 test("the kinds are six and then more, which are shown each with what candidates do, and one chosen keeps the text and takes the focus to its name", async () => {
   const shown = await open();
   const { host, labelled, textOf } = shown;
@@ -439,9 +439,9 @@ test("the kinds are six and then more, which are shown each with what candidates
   expect(shown.options()).toEqual(["Venus", "Mars", "", ""]);
 });
 
-/** platform/staff-interface#Gaps in a text */
-/** platform/staff-interface#Gap made with the keyboard */
-/** platform/staff-interface#Word deleted by mistake */
+/** platform/staff-interface/questions#Gaps in a text */
+/** platform/staff-interface/questions#Gap made with the keyboard */
+/** platform/staff-interface/questions#Word deleted by mistake */
 test("a word is made a gap with the keyboard, its list takes the focus, and all it had is there again when its deletion is undone", async () => {
   const shown = await open();
   const { host, textOf } = shown;
@@ -611,7 +611,7 @@ function storePicture() {
   );
 }
 
-/** platform/staff-interface#Picture without a description and no right option */
+/** platform/staff-interface/questions#Picture without a description and no right option */
 test("a picture without a description and no right option are two links, each to its field, which says what to enter", async () => {
   storePicture();
   const { host, labelled, textOf, option } = await open();
@@ -677,8 +677,8 @@ function reachable(host: HTMLElement): readonly string[] {
 }
 
 /**
- * platform/staff-interface#Typing while a question is saved
- * platform/staff-interface#Question refused as a whole
+ * platform/staff-interface/actions#Typing while a question is saved
+ * platform/staff-interface/actions#Question refused as a whole
  */
 test.for(["question", "passage"])(
   "a %s takes nothing while it is saved, and is as it was where that is refused",
@@ -726,7 +726,7 @@ test.for(["question", "passage"])(
   },
 );
 
-/** platform/staff-interface#Returned to while it is saved */
+/** platform/staff-interface/actions#Returned to while it is saved */
 test.for(["question", "passage"])(
   "a %s left and returned to while it is saved takes nothing, is saved once, and is shown",
   async (what) => {
@@ -763,7 +763,7 @@ test.for(["question", "passage"])(
   },
 );
 
-/** platform/staff-interface#Two options that read the same */
+/** platform/staff-interface/questions#Two options that read the same */
 test("an option that reads the same as one before it says so, and the question is saved if asked to", async () => {
   const requests = answerRequests((_, body) =>
     body === undefined ? { data: [] } : { id: "itm_1", version: 1 },
@@ -788,7 +788,7 @@ test("an option that reads the same as one before it says so, and the question i
   expect(requests()).toContain("/v1/questions");
 });
 
-/** platform/staff-interface#Answer to a save lost, and the page opened again */
+/** platform/staff-interface/actions#Answer to a save lost, and the page opened again */
 test.for(["as it was", "changed"])(
   "a question whose saving was not answered is saved once, %s when the page is opened again",
   async (how) => {
@@ -845,8 +845,8 @@ test.for(["as it was", "changed"])(
 );
 
 /**
- * platform/staff-interface#Saved before its picture has come
- * platform/staff-interface#Writing goes on while a picture is stored
+ * platform/staff-interface/actions#Saved before its picture has come
+ * platform/staff-interface/actions#Writing goes on while a picture is stored
  */
 test.for(["question", "passage"])(
   "a %s is neither saved nor previewed while a picture of it is stored, whose description then takes the focus from nobody who writes",

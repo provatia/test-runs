@@ -1,6 +1,6 @@
 /**
- * The test templates, under what each is for, and the search that finds one
- * by its words (`specs/platform/staff-interface` "Two ways to a new test").
+ * The test templates, under what each is for, and the search that finds one by
+ * its words (`specs/platform/staff-interface/tests` "Two ways to a new test").
  */
 import type { TemplateSummary, TestTemplates } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
@@ -9,9 +9,11 @@ import { useLoaded } from "../../../api/loading.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Row, Rows } from "../../../components/index.ts";
 import { SearchField } from "../../../lists/search-field.tsx";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { newTestStrings } from "../../../locales/new-test/strings.ts";
+import {
+  itemBankStrings,
+  newTestStrings,
+} from "../../../locales/part-strings.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 

@@ -36,7 +36,7 @@ It follows the standards of its area:
 | HTTP APIs | RFC 9110, problem details of RFC 9457, and the [conventions](docs/platform-api/conventions.md) that `pnpm check-api-conventions` holds |
 | Rust and TypeScript | The Rust API Guidelines, and the lints and the strict compiler settings of the repository. The crates serve this repository alone, so C-DEREF, C-EXAMPLE, C-METADATA, C-NO-OUT, C-QUESTION-MARK, and C-STRUCT-PRIVATE are not asked of them |
 | Security | The [threat model](docs/threat-model.md), and OWASP ASVS 5.0.0 level 2 but for its [departures](docs/threat-model.md#departures-from-asvs) |
-| Interfaces | WCAG 2.2 level AA, Nielsen's ten usability heuristics, plain language as ISO 24495-1 describes it in each locale, and the [design](docs/design.md) of the interfaces |
+| Interfaces | WCAG 2.2 level AA, Nielsen's ten usability heuristics, plain language as ISO 24495-1 describes it in each locale, and the [design](docs/interface-design.md) of the interfaces |
 | Operation | The Twelve-Factor App: configuration in the environment, logs as event streams, stateless processes |
 
 ## Principles

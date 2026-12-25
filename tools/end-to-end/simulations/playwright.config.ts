@@ -1,21 +1,10 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import { defineConfig } from "@playwright/test";
-import { freePort } from "@provatia/browser-testing/ports";
+import { fakeMicrophone } from "@provatia/browser-testing/microphone";
+import { runPort } from "@provatia/browser-testing/ports";
 import { SUITE_CONFIGURATION } from "@provatia/browser-testing/suite-configuration";
 
-// The port the assessment platform is served on, and the directory the runs
-// in a browser write their results to: chosen when the run starts, so that
-// runs share a machine. Each worker evaluates this file again with the
-// runner's environment, and so takes the runner's.
-const port = (process.env["PROVATIA_PLATFORM_TEST_PORT"] ??= String(
-  await freePort(),
-));
-process.env["PROVATIA_SIMULATION_RESULTS"] ??= mkdtempSync(
-  join(tmpdir(), "provatia-simulations-"),
-);
+/** The port the assessment platform is served on. */
+const port = await runPort("PROVATIA_PLATFORM_TEST_PORT");
 
 /**
  * The longest a step waits for the pages to show the next screen or offer a
@@ -45,14 +34,7 @@ export default defineConfig(SUITE_CONFIGURATION, {
     browserName: "chromium",
     baseURL: `http://127.0.0.1:${port}`,
     actionTimeout: SCREEN_MILLISECONDS,
-    // A fake microphone, which the browser grants the recording interaction
-    // of a spoken answer.
-    launchOptions: {
-      args: [
-        "--use-fake-device-for-media-stream",
-        "--use-fake-ui-for-media-stream",
-      ],
-    },
+    launchOptions: fakeMicrophone(true),
   },
   projects: [
     {

@@ -1,8 +1,5 @@
 {
   "title": "The recording of a question of Listening Comprehension plays once, and a second play is refused",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-02-06T08:00:00+07:00",
     "seed": 1

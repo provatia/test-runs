@@ -11,11 +11,8 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import {
-  ButtonLink,
-  type ButtonLinkProps,
-  moveOn,
-} from "../components/index.ts";
+import { ButtonLink, type ButtonLinkProps } from "../components/index.ts";
+import { moveOn } from "../heading.ts";
 import type { Language } from "../locales/locale.ts";
 import { useLanguage } from "../locales/localization.tsx";
 import { listenTo } from "../window-events.ts";
@@ -172,12 +169,8 @@ export function Link({
         onFollow?.();
         follow(to)(event);
       }}
-      onPointerEnter={() => {
-        nearing(to);
-      }}
-      onFocus={() => {
-        nearing(to);
-      }}
+      onPointerEnter={() => nearing(to)}
+      onFocus={() => nearing(to)}
     >
       {children}
     </a>
@@ -197,9 +190,7 @@ export function ActionLink({
       {...link}
       href={to}
       onClick={follow(to)}
-      onNearing={() => {
-        nearing(to);
-      }}
+      onNearing={() => nearing(to)}
     />
   );
 }

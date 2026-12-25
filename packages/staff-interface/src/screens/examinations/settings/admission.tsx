@@ -10,8 +10,8 @@ import {
   TextField,
 } from "../../../components/index.ts";
 import { FileButton } from "../../../forms/file-button.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { QuitPassword } from "../quit-password.tsx";
 import { type FieldsProps, Fixed, SettingsGroup } from "./group.tsx";
 import type { Settings } from "./settings.ts";
@@ -174,9 +174,7 @@ function AdmissionChoices({
           label: words.deviceChecks[check],
         }))}
         value={settings.deviceCheck}
-        onChange={(deviceCheck) => {
-          onChange({ ...settings, deviceCheck });
-        }}
+        onChange={(deviceCheck) => onChange({ ...settings, deviceCheck })}
         {...errorAt(refusal, rules, "/device_check")}
       />
     </>

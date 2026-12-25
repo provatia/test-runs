@@ -227,9 +227,7 @@ export function questionList(
     class="provatia-floating"
     role="group"
     aria-label=${words.list}
-    @keydown=${(event: KeyboardEvent) => {
-      onKey(event, leave);
-    }}
+    @keydown=${(event: KeyboardEvent) => onKey(event, leave)}
   >
     <ol>
       ${listed.map((questions) => {
@@ -274,9 +272,7 @@ export function questionList(
                 : []),
               ...(isFlagged ? [words.states.flagged] : []),
             ].join(", ")}
-            @click=${() => {
-              leave(new NavigateEvent({ move: "item", item }));
-            }}
+            @click=${() => leave(new NavigateEvent({ move: "item", item }))}
           >
             ${title ?? words.numbers(questions)}
           </button>
@@ -291,9 +287,7 @@ export function questionList(
         part="check"
         class="provatia-button"
         aria-disabled=${busy ? "true" : nothing}
-        @click=${() => {
-          leave(new CheckAnswersEvent());
-        }}
+        @click=${() => leave(new CheckAnswersEvent())}
       >
         ${navigation.check}
       </button>

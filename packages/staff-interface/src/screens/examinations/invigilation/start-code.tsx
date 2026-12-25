@@ -11,9 +11,9 @@ import { useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button } from "../../../components/index.ts";
-import { shownClock } from "../../../language/time.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { shownClock } from "../../../time/shown.ts";
 import { OBSERVED_AFTER_MILLISECONDS } from "./observation.ts";
 
 /**
@@ -51,10 +51,9 @@ export function StartCodePanel({
             <p>{mayRelease ? words.toRelease : words.byCoordinator}</p>
             {mayRelease ? (
               <Button
-                onPress={() => {
-                  // The operation shows a refusal, and never rejects.
-                  void release.send<StartCode>("POST", path).then(reload);
-                }}
+                onPress={() =>
+                  release.send<StartCode>("POST", path).then(reload)
+                }
               >
                 {words.release}
               </Button>

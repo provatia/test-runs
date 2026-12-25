@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { DateTimeField } from "../src/components/date-time-field.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /**
  * `DateTimeField` is a day, a month, a year, an hour, and a minute, each a
@@ -18,13 +18,6 @@ const META: Meta<typeof DateTimeField> = {
     absentStates: {
       selected:
         "The field holds the time entered, as the Default story shows, and no selection.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "A date and time field has no read-only state; a time that cannot change is shown as text.",
-      review: NO_RESPONSE,
     },
   },
   args: {

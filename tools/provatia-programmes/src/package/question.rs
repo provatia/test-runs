@@ -1266,7 +1266,7 @@ mod tests {
             json!({}),
         ];
         assert_eq!(
-            scores_of(&format, "items/listening1-01.xml", &answers),
+            scores_of(&written_file(&format, "items/listening1-01.xml"), &answers),
             [2.0, 1.0, 1.0, 0.0, 0.0]
         );
     }

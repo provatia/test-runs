@@ -3,8 +3,6 @@
 //! integer is to a float. Such a rule never gives its variable a value, which
 //! an author learns here.
 
-use std::fmt;
-
 use crate::diagnostics::Location;
 use crate::expression::{
     BinaryOperator, ContainerOperator, Expression, MathFunction, UnaryOperator, VariadicOperator,
@@ -14,36 +12,7 @@ use crate::processing::{Rule, SetElement, each_rule};
 use crate::simple_types::Identifier;
 use crate::test::AssessmentTest;
 use crate::validate::DeclaredVariables;
-use crate::variables::{BaseType, Cardinality};
-
-/// The cardinality and base type of a variable or of the values of an
-/// expression, each `None` where the document does not tell it, or where it
-/// is that of a record, which has no base type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ValueType {
-    /// The cardinality.
-    pub cardinality: Option<Cardinality>,
-    /// The base type.
-    pub base_type: Option<BaseType>,
-}
-
-/// The tokens of the cardinality and the base type, each where it is known:
-/// `single float`.
-impl fmt::Display for ValueType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let cardinality = self.cardinality.map(Cardinality::token);
-        let tokens = cardinality
-            .into_iter()
-            .chain(self.base_type.map(BaseType::token));
-        for (index, token) in tokens.enumerate() {
-            if index > 0 {
-                f.write_str(" ")?;
-            }
-            f.write_str(token)?;
-        }
-        Ok(())
-    }
-}
+use crate::variables::{BaseType, Cardinality, ValueType};
 
 /// A rule that sets a variable to a value the variable cannot hold.
 #[derive(Debug, Clone, PartialEq, Eq)]

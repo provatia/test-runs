@@ -42,11 +42,10 @@
 //! assert!(document.contains("<value>47</value>"));
 //! ```
 
-use crate::content_inspection::Views;
-use crate::simple_types::{Canonical, Identifier};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::simple_types::{Canonical, Identifier, Views};
 use crate::variable_value::VariableValue;
 use crate::variables::{BaseType, Cardinality};
-use crate::write::{WriteXml, Writer, WrittenAttributes};
 use crate::xml::replace_inadmissible;
 
 /// The namespace of Results Reporting 3.0, that of

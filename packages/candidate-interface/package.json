@@ -10,7 +10,7 @@
     "check-types": "tsc",
     "serve": "vite",
     "test": "vitest run",
-    "test-gallery": "playwright test --config test/gallery",
+    "test-gallery": "playwright test --config test/pictures",
     "test-kernel": "playwright test --project=chromium",
     "test-screen-reader": "playwright test --project=screen-reader"
   },
@@ -31,7 +31,7 @@
     "@provatia/browser-testing": "workspace:*",
     "@provatia/kernel-testing": "workspace:*",
     "@provatia/platform-testing": "workspace:*",
-    "axe-core": "catalog:",
+    "@provatia/player-testing": "workspace:*",
     "vite": "catalog:"
   }
 }

@@ -3,11 +3,11 @@ import { type PropertyValues } from "lit";
 
 import { readAloudElement } from "../accessibility/active-supports.js";
 import { languageOf } from "../accessibility/languages.js";
+import { isNull, valuesOf } from "../content/response-values.js";
 import { ResponseChangedEvent } from "../events.js";
 import { DelayedReport } from "./delayed-report.js";
 import { InteractionElement } from "./interaction-element.js";
 import { textResponse, typedStrings } from "./text-response.js";
-import { isNull, valuesOf } from "./values.js";
 
 /** The number base of a text interaction that declares none. */
 const DECIMAL = 10;
@@ -35,9 +35,7 @@ export abstract class TextInteraction extends InteractionElement {
   protected texts: readonly string[] = [];
   /** The response the component reported last, which the fields show. */
   #reported: QtiValue | undefined;
-  readonly #delayed = new DelayedReport(this, () => {
-    this.#report();
-  });
+  readonly #delayed = new DelayedReport(this, () => this.#report());
 
   /** Reports what the candidate has typed since the last report, if any. */
   readResponse(): Promise<void> {

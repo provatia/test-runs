@@ -1,8 +1,5 @@
 {
   "title": "The part closes at 100 minutes, refusing an answer a second later, and the answer given before counts",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1,

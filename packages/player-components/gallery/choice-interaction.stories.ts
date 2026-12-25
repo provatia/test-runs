@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import {
-  type InteractionArguments,
-  NO_READ_ONLY,
-  SAVE_STATE_IN_INDICATOR,
-  showInteraction,
-} from "./support.ts";
+import { type InteractionArguments, showInteraction } from "./support.ts";
 
 /** The prompt and choices of a single-choice question. */
 const PLANET = `
@@ -59,17 +54,6 @@ const META: Meta<Arguments> = {
   title: "Interactions/Choice interaction",
   component: "provatia-choice-interaction",
   render,
-  parameters: {
-    absentStates: {
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the recorded response as selected choices, as the Selected story does.",
-    },
-  },
   args: {
     body: `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">${PLANET}</qti-choice-interaction>`,
     cardinality: "single",

@@ -2,8 +2,9 @@
  * The test of a template: what its parts, times, points, and scores are,
  * which an author reads before they begin, and what is chosen and what is
  * missing of each section, until the test is created
- * (`specs/platform/staff-interface` "Filling a template").
+ * (`specs/platform/staff-interface/tests` "Filling a template").
  */
+import { focusHeading } from "../../../heading.ts";
 import "./new-test.css";
 import type {
   TemplateSection,
@@ -17,7 +18,6 @@ import { useOperation } from "../../../api/operation.ts";
 import { type Refusal, RefusalNotice } from "../../../api/refusal.tsx";
 import {
   Button,
-  focusHeading,
   Highlight,
   Notice,
   Row,
@@ -26,12 +26,14 @@ import {
 } from "../../../components/index.ts";
 import { useSavedDraft } from "../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../forms/form.tsx";
-import { shownDuration } from "../../../language/time.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
+import {
+  itemBankStrings,
+  newTestStrings,
+} from "../../../locales/part-strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { newTestStrings } from "../../../locales/new-test/strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../../navigation/routing.tsx";
+import { shownDuration } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { refusedPointers } from "../assembly/refused.ts";
 import { useFacts, useLackWords } from "./facts.ts";
@@ -257,7 +259,7 @@ function savingOf(template: TestTemplate) {
       },
     }),
     // A test that stands is changed on its own page.
-    changeOf: () => undefined,
+    asChangeOf: () => undefined,
   };
 }
 
@@ -405,7 +407,6 @@ function TestOfTemplate({
     }
     setFault(undefined);
     setSent(filled);
-    // The operation shows a refusal, and never rejects.
     save(({ id }, _, isEarlier) => {
       say(isEarlier ? words.createdBefore : words.created);
       navigate(`/item-bank/${id}`);
@@ -465,9 +466,7 @@ function TestOfTemplate({
                 setFilled(EMPTY);
                 setFault(undefined);
                 creating.refuse();
-                say(words.discarded, () => {
-                  setFilled(filled);
-                });
+                say(words.discarded, () => setFilled(filled));
                 focusHeading();
               }}
             >

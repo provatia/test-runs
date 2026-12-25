@@ -156,9 +156,7 @@ function fromRecord(value: unknown, attempt: AttemptId): HeldSave | undefined {
  */
 function committed(transaction: IDBTransaction): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    transaction.oncomplete = () => {
-      resolve();
-    };
+    transaction.oncomplete = () => resolve();
     transaction.onerror = () => {
       reject(transaction.error ?? new Error("an IndexedDB request failed"));
     };
@@ -227,9 +225,7 @@ async function openDatabase(
       saves.createIndex("attempt", "attempt");
       saves.createIndex("order", ["attempt", "order"]);
     };
-    opening.onsuccess = () => {
-      resolve(opening.result);
-    };
+    opening.onsuccess = () => resolve(opening.result);
     opening.onerror = () => {
       reject(opening.error ?? new Error(`IndexedDB ${name} cannot be opened`));
     };
@@ -266,9 +262,7 @@ export async function forgetHeldResponses(
   }
   await new Promise<void>((resolve, reject) => {
     const deleting = indexedDB.deleteDatabase(name);
-    deleting.onsuccess = () => {
-      resolve();
-    };
+    deleting.onsuccess = () => resolve();
     deleting.onerror = () => {
       reject(deleting.error ?? new Error(`${name} cannot be deleted`));
     };

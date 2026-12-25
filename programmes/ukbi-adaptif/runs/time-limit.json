@@ -1,8 +1,5 @@
 {
   "title": "The first testlet of Merespons Kaidah closes at 5 minutes after it starts, going on to Membaca, and the answer given before counts",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-14T08:00:00+07:00",
     "seed": 1

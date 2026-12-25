@@ -1,10 +1,11 @@
 //! How a section's members are chosen and arranged for each test session:
 //! by selection and ordering rules, or by a CAT engine.
 
+use crate::element::read::{Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{ChildField, ElementType, NamedElement, element};
 use crate::extension::ExtensionElement;
-use crate::read::{Attributes, Children, Read, Reporter};
 use crate::simple_types::{ExtensionAttribute, Identifier, Lexical};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::{Element, QTI};
 
 /// How the members of a section are chosen and arranged for each test
@@ -25,15 +26,13 @@ pub enum SectionAssembly {
     Adaptive(AdaptiveSelection),
 }
 
-impl SectionAssembly {
-    /// Reads the assembly of a section from the children that may declare
-    /// it, which come next in `children`.
-    pub(crate) fn read(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        if let Some(adaptive) = children.optional("qti-adaptive-selection") {
-            return AdaptiveSelection::read(reporter, adaptive).map(SectionAssembly::Adaptive);
+impl ChildField for SectionAssembly {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        if let Some(adaptive) = ChildField::read_from(reporter, children)? {
+            return Ok(SectionAssembly::Adaptive(adaptive));
         }
-        let selection = children.read_optional(reporter, "qti-selection", Selection::read);
-        let ordering = children.read_optional(reporter, "qti-ordering", Ordering::read);
+        let selection = ChildField::read_from(reporter, children);
+        let ordering = ChildField::read_from(reporter, children);
         Ok(SectionAssembly::Rules {
             selection: selection?,
             ordering: ordering?,
@@ -48,12 +47,8 @@ impl WriteXml for SectionAssembly {
                 selection,
                 ordering,
             } => {
-                if let Some(selection) = selection {
-                    selection.write(writer);
-                }
-                if let Some(ordering) = ordering {
-                    ordering.write(writer);
-                }
+                selection.write(writer);
+                ordering.write(writer);
             }
             SectionAssembly::Adaptive(adaptive) => adaptive.write(writer),
         }
@@ -76,31 +71,33 @@ pub struct Selection {
     pub content: Vec<ExtensionElement>,
 }
 
-impl Selection {
+impl NamedElement for Selection {
+    const NAME: &'static str = "qti-selection";
+}
+
+impl ElementType for Selection {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let select = attributes.required(reporter, "select");
         let with_replacement = attributes.optional(reporter, "with-replacement");
         let extensions = attributes.finish_with_namespaced_extensions(reporter, QTI);
-        let content = ExtensionElement::read_children(reporter, element);
+        let mut children = Children::new(reporter, element);
+        let content = ChildField::read_from(reporter, &mut children);
+        children.finish(reporter);
         Ok(Self {
             select: select?,
             with_replacement: with_replacement?,
             extensions,
-            content,
+            content: content?,
         })
     }
-}
 
-impl WriteXml for Selection {
-    fn write(&self, writer: &mut Writer) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes = WrittenAttributes::new()
             .with("select", &self.select)
             .with_optional("with-replacement", self.with_replacement.as_ref())
             .with_extensions(&self.extensions);
-        writer.elements("qti-selection", attributes, |writer| {
-            write::each(writer, &self.content);
-        });
+        writer.children(name, attributes, &[&self.content]);
     }
 }
 
@@ -117,28 +114,30 @@ pub struct Ordering {
     pub content: Vec<ExtensionElement>,
 }
 
-impl Ordering {
+impl NamedElement for Ordering {
+    const NAME: &'static str = "qti-ordering";
+}
+
+impl ElementType for Ordering {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let shuffle = attributes.optional(reporter, "shuffle");
         let extensions = attributes.finish_with_namespaced_extensions(reporter, QTI);
-        let content = ExtensionElement::read_children(reporter, element);
+        let mut children = Children::new(reporter, element);
+        let content = ChildField::read_from(reporter, &mut children);
+        children.finish(reporter);
         Ok(Self {
             shuffle: shuffle?,
             extensions,
-            content,
+            content: content?,
         })
     }
-}
 
-impl WriteXml for Ordering {
-    fn write(&self, writer: &mut Writer) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes = WrittenAttributes::new()
             .with_optional("shuffle", self.shuffle.as_ref())
             .with_extensions(&self.extensions);
-        writer.elements("qti-ordering", attributes, |writer| {
-            write::each(writer, &self.content);
-        });
+        writer.children(name, attributes, &[&self.content]);
     }
 }
 
@@ -163,52 +162,12 @@ pub struct AdaptiveSelection {
     pub metadata_ref: Option<AdaptiveRef>,
 }
 
-impl AdaptiveSelection {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let adaptive_engine_ref =
-            children.required(reporter, "qti-adaptive-engine-ref", AdaptiveRef::read);
-        let mut reference = |name| {
-            children
-                .optional(name)
-                .map(|child| AdaptiveRef::read(reporter, child))
-                .transpose()
-        };
-        let adaptive_settings_ref = reference("qti-adaptive-settings-ref");
-        let usagedata_ref = reference("qti-usagedata-ref");
-        let metadata_ref = reference("qti-metadata-ref");
-        children.finish(reporter);
-        Ok(Self {
-            adaptive_engine_ref: adaptive_engine_ref?,
-            adaptive_settings_ref: adaptive_settings_ref?,
-            usagedata_ref: usagedata_ref?,
-            metadata_ref: metadata_ref?,
-        })
-    }
-}
-
-impl WriteXml for AdaptiveSelection {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements(
-            "qti-adaptive-selection",
-            WrittenAttributes::new(),
-            |writer| {
-                self.adaptive_engine_ref
-                    .write(writer, "qti-adaptive-engine-ref");
-                for (reference, name) in [
-                    (&self.adaptive_settings_ref, "qti-adaptive-settings-ref"),
-                    (&self.usagedata_ref, "qti-usagedata-ref"),
-                    (&self.metadata_ref, "qti-metadata-ref"),
-                ] {
-                    if let Some(reference) = reference {
-                        reference.write(writer, name);
-                    }
-                }
-            },
-        );
-    }
-}
+element!(AdaptiveSelection = "qti-adaptive-selection" [] {
+    adaptive_engine_ref = "qti-adaptive-engine-ref",
+    adaptive_settings_ref = "qti-adaptive-settings-ref",
+    usagedata_ref = "qti-usagedata-ref",
+    metadata_ref = "qti-metadata-ref"
+});
 
 /// A reference of an [`AdaptiveSelection`]: the content of
 /// `qti-adaptive-engine-ref` and of the references to the documents given
@@ -222,24 +181,4 @@ pub struct AdaptiveRef {
     pub href: String,
 }
 
-impl AdaptiveRef {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let href = attributes.required(reporter, "href");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            href: href?,
-        })
-    }
-
-    /// Writes the reference as the element `name`.
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with("href", &self.href);
-        writer.empty(name, attributes);
-    }
-}
+element!(AdaptiveRef [identifier, href] {});

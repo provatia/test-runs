@@ -19,6 +19,7 @@ import {
   type Refusal,
   RefusalNotice,
 } from "../api/refusal.tsx";
+import type { Act } from "../components/index.ts";
 
 /** Whether `one` and `other` hold the same JSON. */
 function isSame(one: unknown, other: unknown): boolean {
@@ -37,13 +38,13 @@ export function onceSent<Value>(
 }
 
 /**
- * A value a staff member enters over `held`, a value as the resource holds
- * it, read with the entity tag `tag`. It follows what is read until it is
- * changed, and again once what is read is the same. Once changed, it stays
- * as entered, and so does the tag of what it was entered over, which a change
- * sends, until the change is refused as `isStale`, after a colleague's: then
- * it is entered over what is read next (`specs/platform/staff-interface` "An
- * act is on what was shown"). Gives the value, what sets it, and that tag.
+ * A value a staff member enters over `held`, a value as the resource holds it,
+ * read with the entity tag `tag`. It follows what is read until it is changed,
+ * and again once what is read is the same. Once changed, it stays as entered,
+ * and so does the tag of what it was entered over, which a change sends, until
+ * the change is refused as `isStale`, after a colleague's: then it is entered
+ * over what is read next (`specs/platform/staff-interface/actions` "An act is
+ * on what was shown"). Gives the value, what sets it, and that tag.
  */
 export function useEntered<Value>(
   held: Value,
@@ -169,7 +170,7 @@ export function Form({
   readonly layout?: keyof typeof LAYOUTS;
   /** Whether its head gives the rules, since no field shows its own. */
   readonly isAlone?: boolean;
-  readonly onSubmit: () => void;
+  readonly onSubmit: Act;
   readonly children: ReactNode;
 }): ReactNode {
   const { refusal } = operation;

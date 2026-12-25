@@ -16,7 +16,7 @@ What an AI agent needs in this repository beyond [CONTRIBUTING.md](CONTRIBUTING.
 
 A feature that starts with an author and ends with a candidate crosses several rows, from the bottom of the layers up: the QTI libraries, the kernel, the player, the assessment platform, its interfaces. What Provatia leaves out on purpose stands in the [proposal](openspec/changes/archive/2026-12-25-provatia/proposal.md) under "Not in this change", and in the [design decision](openspec/changes/archive/2026-12-25-provatia/design.md) "What Provatia leaves out, and why".
 
-Before writing, read the spec, for a screen the [design](docs/design.md) of the interfaces, then the code around the change, then one finished example of the same kind, and follow its form where it keeps CONTRIBUTING. Where it does not, CONTRIBUTING wins, even when every neighbour does otherwise.
+Before writing, read the spec, for a screen the [design](docs/interface-design.md) of the interfaces, then the code around the change, then one finished example of the same kind, and follow its form where it keeps CONTRIBUTING. Where it does not, CONTRIBUTING wins, even when every neighbour does otherwise.
 
 ## Working
 

@@ -13,8 +13,8 @@ import {
 } from "../../../components/index.ts";
 import { AddButtons } from "../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../forms/form.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import type { Offered } from "../offered.ts";
 import { type FieldsProps, Fixed } from "./group.tsx";
 import { type EnteredCut, NEW_CUT } from "./settings.ts";
@@ -87,9 +87,7 @@ function CutFields({
             autoComplete="off"
             isRequired
             value={cut.places}
-            onChange={(places) => {
-              change({ places });
-            }}
+            onChange={(places) => change({ places })}
             {...errorAt(refusal, rules, "/rank/cut/places")}
           />
           <TextField
@@ -100,9 +98,7 @@ function CutFields({
             autoComplete="off"
             isRequired
             value={cut.multiple}
-            onChange={(multiple) => {
-              change({ multiple });
-            }}
+            onChange={(multiple) => change({ multiple })}
             {...errorAt(refusal, rules, "/rank/cut/multiple")}
           />
           <TextField
@@ -112,9 +108,7 @@ function CutFields({
             autoComplete="off"
             isRequired
             value={cut.label}
-            onChange={(label) => {
-              change({ label });
-            }}
+            onChange={(label) => change({ label })}
             {...errorAt(refusal, rules, "/rank/cut/label")}
           />
           {eligible.length === 0 && cut.eligible === "" ? null : (
@@ -133,9 +127,7 @@ function CutFields({
                   label: outcomeName(identifier, declared),
                 })),
               ]}
-              onChange={(chosen) => {
-                change({ eligible: chosen });
-              }}
+              onChange={(chosen) => change({ eligible: chosen })}
               {...errorAt(refusal, rules, "/rank/cut/eligible")}
             />
           )}
@@ -293,9 +285,7 @@ function RankFields({
         <Checkbox
           label={words.rankShown}
           isSelected={settings.rankShown}
-          onChange={(rankShown) => {
-            onChange({ ...settings, rankShown });
-          }}
+          onChange={(rankShown) => onChange({ ...settings, rankShown })}
           {...errorAt(refusal, rules, "/rank/shown_to_candidates")}
         />
       )}

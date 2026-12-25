@@ -19,13 +19,13 @@ import {
   contentChange,
   isContentChanged,
   renewAssets,
-} from "../item/content-changes.js";
-import { qtiElement } from "../item/content-document.js";
+} from "../content/content-changes.js";
+import { qtiElement } from "../content/content-document.js";
 import { defaultRegistry } from "../item/default-registry.js";
 import { RenderingFailedEvent } from "../events.js";
-import { feedbackSection } from "../item/feedback-section.js";
-import { copyLanguage } from "../item/html-subset.js";
-import type { Registry } from "../item/registry.js";
+import { feedbackSection } from "../content/feedback-section.js";
+import { copyLanguage } from "../content/html-subset.js";
+import type { Registry } from "../content/registry.js";
 import { LaterElement } from "./later-element.js";
 
 /**
@@ -328,9 +328,7 @@ export class ProvatiaModalFeedback extends LaterElement {
       class="provatia-floating provatia-dialog"
       aria-labelledby="feedback-label"
       aria-describedby=${this.#feedback.isParagraph ? "sections" : nothing}
-      @close=${() => {
-        this.#readAloud.stop();
-      }}
+      @close=${() => this.#readAloud.stop()}
     >
       <h2
         id="feedback-label"
@@ -350,9 +348,7 @@ export class ProvatiaModalFeedback extends LaterElement {
           lang=${language}
           @click=${(event: Event) => {
             const button = event.currentTarget as HTMLElement;
-            moveFocus(() => {
-              button.closest("dialog")?.close();
-            });
+            moveFocus(() => button.closest("dialog")?.close());
           }}
         >
           ${close}

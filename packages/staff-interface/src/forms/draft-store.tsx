@@ -168,9 +168,7 @@ function createStore(owner: string): Store {
   return {
     read: (key) => drafts.get(key)?.draft,
     sent: (key) => drafts.get(key)?.sent,
-    keep: (key, draft) => {
-      keepSent(key, draft, drafts.get(key)?.sent);
-    },
+    keep: (key, draft) => keepSent(key, draft, drafts.get(key)?.sent),
     keepSent,
     discard: (key) => {
       drafts.delete(key);

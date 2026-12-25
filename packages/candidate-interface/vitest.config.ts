@@ -5,5 +5,5 @@ import { defineConfig } from "vitest/config";
 // pages show run in a browser, against a kernel and the assessment platform
 // (`playwright.config.ts`).
 export default defineConfig({
-  test: { ...TEST_WAITS, include: ["test/**/*.test.ts"] },
+  test: { ...TEST_WAITS, include: ["test/unit/**/*.test.ts"] },
 });

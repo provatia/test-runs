@@ -15,8 +15,8 @@ import {
   useLanguageOptions,
 } from "../../language/languages.ts";
 import { isNamed } from "../../language/named.ts";
-import { accessNeedsStrings } from "../../locales/access-needs/strings.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { accessNeedsStrings } from "../../locales/part-strings.ts";
 import { Details } from "../form.tsx";
 import {
   type EnteredNeeds,
@@ -215,9 +215,7 @@ function SupportField({
             value={value.setting}
             refusal={refusal}
             pointer={pointer}
-            onChange={(setting) => {
-              onChange({ ...value, setting });
-            }}
+            onChange={(setting) => onChange({ ...value, setting })}
           />
           {isStartAsked ? (
             <RadioGroup
@@ -318,9 +316,7 @@ function TimeFields({
           label: words.times[time],
         }))}
         value={value.time}
-        onChange={(time) => {
-          onChange({ ...value, time });
-        }}
+        onChange={(time) => onChange({ ...value, time })}
       />
       {value.time === "share" ? (
         <TextField
@@ -330,9 +326,7 @@ function TimeFields({
           autoComplete="off"
           isRequired
           value={value.percent}
-          onChange={(percent) => {
-            onChange({ ...value, percent });
-          }}
+          onChange={(percent) => onChange({ ...value, percent })}
           {...errorOf("multiplier")}
         />
       ) : null}
@@ -343,9 +337,7 @@ function TimeFields({
           autoComplete="off"
           isRequired
           value={value.minutes}
-          onChange={(minutes) => {
-            onChange({ ...value, minutes });
-          }}
+          onChange={(minutes) => onChange({ ...value, minutes })}
           {...errorOf("minutes")}
         />
       ) : null}
@@ -353,9 +345,7 @@ function TimeFields({
         label={words.breaks}
         description={words.breaksDescription}
         isSelected={value.breaks}
-        onChange={(breaks) => {
-          onChange({ ...value, breaks });
-        }}
+        onChange={(breaks) => onChange({ ...value, breaks })}
       />
     </>
   );
@@ -386,9 +376,7 @@ export function NeedFields(props: NeedFieldsProps<EnteredNeeds>): ReactNode {
         pointer={pointer}
         isStartAsked
         othersGiven={value.interfaceLanguages === "" ? 0 : 1}
-        onChange={(supports) => {
-          onChange({ ...value, supports });
-        }}
+        onChange={(supports) => onChange({ ...value, supports })}
       >
         <Select
           label={words.interfaceLanguage}

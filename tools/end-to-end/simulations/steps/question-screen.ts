@@ -3,7 +3,7 @@
  * several testing programmes share.
  */
 import { expect, type Page } from "@playwright/test";
-import { checkAnswers } from "@provatia/browser-testing/end-test";
+import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import { endControl, option, place } from "../../steps/simulation.ts";
 import type { Runs } from "./runs.ts";

@@ -1,7 +1,7 @@
 /**
  * Withdrawing the candidate of a result after the close, and the way back:
  * what follows for the result, its score report, and the ranks, and the
- * reason, which stays with the result (`specs/platform/staff-interface`
+ * reason, which stays with the result (`specs/platform/staff-interface/results`
  * "Result withdrawn after the close").
  */
 import type { Entry, ResultOfOneAttempt } from "@provatia/platform-client";
@@ -13,11 +13,11 @@ import { useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
 import { Button, Notice, TextField } from "../../../components/index.ts";
 import { Form } from "../../../forms/form.tsx";
-import { shownMoment } from "../../../language/time.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
+import { shownMoment } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 
 /** The lines the reason starts with. */
@@ -115,9 +115,8 @@ export function WithdrawalScreen({
       <Form
         operation={changing}
         rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void changing
+        onSubmit={() =>
+          changing
             .send<Entry>(
               "POST",
               `/v1/examinations/${examination}/entries/${entry}/${action}`,
@@ -128,8 +127,8 @@ export function WithdrawalScreen({
                 say(words.done(name));
                 navigate(parent.to);
               }
-            });
-        }}
+            })
+        }
       >
         <TextField
           label={label}

@@ -2,12 +2,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, expect, test } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
-import {
-  deliverPackage,
-  startAttempt,
-  TEMPLATES,
-} from "@provatia/kernel-testing/management";
+import { openHostPage } from "@provatia/player-testing/host-page";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { TEMPLATES } from "@provatia/kernel-testing/test-packages";
 
 import {
   answerSum,
@@ -35,11 +32,7 @@ function filesHolding(directory: string, text: string): string[] {
 test("a candidate who ends an attempt and goes back leaves no answer of the kernel but assets in the browser's cache", async ({
   baseURL,
 }) => {
-  const delivery = await deliverPackage(TEMPLATES);
-  const { candidateSessionToken } = await startAttempt(
-    delivery,
-    `shared-${Date.now()}`,
-  );
+  const { candidateSessionToken } = await startAttemptOf(TEMPLATES);
   const profile = mkdtempSync(join(tmpdir(), "provatia-profile-"));
   const browser = await chromium.launchPersistentContext(profile, {
     ...(baseURL === undefined ? {} : { baseURL }),

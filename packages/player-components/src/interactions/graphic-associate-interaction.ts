@@ -124,9 +124,7 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
                   aria-pressed=${String(this.#pairing.picked === hotspot)}
                   aria-disabled=${this.readOnly || !associations.mayTakePart(hotspot) ? "true" : nothing}
                   tabindex="0"
-                  @click=${() => {
-                    this.#pairing.press(hotspot);
-                  }}
+                  @click=${() => this.#pairing.press(hotspot)}
                   @keydown=${(event: KeyboardEvent) => {
                     if (activates(event)) {
                       this.#pairing.press(hotspot);
@@ -142,9 +140,7 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
     )}
     ${this.#pairing.pairsTemplate(
       (identifier) => this.#hotspots.get(identifier)?.label ?? identifier,
-      (index) => {
-        this.#remove(index);
-      },
+      (index) => this.#remove(index),
     )}
     ${this.messagesTemplate()}`;
   }

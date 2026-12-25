@@ -1,8 +1,5 @@
 {
   "title": "A right answer scores 1, and a wrong one and none 0: 3 in Penalaran Verbal, 2 in Penalaran Kuantitatif, 1 in Pemecahan Masalah, and 6 in all, with an answer changed and questions opened in any order",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-05-04T08:30:00+07:00",
     "seed": 1

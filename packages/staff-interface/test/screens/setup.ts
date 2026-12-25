@@ -9,6 +9,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runPort } from "@provatia/browser-testing/ports";
 import { startPlatform } from "@provatia/platform-testing/platform";
 import { enrolledAdministrator } from "@provatia/platform-testing/staff-members";
 import {
@@ -23,7 +24,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   const directory = mkdtempSync(join(tmpdir(), "provatia-operations-"));
   process.env["PROVATIA_OPERATIONS_RECORD"] = join(directory, "record");
   const stop = await startPlatform(
-    process.env["PROVATIA_STAFF_INTERFACE_PORT"] ?? "",
+    await runPort("PROVATIA_STAFF_INTERFACE_PORT"),
   );
   try {
     await signInForTests(

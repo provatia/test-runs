@@ -1,8 +1,5 @@
 {
   "title": "In Listening a question left does not open again",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-12T09:00:00+07:00",
     "seed": 1,

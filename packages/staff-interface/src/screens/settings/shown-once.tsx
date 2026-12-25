@@ -1,7 +1,7 @@
 /**
  * A link or a secret the API discloses once, to be copied and handed on.
  * Only the screen that asked for it holds it, so it is gone once that
- * screen is left (`specs/platform/staff-interface` "Secrets are shown
+ * screen is left (`specs/platform/staff-interface/settings` "Secrets are shown
  * once").
  */
 import type { ReactNode } from "react";

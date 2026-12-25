@@ -5,7 +5,7 @@ import { Select } from "../../../components/index.ts";
 import { Details } from "../../../forms/form.tsx";
 import { useLanguageOptions } from "../../../language/languages.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { questionStrings } from "../../../locales/question/strings.ts";
+import { questionStrings } from "../../../locales/part-strings.ts";
 
 /** The language of what was saved last while the page is open. */
 let lastLanguage: string | undefined;

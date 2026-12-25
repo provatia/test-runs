@@ -1,7 +1,7 @@
 import { voiceOverTest as test } from "@guidepup/playwright";
 import { expect } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
 import { expectSpoken } from "@provatia/browser-testing/voice-over";
+import { openHostPage } from "@provatia/player-testing/host-page";
 
 import { startAttemptWithBreaks } from "../kernel/attempt-commands.ts";
 

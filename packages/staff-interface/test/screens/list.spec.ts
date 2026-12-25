@@ -9,7 +9,7 @@ import {
   administratorTest as test,
 } from "./support.ts";
 
-/** platform/staff-interface#Candidate waits in one of several examinations */
+/** platform/staff-interface/examinations#Candidate waits in one of several examinations */
 test("an open examination with a candidate who waits stands under Now and leads to its room, and a draft under Next", async ({
   page,
   baseURL,

@@ -10,7 +10,7 @@ use provatia_qti::{Identifier, MimeType, Single, VariableValue};
 use super::super::graphic;
 use super::{Bound, Interaction, InvalidResponse};
 use crate::image::ItemImages;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// A file of one of the media types `accepted`, in lower case, each of
 /// which may be a whole type, as `audio/*`, or of any media type when

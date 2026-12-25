@@ -1,5 +1,5 @@
 /** What a question of an examination is called. */
-import type { ExaminationsStrings } from "../../locales/examinations/strings.ts";
+import type { ExaminationsStrings } from "../../locales/part-strings.ts";
 
 /**
  * The name of the question `number` of its test, or its title in a test

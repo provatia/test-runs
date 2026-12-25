@@ -38,10 +38,9 @@ pub(crate) fn run(fixtures: &[Fixture], adapter: &mut dyn Adapter) -> Result<Rep
     Ok(Report::new(fixtures, results))
 }
 
-/// Runs each of `scripts`, a runtime fixture outside `conformance/fixtures`
-/// given by the path of its file, against the adapter that `command`
-/// starts, and gives its verdict, in order. An error means a script could not
-/// be read, or the adapter could no longer be talked to.
+/// Runs each of `scripts`, the file of a runtime fixture that names no
+/// `subject`, on the test document `test`, against the adapter that `command`
+/// starts, and gives its verdict, in order.
 ///
 /// # Errors
 ///
@@ -49,17 +48,20 @@ pub(crate) fn run(fixtures: &[Fixture], adapter: &mut dyn Adapter) -> Result<Rep
 /// to.
 pub fn run_scripts(
     scripts: &[PathBuf],
+    test: &Path,
     command: &[String],
 ) -> std::result::Result<Vec<Verdict>, Box<dyn std::error::Error>> {
     let mut adapter = adapter::Process::spawn(command, adapter::DEADLINE)?;
     scripts
         .iter()
         .map(|path| {
+            let mut document: Map<String, Value> = serde_json::from_str(&crate::read(path)?)
+                .map_err(|error| format!("{}: {error}", path.display()))?;
+            document.insert("subject".to_owned(), json!({ "test": test }));
             let fixture = Fixture {
                 id: FixtureId::new(path.to_string_lossy()),
                 directory: path.parent().unwrap_or(Path::new(".")).to_path_buf(),
-                document: serde_json::from_str(&crate::read(path)?)
-                    .map_err(|error| format!("{}: {error}", path.display()))?,
+                document: document.into(),
             };
             run_fixture(&fixture, &mut adapter)
         })

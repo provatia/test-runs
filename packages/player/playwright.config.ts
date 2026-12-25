@@ -1,19 +1,17 @@
 import { defineConfig } from "@playwright/test";
-import { HOST_PAGE } from "@provatia/browser-testing/host-page";
-import { freePort } from "@provatia/browser-testing/ports";
-import { SUITE_CONFIGURATION } from "@provatia/browser-testing/suite-configuration";
+import { runPort } from "@provatia/browser-testing/ports";
+import {
+  SCREEN_READER_PROJECT,
+  SUITE_CONFIGURATION,
+} from "@provatia/browser-testing/suite-configuration";
 import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
+import { HOST_PAGE } from "@provatia/player-testing/host-page";
 
-// The ports `scripts/serve-page.ts` serves the host page of the tests and
-// the player guide's example page on: free when the run starts, so that
-// runs share a machine. Each worker evaluates this file again with the
-// runner's environment, and so takes the runner's ports.
-const hostPagePort = (process.env["PROVATIA_HOST_PAGE_PORT"] ??= String(
-  await freePort(),
-));
-const examplePort = (process.env["PROVATIA_EXAMPLE_PORT"] ??= String(
-  await freePort(),
-));
+/** The port `scripts/serve-page.ts` serves the host page of the tests on. */
+const hostPagePort = await runPort("PROVATIA_HOST_PAGE_PORT");
+
+/** The one it serves the player guide's example page on. */
+const examplePort = await runPort("PROVATIA_EXAMPLE_PORT");
 
 /** The size of a small phone. */
 const SMALL_SCREEN = { width: 320, height: 560 };
@@ -78,16 +76,12 @@ export default defineConfig(SUITE_CONFIGURATION, {
       use: { baseURL: `http://127.0.0.1:${hostPagePort}` },
     },
     {
-      name: "screen-reader",
-      testDir: "test/screen-reader",
-      // VoiceOver runs once per machine and reads the window in front, so
-      // its tests run one at a time in a browser with a window. The walk
-      // through the sample test took 4.6 minutes on macOS 27.
-      workers: 1,
+      ...SCREEN_READER_PROJECT,
+      // The walk through the sample test took 4.6 minutes on macOS 27.
       timeout: 10 * 60 * 1000,
       use: {
+        ...SCREEN_READER_PROJECT.use,
         baseURL: `http://127.0.0.1:${hostPagePort}`,
-        headless: false,
       },
     },
     {

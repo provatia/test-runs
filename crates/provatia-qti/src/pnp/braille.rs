@@ -3,9 +3,9 @@
 use super::support::{AccessMode, read_access_modes, write_access_modes};
 use super::vocabulary::{BrailleGrade, BrailleType, DeliveryMode, Extensible, MathType};
 use super::{defaulted, pnp_local, unordered, write_defaulted, write_value};
-use crate::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::simple_types::Language;
-use crate::write::{WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 /// `braille`: braille devices.
@@ -22,7 +22,7 @@ pub struct Braille {
 impl Braille {
     pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
-        let xml_lang = attributes.optional_xml(reporter, "lang");
+        let xml_lang = attributes.optional(reporter, "xml:lang");
         attributes.finish(reporter);
         let mut children = Children::new(reporter, element);
         let replaces = read_access_modes(reporter, element, &mut children);

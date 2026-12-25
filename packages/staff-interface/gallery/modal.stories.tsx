@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 
 import { Button } from "../src/components/button.tsx";
 import { Modal, type ModalProps } from "../src/components/dialog.tsx";
-import { NO_RESPONSE, RightToLeftPage } from "./support.tsx";
+import { RightToLeftPage } from "./support.tsx";
 
 /** Why the modal has no story of a state of a field. */
 const NO_VALUE = "A modal holds no value of its own.";
@@ -11,18 +11,10 @@ const NO_VALUE = "A modal holds no value of its own.";
 /** The modal of `props`, open, over the button that opens it again. */
 function OpenedModal(props: ModalProps): ReactNode {
   const [isOpen, setIsOpen] = useState(true);
-  const close = () => {
-    setIsOpen(false);
-  };
+  const close = () => setIsOpen(false);
   return (
     <>
-      <Button
-        onPress={() => {
-          setIsOpen(true);
-        }}
-      >
-        Preview
-      </Button>
+      <Button onPress={() => setIsOpen(true)}>Preview</Button>
       {isOpen ? (
         <Modal {...props} onCancel={close}>
           <div className="provatia-dialog-actions">
@@ -56,12 +48,6 @@ const META: Meta<typeof Modal> = {
       selected: NO_VALUE,
       disabled: "A modal that cannot be opened is not shown.",
       invalid: NO_VALUE,
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": NO_VALUE,
-      review: NO_RESPONSE,
     },
   },
   args: {

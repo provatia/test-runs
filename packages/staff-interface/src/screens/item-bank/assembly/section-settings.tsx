@@ -5,8 +5,8 @@ import type { Refusal } from "../../../api/refusal.tsx";
 import { Checkbox, TextField } from "../../../components/index.ts";
 import { Details } from "../../../forms/form.tsx";
 import { sentenceCase } from "../../../language/sentence-case.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import type { Draft, DraftSection } from "./draft.ts";
 import { GivenFields } from "./given.tsx";
 import { InstructionsField } from "./instructions.tsx";
@@ -59,9 +59,7 @@ export function SectionSettings({
         ) || sentenceCase(words.said.isUsual, language)
       }
       refusal={refusal}
-      onOpen={() => {
-        setWasOpened(true);
-      }}
+      onOpen={() => setWasOpened(true)}
     >
       {isAsked && !isSet ? (
         <TextField
@@ -70,9 +68,7 @@ export function SectionSettings({
           name={`time-limit-${name}`}
           autoComplete="off"
           value={section.timeLimit}
-          onChange={(timeLimit) => {
-            onChange({ timeLimit });
-          }}
+          onChange={(timeLimit) => onChange({ timeLimit })}
           {...(members.includes("time_limit_seconds")
             ? { errorMessage: words.rules.timeLimit }
             : {})}
@@ -83,9 +79,7 @@ export function SectionSettings({
           label={words.closesBefore}
           description={words.closesBeforeDescription}
           isSelected={section.closesBefore}
-          onChange={(closesBefore) => {
-            onChange({ closesBefore });
-          }}
+          onChange={(closesBefore) => onChange({ closesBefore })}
         />
       )}
       {isSet ? null : (
@@ -105,9 +99,7 @@ export function SectionSettings({
           inputMode="decimal"
           autoComplete="off"
           value={section.passScore}
-          onChange={(passScore) => {
-            onChange({ passScore });
-          }}
+          onChange={(passScore) => onChange({ passScore })}
           {...(members.includes("pass_score")
             ? { errorMessage: words.rules.sectionPassScore }
             : {})}
@@ -116,9 +108,7 @@ export function SectionSettings({
       <RulesFields
         rules={section.rules}
         explanations={explanations}
-        onChange={(rules) => {
-          onChange({ rules });
-        }}
+        onChange={(rules) => onChange({ rules })}
       />
       {isAsked && !isSet ? (
         <InstructionsField
@@ -126,9 +116,7 @@ export function SectionSettings({
           description={words.sectionInstructions}
           isRefused={members.includes("instructions")}
           wasOpened={wasOpened}
-          onChange={(instructions) => {
-            onChange({ instructions });
-          }}
+          onChange={(instructions) => onChange({ instructions })}
         />
       ) : null}
     </Details>

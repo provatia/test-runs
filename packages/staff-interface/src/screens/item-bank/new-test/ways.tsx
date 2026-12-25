@@ -1,14 +1,16 @@
 /**
  * The two ways to a new test: from a template, whose parts, times, and
  * scoring are ready, or from scratch
- * (`specs/platform/staff-interface` "Two ways to a new test").
+ * (`specs/platform/staff-interface/tests` "Two ways to a new test").
  */
 import type { ReactNode } from "react";
 
 import { Row } from "../../../components/index.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
-import { newTestStrings } from "../../../locales/new-test/strings.ts";
+import {
+  itemBankStrings,
+  newTestStrings,
+} from "../../../locales/part-strings.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { Link } from "../../../navigation/routing.tsx";
 

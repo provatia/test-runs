@@ -16,7 +16,6 @@ import {
   FileField,
   Notice,
   Select,
-  useStableCallback,
 } from "../../../components/index.ts";
 import { AddButtons } from "../../../forms/add-buttons.tsx";
 import { Details, useRemoval } from "../../../forms/form.tsx";
@@ -25,8 +24,11 @@ import {
   useLanguageOptions,
 } from "../../../language/languages.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { questionStrings } from "../../../locales/question/strings.ts";
-import { textEditorStrings } from "../../../locales/text-editor/strings.ts";
+import {
+  questionStrings,
+  textEditorStrings,
+} from "../../../locales/part-strings.ts";
+import { useStableCallback } from "../../../stable-callback.ts";
 import {
   type Aids,
   type DraftHelp,
@@ -114,10 +116,7 @@ function StoredFile({
         acceptedFileTypes={accepts}
         isDisabled={isPending}
         {...(description === undefined ? {} : { description })}
-        onSelect={(file) => {
-          // The operation shows a refusal, and never rejects.
-          void store(file, take);
-        }}
+        onSelect={(file) => store(file, take)}
       />
       {isPending ? <Notice>{storing}</Notice> : null}
       <RefusalNotice refusal={refusal} rules={{ "/file": rule }} isAlone />
@@ -225,9 +224,7 @@ export function Videos({
           video={video}
           name={name}
           language={language}
-          onChange={(changed) => {
-            onChange(withVideo(aids, changed));
-          }}
+          onChange={(changed) => onChange(withVideo(aids, changed))}
           {...faults.at(at)}
         />
       </fieldset>
@@ -301,9 +298,7 @@ function TranslationFields({
         label={words.language}
         options={languages}
         value={language}
-        onChange={(chosen) => {
-          onChange({ language: chosen, text });
-        }}
+        onChange={(chosen) => onChange({ language: chosen, text })}
       />
       <HelpText
         id={place(language)}
@@ -319,9 +314,7 @@ function TranslationFields({
         language={language}
         value={text}
         faults={faults}
-        onChange={(changed) => {
-          onChange({ language, text: changed });
-        }}
+        onChange={(changed) => onChange({ language, text: changed })}
       />
     </div>
   );
@@ -367,13 +360,9 @@ function Translations({
           taken={taken}
           place={place}
           faults={faults}
-          onChange={(changed) => {
-            onChange(translations.with(index, changed));
-          }}
+          onChange={(changed) => onChange(translations.with(index, changed))}
           onRemove={() => {
-            removeOne(() => {
-              onChange(translations.toSpliced(index, 1));
-            });
+            removeOne(() => onChange(translations.toSpliced(index, 1)));
           }}
         />
       ))}
@@ -444,9 +433,7 @@ function Signed({
             ...options,
           ]}
           value={language}
-          onChange={(chosen) => {
-            onChange({ ...signed, language: chosen });
-          }}
+          onChange={(chosen) => onChange({ ...signed, language: chosen })}
           {...faults.at(at)}
         />
       )}
@@ -455,18 +442,11 @@ function Signed({
         isChosen={signed !== undefined}
         accepts={[".mp4", "video/mp4"]}
         rule={videos.rule}
-        onStore={(file) => {
-          onChange({ file, language });
-        }}
+        onStore={(file) => onChange({ file, language })}
       />
       {signed === undefined ? null : (
         <div>
-          <Button
-            variant="text"
-            onPress={() => {
-              onChange(undefined);
-            }}
-          >
+          <Button variant="text" onPress={() => onChange(undefined)}>
             {help.removeSigned}
           </Button>
         </div>
@@ -538,33 +518,25 @@ export function HelpWithWords({
                 language={language}
                 value={help.explanation}
                 faults={faults}
-                onChange={(explanation) => {
-                  change({ explanation });
-                }}
+                onChange={(explanation) => change({ explanation })}
               />
               <Translations
                 translations={help.translations}
                 language={language}
                 place={at}
                 faults={faults}
-                onChange={(translations) => {
-                  change({ translations });
-                }}
+                onChange={(translations) => change({ translations })}
               />
               <Signed
                 signed={help.signed}
                 place={at}
                 faults={faults}
-                onChange={(signed) => {
-                  change({ signed });
-                }}
+                onChange={(signed) => change({ signed })}
               />
               <div>
                 <Button
                   variant="text"
-                  onPress={() => {
-                    handle.current?.unmake("help", id);
-                  }}
+                  onPress={() => handle.current?.unmake("help", id)}
                 >
                   {words.unmake}
                 </Button>

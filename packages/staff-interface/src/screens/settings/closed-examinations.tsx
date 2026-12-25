@@ -7,9 +7,9 @@
 import type { ReactNode } from "react";
 
 import { Button } from "../../components/index.ts";
-import { shownDate } from "../../language/time.ts";
 import { useLanguage } from "../../locales/localization.tsx";
-import { settingsStrings } from "../../locales/settings/strings.ts";
+import { settingsStrings } from "../../locales/part-strings.ts";
+import { shownDate } from "../../time/shown.ts";
 import { RetentionScreen } from "./retention-screen.tsx";
 
 /** The settings of closed examinations. */

@@ -19,25 +19,23 @@ import {
   useState,
 } from "react";
 
-import { useEvery, useLoaded, usePagedRows } from "../../api/loading.ts";
+import { useEvery, usePagedRows } from "../../api/lists.ts";
+import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
-import {
-  Button,
-  copyText,
-  Row,
-  useStableCallback,
-} from "../../components/index.ts";
+import { copyText } from "../../clipboard.ts";
+import { Button, Row } from "../../components/index.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { FileButton } from "../../forms/file-button.tsx";
 import { grouped } from "../../language/grouped.ts";
-import { printedMoment, printedWindow } from "../../language/time.ts";
 import { Listing } from "../../lists/listing.tsx";
 import { SearchField } from "../../lists/search-field.tsx";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
-import { DAY_MILLISECONDS } from "../../time-units.ts";
+import { useStableCallback } from "../../stable-callback.ts";
+import { printedMoment, printedWindow } from "../../time/shown.ts";
+import { DAY_MILLISECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
 import { useFiltered } from "./filtered.ts";
 
@@ -181,9 +179,7 @@ function Slips({
       setHasWaited(true);
       onPhotosRead();
     }, PHOTOS_WAIT_MILLISECONDS);
-    return () => {
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, [isPhotographed, isAwaitingPrint, onPhotosRead]);
   const settle = (entry: string, isMissing: boolean) => {
     setRead((earlier) => new Set(earlier).add(entry));
@@ -216,9 +212,7 @@ function Slips({
                   className="staff-slip-photo"
                   src={photo.path(entry)}
                   alt={areaStrings.invigilation.photo}
-                  onLoad={() => {
-                    settle(entry, false);
-                  }}
+                  onLoad={() => settle(entry, false)}
                   onError={() => {
                     // A record without a photo has its slip without one.
                     settle(entry, true);
@@ -236,7 +230,7 @@ function Slips({
                 {when.map((line) => (
                   <span key={line}>{line}</span>
                 ))}
-                <code>{grouped(code, " ")}</code>
+                <code>{grouped(code)}</code>
                 <span>
                   {/* Nobody types the scheme, which a browser adds. */}
                   {address
@@ -284,40 +278,31 @@ function Codes({
     (code: DisclosedAccessCode) => holderOf(code, words.entryNumbered),
     [words],
   );
-  const replace = useStableCallback((code: DisclosedAccessCode) => {
-    const send = async () => {
-      const answer = await replacing.send<ReplacedAccessCode>(
-        "POST",
-        `/v1/examinations/${id}/entries/${code.entry}/access-code`,
-      );
-      if (answer !== undefined) {
-        say(words.codeReplaced(holder(code)));
-        onChanged();
-      }
-    };
-    // The operation shows a refusal, and never rejects.
-    void send();
+  const replace = useStableCallback(async (code: DisclosedAccessCode) => {
+    const answer = await replacing.send<ReplacedAccessCode>(
+      "POST",
+      `/v1/examinations/${id}/entries/${code.entry}/access-code`,
+    );
+    if (answer !== undefined) {
+      say(words.codeReplaced(holder(code)));
+      onChanged();
+    }
   });
-  const copyLink = useStableCallback((code: DisclosedAccessCode) => {
-    const copy = async () => {
-      const isCopied = await copyText(code.entry_url);
-      say(isCopied ? words.linkCopied(holder(code)) : words.linkNotCopied);
-    };
-    void copy();
+  const copyLink = useStableCallback(async (code: DisclosedAccessCode) => {
+    const isCopied = await copyText(code.entry_url);
+    say(isCopied ? words.linkCopied(holder(code)) : words.linkNotCopied);
   });
   const row = useCallback(
     (code: DisclosedAccessCode) => (
       <Row
         title={holder(code)}
-        value={<code>{grouped(code.access_code, " ")}</code>}
+        value={<code>{grouped(code.access_code)}</code>}
         actions={
           <>
             <Button
               variant="text"
               label={words.copyLinkOf(holder(code))}
-              onPress={() => {
-                copyLink(code);
-              }}
+              onPress={() => copyLink(code)}
             >
               {strings.handover.copyLink}
             </Button>
@@ -330,9 +315,7 @@ function Codes({
                   title: words.replaceCodeTitle(holder(code)),
                   consequences: words.replaceCodeConsequences,
                 }}
-                onConfirm={() => {
-                  replace(code);
-                }}
+                onConfirm={() => replace(code)}
               />
             ) : null}
           </>

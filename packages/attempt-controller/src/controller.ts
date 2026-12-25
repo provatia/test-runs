@@ -184,9 +184,7 @@ export class AttemptController {
       this.#update({ isConnected, isUnavailable, isTenantSuspended });
     }
   });
-  readonly #countdown = new Countdown(() => {
-    this.#update();
-  });
+  readonly #countdown = new Countdown(() => this.#update());
   /** The latest revision known of each presented item's session. */
   readonly #revisions = new Map<ItemKey, number>();
   #snapshot: Snapshot;
@@ -279,13 +277,7 @@ export class AttemptController {
       isAnswer,
     );
     const controller = new AttemptController(client, store);
-    signal.addEventListener(
-      "abort",
-      () => {
-        controller.close();
-      },
-      { once: true },
-    );
+    signal.addEventListener("abort", () => controller.close(), { once: true });
     let isBegun = false;
     await controller.#saves.load((late) => {
       if (isBegun) {
@@ -434,9 +426,7 @@ export class AttemptController {
             this.#highlights = highlights;
             this.#update();
           },
-          fail: (error) => {
-            this.#fail(error);
-          },
+          fail: (error) => this.#fail(error),
           isCompleted: () => this.#snapshot.state === "completed",
         }),
     );

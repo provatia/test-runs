@@ -9,9 +9,9 @@
 import "./date-time-field.css";
 import { type ReactNode, useState } from "react";
 
+import { localTimeZone } from "../time/time-zone.ts";
+import { instantOf, wallClockOf } from "../time/wall-clock.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
-import { localTimeZone } from "./time-zone.ts";
-import { instantOf, wallClockOf } from "./wall-clock.ts";
 
 /** A part of the time a staff member enters. */
 type Part = "day" | "month" | "year" | "hour" | "minute";
@@ -29,10 +29,10 @@ const PART_CHARACTERS: Readonly<Record<Part, number>> = {
 };
 
 /** The label of each part, in the staff interface's locale. */
-export type DateTimePartLabels = Readonly<Record<Part, string>>;
+type DateTimePartLabels = Readonly<Record<Part, string>>;
 
 /** The properties of a date and time field. */
-export interface DateTimeFieldProps {
+interface DateTimeFieldProps {
   /** The label of the whole field, its accessible name. */
   readonly label: string;
   /** The label of each part. */
@@ -164,9 +164,7 @@ export function DateTimeField({
               value={parts[part]}
               required={isRequired}
               aria-invalid={errorMessage === undefined ? undefined : true}
-              onChange={(event) => {
-                change(part, event.target.value);
-              }}
+              onChange={(event) => change(part, event.target.value)}
             />
           </div>
         ))}

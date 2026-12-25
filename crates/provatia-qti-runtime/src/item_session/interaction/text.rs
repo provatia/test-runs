@@ -185,7 +185,7 @@ fn record(typed: &str) -> Vec<(Identifier, Single)> {
         Identifier::from_static("stringValue"),
         Single::String(typed.to_owned()),
     )];
-    let Some(number) = Number::read(typed) else {
+    let Some(number) = WrittenNumber::read(typed) else {
         return fields;
     };
     let integer = |name: &'static str, value: Option<i64>| {
@@ -220,13 +220,13 @@ fn record(typed: &str) -> Vec<(Identifier, Single)> {
 /// A number as a candidate wrote it, in the lexical space of `xs:double`
 /// less `INF`, `-INF`, and `NaN`: the digits left and right of the point,
 /// and the exponent.
-struct Number<'t> {
+struct WrittenNumber<'t> {
     left: &'t str,
     right: &'t str,
     exponent: Option<i64>,
 }
 
-impl<'t> Number<'t> {
+impl<'t> WrittenNumber<'t> {
     /// The number `typed` writes, or `None` when it writes none, or an
     /// exponent outside the range of an integer.
     fn read(typed: &'t str) -> Option<Self> {
@@ -262,7 +262,7 @@ mod tests {
 
     use super::*;
     use crate::item_session::interaction::{checked, interactions, interactions_of};
-    use crate::support::ItemSupportError;
+    use crate::unsupported::ItemSupportError;
 
     /// The record of `typed`, each field by its name.
     fn fields(typed: &str) -> Vec<(String, Single)> {

@@ -71,7 +71,7 @@ function entry(name: string): ObservedEntry {
   };
 }
 
-/** platform/staff-interface#Invigilation screen in a hidden tab */
+/** platform/staff-interface/invigilation#Invigilation screen in a hidden tab */
 test("an observation is read every 2 seconds while the page is shown, not while it is hidden, and at once when it is shown again", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
@@ -148,7 +148,7 @@ async function firstReading(writing: number): Promise<readonly string[]> {
   return [...requests()].sort();
 }
 
-/** platform/staff-interface#Candidate who begins as everyone is paused */
+/** platform/staff-interface/actions#Candidate who begins as everyone is paused */
 test("pausing everyone reaches the room and not those counted, and says how many it paused", async () => {
   const sent: [string, string | undefined][] = [];
   answerRequests((path, body) => {
@@ -180,7 +180,7 @@ test("pausing everyone reaches the room and not those counted, and says how many
   expect(sent).toEqual([["/v1/examinations/exm_1/suspension", undefined]]);
 });
 
-/** platform/staff-interface#Incident of a colleague */
+/** platform/staff-interface/invigilation#Incident of a colleague */
 test("an incident a colleague records is shown within 5 seconds", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
@@ -206,7 +206,7 @@ test("an incident a colleague records is shown within 5 seconds", async () => {
   await expect.poll(() => host.textContent).toContain("The light failed.");
 });
 
-/** platform/staff-interface#Candidate left out as everyone is paused */
+/** platform/staff-interface/invigilation#Candidate left out as everyone is paused */
 test("one who writes on as everyone is paused is named, and not by an identifier", async () => {
   answerRequests((path) =>
     path.endsWith("/suspension")
@@ -239,7 +239,7 @@ test("one who writes on as everyone is paused is named, and not by an identifier
   expect(left()?.textContent).toContain(ENGLISH.problems.kernel_unavailable);
 });
 
-/** platform/staff-interface#Connection lost while a screen follows */
+/** platform/staff-interface/loading#Connection lost while a screen follows */
 test("a connection lost while the room is watched is said once, over those read last", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
@@ -291,7 +291,7 @@ function onBreak(name: string, minutes: number): ObservedEntry {
   };
 }
 
-/** platform/staff-interface#Break seen as it starts */
+/** platform/staff-interface/invigilation#Break seen as it starts */
 test("a break started while the room is shown is seen within 5 seconds, needs nobody, and is not resumed with everyone", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
@@ -329,7 +329,7 @@ test("a break started while the room is shown is seen within 5 seconds, needs no
   expect(document.body.textContent).not.toContain(words.resumeEveryone(1));
 });
 
-/** platform/staff-interface#Break ended or held by the invigilator */
+/** platform/staff-interface/invigilation#Break ended or held by the invigilator */
 test("an entry on a break says how long and what is left, and the invigilator ends the break or holds the candidate", async () => {
   const sent: string[] = [];
   answerRequests((path) => {
@@ -369,7 +369,7 @@ test("an entry on a break says how long and what is left, and the invigilator en
     .toEqual(["resumption", "suspension"]);
 });
 
-/** platform/staff-interface#Room of many */
+/** platform/staff-interface/invigilation#Room of many */
 test("the room asks for its counts, those who wait, and a page, as many requests for 3,000 as for 30", async () => {
   const fewer = await firstReading(28);
   const more = await firstReading(2_998);
@@ -384,11 +384,9 @@ test("the room asks for its counts, those who wait, and a page, as many requests
   ]);
 });
 
-/** platform/staff-interface#Room kept while a candidate is looked at */
+/** platform/staff-interface/invigilation#Room kept while a candidate is looked at */
 test("the room chosen is still chosen after a look at a candidate, and at another room of the examination no more held", async () => {
-  onTestFinished(() => {
-    sessionStorage.clear();
-  });
+  onTestFinished(() => sessionStorage.clear());
   let rooms = ["Lab 2", "Lab 3"];
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
@@ -425,7 +423,7 @@ test("the room chosen is still chosen after a look at a candidate, and at anothe
   await expect.poll(chosen).toBe("");
 });
 
-/** platform/staff-interface#Nobody stands so */
+/** platform/staff-interface/loading#Nobody stands so */
 test("a list of nobody says that somebody is not found only of a search", async () => {
   answerRequests((path) =>
     path.endsWith("/start-code") ? {} : room([], 12)(path),
@@ -458,7 +456,7 @@ function taking(
   };
 }
 
-/** platform/staff-interface#Candidate paused, found by name */
+/** platform/staff-interface/invigilation#Candidate paused, found by name */
 test("a candidate who is paused is said to be so among everyone, in the place of the time left", async () => {
   answerRequests(() => ({ data: [taking("Ani", "suspended")] }));
   const { host } = showScreen(
@@ -468,7 +466,7 @@ test("a candidate who is paused is said to be so among everyone, in the place of
   expect(host.textContent).not.toContain("0:20:00");
 });
 
-/** platform/staff-interface#Whole room opened by a key pressed twice */
+/** platform/staff-interface/actions#Whole room opened by a key pressed twice */
 test("Enter pressed twice at once on what acts on the whole room, or gives one candidate more time, only opens it", async () => {
   const sent: string[] = [];
   answerRequests((path, body) => {
@@ -514,7 +512,7 @@ test("Enter pressed twice at once on what acts on the whole room, or gives one c
   expect(sent).toEqual([]);
 });
 
-/** platform/staff-interface#Pause pressed twice */
+/** platform/staff-interface/actions#Pause pressed twice */
 test("the second press of two on Pause does not resume the candidate", async () => {
   const sent: string[] = [];
   let observed = taking("Ani", "in_progress");

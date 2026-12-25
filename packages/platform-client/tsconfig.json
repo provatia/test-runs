@@ -1,15 +1,11 @@
 {
-  // Type-checks the sources, scripts, and tests; tsconfig.build.json emits
-  // the sources.
+  // Type-checks the sources and tests; tsconfig.build.json emits the sources.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["es2024", "dom"],
     "types": ["node"],
     "noEmit": true,
-    "allowImportingTsExtensions": true,
-    // The declarations of openapi-typescript's dependency
-    // @redocly/openapi-core import packages it does not depend on.
-    "skipLibCheck": true
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "scripts", "test"]
+  "include": ["src", "test"]
 }

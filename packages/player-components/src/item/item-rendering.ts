@@ -2,22 +2,22 @@ import type { ItemView } from "@provatia/kernel-client";
 import { LitElement } from "lit";
 
 import type { CardRoot } from "../accessibility/card-documents.js";
-import { renewAssets, withoutGrants } from "./content-changes.js";
-import { isolated, qtiElement } from "./content-document.js";
-import { contentStylesheets } from "./content-stylesheets.js";
-import { feedbackSection } from "./feedback-section.js";
+import { renewAssets, withoutGrants } from "../content/content-changes.js";
+import { isolated, qtiElement } from "../content/content-document.js";
+import { contentStylesheets } from "../content/content-stylesheets.js";
+import { feedbackSection } from "../content/feedback-section.js";
 import {
   copyGlobalAttributes,
   copyLanguage,
   copySupportAttributes,
-} from "./html-subset.js";
+} from "../content/html-subset.js";
 import type {
   InteractionComponent,
   PortableCustomInteractionComponent,
 } from "../interactions/renderer.js";
 import type { Locale } from "../locales/locale.js";
-import type { Registry } from "./registry.js";
-import { responseDeclarations } from "./response-declaration.js";
+import type { Registry } from "../content/registry.js";
+import { responseDeclarations } from "../content/response-declaration.js";
 
 /** The part showing an item's modal feedback, as {@link feedbackPart} builds it. */
 export interface FeedbackPart {

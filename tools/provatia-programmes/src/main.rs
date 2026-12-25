@@ -1,12 +1,8 @@
-//! The checks of `programmes/`, and the commands that write a reference
-//! simulation, the test templates, and the coverage matrix and run the
-//! scripts: the sheets of each testing programme, the list of demands, each
-//! reference simulation and template against its format sheet, the verdicts,
-//! and the matrix. Run from the repository root; `programmes/README.md`
-//! describes each command.
+//! The checks of `programmes/`, and the commands that write what follows from
+//! the sheets and run the scripts. Run from the repository root;
+//! `programmes/README.md` describes each command.
 
 mod authoring;
-mod compare;
 mod estimates;
 mod filled;
 mod format_sheet;
@@ -57,22 +53,34 @@ enum Command {
     /// cites a document of the format sheet on a host of the programme's
     /// owners, and that each document is cited; that each demand a sheet
     /// names is in the list and is no practice demand; and that the list
-    /// holds no demand of a programme that no sheet names. Check that each
-    /// reference simulation
-    /// holds the files `write` writes, and the parts, time limits, sections,
-    /// and numbers of questions of its format sheet, and that the test
-    /// templates are those `write` writes, hold no mark, and serve every
-    /// programme; that a script expects each of its scores above the least; that each verdict
-    /// concerns a demand of the programme, names scripts of `runs/`, and
-    /// says what an unmet one observed; and that the coverage matrix is the
-    /// one `matrix` writes. Exits with status 1 when one fails.
+    /// holds no demand of a programme that no sheet names. Check that a
+    /// reference simulation can be written from each format sheet; that the
+    /// sheet accounts for each score of its test, and a script expects each
+    /// above the least; that each verdict concerns a demand of the programme,
+    /// names scripts of `runs/`, and says what an unmet one observed; that
+    /// the test templates hold no mark and serve every programme; and that
+    /// the files `write` writes are those the repository holds. Exits with
+    /// status 1 when one fails.
     Check,
-    /// Write the coverage matrix from the sheets, the list of demands, the
-    /// verdicts, the packages, and the list of templates.
-    Matrix,
-    /// Run every script of every testing programme through the adapter of
-    /// the conformance suite given after `--`, and report each verdict that
-    /// its runs do not bear out. Exits with status 1 when there is one.
+    /// Write what the repository holds of the sheets, the verdicts, and the
+    /// list of templates: the coverage matrix, and the test templates, which
+    /// the assessment platform offers.
+    Write,
+    /// Write reference simulations from their format sheets, that of each
+    /// testing programme to the directory of its name in the one given: its
+    /// `package`, in place of what that held, and `cohort-scores.json` where
+    /// its examinations state cohort scores.
+    WriteSimulations {
+        /// The directory to hold them.
+        directory: PathBuf,
+        /// The testing programmes, by their directories, such as `skd-cpns`;
+        /// every one when none is named.
+        programmes: Vec<String>,
+    },
+    /// Run every script of every testing programme on its reference
+    /// simulation through the adapter of the conformance suite given after
+    /// `--`, and report each verdict that its runs do not bear out. Exits
+    /// with status 1 when there is one.
     Run {
         /// The directory of the results of the runs in a browser: a file
         /// `<programme>.json` for each programme, which maps each run's name
@@ -84,22 +92,17 @@ enum Command {
         #[arg(last = true, required = true)]
         adapter: Vec<String>,
     },
-    /// Write the reference simulation of a testing programme from its format
-    /// sheet, replacing what its directory `package` held, and the cohort
-    /// scores of its examinations beside it where the sheet states them; and
-    /// the test templates, which the assessment platform offers.
-    Write {
-        /// The directory of the testing programme, such as `skd-cpns`.
-        programme: String,
-    },
 }
 
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Check => check(),
-        Command::Matrix => write_matrix(),
+        Command::Write => write(),
+        Command::WriteSimulations {
+            directory,
+            programmes,
+        } => write_simulations(&directory, &programmes),
         Command::Run { browser, adapter } => run(browser.as_deref(), &adapter),
-        Command::Write { programme } => write(&programme),
     };
     result.unwrap_or_else(|error| {
         eprintln!("error: {error}");
@@ -120,9 +123,8 @@ fn check() -> Result<ExitCode> {
             &programme.format,
             &programme.path(sheets::FORMAT),
         ));
-        problems.extend(package_problems(root, programme)?);
         let scripts = scripts(root, programme)?;
-        problems.extend(score_problems(root, programme, &scripts)?);
+        problems.extend(simulation_problems(root, programme, &scripts)?);
         problems.extend(verdicts::problems(&schemas, programme, &demands, &scripts));
     }
     match templates::templates(root, &programmes) {
@@ -135,7 +137,7 @@ fn check() -> Result<ExitCode> {
             } else {
                 String::new()
             };
-            match matrix_text(root, &programmes, &demands, &templates) {
+            match matrix_text(&programmes, &demands, &templates) {
                 Ok(matrix) => problems.extend(matrix::differences(
                     &format!("{PROGRAMMES}/{}", matrix::MATRIX),
                     &committed,
@@ -161,74 +163,37 @@ fn check() -> Result<ExitCode> {
     })
 }
 
-/// The problems of the reference simulation of `programme`, below `root`:
-/// a file that differs from what `write` writes, and a difference from the
-/// format sheet.
-fn package_problems(root: &Path, programme: &Programme) -> Result<Vec<String>> {
-    let path = format!("{PROGRAMMES}/{}/{}", programme.name, package::PACKAGE);
+/// The problems of the reference simulation of `programme`, below `root`: why
+/// it cannot be written, and the scores of its test that the format sheet does
+/// not account for or that `scripts`, the names of its scripts, do not show to
+/// move.
+fn simulation_problems(
+    root: &Path,
+    programme: &Programme,
+    scripts: &[String],
+) -> Result<Vec<String>> {
+    let path = programme.path(sheets::FORMAT);
     let Ok(sheet) = FormatSheet::new(&programme.format) else {
         // The check of the sheets names what the format sheet lacks.
         return Ok(Vec::new());
     };
-    let files = match package::files(&programme.name, &sheet) {
+    let written = package::files(&programme.name, &sheet)
+        .and_then(|files| package::cohort_scores(&sheet).map(|_| files));
+    let files = match written {
         Ok(files) => files,
         Err(error) => return Ok(vec![format!("{path}: {error}")]),
     };
-    let directory = root.join(&programme.name).join(package::PACKAGE);
-    let mut problems = package::differences(&directory, &path, &files)?;
-    let cohort_path = format!("{PROGRAMMES}/{}/{}", programme.name, package::COHORT_SCORES);
-    let held = fs::read_to_string(root.join(&programme.name).join(package::COHORT_SCORES)).ok();
-    match (package::cohort_scores(&sheet), held) {
-        (Err(error), _) => problems.push(format!("{cohort_path}: {error}")),
-        (Ok(None), Some(_)) => {
-            problems.push(format!(
-                "{cohort_path}: the command does not write the file"
-            ));
-        }
-        (Ok(Some(_)), None) => problems.push(format!(
-            "{cohort_path}: the command writes the file, and the simulation lacks it"
-        )),
-        (Ok(Some(written)), Some(held)) if written != held => {
-            problems.push(format!(
-                "{cohort_path}: differs from what the command writes"
-            ));
-        }
-        (Ok(_), _) => {}
-    }
-    let test = directory.join(package::TEST);
-    if test.exists() {
-        problems.extend(compare::problems(
-            &format!("{path}/{}", package::TEST),
-            &sheet,
-            &read(&test)?,
-        ));
-    }
-    Ok(problems)
-}
-
-/// The problems of the scores of the test of `programme`, below `root`:
-/// those its format sheet does not account for, and those that `scripts`,
-/// the names of its scripts, do not show to move.
-fn score_problems(root: &Path, programme: &Programme, scripts: &[String]) -> Result<Vec<String>> {
-    let test = Path::new(package::PACKAGE).join(package::TEST);
-    let directory = root.join(&programme.name);
-    if !directory.join(&test).exists() {
-        return Ok(Vec::new());
-    }
-    let read_scripts = scripts
+    let test = str::from_utf8(&files[package::TEST])?;
+    let runs = root.join(&programme.name).join(verdicts::RUNS);
+    let scripts = scripts
         .iter()
-        .map(|name| sheets::parse(&directory.join(verdicts::RUNS).join(name)))
+        .map(|name| sheets::parse(&runs.join(name)))
         .collect::<Result<Vec<_>>>()?;
-    let document = read(&directory.join(&test))?;
-    let mut problems = reported::problems(
-        &programme.path(sheets::FORMAT),
-        &programme.format,
-        &document,
-    );
+    let mut problems = reported::problems(&path, &programme.format, test);
     problems.extend(shown_scores::problems(
-        &programme.path(&test.to_string_lossy()),
-        &document,
-        &read_scripts,
+        &programme.path(verdicts::RUNS),
+        test,
+        &scripts,
     ));
     Ok(problems)
 }
@@ -255,22 +220,15 @@ fn scripts(root: &Path, programme: &Programme) -> Result<Vec<String>> {
     Ok(scripts)
 }
 
-/// The coverage matrix of `programmes`, below `root`, `demands`, and
-/// `templates`.
-fn matrix_text(
-    root: &Path,
-    programmes: &[Programme],
-    demands: &Value,
-    templates: &Templates,
-) -> Result<String> {
+/// The coverage matrix of `programmes`, `demands`, and `templates`.
+fn matrix_text(programmes: &[Programme], demands: &Value, templates: &Templates) -> Result<String> {
     let authoring: Vec<Result<Authoring, String>> = thread::scope(|scope| {
         let reading: Vec<_> = programmes
             .iter()
             .map(|programme| {
                 scope.spawn(move || {
-                    let package = root.join(&programme.name).join(package::PACKAGE);
-                    Authoring::of_package(programme, templates, &package)
-                        .map_err(|error| format!("{}: {error}", programme.path(package::PACKAGE)))
+                    Authoring::of_simulation(programme, templates)
+                        .map_err(|error| format!("{}: {error}", programme.path(sheets::FORMAT)))
                 })
             })
             .collect();
@@ -287,17 +245,44 @@ fn matrix_text(
     Ok(matrix::matrix(programmes, demands, &authoring, left_out))
 }
 
-/// Writes the coverage matrix.
-fn write_matrix() -> Result<ExitCode> {
+/// Writes the test templates and the coverage matrix.
+fn write() -> Result<ExitCode> {
     let root = Path::new(PROGRAMMES);
     let programmes = Programme::discover(root)?;
     let demands = sheets::parse(&root.join(sheets::DEMANDS))?;
     let templates = templates::templates(root, &programmes)?;
-    fs::write(
-        root.join(matrix::MATRIX),
-        matrix_text(root, &programmes, &demands, &templates)?,
+    package::write(
+        Path::new(templates::WRITTEN),
+        &templates::files(&templates.written)?,
     )?;
+    println!(
+        "wrote {} templates to {}",
+        templates.written.len(),
+        templates::WRITTEN
+    );
+    let matrix = matrix_text(&programmes, &demands, &templates)?;
+    fs::write(root.join(matrix::MATRIX), matrix)?;
     println!("wrote {PROGRAMMES}/{}", matrix::MATRIX);
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Writes the reference simulations of the programmes `named`, or of every
+/// one when none is named, to `directory`.
+fn write_simulations(directory: &Path, named: &[String]) -> Result<ExitCode> {
+    let programmes = Programme::discover(Path::new(PROGRAMMES))?;
+    if let Some(unknown) = named
+        .iter()
+        .find(|name| programmes.iter().all(|programme| programme.name != **name))
+    {
+        return Err(format!("{PROGRAMMES}/{unknown}: no such testing programme").into());
+    }
+    for programme in &programmes {
+        if named.is_empty() || named.contains(&programme.name) {
+            let directory = directory.join(&programme.name);
+            package::write_simulation(programme, &directory)?;
+            println!("wrote {}", directory.display());
+        }
+    }
     Ok(ExitCode::SUCCESS)
 }
 
@@ -354,16 +339,19 @@ fn run(browser: Option<&Path>, adapter: &[String]) -> Result<ExitCode> {
 }
 
 /// The verdict on each script of `programme`, below `root`, by its name, run
-/// in turn through one `adapter`.
+/// in turn on its reference simulation through one `adapter`.
 fn script_results(
     root: &Path,
     programme: &Programme,
     adapter: &[String],
 ) -> Result<BTreeMap<String, Verdict>> {
     let names = scripts(root, programme)?;
-    let directory = root.join(&programme.name).join(verdicts::RUNS);
-    let paths: Vec<PathBuf> = names.iter().map(|name| directory.join(name)).collect();
-    let verdicts = provatia_conformance::run_scripts(&paths, adapter)?;
+    let runs = root.join(&programme.name).join(verdicts::RUNS);
+    let paths: Vec<PathBuf> = names.iter().map(|name| runs.join(name)).collect();
+    let simulation = tempfile::tempdir()?;
+    package::write_simulation(programme, simulation.path())?;
+    let test = simulation.path().join(package::PACKAGE).join(package::TEST);
+    let verdicts = provatia_conformance::run_scripts(&paths, &test, adapter)?;
     Ok(names.into_iter().zip(verdicts).collect())
 }
 
@@ -392,38 +380,6 @@ fn browser_results(path: &Path) -> Result<BTreeMap<String, Verdict>> {
             Ok((run.clone(), verdict))
         })
         .collect()
-}
-
-/// Writes the reference simulation of the programme `name`, and the test
-/// templates.
-fn write(name: &str) -> Result<ExitCode> {
-    let directory = Path::new(PROGRAMMES).join(name);
-    let sheet = FormatSheet::new(&sheets::parse(&directory.join(sheets::FORMAT))?)?;
-    let files = package::files(name, &sheet)?;
-    package::write(&directory.join(package::PACKAGE), &files)?;
-    let cohort = directory.join(package::COHORT_SCORES);
-    match package::cohort_scores(&sheet)? {
-        Some(scores) => fs::write(&cohort, scores)?,
-        None if cohort.exists() => fs::remove_file(&cohort)?,
-        None => {}
-    }
-    println!(
-        "wrote {} files to {}",
-        files.len(),
-        directory.join(package::PACKAGE).display()
-    );
-    let root = Path::new(PROGRAMMES);
-    let templates = templates::templates(root, &Programme::discover(root)?)?.written;
-    package::write(
-        Path::new(templates::WRITTEN),
-        &templates::files(&templates)?,
-    )?;
-    println!(
-        "wrote {} templates to {}",
-        templates.len(),
-        templates::WRITTEN
-    );
-    Ok(ExitCode::SUCCESS)
 }
 
 /// The text of the file at `path`, or an error naming the file.

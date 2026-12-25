@@ -22,7 +22,7 @@ async function withStartCode(): Promise<string> {
   return id;
 }
 
-/** platform/staff-interface#Invigilator without the release */
+/** platform/staff-interface/invigilation#Invigilator without the release */
 test("an invigilator sees that the coordinator releases the start code, and no control that releases it", async ({
   page,
   baseURL,
@@ -47,8 +47,8 @@ test("an invigilator sees that the coordinator releases the start code, and no c
 });
 
 /**
- * platform/staff-interface#Code changed while shown
- * platform/staff-interface#Start code on the invigilation screen
+ * platform/staff-interface/invigilation#Code changed while shown
+ * platform/staff-interface/invigilation#Start code on the invigilation screen
  */
 test("a coordinator releases the start code, shown in large text on a phone, which the screen replaces as it changes", async ({
   page,

@@ -1,8 +1,10 @@
 /** The kinds of question behind "More kinds", each with what candidates do. */
 import type { ReactNode } from "react";
 
-import { itemBankStrings } from "../../../../locales/item-bank/strings.ts";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import {
+  itemBankStrings,
+  questionStrings,
+} from "../../../../locales/part-strings.ts";
 import { FURTHER_KINDS, type FurtherKind } from "./asked.ts";
 import { Drawing } from "./drawings.tsx";
 
@@ -21,9 +23,7 @@ export function MoreKinds({
           <button
             type="button"
             className="provatia-button staff-question-kind"
-            onClick={() => {
-              onChoose(kind);
-            }}
+            onClick={() => onChoose(kind)}
           >
             <Drawing kind={kind} />
             <span>

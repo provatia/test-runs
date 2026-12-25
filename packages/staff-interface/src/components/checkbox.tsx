@@ -8,7 +8,7 @@ import { Choice } from "./choice.tsx";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
 /** The properties of a checkbox. */
-export interface CheckboxProps {
+interface CheckboxProps {
   /** The label, the checkbox's accessible name. */
   readonly label: string;
   /**
@@ -48,9 +48,7 @@ export function Checkbox({
         isInvalid={errorMessage !== undefined}
         isDisabled={isDisabled}
         describedBy={describedBy(ids, description, errorMessage)}
-        onChange={(isSelected) => {
-          onChange?.(isSelected);
-        }}
+        onChange={(isSelected) => onChange?.(isSelected)}
       />
       <FieldNotes
         ids={ids}

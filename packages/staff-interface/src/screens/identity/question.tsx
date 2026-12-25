@@ -40,23 +40,17 @@ export function IdentityQuestion({
   };
 
   return (
-    <Modal
-      title={act ?? words.title}
-      onCancel={() => {
-        onAnswered(false);
-      }}
-    >
+    <Modal title={act ?? words.title} onCancel={() => onAnswered(false)}>
       <p>{words.purpose}</p>
       <Form
         operation={confirming}
         missing={missing}
-        onSubmit={() => {
+        onSubmit={async () => {
           // The platform would count what is empty as a wrong password.
           const isWhole = password !== "" && code !== "";
           setMissing(isWhole ? undefined : {});
           if (isWhole) {
-            // The operation shows a refusal, and never rejects.
-            void confirm(code);
+            await confirm(code);
           }
         }}
       >
@@ -73,10 +67,9 @@ export function IdentityQuestion({
         <CodeField
           value={code}
           onChange={setCode}
-          onWhole={(whole) => {
+          onWhole={async (whole) => {
             if (password !== "") {
-              // The operation shows a refusal, and never rejects.
-              void confirm(whole);
+              await confirm(whole);
             }
           }}
           {...errorOf(code, strings.signIn.missingCode)}
@@ -85,13 +78,7 @@ export function IdentityQuestion({
           <Button variant="primary" type="submit">
             {words.confirm}
           </Button>
-          <Button
-            onPress={() => {
-              onAnswered(false);
-            }}
-          >
-            {strings.cancel}
-          </Button>
+          <Button onPress={() => onAnswered(false)}>{strings.cancel}</Button>
         </div>
       </Form>
     </Modal>

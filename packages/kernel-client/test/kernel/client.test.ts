@@ -1,6 +1,14 @@
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { candidateFileOf } from "@provatia/kernel-testing/candidate-files";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import {
+  type Opening,
+  startAttemptOf,
+} from "@provatia/kernel-testing/management";
+import {
+  OPERATIONS,
+  PLANETS,
+  type TestPackage,
+} from "@provatia/kernel-testing/test-packages";
 import { eventWithinWait } from "@provatia/kernel-testing/waits";
 import { expect, inject, test } from "vitest";
 
@@ -28,11 +36,18 @@ const PDF = "%PDF-1.7\n";
  */
 const UNKNOWN_CANDIDATE_SESSION_TOKEN = `ten_06hzp1s2bq4m9c7xk3d5r8tvwa_${"0".repeat(64)}`;
 
-/** A client of the attempt the global setup started for `opening`. */
-function connect(opening: string): Promise<CandidateClient> {
+/**
+ * A client of an attempt of the test of `testPackage` that `opening` sets
+ * apart.
+ */
+async function connect(
+  testPackage: TestPackage,
+  opening: Opening = {},
+): Promise<CandidateClient> {
+  const { candidateSessionToken } = await startAttemptOf(testPackage, opening);
   return CandidateClient.connect({
     baseUrl: inject("kernel"),
-    candidateSessionToken: providedAttempt(opening).candidateSessionToken,
+    candidateSessionToken,
   });
 }
 
@@ -70,7 +85,7 @@ function headersSent(path: string): Promise<void> {
 }
 
 test("connecting learns the attempt the candidate session token is for", async () => {
-  const client = await connect("connecting");
+  const client = await connect(PLANETS);
   expect(client.attempt).toMatch(/^att_[0-9a-z]{26}$/);
 });
 
@@ -88,7 +103,7 @@ test("a candidate session token the kernel does not know is refused as unauthent
 });
 
 test("the current item carries its markup, revision, responses, and moves", async () => {
-  const client = await connect("item");
+  const client = await connect(PLANETS);
   const view = await client.item();
   expect(view).toMatchObject({
     attempt: client.attempt,
@@ -104,7 +119,7 @@ test("the current item carries its markup, revision, responses, and moves", asyn
 });
 
 test("a saved response is recorded, and a repeated save is not applied again", async () => {
-  const client = await connect("saving");
+  const client = await connect(PLANETS);
   const { item, revision } = await client.item();
   const save = { save: FIRST_SAVE, revision, responses: CHOICE_B };
   const saved = await client.save(item, save);
@@ -121,7 +136,7 @@ test("a saved response is recorded, and a repeated save is not applied again", a
 
 /** kernel/api-conventions#Refusal reported by the TypeScript client library */
 test("a save based on an old revision is refused with the current one", async () => {
-  const client = await connect("stale-revision");
+  const client = await connect(PLANETS);
   const { item } = await client.item();
   await client.save(item, {
     save: FIRST_SAVE,
@@ -139,7 +154,7 @@ test("a save based on an old revision is refused with the current one", async ()
 });
 
 test("moving answers with the item moved to, and a move from an old position is refused", async () => {
-  const client = await connect("moving");
+  const client = await connect(PLANETS);
   const { item } = await client.item();
   const moved = await client.move({
     save: crypto.randomUUID() as SaveId,
@@ -158,7 +173,7 @@ test("moving answers with the item moved to, and a move from an old position is 
 });
 
 test("a submitted item is closed", async () => {
-  const client = await connect("submitting");
+  const client = await connect(PLANETS);
   const { item } = await client.item();
   await client.save(item, {
     save: FIRST_SAVE,
@@ -173,7 +188,7 @@ test("a submitted item is closed", async () => {
 });
 
 test("an uploaded file is recorded as the response, and downloaded as it was uploaded", async () => {
-  const client = await connect("uploading");
+  const client = await connect(OPERATIONS);
   const { item, revision } = await client.item();
   const saved = await client.upload(
     item,
@@ -197,7 +212,7 @@ test("an uploaded file is recorded as the response, and downloaded as it was upl
 });
 
 test("a play is counted in the media interaction's response, once when it is repeated, and refused beyond max-plays", async () => {
-  const client = await connect("playing");
+  const client = await connect(OPERATIONS);
   const { item } = await client.item();
   const moved = await client.move({
     save: crypto.randomUUID() as SaveId,
@@ -236,7 +251,7 @@ test("a play is counted in the media interaction's response, once when it is rep
 });
 
 test("a saved comment is returned with the item", async () => {
-  const client = await connect("commenting");
+  const client = await connect(OPERATIONS);
   const { item, revision } = await client.item();
   const saved = await client.comment(item, {
     save: FIRST_SAVE,
@@ -251,7 +266,9 @@ test("a saved comment is returned with the item", async () => {
 });
 
 test("the review of a completed attempt holds its items with their solutions, and the test feedback shown at its end", async () => {
-  const client = await connect("reviewing");
+  const client = await connect(OPERATIONS, {
+    review_policy: "responses_and_solutions",
+  });
   const refused = await problemOf(client.review());
   expect(refused.problem.code).toBe("attempt_not_completed");
   const { item } = await client.item();
@@ -289,7 +306,7 @@ test("the review of a completed attempt holds its items with their solutions, an
 });
 
 test("an ended attempt is completed and refuses further changes", async () => {
-  const client = await connect("ending");
+  const client = await connect(PLANETS);
   const { item } = await client.item();
   expect(await client.end()).toEqual({
     attempt: client.attempt,
@@ -310,7 +327,7 @@ test("an ended attempt is completed and refuses further changes", async () => {
 // The longest wait, 55 s, outlasts the test's timeout: an answer within the
 // test comes from the end, not from the wait elapsing.
 test("a waiting request for the state returns when another request ends the attempt", async () => {
-  const client = await connect("waiting");
+  const client = await connect(PLANETS);
   const { version } = await client.state();
   const reached = headersSent(`/attempts/${client.attempt}/state?`);
   const waited = client.state({ seen: version, seconds: MAX_WAIT_SECONDS });
@@ -323,7 +340,7 @@ test("a waiting request for the state returns when another request ends the atte
 });
 
 test("aborting a waiting request rejects it", async () => {
-  const client = await connect("aborting");
+  const client = await connect(PLANETS);
   const { version } = await client.state();
   const abort = new AbortController();
   const reached = headersSent(`/attempts/${client.attempt}/state?`);

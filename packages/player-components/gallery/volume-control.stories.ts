@@ -1,13 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 // The registry loads the control with the first media it shows.
-import "../src/item/volume-control.ts";
+import "../src/content/volume-control.ts";
 
-import {
-  focusOnceUpdated,
-  onceUpdated,
-  SAVE_STATE_IN_INDICATOR,
-} from "./support.ts";
+import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
 /** What a story of the volume control shows. */
 interface Arguments {
@@ -62,14 +58,6 @@ const META: Meta<Arguments> = {
       selected:
         "The range shows the volume set, as the Lowered story does, and nothing is selected.",
       invalid: "Every value of the range is a volume, so none is invalid.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only":
-        "The volume changes how the media sounds, never a response, so it stays operable while the attempt is read-only.",
-      review:
-        "A review plays its media as the attempt did, with the same control.",
     },
   },
   args: {

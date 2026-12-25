@@ -1,6 +1,8 @@
 /** The browser Vitest runs the npm packages' browser tests in. */
 import { playwright } from "@vitest/browser-playwright";
 
+import { fakeMicrophone } from "./microphone.ts";
+
 /**
  * The `browser` option of a Vitest project whose tests run in headless
  * Chromium, driven by Playwright. Each project takes a new one, since
@@ -57,22 +59,11 @@ export function chromiumRefusingAutoplay() {
 
 /**
  * The `browser` option of a Vitest project whose tests use Chromium's fake
- * microphone, which the browser grants each page where `isAllowed`, and
- * refuses otherwise, as a candidate answers its request. On macOS, Chromium
- * asks the system for a microphone, fake or not, so the terminal the tests
- * run from needs access to the microphone (System Settings, Privacy &
- * Security, Microphone).
+ * microphone, granted where `isAllowed`.
  */
 export function chromiumWithMicrophone(isAllowed: boolean) {
   return {
     ...chromium(),
-    provider: playwright({
-      launchOptions: {
-        args: [
-          "--use-fake-device-for-media-stream",
-          `--use-fake-ui-for-media-stream${isAllowed ? "" : "=deny"}`,
-        ],
-      },
-    }),
+    provider: playwright({ launchOptions: fakeMicrophone(isAllowed) }),
   };
 }

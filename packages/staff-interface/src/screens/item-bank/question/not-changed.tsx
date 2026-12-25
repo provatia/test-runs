@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import type { Refusal } from "../../../api/refusal.tsx";
 import { Notice } from "../../../components/index.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 
 /** What keeps a question from being changed that has a name of its own. */
 const REASONS = [

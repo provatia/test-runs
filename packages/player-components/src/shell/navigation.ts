@@ -151,9 +151,7 @@ export class ProvatiaNavigation extends LocalizedElement {
       class="provatia-button"
       data-variant=${variant}
       aria-disabled=${this.busy ? "true" : nothing}
-      @click=${() => {
-        this.#ask(event());
-      }}
+      @click=${() => this.#ask(event())}
     >
       ${text}
     </button>`;

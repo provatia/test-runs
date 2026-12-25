@@ -7,8 +7,8 @@ import type { ReactNode } from "react";
 
 import { Checkbox, Select } from "../../../components/index.ts";
 import { Details } from "../../../forms/form.tsx";
-import { questionStrings } from "../../../locales/question/strings.ts";
-import { Recording } from "../../../shown/recording.tsx";
+import { Recording } from "../../../item/recording.tsx";
+import { questionStrings } from "../../../locales/part-strings.ts";
 import type { Place } from "./answers/asked.ts";
 import type { Faults } from "./faults.ts";
 import { useAddressOf } from "./files.tsx";
@@ -106,9 +106,7 @@ export function Sounds<Each extends Sound>({
     const name = words.sound(index + 1, sounds.length);
     const address = addressOf(file);
     const at = place(`sound-${String(index)}`);
-    const change = (changed: Each) => {
-      onChange(sounds.with(index, changed));
-    };
+    const change = (changed: Each) => onChange(sounds.with(index, changed));
     return (
       <fieldset key={file} id={at} className="staff-question-beside">
         <legend className="provatia-field-label">{name}</legend>
@@ -121,9 +119,7 @@ export function Sounds<Each extends Sound>({
             description={words.transcriptDescription}
             language={language}
             value={transcript ?? ""}
-            onChange={(text) => {
-              change({ ...sound, transcript: text });
-            }}
+            onChange={(text) => change({ ...sound, transcript: text })}
             {...faults.at(at)}
           />
         )}
@@ -143,9 +139,7 @@ export function Sounds<Each extends Sound>({
         {arePlayed ? (
           <Playing
             sound={sound}
-            onChange={(changed) => {
-              change(changed as Each);
-            }}
+            onChange={(changed) => change(changed as Each)}
           />
         ) : null}
       </fieldset>

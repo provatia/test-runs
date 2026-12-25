@@ -52,7 +52,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
-    /** platform/staff-interface#Everyone suspended by mistake */
+    /** platform/staff-interface/actions#Everyone suspended by mistake */
     test("candidates are admitted and refused, and their attempts paused, resumed, given time, and ended with the keyboard alone, each screen passing the screen check", async ({
       page,
       baseURL,
@@ -304,7 +304,7 @@ test("the record of an entry tells what happened, the last first, the incident o
   expect(order).not.toContain(-1);
 });
 
-/** platform/staff-interface#Candidate arrives */
+/** platform/staff-interface/invigilation#Candidate arrives */
 test("a candidate who enters their access code is at the top of the invigilator's screen within 5 seconds, is announced, and is admitted with one press on a phone", async ({
   page,
   baseURL,
@@ -358,7 +358,7 @@ test("a candidate who enters their access code is at the top of the invigilator'
   expect(data.filter(({ state }) => state === "admitted")).toHaveLength(1);
 });
 
-/** platform/staff-interface#Examination closed meanwhile */
+/** platform/staff-interface/invigilation#Examination closed meanwhile */
 test("an examination that another closes while its room is open is over in the room within 5 seconds", async ({
   page,
 }) => {
@@ -385,7 +385,7 @@ test("an examination that another closes while its room is open is over in the r
   ).toHaveCount(1);
 });
 
-/** platform/staff-interface#Row that stays under the thumb */
+/** platform/staff-interface/actions#Row that stays under the thumb */
 test("the button under the thumb stays there as a candidate comes and another is served, and the served one leaves once the list is left alone", async ({
   page,
   baseURL,
@@ -428,8 +428,8 @@ test("the button under the thumb stays there as a candidate comes and another is
 });
 
 /**
- * platform/staff-interface#Admit pressed twice
- * platform/staff-interface#Enter pressed once more as the focus moves on
+ * platform/staff-interface/actions#Admit pressed twice
+ * platform/staff-interface/actions#Enter pressed once more as the focus moves on
  */
 test("Admit pressed twice, by taps or by keys, admits one candidate and opens nobody's page, the focus goes on to the next one's name, and the admission is said", async ({
   page,
@@ -512,7 +512,7 @@ test("Admit pressed twice, by taps or by keys, admits one candidate and opens no
   );
 });
 
-/** platform/staff-interface#Admitted and not started */
+/** platform/staff-interface/invigilation#Admitted and not started */
 test("entries admitted and not started stand as such beside the one whose candidate started, with its time", async ({
   page,
   baseURL,
@@ -546,7 +546,7 @@ test("entries admitted and not started stand as such beside the one whose candid
   ).toContainText(/1:[0-5]\d:\d{2}/);
 });
 
-/** platform/staff-interface#Admission of all who wait to start */
+/** platform/staff-interface/invigilation#Admission of all who wait to start */
 test("the button that admits everyone stands under exactly those it admits, and a candidate who moves to another computer stands apart and waits on", async ({
   page,
   baseURL,

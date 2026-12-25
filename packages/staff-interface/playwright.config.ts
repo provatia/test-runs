@@ -1,13 +1,12 @@
 import { defineConfig } from "@playwright/test";
-import { freePort } from "@provatia/browser-testing/ports";
-import { SUITE_CONFIGURATION } from "@provatia/browser-testing/suite-configuration";
+import { runPort } from "@provatia/browser-testing/ports";
+import {
+  SCREEN_READER_PROJECT,
+  SUITE_CONFIGURATION,
+} from "@provatia/browser-testing/suite-configuration";
 
-// The port the staff interface is served on: free when the run starts, so
-// that runs share a machine. Each worker evaluates this file again with
-// the runner's environment, and so takes the runner's port.
-const port = (process.env["PROVATIA_STAFF_INTERFACE_PORT"] ??= String(
-  await freePort(),
-));
+/** The port the staff interface is served on. */
+const port = await runPort("PROVATIA_STAFF_INTERFACE_PORT");
 
 /**
  * The tests of the staff interface's screens, against a running kernel
@@ -29,13 +28,6 @@ export default defineConfig(SUITE_CONFIGURATION, {
   use: { baseURL: `http://127.0.0.1:${port}` },
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
-    {
-      name: "screen-reader",
-      testDir: "test/screen-reader",
-      // VoiceOver runs once per machine and reads the window in front, so
-      // its tests run one at a time in a browser with a window.
-      workers: 1,
-      use: { browserName: "chromium", headless: false },
-    },
+    SCREEN_READER_PROJECT,
   ],
 });

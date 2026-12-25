@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { TextField } from "../src/components/text-field.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /**
  * `TextField` is a native text field, with its label, a description under
@@ -15,13 +15,6 @@ const META: Meta<typeof TextField> = {
   parameters: {
     absentStates: {
       selected: "A text field holds the text typed, and no selection.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "A text field has no read-only state; a value that cannot change is shown as text.",
-      review: NO_RESPONSE,
     },
   },
   args: {

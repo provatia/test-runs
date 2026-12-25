@@ -8,13 +8,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { openHostPage } from "@provatia/browser-testing/host-page";
+import { openHostPage } from "@provatia/player-testing/host-page";
 import {
-  deliverPackage,
   importedTest,
-  startAttempt,
-  TEMPLATES,
+  startAttemptOf,
 } from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { CONTENT, TEMPLATES } from "@provatia/kernel-testing/test-packages";
 
 import {
   heldContent,
@@ -37,12 +37,14 @@ import { refusal } from "./refusals.ts";
  * A PNP document that adds a minute to every maximum time of the attempt,
  * which leaves the timed section 62 s.
  */
-const MINUTE_ADDED =
-  '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><additional-testing-time><fixed-minutes>1</fixed-minutes></additional-testing-time></access-for-all-pnp>';
+const MINUTE_ADDED = pnpDocument(
+  "<additional-testing-time><fixed-minutes>1</fixed-minutes></additional-testing-time>",
+);
 
 /** A PNP document whose zoom amount, `large`, is not a number. */
-const ZOOM_NOT_A_NUMBER =
-  '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><magnification><all-content zoom-amount="large"/></magnification></access-for-all-pnp>';
+const ZOOM_NOT_A_NUMBER = pnpDocument(
+  '<magnification><all-content zoom-amount="large"/></magnification>',
+);
 
 /** The answer the essay item receives. */
 const ESSAY = "Its dust holds iron oxide.";
@@ -57,7 +59,9 @@ test("importing a package with one invalid item stores nothing and names the ite
 
   const directory = mkdtempSync(join(tmpdir(), "provatia-templates-"));
   try {
-    cpSync(TEMPLATES.directory, directory, { recursive: true });
+    cpSync(new URL(TEMPLATES.directory, CONTENT), directory, {
+      recursive: true,
+    });
     const item = join(directory, "items", "moons.xml");
     writeFileSync(
       item,
@@ -86,11 +90,7 @@ test("importing a package with one invalid item stores nothing and names the ite
 test("without a PNP document, a wrong sum keeps the next item, the timed section of 2 s ends unanswered, and the result holds the drawn values", async ({
   page,
 }) => {
-  const delivery = await deliverPackage(TEMPLATES);
-  const { attempt, candidateSessionToken } = await startAttempt(
-    delivery,
-    `plain-${Date.now()}`,
-  );
+  const { attempt, candidateSessionToken } = await startAttemptOf(TEMPLATES);
   await openHostPage(page, candidateSessionToken);
   const { a, b } = await sumOperands(page);
   expect(a).toBe(5);
@@ -142,12 +142,9 @@ test("without a PNP document, a wrong sum keeps the next item, the timed section
 test("with a PNP document that adds a minute, a right sum branches past the next item, the timed section has 62 s, and the result returns the document", async ({
   page,
 }) => {
-  const delivery = await deliverPackage(TEMPLATES);
-  const { attempt, candidateSessionToken } = await startAttempt(
-    delivery,
-    `accommodated-${Date.now()}`,
-    MINUTE_ADDED,
-  );
+  const { attempt, candidateSessionToken } = await startAttemptOf(TEMPLATES, {
+    pnpDocument: MINUTE_ADDED,
+  });
   await openHostPage(page, candidateSessionToken);
   const { a, b } = await sumOperands(page);
   await answerSum(page, candidateSessionToken, a + b);
@@ -186,9 +183,8 @@ test("with a PNP document that adds a minute, a right sum branches past the next
 
 /** kernel/accommodations#Invalid document */
 test("an attempt started with an invalid PNP document is refused, naming the line and column of the zoom amount", async () => {
-  const delivery = await deliverPackage(TEMPLATES);
   const refused = await refusal(
-    startAttempt(delivery, `invalid-${Date.now()}`, ZOOM_NOT_A_NUMBER),
+    startAttemptOf(TEMPLATES, { pnpDocument: ZOOM_NOT_A_NUMBER }),
   );
   expect([refused.status, refused.code]).toEqual([422, "invalid_request"]);
   expect(refused.problem?.["errors"]).toEqual([

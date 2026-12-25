@@ -11,7 +11,8 @@ import {
 
 import type { Operation } from "../api/operation.ts";
 import type { Refusal } from "../api/refusal.tsx";
-import { Button, focusHeading, Notice } from "../components/index.ts";
+import { Button, Notice } from "../components/index.ts";
+import { focusHeading } from "../heading.ts";
 import { useStrings } from "../locales/localization.tsx";
 import { type Request, useDrafts } from "./draft-store.tsx";
 
@@ -29,9 +30,7 @@ export function useDraft<Value>(
   const [draft, setDraft] = useState(
     () => (drafts.read(key) as Value | undefined) ?? first,
   );
-  const discard = useCallback(() => {
-    drafts.discard(key);
-  }, [drafts, key]);
+  const discard = useCallback(() => drafts.discard(key), [drafts, key]);
   useEffect(() => {
     if (draft === first) {
       discard();
@@ -106,7 +105,7 @@ interface Saving<Value, Stored> {
    * `draft` as a change of `stored`, which an earlier saving of it made, or
    * `undefined` where that takes no change: the draft then stays as it is.
    */
-  readonly changeOf: (draft: Value, stored: Stored) => Value | undefined;
+  readonly asChangeOf: (draft: Value, stored: Stored) => Value | undefined;
 }
 
 /** Shows what was stored of a draft. */
@@ -148,7 +147,7 @@ export function useSavedDraft<Value, Stored>(
   key: string,
   initial: Value,
   operation: Operation,
-  { requestOf, changeOf }: Saving<Value, Stored>,
+  { requestOf, asChangeOf }: Saving<Value, Stored>,
 ): SavedDraft<Value, Stored> {
   const drafts = useDrafts();
   const { draft, setDraft, isSaving, save } = useSentDraft(key, initial);
@@ -199,7 +198,7 @@ export function useSavedDraft<Value, Stored>(
     ) {
       const answer = await send(whole, unknown);
       if (answer?.ok === true) {
-        const changed = changeOf(whole, answer.value);
+        const changed = asChangeOf(whole, answer.value);
         drafts.keepSent(key, changed ?? whole, undefined);
         if (changed === undefined) {
           await onSaved(answer.value, whole, true);
@@ -223,9 +222,7 @@ export function useSavedDraft<Value, Stored>(
     draft,
     setDraft,
     isSaving,
-    save: (onSaved) => {
-      save(() => carryOut(onSaved));
-    },
+    save: (onSaved) => save(() => carryOut(onSaved)),
   };
 }
 

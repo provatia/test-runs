@@ -21,12 +21,13 @@ import {
   useRenewActorNames,
 } from "../../../api/actor-names.tsx";
 import { request } from "../../../api/api.ts";
-import { useChanging, useEvery, useLoaded } from "../../../api/loading.ts";
+import { useEvery } from "../../../api/lists.ts";
+import { useChanging, useLoaded } from "../../../api/loading.ts";
 import { type Read, useOperation } from "../../../api/operation.ts";
 import { errorAt, RefusalNotice } from "../../../api/refusal.tsx";
 import {
+  type Act,
   Button,
-  headingAfter,
   Notice,
   Popover,
   Row,
@@ -36,13 +37,14 @@ import {
 } from "../../../components/index.ts";
 import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
 import { Form, onceSent, useEntered } from "../../../forms/form.tsx";
-import { shownMoment, shownTime } from "../../../language/time.ts";
+import { headingAfter } from "../../../heading.ts";
+import { examinationChoice } from "../../../lists/examination-choice.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
-import { settingsStrings } from "../../../locales/settings/strings.ts";
+import { settingsStrings } from "../../../locales/part-strings.ts";
 import { ChangesLink } from "../../../navigation/changes-link.tsx";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
-import { examinationChoice } from "../../../shown/examination-choice.ts";
+import { shownMoment, shownTime } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { ShownOnce } from "../shown-once.tsx";
 import { signInState } from "./list.tsx";
@@ -112,14 +114,7 @@ function DetailsForm({ member, read, onChanged }: SectionProps): ReactNode {
   return (
     <section className="staff-form">
       <h2>{areaStrings.staffMembers.detailsHeading}</h2>
-      <Form
-        operation={saving}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void save();
-        }}
-      >
+      <Form operation={saving} rules={rules} onSubmit={save}>
         <TextField
           label={areaStrings.staffMembers.name}
           name="display_name"
@@ -202,10 +197,7 @@ function SignInSection({ member, onChanged }: SectionProps): ReactNode {
           title: areaStrings.staffMembers.resetTitle(member.display_name),
           consequences: areaStrings.staffMembers.resetConsequences,
         }}
-        onConfirm={() => {
-          // The operation shows a refusal, and never rejects.
-          void reset();
-        }}
+        onConfirm={reset}
       />
     </section>
   );
@@ -223,7 +215,7 @@ function AssignmentRow({
   readonly assignment: Assignment;
   /** The examinations read already, each by its identifier. */
   readonly known: ReadonlyMap<string, ListedExamination>;
-  readonly onUnassign: () => void;
+  readonly onUnassign: Act;
 }): ReactNode {
   const words = settingsStrings.useStrings().staffMembers;
   const { examination: id, room } = assignment;
@@ -303,9 +295,7 @@ function RoomField({
         description={words.roomDescription}
         autoComplete="off"
         value={room}
-        onChange={(typed) => {
-          onChange(typed, false);
-        }}
+        onChange={(typed) => onChange(typed, false)}
         {...error}
       />
     );
@@ -334,9 +324,7 @@ function RoomField({
           autoComplete="off"
           isRequired
           value={room}
-          onChange={(typed) => {
-            onChange(typed, true);
-          }}
+          onChange={(typed) => onChange(typed, true)}
           {...error}
         />
       ) : null}
@@ -435,22 +423,12 @@ function AssignmentsSection({
             <AssignmentRow
               assignment={each}
               known={known}
-              onUnassign={() => {
-                // The operation shows a refusal, and never rejects.
-                void unassign(each);
-              }}
+              onUnassign={() => unassign(each)}
             />
           )}
         </Rows>
       )}
-      <Form
-        operation={saving}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void assign();
-        }}
-      >
+      <Form operation={saving} rules={rules} onSubmit={assign}>
         <RefusalNotice refusal={drafts.refusal ?? published.refusal} />
         <Select
           label={words.examination}
@@ -549,10 +527,7 @@ function AccessSection({ member, onChanged }: SectionProps): ReactNode {
               },
             }
           : {})}
-        onConfirm={() => {
-          // The operation shows a refusal, and never rejects.
-          void change(member.active ? "deactivation" : "activation");
-        }}
+        onConfirm={() => change(member.active ? "deactivation" : "activation")}
       />
       {member.active ? null : (
         <>
@@ -567,10 +542,7 @@ function AccessSection({ member, onChanged }: SectionProps): ReactNode {
                 staffMemberName({ ...member, display_name: null }, strings),
               ),
             }}
-            onConfirm={() => {
-              // The operation shows a refusal, and never rejects.
-              void removeName();
-            }}
+            onConfirm={removeName}
           />
         </>
       )}

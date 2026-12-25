@@ -22,7 +22,7 @@ pub(crate) use text::{read_typed, string_binding, typed_strings};
 use std::collections::BTreeMap;
 use std::fmt;
 
-use choice::Selection;
+use choice::Choices;
 use file::FileUpload;
 use pair::{Association, Pairing};
 use point::Points;
@@ -32,14 +32,14 @@ use slider::Slider;
 use text::Text;
 
 use crate::image::ItemImages;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// An interaction, by the responses it can produce.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Interaction {
     /// A choice, graphic order, hotspot, hottext, inline choice, or order
     /// interaction.
-    Selection(Selection),
+    Choices(Choices),
     /// A text entry or extended text interaction.
     Text(Text),
     /// A gap match, graphic gap match, or match interaction.
@@ -68,7 +68,7 @@ impl Interaction {
     /// of a text interaction, the record it derives from the `stringValue`.
     pub(crate) fn validate(&self, value: VariableValue) -> Result<VariableValue, InvalidResponse> {
         match self {
-            Interaction::Selection(selection) => selection.validate(&value)?,
+            Interaction::Choices(choices) => choices.validate(&value)?,
             Interaction::Text(text) => return text.validate(value),
             Interaction::Association(association) => association.validate(&value)?,
             Interaction::Pairing(pairing) => pairing.validate(&value)?,

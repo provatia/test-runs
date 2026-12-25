@@ -21,15 +21,6 @@ function question(place: QuestionNumbers | undefined): string {
  * The Indonesian locale, which `loadLocale` loads with a part of its own; a
  * module of the host's build takes it from
  * `@provatia/player-components/locales`.
- *
- * @example
- * ```ts
- * import "@provatia/player-components";
- * import { INDONESIAN } from "@provatia/player-components/locales";
- *
- * const navigation = document.createElement("provatia-navigation");
- * navigation.locale = INDONESIAN;
- * ```
  */
 export const INDONESIAN: Locale = {
   language: "id",

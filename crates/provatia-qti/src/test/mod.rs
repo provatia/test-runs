@@ -19,17 +19,18 @@ pub use section::{AssessmentSection, AssessmentSectionRef, SectionMember};
 
 pub(crate) use walk::Member;
 
+use crate::element::{ElementType, element, elements};
 use std::collections::HashSet;
 
 use crate::content::TestRubricBlock;
 use crate::diagnostics::{DocumentError, Location};
+use crate::element::read::{self};
+use crate::element::write::Writer;
 use crate::processing::OutcomeProcessing;
-use crate::read::{self, Attributes, Children, Read, Reporter};
 use crate::simple_types::{ExtensionAttribute, Identifier, qti_enumeration};
 use crate::stylesheet::Stylesheet;
 use crate::validate::DeclaredVariables;
 use crate::variables::{ContextDeclaration, OutcomeDeclaration};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::{self, Element, QTI};
 
 qti_enumeration! {
@@ -85,6 +86,13 @@ pub struct AssessmentTest {
     /// The feedback its outcomes control.
     pub test_feedbacks: Vec<TestFeedback>,
 }
+
+element!(AssessmentTest = "qti-assessment-test" [
+    identifier, title with document_title, class, tool_name, tool_version, ..extensions
+] {
+    context_declarations, outcome_declarations, time_limits, stylesheets, rubric_blocks,
+    #[non_empty] test_parts, outcome_processing, test_feedbacks
+});
 
 impl AssessmentTest {
     /// Reads a test document, rejecting it with every violation found.
@@ -232,7 +240,7 @@ impl AssessmentTest {
             root,
             QTI,
             "qti-assessment-test",
-            Self::read_element,
+            ElementType::read,
             |reporter, test, root| {
                 crate::validate::test(
                     reporter,
@@ -425,77 +433,6 @@ impl AssessmentTest {
             .iter()
             .find(|declaration| &declaration.identifier == identifier)
     }
-
-    pub(crate) fn read_element(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let title = attributes.title(reporter);
-        let class = attributes.optional(reporter, "class");
-        let tool_name = attributes.optional(reporter, "tool-name");
-        let tool_version = attributes.optional(reporter, "tool-version");
-        let extensions = attributes.finish_with_extensions(reporter);
-        let mut children = Children::new(reporter, element);
-        let context_declarations = children.each(
-            reporter,
-            "qti-context-declaration",
-            ContextDeclaration::read,
-        );
-        let outcome_declarations = children.each(
-            reporter,
-            "qti-outcome-declaration",
-            OutcomeDeclaration::read,
-        );
-        let time_limits = children.read_optional(reporter, "qti-time-limits", TimeLimits::read);
-        let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let rubric_blocks = children.each(reporter, "qti-rubric-block", TestRubricBlock::read);
-        let test_parts = children.at_least_one(reporter, "qti-test-part", TestPart::read);
-        let outcome_processing =
-            children.read_optional(reporter, "qti-outcome-processing", OutcomeProcessing::read);
-        let test_feedbacks = children.each(reporter, "qti-test-feedback", TestFeedback::read);
-        children.finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            title: title?,
-            class: class?,
-            tool_name: tool_name?,
-            tool_version: tool_version?,
-            extensions,
-            context_declarations: context_declarations?,
-            outcome_declarations: outcome_declarations?,
-            time_limits: time_limits?,
-            stylesheets: stylesheets?,
-            rubric_blocks: rubric_blocks?,
-            test_parts: test_parts?,
-            outcome_processing: outcome_processing?,
-            test_feedbacks: test_feedbacks?,
-        })
-    }
-}
-
-impl WriteXml for AssessmentTest {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with("title", &self.title)
-            .with_optional("class", self.class.as_ref())
-            .with_optional("tool-name", self.tool_name.as_ref())
-            .with_optional("tool-version", self.tool_version.as_ref())
-            .with_extensions(&self.extensions);
-        writer.elements("qti-assessment-test", attributes, |writer| {
-            write::each(writer, &self.context_declarations);
-            write::each(writer, &self.outcome_declarations);
-            if let Some(time_limits) = &self.time_limits {
-                time_limits.write(writer);
-            }
-            write::each(writer, &self.stylesheets);
-            write::each(writer, &self.rubric_blocks);
-            write::each(writer, &self.test_parts);
-            if let Some(outcome_processing) = &self.outcome_processing {
-                outcome_processing.write(writer);
-            }
-            write::each(writer, &self.test_feedbacks);
-        });
-    }
 }
 
 /// A `qti-test-part`: sections delivered under one navigation mode and one
@@ -527,78 +464,9 @@ pub struct TestPart {
     pub location: Location,
 }
 
-impl TestPart {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let identifier = attributes.required(reporter, "identifier");
-        let title = attributes.optional(reporter, "title");
-        let class = attributes.optional(reporter, "class");
-        let navigation_mode = attributes.required(reporter, "navigation-mode");
-        let submission_mode = attributes.required(reporter, "submission-mode");
-        let extensions = attributes.finish_with_extensions(reporter);
-        let mut children = Children::new(reporter, element);
-        let controls = Controls::read(reporter, &mut children);
-        let rubric_blocks = children.each(reporter, "qti-rubric-block", TestRubricBlock::read);
-        let mut sections = Vec::new();
-        while let Some(child) = children.next_if(|name| {
-            matches!(
-                read::qti_local(name),
-                Some("qti-assessment-section" | "qti-assessment-section-ref")
-            )
-        }) {
-            sections.push(
-                if read::qti_local(&child.name) == Some("qti-assessment-section") {
-                    AssessmentSection::read_element(reporter, child)
-                        .map(|section| TestPartSection::Section(Box::new(section)))
-                } else {
-                    AssessmentSectionRef::read(reporter, child).map(TestPartSection::SectionRef)
-                },
-            );
-        }
-        let sections = if sections.is_empty() {
-            reporter.reject(
-                element.position,
-                "qti-test-part needs at least one qti-assessment-section or \
-                 qti-assessment-section-ref",
-            )
-        } else {
-            read::all(sections)
-        };
-        let test_feedbacks = children.each(reporter, "qti-test-feedback", TestFeedback::read);
-        children.finish(reporter);
-        Ok(Self {
-            identifier: identifier?,
-            title: title?,
-            class: class?,
-            navigation_mode: navigation_mode?,
-            submission_mode: submission_mode?,
-            extensions,
-            controls: controls?,
-            rubric_blocks: rubric_blocks?,
-            sections: sections?,
-            test_feedbacks: test_feedbacks?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for TestPart {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("identifier", &self.identifier)
-            .with_optional("title", self.title.as_ref())
-            .with_optional("class", self.class.as_ref())
-            .with("navigation-mode", &self.navigation_mode)
-            .with("submission-mode", &self.submission_mode)
-            .with_extensions(&self.extensions);
-        writer.elements("qti-test-part", attributes, |writer| {
-            self.controls.write(writer);
-            write::each(writer, &self.rubric_blocks);
-            write::each(writer, &self.sections);
-            write::each(writer, &self.test_feedbacks);
-        });
-    }
-}
+element!(TestPart at location = "qti-test-part" [
+    identifier, title, class, navigation_mode, submission_mode, ..extensions
+] { controls, rubric_blocks, #[non_empty] sections, test_feedbacks });
 
 /// A rubric block of a test, a test part, or a section, with the section
 /// document that holds it, by the key of [`AssessmentTest::rubric_blocks_at`]'s
@@ -621,11 +489,7 @@ pub enum TestPartSection {
     SectionRef(AssessmentSectionRef),
 }
 
-impl WriteXml for TestPartSection {
-    fn write(&self, writer: &mut Writer) {
-        match self {
-            TestPartSection::Section(section) => section.write(writer),
-            TestPartSection::SectionRef(section_ref) => section_ref.write(writer),
-        }
-    }
-}
+elements!(TestPartSection, "qti-assessment-section or qti-assessment-section-ref" {
+    Section = "qti-assessment-section",
+    SectionRef = "qti-assessment-section-ref"
+});

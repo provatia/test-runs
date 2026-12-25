@@ -4,9 +4,9 @@ use std::fmt;
 use std::str::FromStr;
 use thiserror::Error;
 
+use super::FromText;
 use super::number::{Canonical, Sealed};
 use super::{list, trimmed, write_list};
-use crate::read::FromText;
 
 /// The maximum length of an [`Identifier`] in UTF-8. A diagnostic of one
 /// element may name another by its identifier, and a test names an item's

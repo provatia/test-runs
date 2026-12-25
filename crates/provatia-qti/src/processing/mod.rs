@@ -10,13 +10,14 @@ pub use outcome::{OutcomeProcessing, OutcomeRule};
 pub use response::{ResponseProcessing, ResponseRule, StandardTemplate};
 pub use template::{TemplateProcessing, TemplateRule};
 
+use crate::element::{Child, ChildField, element};
 use std::iter;
 
 use crate::diagnostics::Location;
+use crate::element::read::{Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::expression::Expression;
-use crate::read::{self, Attributes, Children, Read, Reporter};
 use crate::simple_types::Identifier;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 /// A condition of one kind of processing: the rules of the first branch
@@ -40,9 +41,7 @@ impl<R: Rule> WriteXml for Condition<R> {
                 write_branch(writer, branch, else_if_name);
             }
             if let Some(rules) = &self.else_branch {
-                writer.elements(else_name, WrittenAttributes::new(), |writer| {
-                    write::each(writer, rules);
-                });
+                writer.children(else_name, WrittenAttributes::new(), &[rules]);
             }
         });
     }
@@ -76,24 +75,7 @@ pub struct SetValue {
     pub location: Location,
 }
 
-impl SetValue {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let (identifier, expression) = read_identified_expression(reporter, element)?;
-        Ok(Self {
-            identifier,
-            expression,
-            location: Location::of(element),
-        })
-    }
-
-    /// Writes the rule as `element`.
-    fn write_as(&self, writer: &mut Writer, element: SetElement) {
-        let attributes = WrittenAttributes::new().with("identifier", &self.identifier);
-        writer.elements(element.token(), attributes, |writer| {
-            self.expression.write(writer);
-        });
-    }
-}
+element!(SetValue at location [identifier] { expression });
 
 crate::enumeration! {
     /// The element a [`SetValue`] is written as, whose token is its name.
@@ -154,10 +136,8 @@ macro_rules! processing_rules {
             Include(Box<Include<$name>>),
         }
 
-        impl Rule for $name {
-            const CONDITION: [&'static str; 4] =
-                [$condition_name, $if_name, $else_if_name, $else_name];
-
+        impl $name {
+            /// Reads `element`, a child of `parent` where a rule is expected.
             fn read(reporter: &mut Reporter, element: &Element, parent: &Element) -> Read<Self> {
                 if is_include(&element.name) {
                     let read = |reporter: &mut Reporter, child: &Element, fallback: &Element| {
@@ -172,12 +152,9 @@ macro_rules! processing_rules {
                     Some($condition_name) => {
                         read_condition(reporter, element).map($name::$condition)
                     }
-                    Some($fragment_name) => {
-                        Attributes::new(element).finish(reporter);
-                        read_rules(reporter, element).map($name::$fragment)
-                    }
+                    Some($fragment_name) => read_content(reporter, element).map($name::$fragment),
                     Some("qti-set-outcome-value") => {
-                        SetValue::read(reporter, element).map($name::SetOutcomeValue)
+                        ElementType::read(reporter, element).map($name::SetOutcomeValue)
                     }
                     Some($exit_name) => {
                         Attributes::new(element).finish(reporter);
@@ -185,11 +162,28 @@ macro_rules! processing_rules {
                         Ok($name::$exit)
                     }
                     Some("qti-lookup-outcome-value") => {
-                        SetValue::read(reporter, element).map($name::LookupOutcomeValue)
+                        ElementType::read(reporter, element).map($name::LookupOutcomeValue)
                     }
                     _ => read::not_allowed(reporter, element, parent),
                 }
             }
+        }
+
+        impl Child for $name {
+            const NAMES: &'static str = "rule";
+
+            fn read_next(
+                reporter: &mut Reporter,
+                children: &mut Children<'_>,
+            ) -> Option<Read<Self>> {
+                let element = children.next_element()?;
+                Some(Self::read(reporter, element, children.parent()))
+            }
+        }
+
+        impl Rule for $name {
+            const CONDITION: [&'static str; 4] =
+                [$condition_name, $if_name, $else_if_name, $else_name];
 
             fn set(&self) -> Option<(SetElement, &SetValue)> {
                 match self {
@@ -225,14 +219,12 @@ macro_rules! processing_rules {
                 match self {
                     $name::$condition(condition) => condition.write(writer),
                     $name::$fragment(rules) => {
-                        writer.elements($fragment_name, WrittenAttributes::new(), |writer| {
-                            write::each(writer, rules);
-                        });
+                        writer.children($fragment_name, WrittenAttributes::new(), &[rules]);
                     }
-                    $name::SetOutcomeValue(set) => set.write_as(writer, SetElement::OutcomeValue),
+                    $name::SetOutcomeValue(set) => set.write_as(writer, SetElement::OutcomeValue.token()),
                     $name::$exit => writer.empty($exit_name, WrittenAttributes::new()),
                     $name::LookupOutcomeValue(lookup) => {
-                        lookup.write_as(writer, SetElement::LookupOutcomeValue);
+                        lookup.write_as(writer, SetElement::LookupOutcomeValue.token());
                     }
                     $name::Include(include) => include.write(writer),
                 }
@@ -244,14 +236,10 @@ macro_rules! processing_rules {
 pub(crate) use processing_rules;
 
 /// A rule of one kind of processing, which conditions nest.
-pub(crate) trait Rule: WriteXml + Sized {
+pub(crate) trait Rule: Child + WriteXml {
     /// The names of a condition over these rules and of its `if`, `else-if`,
     /// and `else` branches.
     const CONDITION: [&'static str; 4];
-
-    /// Reads the rule `element`, a child of `parent` where a rule is
-    /// expected.
-    fn read(reporter: &mut Reporter, element: &Element, parent: &Element) -> Read<Self>;
 
     /// What the rule sets, with the element it is written as, if it sets a
     /// variable.
@@ -275,15 +263,12 @@ fn read_condition<R: Rule>(reporter: &mut Reporter, element: &Element) -> Read<C
     let mut children = Children::new(reporter, element);
     let if_branch = children.required(reporter, if_name, read_branch);
     let else_if_branches = children.each(reporter, else_if_name, read_branch);
-    let else_branch = children.optional(else_name).map(|child| {
-        Attributes::new(child).finish(reporter);
-        read_rules(reporter, child)
-    });
+    let else_branch = children.read_optional(reporter, else_name, read_content);
     children.finish(reporter);
     Ok(Condition {
         if_branch: if_branch?,
         else_if_branches: else_if_branches?,
-        else_branch: else_branch.transpose()?,
+        else_branch: else_branch?,
     })
 }
 
@@ -291,17 +276,9 @@ fn read_condition<R: Rule>(reporter: &mut Reporter, element: &Element) -> Read<C
 fn read_branch<R: Rule>(reporter: &mut Reporter, element: &Element) -> Read<Branch<R>> {
     Attributes::new(element).finish(reporter);
     let mut children = Children::new(reporter, element);
-    let expression = children
-        .next_element()
-        .map(|child| Expression::read(reporter, child, element));
-    let rules = remaining_rules(reporter, &mut children, element);
+    let expression = ChildField::read_from(reporter, &mut children);
+    let rules = ChildField::read_from(reporter, &mut children);
     children.finish(reporter);
-    let Some(expression) = expression else {
-        return reporter.reject(
-            element.position,
-            format!("{} needs an expression", element.qualified),
-        );
-    };
     Ok(Branch {
         expression: expression?,
         rules: rules?,
@@ -310,43 +287,20 @@ fn read_branch<R: Rule>(reporter: &mut Reporter, element: &Element) -> Read<Bran
 
 /// Writes `branch` as the element `name`.
 fn write_branch<R: WriteXml>(writer: &mut Writer, branch: &Branch<R>, name: &str) {
-    writer.elements(name, WrittenAttributes::new(), |writer| {
-        branch.expression.write(writer);
-        write::each(writer, &branch.rules);
-    });
+    writer.children(
+        name,
+        WrittenAttributes::new(),
+        &[&branch.expression, &branch.rules],
+    );
 }
 
-/// Reads each child of `element` as a rule.
-fn read_rules<R: Rule>(reporter: &mut Reporter, element: &Element) -> Read<Vec<R>> {
+/// Reads the children of `element`, which has no attribute.
+fn read_content<T: ChildField>(reporter: &mut Reporter, element: &Element) -> Read<T> {
+    Attributes::new(element).finish(reporter);
     let mut children = Children::new(reporter, element);
-    let rules = remaining_rules(reporter, &mut children, element);
+    let content = T::read_from(reporter, &mut children);
     children.finish(reporter);
-    rules
-}
-
-/// Reads as a rule each child of `parent` that `children` still holds.
-fn remaining_rules<R: Rule>(
-    reporter: &mut Reporter,
-    children: &mut Children<'_>,
-    parent: &Element,
-) -> Read<Vec<R>> {
-    let mut rules = Vec::new();
-    while let Some(child) = children.next_element() {
-        rules.push(R::read(reporter, child, parent));
-    }
-    read::all(rules)
-}
-
-/// Reads a rule made of the variable it sets and one expression.
-fn read_identified_expression(
-    reporter: &mut Reporter,
-    element: &Element,
-) -> Read<(Identifier, Expression)> {
-    let mut attributes = Attributes::new(element);
-    let identifier = attributes.required(reporter, "identifier");
-    attributes.finish(reporter);
-    let expression = Expression::read_content_of(reporter, element);
-    Ok((identifier?, expression?))
+    content
 }
 
 /// Calls `visit` with each of `rules`, each followed by the rules it holds,

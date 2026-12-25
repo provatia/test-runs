@@ -1,7 +1,7 @@
 /** The topics that questions of the item bank have. */
 import type { Topic } from "@provatia/platform-client";
 
-import { useEvery } from "../api/loading.ts";
+import { useEvery } from "../api/lists.ts";
 
 /** The topics in use, none until they are read. */
 export function useTopics(): readonly string[] {

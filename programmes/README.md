@@ -7,12 +7,12 @@ flowchart LR
   owner["The owner's documents"] -- "cited by" --> format["format.json<br/>parts, questions, time, scoring"]
   owner -- "cited by" --> journey["journey.json<br/>screens and what a candidate does"]
   format -- "name" --> demands["demands.json<br/>each demand once"]
-  format -- "write" --> package["package/<br/>the reference simulation"]
+  format -- "write, when one is taken" --> simulation["The reference simulation"]
   format -- "write" --> templates["The test templates<br/>of the assessment platform"]
   names["templates.json<br/>their names"] --> templates
   journey -- "name" --> demands
   practice["Practice tests"] -- "source practice" --> demands
-  package -- "run by" --> runs["runs/<br/>scripts, and verdicts.json"]
+  simulation -- "run by" --> runs["runs/<br/>scripts, and verdicts.json"]
   runs -- "judge" --> matrix["coverage-matrix.md"]
   demands --> matrix
 ```
@@ -21,20 +21,21 @@ flowchart LR
 
 | Command | Does | Fails when |
 |---|---|---|
-| `pnpm check-programmes`, which `pnpm check` runs | Checks `demands.json`, the two sheets of every testing programme, and its reference simulation, as [What the check checks](#what-the-check-checks) says | A rule is broken |
-| `cargo run --package provatia-programmes -- write <programme>` | Writes the [reference simulation](#reference-simulation) of the programme of that directory, such as `skd-cpns`, from its format sheet, replacing what `package/` held, and the [test templates](#test-templates) of every programme | The format sheet asks for what the command cannot write |
-| `cargo run --package provatia-programmes -- run -- target/debug/provatia-runtime-adapter` | Runs every [script](#runs-and-verdicts) through the adapter given after `--`, after `cargo build --workspace`, and prints the verdict on each; with `--browser <directory>`, judges the runs in a browser whose results the directory holds too, and without it does not judge `unmet` a verdict that names one, which may be the run that fails | A verdict that its runs do not bear out |
+| `pnpm check-programmes`, which `pnpm check` runs | Checks `demands.json`, the two sheets of every testing programme, the reference simulation that its format sheet gives, and what `write` wrote, as [What the check checks](#what-the-check-checks) says | A rule is broken |
+| `cargo run --package provatia-programmes -- write` | Writes what the repository holds of the sheets, the verdicts, and `templates.json`: the [coverage matrix](#coverage-matrix), and the [test templates](#test-templates) | A format sheet asks for what the command cannot write |
+| `cargo run --package provatia-programmes -- write-simulations <directory> [<programme>...]` | Writes the [reference simulation](#reference-simulation) of each programme named, such as `skd-cpns`, or of all, to the directory of its name in `<directory>` | The same |
+| `cargo run --package provatia-programmes -- run -- target/debug/provatia-runtime-adapter` | Writes each reference simulation, and runs every [script](#runs-and-verdicts) on it through the adapter given after `--`, after `cargo build --workspace`, and prints the verdict on each; with `--browser <directory>`, judges the runs in a browser whose results the directory holds too, and without it does not judge `unmet` a verdict that names one, which may be the run that fails | A verdict that its runs do not bear out |
 | `pnpm test-with-kernel tools/end-to-end/simulations` | Takes each reference simulation as a candidate through the assessment platform, then runs every script and judges every verdict: the [suite `simulations`](../tools/end-to-end/README.md#simulations), which CI runs | A verdict that its runs do not bear out |
-| `cargo run --package provatia-programmes -- matrix` | Writes the [coverage matrix](#coverage-matrix) from the sheets, `demands.json`, the verdicts, the packages, and `templates.json` | |
-| `conformance/validate-documents.sh programmes crates/provatia-platform/src/content/test_templates/written` | Validates every reference simulation and test template against the XSDs, as CI does | A document does not validate |
+| `conformance/validate-documents.sh <directory> crates/provatia-platform/src/content/test_templates/written` | Validates the reference simulations written to `<directory>`, and the test templates, against the XSDs, as CI does | A document does not validate |
 | `cargo test --package provatia-programmes` | Tests each rule of the check, the writer, the agreement of verdicts with runs, what staff write themselves and what a template brings, and the matrix, on sheets the tests hold, and takes each [template filled](#test-templates) with the questions of its reference simulation | |
 
 ## Taking a reference simulation
 
-The assessment platform imports a reference simulation as a ZIP archive of its `package/`, such as that of SKD CPNS:
+The repository holds no reference simulation, only the sheets it is written from: each script, test, and suite that takes one writes it first. To open one, such as that of SKD CPNS, write it, and make the ZIP archive that the assessment platform imports:
 
 ```sh
-(cd programmes/skd-cpns/package && rm -f /tmp/skd-cpns.zip && zip -q -r /tmp/skd-cpns.zip .)
+cargo run --package provatia-programmes -- write-simulations /tmp/simulations skd-cpns
+(cd /tmp/simulations/skd-cpns/package && rm -f /tmp/skd-cpns.zip && zip -q -r /tmp/skd-cpns.zip .)
 ```
 
 | To take | Do |
@@ -51,13 +52,11 @@ Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is 
 | Path | Holds |
 |---|---|
 | `demands.json` | Every [demand](#demands), once |
-| `coverage-matrix.md` | The [coverage matrix](#coverage-matrix), which `matrix` writes |
+| `coverage-matrix.md` | The [coverage matrix](#coverage-matrix), which `write` writes |
 | `templates.json` | The names of the [test templates](#test-templates), and the marks that none of them holds |
 | `schemas/` | The JSON Schemas of the list of demands, of the two sheets, and of the verdicts, and the definitions the sheets share |
 | `<programme>/format.json` | The [format sheet](#format-sheet) of one edition of the testing programme |
 | `<programme>/journey.json` | Its [journey sheet](#journey-sheet) |
-| `<programme>/package/` | Its [reference simulation](#reference-simulation), unpacked, which `write` writes |
-| `<programme>/cohort-scores.json` | The cohort scores of its examinations, where the format sheet states them, which `write` writes beside the package |
 | `<programme>/runs/` | Its [scripts, and `verdicts.json`](#runs-and-verdicts) |
 
 | Directory | Testing programme | Owners |
@@ -93,9 +92,8 @@ Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is 
 | Each document of a format sheet | A value or a statement of the two sheets cites it |
 | Each demand a sheet names | `demands.json` holds it, and it is no practice demand |
 | Each demand of `demands.json` | A sheet names it, unless it is a practice demand |
-| Each reference simulation | It holds the files `write` writes from its format sheet, and no other, and `cohort-scores.json` beside it only where `write` writes one, as it writes it |
-| The test of each reference simulation | It has the time limit of its format sheet, and the sheet's parts and their sections, each with the sheet's time limit, each section presenting the sheet's number of questions |
-| Each [test template](#test-templates) | It holds what `write` writes from the format sheet and `templates.json`, and has the parts, sections, and time limits of the sheet; the reference simulation has questions for each of its sections and places; no mark stands in what it is found by, nor in a title or a label that a candidate reads |
+| Each reference simulation | It can be written from its format sheet |
+| Each [test template](#test-templates) | It holds what `write` writes from the format sheet and `templates.json`; the reference simulation has questions for each of its sections and places; no mark stands in what it is found by, nor in a title or a label that a candidate reads |
 | `templates.json` | Each testing programme has a template or a reason for none, and each part whose questions count is in one |
 | Each score of the test of each reference simulation, as a number that the test itself sets | A script expects it above its least, its `normal-minimum`, or 0 where it has none |
 | Each demand that a programme's sheets name, and each practice demand in `skd-cpns/` | It has a verdict, unless it is outside a simulation |
@@ -103,7 +101,7 @@ Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is 
 | Each script | A verdict names it |
 | Each outcome of the test of each reference simulation | `reported` or `unreported` of its format sheet names it, once, unless it holds the points of a score that they name on its scale, `_SCALED` or `_COHORT` |
 | Each label in `reported` of a score computed from a placeholder: a section's points, a score of such sections, a score on its scale by a placeholder conversion, a cohort score by a placeholder method, a total of any of them or a placeholder total, a level or a pass of one, and a final score across stages on a placeholder scale | It holds `perkiraan`, `simulasi`, and `simulation estimate`, naming the score the simulation's estimate in Indonesian and in English, and not a score on the owner's scale |
-| `coverage-matrix.md` | It is the matrix that `matrix` writes; a cell of the verdicts that differs is named by its demand and column |
+| `coverage-matrix.md` | It is the matrix that `write` writes; a cell of the verdicts that differs is named by its demand and column |
 
 A problem is printed as the file, the [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) of the value in it, and what is wrong.
 
@@ -179,7 +177,7 @@ Each of these values carries:
 
 ## Runs and verdicts
 
-A run is a script or a run in a browser. A script is a runtime fixture of the [conformance suite](../conformance/README.md#runtime-fixtures) run on the reference simulation: its `title`, its `subject`, `{"test": "../package/test.xml"}`, its `session`, and its `steps`, each input at its time and with the state expected after it, so a part of 100 minutes ends in a run of milliseconds. It cites nothing, since the format sheet does. `run` passes each to the adapter as the conformance runner passes a fixture, and compares what the adapter reports in the same way.
+A run is a script or a run in a browser. A script is a runtime fixture of the [conformance suite](../conformance/README.md#runtime-fixtures) run on the test of the reference simulation, and so without a `subject`: its `title`, which says what it shows, its `session`, and its `steps`, each input at its time and with the state expected after it, so a part of 100 minutes ends in a run of milliseconds. It cites nothing, since the format sheet does. `grep '"title"' programmes/*/runs/*.json` lists what every script shows. `run` passes each to the adapter as the conformance runner passes a fixture, and compares what the adapter reports in the same way.
 
 Behind the scores a script expects stand a right and a wrong answer, unless every option has a weight, and each value is one that the author worked out from the keys and tables of the package, never one copied from what the adapter reports. For a score on a scale, take points whose result no neighbouring row and no other table of the test gives. A score at its least in every script proves nothing, since a wrong key, sum, or table gives it too, and the check refuses it. A cohort score is computed over candidates, so a run in a browser shows it.
 
@@ -192,138 +190,6 @@ Behind the scores a script expects stand a right and a wrong answer, unless ever
 | `observed` | For `unmet`, what the run observed in place of what the demand asks |
 
 A verdict `met` holds when each of its runs passes, and `unmet` when one of them does not. `run` names each verdict that its runs do not bear out, either way, and one whose run did not run, so the change that meets a demand records it as met in the same commit. Each demand that a programme's sheets name has a verdict, and each practice demand one on the reference simulation of SKD CPNS.
-
-| Script of SKD CPNS | Shows |
-|---|---|
-| `scores.json` | Each option's weight, 0 for a question unanswered, the score of each section and the total, an answer changed, and questions opened in any order across the sections |
-| `threshold-met.json`, `threshold-missed.json` | `PASS` with each section at its threshold, and without it when TKP is one short |
-| `time-limit.json` | The part closed at 6,000 seconds, and the answer given before it counted |
-| `additional-time.json` | The part given 7,800 seconds with the 1,800 added for a blind applicant |
-
-| Script of Seleksi Kedinasan | Shows |
-|---|---|
-| `scores.json` | Each option's weight in SKD, each question of the Seleksi Lanjutan its point or its weight, each section's score, and the total of SKD alone |
-| `threshold-met.json`, `threshold-missed.json` | `PASS` with each section at the threshold of Seleksi Kedinasan, TKP's 156 among them, and without it when TKP is one short |
-| `time-limit.json` | SKD closed at 6,000 seconds, going on to the Seleksi Lanjutan, and the answer given before counted |
-
-| Script of SIMAK UI | Shows |
-|---|---|
-| `scores.json` | A right answer of PEKA scoring 4, a wrong one −1, and a blank one 0, and one of English 1 or 0, in one sitting; each subtest's score and the total |
-| `time-limit.json` | Kemampuan Verbal closed at 1,800 seconds, going on to Kemampuan Kuantitatif, and no question of it opening again |
-| `late-start.json` | A candidate who starts 15 minutes after the opening meeting the first subtest with the 15 minutes its clock has left |
-
-| Script of SKB CPNS | Shows |
-|---|---|
-| `scores.json` | A right answer scoring 5 and a wrong one 0, and SKB the sum, with the added test presented to nobody whose entry does not name it |
-| `added-test.json` | The added psychological test met after SKB where the entry names it, scored by the weights of its options and outside the total |
-| `stages.json` | The final score, 40% of an SKD score of 440 that the entry holds and 60% of an SKB score of 100, each as a share of its maximum: 44 of 100; and the SKD score as an outcome |
-| `order-seed-1.json`, `order-seed-2.json` | Two attempts of other seeds meeting other questions first |
-| `time-limit.json`, `additional-time.json` | SKB closed at 5,400 seconds, and at 7,200 with the 30 minutes the decree adds for a blind applicant |
-
-| Script of UKBI Adaptif | Shows |
-|---|---|
-| `routing-upper.json`, `routing-lower.json` | Six of the ten points of Mendengarkan's first testlet leading to the second, twelve of twenty to the third, and seventeen of thirty past the fourth to Merespons Kaidah; five of the first ten leading there at once, and four of the seven of Merespons Kaidah's first to Membaca |
-| `scores.json` | A right answer scoring 1, a correction 1 only with its wrong part and its correction both right, the 20 points of Paket 1 giving 326 on the scale and the predikat VI Marginal |
-| `every-testlet.json` | A right answer scoring 1 and a wrong one 0 in each of the twelve testlets of Paket 1, whose 52 points give 482 on the scale and the predikat IV Madya |
-| `packages.json` | A candidate of Paket 3 meeting Menulis and then Berbicara, and the marks of the two tasks of each making its score once given |
-| `time-limit.json` | The first testlet of Merespons Kaidah closed at 300 seconds after it started, going on to Membaca |
-| `writing-time.json` | The first text of Menulis closed at its 900 seconds, refusing an answer, while Menulis went on to the second |
-
-| Script of JFT-Basic | Shows |
-|---|---|
-| `level-a1.json`, `level-below.json` | 24 right answers over the four sections giving 145 and A1, and 23 giving 80 and ＊, the total being the scaled score, with a question of Script opened again and its answer changed |
-| `recording.json` | A recording of Listening Comprehension started by the candidate and played twice, and a third play refused |
-| `no-return.json` | No question of an ended section opening again, and in Listening Comprehension no question left |
-| `time-limit.json` | The test closed at 3,600 seconds, whichever section was open, and the answer given before counted |
-
-| Script of JLPT | Shows |
-|---|---|
-| `pass.json` | 30 right answers of Language Knowledge・Reading giving 90 and 7 of Listening 19, its sectional pass mark, and 109 passing, with A, B, and C for the shares of right answers in Vocabulary, Grammar, and Reading |
-| `sectional-fail.json` | 120 in Language Knowledge・Reading failing with 0 in Listening, below its sectional pass mark |
-| `time-limit.json` | Language Knowledge (Vocabulary) closed at 1,200 seconds, going on to Grammar・Reading |
-
-| Script of EPS-TOPIK | Shows |
-|---|---|
-| `pass.json`, `fail.json` | A right answer scoring 2.5, 24 of them giving 60, the pass mark of manufacturing, and 23 falling short |
-| `listening-hold.json` | A question of Listening held while its recording plays twice, closed at 27 seconds, and none left opening again |
-| `time-limit.json` | Reading closed at 1,500 seconds, going on to Listening |
-
-| Script of PPPK | Shows |
-|---|---|
-| `scores.json` | Teknis scored 5 or 0, Manajerial, Sosial Kultural, and Wawancara scored by the weights 4 to 1, the score of each section, of Manajerial and Sosial Kultural together, `MSK`, and the total, with an answer changed, questions opened in any order, and the interview after the first part |
-| `time-limit.json` | The first part closed at 7,200 seconds, the interview at 600 seconds after it, and the answers given before each counted |
-| `additional-time.json` | The first part given 9,000 seconds and the interview 900, as the decree sets for a blind applicant |
-
-| Script of UTBK SNBT | Shows |
-|---|---|
-| `scores.json` | A right and a wrong answer in each subtest and of each kind of question, Penalaran Umum the sum of its three groups, each subtest's score, and the total, with the practice counting for nothing |
-| `time-limit.json` | The practice closed at 300 seconds, Pengetahuan dan Pemahaman Umum at 900 seconds after it started, and Literasi Ilmu Pengetahuan at 2,550, each going on to the next subtest, and the answers given before counted |
-| `timed-group.json` | Penalaran Induktif closed at 600 seconds after it started, refusing an answer, while Penalaran Umum went on |
-
-| Script of TBS LPDP | Shows |
-|---|---|
-| `scores.json` | A right answer scoring 1, a wrong one and a blank one 0, in questions opened in any order and one answered twice; each subtest's score and their sum |
-| `minimum-time.json` | Penalaran Verbal not ended at 50 seconds and ended at 61; the page of instructions held for 60 seconds of its own, and the 2,400 seconds of Penalaran Kuantitatif started after it |
-| `time-limit.json` | The three subtests closed at 1,800, 2,400, and 1,200 seconds, with the answers given before counted |
-
-| Script of TKA | Shows |
-|---|---|
-| `scores.json` | A candidate who chose Fisika and Biologi meets those two subjects alone after the compulsory ones; a right answer of each kind of question, each subject's score, and the total, with the practice and the surveys counting for nothing; and a score of 725.00 with the predikat Istimewa, and one of 724.99 without |
-| `time-limit.json` | Bahasa Indonesia closed at 4,500 seconds after it started and Fisika at 3,600, each going on to the next part, and the answers given before counted |
-| `no-subject.json` | A candidate who chose no subject ends with Matematika |
-| `subjects.json` | A right and a wrong answer in each of the 20 subjects to choose from, and the total their sum; one candidate chooses all 20 here, which no candidate of TKA does |
-| `smk-subject.json` | A candidate of SMK/MAK who chose Fisika and Teori Kompetensi Kejuruan meets those two subjects alone |
-
-| Script of TKA SD/MI and SMP/MTs | Shows |
-|---|---|
-| `scores.json` | A right answer of each kind of question, each subject's points and its score from 0 to 100, and the total, with the practice and the surveys counting for nothing |
-| `time-limit.json` | The practice closed at 600 seconds and Matematika dan Numerasi at 4,500 seconds after it started, each going on to the next part |
-| `predikat.json` | 29 right answers of 30 with the predikat Istimewa, and 28 without |
-| `form.json` | A form of 73 questions drawn from the 133 items, one version of each question of Matematika dan Numerasi and Bahasa Indonesia, which stays the attempt's to its end |
-
-| Script of TOEFL ITP | Shows |
-|---|---|
-| `scores.json` | A right answer scoring 1 and a wrong one 0, each section's points and scaled score, and the total, the scaled scores' sum times ten thirds rounded, with an answer changed and questions of Reading opened in any order |
-| `time-limit.json` | Listening Comprehension closed at 2,100 seconds and Structure and Written Expression at 1,500 seconds after it started, each going on, and the answers given before counted |
-| `no-return.json` | No question of Listening Comprehension opened once it ended |
-| `recording.json` | A question's recording played once, and a second play refused |
-
-| Script of IELTS Academic | Shows |
-|---|---|
-| `scores.json` | A right answer of each kind, the points of Listening's four parts and of Reading, the bands from their tables, a marker's bands of the two tasks of Writing, Task 2 counting twice, and the overall band, the mean of the three rounded to the nearest half, with a question of Reading opened again and its answer changed |
-| `time-limit.json` | Listening closed at 1,800 seconds, Reading at 3,600 seconds after it started, and Writing at 3,600 seconds after it started |
-
-| Script of TOEIC | Shows |
-|---|---|
-| `listening-reading.json` | Ten right answers of Listening giving 60 on its scale, 25 of Reading 115 on its own, and the total 175, for a candidate who chose the two |
-| `speaking-writing.json` | The raters' marks making Speaking and Writing, each converted to 0 to 200, 14 points of Speaking giving 90 and full marks of Writing 200, for a candidate who chose them |
-| `listening-order.json` | In Listening no question left opening again, and a recording played once |
-| `time-limit.json` | Questions of Reading opened in any order and an answer changed, and Reading closed at 4,500 seconds |
-| `writing-time.json` | Questions 1 to 5 of Writing closed together at 480 seconds, and an email at its own 600 |
-
-| Script of IELTS General Training | Shows |
-|---|---|
-| `scores.json`, `time-limit.json` | As those of IELTS Academic, with the table of General Training Reading |
-
-| Script of IELTS for UKVI | Shows |
-|---|---|
-| `scores.json`, `time-limit.json` | As those of IELTS Academic, for a candidate who chose the Academic form |
-| `general-training.json` | A candidate of the General Training form meeting its Reading and its Writing, their bands, and the overall band |
-
-| Script of TOEFL iBT | Shows |
-|---|---|
-| `routing-upper.json`, `routing-lower.json` | 12 of the 20 points of Reading's first module leading to the upper module, and 11 to the lower |
-| `scores.json` | The points of both modules of Reading and of Listening, Writing's sentence built of its words and its two texts a marker scores, Speaking's answer a marker scores, each section's band from its table, and the overall band, the mean of the four rounded to the nearest half, with the paragraph of Reading's first module opened again and a word of it changed |
-| `question-time-limit.json` | A question of Listening closed at its 54 seconds, refusing an answer, with Next going on and no earlier question opening again |
-| `recording.json` | A question's recording played once, and a second play refused |
-| `time-limit.json` | Reading's first module closed at 1,260 seconds and its second 540 seconds after it started, no question of the first opening again, and Build a Sentence closed at 360 seconds after Writing started, going on to the email |
-
-| Script of PTE Academic | Shows |
-|---|---|
-| `scores.json` | The personal introduction answered and counted nowhere; each kind of question answered, a right part of an answer giving a point, a wrong option or word taking one back and never more than the answer has; the traits of the spoken and the written answers marked, those of an answer without a point for its content or its form counting for nothing; a question of two skills giving its points to both; and the overall score and those of the four skills, each from its table |
-| `question-time-limit.json` | A summary of a text closed at its 600 seconds, refusing an answer, with Next going on and no earlier question opening again |
-| `recording.json` | A question's recording played once, and a second play refused |
-| `time-limit.json` | Speaking and Writing closed at 5,040 seconds, Reading 1,380 seconds after it started, and Listening 1,860 seconds after it started, each going on to the next, no question of an ended part opening again |
 
 ## Coverage matrix
 
@@ -349,7 +215,7 @@ A question has the shape of the task it stands for: what is given, the interacti
 | `modules/recording.js` | The module of the recording interaction, for a player that does not run its own: it records nothing, and says so |
 | `imsmanifest.xml` | The manifest of them all |
 
-Beside the package, `write` writes `cohort-scores.json` where the sheet states a `cohortScore`: the `cohort_scores` that an examination of the simulation states, as the [platform API](../docs/platform-api/results.md#cohort-scores) takes them, one for each outcome `_COHORT`. A `standardised` one standardises the section's or the score's points; an `irt_2pl` one estimates the ability from the items of its section alone, or, for a score of several sections, from those of the whole test, and none for a score that a marker gives. Each is placed on the sheet's mean and standard deviation. The browser runs give them to the examination before its publication.
+These are the simulation's `package/`. Beside it, `write-simulations` writes `cohort-scores.json` where the sheet states a `cohortScore`: the `cohort_scores` that an examination of the simulation states, as the [platform API](../docs/platform-api/results.md#cohort-scores) takes them, one for each outcome `_COHORT`. A `standardised` one standardises the section's or the score's points; an `irt_2pl` one estimates the ability from the items of its section alone, or, for a score of several sections, from those of the whole test, and none for a score that a marker gives. Each is placed on the sheet's mean and standard deviation. The browser runs give them to the examination before its publication.
 
 | Kind | The `n`-th question of a section |
 |---|---|

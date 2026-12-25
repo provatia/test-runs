@@ -41,9 +41,7 @@ export async function expectScriptBlocked(page: Page): Promise<void> {
       new Promise<string>((resolve) => {
         document.addEventListener(
           "securitypolicyviolation",
-          (event) => {
-            resolve(event.blockedURI);
-          },
+          (event) => resolve(event.blockedURI),
           { once: true },
         );
         const script = document.createElement("script");
@@ -79,9 +77,7 @@ export async function expectFrameKept(
   const frame = page
     .frames()
     .find((candidate) => candidate.url() === "about:srcdoc");
-  await frame?.evaluate((url) => {
-    location.assign(url);
-  }, `${ELSEWHERE}?answer=2`);
+  await frame?.evaluate((url) => location.assign(url), `${ELSEWHERE}?answer=2`);
   await expectRefusedFrame(page);
   expect(requests).toEqual([]);
 }

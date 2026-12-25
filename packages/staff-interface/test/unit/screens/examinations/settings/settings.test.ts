@@ -1,7 +1,10 @@
 import type { Examination } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
-import { contextOf } from "../../../../../src/forms/attempt-context.tsx";
+import {
+  contextOf,
+  NO_CONTEXT,
+} from "../../../../../src/forms/attempt-context.tsx";
 import {
   changeOf,
   creationOf,
@@ -9,6 +12,7 @@ import {
   NEW_SETTINGS,
   settingsOf,
 } from "../../../../../src/screens/examinations/settings/settings.ts";
+import { DRAFT } from "../support.ts";
 
 /** Context variables, the last of which no field can show. */
 const VALUES: Readonly<Record<string, object>> = {
@@ -17,33 +21,10 @@ const VALUES: Readonly<Record<string, object>> = {
   seats: { list: { integer: [1, 2] } },
 };
 
-/** A draft examination, as the API returns one. */
+/** A draft with a common end and context variables, as the API returns one. */
 const EXAMINATION: Examination = {
-  id: "exm_1",
-  title: "Mars",
-  test: "cnt_1",
-  test_version: 2,
-  opens_at: "2027-01-11T08:00:00Z",
-  closes_at: "2027-01-11T10:00:00Z",
+  ...DRAFT,
   ends_at: "2027-01-11T12:00:00Z",
-  attempt_limit: 1,
-  offered_needs: [],
-  other_offered: [],
-  candidates_read: "score",
-  admitted_by: "invigilator",
-  device_check: "none",
-  end_waits_for_answers: false,
-  answers_final_when_chosen: false,
-  time_warning_minutes: 5,
-  results_released: "by_staff",
-  candidates_may_cancel: false,
-  score_board: false,
-  safe_exam_browser: false,
-  score_reports: false,
-  marker_comments_shown: false,
-  marking: { markers: 1 },
-  state: "draft",
-  created_at: "2026-12-01T08:00:00Z",
   // The API's description gives a value no shape.
   context_values: VALUES as Required<Examination>["context_values"],
 };
@@ -143,7 +124,7 @@ test("a cut is kept when the rank's outcomes change, and removed with the rank's
   });
 });
 
-test("the time of the solutions is sent only where candidates read them, and only when it is not the close", () => {
+test("the time of the solutions is sent only where candidates read them", () => {
   const solutions = {
     ...EXAMINATION,
     candidates_read: "score_responses_and_solutions",
@@ -168,9 +149,6 @@ test("the time of the solutions is sent only where candidates read them, and onl
     }),
   ).toMatchObject({ solutions_shown: "at_completion" });
   expect(
-    creationOf({ ...NEW_SETTINGS, reads: "score_responses_and_solutions" }),
-  ).not.toHaveProperty("solutions_shown");
-  expect(
     creationOf({ ...NEW_SETTINGS, reads: "score", solutions: "at_completion" }),
   ).not.toHaveProperty("solutions_shown");
 });
@@ -185,12 +163,11 @@ test("cancelling is offered where candidates read their result, and withdrawn wi
   });
   expect(
     creationOf({ ...NEW_SETTINGS, reads: "nothing", mayCancel: true }),
-  ).not.toHaveProperty("candidates_may_cancel");
+  ).toMatchObject({ candidates_may_cancel: false });
   const offered = { ...EXAMINATION, candidates_may_cancel: true };
   expect(
     changeOf({ ...settingsOf(offered), reads: "nothing" }, offered),
   ).toEqual({ candidates_read: "nothing", candidates_may_cancel: false });
-  expect(creationOf(NEW_SETTINGS)).not.toHaveProperty("candidates_may_cancel");
 });
 
 test("results are issued as score reports where candidates read something of them, and no longer once they read nothing", () => {
@@ -201,8 +178,7 @@ test("results are issued as score reports where candidates read something of the
   });
   expect(
     creationOf({ ...NEW_SETTINGS, reads: "nothing", scoreReports: true }),
-  ).not.toHaveProperty("score_reports");
-  expect(creationOf(NEW_SETTINGS)).not.toHaveProperty("score_reports");
+  ).toMatchObject({ score_reports: false });
   const issued = { ...EXAMINATION, score_reports: true };
   expect(settingsOf(issued).scoreReports).toBe(true);
   expect(changeOf({ ...settingsOf(issued), reads: "nothing" }, issued)).toEqual(
@@ -220,8 +196,7 @@ test("candidates read the marker's comment where they read something of their re
   });
   expect(
     creationOf({ ...NEW_SETTINGS, reads: "nothing", commentsShown: true }),
-  ).not.toHaveProperty("marker_comments_shown");
-  expect(creationOf(NEW_SETTINGS)).not.toHaveProperty("marker_comments_shown");
+  ).toMatchObject({ marker_comments_shown: false });
   const shown = { ...EXAMINATION, marker_comments_shown: true };
   expect(changeOf({ ...settingsOf(shown), reads: "nothing" }, shown)).toEqual({
     candidates_read: "nothing",
@@ -230,24 +205,15 @@ test("candidates read the marker's comment where they read something of their re
   expect(likenessOf(shown, ["examinations:write"]).commentsShown).toBe(true);
 });
 
-test("a variable that takes a value of another type is rid of the one before", () => {
-  const settings = {
-    ...settingsOf(EXAMINATION),
-    context: contextOf(undefined, {
-      cohort: { base: { string: "north" } },
-      room: { base: { string: "4B" } },
-    }),
-  };
-  expect(changeOf(settings, EXAMINATION)).toEqual({
-    context_values: { room: { base: { integer: null, string: "4B" } } },
+test("a value no field can show is named, and left as it is where the others go", () => {
+  const held = settingsOf(EXAMINATION);
+  expect(held.context.others).toEqual(["seats"]);
+  expect(changeOf({ ...held, context: NO_CONTEXT }, EXAMINATION)).toEqual({
+    context_values: { cohort: null, room: null },
   });
 });
 
-test("a value no field can show is named, and left as it is", () => {
-  expect(settingsOf(EXAMINATION).context.others).toEqual(["seats"]);
-});
-
-test("a creation leaves out what is missing, for the API to ask for", () => {
+test("a creation states each setting, and leaves out what is missing for the API to ask for", () => {
   expect(
     creationOf({ ...NEW_SETTINGS, title: "Mars", attemptLimit: "x" }),
   ).toEqual({
@@ -259,7 +225,15 @@ test("a creation leaves out what is missing, for the API to ask for", () => {
     end_waits_for_answers: false,
     answers_final_when_chosen: false,
     time_warning_minutes: 5,
+    offered_needs: [],
+    results_released: "by_staff",
+    candidates_may_cancel: false,
+    score_board: false,
+    safe_exam_browser: false,
+    score_reports: false,
+    marker_comments_shown: false,
     marking: { markers: 1 },
+    context_values: {},
   });
 });
 
@@ -312,7 +286,7 @@ test("a change to one marker removes what goes with two", () => {
   ).toEqual({ marking: { markers: 1, tolerance: null, resolution: null } });
 });
 
-/** platform/staff-interface#Support offered through the API */
+/** platform/staff-interface/examinations#Support offered through the API */
 test("the supports offered to every candidate are sent as access needs once they change, and an examination like it takes its document along", () => {
   const document = "<access-for-all-pnp/>";
   const size = { support: "text-appearance", font_size: 24 } as const;
@@ -370,7 +344,7 @@ test("an exposure limit is read, created, changed, and removed as the examinatio
   ).toEqual({ exposure_limit_percent: null });
 });
 
-/** platform/staff-interface#Limit stated */
+/** platform/staff-interface/examinations#Limit stated */
 test("a limit of breaks is read, created, changed, and removed as the examination states it", () => {
   const limited = { ...EXAMINATION, break_minutes: 10 };
   expect(settingsOf(limited).breakMinutes).toBe("10");

@@ -1,8 +1,5 @@
 {
   "title": "23 right answers give 57.5, short of the pass mark of 60",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-06-04T09:30:00+07:00",
     "seed": 1

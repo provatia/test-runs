@@ -1,6 +1,7 @@
 /** What a refusal names of the parts of an assembly, by their keys. */
 import type { Refusal } from "../../../api/refusal.tsx";
-import { type Draft, pointersOf } from "./draft.ts";
+import type { Draft } from "./draft.ts";
+import { pointersOf } from "./request.ts";
 
 /**
  * The members that the last refusal names of each section and item, by its

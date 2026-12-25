@@ -3,8 +3,6 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import {
   type InteractionArguments,
   NO_CONSTRAINT,
-  NO_READ_ONLY,
-  SAVE_STATE_IN_INDICATOR,
   showInteraction,
 } from "./support.ts";
 
@@ -46,13 +44,6 @@ const META: Meta<Arguments> = {
     absentStates: {
       disabled: "Nothing disables the range.",
       invalid: NO_CONSTRAINT,
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_READ_ONLY,
-      review:
-        "A review shows the recorded response as the value chosen, as the Selected story does.",
     },
   },
   args: {

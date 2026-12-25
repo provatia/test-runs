@@ -2,12 +2,13 @@
 
 use super::{
     Condition, Rule, SetElement, SetValue, branch_expressions, branch_rules, processing_rules,
-    read_condition, read_rules,
+    read_condition, read_content,
 };
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{Child, ElementType, element};
 use crate::expression::Expression;
 use crate::extension::{Include, is_include};
-use crate::read::{self, Attributes, Children, Read, Reporter};
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 /// `qti-outcome-processing`: the rules that compute a test's outcomes.
@@ -17,25 +18,7 @@ pub struct OutcomeProcessing {
     pub rules: Vec<OutcomeRule>,
 }
 
-impl OutcomeProcessing {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let rules = read_rules(reporter, element)?;
-        Ok(Self { rules })
-    }
-}
-
-impl WriteXml for OutcomeProcessing {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements(
-            "qti-outcome-processing",
-            WrittenAttributes::new(),
-            |writer| {
-                write::each(writer, &self.rules);
-            },
-        );
-    }
-}
+element!(OutcomeProcessing = "qti-outcome-processing" [] { rules });
 
 processing_rules! {
     /// A rule of outcome processing.

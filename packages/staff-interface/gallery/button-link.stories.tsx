@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { ButtonLink } from "../src/components/button-link.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /**
  * `ButtonLink` is a native link that looks like a button, and leads to the
@@ -18,12 +18,6 @@ const META: Meta<typeof ButtonLink> = {
       disabled:
         "A link to a screen the staff member may not open is not shown.",
       invalid: "A link holds no value to refuse.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": "A link holds no value to show without changing it.",
-      review: NO_RESPONSE,
     },
   },
   args: { children: "Import from a file", href: "#import" },

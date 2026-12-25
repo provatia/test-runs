@@ -25,12 +25,9 @@ test("a file a response holds is uploaded, and sent again as the same request wh
   try {
     kernel.dropsAcknowledgments = true;
     controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
-    await vi.waitFor(
-      () => {
-        expect(kernel.uploads).toHaveLength(1);
-      },
-      { timeout: MAX_WAIT_MILLISECONDS },
-    );
+    await vi.waitFor(() => expect(kernel.uploads).toHaveLength(1), {
+      timeout: MAX_WAIT_MILLISECONDS,
+    });
     kernel.dropsAcknowledgments = false;
     // The first pause before a request is sent again.
     await pass(1000);

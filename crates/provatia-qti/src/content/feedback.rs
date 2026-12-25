@@ -5,13 +5,15 @@
 use crate::catalog::CatalogInfo;
 use crate::content::walk::walk_fields;
 use crate::content::{
-    self, BodyPartMut, CommonAttributes, ContentModel, Flow, FlowStatic, Inline, ShowHide, Walk,
+    BodyField, BodyPartMut, CommonAttributes, ContentModel, Flow, FlowStatic, Inline, ShowHide,
+    Walk,
 };
 use crate::diagnostics::Location;
-use crate::read::{Attributes, Children, Read, Reporter};
+use crate::element::read::{Attributes, Children, Read, Reporter};
+use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
+use crate::element::{AttributeGroup, ElementType, element};
 use crate::simple_types::{ExtensionAttribute, Identifier};
 use crate::stylesheet::Stylesheet;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 /// A `qti-feedback-inline`: inline content shown or hidden by the value of
@@ -32,42 +34,9 @@ pub struct FeedbackInline {
     pub location: Location,
 }
 
-impl FeedbackInline {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let outcome_identifier = attributes.required(reporter, "outcome-identifier");
-        let identifier = attributes.required(reporter, "identifier");
-        let show_hide = attributes.optional(reporter, "show-hide");
-        let common = CommonAttributes::read(reporter, attributes);
-        let content = content::read_mixed(reporter, element, ContentModel::FEEDBACK_INLINE_CONTENT);
-        Ok(Self {
-            outcome_identifier: outcome_identifier?,
-            identifier: identifier?,
-            show_hide: show_hide?,
-            attributes: common?,
-            content: content?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for FeedbackInline {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("outcome-identifier", &self.outcome_identifier)
-            .with("identifier", &self.identifier)
-            .with_optional("show-hide", self.show_hide);
-        content::write_mixed(
-            writer,
-            "qti-feedback-inline",
-            attributes,
-            &self.attributes,
-            &self.content,
-        );
-    }
-}
-
-walk_fields!(part FeedbackInline { content });
+element!(part FeedbackInline at location = "qti-feedback-inline" [
+    outcome_identifier, identifier, show_hide, ..attributes
+] mixed { content in FEEDBACK_INLINE_CONTENT });
 
 /// A `qti-feedback-block`: a block shown or hidden by the value of an
 /// outcome variable.
@@ -104,10 +73,10 @@ impl FeedbackBlock {
         let outcome_identifier = attributes.required(reporter, "outcome-identifier");
         let identifier = attributes.required(reporter, "identifier");
         let show_hide = attributes.optional(reporter, "show-hide");
-        let common = CommonAttributes::read(reporter, attributes);
+        let common = CommonAttributes::read(reporter, &mut attributes);
         let mut children = Children::new(reporter, element);
         let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let content_body = content::read_content_body(reporter, &mut children, content);
+        let content_body = BodyField::read_body(reporter, &mut children, content);
         let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
         children.finish(reporter);
         Ok(Self {
@@ -116,7 +85,7 @@ impl FeedbackBlock {
             show_hide: show_hide?,
             attributes: common?,
             stylesheets: stylesheets?,
-            content_body: content_body.transpose()?,
+            content_body: content_body?,
             catalog_info: catalog_info?,
             location: Location::of(element),
         })
@@ -134,9 +103,7 @@ impl WriteXml for FeedbackBlock {
             self.attributes.written(attributes),
             |writer| {
                 write::each(writer, &self.stylesheets);
-                if let Some(content_body) = &self.content_body {
-                    content::write_content_body(writer, content_body);
-                }
+                self.content_body.write_body(writer);
                 if let Some(catalog_info) = &self.catalog_info {
                     catalog_info.write(writer);
                 }
@@ -175,6 +142,10 @@ pub struct ModalFeedback {
     /// Where the feedback was read from.
     pub location: Location,
 }
+
+element!(ModalFeedback at location = "qti-modal-feedback" [
+    outcome_identifier, show_hide, identifier, title, ..extensions
+] { stylesheets, content_body in MODAL_FEEDBACK, catalog_info });
 
 impl ModalFeedback {
     /// Calls `visit` with each inline node of the feedback's content, as
@@ -233,54 +204,6 @@ impl ModalFeedback {
     /// ```
     pub fn visit_mut(&mut self, mut visit: impl FnMut(BodyPartMut<'_>)) {
         self.walk_mut(&mut visit);
-    }
-
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let outcome_identifier = attributes.required(reporter, "outcome-identifier");
-        let show_hide = attributes.required(reporter, "show-hide");
-        let identifier = attributes.required(reporter, "identifier");
-        let title = attributes.optional(reporter, "title");
-        let extensions = attributes.finish_with_extensions(reporter);
-        let mut children = Children::new(reporter, element);
-        let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let content_body = content::read_required_content_body(
-            reporter,
-            &mut children,
-            element,
-            ContentModel::MODAL_FEEDBACK,
-        );
-        let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
-        children.finish(reporter);
-        Ok(Self {
-            outcome_identifier: outcome_identifier?,
-            show_hide: show_hide?,
-            identifier: identifier?,
-            title: title?,
-            extensions,
-            stylesheets: stylesheets?,
-            content_body: content_body?,
-            catalog_info: catalog_info?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for ModalFeedback {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("outcome-identifier", &self.outcome_identifier)
-            .with("show-hide", &self.show_hide)
-            .with("identifier", &self.identifier)
-            .with_optional("title", self.title.as_ref())
-            .with_extensions(&self.extensions);
-        writer.elements("qti-modal-feedback", attributes, |writer| {
-            write::each(writer, &self.stylesheets);
-            content::write_content_body(writer, &self.content_body);
-            if let Some(catalog_info) = &self.catalog_info {
-                catalog_info.write(writer);
-            }
-        });
     }
 }
 

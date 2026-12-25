@@ -15,14 +15,6 @@ const SHIPPED = {
  * The language of the locale an interface shows for `languages`, the
  * host's and then the PNP document's interface languages in their order:
  * the first the package ships a locale in, and otherwise English.
- *
- * @example
- * ```ts
- * import { shippedLanguage } from "@provatia/player-components";
- *
- * // A PNP document that asks for Javanese, then Indonesian.
- * console.log(shippedLanguage(["jv", "id"])); // "id"
- * ```
  */
 export function shippedLanguage(
   languages: readonly string[],
@@ -38,14 +30,6 @@ export function shippedLanguage(
 /**
  * The locale the package ships in the language {@link shippedLanguage}
  * chooses for `languages`, once its part has loaded.
- *
- * @example
- * ```ts
- * import { loadLocale } from "@provatia/player-components";
- *
- * const locale = await loadLocale(["id"]);
- * console.log(locale.strings.navigation.next); // "Lanjut"
- * ```
  */
 export function loadLocale(languages: readonly string[]): Promise<Locale> {
   return SHIPPED[shippedLanguage(languages)]();

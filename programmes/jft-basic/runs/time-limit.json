@@ -1,8 +1,5 @@
 {
   "title": "The test closes at 60 minutes, whichever section is open, and the answers given before count",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-14T09:00:00+07:00",
     "seed": 1

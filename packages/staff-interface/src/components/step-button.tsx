@@ -27,9 +27,7 @@ export function StepButton({
       aria-label={label}
       title={label}
       aria-disabled={onPress === undefined ? true : undefined}
-      onClick={() => {
-        onPress?.();
-      }}
+      onClick={() => onPress?.()}
     >
       {children}
     </button>

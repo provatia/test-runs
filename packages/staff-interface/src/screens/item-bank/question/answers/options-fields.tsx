@@ -2,9 +2,9 @@
 import type { ReactNode } from "react";
 
 import { TextField } from "../../../../components/index.ts";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import { questionStrings } from "../../../../locales/part-strings.ts";
 import { type Asked, MAX_OPTIONS, withOption } from "./asked.ts";
-import type { AnswersProps } from "./fields.tsx";
+import type { AnswersProps } from "./props.ts";
 import { RightLines } from "./right-lines.tsx";
 
 /** The options of `draft`. */
@@ -77,9 +77,7 @@ export function Options({
         ) : null
       }
       onChange={change}
-      onAdd={() => {
-        onChange({ options: withOption(options, draft.spent) });
-      }}
+      onAdd={() => onChange({ options: withOption(options, draft.spent) })}
     />
   );
 }

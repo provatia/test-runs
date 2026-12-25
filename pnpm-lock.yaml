@@ -286,6 +286,9 @@ importers:
       '@provatia/kernel-testing':
         specifier: workspace:*
         version: link:../../tools/kernel-testing
+      '@provatia/player-testing':
+        specifier: workspace:*
+        version: link:../../tools/player-testing
       fast-check:
         specifier: 5.0.1
         version: 5.0.1
@@ -335,9 +338,9 @@ importers:
       '@provatia/platform-testing':
         specifier: workspace:*
         version: link:../../tools/platform-testing
-      axe-core:
-        specifier: 'catalog:'
-        version: 4.14.1
+      '@provatia/player-testing':
+        specifier: workspace:*
+        version: link:../../tools/player-testing
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1)
@@ -396,6 +399,9 @@ importers:
       '@provatia/kernel-testing':
         specifier: workspace:*
         version: link:../../tools/kernel-testing
+      '@provatia/player-testing':
+        specifier: workspace:*
+        version: link:../../tools/player-testing
       '@storybook/web-components-vite':
         specifier: 'catalog:'
         version: 11.0.2(lit@3.3.3)(storybook@11.0.2(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
@@ -433,6 +439,9 @@ importers:
       '@provatia/kernel-testing':
         specifier: workspace:*
         version: link:../../tools/kernel-testing
+      '@provatia/player-testing':
+        specifier: workspace:*
+        version: link:../../tools/player-testing
       '@storybook/addon-docs':
         specifier: 'catalog:'
         version: 11.0.2(@types/react@19.3.3)(storybook@11.0.2(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))
@@ -626,6 +635,9 @@ importers:
       '@provatia/player-components':
         specifier: workspace:*
         version: link:../../packages/player-components
+      '@provatia/player-testing':
+        specifier: workspace:*
+        version: link:../player-testing
       '@provatia/staff-interface':
         specifier: workspace:*
         version: link:../../packages/staff-interface
@@ -654,6 +666,21 @@ importers:
       '@provatia/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
+
+  tools/player-testing:
+    devDependencies:
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.65.2
+      '@provatia/browser-testing':
+        specifier: workspace:*
+        version: link:../browser-testing
+      '@provatia/kernel-testing':
+        specifier: workspace:*
+        version: link:../kernel-testing
+      '@vitest/browser-playwright':
+        specifier: 5.1.2
+        version: 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))(vitest@5.1.2)
 
 packages:
 

@@ -12,7 +12,7 @@ use super::expressions::{self, Wanted};
 use super::{Report, body, item};
 use crate::content::{BodyPart, Walk};
 use crate::diagnostics::Position;
-use crate::read::Reporter;
+use crate::element::read::Reporter;
 use crate::test::{AssessmentSection, AssessmentTest, Controls};
 use structure::{SectionDocuments, Structure};
 use variables::{InContext, ItemDocuments, TestVariables};

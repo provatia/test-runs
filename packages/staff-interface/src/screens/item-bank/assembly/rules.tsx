@@ -1,12 +1,12 @@
 /**
  * What a candidate may do at the items of a section: the rules an author has
- * a use for (`specs/platform/staff-interface` "Rules of a test in plain
+ * a use for (`specs/platform/staff-interface/tests` "Rules of a test in plain
  * words").
  */
 import type { ReactNode } from "react";
 
 import { Checkbox, Select } from "../../../components/index.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import {
   type Draft,
   hasOtherRules,
@@ -45,9 +45,7 @@ export function RulesFields({
               value: String(count),
               label: words.tries(count),
             }))}
-            onChange={(count) => {
-              onChange({ ...rules, tries: Number(count) });
-            }}
+            onChange={(count) => onChange({ ...rules, tries: Number(count) })}
           />
           <Checkbox
             label={words.needsAnswers}

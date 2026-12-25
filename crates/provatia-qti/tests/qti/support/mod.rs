@@ -3,8 +3,7 @@
 //! "Lossless round trip" and "Equivalence of written XML", by which a
 //! document read, written, and read again gives an equal model, and the
 //! written XML is equivalent to the input, compared without the model, and
-//! validates against its XSD: the QTI 3.0.1 XSD, or the PNP profile's for a
-//! PNP document.
+//! validates against its XSD.
 //!
 //! The comparison and the validation read the schemas that
 //! `conformance/fetch-sources.sh` fetches, and validation runs `xmllint`.
@@ -21,8 +20,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
 
 use provatia_qti::xml::XSI;
 use provatia_qti::{AssessmentItem, Description, DocumentError, InteractionKind};
@@ -47,9 +44,8 @@ pub(crate) fn kinds(description: &Description) -> Vec<InteractionKind> {
         .collect()
 }
 
-/// How long one run of `xmllint` may take before the test stops it and
-/// fails.
-const XMLLINT_DEADLINE: Duration = Duration::from_secs(120);
+/// The XSD of the documents of QTI 3.0.1.
+const QTI_XSD: &str = "imsqti_asiv3p0p1_v1p0.xsd";
 
 /// A document's path relative to the repository root, read as text.
 pub(crate) fn document(relative: &str) -> String {
@@ -160,37 +156,29 @@ where
 /// Validates documents against the QTI 3.0.1 XSD with one run of `xmllint`,
 /// offline, panicking with `xmllint`'s report when any is invalid.
 pub(crate) fn validate(documents: &[(&str, String)]) {
-    validate_against(&qti_xsd(), documents);
+    validate_against(QTI_XSD, documents);
 }
 
-/// Validates documents against the XSD at `schema`, as [`validate`] does.
-pub(crate) fn validate_against(schema: &Path, documents: &[(&str, String)]) {
-    static RUNS: AtomicUsize = AtomicUsize::new(0);
-    let run = RUNS.fetch_add(1, Ordering::Relaxed);
-    let directory = std::env::temp_dir().join(format!(
-        "provatia-qti-validate-{}-{run}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&directory).expect("the scratch directory is created");
+/// Validates documents against the XSD `schema` of the QTI 3 schemas, such as
+/// that of Results Reporting, as [`validate`] does.
+pub(crate) fn validate_against(schema: &str, documents: &[(&str, String)]) {
+    let directory = tempfile::tempdir().expect("the directory is created");
     let paths: Vec<PathBuf> = documents
         .iter()
         .enumerate()
         .map(|(index, (_, document))| {
-            let path = directory.join(format!("{index}.xml"));
+            let path = directory.path().join(format!("{index}.xml"));
             fs::write(&path, document).expect("the document is written");
             path
         })
         .collect();
-    let xmllint = provatia_service_testing::output_within(
-        Command::new("xmllint")
-            .args(["--noout", "--nonet", "--schema"])
-            .arg(schema)
-            .args(&paths)
-            .env("XML_CATALOG_FILES", conformance().join("catalog.xml")),
-        XMLLINT_DEADLINE,
-    )
-    .expect("xmllint runs within its deadline; install libxml2's xmllint");
-    fs::remove_dir_all(&directory).expect("the scratch directory is removed");
+    let xmllint = Command::new("xmllint")
+        .args(["--noout", "--nonet", "--schema"])
+        .arg(xsd(schema))
+        .args(&paths)
+        .env("XML_CATALOG_FILES", conformance().join("catalog.xml"))
+        .output()
+        .expect("xmllint runs; install libxml2's xmllint");
     let names: Vec<&str> = documents.iter().map(|(name, _)| *name).collect();
     assert!(
         xmllint.status.success(),
@@ -228,8 +216,11 @@ pub(crate) fn source(relative: &str) -> PathBuf {
     path
 }
 
-fn qti_xsd() -> PathBuf {
-    source("purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd")
+/// The XSD `file` of the QTI 3 schemas.
+fn xsd(file: &str) -> PathBuf {
+    source(&format!(
+        "purl.imsglobal.org/spec/qti/v3p0/schema/xsd/{file}"
+    ))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -353,7 +344,7 @@ fn parse(document: &str) -> Element {
 fn mixed_elements() -> &'static HashSet<String> {
     static MIXED: OnceLock<HashSet<String>> = OnceLock::new();
     MIXED.get_or_init(|| {
-        let schema = parse(&fs::read_to_string(qti_xsd()).expect("the QTI XSD reads"));
+        let schema = parse(&fs::read_to_string(xsd(QTI_XSD)).expect("the QTI XSD reads"));
         let mut named_types = HashMap::new();
         for node in &schema.content {
             if let Node::Element(child) = node

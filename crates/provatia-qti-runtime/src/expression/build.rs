@@ -16,8 +16,8 @@ use super::mapping::{AreaMapping, Mapping};
 use super::pattern::PatternSource;
 use super::random::{RandomFloat, RandomInteger};
 use super::text::StringComparison;
-use super::{Count, Expression, ItemsExpression, Parameter, Patterns, Scope};
-use crate::support::ItemSupportError;
+use super::{Count, Expression, ItemSubsetExpression, Parameter, Patterns, Scope};
+use crate::unsupported::ItemSupportError;
 
 impl Expression {
     /// `expression` in the form the runtime evaluates it, each variable it
@@ -33,7 +33,7 @@ impl Expression {
         let two = |operands| two(operands, scope, patterns);
         let items = |built| of_items(expression, scope, built);
         let count =
-            |count, subset: &ItemSubset| items(ItemsExpression::Count(count, subset.clone()));
+            |count, subset: &ItemSubset| items(ItemSubsetExpression::Count(count, subset.clone()));
         Ok(match expression {
             Model::BaseValue(value) => Expression::BaseValue(Single::from(value)),
             Model::Variable(variable) => {
@@ -111,14 +111,14 @@ impl Expression {
             Model::NumberResponded(subset) => count(Count::Responded, subset)?,
             Model::NumberSelected(subset) => count(Count::Selected, subset)?,
             Model::OutcomeMaximum(bound) | Model::OutcomeMinimum(bound) => {
-                items(ItemsExpression::Bound {
+                items(ItemSubsetExpression::Bound {
                     maximum: matches!(expression, Model::OutcomeMaximum(_)),
                     items: bound.items.clone(),
                     outcome: bound.outcome_identifier.clone(),
                     weight: bound.weight_identifier.clone(),
                 })?
             }
-            Model::TestVariables(variables) => items(ItemsExpression::Values {
+            Model::TestVariables(variables) => items(ItemSubsetExpression::Values {
                 items: variables.items.clone(),
                 variable: variables.variable_identifier.clone(),
                 weight: variables.weight_identifier.clone(),
@@ -138,7 +138,7 @@ impl Expression {
 fn of_items(
     expression: &Model,
     scope: &impl Scope,
-    built: ItemsExpression,
+    built: ItemSubsetExpression,
 ) -> Result<Expression, ItemSupportError> {
     if scope.outcome_processing() {
         Ok(Expression::Items(built))

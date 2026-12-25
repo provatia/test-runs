@@ -1,7 +1,7 @@
 {
   "name": "@provatia/platform-testing",
   "version": "0.0.0",
-  "description": "Helpers the TypeScript tests of the Provatia assessment platform share: the platform a suite in a browser runs against, its staff members and candidates, the codes of an authenticator app, and the screen check of its interfaces. Not released.",
+  "description": "What the tests of the assessment platform share. Not released.",
   "private": true,
   "type": "module",
   "exports": {
@@ -9,11 +9,13 @@
     "./candidates": "./src/candidates.ts",
     "./packages": "./src/packages.ts",
     "./platform": "./src/platform.ts",
+    "./portable-answer": "./src/portable-answer.ts",
     "./screen-check": "./src/screen-check.ts",
     "./staff-members": "./src/staff-members.ts",
     "./staff-screens": "./src/staff-screens.ts",
     "./staff-session": "./src/staff-session.ts",
-    "./stand-in": "./src/stand-in.ts"
+    "./stand-in": "./src/stand-in.ts",
+    "./string-pairs": "./src/string-pairs.ts"
   },
   "scripts": {
     "check-types": "tsc",

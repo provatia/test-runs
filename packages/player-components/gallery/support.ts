@@ -13,17 +13,6 @@ export const GALLERY_ASSETS =
   "/v1/assets/ten_01m92pkxq2ebc9va3d6mefk9v4.dlv_01m92q79rwft48nwwxbdjt2j29.29634612.4f9d1c0b7a6e3d2f8b5c4a1e0d9f8c7b6a5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c/rot_01m92px12qfcma3avvey6jgs5a/";
 
 /**
- * Why a component other than the save indicator has no story of a save
- * state.
- */
-export const SAVE_STATE_IN_INDICATOR =
-  "The save indicator shows whether the responses are saved, for the whole player.";
-
-/** Why an interaction has no story of a read-only state. */
-export const NO_READ_ONLY =
-  "Read-only, the interaction looks as it does with the same response: its controls refuse input and tell assistive technology so, as in the item renderer's ReadOnly story.";
-
-/**
  * Why an interaction whose response no constraint governs has no story of
  * an invalid response.
  */

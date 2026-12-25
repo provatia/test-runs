@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 import { Row, Rows } from "../../components/index.ts";
 import { useStrings } from "../../locales/localization.tsx";
-import { settingsStrings } from "../../locales/settings/strings.ts";
+import { settingsStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { Link } from "../../navigation/routing.tsx";
 import type { PathsOf, Screens } from "../screens.ts";

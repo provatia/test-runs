@@ -18,7 +18,7 @@ use super::{ItemContent, ItemSession, StoppedProcessing};
 use crate::expression::{Expression, ItemScope, Patterns, Work};
 use crate::processing::{self, Rule, set_outcome};
 use crate::random::Random;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// The response variable the standard templates read.
 static RESPONSE: LazyLock<Identifier> = LazyLock::new(|| Identifier::from_static("RESPONSE"));

@@ -1,14 +1,15 @@
 /**
  * The button of an action that cannot be undone: its press names what the
- * action does and to what, and the action is carried out only on the
- * second, explicit choice (`specs/platform/staff-interface` "Actions that
- * cannot be undone are confirmed"). What is asked stays as it was asked, and
- * is what is done, though the screen behind it is read again meanwhile.
+ * action does and to what, and the action is carried out only on the second,
+ * explicit choice (`specs/platform/staff-interface/actions` "Actions that
+ * cannot be undone are confirmed"). What is asked stays as it was asked, and is
+ * what is done, though the screen behind it is read again meanwhile.
  */
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
 
 import {
+  type Act,
   Button,
   type ButtonVariant,
   Dialog,
@@ -42,7 +43,7 @@ export function ConfirmedButton({
   readonly name?: string;
   readonly variant?: ButtonVariant;
   readonly confirmation?: Confirmation;
-  readonly onConfirm: () => void;
+  readonly onConfirm: Act;
 }): ReactNode {
   const strings = useStrings();
   const [asked, setAsked] = useState<
@@ -69,15 +70,11 @@ export function ConfirmedButton({
           confirmLabel={asked.confirmLabel}
           onConfirm={() => {
             // The focus is back where it was before the action starts.
-            flushSync(() => {
-              setAsked(undefined);
-            });
+            flushSync(() => setAsked(undefined));
             asked.onConfirm();
           }}
           cancelLabel={strings.cancel}
-          onCancel={() => {
-            setAsked(undefined);
-          }}
+          onCancel={() => setAsked(undefined)}
         >
           {asked.consequences}
         </Dialog>

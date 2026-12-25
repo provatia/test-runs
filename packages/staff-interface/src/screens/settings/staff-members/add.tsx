@@ -11,17 +11,13 @@ import {
 } from "../../../api/actor-names.tsx";
 import { useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
-import {
-  Button,
-  focusHeading,
-  Notice,
-  TextField,
-} from "../../../components/index.ts";
+import { Button, Notice, TextField } from "../../../components/index.ts";
 import { Form } from "../../../forms/form.tsx";
-import { shownMoment } from "../../../language/time.ts";
+import { focusHeading } from "../../../heading.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
-import { settingsStrings } from "../../../locales/settings/strings.ts";
+import { settingsStrings } from "../../../locales/part-strings.ts";
 import { Page } from "../../../navigation/page.tsx";
+import { shownMoment } from "../../../time/shown.ts";
 import { ShownOnce } from "../shown-once.tsx";
 import { RolesField } from "./roles-field.tsx";
 
@@ -56,14 +52,7 @@ function AddForm({
   };
 
   return (
-    <Form
-      operation={adding}
-      rules={rules}
-      onSubmit={() => {
-        // The operation shows a refusal, and never rejects.
-        void add();
-      }}
-    >
+    <Form operation={adding} rules={rules} onSubmit={add}>
       <TextField
         label={areaStrings.staffMembers.name}
         name="display_name"

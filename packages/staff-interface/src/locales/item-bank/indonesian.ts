@@ -1,10 +1,10 @@
 /** The strings in Indonesian that only the item bank shows. */
 import { INDONESIAN as SHARED, shown } from "../indonesian.ts";
-import type { ItemBankStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
 const { typed, essay, spoken, gaps, words } = SHARED.content.questionKinds;
 
-export const INDONESIAN: ItemBankStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   questionKinds: {
     one_answer: "Pilihan ganda, satu jawaban",
     several_answers: "Pilihan ganda, beberapa jawaban",

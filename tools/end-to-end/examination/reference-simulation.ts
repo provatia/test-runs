@@ -7,6 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
+import { writeSimulation } from "../steps/written-simulations.ts";
+
 /** A question of a reference simulation. */
 export interface ReferenceQuestion {
   readonly kind: "one_answer" | "statements" | "typed";
@@ -55,17 +57,12 @@ type Value =
   | { readonly base: Readonly<Record<string, string | number>> }
   | { readonly list: Readonly<Record<string, readonly (readonly string[])[]>> };
 
-/** The directory of `programme`. */
-function directoryOf(programme: string): URL {
-  return new URL(`../../../programmes/${programme}/`, import.meta.url);
-}
-
 /** Reads the package of `programme` with the parser of the browser of `page`. */
 export function readReferenceTest(
   page: Page,
   programme: string,
 ): Promise<ReferenceTest> {
-  const directory = new URL("package/", directoryOf(programme));
+  const directory = new URL("package/", writeSimulation(programme));
   const read = (path: string) => readFileSync(new URL(path, directory), "utf8");
   const items = readdirSync(new URL("items/", directory)).map(
     (file) => [file.replace(/\.xml$/, ""), read(`items/${file}`)] as const,
@@ -146,7 +143,10 @@ export function readScript(
   { parts }: ReferenceTest,
 ): Script {
   const { steps } = JSON.parse(
-    readFileSync(new URL(`runs/${name}`, directoryOf(programme)), "utf8"),
+    readFileSync(
+      new URL(`../../../programmes/${programme}/runs/${name}`, import.meta.url),
+      "utf8",
+    ),
   ) as {
     readonly steps: readonly {
       readonly input: {

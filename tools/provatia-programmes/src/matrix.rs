@@ -33,7 +33,7 @@ pub(crate) fn matrix(
     let mut lines = vec![
         "# Coverage matrix".to_owned(),
         String::new(),
-        "Which demands of each testing programme, and which practice demands, Provatia meets, and what staff write themselves of each reference simulation. `cargo run --package provatia-programmes -- matrix` writes it from the sheets, `demands.json`, the verdicts, the packages, and `templates.json`, which [the README](README.md) describes.".to_owned(),
+        "Which demands of each testing programme, and which practice demands, Provatia meets, and what staff write themselves of each reference simulation. `cargo run --package provatia-programmes -- write` writes it from the sheets, `demands.json`, the verdicts, and `templates.json`, which [the README](README.md) describes.".to_owned(),
     ];
     lines.extend(coverage.programmes());
     lines.extend(coverage.verdicts());
@@ -282,7 +282,7 @@ pub(crate) fn table(title: &str, header: &str, rows: Vec<String>, none: &str) ->
 }
 
 /// Where `committed`, the matrix at `path`, differs from `written`, the one
-/// `matrix` writes: each cell of the verdicts by its demand and
+/// `write` gives: each cell of the verdicts by its demand and
 /// column, and any other line by its number.
 pub(crate) fn differences(path: &str, committed: &str, written: &str) -> Vec<String> {
     let committed: Vec<&str> = committed.lines().collect();
@@ -313,14 +313,14 @@ pub(crate) fn differences(path: &str, committed: &str, written: &str) -> Vec<Str
             differences.extend((1..header.len()).filter(|column| old_cells[*column] != new_cells[*column]).map(
                 |column| {
                     format!(
-                        "{path}: the cell of {} under {} shows \"{}\", and `matrix` writes \"{}\"",
+                        "{path}: the cell of {} under {} shows \"{}\", and `write` gives \"{}\"",
                         new_cells[0], header[column], old_cells[column], new_cells[column]
                     )
                 },
             ));
         } else {
             differences.push(format!(
-                "{path}:{}: differs from what `matrix` writes",
+                "{path}:{}: differs from what `write` gives",
                 index + 1
             ));
         }
@@ -511,20 +511,20 @@ mod tests {
             differences(PATH, &committed, &written),
             [
                 format!(
-                    "{PATH}: the cell of TOEFL ITP under Simulated shows \"no\", and `matrix` writes \"yes\""
+                    "{PATH}: the cell of TOEFL ITP under Simulated shows \"no\", and `write` gives \"yes\""
                 ),
                 format!(
-                    "{PATH}: the cell of TOEFL ITP under Demands not met shows \"`recording-plays-once-by-itself`\", and `matrix` writes \"—\""
+                    "{PATH}: the cell of TOEFL ITP under Demands not met shows \"`recording-plays-once-by-itself`\", and `write` gives \"—\""
                 ),
                 format!(
-                    "{PATH}: the cell of `recording-plays-once-by-itself` under TOEFL ITP shows \"unmet\", and `matrix` writes \"met\""
+                    "{PATH}: the cell of `recording-plays-once-by-itself` under TOEFL ITP shows \"unmet\", and `write` gives \"met\""
                 ),
             ]
         );
         assert_eq!(differences(PATH, &written, &written), Vec::<String>::new());
         assert_eq!(
             differences(PATH, "# Matrix\n", "# Coverage matrix\n"),
-            [format!("{PATH}:1: differs from what `matrix` writes")],
+            [format!("{PATH}:1: differs from what `write` gives")],
             "a line before the first table"
         );
     }

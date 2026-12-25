@@ -16,8 +16,8 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use crate::content::ContentModel;
+use crate::element::read::Reporter;
 use crate::extension::ExtensionElement;
-use crate::read::Reporter;
 use crate::xml::{Element, Name};
 use grammar::{Declaration, Group};
 pub(crate) use mathml::NAMESPACE as MATHML;

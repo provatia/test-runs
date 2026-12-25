@@ -59,7 +59,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** platform/staff-interface#Link handed to a buyer */
+/** platform/staff-interface/examinations#Link handed to a buyer */
 test("the link copied beside a code is the one of the slip's QR code", async () => {
   const written = vi
     .spyOn(navigator.clipboard, "writeText")

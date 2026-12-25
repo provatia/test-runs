@@ -1,15 +1,17 @@
 import { globSync } from "node:fs";
 import { basename } from "node:path";
 
-import { API_REPORT_COMMANDS } from "@provatia/browser-testing/api-report-commands";
-import { FRAME_FIELD_COMMANDS } from "@provatia/browser-testing/frame-fields";
 import {
   chromium,
   chromiumRefusingAutoplay,
   chromiumWithMicrophone,
   everyEngine,
 } from "@provatia/browser-testing/vitest-browser";
+import { MANAGEMENT_COMMANDS } from "@provatia/kernel-testing/commands";
+import { KERNEL_SETUP } from "@provatia/kernel-testing/setup";
 import { TEST_WAITS } from "@provatia/kernel-testing/waits";
+import { API_REPORT_COMMANDS } from "@provatia/player-testing/api-report-commands";
+import { FRAME_FIELD_COMMANDS } from "@provatia/player-testing/frame-fields";
 import { defineConfig } from "vitest/config";
 
 import { FRAME_STYLE_COMMANDS } from "./test/portable-custom/frame-styles.ts";
@@ -27,7 +29,7 @@ export default defineConfig({
       {
         test: {
           name: "unit",
-          include: ["test/*.test.ts"],
+          include: ["test/unit/**/*.test.ts"],
           browser: chromium(),
         },
       },
@@ -113,8 +115,8 @@ export default defineConfig({
         test: {
           name: "kernel",
           include: ["test/kernel/*.test.ts"],
-          globalSetup: ["test/kernel/setup.ts"],
-          browser: chromium(),
+          globalSetup: [KERNEL_SETUP],
+          browser: { ...chromium(), commands: MANAGEMENT_COMMANDS },
         },
       },
     ],

@@ -1,13 +1,15 @@
 //! Variable declarations: the types of variables and the values they start
 //! with.
 
-use super::{AreaMapping, InterpolationTable, LookupTable, Mapping, MatchTable, Value};
-use crate::content_inspection::Views;
+use super::{AreaMapping, LookupTable, Mapping, Value};
+use std::fmt;
+
 use crate::diagnostics::{DocumentError, Location};
-use crate::read::{self, Attributes, Children, Read, Reporter};
-use crate::simple_types::{Identifier, Lexical, NonNegative, qti_enumeration};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{Child, ElementType, element};
+use crate::simple_types::{FromText, Identifier, Lexical, NonNegative, Views, qti_enumeration};
 use crate::variable_value::repeated_field;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::{Element, QTI};
 
 qti_enumeration! {
@@ -52,6 +54,35 @@ qti_enumeration! {
     }
 }
 
+/// The cardinality and base type of a variable or of the values of an
+/// expression, each `None` where the document does not tell it, or where it
+/// is that of a record, which has no base type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ValueType {
+    /// The cardinality.
+    pub cardinality: Option<Cardinality>,
+    /// The base type.
+    pub base_type: Option<BaseType>,
+}
+
+/// The tokens of the cardinality and the base type, each where it is known:
+/// `single float`.
+impl fmt::Display for ValueType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let cardinality = self.cardinality.map(Cardinality::token);
+        let tokens = cardinality
+            .into_iter()
+            .chain(self.base_type.map(BaseType::token));
+        for (index, token) in tokens.enumerate() {
+            if index > 0 {
+                f.write_str(" ")?;
+            }
+            f.write_str(token)?;
+        }
+        Ok(())
+    }
+}
+
 qti_enumeration! {
     /// Who, other than response processing, gives an outcome its value.
     ExternalScored {
@@ -60,6 +91,37 @@ qti_enumeration! {
         /// A program other than the one delivering the item scores it.
         ExternalMachine = "externalMachine",
     }
+}
+
+/// Binds a struct of an interpretation and values to the element of a
+/// variable declaration that holds them. What the values may be, the
+/// declaration says.
+macro_rules! value_container {
+    ($type:ident = $name:literal) => {
+        impl Child for $type {
+            const NAMES: &'static str = $name;
+
+            fn read_next(
+                reporter: &mut Reporter,
+                children: &mut Children<'_>,
+            ) -> Option<Read<Self>> {
+                let element = children.optional($name)?;
+                let read = read_container(reporter, element, children.parent());
+                Some(read.map(|(interpretation, values)| Self {
+                    interpretation,
+                    values,
+                }))
+            }
+        }
+
+        impl WriteXml for $type {
+            fn write(&self, writer: &mut Writer) {
+                let attributes = WrittenAttributes::new()
+                    .with_optional("interpretation", self.interpretation.as_ref());
+                writer.children($name, attributes, &[&self.values]);
+            }
+        }
+    };
 }
 
 /// A `qti-default-value`: the value a variable starts with.
@@ -71,39 +133,7 @@ pub struct DefaultValue {
     pub values: Vec<Value>,
 }
 
-impl DefaultValue {
-    /// Reads the default value that may come next among `children`, those
-    /// of the declaration that `header` opens.
-    fn optional(
-        reporter: &mut Reporter,
-        children: &mut Children<'_>,
-        header: &Header,
-    ) -> Read<Option<Self>> {
-        children
-            .optional("qti-default-value")
-            .map(|child| Self::read(reporter, child, header))
-            .transpose()
-    }
-
-    fn read(reporter: &mut Reporter, element: &Element, header: &Header) -> Read<Self> {
-        let (interpretation, values) = read_container(reporter, element, header)?;
-        Ok(Self {
-            interpretation,
-            values,
-        })
-    }
-}
-
-impl WriteXml for DefaultValue {
-    fn write(&self, writer: &mut Writer) {
-        write_container(
-            writer,
-            "qti-default-value",
-            self.interpretation.as_ref(),
-            &self.values,
-        );
-    }
-}
+value_container!(DefaultValue = "qti-default-value");
 
 /// A `qti-correct-response`: the response that is correct.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,26 +144,7 @@ pub struct CorrectResponse {
     pub values: Vec<Value>,
 }
 
-impl CorrectResponse {
-    fn read(reporter: &mut Reporter, element: &Element, header: &Header) -> Read<Self> {
-        let (interpretation, values) = read_container(reporter, element, header)?;
-        Ok(Self {
-            interpretation,
-            values,
-        })
-    }
-}
-
-impl WriteXml for CorrectResponse {
-    fn write(&self, writer: &mut Writer) {
-        write_container(
-            writer,
-            "qti-correct-response",
-            self.interpretation.as_ref(),
-            &self.values,
-        );
-    }
-}
+value_container!(CorrectResponse = "qti-correct-response");
 
 /// A `qti-context-declaration`: a variable whose value the delivery
 /// context, not processing, gives, and which every item of a test shares.
@@ -151,32 +162,9 @@ pub struct ContextDeclaration {
     pub location: Location,
 }
 
-impl ContextDeclaration {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let header = Header::read(reporter, element, &mut attributes);
-        attributes.finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let default_value = DefaultValue::optional(reporter, &mut children, &header);
-        children.finish(reporter);
-        Ok(Self {
-            identifier: header.identifier?,
-            cardinality: header.cardinality?,
-            base_type: header.base_type?,
-            default_value: default_value?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for ContextDeclaration {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = written_header(&self.identifier, &self.cardinality, self.base_type);
-        writer.elements("qti-context-declaration", attributes, |writer| {
-            write::each(writer, self.default_value.as_slice());
-        });
-    }
-}
+element!(ContextDeclaration at location = "qti-context-declaration" [
+    identifier, cardinality, base_type with declared_base_type
+] { default_value });
 
 /// A `qti-response-declaration`: a variable that holds a candidate's response.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,43 +188,9 @@ pub struct ResponseDeclaration {
     pub location: Location,
 }
 
-impl ResponseDeclaration {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let header = Header::read(reporter, element, &mut attributes);
-        attributes.finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let default_value = DefaultValue::optional(reporter, &mut children, &header);
-        let correct_response = children
-            .optional("qti-correct-response")
-            .map(|child| CorrectResponse::read(reporter, child, &header));
-        let mapping = children.read_optional(reporter, "qti-mapping", Mapping::read);
-        let area_mapping = children.read_optional(reporter, "qti-area-mapping", AreaMapping::read);
-        children.finish(reporter);
-        Ok(Self {
-            identifier: header.identifier?,
-            cardinality: header.cardinality?,
-            base_type: header.base_type?,
-            default_value: default_value?,
-            correct_response: correct_response.transpose()?,
-            mapping: mapping?,
-            area_mapping: area_mapping?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for ResponseDeclaration {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = written_header(&self.identifier, &self.cardinality, self.base_type);
-        writer.elements("qti-response-declaration", attributes, |writer| {
-            write::each(writer, self.default_value.as_slice());
-            write::each(writer, self.correct_response.as_slice());
-            write::each(writer, self.mapping.as_slice());
-            write::each(writer, self.area_mapping.as_slice());
-        });
-    }
-}
+element!(ResponseDeclaration at location = "qti-response-declaration" [
+    identifier, cardinality, base_type with declared_base_type
+] { default_value, correct_response, mapping, area_mapping });
 
 /// A `qti-outcome-declaration`: a variable set by processing, such as a score.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -271,6 +225,12 @@ pub struct OutcomeDeclaration {
     pub location: Location,
 }
 
+element!(OutcomeDeclaration at location = "qti-outcome-declaration" [
+    identifier, cardinality, base_type with declared_base_type, view, interpretation,
+    long_interpretation, normal_maximum as NonNegative, normal_minimum, mastery_value,
+    external_scored, variable_identifier_ref
+] { default_value, lookup_table });
+
 impl OutcomeDeclaration {
     /// Reads an outcome declaration document, whose root is a
     /// `qti-outcome-declaration`, from its tree, which may have changed
@@ -295,7 +255,7 @@ impl OutcomeDeclaration {
             root,
             QTI,
             "qti-outcome-declaration",
-            Self::read,
+            ElementType::read,
             crate::validate::outcome_declaration,
         )
     }
@@ -318,69 +278,6 @@ impl OutcomeDeclaration {
     #[must_use]
     pub fn to_xml(&self) -> String {
         Writer::document(self)
-    }
-
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let header = Header::read(reporter, element, &mut attributes);
-        let view = attributes.optional(reporter, "view");
-        let interpretation = attributes.optional(reporter, "interpretation");
-        let long_interpretation = attributes.optional(reporter, "long-interpretation");
-        let normal_maximum = attributes
-            .optional(reporter, "normal-maximum")
-            .map(|maximum| maximum.map(|NonNegative(maximum)| maximum));
-        let normal_minimum = attributes.optional(reporter, "normal-minimum");
-        let mastery_value = attributes.optional(reporter, "mastery-value");
-        let external_scored = attributes.optional(reporter, "external-scored");
-        let variable_identifier_ref = attributes.optional(reporter, "variable-identifier-ref");
-        attributes.finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let default_value = DefaultValue::optional(reporter, &mut children, &header);
-        let lookup_table = if let Some(child) = children.optional("qti-match-table") {
-            Some(MatchTable::read(reporter, child).map(LookupTable::MatchTable))
-        } else {
-            children.optional("qti-interpolation-table").map(|child| {
-                InterpolationTable::read(reporter, child).map(LookupTable::InterpolationTable)
-            })
-        };
-        children.finish(reporter);
-        Ok(Self {
-            identifier: header.identifier?,
-            cardinality: header.cardinality?,
-            base_type: header.base_type?,
-            view: view?,
-            interpretation: interpretation?,
-            long_interpretation: long_interpretation?,
-            normal_maximum: normal_maximum?,
-            normal_minimum: normal_minimum?,
-            mastery_value: mastery_value?,
-            external_scored: external_scored?,
-            variable_identifier_ref: variable_identifier_ref?,
-            default_value: default_value?,
-            lookup_table: lookup_table.transpose()?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for OutcomeDeclaration {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = written_header(&self.identifier, &self.cardinality, self.base_type)
-            .with_optional("view", self.view.as_ref())
-            .with_optional("interpretation", self.interpretation.as_ref())
-            .with_optional("long-interpretation", self.long_interpretation.as_ref())
-            .with_optional("normal-maximum", self.normal_maximum.as_ref())
-            .with_optional("normal-minimum", self.normal_minimum.as_ref())
-            .with_optional("mastery-value", self.mastery_value.as_ref())
-            .with_optional("external-scored", self.external_scored)
-            .with_optional(
-                "variable-identifier-ref",
-                self.variable_identifier_ref.as_ref(),
-            );
-        writer.elements("qti-outcome-declaration", attributes, |writer| {
-            write::each(writer, self.default_value.as_slice());
-            write::each(writer, self.lookup_table.as_slice());
-        });
     }
 }
 
@@ -407,57 +304,18 @@ pub struct TemplateDeclaration {
     pub location: Location,
 }
 
-impl TemplateDeclaration {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let header = Header::read(reporter, element, &mut attributes);
-        let param_variable = attributes.optional(reporter, "param-variable");
-        let math_variable = attributes.optional(reporter, "math-variable");
-        attributes.finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let default_value = DefaultValue::optional(reporter, &mut children, &header);
-        children.finish(reporter);
-        Ok(Self {
-            identifier: header.identifier?,
-            cardinality: header.cardinality?,
-            base_type: header.base_type?,
-            param_variable: param_variable?,
-            math_variable: math_variable?,
-            default_value: default_value?,
-            location: Location::of(element),
-        })
-    }
-}
+element!(TemplateDeclaration at location = "qti-template-declaration" [
+    identifier, cardinality, base_type with declared_base_type, param_variable, math_variable
+] { default_value });
 
-impl WriteXml for TemplateDeclaration {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = written_header(&self.identifier, &self.cardinality, self.base_type)
-            .with_optional("param-variable", self.param_variable.as_ref())
-            .with_optional("math-variable", self.math_variable.as_ref());
-        writer.elements("qti-template-declaration", attributes, |writer| {
-            write::each(writer, self.default_value.as_slice());
-        });
-    }
-}
-
-/// The attributes that open every variable declaration, as read.
-struct Header {
-    identifier: Read<Identifier>,
-    cardinality: Read<Cardinality>,
-    base_type: Read<Option<BaseType>>,
-}
-
-impl Header {
-    /// Reads the attributes of `element`, reporting the base type of a
-    /// record: "Variables with record cardinality have no base-type" (QTI
+impl Attributes<'_> {
+    /// The `base-type` of a variable declaration. That of a record is
+    /// reported: "Variables with record cardinality have no base-type" (QTI
     /// 3.0.1 information model, Table 5.34.3).
-    fn read(reporter: &mut Reporter, element: &Element, attributes: &mut Attributes<'_>) -> Self {
-        let header = Self {
-            identifier: attributes.required(reporter, "identifier"),
-            cardinality: attributes.required(reporter, "cardinality"),
-            base_type: attributes.optional(reporter, "base-type"),
-        };
-        if matches!(header.cardinality, Ok(Cardinality::Record)) && header.values().is_some() {
+    fn declared_base_type(&mut self, reporter: &mut Reporter) -> Read<Option<BaseType>> {
+        let base_type = self.optional(reporter, "base-type")?;
+        let element = self.element();
+        if base_type.is_some() && declared(element, "cardinality") == Some(Cardinality::Record) {
             reporter.report(
                 element.position,
                 format!(
@@ -466,43 +324,30 @@ impl Header {
                 ),
             );
         }
-        header
-    }
-
-    /// The base type the declaration's values are read as. An invalid base
-    /// type is reported already; the values are then read without one, so
-    /// that their own violations are reported too.
-    fn values(&self) -> Option<BaseType> {
-        self.base_type.as_ref().ok().copied().flatten()
+        Ok(base_type)
     }
 }
 
-/// The attributes that open every variable declaration, as written.
-fn written_header<'a>(
-    identifier: &'a Identifier,
-    cardinality: &'a Cardinality,
-    base_type: Option<BaseType>,
-) -> WrittenAttributes<'a> {
-    WrittenAttributes::new()
-        .with("identifier", identifier)
-        .with("cardinality", cardinality)
-        .with_optional("base-type", base_type)
+/// The attribute `name` of `declaration`, unless it is absent or invalid,
+/// which its own reading reports.
+fn declared<T: FromText>(declaration: &Element, name: &str) -> Option<T> {
+    T::from_text(&declaration.attribute(None, name)?.value)
 }
 
-/// Reads the interpretation and the `qti-value` children of a value
-/// container, `qti-default-value` or `qti-correct-response`, of the
-/// declaration that `header` opens, reporting one of several values where a
+/// Reads the interpretation and the `qti-value` children of `element`, a
+/// value container of `declaration`, reporting one of several values where a
 /// variable of single cardinality holds one.
 fn read_container(
     reporter: &mut Reporter,
     element: &Element,
-    header: &Header,
+    declaration: &Element,
 ) -> Read<(Option<String>, Vec<Value>)> {
     let mut attributes = Attributes::new(element);
     let interpretation = attributes.optional(reporter, "interpretation");
     attributes.finish(reporter);
     let mut children = Children::new(reporter, element);
-    let (cardinality, declared) = (header.cardinality.as_ref().ok().copied(), header.values());
+    let cardinality = declared(declaration, "cardinality");
+    let declared = declared(declaration, "base-type");
     let values = children.at_least_one(reporter, "qti-value", |reporter, element| {
         let value = Value::read(reporter, element, declared)?;
         match (cardinality, value.base_type, declared) {
@@ -555,22 +400,10 @@ fn read_container(
     Ok((interpretation, values))
 }
 
-/// Writes a value container named `name`.
-fn write_container(
-    writer: &mut Writer,
-    name: &str,
-    interpretation: Option<&String>,
-    values: &[Value],
-) {
-    let attributes = WrittenAttributes::new().with_optional("interpretation", interpretation);
-    writer.elements(name, attributes, |writer| write::each(writer, values));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::AssessmentItem;
-    use crate::read::FromText;
     use crate::test_support::diagnostics;
 
     #[test]

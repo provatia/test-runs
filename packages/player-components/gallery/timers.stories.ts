@@ -1,11 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import type { RemainingTime } from "../src/index.ts";
-import {
-  focusOnceUpdated,
-  onceUpdated,
-  SAVE_STATE_IN_INDICATOR,
-} from "./support.ts";
+import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
 /** What a story of the timers shows. */
 interface Arguments {
@@ -35,9 +31,7 @@ function render(story: Arguments): HTMLElement {
   const toggle = (shown: HTMLElement) =>
     shown.shadowRoot?.querySelector<HTMLButtonElement>('[part="time"]');
   if (story.hidden) {
-    onceUpdated(timers, () => {
-      toggle(timers)?.click();
-    });
+    onceUpdated(timers, () => toggle(timers)?.click());
   }
   if (story.focused) {
     focusOnceUpdated(timers, toggle);
@@ -63,13 +57,6 @@ const META: Meta<Arguments> = {
     absentStates: {
       disabled: NO_INPUT,
       invalid: NO_INPUT,
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost":
-        "The attempt controller counts the timers down by the device's clock whether or not the connection is lost.",
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_INPUT,
-      review: "A completed attempt has no active time limit.",
     },
   },
   args: {

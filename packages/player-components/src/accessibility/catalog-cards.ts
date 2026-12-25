@@ -4,13 +4,13 @@ import { BUTTON } from "@provatia/tokens/parts/button";
 import { FOCUS } from "@provatia/tokens/parts/focus";
 import { css } from "lit";
 
-import { adoptable, qtiElement } from "../item/content-document.js";
+import { adoptable, qtiElement } from "../content/content-document.js";
 import { RenderingFailedEvent } from "../events.js";
-import { loadedUrl, prepareMedia } from "../item/html-subset.js";
+import { loadedUrl, prepareMedia } from "../content/html-subset.js";
 import type { Locale, SupportStrings } from "../locales/locale.js";
 import { shippedWords } from "../locales/selection.js";
 import { SUPPORT_WORDS } from "../locales/supports-words.js";
-import { type Registry, withMediaControls } from "../item/registry.js";
+import { type Registry, withMediaControls } from "../content/registry.js";
 import { type ActiveSupports, isAppliedSupport } from "./active-supports.js";
 import { declaredLanguage, isLanguage, languageOf } from "./languages.js";
 import type { CardHost } from "./card-documents.js";
@@ -495,9 +495,7 @@ export function presentCards(
   ].flatMap((shown) => {
     const followed = cardsFollow(shown);
     const insert = holdsCards(shown)
-      ? (node: HTMLElement) => {
-          shown.append(node);
-        }
+      ? (node: HTMLElement) => shown.append(node)
       : (node: HTMLElement) => {
           (lastAfter.get(followed) ?? followed).after(node);
           lastAfter.set(followed, node);

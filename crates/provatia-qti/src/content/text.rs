@@ -1,13 +1,14 @@
 //! Elements of text: paragraphs, headings, phrases, links, quotations,
 //! bidirectional text, and ruby annotations.
 
-use crate::content::html::{HtmlElement, HtmlInline, mixed_element};
+use crate::content::html::{HtmlInline, mixed_element};
 use crate::content::walk::walk_fields;
 use crate::content::{self, CommonAttributes, ContentModel, Direction, Inline};
-use crate::read::{Attributes, Read, Reporter};
+use crate::element::read::{Attributes, Read, Reporter};
+use crate::element::unsafe_markup::Url;
+use crate::element::write::{Writer, WrittenAttributes};
+use crate::element::{AttributeGroup, ElementType, element};
 use crate::simple_types::MimeType;
-use crate::validate::unsafe_markup::Url;
-use crate::write::{Writer, WrittenAttributes};
 use crate::xml::Element;
 
 mixed_element! {
@@ -30,30 +31,7 @@ pub struct A {
     pub content: Vec<Inline>,
 }
 
-impl HtmlElement for A {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let href = attributes.required(reporter, "href").map(|Url(href)| href);
-        let mime_type = attributes.optional(reporter, "type");
-        let common = CommonAttributes::read(reporter, attributes);
-        let content = content::read_mixed(reporter, element, ContentModel::TEXT);
-        Ok(Self {
-            href: href?,
-            mime_type: mime_type?,
-            attributes: common?,
-            content: content?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with("href", &self.href)
-            .with_optional("type", self.mime_type.as_ref());
-        content::write_mixed(writer, name, attributes, &self.attributes, &self.content);
-    }
-}
-
-walk_fields!(part A { content });
+element!(part A [href as Url, mime_type = "type", ..attributes] mixed { content in TEXT });
 
 /// A `q`: a quotation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,26 +44,7 @@ pub struct Q {
     pub content: Vec<Inline>,
 }
 
-impl HtmlElement for Q {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let cite = super::read_url(reporter, &mut attributes, "cite");
-        let common = CommonAttributes::read(reporter, attributes);
-        let content = content::read_mixed(reporter, element, ContentModel::TEXT);
-        Ok(Self {
-            cite: cite?,
-            attributes: common?,
-            content: content?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with_optional("cite", self.cite.as_ref());
-        content::write_mixed(writer, name, attributes, &self.attributes, &self.content);
-    }
-}
-
-walk_fields!(part Q { content });
+element!(part Q [cite as Url, ..attributes] mixed { content in TEXT });
 
 /// A `bdo`: text whose direction `dir` sets, overriding the bidirectional
 /// algorithm.
@@ -99,11 +58,11 @@ pub struct Bdo {
     pub content: Vec<Inline>,
 }
 
-impl HtmlElement for Bdo {
+impl ElementType for Bdo {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let title = attributes.optional(reporter, "title");
-        let common = CommonAttributes::read(reporter, attributes);
+        let common = CommonAttributes::read(reporter, &mut attributes);
         // "Authors must specify the dir attribute on this tag" and "The auto
         // value must not be specified" (QTI 3.0.1 information model, section
         // 5.11).
@@ -123,9 +82,9 @@ impl HtmlElement for Bdo {
         })
     }
 
-    fn write(&self, writer: &mut Writer, name: &str) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes = WrittenAttributes::new().with_optional("title", self.title.as_ref());
-        content::write_mixed(writer, name, attributes, &self.attributes, &self.content);
+        writer.mixed(name, self.attributes.written(attributes), &self.content);
     }
 }
 
@@ -153,9 +112,9 @@ pub struct Rtc {
     pub content: Vec<Inline>,
 }
 
-impl HtmlElement for Rtc {
+impl ElementType for Rtc {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, Attributes::new(element));
+        let attributes = CommonAttributes::read(reporter, &mut Attributes::new(element));
         let content: Vec<Inline> = content::read_mixed(reporter, element, ContentModel::RTC)?;
         let is_rt = |inline: &&Inline| matches!(inline, Inline::Html(HtmlInline::Rt(_)));
         let is_text = |inline: &&Inline| matches!(inline, Inline::Text(_));
@@ -178,14 +137,9 @@ impl HtmlElement for Rtc {
         })
     }
 
-    fn write(&self, writer: &mut Writer, name: &str) {
-        content::write_mixed(
-            writer,
-            name,
-            WrittenAttributes::new(),
-            &self.attributes,
-            &self.content,
-        );
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        let attributes = self.attributes.written(WrittenAttributes::new());
+        writer.mixed(name, attributes, &self.content);
     }
 }
 

@@ -1,8 +1,5 @@
 {
   "title": "The first text of Menulis closes at its 15 minutes, refusing an answer a second later, while Menulis goes on to the second",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-12-14T08:00:00+07:00",
     "seed": 1,

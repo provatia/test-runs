@@ -12,7 +12,7 @@ import type {
 
 import { CONTENT_STYLES } from "@provatia/player-components/content-styles";
 
-import type { TextEditorStrings } from "../../../../locales/text-editor/strings.ts";
+import type { TextEditorStrings } from "../../../../locales/part-strings.ts";
 import { rootOf } from "../words.ts";
 
 /** Where the page finds the file that a text names `source`. */

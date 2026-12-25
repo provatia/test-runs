@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Button } from "../src/components/button.tsx";
 import { OrderedRows } from "../src/components/ordered-list.tsx";
 import { Row } from "../src/components/rows.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** The list of the stories: the questions of a section of a test. */
 function Questions(): ReactNode {
@@ -42,12 +42,6 @@ const META: Meta<typeof OrderedRows> = {
       selected: NO_CONTROL,
       disabled: NO_CONTROL,
       invalid: NO_CONTROL,
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": NO_CONTROL,
-      review: NO_RESPONSE,
     },
   },
   render: () => <Questions />,

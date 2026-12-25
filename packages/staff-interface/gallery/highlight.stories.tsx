@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Highlight } from "../src/components/highlight.tsx";
-import { NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { RightToLeftFrame } from "./support.tsx";
 
 /** Why the highlighter has no story of a state of a control. */
 const NO_CONTROL = "The highlighter marks text, which takes no action.";
@@ -20,12 +20,6 @@ const META: Meta<typeof Highlight> = {
       selected: NO_CONTROL,
       disabled: NO_CONTROL,
       invalid: NO_CONTROL,
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": NO_CONTROL,
-      review: NO_RESPONSE,
     },
   },
   args: { children: "3 people are waiting" },

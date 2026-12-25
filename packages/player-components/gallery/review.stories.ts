@@ -5,10 +5,9 @@ import type {
 } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import "../src/later-components.ts";
+import "../src/shell/later-components.ts";
 import { reviewOf } from "../samples/attempts.ts";
 import { itemMarkup, RESPONSE_DECLARATION } from "../samples/items.ts";
-import { SAVE_STATE_IN_INDICATOR } from "./support.ts";
 
 /** What a story of the review shows. */
 interface Arguments {
@@ -58,11 +57,6 @@ const META: Meta<Arguments> = {
       selected: NO_CONTROL,
       disabled: NO_CONTROL,
       invalid: NO_CONTROL,
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only": NO_CONTROL,
     },
   },
   args: { review: reviewOf([]), direction: "ltr" },

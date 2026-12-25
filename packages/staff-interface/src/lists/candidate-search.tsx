@@ -6,9 +6,10 @@
 import type { ListedCandidateRecord } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
 
-import { type Pages, usePages } from "../api/loading.ts";
-import { Button, Row, useStableCallback } from "../components/index.ts";
-import { candidatesStrings } from "../locales/candidates/strings.ts";
+import { type Pages, usePages } from "../api/lists.ts";
+import { type Act, Button, Row } from "../components/index.ts";
+import { candidatesStrings } from "../locales/part-strings.ts";
+import { useStableCallback } from "../stable-callback.ts";
 import { Listing } from "./listing.tsx";
 import { SearchField } from "./search-field.tsx";
 
@@ -28,7 +29,7 @@ export function CandidatesToAdd({
   readonly label: string;
   readonly pages: Pages<ListedCandidateRecord>;
   readonly emptyText: string;
-  readonly onAdd: (records: readonly ListedCandidateRecord[]) => void;
+  readonly onAdd: Act<[records: readonly ListedCandidateRecord[]]>;
 }): ReactNode {
   const words = candidatesStrings.useStrings();
   const { rows = [] } = pages;
@@ -82,7 +83,7 @@ export function CandidatesToAdd({
 export function CandidateSearch({
   onAdd,
 }: {
-  readonly onAdd: (records: readonly ListedCandidateRecord[]) => void;
+  readonly onAdd: Act<[records: readonly ListedCandidateRecord[]]>;
 }): ReactNode {
   const words = candidatesStrings.useStrings();
   const [sought, setSought] = useState("");

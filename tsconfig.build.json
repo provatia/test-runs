@@ -1,0 +1,13 @@
+{
+  // What the build of each package adds to its own tsconfig.json: it writes
+  // the sources alone, to `dist/`, and gives them no type they do not import.
+  "compilerOptions": {
+    "types": [],
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "skipLibCheck": false,
+    "rootDir": "${configDir}/src",
+    "outDir": "${configDir}/dist"
+  },
+  "include": ["${configDir}/src"]
+}

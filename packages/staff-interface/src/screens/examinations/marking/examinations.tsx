@@ -1,16 +1,16 @@
 /**
- * The examinations that have responses to mark, the first screen of a
- * marker who does nothing else, which follows the responses candidates hand
- * in while it is shown (`specs/platform/staff-interface` "What needs someone
- * now stands first").
+ * The examinations that have responses to mark, the first screen of a marker
+ * who does nothing else, which follows the responses candidates hand in while
+ * it is shown (`specs/platform/staff-interface/examinations` "What needs
+ * someone now stands first").
  */
 import type { ExaminationToMark } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { usePages } from "../../../api/loading.ts";
+import { usePages } from "../../../api/lists.ts";
 import { Button, Row } from "../../../components/index.ts";
 import { Listing } from "../../../lists/listing.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { Link } from "../../../navigation/routing.tsx";
 import { FOLLOWED_AFTER_MILLISECONDS } from "../stage.ts";

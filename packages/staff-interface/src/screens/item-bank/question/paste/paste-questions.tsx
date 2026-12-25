@@ -3,6 +3,7 @@
  * saved, and each is saved on its own, under a key that its words give it, so
  * that saving again after an interruption repeats none.
  */
+import { focusHeading } from "../../../../heading.ts";
 import "../question.css";
 import type { Question, StoredQuestion } from "@provatia/platform-client";
 import {
@@ -18,7 +19,6 @@ import { useOperation } from "../../../../api/operation.ts";
 import { RefusalNotice } from "../../../../api/refusal.tsx";
 import {
   Button,
-  focusHeading,
   Notice,
   Row,
   TextField,
@@ -26,9 +26,11 @@ import {
 import { useDrafts } from "../../../../forms/draft-store.tsx";
 import { Restorable, useDraft } from "../../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../../forms/form.tsx";
-import { itemBankStrings } from "../../../../locales/item-bank/strings.ts";
-import { newTestStrings } from "../../../../locales/new-test/strings.ts";
-import { questionStrings } from "../../../../locales/question/strings.ts";
+import {
+  itemBankStrings,
+  newTestStrings,
+  questionStrings,
+} from "../../../../locales/part-strings.ts";
 import { Page, type Parent, UnreadPage } from "../../../../navigation/page.tsx";
 import { ActionLink, Link, useQuery } from "../../../../navigation/routing.tsx";
 import type { Chosen } from "../../new-test/filled.ts";
@@ -138,9 +140,7 @@ function Losses({
             title={
               <Link
                 to={`/item-bank/${item}/revision`}
-                onFollow={() => {
-                  onEnd(item);
-                }}
+                onFollow={() => onEnd(item)}
               >
                 <span lang={language} dir={directionOf(language)}>
                   {text}
@@ -374,9 +374,7 @@ function PasteForm({
           lang={language}
           dir={directionOf(language)}
           value={text}
-          onChange={(entered) => {
-            change({ text: entered });
-          }}
+          onChange={(entered) => change({ text: entered })}
         />
         <div className="staff-question-points">
           <div className="staff-question-worth">
@@ -385,9 +383,7 @@ function PasteForm({
               inputMode="decimal"
               autoComplete="off"
               value={points}
-              onChange={(typed) => {
-                change({ points: typed });
-              }}
+              onChange={(typed) => change({ points: typed })}
               {...(isChecked && !isPoints(points)
                 ? { errorMessage: rules.points }
                 : {})}
@@ -401,9 +397,7 @@ function PasteForm({
                 inputMode="decimal"
                 autoComplete="off"
                 value={wrongCosts}
-                onChange={(typed) => {
-                  change({ wrongCosts: typed });
-                }}
+                onChange={(typed) => change({ wrongCosts: typed })}
                 {...(isChecked && costRefused
                   ? { errorMessage: rules.wrongCosts }
                   : {})}
@@ -418,15 +412,11 @@ function PasteForm({
               ? itemBank.topicRules["/topic"]
               : undefined
           }
-          onChange={(entered) => {
-            change({ topic: entered });
-          }}
+          onChange={(entered) => change({ topic: entered })}
         />
         <LanguageField
           value={language}
-          onChange={(chosen) => {
-            change({ language: chosen });
-          }}
+          onChange={(chosen) => change({ language: chosen })}
         />
       </div>
       <span role="status" className="provatia-visually-hidden">
@@ -506,10 +496,9 @@ function PasteForm({
           <Button
             variant="primary"
             isDisabled={!isRead}
-            onPress={() => {
+            onPress={async () => {
               if (!isSaving) {
-                // The operation shows a refusal, and never rejects.
-                void save();
+                await save();
               }
             }}
           >

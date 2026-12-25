@@ -4,6 +4,7 @@
 import "@provatia/tokens/parts/select.css";
 import type { ReactNode } from "react";
 
+import type { Act } from "./act.ts";
 import type { FieldOption } from "./field-option.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
@@ -21,7 +22,7 @@ export interface SelectProps<Value extends string> {
   /** The value chosen. */
   readonly value: Value;
   /** What a choice does. */
-  readonly onChange?: (value: Value) => void;
+  readonly onChange?: Act<[value: Value]>;
   /** What the select is for, shown under it. */
   readonly description?: string;
   /**

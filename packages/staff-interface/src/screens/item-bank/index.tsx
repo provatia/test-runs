@@ -4,11 +4,12 @@
  * template or assembling one, and the screen of a content object, from which a
  * version is read, changed, previewed, exported, and deleted.
  */
-import "./item-bank.css";
 import type { Language } from "../../locales/locale.ts";
-import { newTestStrings } from "../../locales/new-test/strings.ts";
-import { questionStrings } from "../../locales/question/strings.ts";
-import { textEditorStrings } from "../../locales/text-editor/strings.ts";
+import {
+  newTestStrings,
+  questionStrings,
+  textEditorStrings,
+} from "../../locales/part-strings.ts";
 import { part } from "../../navigation/parts.tsx";
 import { screenAt } from "../../navigation/paths.ts";
 import { preloadWhenNeared } from "../../navigation/routing.tsx";
@@ -16,6 +17,7 @@ import type { PathsOf, Screens } from "../screens.ts";
 import { ChangedTest, NewAssembly } from "./assembly/screens.tsx";
 import { ContentScreen } from "./content.tsx";
 import { ImportPackage } from "./import.tsx";
+import "./item-bank.css";
 import { ItemBank } from "./list.tsx";
 
 /** The preview, which loads the player. */

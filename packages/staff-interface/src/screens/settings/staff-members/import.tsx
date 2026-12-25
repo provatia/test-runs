@@ -2,7 +2,7 @@
  * Importing staff members from a file of comma-separated values, and the
  * file of the invitation links it gave, which is saved at once and, until
  * the screen is left, as often as it is asked for
- * (`specs/platform/staff-interface` "File of invitation links").
+ * (`specs/platform/staff-interface/settings` "File of invitation links").
  */
 import { type ReactNode, useState } from "react";
 
@@ -11,10 +11,10 @@ import type { Operation } from "../../../api/operation.ts";
 import { Button, Checkbox, Notice, Table } from "../../../components/index.ts";
 import { CsvImport, type SentFile } from "../../../forms/csv-import.tsx";
 import { saveFile } from "../../../forms/file-button.tsx";
-import { shownMoment } from "../../../language/time.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
-import { settingsStrings } from "../../../locales/settings/strings.ts";
+import { settingsStrings } from "../../../locales/part-strings.ts";
 import { ActionLink } from "../../../navigation/routing.tsx";
+import { shownMoment } from "../../../time/shown.ts";
 import { ROLES } from "./roles-field.tsx";
 
 /** A file of three rows, as the import takes it. */
@@ -63,9 +63,7 @@ function Imported({ file }: { readonly file: LinksFile }): ReactNode {
       <div className="staff-actions">
         {file.expiresAt === undefined ? null : (
           <Button
-            onPress={() => {
-              saveFile(file.content, `${words.linksFile}.csv`);
-            }}
+            onPress={() => saveFile(file.content, `${words.linksFile}.csv`)}
           >
             {words.saveAgain}
           </Button>

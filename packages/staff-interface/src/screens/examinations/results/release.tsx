@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 
 import type { Operation } from "../../../api/operation.ts";
 import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
 
@@ -59,10 +59,7 @@ export function Release({
         title: words.releaseTitle(count, title),
         consequences: words.releaseConsequences(others),
       }}
-      onConfirm={() => {
-        // The operation shows a refusal, and never rejects.
-        void release();
-      }}
+      onConfirm={release}
     />
   );
 }

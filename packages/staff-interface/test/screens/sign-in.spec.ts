@@ -42,7 +42,7 @@ test("a staff member signs in with the keyboard alone", async ({ page }) => {
   );
 });
 
-/** platform/staff-interface#Wrong password */
+/** platform/staff-interface/navigation#Wrong password */
 test("a wrong password is refused with the message of every refusal, keeping the email address", async ({
   page,
 }) => {

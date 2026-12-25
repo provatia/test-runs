@@ -8,8 +8,8 @@ import {
   DateTimeField,
   TextField,
 } from "../../../components/index.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { type FieldsProps, Fixed } from "./group.tsx";
 import type { EnteredPart } from "./settings.ts";
 
@@ -31,9 +31,7 @@ export function WindowFields({
         {...(typeof settings.opensAt === "string"
           ? { defaultValue: settings.opensAt }
           : {})}
-        onChange={(opensAt) => {
-          onChange({ ...settings, opensAt });
-        }}
+        onChange={(opensAt) => onChange({ ...settings, opensAt })}
         {...errorAt(refusal, rules, "/opens_at")}
       />
       <DateTimeField
@@ -44,9 +42,7 @@ export function WindowFields({
         {...(typeof settings.closesAt === "string"
           ? { defaultValue: settings.closesAt }
           : {})}
-        onChange={(closesAt) => {
-          onChange({ ...settings, closesAt });
-        }}
+        onChange={(closesAt) => onChange({ ...settings, closesAt })}
         {...errorAt(refusal, rules, "/closes_at")}
       />
     </>
@@ -70,9 +66,7 @@ export function EndField({
       {...(typeof settings.endsAt === "string"
         ? { defaultValue: settings.endsAt }
         : {})}
-      onChange={(endsAt) => {
-        onChange({ ...settings, endsAt });
-      }}
+      onChange={(endsAt) => onChange({ ...settings, endsAt })}
       {...errorAt(refusal, rules, "/ends_at")}
     />
   );
@@ -108,9 +102,7 @@ export function BreaksField({
       inputMode="numeric"
       autoComplete="off"
       value={breakMinutes}
-      onChange={(entered) => {
-        onChange({ ...settings, breakMinutes: entered });
-      }}
+      onChange={(entered) => onChange({ ...settings, breakMinutes: entered })}
       {...errorAt(refusal, rules, "/break_minutes")}
     />
   );
@@ -186,9 +178,7 @@ export function ScheduleField({
               {...(typeof opensAt === "string"
                 ? { defaultValue: opensAt }
                 : {})}
-              onChange={(time) => {
-                change(index, { opensAt: time });
-              }}
+              onChange={(time) => change(index, { opensAt: time })}
               {...errorAt(refusal, rules, `${at}/opens_at`)}
             />
             <DateTimeField
@@ -198,9 +188,7 @@ export function ScheduleField({
               {...(typeof closesAt === "string"
                 ? { defaultValue: closesAt }
                 : {})}
-              onChange={(time) => {
-                change(index, { closesAt: time });
-              }}
+              onChange={(time) => change(index, { closesAt: time })}
               {...errorAt(refusal, rules, `${at}/closes_at`)}
             />
           </fieldset>

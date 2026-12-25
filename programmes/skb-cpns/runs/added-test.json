@@ -1,8 +1,5 @@
 {
   "title": "A candidate given the added psychological test meets it after SKB, scored by the weights of its options",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1,

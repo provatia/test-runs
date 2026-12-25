@@ -21,7 +21,8 @@ import {
   useState,
 } from "react";
 
-import { type Loaded, useLoaded, usePages } from "../../../api/loading.ts";
+import { usePages } from "../../../api/lists.ts";
+import { type Loaded, useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button, Notice, Popover } from "../../../components/index.ts";
@@ -29,8 +30,8 @@ import { FileButton } from "../../../forms/file-button.tsx";
 import { ChoiceBox, useChoices, useChosen } from "../../../lists/choices.tsx";
 import { Listing } from "../../../lists/listing.tsx";
 import { SearchField } from "../../../lists/search-field.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
@@ -299,11 +300,7 @@ export function ExaminationResults({
       {notRescored === 0 ? null : (
         <div className="staff-section">
           <Notice>{words.notRescoredCount(notRescored)}</Notice>
-          <Button
-            onPress={() => {
-              setIsNarrowed(!isNarrowed);
-            }}
-          >
+          <Button onPress={() => setIsNarrowed(!isNarrowed)}>
             {isNarrowed ? words.showEveryResult : words.showNotRescored}
           </Button>
         </div>

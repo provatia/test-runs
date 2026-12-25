@@ -1,8 +1,5 @@
 {
   "title": "The practice closes 10 minutes after the test starts, and Matematika dan Numerasi 75 minutes after it starts, each going on, and the answers given before count",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-04-20T07:00:00+07:00",
     "seed": 1

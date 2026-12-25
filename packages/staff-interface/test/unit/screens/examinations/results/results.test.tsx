@@ -3,11 +3,11 @@ import "../../../../../src/screens/examinations/examinations.css";
 import type { ResultsOfEntry, Scope } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { shownMoment } from "../../../../../src/language/time.ts";
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { AttemptResult } from "../../../../../src/screens/examinations/results/attempt-result.tsx";
 import { ExaminationResults } from "../../../../../src/screens/examinations/results/examination-results.tsx";
+import { shownMoment } from "../../../../../src/time/shown.ts";
 import {
   answerRequests,
   buttonOf,
@@ -111,7 +111,7 @@ test("an entry's note ends at its rank, and its score reports stand apart from i
   );
 });
 
-/** platform/staff-interface#Attempt ended for misconduct */
+/** platform/staff-interface/results#Attempt ended for misconduct */
 test("a terminated attempt is said to be ended for misconduct, and names no rank", async () => {
   const ended = {
     entry: "ent_2",
@@ -204,7 +204,7 @@ test("the results of an examination ask for one page and the counts, as many req
   ]);
 });
 
-/** platform/staff-interface#Section cut short */
+/** platform/staff-interface/results#Section cut short */
 test("a result whose section the CAT engine's failure cut short says so in the list, and names the section where it is read", async () => {
   const [attempt] = CORRECTED.attempts;
   const outline = heldAnswer();
@@ -275,9 +275,9 @@ test("a result whose section the CAT engine's failure cut short says so in the l
 });
 
 /**
- * platform/staff-interface#Results that kept a score
- * platform/staff-interface#Rescoring that left a score
- * platform/staff-interface#Rescoring with a version that shows other numbers
+ * platform/staff-interface/results#Results that kept a score
+ * platform/staff-interface/results#Rescoring that left a score
+ * platform/staff-interface/results#Rescoring with a version that shows other numbers
  */
 test("a score a rescoring left is counted, found, and explained with its question, which leads to another rescoring", async () => {
   const other = {
@@ -423,7 +423,7 @@ test("a score a rescoring left is counted, found, and explained with its questio
   ]);
 });
 
-/** platform/staff-interface#Result of many questions opened */
+/** platform/staff-interface/loading#Result of many questions opened */
 test("a question of a result is asked for once it is near what is shown", async () => {
   const questions = Array.from({ length: 40 }, (_, index) => ({
     key: `I${String(index + 1)}`,
@@ -464,7 +464,7 @@ test("a question of a result is asked for once it is near what is shown", async 
   await expect.poll(asked).toContain(last);
 });
 
-/** platform/staff-interface#Results that kept a score */
+/** platform/staff-interface/results#Results that kept a score */
 test("a score left is counted when the platform learns of it after the rescoring was seen to end", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
@@ -500,9 +500,7 @@ test("a score left is counted when the platform learns of it after the rescoring
   });
   rescoring = undefined;
   await vi.advanceTimersByTimeAsync(2000);
-  await vi.waitFor(() => {
-    expect(counted()).toBe(2);
-  });
+  await vi.waitFor(() => expect(counted()).toBe(2));
   expect(host.textContent).not.toContain(WORDS.notRescoredCount(1));
 
   left = 1;
@@ -515,7 +513,7 @@ test("a score left is counted when the platform learns of it after the rescoring
   expect(counted()).toBe(3);
 });
 
-/** platform/staff-interface#Download chosen */
+/** platform/staff-interface/results#Download chosen */
 test("the download as QTI says how many results it holds, and that it names nobody", async () => {
   const shownTo = async (scopes: readonly Scope[], results: number) => {
     answerRequests((path) =>

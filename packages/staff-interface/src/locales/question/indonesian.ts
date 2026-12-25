@@ -1,13 +1,13 @@
 /** The strings in Indonesian of the screens on which a question is written. */
 import { SIGN_LANGUAGES } from "../sign-languages/indonesian.ts";
-import type { QuestionStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
 /** What a summary says before it names the `count` things missing. */
 function missing(count: number): string {
   return `Masih ada ${String(count)} yang kurang:`;
 }
 
-export const INDONESIAN: QuestionStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   title: "Soal baru",
   changeTitle: "Ubah soal",
   atMost: (count) => `Paling banyak ${String(count)}.`,

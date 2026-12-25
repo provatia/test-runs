@@ -2,50 +2,27 @@
 import { useEffect, useState } from "react";
 
 import { requestFile } from "./api.ts";
-import type { Refusal } from "./refusal.tsx";
+import { type Loaded, useReading } from "./loading.ts";
 
-/** What is known of a file. */
-interface LoadedFile {
-  /** The file, `undefined` until it is read. */
-  readonly file: Blob | undefined;
-  /** Why it was not read, until it is read again. */
-  readonly refusal: Refusal | undefined;
-  /** Reads it again. */
-  readonly retry: () => void;
+/** Reads the file of `path`. */
+function readFile(path: string, signal: AbortSignal) {
+  return requestFile("GET", path, { signal });
 }
 
-/** The file that `GET path` answers with. */
-export function useFile(path: string): LoadedFile {
-  const [read, setRead] = useState<{
-    readonly path: string;
-    readonly file?: Blob;
-    readonly refusal?: Refusal;
-  }>();
-  const [readings, setReadings] = useState(0);
-  useEffect(() => {
-    const reading = new AbortController();
-    // requestFile answers every failure, an abort included, as a refusal,
-    // so its promise never rejects.
-    void requestFile("GET", path, { signal: reading.signal }).then((answer) => {
-      if (!reading.signal.aborted) {
-        setRead(
-          answer.ok ? { path, file: answer.value } : { path, refusal: answer },
-        );
-      }
-    });
-    return () => {
-      reading.abort();
-    };
-  }, [path, readings]);
-  const shown = read?.path === path ? read : undefined;
-  return {
-    file: shown?.file,
-    refusal: shown?.refusal,
-    retry: () => {
-      setRead(undefined);
-      setReadings((count) => count + 1);
-    },
-  };
+/**
+ * The file that `GET path` answers with, `undefined` until it is read, and
+ * why it was not, which is said where the file would stand.
+ */
+export function useFile(path: string): Pick<
+  Loaded<Blob>,
+  "refusal" | "retry"
+> & {
+  readonly file: Blob | undefined;
+} {
+  const { value, isEarlier, refusal, retry } = useReading(path, readFile, {
+    isAside: true,
+  });
+  return { file: isEarlier ? undefined : value, refusal, retry };
 }
 
 /** The address at which the page finds `file`, while it is shown. */

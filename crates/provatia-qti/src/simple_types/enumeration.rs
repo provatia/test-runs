@@ -77,7 +77,7 @@ macro_rules! qti_enumeration {
             $(#[$meta])* pub $name { $($(#[$variant_meta])* $variant = $token,)+ }
         }
 
-        impl $crate::read::FromText for $name {
+        impl $crate::simple_types::FromText for $name {
             const EXPECTED: &'static str =
                 concat!("one of ", $crate::simple_types::qti_enumeration!(@series $($token),+));
 

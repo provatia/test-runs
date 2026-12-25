@@ -7,17 +7,15 @@ import { builtGallery } from "@provatia/browser-testing/gallery";
 import type { Variant } from "@provatia/tokens";
 
 /**
- * The entries of the built gallery, built from the components, the
- * text editor, the entries, and the Storybook configuration, the parts, and the token files and
- * the build script of the tokens' stylesheet; not the stylesheet itself, which
- * every build writes again, changed or not.
+ * The entries of the built gallery, built from the sources, the entries, and
+ * the Storybook configuration, the parts, and the token files and the build
+ * script of the tokens' stylesheet; not the stylesheet itself, which every
+ * build writes again, changed or not.
  */
 export const GALLERY = builtGallery(
   new URL("../../storybook-static/index.json", import.meta.url),
   [
-    "../../src/components/",
-    "../../src/locales/text-editor/",
-    "../../src/screens/item-bank/question/text/",
+    "../../src/",
     "../../gallery/",
     "../../.storybook/",
     "../../../tokens/src/parts/",

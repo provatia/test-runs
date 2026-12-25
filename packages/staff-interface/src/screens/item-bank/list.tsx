@@ -10,11 +10,11 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
 
-import { type Pages, usePages } from "../../api/loading.ts";
+import { type Pages, usePages } from "../../api/lists.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
-import { Button, focusHeading, Popover, Row } from "../../components/index.ts";
+import { Button, Popover, Row } from "../../components/index.ts";
 import { FileButton } from "../../forms/file-button.tsx";
-import { shownDay } from "../../language/time.ts";
+import { focusHeading } from "../../heading.ts";
 import {
   ChoiceBox,
   type Choices,
@@ -30,10 +30,11 @@ import {
 } from "../../lists/content-search.tsx";
 import { Listing } from "../../lists/listing.tsx";
 import { QuestionNote } from "../../lists/question-note.tsx";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
+import { shownDay } from "../../time/shown.ts";
 
 /** An item version, as an export names one. */
 interface ChosenItem {
@@ -224,12 +225,7 @@ export function ItemBank({
                 </ActionLink>
               ) : null}
               {items.rows?.length ? (
-                <Button
-                  variant="text"
-                  onPress={() => {
-                    setIsChoosing(true);
-                  }}
-                >
+                <Button variant="text" onPress={() => setIsChoosing(true)}>
                   {words.exportSome}
                 </Button>
               ) : null}

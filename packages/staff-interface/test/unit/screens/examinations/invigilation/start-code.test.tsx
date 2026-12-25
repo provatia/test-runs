@@ -30,7 +30,7 @@ function answerInTurn(...answers: readonly (() => Response)[]): void {
   });
 }
 
-/** platform/staff-interface#Code changed while shown */
+/** platform/staff-interface/invigilation#Code changed while shown */
 test.for([
   ["is not answered", () => new Response(null, { status: 503 })],
   ["comes before the change", () => codeOf("AAAAAA")],
@@ -62,9 +62,7 @@ test("the release of the start code is offered once the API says that nobody has
         answer = resolve;
       }),
   );
-  onTestFinished(() => {
-    fetching.mockRestore();
-  });
+  onTestFinished(() => fetching.mockRestore());
   const { host } = showScreen(<StartCodePanel id="exm_1" mayRelease />);
   await drawn();
   expect(host.textContent).not.toContain(WORDS.release);

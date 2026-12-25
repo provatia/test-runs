@@ -11,7 +11,7 @@ import {
   showScreen,
 } from "../../../support.tsx";
 
-/** platform/staff-interface#Value another has */
+/** platform/staff-interface/actions#Value another has */
 test("a name that another group has is refused at its field, which has the focus, and is said as it comes", async () => {
   answerRequests((_, body) => {
     if (body === undefined) {

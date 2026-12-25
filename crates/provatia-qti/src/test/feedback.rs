@@ -2,13 +2,12 @@
 //! outcomes direct.
 
 use crate::catalog::CatalogInfo;
-use crate::content::{self, ContentModel, FlowStatic, Inline, ShowHide, Walk, walk_fields};
+use crate::content::{FlowStatic, Inline, ShowHide, Walk, walk_fields};
 use crate::diagnostics::Location;
-use crate::read::{Attributes, Children, Read, Reporter};
+use crate::element::element;
+use crate::element::write::Writer;
 use crate::simple_types::{ExtensionAttribute, Identifier, qti_enumeration};
 use crate::stylesheet::Stylesheet;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
-use crate::xml::Element;
 
 qti_enumeration! {
     /// When test feedback is available to the candidate.
@@ -48,6 +47,10 @@ pub struct TestFeedback {
     /// Where the feedback was read from.
     pub location: Location,
 }
+
+element!(TestFeedback at location = "qti-test-feedback" [
+    access, outcome_identifier, show_hide, identifier, title, ..extensions
+] { stylesheets, content_body in TEST_FEEDBACK, catalog_info });
 
 impl TestFeedback {
     /// Writes the feedback as an element of its own, in the QTI namespace,
@@ -108,55 +111,6 @@ impl TestFeedback {
     /// ```
     pub fn visit_inline_mut(&mut self, mut visit: impl FnMut(&mut Inline)) {
         self.walk_inline_mut(&mut visit);
-    }
-
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let access = attributes.required(reporter, "access");
-        let outcome_identifier = attributes.required(reporter, "outcome-identifier");
-        let show_hide = attributes.required(reporter, "show-hide");
-        let identifier = attributes.required(reporter, "identifier");
-        let title = attributes.optional(reporter, "title");
-        let extensions = attributes.finish_with_extensions(reporter);
-        let mut children = Children::new(reporter, element);
-        let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let content_body =
-            content::read_content_body(reporter, &mut children, ContentModel::TEST_FEEDBACK);
-        let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
-        children.finish(reporter);
-        Ok(Self {
-            access: access?,
-            outcome_identifier: outcome_identifier?,
-            show_hide: show_hide?,
-            identifier: identifier?,
-            title: title?,
-            extensions,
-            stylesheets: stylesheets?,
-            content_body: content_body.transpose()?,
-            catalog_info: catalog_info?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for TestFeedback {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with("access", &self.access)
-            .with("outcome-identifier", &self.outcome_identifier)
-            .with("show-hide", &self.show_hide)
-            .with("identifier", &self.identifier)
-            .with_optional("title", self.title.as_ref())
-            .with_extensions(&self.extensions);
-        writer.elements("qti-test-feedback", attributes, |writer| {
-            write::each(writer, &self.stylesheets);
-            if let Some(content_body) = &self.content_body {
-                content::write_content_body(writer, content_body);
-            }
-            if let Some(catalog_info) = &self.catalog_info {
-                catalog_info.write(writer);
-            }
-        });
     }
 }
 

@@ -5,23 +5,18 @@
  */
 import type { Language } from "./locale.ts";
 
-/** The strings of a marker's comment. */
-export interface CommentStrings {
-  /** Names the comment, where the question has no number. */
-  readonly comment: string;
-  /** Names the comment on the question of a number. */
-  readonly commentOn: (question: string) => string;
-  /** Says that a score was corrected after the comment. */
-  readonly correctedSince: string;
-}
+/** The English strings of a marker's comment. */
+const ENGLISH = {
+  /** Where the question has no number. */
+  comment: "The marker's comment",
+  commentOn: (question: string) =>
+    `The marker's comment on question ${question}`,
+  correctedSince: "The score was corrected after this comment was written.",
+};
 
 /** The strings of markers' comments, by language. */
-export const COMMENT_STRINGS: Readonly<Record<Language, CommentStrings>> = {
-  en: {
-    comment: "The marker's comment",
-    commentOn: (question) => `The marker's comment on question ${question}`,
-    correctedSince: "The score was corrected after this comment was written.",
-  },
+export const COMMENT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
+  en: ENGLISH,
   id: {
     comment: "Komentar penilai",
     commentOn: (question) => `Komentar penilai untuk soal ${question}`,

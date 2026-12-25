@@ -12,9 +12,9 @@ import "./ordered-list.css";
 import { DOWN, UP } from "@provatia/tokens/icons";
 import { memo, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
+import { useStableCallback } from "../stable-callback.ts";
 import { Icon } from "./icon.tsx";
 import { KeptRow, type RowsProps } from "./rows.tsx";
-import { useStableCallback } from "./stable-callback.ts";
 import { StepButton } from "./step-button.tsx";
 
 /** Which way an entry is moved. */
@@ -79,13 +79,7 @@ const Steps = memo(function Steps({
       <span data-direction="up">
         <StepButton
           label={moveUpLabel(name)}
-          onPress={
-            isFirst
-              ? undefined
-              : () => {
-                  onStep(itemKey, "up");
-                }
-          }
+          onPress={isFirst ? undefined : () => onStep(itemKey, "up")}
         >
           <Icon path={UP} />
         </StepButton>
@@ -93,13 +87,7 @@ const Steps = memo(function Steps({
       <span data-direction="down">
         <StepButton
           label={moveDownLabel(name)}
-          onPress={
-            isLast
-              ? undefined
-              : () => {
-                  onStep(itemKey, "down");
-                }
-          }
+          onPress={isLast ? undefined : () => onStep(itemKey, "down")}
         >
           <Icon path={DOWN} />
         </StepButton>

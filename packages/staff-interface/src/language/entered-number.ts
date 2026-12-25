@@ -1,6 +1,6 @@
 /** Numbers as they are entered in a text field. */
 
-import { MINUTE_SECONDS } from "../time-units.ts";
+import { MINUTE_SECONDS } from "../time/units.ts";
 
 /**
  * The number `text` holds, or `text` itself when it holds none, which the

@@ -15,7 +15,7 @@ import {
 const WORDS = EXAMINATIONS.quitPassword;
 const PASSWORD = "k7m2-qxr9-4tnd";
 
-/** platform/staff-interface#Password hidden again */
+/** platform/staff-interface/examinations#Password hidden again */
 test("the quit password is asked for at a press, and hidden at the next", async () => {
   const asked = answerRequests(
     () => ({ quit_password: PASSWORD }) satisfies Read,

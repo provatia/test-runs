@@ -7,7 +7,7 @@ import { memo, type ReactNode, useState } from "react";
 
 import type { Refusal } from "../../../api/refusal.tsx";
 import { Button, TextField } from "../../../components/index.ts";
-import { itemBankStrings } from "../../../locales/item-bank/strings.ts";
+import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { isBlank } from "../question/words.ts";
 import type { Contents } from "./contents.ts";
 import type {
@@ -111,9 +111,7 @@ export const SectionEditor = memo(function SectionEditor({
             autoComplete="off"
             isRequired={isOfMany}
             value={section.title}
-            onChange={(title) => {
-              settings({ title });
-            }}
+            onChange={(title) => settings({ title })}
             {...(members.includes("title")
               ? { errorMessage: words.rules.title }
               : {})}
@@ -145,16 +143,8 @@ export const SectionEditor = memo(function SectionEditor({
           title={section.title}
           content={contents.get(set.id)}
           members={members}
-          onChange={(questionSet) => {
-            settings({ questionSet });
-          }}
-          onRemove={
-            isOfMany
-              ? undefined
-              : () => {
-                  onRemove(section, index);
-                }
-          }
+          onChange={(questionSet) => settings({ questionSet })}
+          onRemove={isOfMany ? undefined : () => onRemove(section, index)}
         />
       )}
       {set === undefined && section.items.length === 0 ? null : (
@@ -175,9 +165,7 @@ export const SectionEditor = memo(function SectionEditor({
         <Button
           label={words.removeSectionNamed(sectionNames[index]?.name ?? "")}
           variant="text"
-          onPress={() => {
-            onRemove(section, index);
-          }}
+          onPress={() => onRemove(section, index)}
         >
           {words.removeSection}
         </Button>

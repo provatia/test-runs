@@ -1,8 +1,5 @@
 {
   "title": "Listening Comprehension closes 35 minutes after the test starts and Structure and Written Expression 25 minutes after it starts, each refusing an answer a second later and going on, and the answers given before count",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-02-06T08:00:00+07:00",
     "seed": 1

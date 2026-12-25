@@ -126,7 +126,7 @@ test("a code the key does not give now is refused, and the enrolment waits for a
   );
 });
 
-/** platform/staff-interface#Enrolment whose answer is lost */
+/** platform/staff-interface/navigation#Enrolment whose answer is lost */
 test("a code sent again after its answer was lost finds the sign-in ready", async ({
   page,
 }) => {

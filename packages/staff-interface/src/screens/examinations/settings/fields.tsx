@@ -6,7 +6,7 @@
 import type { ExaminationInFull, Scope } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import type { Offered } from "../offered.ts";
 import { AdmissionField, SafeExamBrowserField } from "./admission.tsx";

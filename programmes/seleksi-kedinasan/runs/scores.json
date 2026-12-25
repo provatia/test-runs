@@ -1,8 +1,5 @@
 {
   "title": "Each option scores its weight in SKD, and each question of Seleksi Lanjutan its points, each section the sum of its questions, and the total the three sections of SKD",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1

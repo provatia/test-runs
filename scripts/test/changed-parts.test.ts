@@ -139,8 +139,12 @@ test.each([
     ["programmes/demands.json"],
     {
       code: true,
-      crates: ["crates/provatia-qti-runtime", "tools/provatia-programmes"],
-      suites: ["tools/end-to-end/simulations"],
+      crates: ["tools/provatia-programmes"],
+      suites: [
+        "scripts/test-platform-api-guide.ts",
+        "tools/end-to-end/examination",
+        "tools/end-to-end/simulations",
+      ],
     },
   ],
   [["Dockerfile"], { code: true, installation: true }],
@@ -155,6 +159,13 @@ test.each([
   ],
 ])("a change to %j needs %j", (paths, needed) => {
   expect(changed(...paths)).toEqual(needed);
+});
+
+test.each([
+  ["docs/kernel-api/openapi.json", "packages/kernel-client"],
+  ["docs/platform-api/openapi.json", "packages/platform-client"],
+])("a change to %s needs %s, whose build reads it", (description, client) => {
+  expect(changedParts([description]).packages).toContain(client);
 });
 
 test("the platform's guide is run again for a change of what gives its administrator and codes", () => {

@@ -50,9 +50,7 @@ export function Choice({
         value={value}
         aria-invalid={isInvalid ? true : undefined}
         aria-describedby={describedBy}
-        onChange={(event) => {
-          onChange(event.target.checked);
-        }}
+        onChange={(event) => onChange(event.target.checked)}
       />
       <span className={isLabelHidden ? "provatia-visually-hidden" : undefined}>
         {label}
@@ -143,9 +141,7 @@ export function ChoiceGroup<Value extends string>({
                 }
                 name={name}
                 value={option.value}
-                onChange={(selected) => {
-                  onChange(option.value, selected);
-                }}
+                onChange={(selected) => onChange(option.value, selected)}
               />
               {option.description === undefined ? null : (
                 <span id={meaning} className="provatia-field-description">

@@ -28,15 +28,6 @@ export const STYLESHEET: string = BUILT_STYLESHEET;
 /**
  * The names of the semantic tokens, as CSS custom properties, which every
  * component shares and a host's theme sets.
- *
- * @example
- * ```ts
- * import { SEMANTIC_TOKENS } from "@provatia/tokens";
- *
- * // The values the page gives the semantic tokens at its root.
- * const style = getComputedStyle(document.documentElement);
- * console.log(SEMANTIC_TOKENS.map((name) => style.getPropertyValue(name)));
- * ```
  */
 export const SEMANTIC_TOKENS: readonly string[] = [
   ...new Set(STYLESHEET.match(/--provatia-semantic-[a-z0-9-]+(?=:)/g)),

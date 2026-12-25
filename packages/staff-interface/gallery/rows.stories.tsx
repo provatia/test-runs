@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { Button } from "../src/components/button.tsx";
 import { Row, Rows } from "../src/components/rows.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** Who the stories list, with where each stands. */
 const CANDIDATES = [
@@ -57,12 +57,6 @@ const META: Meta<typeof Rows> = {
       selected: "A row that is chosen holds a checkbox, which says so.",
       disabled: NO_CONTROL,
       invalid: NO_CONTROL,
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": NO_CONTROL,
-      review: NO_RESPONSE,
     },
   },
   render: () => <Candidates />,

@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "../src/components/button.tsx";
 import { OrderedList } from "../src/components/ordered-list.tsx";
 import { TextField } from "../src/components/text-field.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** What every list of the stories shares: its strings, and its order. */
 function useOrder(first: readonly string[]) {
@@ -114,13 +114,6 @@ const META: Meta<typeof OrderedList> = {
         "An order that cannot be changed is shown as a table or as text.",
       invalid:
         "The list holds no value to refuse; an entry shows its own refusal.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only":
-        "An order that cannot be changed is shown by OrderedRows, a table, or text.",
-      review: NO_RESPONSE,
     },
   },
   render: () => <Items />,

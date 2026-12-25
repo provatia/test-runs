@@ -7,7 +7,7 @@ import { answerRequests, buttonOf, showScreen } from "../../support.tsx";
 
 const BUSY = { status: 503, code: "temporarily_unavailable", detail: "busy" };
 
-/** platform/staff-interface "A wait and a failure are said" */
+/** platform/staff-interface/loading "A wait and a failure are said" */
 test("the examinations of an assignment are asked for again once they were refused", async () => {
   let isBusy = true;
   answerRequests((path) =>

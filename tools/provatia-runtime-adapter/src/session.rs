@@ -1,6 +1,8 @@
 //! Opening the session of a fixture from the documents its subject names.
 
 use std::collections::BTreeMap;
+use std::error::Error;
+use std::iter;
 use std::path::Path;
 use std::time::Duration;
 
@@ -18,7 +20,6 @@ use provatia_qti_runtime::{
     Context, ImageFile, ItemContent, ItemImages, ItemSession, ItemSetup, PartWindow, TestContent,
     TestContentError, TestSession, TestSetup, Timestamp, image_files,
 };
-use provatia_service::log::chain;
 use serde_json::Value as Json;
 
 use crate::timestamp;
@@ -201,6 +202,14 @@ pub enum ContentError {
     Error(String),
 }
 
+/// The text of `error`, then that of each of its causes, which an error
+/// leaves out of its own.
+pub(crate) fn with_causes(error: &(dyn Error + 'static)) -> String {
+    let errors = iter::successors(Some(error), |&error| error.source());
+    let texts: Vec<_> = errors.map(ToString::to_string).collect();
+    texts.join(": ")
+}
+
 impl From<String> for ContentError {
     fn from(message: String) -> Self {
         ContentError::Error(message)
@@ -284,7 +293,7 @@ fn test_content(path: &Path) -> Result<TestContent, OpenError> {
         items.insert(reference, (item, images));
     }
     TestContent::with_images(test, &sections, items).map_err(|error| match &error {
-        TestContentError::Unsupported(unsupported) => OpenError::Pending(chain(unsupported)),
+        TestContentError::Unsupported(unsupported) => OpenError::Pending(with_causes(unsupported)),
         TestContentError::NoItems => OpenError::Rejected,
         TestContentError::MissingSection(_)
         | TestContentError::NestedInItself(_)
@@ -448,7 +457,7 @@ fn item_content(path: &str, item: AssessmentItem) -> Result<ItemContent, Content
             ItemContent::with_template(item, &template)
         }
     };
-    content.map_err(|unsupported| ContentError::Pending(chain(&unsupported)))
+    content.map_err(|unsupported| ContentError::Pending(with_causes(&unsupported)))
 }
 
 /// The image files the runtime reads for `item`, the document at the

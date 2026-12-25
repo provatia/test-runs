@@ -5,14 +5,14 @@
 import type { Group } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
-import { usePages } from "../../api/loading.ts";
+import { usePages } from "../../api/lists.ts";
 import { useOperation } from "../../api/operation.ts";
 import { errorAt } from "../../api/refusal.tsx";
 import { Button, Row, TextField } from "../../components/index.ts";
 import { Form } from "../../forms/form.tsx";
 import { Listing } from "../../lists/listing.tsx";
-import { candidatesStrings } from "../../locales/candidates/strings.ts";
 import { useStrings } from "../../locales/localization.tsx";
+import { candidatesStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { Link, useNavigate } from "../../navigation/routing.tsx";
 
@@ -35,14 +35,7 @@ function CreateForm(): ReactNode {
   return (
     <section className="staff-form">
       <h2>{words.newGroup}</h2>
-      <Form
-        operation={creating}
-        rules={rules}
-        onSubmit={() => {
-          // The operation shows a refusal, and never rejects.
-          void create();
-        }}
-      >
+      <Form operation={creating} rules={rules} onSubmit={create}>
         <TextField
           label={words.groupName}
           name="name"

@@ -1,5 +1,6 @@
 import type { ItemKey, ResponseId } from "@provatia/kernel-client";
-import { providedAttempt } from "@provatia/kernel-testing/provided";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { OPERATIONS } from "@provatia/kernel-testing/test-packages";
 import { expect, inject, test } from "vitest";
 
 import DESCRIPTION from "../../../../docs/kernel-api/openapi.json" with { type: "json" };
@@ -86,7 +87,9 @@ async function recordedRequests(): Promise<RecordedRequest[]> {
  * every request arriving there, however it was sent.
  */
 test("every request reaching the kernel during an attempt is to a documented candidate endpoint", async () => {
-  const { candidateSessionToken } = providedAttempt("requests");
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS, {
+    review_policy: "responses_and_solutions",
+  });
   const controller = await AttemptController.open(
     { baseUrl: inject("recordingProxy"), candidateSessionToken },
     { store: storeForEnvironment("kernel-requests") },

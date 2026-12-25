@@ -70,7 +70,7 @@ flowchart TD
 | Design tokens | `style-dictionary` | It builds the open format of the Design Tokens Community Group |
 | Types of the two APIs | `openapi-typescript` | It declares TypeScript 5 as its peer and works with 6.0, which `pnpm-workspace.yaml` allows |
 | Screen reader runs | `@guidepup/guidepup`, `@guidepup/playwright`, `@guidepup/setup` | It drives VoiceOver with preferences of its own, in place of the user's. The install script of its optional recorder, which downloads ffmpeg, is not run |
-| Tests of the crates | `proptest`, `jsonschema`, `opentelemetry-proto`, `prost`, `peak_alloc`, `hayro-syntax` | `jsonschema` brings a crate under MIT-0, which `deny.toml` allows for it alone, since no release contains it. `hayro-syntax`, without its features of images, reads back the documents of score reports, their structure, fonts, and text |
+| Tests of the crates, and the tools | `proptest`, `jsonschema`, `tempfile`, `opentelemetry-proto`, `prost`, `peak_alloc`, `hayro-syntax` | `jsonschema` brings a crate under MIT-0, which `deny.toml` allows for it alone, since no release contains it. `hayro-syntax`, without its features of images, reads back the documents of score reports, their structure, fonts, and text |
 | Types of libraries that ship none | `@types/node`, `@types/react`, `@types/react-dom`, `@types/k6`, `@types/subset-font` | |
 
 ## To run

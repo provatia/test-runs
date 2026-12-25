@@ -26,8 +26,8 @@ A candidate learns a correct response, a scoring rule, or another delivery's con
 | The item view the kernel sends holds what the candidate view leaves out | `specs/kernel/candidate-session` "Candidate view" |
 | A templated item shows its template rules, from which a candidate derives the correct response | `specs/kernel/candidate-session` "Candidate view" |
 | The review of a completed attempt shows the correct responses or the score when the review policy withholds them | `specs/kernel/review` "Review after completion" |
-| The place at which the staff interface puts the right choice of a gap, match, or word tells it to a candidate | `specs/platform/staff-interface` "Order that candidates find" |
-| The name of a choice, a match, a word, or a place, the order of the places on a picture, or how often a word may be used tells the right one to a candidate who reads the source of the page | `specs/platform/staff-interface` "Nothing sent tells what is right" |
+| The place at which the staff interface puts the right choice of a gap, match, or word tells it to a candidate | `specs/platform/staff-interface/questions` "Order that candidates find" |
+| The name of a choice, a match, a word, or a place, the order of the places on a picture, or how often a word may be used tells the right one to a candidate who reads the source of the page | `specs/platform/staff-interface/questions` "Nothing sent tells what is right" |
 | The review shows a solution the test does not declare for review | `specs/kernel/review` "Review bounded by the test" |
 | An answer during the attempt carries the explanation of a question | `specs/kernel/review` "Explanation of each question" |
 | A candidate in a later part reads the feedback of a part that submits simultaneously | `specs/kernel/review` "No feedback of a part that submits simultaneously" |
@@ -350,7 +350,7 @@ A score board discloses personal data to anyone with its address: each released 
 | An entry number tells whose entry it is by the order of the candidates' names or references | `specs/platform/examinations` "Entry numbers" |
 | A board is turned on by staff who may not release results, or after candidates started without being told of it | `specs/platform/examinations` "Score board setting" and "Score board turned on before the publication", `specs/platform/candidate-interface` "Score board told to the candidate" |
 
-Not ruled out: a row that appears on the board soon after a person known to the reader ends their attempt can tell that it is theirs, since results are released as each attempt ends. The staff interface says so beside the switch that turns the board on (`specs/platform/staff-interface` "Settings of an examination by when they act"), and the organisation weighs it before it does.
+Not ruled out: a row that appears on the board soon after a person known to the reader ends their attempt can tell that it is theirs, since results are released as each attempt ends. The staff interface says so beside the switch that turns the board on (`specs/platform/staff-interface/examinations` "Settings of an examination by when they act"), and the organisation weighs it before it does.
 
 ## Score reports
 
@@ -391,7 +391,7 @@ Someone without `content:read` reads an item, as before candidates have taken it
 | Two authors exchange questions of one test at once, and one undoes unseen what the other did | `specs/platform/item-bank` "Exchanged questions" |
 | Nobody knows who changed a right answer | `specs/platform/audit` "Questions recorded" |
 | Questions are known before the day, and nobody can say who had read them | `specs/platform/audit` "Reading of questions recorded" |
-| The next person at a shared computer reads a question, with its right answer, a question set, or the choices for a template that an author began and did not store | `specs/platform/staff-interface` "Long entries outlive the browser" |
+| The next person at a shared computer reads a question, with its right answer, a question set, or the choices for a template that an author began and did not store | `specs/platform/staff-interface/actions` "Long entries outlive the browser" |
 | The question of a preview left open stays, and is listed to others | `specs/platform/item-bank` "Previews are removed" |
 
 ## Records
@@ -423,8 +423,8 @@ Another site shows a page of the assessment platform as its own, runs a script i
 | Threat | Requirement |
 |---|---|
 | The document of an item, or a file a candidate uploaded, runs a script with the staff session of who opens its address | `specs/platform/api-conventions` "Answers are neither run nor kept" |
-| Another site frames the staff interface, so that a staff member's click does what they do not see | `specs/platform/staff-interface` "Content of the page is restricted" |
-| The staff interface runs a script of another origin | `specs/platform/staff-interface` "Content of the page is restricted" |
+| Another site frames the staff interface, so that a staff member's click does what they do not see | `specs/platform/staff-interface/navigation` "Content of the page is restricted" |
+| The staff interface runs a script of another origin | `specs/platform/staff-interface/navigation` "Content of the page is restricted" |
 | An access code in the address of a printed QR code reaches a log, another site, or whoever reads the page's address later | `specs/platform/candidate-interface` "Access code in the address" |
 | Another site frames the candidate pages, and has an access code entered there | `specs/platform/candidate-interface` "Content of the candidate pages is restricted" |
 | The candidate pages run a script of another origin, which would read the entry token | `specs/platform/candidate-interface` "Content of the candidate pages is restricted" |
@@ -442,9 +442,9 @@ No file a candidate uploads is scanned for harmful code. The kernel takes the me
 
 A sound or a video of a question is stored as it was uploaded, its metadata included, which may say who recorded it and where. Whoever holds `content:write` changes any question of the organisation without a second person's approval; `content.write` in the audit trail names who did.
 
-A new question or passage that an author has begun, and questions being pasted, stay with their right answers in the browser's local storage until they are stored or thrown away, the author signs out, or another staff member signs in there (`specs/platform/staff-interface` "Long entries outlive the browser"), so an author at a shared computer signs out.
+A new question or passage that an author has begun, and questions being pasted, stay with their right answers in the browser's local storage until they are stored or thrown away, the author signs out, or another staff member signs in there (`specs/platform/staff-interface/actions` "Long entries outlive the browser"), so an author at a shared computer signs out.
 
-A mark that a marker has begun, with its comment, stays in the browser's local storage until it is recorded or thrown away, the marker signs out, or another staff member signs in there (`specs/platform/staff-interface` "Long entries outlive the browser"). It names its response by identifier, and no candidate unless the comment does, so a marker at a shared computer signs out.
+A mark that a marker has begun, with its comment, stays in the browser's local storage until it is recorded or thrown away, the marker signs out, or another staff member signs in there (`specs/platform/staff-interface/actions` "Long entries outlive the browser"). It names its response by identifier, and no candidate unless the comment does, so a marker at a shared computer signs out.
 
 Nothing tells the kernel where a candidate on a break is, whom they speak to, or whether they think of a question they have read: the limit of breaks bounds the time, and the trail tells at which item each break started. A delivery that states no `break_seconds` bounds neither (design decision "A break is hidden, bounded, and recorded, and known to those who hold the examination").
 

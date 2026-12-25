@@ -22,9 +22,7 @@ function enteredOver(held: string, tag: string) {
   const { show } = showScreen(<Field held={held} tag={tag} />);
   return {
     shown,
-    enter: (value: string) => {
-      enter(value);
-    },
+    enter: (value: string) => enter(value),
     read: (again: string, againTag: string, isStale = false) => {
       show(<Field held={again} tag={againTag} isStale={isStale} />);
     },
@@ -37,7 +35,7 @@ test("a field not changed follows what is read", () => {
   expect(shown).toEqual({ value: "Ani W.", tag: '"2"' });
 });
 
-/** platform/staff-interface#Settings changed by two people */
+/** platform/staff-interface/actions#Settings changed by two people */
 test("what is entered stays on what it was entered over, until a change is refused for another's", async () => {
   const { shown, enter, read } = enteredOver("Ani", '"1"');
   enter("Ani Wijaya");

@@ -4,9 +4,10 @@
 use std::collections::HashMap;
 
 use crate::diagnostics::Position;
+use crate::element::ElementType;
+use crate::element::read::{self, Reporter};
 use crate::item::{AssessmentItem, AssessmentStimulus};
 use crate::pnp::{self, PnpDocument};
-use crate::read::{self, Reporter};
 use crate::test::{AssessmentSection, AssessmentTest};
 use crate::xml::{Attribute, Element};
 
@@ -61,13 +62,17 @@ pub fn modeled(root: &Element) -> Vec<ModeledElement<'_>> {
     // Only the record of what was read is wanted; the model, or the
     // violations that prevented it, are not.
     let _ = match read::qti_local(&root.name) {
-        Some("qti-assessment-item") => AssessmentItem::read_element(&mut reporter, root).map(drop),
-        Some("qti-assessment-test") => AssessmentTest::read_element(&mut reporter, root).map(drop),
+        Some("qti-assessment-item") => {
+            <AssessmentItem as ElementType>::read(&mut reporter, root).map(drop)
+        }
+        Some("qti-assessment-test") => {
+            <AssessmentTest as ElementType>::read(&mut reporter, root).map(drop)
+        }
         Some("qti-assessment-section") => {
-            AssessmentSection::read_element(&mut reporter, root).map(drop)
+            <AssessmentSection as ElementType>::read(&mut reporter, root).map(drop)
         }
         Some("qti-assessment-stimulus") => {
-            AssessmentStimulus::read_element(&mut reporter, root).map(drop)
+            <AssessmentStimulus as ElementType>::read(&mut reporter, root).map(drop)
         }
         _ if root.name.is(Some(pnp::NAMESPACE), "access-for-all-pnp") => {
             PnpDocument::read_element(&mut reporter, root).map(drop)

@@ -86,7 +86,7 @@ async function open(host: HTMLElement, label: string): Promise<void> {
   summary.click();
 }
 
-/** platform/staff-interface#Document from elsewhere in the form */
+/** platform/staff-interface/candidates#Document from elsewhere in the form */
 test("needs entered nowhere are stated as they were read, whatever they are", () => {
   for (const needs of [
     NONE,
@@ -111,7 +111,7 @@ test("a share of time is entered with a point or a comma, and one that is no num
   });
 });
 
-/** platform/staff-interface#More time given with the keyboard */
+/** platform/staff-interface/candidates#More time given with the keyboard */
 test("the needs are said in one line of plain words, in each language", () => {
   const usual: AccessNeeds = {
     ...NONE,
@@ -134,7 +134,7 @@ test("the needs are said in one line of plain words, in each language", () => {
   expect(saidNeeds(NONE, ENGLISH, "en")).toBeUndefined();
 });
 
-/** platform/staff-interface#Need set by mistake */
+/** platform/staff-interface/candidates#Need set by mistake */
 test("needs set by mistake are taken back where that is said, those of a record that had none too", async () => {
   const document = "<access-for-all-pnp/>";
   let held = record(NONE, null);
@@ -165,7 +165,7 @@ test("needs set by mistake are taken back where that is said, those of a record 
   await expect.poll(() => host.textContent).toContain(ENGLISH.none);
 });
 
-/** platform/staff-interface#Document from elsewhere in the form */
+/** platform/staff-interface/candidates#Document from elsewhere in the form */
 test("the page names what the document states that no field shows, and that it is kept", async () => {
   answerRequests(() =>
     record(

@@ -4,9 +4,9 @@ use super::support::{AccessMode, read_access_modes, write_access_modes};
 use super::vocabulary::{Extensible, LinkIndication, ReadingType, RestrictionType, TypingEcho};
 use super::{defaulted, pnp_local, unordered, write_defaulted, write_value};
 use crate::diagnostics::excerpt;
-use crate::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::simple_types::Lexical;
-use crate::write::{WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 /// `spoken`: how content is spoken.

@@ -14,19 +14,20 @@ import type { ReactNode } from "react";
 import { useLoaded } from "../../../api/loading.ts";
 import { type Operation, useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
-import { Button, headingAfter, Popover } from "../../../components/index.ts";
+import { type Act, Button, Popover } from "../../../components/index.ts";
 import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
+import { headingAfter } from "../../../heading.ts";
 import { sentenceCase } from "../../../language/sentence-case.ts";
+import { useSteady } from "../../../lists/steady.tsx";
+import { useLanguage } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { Page, UnreadPage } from "../../../navigation/page.tsx";
+import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import {
   minutesSince,
   shownMinutes,
   shownRemaining,
-} from "../../../language/time.ts";
-import { useSteady } from "../../../lists/steady.tsx";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
-import { useLanguage } from "../../../locales/localization.tsx";
-import { Page, UnreadPage } from "../../../navigation/page.tsx";
-import { ActionLink, Link } from "../../../navigation/routing.tsx";
+} from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { Behind } from "./behind.tsx";
 import { EntryRecordSection } from "./entry-record.tsx";
@@ -140,7 +141,7 @@ function Services({
       isFinal = false,
     }: {
       readonly body?: object;
-      readonly undo?: () => void;
+      readonly undo?: Act;
       /** Whether the button pressed goes with what it does. */
       readonly isFinal?: boolean;
     } = {},
@@ -160,29 +161,23 @@ function Services({
     }
     onDone();
   };
-  const press = (...given: Parameters<typeof serve>) => {
-    // The operation shows a refusal, and never rejects.
-    void serve(...given);
-  };
-  const resume = () => {
-    press("resumption", words.resumedOne(name));
-  };
+  const resume = () => serve("resumption", words.resumedOne(name));
   return (
     <div ref={services} className="staff-services" onClickCapture={leaveOut}>
       {entry.state === "waiting" && scopes.includes("admission:write") ? (
         <>
           <Button
             variant="primary"
-            onPress={() => {
-              press("admission", words.admittedOne(name), { isFinal: true });
-            }}
+            onPress={() =>
+              serve("admission", words.admittedOne(name), { isFinal: true })
+            }
           >
             {words.admit}
           </Button>
           <Button
-            onPress={() => {
-              press("refusal", words.refusedOne(name), { isFinal: true });
-            }}
+            onPress={() =>
+              serve("refusal", words.refusedOne(name), { isFinal: true })
+            }
           >
             {words.refuse}
           </Button>
@@ -200,14 +195,14 @@ function Services({
             </Button>
           ) : (
             <Button
-              onPress={() => {
-                press(
+              onPress={() =>
+                serve(
                   "suspension",
                   words.pausedOne(name),
                   // Resuming would not give a break back.
                   isOnBreak(entry) ? {} : { undo: resume },
-                );
-              }}
+                )
+              }
             >
               {words.pause}
             </Button>
@@ -217,8 +212,8 @@ function Services({
               <TimeChoice
                 label={words.moreTimeFor(name)}
                 units={timedUnits([entry])}
-                onGive={(body, minutes) => {
-                  press(
+                onGive={(body, minutes) =>
+                  serve(
                     "time",
                     words.gaveOne(
                       typeof minutes === "number"
@@ -227,8 +222,8 @@ function Services({
                       name,
                     ),
                     { body },
-                  );
-                }}
+                  )
+                }
               />
             </Popover>
           )}
@@ -246,9 +241,9 @@ function Services({
                 </>
               ),
             }}
-            onConfirm={() => {
-              press("termination", words.endedOne(name), { isFinal: true });
-            }}
+            onConfirm={() =>
+              serve("termination", words.endedOne(name), { isFinal: true })
+            }
           />
         </>
       )}

@@ -53,12 +53,9 @@ test("a waiting request an intermediary answers is sent again after a pause, and
   kernel.proxy = { route: "state", status: 403 };
   const controller = await kernel.open(storeForEnvironment("wait-proxy"));
   try {
-    await vi.waitFor(
-      () => {
-        expect(kernel.routes.at(-1)).toMatch(/\/state$/);
-      },
-      { timeout: MAX_WAIT_MILLISECONDS },
-    );
+    await vi.waitFor(() => expect(kernel.routes.at(-1)).toMatch(/\/state$/), {
+      timeout: MAX_WAIT_MILLISECONDS,
+    });
     kernel.proxy = undefined;
     kernel.suspend();
     // The first pause before a request is sent again.
@@ -79,12 +76,9 @@ test("a move of another connection that the answer to a save tells of first is a
   kernel.proxy = { route: "state", status: 502 };
   const controller = await kernel.open(storeForEnvironment("wait-behind"));
   try {
-    await vi.waitFor(
-      () => {
-        expect(kernel.proxiedAt).toHaveLength(1);
-      },
-      { timeout: MAX_WAIT_MILLISECONDS },
-    );
+    await vi.waitFor(() => expect(kernel.proxiedAt).toHaveLength(1), {
+      timeout: MAX_WAIT_MILLISECONDS,
+    });
     kernel.move(SECOND_ITEM, "moved");
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
     await firstSnapshot(
@@ -275,12 +269,9 @@ test("a response the kernel refuses as the attempt is suspended stays held, is s
     storeForEnvironment("suspended-while-saving"),
   );
   try {
-    await vi.waitFor(
-      () => {
-        expect(kernel.waitingRequests).toBe(1);
-      },
-      { timeout: MAX_WAIT_MILLISECONDS },
-    );
+    await vi.waitFor(() => expect(kernel.waitingRequests).toBe(1), {
+      timeout: MAX_WAIT_MILLISECONDS,
+    });
     kernel.hold();
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
     await kernel.receiving(1);
@@ -297,9 +288,7 @@ test("a response the kernel refuses as the attempt is suspended stays held, is s
     const resumedAt = Date.now();
     kernel.resume();
     await vi.waitFor(
-      () => {
-        expect(controller.snapshot.saves).toEqual({ RESPONSE: "saved" });
-      },
+      () => expect(controller.snapshot.saves).toEqual({ RESPONSE: "saved" }),
       { timeout: MAX_WAIT_MILLISECONDS },
     );
     expect(kernel.received).toHaveLength(2);

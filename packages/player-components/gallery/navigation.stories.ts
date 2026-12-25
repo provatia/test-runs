@@ -1,7 +1,7 @@
 import type { AvailableMoves, ItemKey } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
-import { focusOnceUpdated, SAVE_STATE_IN_INDICATOR } from "./support.ts";
+import { focusOnceUpdated } from "./support.ts";
 
 /** The moves between the first and the last question. */
 const MOVES: AvailableMoves = {
@@ -63,14 +63,6 @@ const META: Meta<Arguments> = {
     absentStates: {
       selected: "A move is made at once; no control stays selected.",
       invalid: "A move the kernel offers is never invalid.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only":
-        "A move the candidate may not make is left out, never shown read-only.",
-      review:
-        "The navigation shows whichever moves it is given, so a review needs no form of its own.",
     },
   },
   args: {

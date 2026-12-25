@@ -1,8 +1,5 @@
 {
   "title": "Penalaran Verbal cannot be ended 50 seconds after it started, and can be after 60; the instructions of Penalaran Kuantitatif then hold the candidate for 60 seconds of their own, and its 2,400 seconds start only after them",
-  "subject": {
-    "test": "../package/test.xml"
-  },
   "session": {
     "at": "2026-05-04T08:30:00+07:00",
     "seed": 1

@@ -8,9 +8,9 @@ import type { ContentDescription } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { Table } from "../../components/index.ts";
-import { shownDuration } from "../../language/time.ts";
-import { itemBankStrings } from "../../locales/item-bank/strings.ts";
 import { useLanguage } from "../../locales/localization.tsx";
+import { itemBankStrings } from "../../locales/part-strings.ts";
+import { shownDuration } from "../../time/shown.ts";
 
 /** The structure of a test, as its description gives it. */
 type TestStructure = NonNullable<ContentDescription["structure"]>;

@@ -1,7 +1,7 @@
 /** The strings in Indonesian about any import of comma-separated values. */
-import type { CsvImportStrings } from "./strings.ts";
+import type { ENGLISH } from "./english.ts";
 
-export const INDONESIAN: CsvImportStrings = {
+export const INDONESIAN: typeof ENGLISH = {
   title: "Impor berkas",
   rules: { "/file": "Pilih berkas yang akan diimpor." },
   importing: "Sedang diimpor.",

@@ -292,9 +292,9 @@ pub(crate) fn assemble(
                     position: assembled.items.len(),
                 });
             }
-            let references = units_of(member, random, exposure)
+            let references = blocks_of(member, random, exposure)
                 .into_iter()
-                .flat_map(|unit| unit.references);
+                .flat_map(|block| block.references);
             for reference in references {
                 let occurrence = numbered(&reference).then(|| {
                     let count = counts.entry(reference.clone()).or_insert(0);
@@ -340,55 +340,58 @@ pub(crate) fn max_items(parts: &[PartPlan]) -> u64 {
         .fold(0, u64::saturating_add)
 }
 
-/// What an ordering arranges: one item reference, or those of a section kept
-/// together, and whether the ordering leaves it where it is.
-struct Unit {
+/// What an ordering moves as one, an item reference or those of a section
+/// kept together, and whether it leaves them where they are.
+struct Block {
     references: Vec<Identifier>,
     fixed: bool,
 }
 
-/// The units `member` stands for once its section's rules are applied: an
-/// item, a section kept together as one block, or the units of a section
-/// that mixes its members with those of the section that holds it.
-fn units_of(member: &Member, random: &Random, exposure: Option<&Exposure>) -> Vec<Unit> {
+/// The blocks `member` stands for once its section's rules are applied: one
+/// for an item or a section kept together, or those of a section that mixes
+/// its members with those of the section that holds it.
+fn blocks_of(member: &Member, random: &Random, exposure: Option<&Exposure>) -> Vec<Block> {
     match member {
         // A CAT engine gives the items of an adaptive section.
         Member::Section(SectionMember {
             adaptive: Some(_), ..
         }) => Vec::new(),
-        Member::Item(item) => vec![Unit {
+        Member::Item(item) => vec![Block {
             references: vec![item.reference.clone()],
             fixed: item.placement.fixed,
         }],
         Member::Section(section) => {
-            let units = section_units(section, random, exposure);
+            let blocks = section_blocks(section, random, exposure);
             if section.kept_together {
-                vec![Unit {
-                    references: units.into_iter().flat_map(|unit| unit.references).collect(),
+                vec![Block {
+                    references: blocks
+                        .into_iter()
+                        .flat_map(|block| block.references)
+                        .collect(),
                     fixed: section.placement.fixed,
                 }]
             } else {
-                units
+                blocks
             }
         }
     }
 }
 
-/// The units of `section`'s members its selection selects, in the order its
+/// The blocks of `section`'s members its selection selects, in the order its
 /// ordering arranges them.
-fn section_units(
+fn section_blocks(
     section: &SectionMember,
     random: &Random,
     exposure: Option<&Exposure>,
-) -> Vec<Unit> {
-    let mut units: Vec<Unit> = selected(section, random, exposure)
+) -> Vec<Block> {
+    let mut blocks: Vec<Block> = selected(section, random, exposure)
         .into_iter()
-        .flat_map(|member| units_of(member, random, exposure))
+        .flat_map(|member| blocks_of(member, random, exposure))
         .collect();
     if section.shuffled {
-        random.shuffle_unfixed(&mut units, |unit| unit.fixed);
+        random.shuffle_unfixed(&mut blocks, |block| block.fixed);
     }
-    units
+    blocks
 }
 
 /// The members of `section` its selection selects, in document order: each

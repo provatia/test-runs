@@ -17,12 +17,12 @@ import { useSentDraft } from "../../../forms/drafts.tsx";
 import { Details } from "../../../forms/form.tsx";
 import { useKeys, useKeysSetting } from "../../../keys.ts";
 import { enteredPoints } from "../../../language/entered-number.ts";
+import type { Language } from "../../../locales/locale.ts";
+import { useLanguage } from "../../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
   examinationsStrings,
-} from "../../../locales/examinations/strings.ts";
-import type { Language } from "../../../locales/locale.ts";
-import { useLanguage } from "../../../locales/localization.tsx";
+} from "../../../locales/part-strings.ts";
 import { SavedForm } from "../saved-form.tsx";
 import { afterKey, wholeMarks } from "./mark.ts";
 
@@ -162,7 +162,6 @@ export function MarkForm({
   const isClosed = isSaving || isRecorded;
   const submit = () => {
     if (!isClosed) {
-      // The operation shows a refusal, and never rejects.
       save(record);
     }
   };
@@ -207,12 +206,7 @@ export function MarkForm({
           </Button>
           <p className="staff-keys">
             {areKeysOn ? words.keysOn : null}{" "}
-            <Button
-              variant="text"
-              onPress={() => {
-                setKeysOn(!areKeysOn);
-              }}
-            >
+            <Button variant="text" onPress={() => setKeysOn(!areKeysOn)}>
               {areKeysOn ? words.turnKeysOff : words.turnKeysOn}
             </Button>
           </p>
@@ -261,9 +255,7 @@ export function MarkForm({
                   <Button
                     key={mark}
                     isPressed={value === String(mark)}
-                    onPress={() => {
-                      give(outcome, String(mark));
-                    }}
+                    onPress={() => give(outcome, String(mark))}
                   >
                     {new Intl.NumberFormat(language).format(mark)}
                   </Button>
@@ -285,9 +277,7 @@ export function MarkForm({
                 autoComplete="off"
                 isRequired
                 value={value}
-                onChange={(typed) => {
-                  give(outcome, typed);
-                }}
+                onChange={(typed) => give(outcome, typed)}
                 {...refused}
               />
             )}

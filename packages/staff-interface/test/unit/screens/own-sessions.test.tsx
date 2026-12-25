@@ -10,7 +10,7 @@ import {
   showScreen,
 } from "../../support.tsx";
 
-/** platform/staff-interface#Slow or lost connection */
+/** platform/staff-interface/loading#Slow or lost connection */
 test("the staff sessions that were not read are asked for again by a button", async () => {
   refuseRequests(() => true);
   const { host } = showScreen(

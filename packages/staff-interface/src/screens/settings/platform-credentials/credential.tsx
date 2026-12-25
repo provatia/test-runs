@@ -9,13 +9,14 @@ import { type ReactNode, useState } from "react";
 import { useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
-import { headingAfter, Notice, Popover } from "../../../components/index.ts";
+import { Notice, Popover } from "../../../components/index.ts";
 import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
-import { shownMoment } from "../../../language/time.ts";
+import { headingAfter } from "../../../heading.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
-import { settingsStrings } from "../../../locales/settings/strings.ts";
+import { settingsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
+import { shownMoment } from "../../../time/shown.ts";
 import { credentialState } from "./list.tsx";
 
 /** The screen of the platform credential `id`. */
@@ -111,10 +112,7 @@ export function PlatformCredentialScreen({
               ),
               consequences: areaStrings.platformCredentials.revokeConsequences,
             }}
-            onConfirm={() => {
-              // The operation shows a refusal, and never rejects.
-              void revoke();
-            }}
+            onConfirm={revoke}
           />
         </section>
       ) : revoked === undefined ? null : (

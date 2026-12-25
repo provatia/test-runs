@@ -15,7 +15,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { type Operation, useOperation } from "../../../api/operation.ts";
-import { useStableCallback } from "../../../components/index.ts";
+import { useStableCallback } from "../../../stable-callback.ts";
 
 /** The files of the document whose texts stand beneath. */
 interface Files {

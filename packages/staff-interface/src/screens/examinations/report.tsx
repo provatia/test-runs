@@ -11,16 +11,16 @@ import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button, Table } from "../../components/index.ts";
+import { useLanguage } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
+import { Page, UnreadPage } from "../../navigation/page.tsx";
 import {
   shownClock,
   shownDay,
   shownMinutes,
   shownTime,
-} from "../../language/time.ts";
-import { examinationsStrings } from "../../locales/examinations/strings.ts";
-import { useLanguage } from "../../locales/localization.tsx";
-import { Page, UnreadPage } from "../../navigation/page.tsx";
-import { MINUTE_SECONDS } from "../../time-units.ts";
+} from "../../time/shown.ts";
+import { MINUTE_SECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
 import { movedText } from "./invigilation/entry-record.tsx";
 
@@ -114,12 +114,7 @@ export function ReportScreen({
       heading={words.heading(title)}
       parent={{ to: `/examinations/${id}`, title }}
       actions={
-        <Button
-          variant="text"
-          onPress={() => {
-            print();
-          }}
-        >
+        <Button variant="text" onPress={() => print()}>
           {words.print}
         </Button>
       }
@@ -222,15 +217,14 @@ export function ReportScreen({
         {maySign ? (
           <Button
             variant="primary"
-            onPress={() => {
-              // The operation shows a refusal, and never rejects.
-              void signing.send("POST", `${path}/signatures`).then((signed) => {
+            onPress={() =>
+              signing.send("POST", `${path}/signatures`).then((signed) => {
                 if (signed !== undefined) {
                   say(words.isSigned);
                 }
                 report.reload();
-              });
-            }}
+              })
+            }
           >
             {words.sign}
           </Button>

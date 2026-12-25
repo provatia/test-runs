@@ -16,14 +16,12 @@ pub(crate) use asset_references::carries_reference;
 pub use asset_references::{AssetHref, AssetKind, rewrite_file_references, visit_asset_references};
 pub use catalog_cards::CatalogCard;
 pub use describe::{
-    AdaptiveSection, ContextVariable, Description, DocumentKind, InteractionKind, Outcome,
-    PartStructure, SectionStructure, SectionsDescription, TestStructure, TimeLimitsDescription,
-    UsedInteraction,
+    AdaptiveSection, ContextVariable, Description, DocumentKind, Outcome, PartStructure,
+    SectionStructure, SectionsDescription, TestStructure, TimeLimitsDescription, UsedInteraction,
 };
 pub use feature::Feature;
-pub use misfit_rules::{MisfitRule, ValueType};
+pub use misfit_rules::MisfitRule;
 pub use vendor_extensions::{VendorExtension, VendorExtensionKind};
-pub use view::{View, Views};
 
 use crate::catalog::CatalogInfo;
 use crate::content::{BodyPart, TestRubricBlock, Walk};

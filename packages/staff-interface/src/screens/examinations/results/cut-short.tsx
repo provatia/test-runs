@@ -12,8 +12,8 @@ import type {
 import type { ReactNode } from "react";
 
 import { useLoaded } from "../../../api/loading.ts";
-import { examinationsStrings } from "../../../locales/examinations/strings.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { offeredPath } from "../offered.ts";
 
 /**

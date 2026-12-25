@@ -6,9 +6,11 @@ use std::fmt;
 use std::num::NonZeroU64;
 
 use crate::content::Orientation;
-use crate::read::{Attributes, FromText, Read, Reporter};
-use crate::simple_types::{self, Decimal, IdReferences, Identifier, Lexical, qti_enumeration};
-use crate::write::WrittenAttributes;
+use crate::element::read::{Attributes, Read, Reporter};
+use crate::element::write::WrittenAttributes;
+use crate::simple_types::{
+    self, Decimal, FromText, IdReferences, Identifier, Lexical, qti_enumeration,
+};
 use crate::xml::{Element, QTI};
 
 /// Defines [`AriaAttributes`]: a field for each attribute, read from and

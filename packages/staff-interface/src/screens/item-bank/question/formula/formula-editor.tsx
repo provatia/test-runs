@@ -3,6 +3,7 @@
  * menu, and sounds are left out: it shows names in few languages, and the
  * buttons here have the names of the locale.
  */
+import { useStableCallback } from "../../../../stable-callback.ts";
 import "./formula-editor.css";
 // The fonts it draws with, of which the browser fetches those a formula needs.
 import "mathlive/fonts.css";
@@ -15,11 +16,11 @@ import {
   useState,
 } from "react";
 
-import { Button, useStableCallback } from "../../../../components/index.ts";
+import { Button } from "../../../../components/index.ts";
 import {
   type FormulaEditorStrings,
   formulaEditorStrings,
-} from "../../../../locales/formula-editor/strings.ts";
+} from "../../../../locales/part-strings.ts";
 import { Toolbar } from "../text/toolbar.tsx";
 import { mathmlOf } from "./convert.ts";
 import { drawnFormula, latexOf } from "./mathml.ts";

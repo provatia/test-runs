@@ -106,7 +106,7 @@ test("the trail of an actor is limited to some days, kept when the page is read 
   await expect(row).toBeVisible();
 });
 
-/** platform/staff-interface#Audit trail of the day */
+/** platform/staff-interface/settings#Audit trail of the day */
 test("the audit trail shows what happened on the day, and nothing older, in the first view, on a laptop and on a phone", async ({
   page,
 }) => {
@@ -132,7 +132,7 @@ test("the audit trail shows what happened on the day, and nothing older, in the 
   await expect(page.getByText(SETTINGS.auditTrail.none)).toBeVisible();
 });
 
-/** platform/staff-interface#Examination changed by a colleague */
+/** platform/staff-interface/settings#Examination changed by a colleague */
 test("an examination, a candidate, and a staff member each lead to who changed them, and from there to the whole trail, and a result says it by itself", async ({
   page,
   baseURL,

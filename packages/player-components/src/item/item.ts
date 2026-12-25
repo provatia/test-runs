@@ -31,12 +31,12 @@ import {
   isContentChanged,
   loadImagesAgain,
   renewAssets,
-} from "./content-changes.js";
-import { CONTENT_STYLES } from "./content-document.js";
+} from "../content/content-changes.js";
+import { CONTENT_STYLES } from "../content/content-document.js";
 import { defaultRegistry } from "./default-registry.js";
 import type { FinalAnswer } from "./final-answer.js";
 import type { Highlights } from "../highlights/highlights.js";
-import { loadLaterComponents } from "../later-components-loading.js";
+import { loadLaterComponents } from "../shell/later-components-loading.js";
 import {
   MediaPlayedEvent,
   RenderingFailedEvent,
@@ -47,7 +47,7 @@ import type {
   ItemStatus,
   PortableCustomInteractionComponent,
 } from "../interactions/renderer.js";
-import { heldFor, isSame } from "../interactions/values.js";
+import { heldFor, isSame } from "../content/response-values.js";
 import {
   cardDocuments,
   componentsRendered,
@@ -60,7 +60,7 @@ import {
   renderItem,
   type StimulusRegion,
 } from "./item-rendering.js";
-import type { Registry } from "./registry.js";
+import type { Registry } from "../content/registry.js";
 import { LocalizedElement } from "../localized-element.js";
 
 /**
@@ -474,18 +474,6 @@ export class ProvatiaItem extends LocalizedElement {
    * Resolves whether the response of each portable custom interaction of
    * the item is valid, or cannot be told invalid, as the interaction
    * reports it; each interaction whose response is not shows why.
-   *
-   * @example
-   * ```ts
-   * import type { ProvatiaItem } from "@provatia/player-components";
-   *
-   * declare const item: ProvatiaItem;
-   *
-   * // Submits the item only once its interactions report valid responses.
-   * if (await item.reportValidity()) {
-   *   console.log("submitting");
-   * }
-   * ```
    */
   async reportValidity(): Promise<boolean> {
     const validities = await Promise.all(
@@ -502,17 +490,6 @@ export class ProvatiaItem extends LocalizedElement {
    * response or state a portable custom interaction changed without
    * telling: as a host does before the candidate leaves the item; resolves
    * once each has, or has had the time to.
-   *
-   * @example
-   * ```ts
-   * import type { ProvatiaItem } from "@provatia/player-components";
-   *
-   * declare const item: ProvatiaItem;
-   *
-   * // Text the candidate has just typed is reported first.
-   * await item.readResponses();
-   * console.log("moving to the next item");
-   * ```
    */
   async readResponses(): Promise<void> {
     await Promise.all(
@@ -533,17 +510,6 @@ export class ProvatiaItem extends LocalizedElement {
    * Ends the recording of each interaction that records the candidate now, as
    * a host does before a break, and resolves once what was recorded is
    * reported as its response, that of a recording already ending too.
-   *
-   * @example
-   * ```ts
-   * import type { ProvatiaItem } from "@provatia/player-components";
-   *
-   * declare const item: ProvatiaItem;
-   *
-   * if (item.isRecording && confirm("End the recording?")) {
-   *   await item.endRecording();
-   * }
-   * ```
    */
   async endRecording(): Promise<void> {
     await Promise.all(

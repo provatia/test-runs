@@ -46,9 +46,7 @@ function connect(
 /** A request the kernel never answers: it settles only when aborted. */
 function unanswered(signal: AbortSignal): Promise<Response> {
   return new Promise((_, reject) => {
-    signal.addEventListener("abort", () => {
-      reject(signal.reason as Error);
-    });
+    signal.addEventListener("abort", () => reject(signal.reason as Error));
   });
 }
 

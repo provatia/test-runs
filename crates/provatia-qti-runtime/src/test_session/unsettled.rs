@@ -10,7 +10,7 @@ use std::ops::ControlFlow;
 use provatia_qti::{Identifier, VariableValue};
 
 use super::scope::RunningVariables;
-use super::{TestContent, TestSession, items};
+use super::{TestContent, TestSession, item_subset};
 use crate::expression::{Expression, Work};
 use crate::processing::{Rule, set_outcome};
 use crate::random::Random;
@@ -36,7 +36,7 @@ impl TestSession {
                 .session
                 .as_ref()
                 .zip(self.place_at(content, position));
-            item.is_some_and(|(item, place)| items::awaited(item, place).next().is_some())
+            item.is_some_and(|(item, place)| item_subset::awaited(item, place).next().is_some())
         });
         if awaiting.is_empty() && !awaits_item {
             return Vec::new();

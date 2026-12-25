@@ -62,14 +62,6 @@ let loading: Promise<void> | undefined;
  * that has the font already is left as it is.
  *
  * @throws When the code of the font does not load.
- *
- * @example
- * ```ts
- * import { loadFormulaFont } from "@provatia/tokens/formula-font";
- *
- * // Before the page shows its first formula.
- * await loadFormulaFont();
- * ```
  */
 export function loadFormulaFont(
   deviceFonts: readonly string[] = DEVICE_FONTS,

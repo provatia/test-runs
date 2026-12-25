@@ -3,14 +3,15 @@ import { SEMANTIC_TOKENS } from "@provatia/tokens";
 import { css, html, nothing, type PropertyValues } from "lit";
 
 import { activeMembers } from "../../accessibility/active-members.js";
+import { contentStylesheets } from "../../content/content-stylesheets.js";
+import type { RenderContext } from "../../content/registry.js";
+import type { Cardinality } from "../../content/response-declaration.js";
+import { isSame } from "../../content/response-values.js";
 import {
   InteractionConstructionError,
   UnreadableResponseError,
 } from "../../errors.js";
 import { RenderingFailedEvent, SubmitItemEvent } from "../../events.js";
-import { contentStylesheets } from "../../item/content-stylesheets.js";
-import type { RenderContext } from "../../item/registry.js";
-import type { Cardinality } from "../../item/response-declaration.js";
 import { DelayedReport } from "../delayed-report.js";
 import {
   INTERACTION_STYLES,
@@ -20,7 +21,6 @@ import type {
   ItemStatus,
   PortableCustomInteractionComponent,
 } from "../renderer.js";
-import { isSame } from "../values.js";
 import {
   assetLocation,
   frameDocument,
@@ -457,9 +457,7 @@ class ProvatiaPortableCustomInteraction
     // A frame moved in the page loads its document again, with neither a
     // port nor an interaction, which the next update builds anew.
     this.requestUpdate();
-    this.#unwatchTheme = watchTheme(this, () => {
-      this.#present();
-    });
+    this.#unwatchTheme = watchTheme(this, () => this.#present());
   }
 
   override disconnectedCallback(): void {

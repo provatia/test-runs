@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Pagination } from "../src/components/pagination.tsx";
-import { FocusFrame, NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
 /** What a press does in the stories, whose page does not change. */
 const STAY = () => undefined;
@@ -20,12 +20,6 @@ const META: Meta<typeof Pagination> = {
       selected:
         "A pagination shows the place of one page, and no list of pages to choose from.",
       invalid: "A pagination holds no value to refuse.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused: NO_RESPONSE,
-      "read-only": "A pagination holds no value to show without changing it.",
-      review: NO_RESPONSE,
     },
   },
   args: {

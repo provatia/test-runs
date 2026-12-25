@@ -6,11 +6,11 @@
  * from a run before one of them was added imports the package here, and
  * not while a test retrieves the package's content.
  */
+import { importedTest } from "@provatia/kernel-testing/management";
 import {
-  importedTest,
   TEMPLATES,
   TEMPLATES_ADAPTIVE,
-} from "@provatia/kernel-testing/management";
+} from "@provatia/kernel-testing/test-packages";
 
 export default async function setup(): Promise<void> {
   await importedTest(TEMPLATES);

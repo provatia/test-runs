@@ -3,12 +3,16 @@
 
 use crate::catalog::CatalogInfo;
 use crate::content::walk::walk_fields;
-use crate::content::{self, CommonAttributes, ContentModel, FlowStatic, Inline, ShowHide};
+use crate::content::{
+    self, BodyField, CommonAttributes, ContentModel, FlowStatic, Inline, ShowHide,
+};
 use crate::diagnostics::Location;
-use crate::read::{Attributes, Children, Read, Reporter};
+use crate::element::read::{Attributes, Children, Read, Reporter};
+use crate::element::unsafe_markup::Url;
+use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
+use crate::element::{AttributeGroup, ElementType, element};
 use crate::simple_types::{Identifier, Language, Lexical, NumberOrVariable};
 use crate::stylesheet::Stylesheet;
-use crate::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::xml::Element;
 
 /// A `qti-template-inline`: inline content shown or hidden by the value of
@@ -41,7 +45,7 @@ impl TemplateInline {
         let template_identifier = attributes.required(reporter, "template-identifier");
         let show_hide = attributes.optional(reporter, "show-hide");
         let identifier = attributes.required(reporter, "identifier");
-        let common = CommonAttributes::read(reporter, attributes);
+        let common = CommonAttributes::read(reporter, &mut attributes);
         let content = content::read_mixed(reporter, element, model);
         Ok(Self {
             template_identifier: template_identifier?,
@@ -60,11 +64,9 @@ impl WriteXml for TemplateInline {
             .with("template-identifier", &self.template_identifier)
             .with_optional("show-hide", self.show_hide)
             .with("identifier", &self.identifier);
-        content::write_mixed(
-            writer,
+        writer.mixed(
             "qti-template-inline",
-            attributes,
-            &self.attributes,
+            self.attributes.written(attributes),
             &self.content,
         );
     }
@@ -107,10 +109,10 @@ impl TemplateBlock {
         let template_identifier = attributes.required(reporter, "template-identifier");
         let show_hide = attributes.optional(reporter, "show-hide");
         let identifier = attributes.required(reporter, "identifier");
-        let common = CommonAttributes::read(reporter, attributes);
+        let common = CommonAttributes::read(reporter, &mut attributes);
         let mut children = Children::new(reporter, element);
         let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
-        let content_body = content::read_content_body(reporter, &mut children, model);
+        let content_body = BodyField::read_body(reporter, &mut children, model);
         let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
         children.finish(reporter);
         Ok(Self {
@@ -119,7 +121,7 @@ impl TemplateBlock {
             identifier: identifier?,
             attributes: common?,
             stylesheets: stylesheets?,
-            content_body: content_body.transpose()?,
+            content_body: content_body?,
             catalog_info: catalog_info?,
             location: Location::of(element),
         })
@@ -137,9 +139,7 @@ impl WriteXml for TemplateBlock {
             self.attributes.written(attributes),
             |writer| {
                 write::each(writer, &self.stylesheets);
-                if let Some(content_body) = &self.content_body {
-                    content::write_content_body(writer, content_body);
-                }
+                self.content_body.write_body(writer);
                 if let Some(catalog_info) = &self.catalog_info {
                     catalog_info.write(writer);
                 }
@@ -190,61 +190,7 @@ pub struct PrintedVariable {
     pub location: Location,
 }
 
-impl PrintedVariable {
-    pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let id = attributes.optional(reporter, "id");
-        let class = attributes.optional(reporter, "class");
-        let xml_lang = attributes.optional_xml(reporter, "lang");
-        let label = attributes.optional(reporter, "label");
-        let xml_base = super::read_xml_base(reporter, &mut attributes);
-        let identifier = attributes.required(reporter, "identifier");
-        let format = attributes.optional(reporter, "format");
-        let base = attributes.optional(reporter, "base");
-        let index = attributes.optional(reporter, "index");
-        let power_form = attributes.optional(reporter, "power-form");
-        let field = attributes.optional(reporter, "field");
-        let delimiter = attributes.optional(reporter, "delimiter");
-        let mapping_indicator = attributes.optional(reporter, "mapping-indicator");
-        attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            id: id?,
-            class: class?,
-            xml_lang: xml_lang?,
-            label: label?,
-            xml_base: xml_base?,
-            identifier: identifier?,
-            format: format?,
-            base: base?,
-            index: index?,
-            power_form: power_form?,
-            field: field?,
-            delimiter: delimiter?,
-            mapping_indicator: mapping_indicator?,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for PrintedVariable {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("id", self.id.as_ref())
-            .with_optional("class", self.class.as_ref())
-            .with_optional("xml:lang", self.xml_lang.as_ref())
-            .with_optional("label", self.label.as_ref())
-            .with_optional("xml:base", self.xml_base.as_ref())
-            .with("identifier", &self.identifier)
-            .with_optional("format", self.format.as_ref())
-            .with_optional("base", self.base.as_ref())
-            .with_optional("index", self.index.as_ref())
-            .with_optional("power-form", self.power_form.as_ref())
-            .with_optional("field", self.field.as_ref())
-            .with_optional("delimiter", self.delimiter.as_ref())
-            .with_optional("mapping-indicator", self.mapping_indicator.as_ref());
-        writer.empty("qti-printed-variable", attributes);
-    }
-}
-
-walk_fields!(part PrintedVariable {});
+element!(part PrintedVariable at location = "qti-printed-variable" [
+    id, class, xml_lang = "xml:lang", label, xml_base as Url = "xml:base", identifier, format, base,
+    index, power_form, field, delimiter, mapping_indicator
+] {});

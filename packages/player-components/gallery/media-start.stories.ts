@@ -1,14 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 // The registry loads the control with the first media that needs it.
-import "../src/item/media-start.ts";
+import "../src/content/media-start.ts";
 
 import { INDONESIAN } from "../src/locales/indonesian.ts";
-import {
-  focusOnceUpdated,
-  onceUpdated,
-  SAVE_STATE_IN_INDICATOR,
-} from "./support.ts";
+import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
 /** What a story of the start control shows. */
 interface Arguments {
@@ -80,13 +76,6 @@ const META: Meta<Arguments> = {
         "The control is shown only while the media waits to start, when it always can.",
       selected: "The control is a button that holds no state.",
       invalid: "The control takes no value, so none is invalid.",
-      held: SAVE_STATE_IN_INDICATOR,
-      "held while the connection is lost": SAVE_STATE_IN_INDICATOR,
-      saved: SAVE_STATE_IN_INDICATOR,
-      refused: SAVE_STATE_IN_INDICATOR,
-      "read-only":
-        "Starting media changes no response, so the control stays operable while the attempt is read-only.",
-      review: "A review shows media with the content's own attributes.",
     },
   },
   args: {

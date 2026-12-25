@@ -14,7 +14,7 @@ import { type Browser, expect, type Page } from "@playwright/test";
 import { expectSpoken } from "@provatia/browser-testing/voice-over";
 import { ENGLISH, ENGLISH_LATER } from "@provatia/player-components/locales";
 
-import { checkAnswers } from "@provatia/browser-testing/end-test";
+import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import { enterCode } from "../steps/candidate.ts";
 import { chooseFor } from "../steps/staff.ts";

@@ -6,7 +6,7 @@ use provatia_qti::{Identifier, Single, VariableValue, decimal};
 
 use super::{Interaction, InvalidResponse};
 use crate::expression::Number;
-use crate::support::ItemSupportError;
+use crate::unsupported::ItemSupportError;
 
 /// A number from `lower` to `upper`, on `step` from `lower` when there is
 /// one.

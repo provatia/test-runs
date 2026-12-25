@@ -31,14 +31,14 @@ console.log(greeting, refused);
 ```mermaid
 flowchart LR
   handlers["provatia-platform's handlers"] -- "provatia-platform openapi" --> description["docs/platform-api/openapi.json"]
-  description -- "generate-types" --> generated["src/openapi.ts"]
+  description -- "openapi-typescript" --> generated["src/openapi.ts"]
   generated --> index["src/index.ts<br/>the schemas by name"]
 ```
 
-The description is generated from the handlers that serve the API, and the types from the description, so a type names exactly what an endpoint takes or returns. A test of `provatia-platform` fails when the committed description differs from the handlers', and one of this package when the committed types differ from the description's.
+The description is generated from the handlers that serve the API, and the types from the description, so a type names exactly what an endpoint takes or returns. A test of `provatia-platform` fails when the committed description differs from the handlers'. The build writes the types, which are not committed.
 
 ## Tests
 
 | Command | Runs |
 |---|---|
-| `pnpm --filter @provatia/platform-client test` | That `src/openapi.ts` is what `generate-types` writes from the committed description, what a request gives when it is answered, refused, or left unanswered, and when a page that was hidden, or without a connection, asks again |
+| `pnpm --filter @provatia/platform-client test` | What a request gives when it is answered, refused, or left unanswered, and when a page that was hidden, or without a connection, asks again |

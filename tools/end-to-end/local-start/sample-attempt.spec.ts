@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 
 import { expect, type Page, test } from "@playwright/test";
-import { endTest } from "@provatia/browser-testing/end-test";
-import { sampleItemReferences } from "@provatia/browser-testing/sample-test";
 import { requiredEnvironmentVariable } from "@provatia/kernel-testing/environment";
 import { attemptResult } from "@provatia/kernel-testing/management";
 import { withinWait } from "@provatia/kernel-testing/waits";
+import { endTest } from "@provatia/player-testing/end-test";
+import { sampleItemReferences } from "@provatia/player-testing/sample-test";
 
 /** The text of the file `path` of the sample package. */
 function sampleFile(path: string): string {

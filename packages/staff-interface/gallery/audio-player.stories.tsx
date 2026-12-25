@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { AudioPlayer } from "../src/components/audio-player.tsx";
-import { NO_RESPONSE, RightToLeftFrame } from "./support.tsx";
+import { RightToLeftFrame } from "./support.tsx";
 
 /**
  * `AudioPlayer` plays a recording, as a candidate's spoken answer to its
@@ -19,13 +19,6 @@ const META: Meta<typeof AudioPlayer> = {
       disabled:
         "The controls wait, disabled, only until the browser has read the recording's length.",
       invalid: "A player holds no value to refuse.",
-      held: NO_RESPONSE,
-      "held while the connection is lost": NO_RESPONSE,
-      saved: NO_RESPONSE,
-      refused:
-        "A recording the browser cannot play is told as the Unplayable story shows.",
-      "read-only": "A player changes no value.",
-      review: NO_RESPONSE,
     },
   },
   args: {

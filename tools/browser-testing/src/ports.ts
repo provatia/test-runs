@@ -1,6 +1,6 @@
 /**
- * Ports of the loopback interface: a free one for a server a test starts,
- * and the one a server listens on.
+ * Ports of the loopback interface: a free one for a server a test or a run
+ * starts, and the one a server listens on.
  */
 import { once } from "node:events";
 import { connect, createServer, type Server } from "node:net";
@@ -29,4 +29,14 @@ export async function freePort(): Promise<number> {
   server.close();
   await once(server, "close");
   return port;
+}
+
+/**
+ * The port of a server of a run of Playwright, which the variable `name` of
+ * the environment holds: free when the run starts, so that runs share a
+ * machine. Each worker evaluates the configuration again with the runner's
+ * environment, and so takes the runner's port.
+ */
+export async function runPort(name: string): Promise<string> {
+  return (process.env[name] ??= String(await freePort()));
 }

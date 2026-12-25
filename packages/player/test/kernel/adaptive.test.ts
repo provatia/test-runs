@@ -2,6 +2,9 @@ import {
   focusedElement,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { ADAPTIVE } from "@provatia/kernel-testing/test-packages";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
 import { commands, userEvent } from "vitest/browser";
@@ -10,15 +13,16 @@ import { ToolAnnouncedEvent } from "../../src/index.ts";
 import { placePlayer, textOf } from "./placed-player.ts";
 
 /** A PNP document that activates a scientific calculator at initialisation. */
-const CALCULATOR_PNP_DOCUMENT =
-  '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><calculator-on-screen calculator-type="scientific"/><activate-at-initialization-set><calculator-on-screen/></activate-at-initialization-set></access-for-all-pnp>';
+const CALCULATOR_PNP_DOCUMENT = pnpDocument(
+  '<calculator-on-screen calculator-type="scientific"/><activate-at-initialization-set><calculator-on-screen/></activate-at-initialization-set>',
+);
 
 /**
  * player/shell#Slow CAT engine
  * player/shell#Question of a part whose length is open
  */
 test("while the CAT engine is still selecting the next item, the player shows a waiting state, and then presents the item", async () => {
-  const { candidateSessionToken } = await commands.startAdaptiveAttempt();
+  const { candidateSessionToken } = await startAttemptOf(ADAPTIVE);
   const element = placePlayer(candidateSessionToken);
   // The engine holds each stage until the test releases it.
   await expect
@@ -51,9 +55,9 @@ test("while the CAT engine is still selecting the next item, the player shows a 
 
 /** player/accessibility#Calculator from the PNP document */
 test("a calculator the PNP document activates is announced when the attempt loads, while the CAT engine is still selecting its first item", async () => {
-  const { candidateSessionToken } = await commands.startAdaptiveAttempt(
-    CALCULATOR_PNP_DOCUMENT,
-  );
+  const { candidateSessionToken } = await startAttemptOf(ADAPTIVE, {
+    pnpDocument: CALCULATOR_PNP_DOCUMENT,
+  });
   const element = placePlayer(candidateSessionToken);
   const announced: (readonly [string, string | undefined])[] = [];
   element.addEventListener(ToolAnnouncedEvent.type, (event) => {

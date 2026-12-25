@@ -3,13 +3,15 @@
 use std::collections::HashSet;
 
 use crate::content::grouping::FlowElement;
-use crate::content::html::HtmlElement;
 use crate::content::walk::{walk_fields, walk_variants};
-use crate::content::{self, BodyPart, CommonAttributes, ContentModel, Flow};
+use crate::content::{BodyPart, CommonAttributes, Flow};
 use crate::diagnostics::excerpt;
-use crate::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{
+    AttributeGroup, ChildField, ElementType, Named, NamedChildren, element, elements,
+};
 use crate::simple_types::{self, Identifiers, Lexical, qti_enumeration};
-use crate::write::{Writer, WrittenAttributes};
 use crate::xml::Element;
 
 qti_enumeration! {
@@ -78,32 +80,20 @@ pub struct Table {
     pub foot: Option<TableSection>,
 }
 
-impl HtmlElement for Table {
+impl ElementType for Table {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         reject_col_beside_colgroup(reporter, element);
         reject_unknown_headers(reporter, element);
         let mut attributes = Attributes::new(element);
         let summary = attributes.optional(reporter, "summary");
-        let common = CommonAttributes::read(reporter, attributes);
+        let common = CommonAttributes::read(reporter, &mut attributes);
         let mut children = Children::new(reporter, element);
-        let caption = children.read_optional(reporter, "caption", FlowElement::read);
-        let cols = children.each(reporter, "col", Col::read);
-        let colgroups = children.each(reporter, "colgroup", ColGroup::read);
-        let head = children.read_optional(reporter, "thead", TableSection::read);
-        let bodies = children.each(reporter, "tbody", TableSection::read);
-        let body = match bodies {
-            Ok(bodies) if bodies.is_empty() => {
-                children.each(reporter, "tr", TableRow::read).map(|rows| {
-                    if rows.is_empty() {
-                        TableBody::Sections(Vec::new())
-                    } else {
-                        TableBody::Rows(rows)
-                    }
-                })
-            }
-            bodies => bodies.map(TableBody::Sections),
-        };
-        let foot = children.read_optional(reporter, "tfoot", TableSection::read);
+        let caption = NamedChildren::read_named(reporter, &mut children, "caption");
+        let cols = NamedChildren::read_named(reporter, &mut children, "col");
+        let colgroups = NamedChildren::read_named(reporter, &mut children, "colgroup");
+        let head = NamedChildren::read_named(reporter, &mut children, "thead");
+        let body = ChildField::read_from(reporter, &mut children);
+        let foot = NamedChildren::read_named(reporter, &mut children, "tfoot");
         children.finish(reporter);
         Ok(Self {
             summary: summary?,
@@ -117,37 +107,20 @@ impl HtmlElement for Table {
         })
     }
 
-    fn write(&self, writer: &mut Writer, name: &str) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes = WrittenAttributes::new().with_optional("summary", self.summary.as_ref());
-        writer.elements(name, self.attributes.written(attributes), |writer| {
-            if let Some(caption) = &self.caption {
-                caption.write(writer, "caption");
-            }
-            for col in &self.cols {
-                col.write(writer, "col");
-            }
-            for colgroup in &self.colgroups {
-                colgroup.write(writer, "colgroup");
-            }
-            if let Some(head) = &self.head {
-                head.write(writer, "thead");
-            }
-            match &self.body {
-                TableBody::Sections(bodies) => {
-                    for body in bodies {
-                        body.write(writer, "tbody");
-                    }
-                }
-                TableBody::Rows(rows) => {
-                    for row in rows {
-                        row.write(writer, "tr");
-                    }
-                }
-            }
-            if let Some(foot) = &self.foot {
-                foot.write(writer, "tfoot");
-            }
-        });
+        writer.children(
+            name,
+            self.attributes.written(attributes),
+            &[
+                &Named("caption", &self.caption),
+                &Named("col", &self.cols),
+                &Named("colgroup", &self.colgroups),
+                &Named("thead", &self.head),
+                &self.body,
+                &Named("tfoot", &self.foot),
+            ],
+        );
     }
 }
 
@@ -226,6 +199,30 @@ pub enum TableBody {
     Rows(Vec<TableRow>),
 }
 
+impl ChildField for TableBody {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let sections: Vec<TableSection> = NamedChildren::read_named(reporter, children, "tbody")?;
+        if !sections.is_empty() {
+            return Ok(TableBody::Sections(sections));
+        }
+        let rows: Vec<TableRow> = NamedChildren::read_named(reporter, children, "tr")?;
+        Ok(if rows.is_empty() {
+            TableBody::Sections(sections)
+        } else {
+            TableBody::Rows(rows)
+        })
+    }
+}
+
+impl WriteXml for TableBody {
+    fn write(&self, writer: &mut Writer) {
+        match self {
+            TableBody::Sections(sections) => sections.write_named(writer, "tbody"),
+            TableBody::Rows(rows) => rows.write_named(writer, "tr"),
+        }
+    }
+}
+
 walk_variants!(TableBody { Sections, Rows } with {
     fn prune(&mut self, keep: &mut dyn FnMut(BodyPart<'_>) -> bool) {
         match self {
@@ -246,32 +243,7 @@ pub struct TableSection {
     pub rows: Vec<TableRow>,
 }
 
-impl TableSection {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, Attributes::new(element));
-        let mut children = Children::new(reporter, element);
-        let rows = children.at_least_one(reporter, "tr", TableRow::read);
-        children.finish(reporter);
-        Ok(Self {
-            attributes: attributes?,
-            rows: rows?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        writer.elements(
-            name,
-            self.attributes.written(WrittenAttributes::new()),
-            |writer| {
-                for row in &self.rows {
-                    row.write(writer, "tr");
-                }
-            },
-        );
-    }
-}
-
-walk_fields!(part TableSection { #[non_empty] rows });
+element!(part TableSection [..attributes] { #[non_empty] rows });
 
 /// A `tr`: a row of cells.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -282,49 +254,7 @@ pub struct TableRow {
     pub cells: Vec<TableCellElement>,
 }
 
-impl TableRow {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, Attributes::new(element));
-        let mut children = Children::new(reporter, element);
-        let mut cells = Vec::with_capacity(element.content.len());
-        while let Some(cell) = children
-            .next_if(|name| read::qti_local(name).is_some_and(|local| matches!(local, "td" | "th")))
-        {
-            cells.push(match cell.name.local.as_str() {
-                "td" => TableCell::read(reporter, cell).map(TableCellElement::Td),
-                _ => TableCell::read(reporter, cell).map(TableCellElement::Th),
-            });
-        }
-        children.finish(reporter);
-        if cells.is_empty() {
-            return reporter.reject(
-                element.position,
-                format!("{} needs at least one td or th", element.qualified),
-            );
-        }
-        Ok(Self {
-            attributes: attributes?,
-            cells: read::all(cells)?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        writer.elements(
-            name,
-            self.attributes.written(WrittenAttributes::new()),
-            |writer| {
-                for cell in &self.cells {
-                    match cell {
-                        TableCellElement::Td(cell) => cell.write(writer, "td"),
-                        TableCellElement::Th(cell) => cell.write(writer, "th"),
-                    }
-                }
-            },
-        );
-    }
-}
-
-walk_fields!(part TableRow { #[non_empty] cells });
+element!(part TableRow = "tr" [..attributes] { #[non_empty] cells });
 
 /// A cell of a row.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -335,7 +265,7 @@ pub enum TableCellElement {
     Th(TableCell),
 }
 
-walk_variants!(TableCellElement { Td, Th });
+elements!(part TableCellElement, "td or th" { Td = "td", Th = "th" });
 
 /// The model of a `td` or a `th`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -362,48 +292,9 @@ pub struct TableCell {
     pub content: Vec<Flow>,
 }
 
-impl TableCell {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let headers = attributes.optional(reporter, "headers");
-        let scope = attributes.optional(reporter, "scope");
-        let abbr = attributes.optional(reporter, "abbr");
-        let axis = attributes.optional(reporter, "axis");
-        let rowspan = attributes.optional(reporter, "rowspan");
-        let colspan = attributes.optional(reporter, "colspan");
-        let align = attributes.optional(reporter, "align");
-        let valign = attributes.optional(reporter, "valign");
-        let common = CommonAttributes::read(reporter, attributes);
-        let content = content::read_mixed(reporter, element, ContentModel::FLOW);
-        Ok(Self {
-            headers: headers?,
-            scope: scope?,
-            abbr: abbr?,
-            axis: axis?,
-            rowspan: rowspan?,
-            colspan: colspan?,
-            align: align?,
-            valign: valign?,
-            attributes: common?,
-            content: content?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("headers", self.headers.as_ref())
-            .with_optional("scope", self.scope)
-            .with_optional("abbr", self.abbr.as_ref())
-            .with_optional("axis", self.axis.as_ref())
-            .with_optional("rowspan", self.rowspan.as_ref())
-            .with_optional("colspan", self.colspan.as_ref())
-            .with_optional("align", self.align)
-            .with_optional("valign", self.valign);
-        content::write_mixed(writer, name, attributes, &self.attributes, &self.content);
-    }
-}
-
-walk_fields!(part TableCell { content });
+element!(part TableCell [
+    headers, scope, abbr, axis, rowspan, colspan, align, valign, ..attributes
+] mixed { content in FLOW });
 
 /// A `col`: the properties of one or more columns.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -414,25 +305,7 @@ pub struct Col {
     pub attributes: CommonAttributes,
 }
 
-impl Col {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let span = attributes.optional(reporter, "span");
-        let common = CommonAttributes::read(reporter, attributes);
-        Children::new(reporter, element).finish(reporter);
-        Ok(Self {
-            span: span?,
-            attributes: common?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with_optional("span", self.span.as_ref());
-        writer.empty(name, self.attributes.written(attributes));
-    }
-}
-
-walk_fields!(part Col {});
+element!(part Col = "col" [span, ..attributes] {});
 
 /// A `colgroup`: a group of columns.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -445,29 +318,4 @@ pub struct ColGroup {
     pub cols: Vec<Col>,
 }
 
-impl ColGroup {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let span = attributes.optional(reporter, "span");
-        let common = CommonAttributes::read(reporter, attributes);
-        let mut children = Children::new(reporter, element);
-        let cols = children.each(reporter, "col", Col::read);
-        children.finish(reporter);
-        Ok(Self {
-            span: span?,
-            attributes: common?,
-            cols: cols?,
-        })
-    }
-
-    fn write(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with_optional("span", self.span.as_ref());
-        writer.elements(name, self.attributes.written(attributes), |writer| {
-            for col in &self.cols {
-                col.write(writer, "col");
-            }
-        });
-    }
-}
-
-walk_fields!(part ColGroup { cols });
+element!(part ColGroup = "colgroup" [span, ..attributes] { cols });

@@ -12,7 +12,8 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { Button, focusHeading } from "../components/index.ts";
+import { Button } from "../components/index.ts";
+import { focusHeading } from "../heading.ts";
 import { useStrings } from "../locales/localization.tsx";
 import { type Refusal, RefusalNotice } from "./refusal.tsx";
 
@@ -80,9 +81,7 @@ export function useRead(
   const again = refusal !== undefined && mayPass(refusal) ? retry : undefined;
   useEffect(() => {
     place(id, isAwaited, again);
-    return () => {
-      place(id, false);
-    };
+    return () => place(id, false);
   }, [id, isAwaited, again]);
 }
 
@@ -99,9 +98,7 @@ export function Fetching({
     if (!isAwaited) {
       return undefined;
     }
-    const timer = setTimeout(() => {
-      setIsLong(true);
-    }, DELAY_MILLISECONDS);
+    const timer = setTimeout(() => setIsLong(true), DELAY_MILLISECONDS);
     return () => {
       clearTimeout(timer);
       setIsLong(false);
