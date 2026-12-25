@@ -31,6 +31,7 @@ use crate::examinations::context::ContextValues;
 use crate::examinations::entries::{
     self, AdmittedAttempt, AttemptEnd, Choice, Entry, EntryQuery, EntryState, StartedAttempt,
 };
+use crate::examinations::kernel_requests::{self, Asked};
 use crate::examinations::supports::OfferedSupports;
 use crate::examinations::{
     self, Admission, CandidatesRead, DeviceCheck, Examination, ExaminationState, ResultsReleased,
@@ -558,7 +559,7 @@ pub(crate) struct Candidacy {
 }
 
 /// What a start of `entry`, read in `transaction`, asks the kernel with,
-/// if its examination is published.
+/// if its examination is published and no close of it is asked for.
 ///
 /// # Errors
 ///
@@ -567,6 +568,9 @@ pub(crate) async fn candidacy(
     transaction: &mut PgConnection,
     entry: Entry,
 ) -> Result<Option<Candidacy>, sqlx::Error> {
+    if kernel_requests::load_any(transaction, entry.examination, Asked::Close).await? {
+        return Ok(None);
+    }
     let Some(offer) = examinations::load(transaction, entry.examination)
         .await?
         .filter(|examination| examination.state == ExaminationState::Published)
@@ -665,6 +669,25 @@ pub(crate) struct Started {
     pub new: bool,
 }
 
+/// The published examination `examination`, locked until `transaction` ends,
+/// so that its close, or a suspension of every attempt, either finds a start
+/// that the transaction records or is seen here. `None` from when a close is
+/// asked for, after which no start is recorded.
+///
+/// # Errors
+///
+/// Returns the database's error.
+async fn lock_starting(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<Option<Examination>, sqlx::Error> {
+    let locked = examinations::lock_shared(transaction, examination).await?;
+    // Read once the lock is held: a statement that waits for it would see
+    // the requests as they were before the wait.
+    let closing = kernel_requests::load_any(transaction, examination, Asked::Close).await?;
+    Ok(locked.filter(|locked| locked.state == ExaminationState::Published && !closing))
+}
+
 /// Records `attempt`, which the kernel started for the
 /// candidate of the entry of the entry token `secret`, or returned as their
 /// open one, as the entry's. `None` when the entry is no longer admitted
@@ -697,7 +720,7 @@ pub(crate) async fn start(
 /// `examination` before its start was recorded, as one of the entry of its
 /// candidate, as [`start`] would, and returns the event that it was started
 /// when it is new. An entry no longer admitted keeps no attempt, as in
-/// [`start`].
+/// [`start`], nor does any from when a close of its examination is asked for.
 ///
 /// # Errors
 ///
@@ -708,6 +731,9 @@ pub(crate) async fn start_completed(
     examination: ExaminationId,
     attempt: &Attempt,
 ) -> Result<Option<Event>, sqlx::Error> {
+    if lock_starting(transaction, examination).await?.is_none() {
+        return Ok(None);
+    }
     let Some(entry) =
         entries::load_id_by_candidate(transaction, examination, &attempt.candidate).await?
     else {

@@ -240,7 +240,7 @@ The kernel returns the candidate's open attempt rather than start another, so a 
 | Code | When |
 |---|---|
 | `entry_not_admitted` | The entry is not admitted with this entry token, as while it waits |
-| `admission_closed` | The examination's `closes_at` has passed, or it is closed |
+| `admission_closed` | The examination's `closes_at` has passed, or it is closed or being closed |
 | `examination_suspended` | An invigilator [suspended every attempt](invigilation.md) of the examination, until they resume them |
 | `examination_settings_refused` | The kernel refuses what the start gives it of the examination or the entry, its [context](examinations.md#context-of-the-attempts) or additional seconds, or the candidate's PNP document, which staff checked as they gave it; `errors` names each as the examination or the entry does, such as `/context_values/COHRT`. The entry stays `admitted` with no attempt, and a start once staff correct them starts it |
 | `start_code_not_released` | The examination asks for a [start code](#start-codes), and no coordinator has released it |

@@ -10,11 +10,11 @@
 //! repeat changes nothing.
 //!
 //! A candidate's start has the kernel start an attempt before it records it,
-//! so an attempt that ends at once, as at the end of its examination, may be
-//! read here as completed before any entry names it. Nothing would bring such
-//! an event back once it is passed over, so the start is recorded here first,
-//! for the entry of the candidate the kernel names; the request that started
-//! the attempt then finds it recorded.
+//! so an attempt may be read here as completed before any entry names it.
+//! Nothing would bring such an event back once it is passed over, so the start
+//! is recorded here first, for the entry of the candidate the kernel names;
+//! the request that started the attempt then finds it recorded. From a close
+//! on, neither records it.
 //!
 //! When the kernel no longer holds the events after the position, as once
 //! the platform was stopped for longer than it keeps them, `recovery` reads
@@ -302,7 +302,7 @@ async fn read_and_apply(
     let (effects, failure) = effects(following, &client, organization, &page.data).await?;
     // A read that skips events of types not followed moves the position on
     // past the last event it returned.
-    let read = if failure.is_none() {
+    let read = if effects.len() == page.data.len() {
         Some(page.position)
     } else {
         effects
@@ -605,9 +605,10 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
     }
 }
 
-/// The effects of `events` on `organization`, in order, up to the first for
-/// which the kernel failed, with that failure. The kernel is asked for what
-/// [`REQUESTS_AT_ONCE`] events need at once.
+/// The effects of `events` on `organization`, in order, up to the first that
+/// [`named`] leaves for the next read, or for which the kernel failed, with
+/// that failure. The kernel is asked for what [`REQUESTS_AT_ONCE`] events need
+/// at once.
 async fn effects(
     following: &Following,
     client: &Client,
@@ -660,7 +661,9 @@ struct Named {
 /// What `events` name in `organization`, once the start of each attempt they
 /// complete in an examination's delivery and no entry has is recorded, as
 /// that of its candidate's entry; with the events this covers, those up to
-/// the first whose attempt the kernel failed to give, and that failure.
+/// the first whose attempt the kernel failed to give, and that failure, or up
+/// to the first such attempt completed after its delivery closed: whether an
+/// entry has it is known once the close is applied.
 async fn named<'a>(
     pool: &PgPool,
     client: &Client,
@@ -668,23 +671,26 @@ async fn named<'a>(
     events: &'a [Event],
 ) -> Result<(Named, &'a [Event], Option<TenantError>), sqlx::Error> {
     let named = in_background(load_named(pool, organization, events)).await?;
-    let unrecorded: Vec<(usize, AttemptId, ExaminationId)> = events
-        .iter()
-        .enumerate()
-        .filter_map(|(index, event)| {
-            let attempt = completed_attempt(event)?;
-            let delivered = named.examinations.get(event.state.delivery.as_ref()?)?;
-            (!named.entries.contains_key(&attempt)).then_some((
-                index,
-                attempt,
-                delivered.examination,
-            ))
-        })
-        .collect();
-    if unrecorded.is_empty() {
+    let mut covered = events;
+    let mut closed = BTreeSet::new();
+    let mut unrecorded = Vec::new();
+    for (index, event) in events.iter().enumerate() {
+        closed.extend(closed_delivery(event));
+        let unnamed =
+            completed_attempt(event).filter(|attempt| !named.entries.contains_key(attempt));
+        let delivered = (event.state.delivery.as_ref())
+            .and_then(|delivery| named.examinations.get_key_value(delivery));
+        if let Some((attempt, (delivery, delivered))) = unnamed.zip(delivered) {
+            if closed.contains(delivery) {
+                covered = &events[..index];
+                break;
+            }
+            unrecorded.push((index, attempt, delivered.examination));
+        }
+    }
+    if unrecorded.is_empty() && covered.len() == events.len() {
         return Ok((named, events, None));
     }
-    let mut covered = events;
     let mut failure = None;
     let mut started = pin!(
         stream::iter(unrecorded)

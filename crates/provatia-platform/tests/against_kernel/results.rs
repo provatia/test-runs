@@ -234,57 +234,6 @@ async fn a_candidate_record_lists_its_attempts_in_each_examination() {
     assert_eq!(rest["data"], json!([results[1]]));
 }
 
-/// An admission to a second attempt whose commit failed leaves an attempt
-/// in the kernel that the entry was never admitted to, which the close
-/// terminates: neither staff nor the candidate read it as theirs.
-#[tokio::test]
-async fn an_attempt_the_entry_was_not_admitted_to_is_no_result_of_it() {
-    let published = Published::with_two_attempts().await;
-    let changed = published
-        .change(&json!({ "candidates_read": "score" }))
-        .await;
-    assert_eq!(changed.status(), StatusCode::OK);
-    let entry = published.entry();
-    let token = published.enter(entry).await;
-    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
-    let (candidate, attempt) = taken_attempt(&published, &token).await;
-    end(&candidate, &attempt).await;
-    published.completed(1).await;
-    let second = published.enter(entry).await;
-    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
-    let database = &published.instance.database;
-    database.fail_commits_writing("entry_attempts").await;
-    let failed = published.start(&second).await;
-    database.allow_commits_writing("entry_attempts").await;
-    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(published.close().await.status(), StatusCode::OK);
-    assert_eq!(published.attempts(None).await.len(), 2);
-    let administrator = published
-        .staff_session("ani@example.org", &[Role::Administrator])
-        .await;
-
-    let listed = read(
-        &published.instance,
-        &administrator,
-        &format!("/v1/examinations/{}/results", published.examination),
-    )
-    .await;
-    let released = published.release(&administrator, None).await;
-    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
-    let (_, token) = published.entered(entry).await;
-    let read: Value = published
-        .as_candidate(Method::GET, "/v1/entry/results", &token)
-        .await
-        .json();
-
-    let attempts = listed["data"][0]["attempts"].as_array().expect("attempts");
-    assert_eq!(attempts.len(), 1, "{attempts:?}");
-    assert_eq!(attempts[0]["attempt"], attempt);
-    let results = read["results"].as_array().expect("results");
-    assert_eq!(results.len(), 1, "{results:?}");
-    assert_eq!(results[0]["attempt"], attempt);
-}
-
 /// Staff read each attempt of an entry with its number, in the order the
 /// candidate started them, and its times, and whether and when the results
 /// were released, in the list, in the result of the attempt, which says by

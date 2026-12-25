@@ -501,12 +501,16 @@ async fn a_close_that_is_not_repeated_is_recorded_by_the_queue() {
     assert_eq!(published.attempts(None).await, [AttemptState::Completed]);
 }
 
-/// A close the kernel never received changed nothing, so it is not carried
-/// out later, and the examination takes another window again.
+/// platform/admission#Start after a close is asked for: a close the kernel
+/// never received changed nothing, so it is not carried out later, and the
+/// examination takes another window and starts again.
 #[tokio::test]
 async fn a_close_the_kernel_did_not_carry_out_is_dropped() {
     let published = Published::with_entries(1).await;
     let pool = &published.instance.database.pool;
+    let entry_token = published.enter(published.entry()).await;
+    let admission = published.admit(published.entry()).await;
+    assert_eq!(admission.status(), StatusCode::OK);
     // A request lost on its way to the kernel, which no request can stage.
     sqlx::query(
         "INSERT INTO kernel_requests
@@ -520,6 +524,10 @@ async fn a_close_the_kernel_did_not_carry_out_is_dropped() {
     .await
     .expect("the close asked for");
 
+    let refused = published.start(&entry_token).await;
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_eq!(refused.json::<Value>()["code"], "admission_closed");
+    assert_eq!(published.attempts(None).await, []);
     run_queue(&published).await;
     let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM kernel_requests")
         .fetch_one(pool)
@@ -533,6 +541,8 @@ async fn a_close_the_kernel_did_not_carry_out_is_dropped() {
         .change(&json!({ "closes_at": from_now(time::Duration::hours(6)) }))
         .await;
     assert_eq!(extended.status(), StatusCode::OK);
+    let started = published.start(&entry_token).await;
+    assert_eq!(started.status(), StatusCode::OK, "{}", started.text());
 }
 
 /// A start whose commit failed leaves an attempt no entry names, which the

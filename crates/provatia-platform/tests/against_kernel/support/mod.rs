@@ -13,7 +13,9 @@ use std::process::Output;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use provatia_kernel_client::{ApiCredential, AttemptId, Client, KernelUrl};
+use provatia_kernel_client::{
+    ApiCredential, AttemptId, Client, EventPosition, EventQuery, KernelUrl,
+};
 use provatia_kernel_testing::IssuedCredential;
 use provatia_kernel_testing::recording::{Held, RecordingProxy};
 use provatia_platform::access::Role;
@@ -768,6 +770,19 @@ pub(crate) async fn following(proxy: &RecordingProxy) {
 pub(crate) async fn hold_next_page(proxy: &RecordingProxy) -> Held {
     following(proxy).await;
     proxy.hold("/events")
+}
+
+/// Answers the read of the event log that `page` holds back as `kernel` does
+/// once it has deleted the events after the follower's position, and returns
+/// the position the follower goes on from.
+pub(crate) async fn answer_deleted(page: &Held, kernel: &Client) -> EventPosition {
+    let log = kernel.read_events(&EventQuery::default()).await;
+    let position = log.expect("the kernel's log").position;
+    page.refuse(json!({
+        "type": "about:blank", "title": "Gone", "status": 410, "code": "position_expired",
+        "detail": "events after the position are deleted", "position": position,
+    }));
+    position
 }
 
 /// A follower of a second instance on the database of `instance`, which

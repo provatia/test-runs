@@ -5,18 +5,20 @@
 use std::time::Duration;
 
 use provatia_kernel_client::{
-    AttemptId, AttemptQuery, CandidateId, CreateDelivery, EventQuery, ItemVersion, OutcomeScore,
-    QtiValue, ReviewPolicy, StartAttempt, SupplyScores,
+    AttemptId, AttemptQuery, AttemptState, CandidateId, Client, CreateDelivery, EventQuery,
+    ItemVersion, OutcomeScore, QtiValue, ReviewPolicy, StartAttempt, SupplyScores,
 };
 use provatia_kernel_testing::IssuedCredential;
 use provatia_kernel_testing::recording::{Held, Recorded, RecordingProxy};
+use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 
 use crate::instance::{Answer, Instance, wait_for_locks};
 use crate::support::{
-    LateFollower, Published, SCOPES, essay_package, hold_next_page, kernel, send, the_attempt,
-    within, write_essay_and_end,
+    LateFollower, Published, SCOPES, Unserved, answer_deleted, essay_package, from_now,
+    hold_next_page, kernel, open_window, read, send, the_attempt, within, write_essay_and_end,
 };
 
 /// How soon after the kernel records a completion its entry is completed
@@ -244,6 +246,150 @@ async fn a_completion_read_as_its_start_is_recorded_completes_its_entry_once() {
     completed_once(&starting.published).await;
 }
 
+/// Starts the attempt of the entry token `token` in the kernel, whose start
+/// the platform fails to record.
+async fn start_unrecorded(published: &Published, token: &str) {
+    let database = &published.instance.database;
+    database.fail_commits_writing("entry_attempts").await;
+    let failed = published.start(token).await;
+    database.allow_commits_writing("entry_attempts").await;
+    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+/// platform/admission#Close after a start that failed
+#[tokio::test]
+async fn an_attempt_a_close_ends_before_its_start_is_recorded_is_none_of_its_entry() {
+    let proxy = RecordingProxy::start().await;
+    let instance = Unserved::new(proxy.url().as_str()).await;
+    let files = provatia_service_testing::content::files();
+    let mut members = open_window();
+    members["attempt_limit"] = json!(2);
+    let published = Published::on(instance, (&files, 1), &members).await;
+    let entry = published.entry();
+    let (_, first) = admitted(&published, entry).await;
+    let ended = published
+        .kernel
+        .terminate_attempt(&AttemptId::from(first.clone()), "first")
+        .await;
+    ended.expect("the first attempt ends");
+    published.completed(1).await;
+    let second = published.enter(entry).await;
+    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+    start_unrecorded(&published, &second).await;
+
+    let terminated = proxy.hold_answer("/termination");
+    let (closed, ()) = tokio::join!(published.close(), async {
+        terminated.arrived().await;
+        let log = published.kernel.read_events(&EventQuery::default()).await;
+        let last = log.expect("the kernel's log").position;
+        within(COMPLETION_DEADLINE, async || {
+            applied(&published.instance).await.as_deref() == Some(last.as_str())
+        })
+        .await;
+        terminated.release();
+    });
+
+    assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
+    assert_eq!(published.entries().await[0]["state"], "completed");
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{}/results", published.examination);
+    let results = read(&published.instance, &administrator, &path).await;
+    let attempts = results["data"][0]["attempts"].as_array();
+    let attempts: Vec<&Value> = attempts
+        .expect("the attempts")
+        .iter()
+        .map(|attempt| &attempt["attempt"])
+        .collect();
+    assert_eq!(attempts, [&json!(first)]);
+}
+
+/// platform/admission#Close asked for during a start
+#[tokio::test]
+async fn a_start_the_kernel_answers_while_a_close_is_carried_out_is_refused() {
+    let Starting {
+        proxy,
+        published,
+        entry_token,
+    } = Starting::new().await;
+    let started = proxy.hold_answer("/attempts");
+    let answered = Notify::new();
+
+    let (start, closed) = tokio::join!(
+        async {
+            let start = published.start(&entry_token).await;
+            answered.notify_one();
+            start
+        },
+        async {
+            started.arrived().await;
+            let terminated = proxy.hold_answer("/termination");
+            let meanwhile = async {
+                terminated.arrived().await;
+                started.release();
+                answered.notified().await;
+                terminated.release();
+            };
+            tokio::join!(published.close(), meanwhile).0
+        }
+    );
+
+    assert_eq!(start.status(), StatusCode::CONFLICT, "{}", start.text());
+    assert_eq!(start.json::<Value>()["code"], "admission_closed");
+    assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
+    assert_eq!(published.entries().await[0]["state"], "absent");
+}
+
+/// platform/admission#End of the delivery after a start that failed
+#[tokio::test]
+async fn an_attempt_that_ends_with_its_delivery_before_its_start_is_recorded_is_none_of_its_entry()
+{
+    end_unrecorded(async |page, _| page.release()).await;
+}
+
+/// platform/admission#End of the delivery after a start that failed: the
+/// kernel has deleted the events of both.
+#[tokio::test]
+async fn an_attempt_found_completed_in_a_closed_delivery_is_none_of_its_entry() {
+    end_unrecorded(async |page, kernel| {
+        answer_deleted(&page, kernel).await;
+    })
+    .await;
+}
+
+/// Has the kernel end the delivery with an attempt whose start is not
+/// recorded, before it answers the follower as `answer` says.
+async fn end_unrecorded(answer: impl AsyncFnOnce(Held, &Client)) {
+    let Starting {
+        proxy,
+        published,
+        entry_token,
+    } = Starting::new().await;
+    start_unrecorded(&published, &entry_token).await;
+    let page = hold_next_page(&proxy).await;
+    let of_none = attempt_of_no_entry(&published).await;
+    let ended = published.kernel.terminate_attempt(&of_none, "none").await;
+    ended.expect("the attempt ends");
+    page.arrived().await;
+    let end = from_now(time::Duration::seconds(4));
+    let ending = published
+        .change(&json!({ "closes_at": end, "ends_at": end }))
+        .await;
+    assert_eq!(ending.status(), StatusCode::OK, "{}", ending.text());
+    within(Duration::from_secs(30), async || {
+        published.attempts(None).await == [AttemptState::Completed; 2]
+    })
+    .await;
+    answer(page, &published.kernel).await;
+
+    within(COMPLETION_DEADLINE, async || {
+        published.read().await["state"] == "closed"
+    })
+    .await;
+    assert_eq!(published.entries().await[0]["state"], "absent");
+}
+
 /// platform/marking#Essay in a completed attempt
 #[tokio::test]
 async fn each_completed_attempt_has_a_response_to_mark_of_its_essay() {
@@ -428,12 +574,7 @@ async fn what_happened_in_the_kernel_is_read_again_once_its_events_are_deleted()
         .close_delivery(&published.delivery, "close")
         .await
         .expect("the delivery is closed");
-    let log = client.read_events(&EventQuery::default()).await;
-    let last = log.expect("the kernel's log").position;
-    page.refuse(json!({
-        "type": "about:blank", "title": "Gone", "status": 410, "code": "position_expired",
-        "detail": "events after the position are deleted", "position": last,
-    }));
+    let last = answer_deleted(&page, client).await;
 
     let happened = async || -> Vec<String> {
         sqlx::query_scalar(
@@ -514,12 +655,7 @@ async fn a_score_corrected_in_an_event_deleted_since_is_kept() {
     ended.expect("the attempt ends");
     page.arrived().await;
     supply(5.0, "correction").await;
-    let log = kernel.read_events(&EventQuery::default()).await;
-    page.refuse(json!({
-        "type": "about:blank", "title": "Gone", "status": 410, "code": "position_expired",
-        "detail": "events after the position are deleted",
-        "position": log.expect("the kernel's log").position,
-    }));
+    answer_deleted(&page, kernel).await;
 
     within(COMPLETION_DEADLINE, async || {
         kept().await == Some((3, 5.0, true))
@@ -553,12 +689,7 @@ async fn an_attempt_never_recorded_is_found_once_its_events_are_deleted() {
         .expect("an attempt");
     let ended = kernel.terminate_attempt(&lost.attempt.id, "lost").await;
     ended.expect("the attempt ends");
-    let log = kernel.read_events(&EventQuery::default()).await;
-    page.refuse(json!({
-        "type": "about:blank", "title": "Gone", "status": 410, "code": "position_expired",
-        "detail": "events after the position are deleted",
-        "position": log.expect("the kernel's log").position,
-    }));
+    answer_deleted(&page, kernel).await;
     completed_once(published).await;
 }
 

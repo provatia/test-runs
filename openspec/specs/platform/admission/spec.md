@@ -238,6 +238,21 @@ When an attempt of an entry is completed, the assessment platform SHALL make the
 - **WHEN** the kernel starts an attempt and completes it at 10:15:00, and the assessment platform has not recorded the start when it reads of the completion, or records it at that moment
 - **THEN** by 10:15:10 the entry is `completed` with that attempt, started, completed, and final once each in the organisation's event log, and a start answered after that is refused with `entry_not_admitted`
 
+### Requirement: Start not recorded before the close
+An attempt that the kernel started, and whose start the assessment platform has not recorded when a close of the examination is asked for, or when it reads that the kernel closed the delivery at its `ends_at`, SHALL NOT be an attempt of the entry, whether the assessment platform reads of its completion before or after it records the close.
+
+#### Scenario: Close after a start that failed
+- **WHEN** the kernel starts the second attempt of an entry, the assessment platform fails to record the start, an invigilator closes the examination, and the assessment platform reads that the second attempt is completed before it records the close
+- **THEN** the entry is `completed` with 1 attempt, and its results hold the first attempt alone
+
+#### Scenario: Close asked for during a start
+- **WHEN** an invigilator closes an examination after the kernel started the only attempt of an entry and before the assessment platform records the start
+- **THEN** the start is refused with 409 and the code `admission_closed`, and the entry is `absent`
+
+#### Scenario: End of the delivery after a start that failed
+- **WHEN** the kernel starts the only attempt of an entry, the assessment platform fails to record the start, and it then reads at once that the delivery closed at its `ends_at` and that the attempt is completed
+- **THEN** the examination is `closed`, and the entry is `absent`
+
 ### Requirement: Automatic admission
 In an examination that admits automatically (`specs/platform/examinations` "Admission by an invigilator or automatic"), an access code that "Entry by access code" accepts SHALL make the entry `admitted` at once, without waiting, under a new entry token, and SHALL end the entry token the entry was admitted or waited with before.
 
@@ -268,10 +283,14 @@ A start of an entry whose attempt is open, or that arrives while another start o
 - **THEN** both are answered with the same attempt, and the entry has made 1 attempt
 
 ### Requirement: Start refused
-The assessment platform SHALL refuse a start after `closes_at` with 409 and the code `admission_closed`, a start of an entry that is not `admitted` with 409 and the code `entry_not_admitted`, and a start from a suspension of the whole examination (`specs/platform/invigilation` "Suspending and resuming an examination") until its resumption with 409 and the code `examination_suspended`, and a refused start SHALL start no attempt.
+The assessment platform SHALL refuse a start after `closes_at`, or once a close of the examination is asked for, with 409 and the code `admission_closed`, a start of an entry that is not `admitted` with 409 and the code `entry_not_admitted`, and a start from a suspension of the whole examination (`specs/platform/invigilation` "Suspending and resuming an examination") until its resumption with 409 and the code `examination_suspended`, and a start refused as it arrives SHALL start no attempt.
 
 #### Scenario: Start after the end of admission
 - **WHEN** a candidate admitted at 11:59 presses Start at 12:00:30, in an examination whose `closes_at` is 12:00:00
+- **THEN** the assessment platform refuses with 409 and the code `admission_closed`, and no attempt starts
+
+#### Scenario: Start after a close is asked for
+- **WHEN** an invigilator's close of an examination at 10:30:00 is lost on its way to the kernel, and an admitted candidate presses Start at 10:30:05
 - **THEN** the assessment platform refuses with 409 and the code `admission_closed`, and no attempt starts
 
 #### Scenario: Start while waiting

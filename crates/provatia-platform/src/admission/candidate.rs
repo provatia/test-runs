@@ -385,7 +385,7 @@ fn grants_breaks(document: &str) -> bool {
     responses(
         (status = 200, description = "The kernel, the attempt, and a candidate session token", body = AttemptAccess),
         (status = 400, description = "The body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the examination's `closes_at` has passed, or it is closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the examination's `closes_at` has passed, or it is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The body is longer than the endpoint accepts: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The body is invalid: `invalid_request`; or the start code is neither the current one nor the one before: `start_code_wrong`", body = Problem, content_type = "application/problem+json"),
@@ -461,11 +461,9 @@ pub(crate) async fn start(
         Actor::Candidate,
         Access::Own,
         async |transaction| {
-            // Locked, so that a suspension of every attempt either lists this
-            // one or is seen here.
-            let suspended = examinations::lock_shared(transaction, offer.examination)
+            let examination = super::lock_starting(transaction, offer.examination)
                 .await?
-                .is_some_and(|examination| examination.suspended);
+                .ok_or_else(|| admission_closed(entry))?;
             let recorded = super::start(
                 transaction,
                 organization,
@@ -479,7 +477,7 @@ pub(crate) async fn start(
             .await?
             .ok_or_else(|| not_admitted(entry))?;
             entries::update_starting_until(transaction, entry, None).await?;
-            let suspension = if recorded.new && suspended {
+            let suspension = if recorded.new && examination.suspended {
                 let of = (offer.examination, entry, &attempt);
                 let stored =
                     PersistentIntervention::suspension_of_started(transaction, organization, of);

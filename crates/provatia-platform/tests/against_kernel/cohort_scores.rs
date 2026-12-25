@@ -16,8 +16,9 @@ use crate::instance::{PlatformDatabase, SendChecked};
 use crate::release_at_completion::answer;
 use crate::rescoring::rescore_with;
 use crate::support::{
-    Published, Unserved, attempts, end, essay_package, open_window, read, second_follower, send,
-    signed_in, taken_attempt, the_attempt, within, work_due, write_essay_and_end,
+    Published, Unserved, answer_deleted, attempts, end, essay_package, open_window, read,
+    second_follower, send, signed_in, taken_attempt, the_attempt, within, work_due,
+    write_essay_and_end,
 };
 
 /// How soon a computation due ends: the 60 seconds
@@ -898,11 +899,7 @@ async fn cohort_scores_are_computed_again_after_a_rescoring_whose_events_are_del
         })
     })
     .await;
-    let log = kernel.read_events(&query).await.expect("the log");
-    page.refuse(json!({
-        "type": "about:blank", "title": "Gone", "status": 410, "code": "position_expired",
-        "detail": "events after the position are deleted", "position": log.position,
-    }));
+    answer_deleted(&page, kernel).await;
 
     // The score of the first candidate is read again, from 1 to 0.
     within(COMPUTATION_DEADLINE, || async {

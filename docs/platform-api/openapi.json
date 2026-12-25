@@ -3665,7 +3665,7 @@
             }
           },
           "409": {
-            "description": "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the examination's `closes_at` has passed, or it is closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`",
+            "description": "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the examination's `closes_at` has passed, or it is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`",
             "content": {
               "application/problem+json": {
                 "schema": {

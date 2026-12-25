@@ -98,7 +98,8 @@ printf '%s\n' "$files" | while read -r name url; do
     check "$name" "$path"
   else
     curl --proto '=https' --connect-timeout 10 --max-time 600 \
-      --silent --show-error --fail --location --output "$path.partial" "$url"
+      --retry 5 --retry-all-errors --silent --show-error --fail --location \
+      --output "$path.partial" "$url"
     check "$name" "$path.partial"
     if [ -f "$path.partial" ]; then
       mv "$path.partial" "$path"

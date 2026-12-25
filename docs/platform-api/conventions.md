@@ -223,7 +223,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `photo_not_shown` | A [photo](candidates.md#photos) asked for earlier than 24 hours before the opening of the entry's examination, or after its close |
 | 409 | `examination_closed` | A change to a closed examination, or of an end that has passed |
 | 409 | `examination_published` | A [change](examinations.md#changing-an-examination) a published examination does not take, or its deletion or that of one of its entries |
-| 409 | `admission_closed` | A publication after the examination's `closes_at`, or an admission of an entry with no open attempt or a start of an attempt after it |
+| 409 | `admission_closed` | A publication after the examination's `closes_at`, or an admission of an entry with no open attempt or a start of an attempt after it or during a close |
 | 409 | `examination_changed` | A publication of a draft that was changed while the kernel was asked for its delivery, a first release while what the candidates read was changed, or a withdrawal or reinstatement of an entry while the examination was closed; repeated, it acts on the examination as changed |
 | 409 | `examination_not_published` | An operation of a published examination on a draft |
 | 409 | `examination_not_closed` | A release, a computation of cohort scores, or a read or a signature of the [report](invigilation.md#report-of-an-examination), before the close |

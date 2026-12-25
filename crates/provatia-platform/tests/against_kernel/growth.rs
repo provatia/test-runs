@@ -456,7 +456,7 @@ async fn a_candidates_requests_send_as_many_statements_for_a_hundred_entries_as_
             ("access code", 19, 0),
             ("entry", 7, 0),
             ("entry after a wait", 14, 0),
-            ("start", 21, 1),
+            ("start", 23, 1),
             ("entry with its attempt", 7, 0),
             ("session token", 10, 2),
             ("end page", 8, 0),

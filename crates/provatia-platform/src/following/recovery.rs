@@ -11,9 +11,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
-    AttemptId, AttemptQuery, AttemptState, Client, Cursor, DeliveryId, DeliveryState, Event,
-    EventPosition, EventResource, EventState, EventType, ProblemCode, ResourceId, ResultQuery,
-    ResultStatus,
+    AttemptId, AttemptQuery, AttemptState, Client, Cursor, Delivery, DeliveryId, DeliveryState,
+    Event, EventPosition, EventResource, EventState, EventType, ProblemCode, ResourceId,
+    ResultQuery, ResultStatus,
 };
 use provatia_service::log;
 use serde_json::json;
@@ -49,14 +49,8 @@ pub(super) async fn read_again(
         [("organization", json!(organization.to_string()))],
     );
     let pool = following.database.pool();
-    let reading = async {
-        let mut transaction = organization_transaction(pool, organization).await?;
-        let deliveries = examinations::list_published_deliveries(&mut transaction).await?;
-        transaction.commit().await?;
-        Ok::<_, sqlx::Error>(deliveries)
-    };
-    let deliveries = in_background(reading).await?;
-    let attempts = attempts_to_read(pool, client, organization, &deliveries).await?;
+    let (open, closed) = list_deliveries(pool, client, organization).await?;
+    let attempts = attempts_to_read(pool, client, organization, &open).await?;
     let revised = list_revised(pool, client, organization).await?;
 
     let event = |kind: &EventType, resource: &str, state: EventState| Event {
@@ -98,20 +92,6 @@ pub(super) async fn read_again(
         .buffered(REQUESTS_AT_ONCE)
         .try_collect()
         .await?;
-    let closes: Vec<Option<Event>> = stream::iter(deliveries)
-        .map(async |delivery| {
-            let closed = match client.get_delivery(&delivery).await {
-                Ok(delivery) => delivery.state == DeliveryState::Closed,
-                // Deleted by another client: no event of it is of use.
-                Err(error) if error.is_refused_with(&ProblemCode::NotFound) => false,
-                Err(error) => return Err(error),
-            };
-            let state = EventState::default();
-            Ok(closed.then(|| event(&EventType::DeliveryClosed, delivery.as_str(), state)))
-        })
-        .buffered(REQUESTS_AT_ONCE)
-        .try_collect()
-        .await?;
     let events: Vec<Event> = of_attempts
         .into_iter()
         .flatten()
@@ -122,7 +102,10 @@ pub(super) async fn read_again(
             };
             event(&EventType::ResultRevised, attempt.as_str(), state)
         }))
-        .chain(closes.into_iter().flatten())
+        .chain(closed.iter().map(|delivery| {
+            let state = EventState::default();
+            event(&EventType::DeliveryClosed, delivery.id.as_str(), state)
+        }))
         .collect();
 
     for page in events.chunks(EVENTS_AT_ONCE) {
@@ -147,18 +130,51 @@ pub(super) async fn read_again(
     in_background(moving).await
 }
 
+/// The deliveries of the published examinations of `organization`: those
+/// open in the kernel, and those closed.
+async fn list_deliveries(
+    pool: &PgPool,
+    client: &Client,
+    organization: OrganizationId,
+) -> Result<(Vec<Delivery>, Vec<Delivery>), TenantError> {
+    let reading = async {
+        let mut transaction = organization_transaction(pool, organization).await?;
+        let deliveries = examinations::list_published_deliveries(&mut transaction).await?;
+        transaction.commit().await?;
+        Ok::<_, sqlx::Error>(deliveries)
+    };
+    let held: Vec<Option<Delivery>> = stream::iter(in_background(reading).await?)
+        .map(
+            async |delivery| match client.get_delivery(&delivery).await {
+                Ok(delivery) => Ok(Some(delivery)),
+                // Deleted by another client: no event of it is of use.
+                Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(None),
+                Err(error) => Err(error),
+            },
+        )
+        .buffered(REQUESTS_AT_ONCE)
+        .try_collect()
+        .await?;
+    Ok(held
+        .into_iter()
+        .flatten()
+        .partition(|delivery| delivery.state == DeliveryState::Open))
+}
+
 /// The attempts of `organization` whose events may be among those deleted,
 /// each with whether its completion is applied: those whose result is not
-/// known to be final, and those completed in `deliveries` that no entry has.
+/// known to be final, and those completed in the deliveries `open` that no
+/// entry has. In a closed one, such an attempt is none of an entry's
+/// (`specs/platform/admission` "Start not recorded before the close").
 async fn attempts_to_read(
     pool: &PgPool,
     client: &Client,
     organization: OrganizationId,
-    deliveries: &[DeliveryId],
+    open: &[Delivery],
 ) -> Result<BTreeMap<AttemptId, bool>, TenantError> {
     let mut unrecorded = Vec::new();
-    for delivery in deliveries {
-        unrecorded.append(&mut list_unrecorded(pool, client, organization, delivery).await?);
+    for delivery in open {
+        unrecorded.append(&mut list_unrecorded(pool, client, organization, &delivery.id).await?);
     }
     // Read after them, so that an attempt whose start is recorded meanwhile
     // is among the one or the other.
@@ -192,12 +208,7 @@ async fn list_unrecorded(
             cursor: cursor.as_ref(),
             ..AttemptQuery::default()
         };
-        let page = match client.list_attempts(delivery, &query).await {
-            Ok(page) => page,
-            // Deleted by another client.
-            Err(error) if error.is_refused_with(&ProblemCode::NotFound) => return Ok(unrecorded),
-            Err(error) => return Err(error.into()),
-        };
+        let page = client.list_attempts(delivery, &query).await?;
         let mut listed: Vec<AttemptId> = page.data.into_iter().map(|attempt| attempt.id).collect();
         let reading = async {
             let mut transaction = organization_transaction(pool, organization).await?;
