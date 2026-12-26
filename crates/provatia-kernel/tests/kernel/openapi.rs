@@ -114,7 +114,6 @@ fn the_operation_table_holds_each_operation_with_its_security_requirement() {
                 Kind::Management(scope) => json!([{ "api_credential": [scope] }]),
                 Kind::Credential => json!([{ "api_credential": [] }]),
                 Kind::Candidate => json!([{ "candidate_session_token": [] }]),
-                Kind::Operator => json!([{ "operator_credential": [] }]),
                 Kind::Open => Value::Null,
             };
             (operation.id, security)
