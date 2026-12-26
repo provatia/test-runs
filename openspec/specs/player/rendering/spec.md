@@ -1007,8 +1007,23 @@ The recording interaction SHALL multiply both its counts by the time multiplier 
 - **WHEN** a candidate whose PNP document declares 15 additional minutes reaches that interaction
 - **THEN** the interaction counts down 20 seconds and records for 40
 
+### Requirement: Recording before a time limit
+Before a time limit the kernel tells of, or the delivery's end, a recording SHALL end in time to reach the kernel from the reference device of `specs/player/performance`: 3 seconds before, and as long as that device's upload takes to send it. The interaction SHALL say as it starts, and count down, the seconds it truly takes. With less than a second for it, the interaction SHALL record nothing and say so, until time is granted.
+
+#### Scenario: Time limit while recording
+- **WHEN** a candidate reaches a recording interaction whose `data-response-seconds` is 45, without a preparation, 40 seconds before the end of the time of their question, which takes no late submission
+- **THEN** the interaction says that it records for up to 36 seconds and counts those down, and the kernel records them as the response before the question's time ends
+
+#### Scenario: Long recording before a time limit
+- **WHEN** a candidate reaches a recording interaction whose `data-response-seconds` is 100, without a preparation, 90 seconds before the end of the test's time
+- **THEN** the interaction says that it records for up to 84 seconds, and the recording ends between 6 and 7 seconds before the test's time does
+
+#### Scenario: Time left too short to record
+- **WHEN** a candidate reaches a recording interaction 3 seconds before the end of the test's time, and a client grants them 5 minutes
+- **THEN** the interaction says that no answer was recorded, and starts to record once the time is granted
+
 ### Requirement: Recording cut short
-When the candidate leaves the item or ends the test, a time limit that holds it ends, the microphone is gone, or a client suspends the attempt during the recording, the interaction SHALL stop and give what it recorded. The kernel records it as any response that arrives then (`specs/kernel/candidate-session` "Responses after a time limit"). A candidate who leaves, or whose attempt is suspended, during the preparation SHALL meet it again from its start.
+When the candidate leaves the item or ends the test, the microphone is gone, a client suspends the attempt, or a time limit ends that the kernel does not tell of, as that of a section whose `visible` is false, the interaction SHALL stop the recording and give it. The kernel records it as any response that arrives then (`specs/kernel/candidate-session` "Responses after a time limit"). A candidate who leaves, or whose attempt is suspended, during the preparation SHALL meet it again from its start.
 
 #### Scenario: Item left while recording
 - **WHEN** a candidate moves to the next item 20 seconds into a recording of 45 seconds
@@ -1022,8 +1037,8 @@ When the candidate leaves the item or ends the test, a time limit that holds it 
 - **WHEN** a client ends the attempt 20 seconds into a recording of 45 seconds
 - **THEN** the player tells the candidate and the host that not every answer was saved
 
-#### Scenario: Time limit while recording
-- **WHEN** the time limit of a section that allows late submission ends 20 seconds into a recording of 45 seconds
+#### Scenario: Time limit of a hidden section while recording
+- **WHEN** the time limit of a section whose `visible` is false and that allows late submission ends 20 seconds into a recording of 45 seconds
 - **THEN** the recording ends, and the kernel records the 20 seconds recorded as the response
 
 #### Scenario: Microphone lost while recording

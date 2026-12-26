@@ -39,6 +39,8 @@ export interface Recording {
   readonly heard?: string;
   readonly responses?: Readonly<Record<string, QtiValue>>;
   readonly states?: Readonly<Record<string, string>>;
+  /** The seconds left until the first time limit ends, `Infinity` unless given. */
+  readonly secondsLeft?: () => number;
   /** Whether the item view names a module of the content for it. */
   readonly isModuleNamed?: boolean;
 }
@@ -54,6 +56,7 @@ export async function placeRecording({
   heard,
   responses = {},
   states = {},
+  secondsLeft = () => Infinity,
   isModuleNamed = false,
 }: Recording = {}): Promise<{
   item: ProvatiaItem;
@@ -70,6 +73,7 @@ export async function placeRecording({
     : [];
   item.responses = responses;
   item.states = states;
+  item.secondsLeft = secondsLeft;
   item.supports = turnedOn([], pnp);
   const reported: ResponseChangedEvent[] = [];
   item.addEventListener(ResponseChangedEvent.type, (event) => {

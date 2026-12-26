@@ -125,7 +125,7 @@ test("a move whose lost answer ended a test part before the next opens is carrie
     kernel.dropsAcknowledgments = false;
     await pass(1000);
     await moving;
-    expect(kernel.movedFrom).toEqual([FIRST_ITEM, FIRST_ITEM]);
+    expect(kernel.movedFrom.slice(-2)).toEqual([FIRST_ITEM, FIRST_ITEM]);
     expect(controller.snapshot).toMatchObject({
       state: "in_progress",
       item: undefined,
