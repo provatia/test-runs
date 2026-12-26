@@ -448,3 +448,14 @@ pub(crate) async fn revoke(
     )
     .await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_has_at_most_200_characters() {
+        assert!("é".repeat(200).parse::<CredentialName>().is_ok());
+        assert!("é".repeat(201).parse::<CredentialName>().is_err());
+    }
+}

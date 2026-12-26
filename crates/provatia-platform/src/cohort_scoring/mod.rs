@@ -30,8 +30,8 @@ use std::collections::{BTreeMap, HashMap};
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
-    AttemptId, AttemptResult, Client, DeliveryId, OutcomeScore, ProblemCode, QtiValue, ResultQuery,
-    ScoredItem, SupplyScores, TestId,
+    AttemptId, AttemptResult, Client, DeliveryId, OutcomeScore, QtiValue, ResultQuery, ScoredItem,
+    TestId,
 };
 use serde_json::json;
 use sqlx::PgConnection;
@@ -43,7 +43,7 @@ use crate::examinations::entries::ReadOutcomes;
 use crate::examinations::offered_test::scored_by;
 use crate::examinations::{self, ExaminationState, entries};
 use crate::id::{EntryId, ExaminationId};
-use crate::kernel::{REQUESTS_AT_ONCE, SCORES_A_REQUEST, Tenant, TenantError};
+use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, every_page, supply_scores};
 use crate::marking;
 use crate::queue::{self, Kind};
 use crate::results::rescoring_changes;
@@ -500,20 +500,12 @@ async fn read_results(
     delivery: &DeliveryId,
     attempts: &[AttemptId],
 ) -> Result<Vec<AttemptResult<Vec<ScoredItem>>>, provatia_kernel_client::RequestError> {
-    let mut results = Vec::with_capacity(attempts.len());
-    let mut cursor = None;
-    loop {
-        let query = ResultQuery {
-            attempts,
-            cursor: cursor.as_ref(),
-        };
-        let page = client.list_result_scores(delivery, &query).await?;
-        results.extend(page.data);
-        cursor = page.next_cursor;
-        if cursor.is_none() {
-            return Ok(results);
-        }
-    }
+    every_page(|cursor| async move {
+        let cursor = cursor.as_ref();
+        let query = ResultQuery { attempts, cursor };
+        client.list_result_scores(delivery, &query).await
+    })
+    .await
 }
 
 /// Writes `written` to the kernel as external scores, those of an attempt
@@ -525,7 +517,6 @@ async fn write(
     written.sort_by_key(|written| written.attempt);
     let supplied: Vec<&[Written<'_>]> = written
         .chunk_by(|one, other| one.attempt == other.attempt)
-        .flat_map(|of_attempt| of_attempt.chunks(SCORES_A_REQUEST))
         .collect();
     // By place: a stream whose closure takes a borrowed slice is not `Send`.
     stream::iter(0..supplied.len())
@@ -536,9 +527,7 @@ async fn write(
 }
 
 /// Writes `written`, scores of one attempt, to the kernel as the external
-/// scores of its test outcomes, in one request, under an idempotency key of
-/// the attempt's revision, the outcomes, and their values, so that one
-/// repeated after its answer was lost is taken once.
+/// scores of its test outcomes.
 async fn supply(
     client: &Client,
     written: &[Written<'_>],
@@ -561,29 +550,8 @@ async fn supply(
             value,
         })
         .collect();
-    let key = provatia_api::fingerprint(
-        "write cohort scores",
-        &[
-            first.attempt.as_str().as_bytes(),
-            &first.revision.to_be_bytes(),
-            json!(scores).to_string().as_bytes(),
-        ],
-    );
-    let key = format!("{SCORER}-{}", base16ct::lower::encode_string(&key));
-    let supplied = SupplyScores {
-        scorer: SCORER,
-        explanation: None,
-        scores: &scores,
-    };
-    match client
-        .supply_external_scores(first.attempt, &supplied, &key)
-        .await
-    {
-        // The attempt was erased in the kernel since its result was read,
-        // and has no score to take.
-        Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(()),
-        supplied => supplied.map(|_| ()),
-    }
+    let revision = first.revision.to_be_bytes();
+    supply_scores(client, first.attempt, &revision, (SCORER, None), &scores).await
 }
 
 /// Computes and writes the abilities of `examination`, whose results are

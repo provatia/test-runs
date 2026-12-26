@@ -55,7 +55,8 @@ provatia_api::named_values! {
     /// The state of an entry (`specs/platform/admission` "Entry states").
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum EntryState("a state of an entry", "The state of an entry.") {
-        /// The candidate has not entered their access code.
+        /// The candidate has not entered their access code, or made no attempt
+        /// before their admission ended.
         Absent = "absent",
         /// The candidate waits to be admitted.
         Waiting = "waiting",
@@ -94,7 +95,8 @@ provatia_api::named_values! {
         Writing = "writing",
         /// It is admitted, and has no open attempt.
         NotStarted = "not_started",
-        /// Its candidate has not entered their access code.
+        /// Its candidate has not entered their access code, or made no attempt
+        /// before their admission ended.
         Absent = "absent",
         /// Its candidate was refused, and has made no attempt.
         Refused = "refused",

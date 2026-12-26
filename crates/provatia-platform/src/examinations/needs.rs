@@ -12,7 +12,7 @@ use utoipa::ToSchema;
 
 use super::entries::GivenScores;
 use super::{Examination, entries};
-use crate::marking::marks::endpoints::{number, outcome_value};
+use crate::marking::outcome_values::{number, outcome_value};
 use crate::results::is_target;
 use crate::results::outcomes::NumberType;
 
