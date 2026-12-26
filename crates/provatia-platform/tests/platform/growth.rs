@@ -18,8 +18,9 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked};
-use crate::support::{KERNEL, published_on};
+use crate::examinations::draft;
+use crate::instance::{Answer, Instance, PASSWORD, PlatformDatabase, SendChecked};
+use crate::support::{KERNEL, enrolled_administrator, move_codes_back, published_on};
 
 /// The elements of a collection compared with one: a page of a list.
 const MANY: usize = 100;
@@ -101,6 +102,33 @@ async fn a_staff_session_records_its_last_request_once_a_minute() {
         read(&instance, &session, "/v1/groups").await;
     }
     assert_eq!(last_request(&instance).await, recorded);
+}
+
+/// What a sign-in sends in each way that it ends: one that names nobody
+/// reads that alone, and one that fails is counted.
+#[tokio::test]
+async fn a_sign_in_sends_what_its_end_needs() {
+    let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
+    let rina = enrolled_administrator(&instance, "rina@example.org").await;
+    let sign_in = async |email_address: &str, password: &str| {
+        move_codes_back(&instance, "rina@example.org").await;
+        let request = instance
+            .request(Method::POST, "/v1/sign-in")
+            .json(&json!({
+                "email_address": email_address, "password": password, "code": rina.code(0),
+            }))
+            .send_checked();
+        let (answer, statements) = instance.database.count_of(request).await;
+        (answer.status(), statements)
+    };
+
+    let unknown = sign_in("no@example.org", PASSWORD).await;
+    let failed = sign_in("rina@example.org", "not the password of rina").await;
+    let accepted = sign_in("rina@example.org", PASSWORD).await;
+
+    assert_eq!(unknown, (StatusCode::UNAUTHORIZED, 3));
+    assert_eq!(failed, (StatusCode::UNAUTHORIZED, 15));
+    assert_eq!(accepted, (StatusCode::NO_CONTENT, 21));
 }
 
 /// What stores elements of a list for the organisation of an examination,
@@ -459,6 +487,31 @@ async fn a_room_takes_the_same_statements_for_one_entry_as_for_a_hundred() {
     assert_eq!(sent[0], sent[1]);
 }
 
+/// An examination renamed, whose score reports show its title, and deleted as
+/// a draft.
+#[tokio::test]
+async fn an_examination_is_renamed_and_deleted_with_so_many_statements_however_many_its_entries() {
+    let mut sent = Vec::new();
+    for count in [1, MANY] {
+        let (instance, session, examination) = logged(count).await;
+        let path = format!("/v1/examinations/{examination}");
+        let renaming = instance
+            .with_session(Method::PATCH, &path, &session)
+            .header(CONTENT_TYPE, "application/merge-patch+json")
+            .header(IF_MATCH, "*")
+            .body(json!({ "title": "Planets, February" }).to_string());
+        let (_, of_renaming) = send(&instance, renaming, StatusCode::OK).await;
+        sqlx::query("UPDATE examinations SET state = 'draft', delivery_id = NULL")
+            .execute(&instance.database.pool)
+            .await
+            .expect("a draft");
+        let deletion = instance.with_session(Method::DELETE, &path, &session);
+        let (_, of_deletion) = send(&instance, deletion, StatusCode::NO_CONTENT).await;
+        sent.push([of_renaming.len(), of_deletion.len()]);
+    }
+    assert_eq!(sent, [[24, 19]; 2]);
+}
+
 /// Stores an examination closed now in every organisation of `pool`, and
 /// gives closed examinations a retention of a year.
 async fn keep_closed_examinations(pool: &PgPool) {
@@ -662,6 +715,64 @@ async fn a_page_of_candidate_records_within_assignments_reads_no_record_of_anoth
     assert_eq!(fewer, more);
     assert!(read_of_fewer > 0, "the page reads no record");
     assert_eq!(read_of_fewer, read_of_more);
+}
+
+/// The rows that a page of an organisation's 20 candidate records reads for
+/// an invigilator who has created 5 examinations without rooms, and entered
+/// in each the first `entered` of the candidates.
+async fn read_by_who_entered(entered: usize) -> u64 {
+    let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
+    let (instance, organization, _, _) = published_on(instance, 20).await;
+    let sari = instance
+        .staff_session(organization, "sari@example.org", &[Role::Invigilator])
+        .await;
+    let page = "/v1/candidate-records?limit=100";
+    let listed = instance.read(page, &sari).await;
+    let records: Vec<&Value> = listed["data"]
+        .as_array()
+        .expect("a page")
+        .iter()
+        .map(|record| &record["id"])
+        .take(entered)
+        .collect();
+    assert_eq!(records.len(), entered);
+    for _ in 0..5 {
+        let own = draft(&instance, &sari).await;
+        let added = instance
+            .post(
+                &format!("/v1/examinations/{own}/entries"),
+                &sari,
+                &json!({ "candidate_records": records }),
+            )
+            .await;
+        assert_eq!(added.status(), StatusCode::OK, "{}", added.text());
+    }
+    sqlx::raw_sql("ANALYZE")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the statistics");
+
+    let (again, read) = instance
+        .database
+        .rows_read_of(
+            organization,
+            "candidate_records",
+            instance.read(page, &sari),
+        )
+        .await;
+    assert_eq!(again, listed);
+    read
+}
+
+/// Creating an examination assigns the invigilator to it, and she reads the
+/// candidates of one without rooms as everyone does.
+#[tokio::test]
+async fn a_page_of_candidate_records_reads_no_entry_of_ones_own_examinations_without_rooms() {
+    let read_of_one = read_by_who_entered(1).await;
+    let read_of_each = read_by_who_entered(20).await;
+
+    assert!(read_of_one > 0, "the page reads no record");
+    assert_eq!(read_of_one, read_of_each);
 }
 
 /// The first examination that awaits something, as an administrator lists
