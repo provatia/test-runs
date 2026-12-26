@@ -22,8 +22,7 @@ use crate::support::scanned::{
 };
 use crate::support::sensitive::disclosed;
 use crate::support::{
-    CANDIDATE, CONFIGURED_OPERATOR_CREDENTIAL, CandidateAttempt, ObservedKernel, OperatorClient,
-    TenantClient, choice, image_source,
+    CANDIDATE, CandidateAttempt, ObservedKernel, TenantClient, choice, image_source,
 };
 
 /// The default address of an OTLP/HTTP receiver.
@@ -348,10 +347,8 @@ async fn the_standard_endpoint_variable_alone_exports_nothing() {
 /// kernel/operations#Authenticated request
 /// kernel/operations#Trace of a response save
 /// kernel/operations#Start with a PNP document
-/// kernel/operations#Operator request
 ///
-/// The operator API creates a tenant and issues its API credential; a
-/// candidate answers with each kind of data the logs and telemetry may not
+/// A candidate answers with each kind of data the logs and telemetry may not
 /// hold; the client issues a candidate session token, reads the result, and
 /// exports the test; the candidate reviews the attempt; and an adaptive
 /// delivery carries CAT engine credentials. Stopping the kernel scans its
@@ -360,13 +357,8 @@ async fn the_standard_endpoint_variable_alone_exports_nothing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn no_log_or_telemetry_holds_what_it_may_not() {
     let engine = TestCatEngine::start().await;
-    let mut kernel =
-        ObservedKernel::exporting_every_second(&["content:read"], &CAT_ENGINE_VARIABLES).await;
-    let operator = OperatorClient::new(kernel.url()).await;
-    let tenant = operator.create_tenant("Southfield", "main").await;
-    let tenant = tenant["id"].as_str().expect("the tenant has an identifier");
-    let credential = operator.issue_credential(tenant, &SCANNING).await;
-    let client = TenantClient::new(kernel.url(), credential.clone()).await;
+    let mut kernel = ObservedKernel::exporting_every_second(&SCANNING, &CAT_ENGINE_VARIABLES).await;
+    let client = Arc::clone(&kernel.client);
     let (attempt, test) = answer_with_sensitive_data(&client).await;
     register_parts(kernel.url());
     let issued = client.issue_token(&attempt.id).await;
@@ -402,8 +394,7 @@ async fn no_log_or_telemetry_holds_what_it_may_not() {
     }
     deliver_adaptively(&client, &engine).await;
     for planted in [
-        CONFIGURED_OPERATOR_CREDENTIAL,
-        &credential,
+        client.credential(),
         &attempt.token,
         &token,
         CLIENT_ID,
@@ -415,14 +406,8 @@ async fn no_log_or_telemetry_holds_what_it_may_not() {
     {
         assert!(kernel.registers(planted), "{planted} is scanned for");
     }
-    let lines = kernel.stop().await;
+    kernel.stop().await;
 
-    let issuing = lines
-        .iter()
-        .map(|line| serde_json::from_str::<Value>(line).expect("each line is a JSON record"))
-        .find(|record| record["route"] == "/v1/tenants/{tenant}/credentials")
-        .expect("the operator's request is logged");
-    assert_eq!(issuing["tenant"], tenant, "{issuing}");
     let save = "POST /v1/attempts/{attempt}/items/{item_key}/responses";
     assert!(
         kernel
@@ -430,7 +415,7 @@ async fn no_log_or_telemetry_holds_what_it_may_not() {
             .bodies("/v1/traces")
             .iter()
             .any(|body| contains(body, save)
-                && contains(body, tenant)
+                && contains(body, client.tenant())
                 && contains(body, &attempt.id)),
         "the trace of a response save identifies its tenant and attempt"
     );

@@ -232,7 +232,7 @@ QTI content holds MathML 3, of which browsers draw the part that MathML Core nam
 
 #### Highlights and notes stay on the device
 
-A computer that fails during an attempt takes them with it. The answers, which alone are scored, are with the kernel, and go on at another computer (`specs/player/attempt-controller` "Highlights and notes held with the attempt").
+A computer that fails during an attempt takes them with it (`specs/player/attempt-controller` "Highlights and notes held with the attempt"). The answers saved, which alone are scored, go on at another computer.
 
 *Alternative: the kernel keeps them with the attempt, for its candidate alone.* One attempt of many would gain by it. It takes an endpoint, a table, and an erasure, and the threat model and the guide to data protection would answer for one more personal text.
 

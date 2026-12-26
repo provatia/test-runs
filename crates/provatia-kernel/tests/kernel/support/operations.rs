@@ -318,16 +318,6 @@ pub(crate) const OPERATIONS: &[Operation] = &[
     operation("end_attempt", Kind::Candidate, Body::Empty, false),
     operation("get_attempt_review", Kind::Candidate, Body::Empty, false),
     operation("get_attempt_state", Kind::Candidate, Body::Empty, false),
-    operation("create_tenant", Kind::Operator, Body::Json, false),
-    operation("list_tenants", Kind::Operator, Body::Empty, true),
-    operation("get_tenant", Kind::Operator, Body::Empty, false),
-    operation("suspend_tenant", Kind::Operator, Body::Empty, false),
-    operation("reinstate_tenant", Kind::Operator, Body::Empty, false),
-    operation("get_tenant_usage", Kind::Operator, Body::Empty, false),
-    operation("issue_credential", Kind::Operator, Body::Json, false),
-    operation("list_credentials", Kind::Operator, Body::Empty, true),
-    operation("get_credential", Kind::Operator, Body::Empty, false),
-    operation("revoke_credential", Kind::Operator, Body::Empty, false),
 ];
 
 /// An operation of the API.
@@ -350,8 +340,6 @@ pub(crate) enum Kind {
     Credential,
     /// A candidate session token.
     Candidate,
-    /// The operator credential.
-    Operator,
     /// None: the asset route, which a grant in its path authorises, and the
     /// description itself.
     Open,

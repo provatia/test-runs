@@ -13,8 +13,6 @@ use provatia_service::{ConfigurationError, Configured, DatabaseUrl, Variables};
 use serde::Serialize;
 use thiserror::Error;
 
-use crate::secret;
-
 /// The prefix of every variable the kernel reads.
 const PREFIX: &str = "PROVATIA_";
 /// The variable naming the database that holds the tenant directory.
@@ -55,8 +53,6 @@ pub const CAT_CREDENTIAL_KEYS: SecretKeyVariables = SecretKeyVariables {
     first: CAT_CREDENTIAL_KEY,
     second: SECOND_CAT_CREDENTIAL_KEY,
 };
-/// The variable holding the operator credential.
-pub const OPERATOR_CREDENTIAL: &str = "PROVATIA_OPERATOR_CREDENTIAL";
 
 /// The name of the database that holds the tenant directory.
 const MAIN: &str = "main";
@@ -68,10 +64,6 @@ const DEFAULT_LISTEN_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::
 /// `specs/kernel/performance` with. Each counts against `max_connections` of
 /// the server (`docs/installing.md#databases`).
 pub(crate) const DEFAULT_DATABASE_POOL_SIZE: u32 = 32;
-/// Minimum length of an operator credential, in characters: 32 random bytes in
-/// base64 (RFC 4648, section 4) without padding, as many random bytes as an
-/// API credential holds.
-const MIN_OPERATOR_CREDENTIAL_LENGTH: usize = 43;
 
 /// The configuration of `serve`, which uses every variable.
 #[derive(Debug)]
@@ -94,9 +86,6 @@ pub struct Configuration {
     /// The keys CAT engine credentials are sealed with; without one, no
     /// delivery that needs them is created.
     pub cat_credential_keys: Option<SealingKeys>,
-    /// The credential of the operator endpoints, which refuse every request
-    /// when it is `None`.
-    pub operator_credential: Option<OperatorCredential>,
 }
 
 impl Configured for Configuration {
@@ -113,7 +102,6 @@ impl Configured for Configuration {
                 variables.value(ALLOW_INSECURE_CAT_ENGINES),
             )?,
             cat_credential_keys: CAT_CREDENTIAL_KEYS.read_if_set(variables)?,
-            operator_credential: operator_credential(variables.value(OPERATOR_CREDENTIAL))?,
         })
     }
 }
@@ -181,22 +169,6 @@ impl Configured for DatabaseConfiguration {
             },
             further_databases: further_databases(variables)?,
         })
-    }
-}
-
-/// The operator credential, which authorises the operator endpoints, held
-/// as its SHA-256 digest, so that the configuration holds nothing that
-/// authenticates. Comparing digests reveals, by its timing, nothing of the
-/// credential.
-#[derive(Debug, Clone)]
-pub struct OperatorCredential(Vec<u8>);
-
-impl OperatorCredential {
-    /// Whether `secret`, a request's bearer token, is the operator
-    /// credential.
-    #[must_use]
-    pub(crate) fn authenticates(&self, secret: &str) -> bool {
-        provatia_api::secret_digest(secret) == self.0
     }
 }
 
@@ -376,37 +348,6 @@ fn object_store(variables: &Variables) -> Result<ObjectStore, ConfigurationError
             .required(S3_SECRET_ACCESS_KEY, requirement)?
             .to_owned(),
     }))
-}
-
-/// The operator credential: at least [`MIN_OPERATOR_CREDENTIAL_LENGTH`]
-/// characters a bearer token may hold (RFC 6750, section 2.1), which no API
-/// credential or candidate session token can equal, since it does not have
-/// the form of either.
-fn operator_credential(
-    credential: Option<&str>,
-) -> Result<Option<OperatorCredential>, ConfigurationError> {
-    credential
-        .map(|credential| {
-            let (token, padding) = credential.split_at(credential.trim_end_matches('=').len());
-            let valid = token.len() >= MIN_OPERATOR_CREDENTIAL_LENGTH
-                && token
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || b"-._~+/".contains(&byte))
-                && padding.bytes().all(|byte| byte == b'=')
-                && secret::credential_tenant(credential).is_none()
-                && secret::candidate_session_token_tenant(credential).is_none();
-            valid
-                .then(|| OperatorCredential(provatia_api::secret_digest(credential)))
-                .ok_or_else(|| {
-                    ConfigurationError::invalid(
-                        OPERATOR_CREDENTIAL,
-                        "at least 43 letters, digits, and characters of -._~+/, followed by any \
-                         number of =, such as 32 random bytes in base64, and not of the form of \
-                         an API credential or a candidate session token",
-                    )
-                })
-        })
-        .transpose()
 }
 
 fn allow_insecure_cat_engines(allowed: Option<&str>) -> Result<bool, ConfigurationError> {
@@ -642,39 +583,6 @@ mod tests {
         for size in ["0", "-1", "eight", ""] {
             let error = refused(&[database, ("PROVATIA_DATABASE_POOL_SIZE", size)]);
             assert_eq!(error.variable, "PROVATIA_DATABASE_POOL_SIZE", "{size}");
-        }
-    }
-
-    /// kernel/access#Short operator credential
-    #[test]
-    fn the_operator_credential_is_a_long_bearer_token_of_no_other_secret_s_form() {
-        let database = ("PROVATIA_DATABASE_URL", "postgres://localhost/d");
-        assert!(valid(&[database]).operator_credential.is_none());
-        let credential = format!("{}J+/=", "kq0X".repeat(10));
-        let credential = credential.as_str();
-        let config = valid(&[database, ("PROVATIA_OPERATOR_CREDENTIAL", credential)]);
-        let configured = config
-            .operator_credential
-            .as_ref()
-            .expect("the operator credential is configured");
-        assert!(configured.authenticates(credential));
-        assert!(!configured.authenticates(&credential[1..]));
-        assert!(!format!("{config:?}").contains(credential));
-        let tenant = crate::id::TenantId::generate();
-        let random = "0".repeat(64);
-        for credential in [
-            String::new(),
-            "a".repeat(42),
-            format!("{} {}", "a".repeat(40), "b".repeat(40)),
-            format!("{}=a", "a".repeat(43)),
-            format!("pvk_{tenant}_{random}"),
-            format!("{tenant}_{random}"),
-        ] {
-            let error = refused(&[database, ("PROVATIA_OPERATOR_CREDENTIAL", &credential)]);
-            assert_eq!(
-                error.variable, "PROVATIA_OPERATOR_CREDENTIAL",
-                "{credential}"
-            );
         }
     }
 

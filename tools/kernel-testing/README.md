@@ -17,6 +17,7 @@ const { candidateSessionToken } = await startAttemptOf(PLANETS, {
 | File | Holds |
 |---|---|
 | `src/environment.ts` | The variables that name the kernel, the API credential, and the test CAT engine |
+| `src/operator.ts` | Tenants created and API credentials issued, by the commands of the program that `PROVATIA_KERNEL_COMMAND` names |
 | `src/cat-engine.ts` | The credentials the test CAT engine takes, and the requests that release a stage it holds or have it fail a call |
 | `src/requests.ts` | A request to a kernel, with a timeout, sent again once after the `Retry-After` of a 503, that throws the kernel's refusal, with its status and problem details, when the kernel refuses it |
 | `src/event-log.ts` | The events of a tenant's log, read page by page to its end |

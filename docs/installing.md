@@ -164,7 +164,6 @@ Two dependencies read the environment too:
 | `PROVATIA_S3_REGION` | No | The region the requests are signed for; `us-east-1` when unset |
 | `PROVATIA_DATABASE_URL_<NAME>` | No, and read by every command | The URL of a further database for tenants: `PROVATIA_DATABASE_URL_EU2` configures `eu2`. That of `PROVATIA_DATABASE_URL` is named `main`, holds the tenant directory, and may hold tenants |
 | `PROVATIA_DATABASE_POOL_SIZE` | No | The most connections an instance keeps to each database for requests; `32` when unset |
-| `PROVATIA_OPERATOR_CREDENTIAL` | For the [operator endpoints](kernel-api/operator.md) | Their bearer token, of 43 characters or more, as `openssl rand -base64 32` prints; when unset, they refuse every request |
 | `PROVATIA_CAT_CREDENTIAL_KEY` | To deliver adaptive sections | The [key](#keys) that seals the credentials of [CAT engines](kernel.md#cat-engines) |
 | `PROVATIA_SECOND_CAT_CREDENTIAL_KEY` | For `replace-key` | A second key, while [one replaces the other](operating.md#replacing-a-key) |
 | `PROVATIA_ALLOW_INSECURE_CAT_ENGINES` | No | `true` lets the kernel call CAT engines over `http` and at internal addresses; `false` when unset |
