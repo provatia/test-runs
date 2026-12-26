@@ -5,7 +5,6 @@
 import { nextEvent } from "@provatia/browser-testing/events";
 import { findThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { ResponseChangedEvent } from "../../../src/index.ts";
@@ -51,7 +50,7 @@ test("while the font loads, the question is read and answered, and each formula'
 
   await expect.poll(() => findThroughShadowRoots(item, "input")).toBeDefined();
   const answered = nextEvent(item, ResponseChangedEvent.type);
-  await userEvent.click(findThroughShadowRoots(item, "input") as Element);
+  findThroughShadowRoots(item, "input")?.click();
   await answered;
   expect(bodyRoot(item).querySelector("math")).toBeNull();
 
