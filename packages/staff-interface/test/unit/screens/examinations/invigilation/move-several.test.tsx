@@ -22,6 +22,7 @@ import {
   COORDINATOR,
   DRAFT,
   holdClock,
+  issued,
   listed,
 } from "../support.ts";
 
@@ -78,7 +79,7 @@ function showMoves({
   move = (name) => ({
     added: absentEntry(name, {
       id: `ent_new_${name}`,
-      access_code: `AAAABBBB${name.slice(0, 3).toUpperCase()}2`,
+      ...issued(`AAAABBBB${name.slice(0, 3).toUpperCase()}2`),
     }),
     left_out: leftOut.map((left) => ({ ...left, entries: 1 })),
   }),
@@ -246,7 +247,7 @@ test("one who is not moved for a cause of their own does not keep the others", a
       name === "Ani"
         ? refused(409, "entry_exists")
         : {
-            added: absentEntry(name, { access_code: "AAAABBBBCCC2" }),
+            added: absentEntry(name, issued("AAAABBBBCCC2")),
             left_out: [],
           },
   });
@@ -268,7 +269,7 @@ test("a press after an answer was lost moves the rest, and nobody twice", async 
         throw new TypeError("Failed to fetch");
       }
       // A code is disclosed once for an idempotency key.
-      const code = sent === 3 ? {} : { access_code: "AAAABBBBCCC2" };
+      const code = sent === 3 ? {} : issued("AAAABBBBCCC2");
       return { added: absentEntry(name, code), left_out: [] };
     },
   });
@@ -307,7 +308,7 @@ test("whoever was left out before an answer was lost is named at once, and not c
       return name === "Ani"
         ? refused(409, "entry_exists")
         : {
-            added: absentEntry(name, { access_code: "AAAABBBBCCC2" }),
+            added: absentEntry(name, issued("AAAABBBBCCC2")),
             left_out: [],
           };
     },

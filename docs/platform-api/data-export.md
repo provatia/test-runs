@@ -164,7 +164,7 @@ The marks each staff member recorded in the last 30 days, such as for their pay.
 
 ```sh
 every /v1/staff-members > /tmp/provatia-staff.jsonl
-every /v1/audit-records "action=mark.record&from=$(jq --null-input --raw-output 'now - 2592000 | floor | todate')" |
+every /v1/audit-records "action=mark.record&from=$(at -2592000)" |
   jq --slurp --slurpfile staff /tmp/provatia-staff.jsonl '($staff | INDEX(.id)) as $staff
     | map(select(.actor | startswith("stf_"))) | group_by(.actor) | map({marker: ($staff[.[0].actor].display_name // .[0].actor), marks: length})'
 ```

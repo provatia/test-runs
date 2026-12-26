@@ -239,10 +239,11 @@ impl ObservationFilter {
             .map(|standing| member::enumerated(&Value::from(standing.as_str())))
             .transpose()
             .map_err(|detail| InvalidField::new("standing", detail));
+        let room = filter_text("room", self.room.as_deref());
         let starts_with = filter_text("starts_with", self.starts_with.as_deref());
-        match (standing, starts_with) {
-            (Ok(standing), Ok(())) => Ok(standing),
-            (standing, starts_with) => Err([standing.err(), starts_with.err()]
+        match (standing, room, starts_with) {
+            (Ok(standing), Ok(()), Ok(())) => Ok(standing),
+            (standing, room, starts_with) => Err([standing.err(), room.err(), starts_with.err()]
                 .into_iter()
                 .flatten()
                 .collect()),
@@ -319,7 +320,7 @@ async fn list_waiting(
     params(("examination" = ExaminationId, Path, description = "The examination"), ObservationFilter, PageQuery),
     responses(
         (status = 200, description = "A page of entries", body = Page<ObservedEntry>),
-        (status = 422, description = "The standing is unknown, `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
+        (status = 422, description = "The standing is unknown, `room` or `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),

@@ -669,6 +669,21 @@ pub(crate) fn push_starting(statement: &mut QueryBuilder<Postgres>, starting: &s
     api::push_starting(statement, columns, starting);
 }
 
+/// The condition, after `AND`, that `column` names the one candidate record
+/// with `reference`.
+pub(crate) fn push_of_reference(
+    statement: &mut QueryBuilder<Postgres>,
+    column: &'static str,
+    reference: &str,
+) {
+    statement
+        .push(" AND ")
+        .push(column)
+        .push(" = (SELECT candidate_record_id FROM candidate_records WHERE reference = ")
+        .push_bind(reference.to_owned())
+        .push(")");
+}
+
 /// The limit of a page of `query`, if it asks for one.
 fn push_limit(statement: &mut QueryBuilder<Postgres>, query: &CandidateQuery<'_>) {
     if let Some(page) = query.page {
