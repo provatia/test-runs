@@ -13,16 +13,12 @@
 --                                 names no organisation looks up, the
 --                                 organisation directory first, and cannot
 --                                 read an organisation's data.
---
--- A third role, provatia_platform_metrics, owns the function through which
--- provatia_platform_directory reads the count of an operational metric over
--- every organisation. No transaction takes it; its function runs as it.
 
 -- Roles belong to the whole PostgreSQL cluster, so the databases on one
 -- cluster, migrated at the same time, may each try to create them:
 -- whichever is first creates them, and the others find them made. A grant,
 -- even of a membership held, waits until every transaction that granted
--- the role has ended, so a user who may act as the three is granted none.
+-- the role has ended, so a user who may act as both is granted none.
 -- One who has just created them, and is no superuser, holds them with the
 -- right to grant them alone (PostgreSQL documentation, "Role Attributes").
 DO $$
@@ -37,19 +33,13 @@ BEGIN
     EXCEPTION WHEN duplicate_object OR unique_violation THEN
         NULL;
     END;
-    BEGIN
-        CREATE ROLE provatia_platform_metrics NOLOGIN NOBYPASSRLS;
-    EXCEPTION WHEN duplicate_object OR unique_violation THEN
-        NULL;
-    END;
     IF pg_has_role('provatia_platform_organization', 'SET')
-        AND pg_has_role('provatia_platform_directory', 'SET')
-        AND pg_has_role('provatia_platform_metrics', 'SET') THEN
+        AND pg_has_role('provatia_platform_directory', 'SET') THEN
         RETURN;
     END IF;
     BEGIN
-        EXECUTE format('GRANT provatia_platform_organization, provatia_platform_directory, '
-                       'provatia_platform_metrics TO %I', current_user);
+        EXECUTE format('GRANT provatia_platform_organization, provatia_platform_directory TO %I',
+                       current_user);
     EXCEPTION WHEN unique_violation THEN
         NULL;
     END;
@@ -58,7 +48,7 @@ $$;
 
 -- Every role may use the schema by default, but not in a hardened database.
 GRANT USAGE ON SCHEMA public
-    TO provatia_platform_organization, provatia_platform_directory, provatia_platform_metrics;
+    TO provatia_platform_organization, provatia_platform_directory;
 
 -- The organisation named by the current transaction, or NULL when none is.
 -- A policy calls it in a subquery: planning computes the value of a bare

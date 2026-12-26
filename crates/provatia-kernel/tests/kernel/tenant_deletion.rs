@@ -126,7 +126,6 @@ fn held(rows: &[(String, i64)]) -> Vec<(&str, i64)> {
         .collect()
 }
 
-/// The UUID of `tenant`.
 fn uuid(tenant: &str) -> uuid::Uuid {
     tenant
         .parse::<TenantId>()

@@ -167,6 +167,17 @@ impl EntryView {
     }
 }
 
+/// The entity tag of `entry`, of what a `PATCH` of it and a score from
+/// elsewhere change.
+pub(super) fn entity_tag(entry: &EntryView) -> EntityTag {
+    EntityTag::of_value(&(EntityTag::of::<EntryChange>(entry), &entry.outcomes))
+}
+
+/// `entry` with its entity tag.
+fn tagged(entry: EntryView) -> Tagged<EntryView> {
+    Tagged::new(entity_tag(&entry), entry)
+}
+
 /// The entry `entry` of `examination`, of the organisation `transaction`
 /// acts for, locked until the transaction ends, on which `actor` acts;
 /// refused with 404 when the examination has no such entry, and with 403
@@ -732,7 +743,7 @@ pub(crate) async fn get(
     let records = readable_records(&mut transaction, &held, slice::from_ref(&found)).await?;
     transaction.commit().await?;
     let record = records.get(&found.candidate_record);
-    Ok(Tagged::of::<EntryChange>(EntryView::new(found, record)))
+    Ok(tagged(EntryView::new(found, record)))
 }
 
 #[utoipa::path(
@@ -1026,10 +1037,7 @@ pub(crate) async fn update(
             if let Some(room) = &asked.room {
                 assignments::require_room(transaction, actor, &locked, room.value()).await?;
             }
-            if_match.check(&EntityTag::of::<EntryChange>(&EntryView::new(
-                locked.clone(),
-                None,
-            )))?;
+            if_match.check(&entity_tag(&EntryView::new(locked.clone(), None)))?;
             let mut changed = false;
             let mut faults = Vec::new();
             let values = asked
@@ -1075,12 +1083,10 @@ pub(crate) async fn update(
                 closing::queue_after_rooms_given(transaction, &held, given).await?;
             }
             if !changed {
-                return Ok(Changed::unchanged(Tagged::of::<EntryChange>(
-                    EntryView::new(locked, None),
-                )));
+                return Ok(Changed::unchanged(tagged(EntryView::new(locked, None))));
             }
             Ok(Changed::new(
-                Tagged::of::<EntryChange>(read_entry(transaction, examination, entry).await?),
+                tagged(read_entry(transaction, examination, entry).await?),
                 AuditRecord::new("entry.update", &entry),
                 Vec::new(),
             ))

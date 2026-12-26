@@ -442,6 +442,9 @@ pub(crate) enum Code {
     /// An attempt of the entry has started, and the operation needs none to
     /// have.
     AttemptStarted,
+    /// The candidate has begun or ended an attempt of the entry since the
+    /// client read it.
+    AttemptChanged,
     /// The entry has no open attempt to intervene in.
     NoOpenAttempt,
     /// The attempt is suspended already.
@@ -616,6 +619,7 @@ impl Code {
             | Self::EntryWaiting
             | Self::AttemptOpen
             | Self::AttemptStarted
+            | Self::AttemptChanged
             | Self::NoOpenAttempt
             | Self::AttemptSuspended
             | Self::AttemptNotSuspended
