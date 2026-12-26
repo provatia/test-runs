@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::State;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
-    AttemptId, QtiIdentifier, SuspensionReason, TrailActor, TrailEntry, TrailKind,
+    AttemptId, EventActor, QtiIdentifier, SuspensionReason, TrailEntry, TrailKind,
 };
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -115,9 +115,9 @@ impl Happening {
     /// for `asked_by`, or for nobody it recorded.
     fn of_trail(attempt: &AttemptId, entry: TrailEntry, asked_by: Option<Actor>) -> Self {
         let actor = match entry.actor {
-            TrailActor::Candidate => Actor::Candidate.to_string(),
-            TrailActor::Kernel => "kernel".to_owned(),
-            TrailActor::Credential { .. } => {
+            EventActor::Candidate => Actor::Candidate.to_string(),
+            EventActor::Kernel => "kernel".to_owned(),
+            EventActor::Credential { .. } => {
                 asked_by.unwrap_or(Actor::AssessmentPlatform).to_string()
             }
         };

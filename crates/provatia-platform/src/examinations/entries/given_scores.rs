@@ -23,7 +23,7 @@ use axum::extract::{Path, State};
 use futures_util::{StreamExt, stream};
 use provatia_api::{IfMatch, InvalidField, Members, RequestError, from_path, json_pointer};
 use provatia_kernel_client::{
-    AttemptId, Client, OutcomeScore, QtiValue, RequestError as KernelError,
+    AttemptId, Client, QtiValue, RequestError as KernelError, SuppliedScore,
 };
 use provatia_service::log;
 use serde::{Deserialize, Serialize};
@@ -271,10 +271,10 @@ pub(crate) async fn supply(
         if is_held && !is_awaited {
             continue;
         }
-        let score = OutcomeScore {
+        let score = SuppliedScore {
             key: None,
-            outcome,
-            value: &given.value,
+            outcome: outcome.clone().into(),
+            value: given.value.clone(),
         };
         let revision = result.revision.to_be_bytes();
         let by = (&*given.given_by, given.reason.as_deref());

@@ -863,7 +863,7 @@ pub(crate) enum ProblemEntry {
 impl ProblemEntry {
     /// The entry of `entry`, a diagnostic of the kernel's refusal of
     /// content, of the file it names or otherwise of `document`.
-    pub(crate) fn of_kernel(entry: &provatia_kernel_client::ProblemEntry, document: &str) -> Self {
+    pub(crate) fn of_kernel(entry: &provatia_kernel_client::Invalid, document: &str) -> Self {
         Self::File {
             file: entry.file.clone().unwrap_or_else(|| document.to_owned()),
             line: entry.line,

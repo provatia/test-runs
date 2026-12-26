@@ -29,15 +29,16 @@ async fn start(delivery: &DeliveryId) -> Result<(), Box<dyn std::error::Error>> 
 | `KernelUrl`, `ApiCredential` | A kernel's base URL and an API credential, each checked when made |
 | `ContentQuery`, `AttemptQuery`, and the other `…Query` types | What a list or a read of the event log asks for |
 | `RequestError`, `Problem`, `ProblemCode` | Why a request did not succeed: the kernel's refusal, or the failure to reach it or to read its answer |
-| `Delivery`, `AttemptResult`, `Event`, and the other representations | The members this client reads of each |
+| `StartAttempt`, `Delivery`, `AttemptResult`, and the other messages | Each schema of the API that a management endpoint names, under its name |
 
 ## How it works
 
+- The build writes the types of the messages from [the description of the API](../../docs/kernel-api/openapi.json), which the kernel's handlers generate, and they are not committed, so a change of the API that a caller does not follow fails to compile. The tables of `build.rs` name what a type takes otherwise than the description has it, such as an attempt without its candidate's PNP document, which no caller reads.
 - Every request has 10 s to connect and 30 s in all, and a read of the event log the time it waits besides. A `Download`, a file or a package that the caller passes on as it arrives, has 30 s for its head and 30 s for each part. Every request carries the current trace context, and is counted by `provatia.kernel.requests`, by outcome.
 - An `HttpClient` made `repeating`, as those of the assessment platform and the LTI tool are, sends again a request the kernel or a proxy answers with 503, when its repeat has the effect of one request: a read, a request with an `Idempotency-Key`, the start of an attempt, and the issue of a candidate session token that revokes the earlier ones. It waits the answer's `Retry-After`, then a pause drawn from above half a ceiling up to it, from 1 s doubling to 8 s, and sends again only while the repeat begins within 30 s of the first send.
 - A result read without its responses, a description of content, and the answer to an import are read as they arrive, and what is passed over is never held. Each is refused past a bound longer than any answer of the kernel: 151 MB for an import, 300 MB for a description, and 1 GiB for a result, so that a kernel answering without end is stopped before the time of its request.
 - Any other body is read up to a bound, so a kernel that answers without end exhausts no memory: 1 MiB, or what the largest page of attempts, result, or document takes. Those longer than 1 MiB that one `HttpClient` reads at once take 64 MiB together, and another waits until they leave it room.
-- A member that this client does not read is ignored, and a code it does not name is `ProblemCode::Other`, so a later kernel may add both.
+- A member that a type does not name is ignored, and a scope, a problem's code, a feature of QTI, or a kind of a trail's entry that its enumeration does not name is `Other`, so a later kernel may add them.
 
 ## Tests
 

@@ -6,6 +6,7 @@
 use axum::extract::{Path, RawQuery};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
 use provatia_platform::id::{ExaminationId, OrganizationId};
 use provatia_service_testing::LocalServer;
@@ -34,12 +35,10 @@ async fn result(Path(attempt): Path<String>) -> Json<Value> {
     let Json(mut page) = final_results(query, |_| 4.0);
     let mut result = page["data"][0].take();
     result["items"] = json!([{
-        "key": "DRAWING", "item": "itm_01m92px12tetsrnqd61a3davm3", "delivered_version": 1,
-        "scored_version": 1, "outcomes": {}, "awaiting_scores": [], "unsettled_outcomes": [],
-        "template_values": {}, "num_attempts": 1, "comment": null, "duration": 42.5,
+        "key": "DRAWING", "item": "itm_01m92px12tetsrnqd61a3davm3",
         "responses": { "RESPONSE": { "base": { "file": { "id": file_of(&attempt) } } } },
     }]);
-    Json(result)
+    Json(answer("AttemptResult", result))
 }
 
 /// A kernel that holds a final result of each attempt it is asked for, and

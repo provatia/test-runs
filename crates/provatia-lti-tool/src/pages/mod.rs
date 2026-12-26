@@ -16,7 +16,8 @@ use std::num::NonZeroU32;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use provatia_kernel_client::{
-    Cursor, Delivery, ExternalScored, Page, ProblemCode, RequestError, ReviewPolicy, TestSummary,
+    ContentSummary, Cursor, Delivery, ExternalScored, Page, ProblemCode, RequestError,
+    ReviewPolicy, TestId,
 };
 use provatia_lti::{AuthenticationResponse, DeepLinkingResponse, RESPONSE_PARAMETER};
 use provatia_service::frame_scripts::{FrameScriptHashes, asset_route};
@@ -87,7 +88,7 @@ pub(crate) struct Picker<'a> {
     /// Where the choice is posted, the picker's own URL.
     pub(crate) action: &'a Url,
     pub(crate) deliveries: &'a Page<Delivery>,
-    pub(crate) tests: &'a Page<TestSummary>,
+    pub(crate) tests: &'a Page<ContentSummary<TestId>>,
     /// The text the titles of both were searched for.
     pub(crate) title: Option<&'a str>,
 }
@@ -406,7 +407,8 @@ impl<'a> Pages<'a> {
         )
         .expect("writing to a string succeeds");
         for test in &picker.tests.data {
-            let needs_marker = test.external_scored.contains(&ExternalScored::Human);
+            let mut scorers = test.external_scored.iter().flatten();
+            let needs_marker = scorers.any(|scorer| *scorer == ExternalScored::Human);
             let reason = needs_marker.then(|| self.text(Text::NeedsMarker));
             let value = ("test", test.id.as_str());
             choice(&mut body, value, &test.title, (reason, !needs_marker));

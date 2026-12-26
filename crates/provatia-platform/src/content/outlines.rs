@@ -14,8 +14,8 @@ use std::collections::BTreeMap;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_authoring::QuestionKind;
 use provatia_kernel_client::{
-    BaseType, Cardinality, Client, ContentDescription, QtiIdentifier, RequestError, ResourceId,
-    TestId, TimeLimits,
+    BaseType, Cardinality, Client, ContentDescription, ContentId, RequestError, TestId,
+    TimeLimitsSeconds,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -174,9 +174,9 @@ fn fitting_device_check(described: &ContentDescription) -> DeviceCheck {
 /// The units of the test `described` describes that have a time limit: the
 /// test, and then each part followed by its sections.
 pub(crate) fn timed_units(described: &ContentDescription) -> Vec<TimedUnit> {
-    let unit = |identifier: &QtiIdentifier, title: Option<&String>, limits: &TimeLimits| {
+    let unit = |identifier: &str, title: Option<&String>, limits: &TimeLimitsSeconds| {
         Some(TimedUnit {
-            identifier: identifier.as_str().to_owned(),
+            identifier: identifier.to_owned(),
             title: title.cloned(),
             maximum_seconds: limits.maximum_seconds?,
         })
@@ -187,13 +187,13 @@ pub(crate) fn timed_units(described: &ContentDescription) -> Vec<TimedUnit> {
         units.push(unit(&described.qti_identifier, title, &test.time_limits));
         for part in &test.parts {
             units.push(unit(
-                &part.identifier,
+                part.identifier.as_str(),
                 part.title.as_ref(),
                 &part.time_limits,
             ));
             units.extend(part.sections.iter().map(|section| {
                 unit(
-                    &section.identifier,
+                    section.identifier.as_str(),
                     Some(&section.title),
                     &section.time_limits,
                 )
@@ -332,7 +332,7 @@ pub(crate) async fn insert(
 /// longer holds.
 pub(crate) async fn delete(
     transaction: &mut PgConnection,
-    test: &ResourceId,
+    test: &ContentId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM test_outlines WHERE test_id = $1")
         .bind(test.as_str())
@@ -343,6 +343,7 @@ pub(crate) async fn delete(
 
 #[cfg(test)]
 mod tests {
+    use provatia_kernel_testing::answer;
     use serde_json::json;
 
     use super::*;
@@ -368,24 +369,22 @@ mod tests {
             } else {
                 json!({})
             };
-            json!({
-                "depth": 0, "identifier": identifier, "title": title, "time_limits": limits,
-                "item_references": [],
-            })
+            json!({ "identifier": identifier, "title": title, "time_limits": limits })
         })
         .into();
-        let described: ContentDescription = serde_json::from_value(json!({
-            "title": "SKD CPNS", "qti_identifier": "skd", "root": "rot_1", "path": "test.xml",
-            "outcomes": outcomes,
-            "structure": { "time_limits": { "maximum_seconds": 6_000.0 }, "shows_solutions": true, "parts": [{
-                "identifier": "P1", "navigation_mode": "nonlinear", "submission_mode": "individual",
-                "time_limits": {},
-                "sections": sections,
-            }] },
-            "interactions": [], "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "plays_sound": false,
-        }))
-        .expect("a description");
-        let outline = Outline::of(&described);
+        let described = answer(
+            "ContentDescription",
+            json!({
+                "title": "SKD CPNS", "outcomes": outcomes,
+                "structure": {
+                    "time_limits": { "maximum_seconds": 6_000.0 }, "shows_solutions": true,
+                    "parts": [{
+                        "identifier": "P1", "navigation_mode": "nonlinear", "sections": sections,
+                    }],
+                },
+            }),
+        );
+        let outline = Outline::of(&serde_json::from_value(described).expect("a description"));
         assert_eq!(outline.title, "SKD CPNS");
         let written = serde_json::to_value(&outline).expect("an outline is written");
         assert_eq!(
@@ -433,13 +432,10 @@ mod tests {
             ("qti-media-interaction", true, DeviceCheck::Sound),
             ("qti-choice-interaction", false, DeviceCheck::None),
         ] {
-            let described = json!({
-                "title": "Planets", "qti_identifier": "planets", "root": "rot_1",
-                "path": "test.xml", "outcomes": [], "interactions": [interaction],
-                "context_variables": [], "adaptive_sections": [], "features": [],
-                "items": [], "vendor_extensions": [],
-                "plays_sound": plays_sound,
-            });
+            let described = answer(
+                "ContentDescription",
+                json!({ "interactions": [interaction], "plays_sound": plays_sound }),
+            );
             let outline = Outline::of(&serde_json::from_value(described).expect("a description"));
             assert_eq!(outline.device_check, fitting, "{interaction} {plays_sound}");
         }

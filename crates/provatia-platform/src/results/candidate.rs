@@ -258,7 +258,7 @@ pub(crate) async fn review(
     Ok(Json(AttemptAccess {
         kernel_url: state.kernel.url().as_url().to_string(),
         attempt,
-        candidate_session_token: issued.token,
+        candidate_session_token: issued.token.0,
     }))
 }
 
