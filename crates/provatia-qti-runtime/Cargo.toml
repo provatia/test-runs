@@ -16,7 +16,6 @@ time = { workspace = true, features = ["formatting"] }
 
 [dev-dependencies]
 proptest.workspace = true
-provatia-runtime-adapter.workspace = true
 
 [lints]
 workspace = true

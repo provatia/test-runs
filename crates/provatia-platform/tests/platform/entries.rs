@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::examinations::{algebra, draft, invalid_fields, published};
 use crate::growth::logged;
-use crate::instance::{Instance, SendChecked, wait_for_locks};
+use crate::instance::{Instance, PUBLIC_URL, SendChecked, wait_for_locks};
 use crate::support::{KERNEL, published_entries, signed_in};
 
 /// platform/entries#Candidate added twice
@@ -181,6 +181,7 @@ async fn a_list_that_changes_nothing_writes_no_entry() {
 }
 
 /// platform/entries#Candidate added on the day
+/// platform/entries#Link of a new code
 #[tokio::test]
 async fn an_entry_added_to_a_published_examination_is_answered_with_its_code_once() {
     let (instance, session, examination) = published().await;
@@ -207,6 +208,10 @@ async fn an_entry_added_to_a_published_examination_is_answered_with_its_code_onc
     assert_eq!(repeated["added"][0]["id"], entry["id"]);
     assert_eq!(repeated["added"][0]["entry_number"], entry["entry_number"]);
     assert_eq!(repeated["added"][0].get("access_code"), None, "{repeated}");
+    assert_eq!(repeated["added"][0].get("entry_url"), None, "{repeated}");
+    let link = entry["entry_url"].as_str().expect("the link");
+    let code = link.strip_prefix(&format!("{PUBLIC_URL}candidate/#"));
+    assert_eq!(code, entry["access_code"].as_str(), "{added}");
     let entered = instance.enter(&entry["access_code"]).await;
     assert_eq!(entered.status(), StatusCode::CREATED, "{}", entered.text());
     let entered: Value = entered.json();
