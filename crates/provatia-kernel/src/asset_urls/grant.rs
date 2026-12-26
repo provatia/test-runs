@@ -7,8 +7,7 @@
 //! Every candidate of a delivery receives the same grant within an hour, so
 //! a content delivery network serves their repeated requests.
 
-use hmac::{Hmac, KeyInit, Mac};
-use sha2::Sha256;
+use aws_lc_rs::hmac;
 use time::{Duration, OffsetDateTime};
 
 use crate::id::{DeliveryId, TenantId};
@@ -38,9 +37,10 @@ impl Grant {
     #[must_use]
     pub fn sign(&self, key: &[u8]) -> String {
         let unsigned = self.unsigned();
+        let signature = hmac::sign(&signing_key(key), unsigned.as_bytes());
         format!(
             "{unsigned}.{}",
-            base16ct::lower::encode_string(&mac(key, &unsigned).finalize().into_bytes())
+            base16ct::lower::encode_string(signature.as_ref())
         )
     }
 
@@ -102,17 +102,16 @@ impl Unverified {
     /// The grant, if its signature verifies under `key`.
     #[must_use]
     pub(crate) fn verify(self, key: &[u8]) -> Option<Grant> {
-        mac(key, &self.grant.unsigned())
-            .verify_slice(&self.signature)
+        let unsigned = self.grant.unsigned();
+        hmac::verify(&signing_key(key), unsigned.as_bytes(), &self.signature)
             .ok()
             .map(|()| self.grant)
     }
 }
 
-fn mac(key: &[u8], unsigned: &str) -> Hmac<Sha256> {
-    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC takes a key of any length");
-    mac.update(unsigned.as_bytes());
-    mac
+/// The tenant's asset key `key`, as it signs and verifies.
+fn signing_key(key: &[u8]) -> hmac::Key {
+    hmac::Key::new(hmac::HMAC_SHA256, key)
 }
 
 /// The whole hours from the Unix epoch to `now`.
@@ -157,6 +156,19 @@ mod tests {
             None,
             "a grant with a part after its signature"
         );
+    }
+
+    /// The signature is what `openssl dgst -sha256 -mac HMAC` gives for the
+    /// rest, so that every release takes the grants of the one before.
+    #[test]
+    fn a_grant_signed_by_another_program_verifies_and_is_written_the_same() {
+        let written = concat!(
+            "ten_01m92pkxq2ebc9va3d6mefk9v4.dlv_01m92pkxq2ebc9va3d6mefk9v5.10.",
+            "c0c47e05a8ef3f89d67d5d7d576da06e92d56b93dabc374b392f75754489d55b",
+        );
+        let signed = Grant::parse(written).expect("a signed grant parses");
+        let grant = signed.verify(&KEY).expect("its signature verifies");
+        assert_eq!(grant.sign(&KEY), written);
     }
 
     /// kernel/candidate-session#URL used in the next hour

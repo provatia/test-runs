@@ -33,11 +33,6 @@ pub(crate) const KEY_LIFETIME: Duration = Duration::from_hours(24);
 pub(crate) struct IdempotencyKey(Option<String>);
 
 impl IdempotencyKey {
-    /// The key of a request with `headers`.
-    fn from_headers(headers: &HeaderMap) -> Result<Self, ApiError> {
-        Ok(Self(idempotency_key(headers)?))
-    }
-
     /// Claims the key, in the transaction that will create or act on
     /// `resource`, for the request with `fingerprint`. Without a key every
     /// request is new.
@@ -71,63 +66,6 @@ impl IdempotencyKey {
     ) -> Result<Claim, ApiError> {
         self.claim_among(transaction, Keys::Operator, fingerprint, resource)
             .await
-    }
-
-    /// Claims the key among `keys`, as [`Self::claim`] describes.
-    async fn claim_among(
-        &self,
-        transaction: &mut Transaction,
-        keys: Keys,
-        fingerprint: &[u8],
-        resource: Uuid,
-    ) -> Result<Claim, ApiError> {
-        let Some(key) = &self.0 else {
-            return Ok(Claim::New);
-        };
-        // An expired key is claimed anew. One in use is locked as it is
-        // found, so it is still there to be read (PostgreSQL, "INSERT", "ON
-        // CONFLICT Clause").
-        let (claim, earlier) = match keys {
-            Keys::Tenant(tenant) => (
-                sqlx::query(
-                    "INSERT INTO idempotency_keys AS held (tenant_id, key, request_hash, resource_id)
-                     VALUES ($1, $2, $3, $4)
-                     ON CONFLICT (tenant_id, key) DO UPDATE
-                     SET request_hash = excluded.request_hash, resource_id = excluded.resource_id,
-                         version = NULL, created_at = now()
-                     WHERE held.created_at < now() - $5",
-                )
-                .bind(tenant.uuid()),
-                "SELECT request_hash, resource_id FROM idempotency_keys WHERE key = $1",
-            ),
-            Keys::Operator => (
-                sqlx::query(
-                    "INSERT INTO operator_idempotency_keys AS held (key, request_hash, resource_id)
-                     VALUES ($1, $2, $3)
-                     ON CONFLICT (key) DO UPDATE
-                     SET request_hash = excluded.request_hash, resource_id = excluded.resource_id,
-                         created_at = now()
-                     WHERE held.created_at < now() - $4",
-                ),
-                "SELECT request_hash, resource_id FROM operator_idempotency_keys WHERE key = $1",
-            ),
-        };
-        let claimed = claim
-            .bind(key)
-            .bind(fingerprint)
-            .bind(resource)
-            .bind(KEY_LIFETIME)
-            .execute(&mut **transaction)
-            .await?
-            .rows_affected();
-        if claimed == 1 {
-            return Ok(Claim::New);
-        }
-        let (request_hash, resource): (Vec<u8>, Uuid) = sqlx::query_as(earlier)
-            .bind(key)
-            .fetch_one(&mut **transaction)
-            .await?;
-        repeated(&request_hash, fingerprint, resource).map(Claim::Repeat)
     }
 
     /// The resource an earlier request with the key and `fingerprint`
@@ -201,6 +139,68 @@ impl IdempotencyKey {
         transaction: &mut Transaction,
     ) -> Result<Option<Uuid>, sqlx::Error> {
         Ok(self.load(transaction).await?.map(|(_, resource)| resource))
+    }
+
+    /// The key of a request with `headers`.
+    fn from_headers(headers: &HeaderMap) -> Result<Self, ApiError> {
+        Ok(Self(idempotency_key(headers)?))
+    }
+
+    /// Claims the key among `keys`, as [`Self::claim`] describes.
+    async fn claim_among(
+        &self,
+        transaction: &mut Transaction,
+        keys: Keys,
+        fingerprint: &[u8],
+        resource: Uuid,
+    ) -> Result<Claim, ApiError> {
+        let Some(key) = &self.0 else {
+            return Ok(Claim::New);
+        };
+        // An expired key is claimed anew. One in use is locked as it is
+        // found, so it is still there to be read (PostgreSQL, "INSERT", "ON
+        // CONFLICT Clause").
+        let (claim, earlier) = match keys {
+            Keys::Tenant(tenant) => (
+                sqlx::query(
+                    "INSERT INTO idempotency_keys AS held (tenant_id, key, request_hash, resource_id)
+                     VALUES ($1, $2, $3, $4)
+                     ON CONFLICT (tenant_id, key) DO UPDATE
+                     SET request_hash = excluded.request_hash, resource_id = excluded.resource_id,
+                         version = NULL, created_at = now()
+                     WHERE held.created_at < now() - $5",
+                )
+                .bind(tenant.uuid()),
+                "SELECT request_hash, resource_id FROM idempotency_keys WHERE key = $1",
+            ),
+            Keys::Operator => (
+                sqlx::query(
+                    "INSERT INTO operator_idempotency_keys AS held (key, request_hash, resource_id)
+                     VALUES ($1, $2, $3)
+                     ON CONFLICT (key) DO UPDATE
+                     SET request_hash = excluded.request_hash, resource_id = excluded.resource_id,
+                         created_at = now()
+                     WHERE held.created_at < now() - $4",
+                ),
+                "SELECT request_hash, resource_id FROM operator_idempotency_keys WHERE key = $1",
+            ),
+        };
+        let claimed = claim
+            .bind(key)
+            .bind(fingerprint)
+            .bind(resource)
+            .bind(KEY_LIFETIME)
+            .execute(&mut **transaction)
+            .await?
+            .rows_affected();
+        if claimed == 1 {
+            return Ok(Claim::New);
+        }
+        let (request_hash, resource): (Vec<u8>, Uuid) = sqlx::query_as(earlier)
+            .bind(key)
+            .fetch_one(&mut **transaction)
+            .await?;
+        repeated(&request_hash, fingerprint, resource).map(Claim::Repeat)
     }
 
     /// The fingerprint and the resource of the earlier request with the key
