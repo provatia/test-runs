@@ -18,15 +18,19 @@ pub(crate) struct Cited<T> {
 }
 
 /// What a value rests on: the members it has beside its own.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Grounds {
     /// The documents it is drawn from.
     #[serde(default)]
-    pub(crate) cites: Vec<Citation>,
+    cites: Vec<Citation>,
     /// In place of `cites`, for a value that the owner keeps to itself and a
-    /// reference simulation needs: the reason.
-    pub(crate) placeholder: Option<String>,
+    /// reference simulation needs.
+    pub(crate) placeholder: Option<Placeholder>,
+    /// The documents that were looked through for what a journey sheet is
+    /// asked and the owner does not say, which is then no value.
+    #[serde(skip)]
+    unsaid: Vec<String>,
     /// The demands of `demands.json` that it makes.
     #[serde(default, deserialize_with = "listed")]
     pub(crate) demands: Vec<String>,
@@ -39,12 +43,25 @@ pub(crate) struct Grounds {
     pub(crate) unquoted: Vec<f64>,
 }
 
+/// Why a value is one that its owner keeps to itself.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Placeholder {
+    /// What the owner does not publish, and what the reference simulation
+    /// takes instead. That of a fact which only news tells begins with
+    /// `Unconfirmed: ` and names the source.
+    pub(crate) reason: String,
+    /// The documents that were looked through for the value.
+    #[serde(default)]
+    pub(crate) sought: Vec<String>,
+}
+
 /// A place in a document of the owner.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Citation {
+struct Citation {
     /// Its key in the `documents` of the format sheet.
-    pub(crate) document: String,
+    document: String,
     /// The page, the article, or the section, as the document numbers it.
     #[expect(dead_code, reason = "people read it")]
     at: String,
@@ -71,6 +88,13 @@ impl Grounds {
         }
     }
 
+    /// The key of each document that it names.
+    pub(crate) fn documents(&self) -> impl Iterator<Item = &String> {
+        let cited = self.cites.iter().map(|of| &of.document);
+        let sought = self.placeholder.iter().flat_map(|of| &of.sought);
+        cited.chain(sought).chain(&self.unsaid)
+    }
+
     /// The numbers that its quotes and its note write in digits, each with a
     /// comma, and with a point, as what parts thousands.
     fn numbers(&self) -> Vec<f64> {
@@ -89,23 +113,23 @@ impl Grounds {
 }
 
 /// The numbers of a value of `members` that a candidate is told as they
-/// stand, but for 0: its seconds, the ends of a scale, and the least score of
-/// a pass and of each level. Each has the forms in which its owner may write
-/// it, a time in minutes and hours too.
+/// stand, but for 0: its seconds, the numbers of a scale, the least score of a
+/// pass, and each number of a table. Each has the forms in which its owner
+/// may write it, a time in minutes and hours too.
 fn told(members: &Map<String, Value>) -> Vec<(f64, Vec<f64>)> {
-    let is_range = members
-        .keys()
-        .all(|name| name == "minimum" || name == "maximum");
+    let mut names = members.keys();
+    let is_range = names.all(|name| ["minimum", "maximum", "unanswered"].contains(&name.as_str()));
     let told = members
         .iter()
         .flat_map(|(name, value)| match name.as_str() {
-            "minimum" | "maximum" if is_range => vec![(value.as_f64(), 1.0)],
+            "minimum" | "maximum" | "unanswered" if is_range => vec![(value.as_f64(), 1.0)],
             "seconds" | "preparationSeconds" | "responseSeconds" | "silentSeconds" => {
                 vec![(value.as_f64(), 60.0)]
             }
             "table" => {
                 let rows = value.as_array().into_iter().flatten();
-                rows.map(|row| (row[0].as_f64(), 1.0)).collect()
+                let numbers = rows.flat_map(|row| [row[0].as_f64(), row[1].as_f64()]);
+                numbers.map(|number| (number, 1.0)).collect()
             }
             _ => Vec::new(),
         });
@@ -139,13 +163,19 @@ impl<T> DerefMut for Cited<T> {
     }
 }
 
-/// What each value of `sheet` rests on that cites or is a placeholder, by
-/// its JSON Pointer.
+/// What each value of `sheet` rests on that cites, is a placeholder, or is
+/// left unsaid, by its JSON Pointer.
 pub(crate) fn grounds(sheet: &Value) -> Result<Vec<(String, Grounds)>, String> {
     let mut found = Vec::new();
     let below: Vec<(String, &Value)> = match sheet {
         Value::Object(members) => {
-            if members.contains_key("cites") || members.contains_key("placeholder") {
+            if let Some(documents) = members.get("unsaid") {
+                let grounds = Grounds {
+                    unsaid: read(documents.clone())?,
+                    ..Grounds::default()
+                };
+                found.push((String::new(), grounds));
+            } else if members.contains_key("cites") || members.contains_key("placeholder") {
                 found.push((String::new(), Grounds::take(&mut members.clone())?));
             }
             let members = members.iter();

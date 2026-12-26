@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { checkAnswers, endTest } from "@provatia/player-testing/end-test";
+import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import { closeExamination } from "../../steps/staff.ts";
@@ -10,7 +10,7 @@ import {
 } from "../steps/delivery.ts";
 import {
   answer,
-  endControl,
+  endPart,
   expectPlace,
   newPage,
   publishExamination,
@@ -42,33 +42,50 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 const CUT_LABEL =
   "3 × kebutuhan, Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13";
 
-/** The number of questions of Seleksi Lanjutan, after SKD. */
-const FURTHER = 30;
+/** The number of the last question of TPA and TBI, which follow SKD, and of the psychological test. */
+const [TPA_TBI, PSYCHOLOGY] = [QUESTIONS + 25, QUESTIONS + 30] as const;
+
+/** Goes on from the break on `page` to the psychological test. */
+async function endBreak(page: Page): Promise<void> {
+  await expect(page.getByText(/^Petunjuk bagian berikutnya\./)).toBeVisible();
+  await page.locator('provatia-navigation [part="next"]').click();
+}
+
+/** Answers with `A` each question of the part on `page`, from `first` to `last`. */
+async function answerPart(
+  page: Page,
+  first: number,
+  last: number,
+): Promise<void> {
+  for (let number = first; number <= last; number += 1) {
+    await expectPlace(page, number, last);
+    await answer(page, "A");
+    if (number < last) {
+      await page.locator('[part="next"]').click();
+    }
+  }
+}
 
 /**
  * Answers each question of SKD on `page` from the first, with the option
- * `chosen` gives it, ends SKD, and answers each of Seleksi Lanjutan with
- * `A`, and ends the test.
+ * `chosen` gives it, and each of TPA and TBI and of the psychological test,
+ * and ends the test.
  */
 async function takeTest(
   page: Page,
   chosen: (key: string) => string,
 ): Promise<void> {
   await answerEach(page, QUESTIONS, chosen);
-  await checkAnswers(page);
-  await endControl(page).click();
-  for (let index = 1; index <= FURTHER; index += 1) {
-    await expectPlace(page, QUESTIONS + index, QUESTIONS + FURTHER);
-    await answer(page, "A");
-    if (index < FURTHER) {
-      await page.locator('[part="next"]').click();
-    }
-  }
+  await endPart(page);
+  await answerPart(page, QUESTIONS + 1, TPA_TBI);
+  await endPart(page);
+  await endBreak(page);
+  await answerPart(page, TPA_TBI + 1, PSYCHOLOGY);
   await endTest(page);
   await expectPage(page, "Done. All your answers are saved.");
 }
 
-test("a candidate of Seleksi Kedinasan takes SKD and Seleksi Lanjutan of PKN STAN, ends, and reads the result, as the journey sheet says", async ({
+test("a candidate of Seleksi Kedinasan takes SKD and the two sittings of Seleksi Lanjutan of PKN STAN, ends, and reads the result, as the journey sheet says", async ({
   browser,
   runs,
 }) => {
@@ -160,9 +177,11 @@ test("three times the places of Seleksi Kedinasan pass its cut, and every entry 
     test: "Seleksi Kedinasan",
     label: CUT_LABEL,
     end: async (page) => {
-      await checkAnswers(page);
-      await endControl(page).click();
-      await expectPlace(page, QUESTIONS + 1, QUESTIONS + FURTHER);
+      await endPart(page);
+      await expectPlace(page, QUESTIONS + 1, TPA_TBI);
+      await endPart(page);
+      await endBreak(page);
+      await expectPlace(page, TPA_TBI + 1, PSYCHOLOGY);
       await endTest(page);
     },
   });

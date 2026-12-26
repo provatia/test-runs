@@ -1,4 +1,43 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Participants come an hour before the test.",
+      "cites": [
+        {
+          "document": "PP26",
+          "at": "p. 36, sample card",
+          "quote": "Peserta harus hadir 1 jam sebelum ujian dimulai."
+        }
+      ],
+      "note": "No document of Panitia SNPMB read says what becomes of whoever is late; its centres let nobody in after the start (programmes/README.md, Unconfirmed)."
+    },
+    "identity": {
+      "statement": "They bring their participant card, a certificate of their school that they are in its last year, or their diploma, and an identity card or a driving licence.",
+      "cites": [
+        {
+          "document": "PP26",
+          "at": "p. 36, sample card, angka 1",
+          "quote": "Identitas diri lain seperti KTP atau SIM"
+        }
+      ]
+    },
+    "calculator": { "unsaid": ["I27", "WP26", "PP26", "FAQ"] },
+    "paper": { "unsaid": ["I27", "WP26", "PP26", "FAQ"] },
+    "notes": { "unsaid": ["I27", "WP26", "PP26", "FAQ"] },
+    "marks": { "unsaid": ["I27", "WP26", "PP26", "FAQ"] },
+    "devices": {
+      "statement": "The computers are those of the Pusat UTBK to which the candidate is assigned.",
+      "cites": [
+        {
+          "document": "FAQ",
+          "at": "answer on the schedule of the test",
+          "quote": "Kemudian sistem akan menentukan Pusat UTBK dan jadwal UTBK dari peserta."
+        }
+      ]
+    },
+    "breaks": { "$ref": "#/screens/2/statements/0" },
+    "leaving": { "unsaid": ["I27", "WP26", "PP26", "FAQ"] }
+  },
   "screens": [
     {
       "screen": "Pemeriksaan identitas",

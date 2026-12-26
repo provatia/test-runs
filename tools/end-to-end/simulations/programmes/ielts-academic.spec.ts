@@ -9,5 +9,11 @@ test("a candidate of IELTS Academic takes Listening, Reading, and Writing in one
     programme: "ielts-academic",
     test: "IELTS Academic",
     lastTask: 82,
+    scores: [
+      ["CEFR", "B1"],
+      ["Listening", "2 of 9"],
+      ["Reading", "1.5 of 9"],
+      ["Writing", "9 of 9"],
+    ],
   });
 });

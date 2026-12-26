@@ -3,7 +3,11 @@ import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import { closeExamination, giveNeeded } from "../../steps/staff.ts";
-import { deliveryRuns, noQuestionBeforeStart } from "../steps/delivery.ts";
+import {
+  deliveryRuns,
+  entriesOf,
+  noQuestionBeforeStart,
+} from "../steps/delivery.ts";
 import {
   answer,
   endControl,
@@ -42,6 +46,10 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 /** The number of questions of SKB. */
 const QUESTIONS = 100;
 
+/** What a candidate reads the final score of both stages by. */
+const FINAL_SCORE =
+  "Nilai akhir (jika ada psikotes: perkiraan simulasi, simulation estimate)";
+
 /**
  * Answers each question on `page` from the first, with the option that
  * `chosen` gives its key, and ends the test.
@@ -76,6 +84,21 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
   // The SKD scores of the two, which the final score weighs.
   await giveNeeded(administrator, id, ANI, { scores: { "Nilai SKD": "440" } });
   await giveNeeded(administrator, id, BUDI, { scores: { "Nilai SKD": "550" } });
+  // Neither takes the psychological test, so neither has an interview, which
+  // a result would await.
+  for (const entry of await entriesOf(administrator, id)) {
+    const given = await administrator.request.put(
+      `/v1/examinations/${id}/entries/${entry.id}/outcomes/WAWANCARA`,
+      {
+        headers: {
+          Origin: new URL(administrator.url()).origin,
+          "If-Match": "*",
+        },
+        data: { value: null },
+      },
+    );
+    expect(given.status(), await given.text()).toBe(200);
+  }
 
   // Ani enters, admitted by her code, and starts the attempt.
   const ani = await newPage(browser);
@@ -129,7 +152,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
     releasedAtOpening: 1,
     columns: [
       ["Total", 500],
-      ["Nilai akhir", 100],
+      [FINAL_SCORE, 100],
     ],
     rows: [
       ["500", "92"],
@@ -139,7 +162,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
   });
   await expectResult(ani, codeOf(ANI), "500 of 500");
   await runs.run("final score read", async () => {
-    await expect(ani.locator(".values dt")).toHaveText(["Nilai akhir"]);
+    await expect(ani.locator(".values dt")).toHaveText([FINAL_SCORE]);
     await expect(ani.locator(".values dd")).toHaveText([/^92\s+of 100$/]);
   });
   await reportRuns(

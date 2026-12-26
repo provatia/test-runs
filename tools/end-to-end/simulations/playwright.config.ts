@@ -8,8 +8,8 @@ import { PLATFORM_CONFIGURATION } from "../steps/platform-configuration.ts";
  * assessment platform `setup.ts` serves.
  */
 export const SIMULATION_CONFIGURATION = defineConfig(PLATFORM_CONFIGURATION, {
-  // A candidate answers every question of a test, and the 20 of EPS-TOPIK's
-  // Listening hold them for at least 20 s each.
+  // A candidate goes through a whole test, which took up to 3 minutes on a
+  // machine with nothing else to do.
   timeout: 600_000,
   // What fails in this many of the tests fails in most: the rest of the run,
   // each waiting for a screen that does not come, says nothing more.

@@ -10,7 +10,11 @@ import {
   newPage,
   publishExamination,
 } from "../../steps/simulation.ts";
-import { expectOptions } from "../steps/question-screen.ts";
+import {
+  expectOptions,
+  playsOnRun,
+  sharedPlaysOnceRun,
+} from "../steps/question-screen.ts";
 import {
   resultLaterRun,
   scoresReadRun,
@@ -23,7 +27,7 @@ const MARK = crypto.randomUUID().slice(0, 8);
 
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 
-test("a candidate of JLPT N5 reads kanji with their readings, takes the three parts, and reads the scaled scores, whether they passed, and the share of each area once released, as the journey sheet says", async ({
+test("a candidate of JLPT N5 reads kanji with their readings, takes the three parts, hears the recording of Listening play on through its questions, and reads the scaled scores, whether they passed, and the share of each area once released, as the journey sheet says", async ({
   browser,
   runs,
 }) => {
@@ -59,6 +63,9 @@ test("a candidate of JLPT N5 reads kanji with their readings, takes the three pa
     ).toBeVisible();
   });
   await endPart(ani);
+  // Listening, from question 44 of 67.
+  await playsOnRun(runs, ani, 45, 67);
+  await sharedPlaysOnceRun(runs, ani);
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
 
