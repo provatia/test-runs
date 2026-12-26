@@ -458,6 +458,8 @@ export const INDONESIAN: typeof ENGLISH = {
       wouldChangeNothing: "Tidak ada yang berubah",
       registers: (count) => `${shown(count)} di antaranya ikut didaftarkan.`,
       same: (count) => `${shown(count)} baris sama dengan yang sudah ada.`,
+      stayWithdrawn: (count) =>
+        `${shown(count)} orang di daftar ini sudah dikeluarkan dan tetap begitu.`,
       newRooms: (count, rooms) => `${shown(count)} ruang baru: ${rooms}.`,
       usualRoom: (room) =>
         `Yang tidak punya ruang di daftar ini masuk ke ${room}.`,

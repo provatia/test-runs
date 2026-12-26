@@ -135,13 +135,14 @@ function partsNamed(
 
 /** What `answers` did together. */
 function together(answers: readonly TakenList[]): TakenList {
-  const all = (count: "entered" | "registered" | "released" | "unchanged") =>
+  const all = (count: keyof Omit<TakenList, "changes">) =>
     answers.reduce((sum, answer) => sum + answer[count], 0);
   return {
     entered: all("entered"),
     registered: all("registered"),
     released: all("released"),
     unchanged: all("unchanged"),
+    withdrawn: all("withdrawn"),
     changes: answers.flatMap(({ changes }) => changes),
   };
 }
@@ -209,7 +210,8 @@ function ToTake({
   const say = useToast();
   const taking = useOperation();
   const [reason, setReason] = useState("");
-  const { entered, registered, unchanged, released, changes } = preview;
+  const { entered, registered, unchanged, withdrawn, released, changes } =
+    preview;
   const { list } = words;
   const rules = { [REASON]: words.scoreReasonRule };
   const reasonError = errorAt(taking.refusal, rules, REASON);
@@ -272,6 +274,7 @@ function ToTake({
           {[
             ...(registered === 0 ? [] : [list.registers(registered)]),
             ...(unchanged === 0 ? [] : [list.same(unchanged)]),
+            ...(withdrawn === 0 ? [] : [list.stayWithdrawn(withdrawn)]),
             ...(isNothing ? [] : [notYet(file)]),
           ].join(" ")}
         </p>

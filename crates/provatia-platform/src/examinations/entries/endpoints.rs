@@ -26,7 +26,10 @@ use super::{Entry, EntryQuery, EntryState, given_scores};
 use crate::access::Scope;
 use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once, authorized, change, held_scopes, preview};
+use crate::api::change::{
+    Access, Changed, act_once, authorize, authorized, change, held_scopes, preview,
+};
+use crate::api::filter_text;
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{
@@ -123,6 +126,11 @@ pub(crate) struct EntryView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     access_code: Option<String>,
+    /// The link that enters with its access code by itself; beside the code
+    /// alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    entry_url: Option<String>,
     /// Whether its candidate's record holds a photo, beside its access code,
     /// for a request with `admission:write`, which reads the photo.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -156,6 +164,7 @@ impl EntryView {
             released_at: entry.released_at,
             room: entry.room,
             access_code: None,
+            entry_url: None,
             has_photo: None,
             created_at: entry.created_at,
         }
@@ -177,6 +186,7 @@ impl EntryView {
         }
         Self {
             access_code: Some(issued.access_code),
+            entry_url: Some(issued.entry_url),
             has_photo: photos.map(|photos| photos.contains(&entry.candidate_record)),
             ..Self::new(entry, None)
         }
@@ -655,6 +665,28 @@ pub(crate) struct EntryFilter {
     /// the test outcome of this identifier, such as `SKD`.
     #[param(nullable = false)]
     without_outcome: Option<String>,
+    /// Only the entry of the candidate with this reference, whose case
+    /// counts, for a request with `candidates:read`.
+    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[param(nullable = false)]
+    reference: Option<String>,
+}
+
+impl EntryFilter {
+    /// The state asked for, or each invalid parameter.
+    fn check(&self) -> Result<Option<EntryState>, Vec<InvalidField>> {
+        let state = filter_state(self.state.clone());
+        let reference = filter_text("reference", self.reference.as_deref());
+        match (state, reference) {
+            (Ok(state), Ok(())) => Ok(state),
+            (state, reference) => Err(state
+                .err()
+                .into_iter()
+                .flatten()
+                .chain(reference.err())
+                .collect()),
+        }
+    }
 }
 
 #[utoipa::path(
@@ -664,13 +696,15 @@ pub(crate) struct EntryFilter {
     tag = "examinations",
     summary = "List the entries of an examination",
     description = "The examination's entries, oldest first, a page at a time, limited to those in a state, in a \
-                   room, and without a score, when given, each with the candidate's name and reference when the request also has \
-                   `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an \
-                   administrator lists the entries their assignments cover alone.",
+                   room, without a score, and of a reference, when given, each with the candidate's name and \
+                   reference when the request also has `candidates:read`. In an examination with rooms, an \
+                   invigilator or a coordinator who is not an administrator lists the entries their assignments \
+                   cover alone.",
     params(("examination" = ExaminationId, Path, description = "The examination"), EntryFilter, PageQuery),
     responses(
         (status = 200, description = "A page of entries", body = Page<EntryView>),
-        (status = 422, description = "The state, the limit, or the cursor is invalid: `invalid_request`"),
+        (status = 403, description = "the staff session or the platform credential lacks `examinations:read`, or, to limit the entries to a reference, `candidates:read`: `missing_scope`"),
+        (status = 422, description = "The state, the reference, the limit, or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
 )]
@@ -682,9 +716,12 @@ pub(crate) async fn list(
     filter: Result<Query<EntryFilter>, QueryRejection>,
 ) -> Result<Json<Page<EntryView>>, ApiError> {
     let Query(filter) = filter?;
-    let (page, in_state) = page?.0.validate_with(filter_state(filter.state))?;
+    let (page, in_state) = page?.0.validate_with(filter.check())?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
+    if filter.reference.is_some() {
+        authorize(state.pool(), organization, actor, Scope::CandidatesRead).await?;
+    }
     let (mut transaction, held) =
         authorized(state.pool(), organization, actor, Scope::ExaminationsRead).await?;
     if examinations::load(&mut transaction, examination)
@@ -701,6 +738,7 @@ pub(crate) async fn list(
             state: in_state,
             rooms: rooms.as_deref(),
             without_outcome: filter.without_outcome.as_deref(),
+            reference: filter.reference.as_deref(),
             page: Some(page),
             ..EntryQuery::of(examination)
         },

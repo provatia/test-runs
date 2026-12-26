@@ -19,7 +19,7 @@ use utoipa::ToSchema;
 
 use super::endpoints::MAX_RECORDS_ENTERED;
 use super::given_scores::{self, GivenScore, GivenScores};
-use super::{Entry, EntryQuery};
+use super::{Entry, EntryQuery, EntryState};
 use crate::access::Scope;
 use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
@@ -132,6 +132,8 @@ pub(crate) struct TakenList {
     registered: usize,
     /// The candidates whose entry was as the list gives it.
     unchanged: usize,
+    /// The candidates whose entry is withdrawn, which it stays.
+    withdrawn: usize,
     /// The entries whose results are released of which it replaces a score.
     released: usize,
     /// Each entry it changed, in the order of the list.
@@ -491,6 +493,9 @@ async fn take(
         entered: added.len(),
         registered: created.len(),
         unchanged: 0,
+        withdrawn: (entries.iter())
+            .filter(|entry| entry.state == EntryState::Withdrawn)
+            .count(),
         released: 0,
         changes: Vec::new(),
     };

@@ -6182,7 +6182,7 @@
           "examinations"
         ],
         "summary": "Disclose the access codes of an examination",
-        "description": "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's number and the link that enters with the code by itself, and to a request with `candidates:read` with its candidate's name and reference, and to one with `admission:write` with whether the candidate's record holds a photo, a page at a time in the order of the entries' identifiers. In an examination with rooms, an invigilator or a coordinator who is not an administrator receives the codes of the entries their assignments cover alone. Each disclosure is recorded in the audit trail.",
+        "description": "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's number and the link that enters with the code by itself, and to a request with `candidates:read` with its candidate's name and reference, and to one with `admission:write` with whether the candidate's record holds a photo, a page at a time in the order of the entries' identifiers, limited to the candidate of a reference, when given, which needs `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an administrator receives the codes of the entries their assignments cover alone. Each disclosure is recorded in the audit trail.",
         "operationId": "disclose_access_codes",
         "parameters": [
           {
@@ -6192,6 +6192,15 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/ExaminationId"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "description": "Only the access code of the candidate with this reference, whose case\ncounts, for a request with `candidates:read`.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -6256,7 +6265,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`",
+            "description": "The staff session or the platform credential lacks `examinations:write`, or, to limit the codes to a reference, `candidates:read`: `missing_scope`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6286,7 +6295,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The reference holds a control character, or the limit or the cursor is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7147,7 +7156,7 @@
           "examinations"
         ],
         "summary": "List the entries of an examination",
-        "description": "The examination's entries, oldest first, a page at a time, limited to those in a state, in a room, and without a score, when given, each with the candidate's name and reference when the request also has `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an administrator lists the entries their assignments cover alone.",
+        "description": "The examination's entries, oldest first, a page at a time, limited to those in a state, in a room, without a score, and of a reference, when given, each with the candidate's name and reference when the request also has `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an administrator lists the entries their assignments cover alone.",
         "operationId": "list_entries",
         "parameters": [
           {
@@ -7181,6 +7190,15 @@
             "name": "without_outcome",
             "in": "query",
             "description": "Only the entries, not withdrawn, that hold no score from elsewhere for\nthe test outcome of this identifier, such as `SKD`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "description": "Only the entry of the candidate with this reference, whose case\ncounts, for a request with `candidates:read`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -7248,7 +7266,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:read`: `missing_scope`",
+            "description": "The staff session or the platform credential lacks `examinations:read`, or, to limit the entries to a reference, `candidates:read`: `missing_scope`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7268,7 +7286,7 @@
             }
           },
           "422": {
-            "description": "The state, the limit, or the cursor is invalid: `invalid_request`",
+            "description": "The state, the reference, the limit, or the cursor is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28591,6 +28609,10 @@
             "maximum": 999999,
             "minimum": 1
           },
+          "entry_url": {
+            "type": "string",
+            "description": "The link that enters with its access code by itself; beside the code\nalone."
+          },
           "has_photo": {
             "type": "boolean",
             "description": "Whether its candidate's record holds a photo, beside its access code,\nfor a request with `admission:write`, which reads the photo."
@@ -33924,6 +33946,10 @@
           "entry": {
             "$ref": "#/components/schemas/EntryId",
             "description": "The entry."
+          },
+          "entry_url": {
+            "type": "string",
+            "description": "The link that enters with the new code by itself; beside the code\nalone."
           }
         }
       },
@@ -35890,6 +35916,7 @@
           "entered",
           "registered",
           "unchanged",
+          "withdrawn",
           "released",
           "changes"
         ],
@@ -35919,6 +35946,11 @@
           "unchanged": {
             "type": "integer",
             "description": "The candidates whose entry was as the list gives it.",
+            "minimum": 0
+          },
+          "withdrawn": {
+            "type": "integer",
+            "description": "The candidates whose entry is withdrawn, which it stays.",
             "minimum": 0
           }
         }
