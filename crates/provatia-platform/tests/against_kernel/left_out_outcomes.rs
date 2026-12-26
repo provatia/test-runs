@@ -6,12 +6,13 @@
 use std::time::Duration;
 
 use provatia_kernel_client::{OutcomeScore, QtiValue, SupplyScores};
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_test_cat_engine::{CLIENT_SECRET, TestCatEngine};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, SendChecked};
+use crate::instance::Answer;
 use crate::publications::{Draft, credentials};
 use crate::release_at_completion::{answer, started};
 use crate::support::{Published, adaptive_package, end, the_attempt, within, work_due};
@@ -63,8 +64,19 @@ const WEIGHTED: &str = r#"<qti-outcome-processing><qti-set-outcome-value identif
 /// the outcome processing `processing`, whose one attempt the close ended
 /// before its engine reported any outcome.
 async fn without(declared: &str, processing: &str) -> (Published, String) {
+    let kernel_url = provatia_kernel_testing::kernel_url();
+    without_through(kernel_url.as_str(), declared, processing).await
+}
+
+/// As [`without`], on an instance that reaches the kernel at `kernel_url`, as
+/// through a proxy.
+async fn without_through(
+    kernel_url: &str,
+    declared: &str,
+    processing: &str,
+) -> (Published, String) {
     let engine = TestCatEngine::start().await;
-    let draft = Draft::of(&package(&engine, declared, processing)).await;
+    let draft = Draft::through(kernel_url, &package(&engine, declared, processing)).await;
     let published = draft
         .published_with(&credentials(&engine, CLIENT_SECRET))
         .await;
@@ -89,15 +101,16 @@ async fn give(published: &Published, session: &str, outcome: &str, value: &Value
     send(published, session, outcome, &json!({ "value": value })).await
 }
 
-/// The answer to `session` sending `body` to give `outcome` of the one attempt.
+/// The answer to `session` sending `body` to give `outcome` of the one
+/// attempt, made on its result as it is read now.
 async fn send(published: &Published, session: &str, outcome: &str, body: &Value) -> Answer {
     let attempt = the_attempt(published).await;
-    let path = format!("/v1/attempts/{attempt}/result/outcomes/{outcome}");
+    let result = format!("/v1/attempts/{attempt}/result");
+    let tag = published.instance.tag_of(&result, session).await;
+    let path = format!("{result}/outcomes/{outcome}");
     published
         .instance
-        .with_session(Method::PUT, &path, session)
-        .json(body)
-        .send_checked()
+        .replace_score((Method::PUT, &path), session, tag.as_deref(), body)
         .await
 }
 
@@ -157,6 +170,58 @@ async fn an_ability_the_engine_left_out_holds_the_release_back_until_staff_give_
     let unchanged = result(&published, &administrator).await;
     assert_eq!(unchanged["revisions"], settled["revisions"]);
     assert_eq!(recorded(&published, "outcome.supply").await.len(), 1);
+}
+
+/// platform/results#Two people give one ability at the same moment
+#[tokio::test]
+async fn of_two_abilities_given_at_once_one_is_taken_and_the_other_refused() {
+    let proxy = RecordingProxy::start().await;
+    let (published, administrator) = without_through(proxy.url().as_str(), ABILITY, "").await;
+    let colleague = published
+        .staff_session("budi@example.org", &[Role::Administrator])
+        .await;
+    let attempt = the_attempt(&published).await;
+    let read = format!("/v1/attempts/{attempt}/result");
+    let path = format!("{read}/outcomes/THETA");
+    let tag = published.instance.tag_of(&read, &administrator).await;
+    let give = async |session: &str, value: f64| {
+        let (request, body) = ((Method::PUT, path.as_str()), json!({ "value": value }));
+        published
+            .instance
+            .replace_score(request, session, tag.as_deref(), &body)
+            .await
+    };
+
+    let sent = proxy.hold_change("/result/scores");
+    let (late, taken) = tokio::join!(give(&administrator, 0.7), async {
+        sent.arrived().await;
+        let taken = give(&colleague, 0.9).await;
+        sent.release();
+        taken
+    });
+    let after = give(&administrator, 0.7).await;
+    let again = give(&administrator, 0.9).await;
+
+    assert_eq!(taken.status(), StatusCode::OK, "{}", taken.text());
+    for refused in [late, after] {
+        assert_eq!(refused.status(), StatusCode::PRECONDITION_FAILED);
+        assert_eq!(refused.json::<Value>()["code"], "precondition_failed");
+    }
+    // What the result holds is given, whoever asks for it.
+    assert_eq!(again.status(), StatusCode::OK, "{}", again.text());
+    let settled = result(&published, &administrator).await;
+    let revisions = settled["revisions"].as_array().expect("the revisions");
+    assert_eq!(revisions.len(), 2, "{settled}");
+    assert_eq!(
+        revisions[1]["given"][0]["after"],
+        json!({ "base": { "float": 0.9 } })
+    );
+    assert_eq!(recorded(&published, "outcome.supply").await.len(), 1);
+    let asked: i64 = sqlx::query_scalar("SELECT count(*) FROM unconfirmed_records")
+        .fetch_one(&published.instance.database.pool)
+        .await
+        .expect("what was asked of the kernel");
+    assert_eq!(asked, 0);
 }
 
 /// platform/results#Final score before a score from elsewhere is given
@@ -279,9 +344,20 @@ async fn an_ability_the_engine_sets_makes_the_result_final() {
 #[tokio::test]
 async fn an_outcome_the_kernel_took_whose_commit_was_lost_is_in_the_audit_trail() {
     let (published, administrator) = without(ABILITY, "").await;
-    let database = &published.instance.database;
+    let instance = &published.instance;
+    let read = format!("/v1/attempts/{}/result", the_attempt(&published).await);
+    let tag = instance.tag_of(&read, &administrator).await;
+    let (request, given) = (format!("{read}/outcomes/THETA"), json!({ "value": 0.7 }));
+    let database = &instance.database;
     database.fail_commits_writing("audit_records").await;
-    let failed = give(&published, &administrator, "THETA", &json!(0.7)).await;
+    let failed = instance
+        .replace_score(
+            (Method::PUT, &request),
+            &administrator,
+            tag.as_deref(),
+            &given,
+        )
+        .await;
     assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
     database.allow_commits_writing("audit_records").await;
     let taken = result(&published, &administrator).await;

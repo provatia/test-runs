@@ -16,9 +16,9 @@ use serde_json::{Value, json};
 
 use crate::instance::{Answer, Instance, PUBLIC_URL, SECRET_KEY, SendChecked, Served};
 use crate::support::{
-    EXECUTABLE, OTHER_KEY, Published, access_codes, adaptive_package, every_row,
+    EXECUTABLE, OTHER_KEY, Published, Unserved, access_codes, adaptive_package, every_row,
     examination_with_entries, from_now, kernel, numbered_package, open_window, organization_of,
-    publish, signed_in, with_document,
+    publish, signed_in_to, with_document,
 };
 
 /// A draft examination of one entry, of the test of a package, and who
@@ -57,7 +57,15 @@ impl Draft {
 
     /// The draft of the test of the package of `files`.
     pub(crate) async fn of(files: &[(String, Vec<u8>)]) -> Self {
-        let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
+        Self::through(provatia_kernel_testing::kernel_url().as_str(), files).await
+    }
+
+    /// As [`Self::of`], on an instance that reaches the kernel at
+    /// `kernel_url`, as through a proxy.
+    pub(crate) async fn through(kernel_url: &str, files: &[(String, Vec<u8>)]) -> Self {
+        let roles = &[Role::Author, Role::Invigilator];
+        let (instance, session, credential) =
+            signed_in_to(Unserved::new(kernel_url).await, roles).await;
         let examination =
             examination_with_entries(&instance, &session, (files, 1), &open_window()).await;
         Self {
