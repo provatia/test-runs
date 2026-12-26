@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the score report of a released result: a numbered document that its candidate downloads, signed under a key of the organisation, with a QR code that opens a public page showing what the report shows, so that whoever holds it can verify it.
+Defines the score report of a released result: a numbered document that its candidate and staff download, signed under a key of the organisation, with a QR code that opens a public page showing what the report shows, so that whoever holds it can verify it.
 
 ## Requirements
 
@@ -212,6 +212,72 @@ An entry token of a released entry SHALL download each report issued for the ent
 - **WHEN** an entry token asks for a report issued for another entry
 - **THEN** the assessment platform answers 404, as for a number of no report
 
+### Requirement: Download said beside the result
+The page of a released result SHALL say beside it that the report it downloads is awaited, and, where it is not downloaded, that it is not; of a report withdrawn since the page was opened, it SHALL say so, and that the access code shows the result as it is now. In Safe Exam Browser, which leaves a download on the computer of the room or refuses it, the page SHALL offer none, and SHALL say that the access code downloads the report in the candidate's own browser.
+
+#### Scenario: Report not downloaded
+- **WHEN** the assessment platform answers a candidate's download with 503, and answers the next
+- **THEN** the page says beside the result that the report could not be downloaded, keeps the result, and downloads the report at a second press
+
+#### Scenario: Report withdrawn while the page is open
+- **WHEN** a candidate opens the page of a result, a correction withdraws its report and issues another, and the candidate then downloads the first
+- **THEN** the page says beside the result that the report was withdrawn, and to enter the same code again
+
+#### Scenario: Report in Safe Exam Browser
+- **WHEN** a candidate reads a released result that has a report in Safe Exam Browser
+- **THEN** the page offers no download, and says that the same code downloads the report in the candidate's own browser
+
+### Requirement: Report downloaded by staff
+A request with `results:read` SHALL download each issued report of the organisation by its number, as the PDF document that its candidate downloads, in the language and the time zone the request names.
+
+#### Scenario: Report printed for its candidate
+- **WHEN** a staff member with `results:read` downloads the report 7K3M9QX2T4HW8RNC, and its candidate does, both in Indonesian and in the time zone `Asia/Jakarta`
+- **THEN** both receive the same PDF document
+
+#### Scenario: Report no longer issued
+- **WHEN** a staff member with `results:read` asks for the document of a report that is withdrawn, of one that another organisation issued, and of a number of no report
+- **THEN** each is refused with the same 404
+
+### Requirement: Reports of an examination in one document
+A request with `results:read` SHALL download the issued reports of a published or closed examination, or of one of its rooms, as one PDF document to print: a page for each report, as "Report downloaded by staff" gives it, in the order of the entry numbers. The assessment platform SHALL record the download in the audit trail. One document SHALL hold at most 10,000 reports; the assessment platform SHALL refuse more with 422 and `too_many_reports`.
+
+#### Scenario: Reports of a room printed
+- **WHEN** a staff member with `results:read` downloads the reports of an examination, in which the entries 5, 10, 11, and 12 have one, and then those of the room "Lab 3", in which the entry 11 sits alone
+- **THEN** the first document holds the reports of these entries in this order, each on its page, the second that of the entry 11 alone, and the audit trail records `examination.export_results` twice
+
+#### Scenario: Reports that are not there
+- **WHEN** a staff member with `results:read` asks for the reports of a room in which nobody is entered, and of an examination that issues none
+- **THEN** the first is refused with 404, and the second with 409 and `reports_off`
+
+#### Scenario: More reports than one document holds
+- **WHEN** a staff member with `results:read` downloads the reports of an examination that has 10,000, of the same one once it has 10,001, and then those of its room "Lab 3", which has one
+- **THEN** the first download begins, the second is refused with 422 and `too_many_reports`, and the third holds the report of the room
+
+### Requirement: Candidates without a report listed
+Before the reports, the document of an examination or of a room SHALL list each of its entries that has none, by its number and its candidate's name and reference, with the reason: withdrawn, no attempt, still writing, ended for misconduct, cancelled by the candidate, not final yet, not released, not issued yet, or with letters that cannot be printed. It SHALL leave out an entry without an attempt in a room that no assignment of the staff member covers.
+
+#### Scenario: Candidates who have none
+- **WHEN** a staff member downloads in Indonesian the reports of an examination in which the entry 1 made no attempt, and the attempt of the entry 7 awaits a mark
+- **THEN** the first page lists 1 with "Tidak mengerjakan" and 7 with "Belum final", each with its candidate's name and reference, and neither has a page
+
+#### Scenario: Absent candidate of another room
+- **WHEN** a staff member with the roles `invigilator` and `results`, assigned to the room "Lab 2" alone, downloads the reports of an examination in whose room "Lab 3" the result of one candidate is not released, and the others, one of them withdrawn, made no attempt
+- **THEN** the document lists the one, and leaves out the others
+
+### Requirement: Letters that no font has
+The PDF document of a report SHALL hold no letter without its glyph. The download of a report with letters that none of the fonts has SHALL be refused with 409 and `report_not_printable`, naming them, and the pages of the candidate and of staff SHALL say that they are to be written in Latin letters.
+
+#### Scenario: Name in letters that no font has
+- **WHEN** the candidate "ᱥᱚᱱᱛᱟᱲ", whose report is issued, or a staff member downloads it, and a staff member downloads the reports of the examination
+- **THEN** each download of the report is refused with 409 and `report_not_printable`, and the document of the examination lists the entry with "Has letters that cannot be printed", a dash in the place of the name
+
+### Requirement: Reports sent as they are drawn
+The assessment platform SHALL read the entries of the document 100 at a time, right before it draws their pages, and SHALL send each page once it is drawn, in a turn of its own, so that the download of another report waits for one page at most of each such document. A failure after the first page SHALL end the answer before its last chunk, which a client reads as incomplete.
+
+#### Scenario: Reports of a large examination
+- **WHEN** a staff member downloads the reports of an examination of 10 entries, and then those of one of 110
+- **THEN** the second takes at most 512 KiB of memory more than the first
+
 ### Requirement: Reports of a withdrawn entry
 When an entry that has an issued report is withdrawn, the assessment platform SHALL withdraw each of its reports within 60 seconds.
 
@@ -227,7 +293,7 @@ To a request with `results:read`, the results of an examination SHALL give, for 
 - **THEN** that entry is listed with both numbers, the first withdrawn and the second issued, each with its times
 
 ### Requirement: Accessibility of the report document
-The PDF document of a report SHALL be tagged, with its text as text, its reading order and its language stated, the strings of the locale the candidate's pages use, and the completion date and the time of issue in the time zone of the browser that downloads it, named beside them.
+The PDF document of a report SHALL be tagged, with its text as text, its reading order and its language stated, the strings of the locale of the pages it is downloaded from, and the completion date and the time of issue in the time zone of the browser that downloads it, named beside them.
 
 #### Scenario: Report read by a screen reader
 - **WHEN** a candidate whose browser prefers Indonesian and whose time zone is `Asia/Jakarta` downloads the report of an attempt completed at 2027-03-14T17:30:00Z, and reads it with a screen reader

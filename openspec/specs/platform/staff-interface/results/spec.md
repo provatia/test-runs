@@ -46,6 +46,17 @@ The screen that corrects a mark SHALL show, above the field of the new value, wh
 - **WHEN** an administrator corrects the mark of an essay for which a marker gave 6 in the outcome `BAND`, and which computes a score of 12 from it
 - **THEN** the screen shows 6 in `BAND`, and not the 12
 
+### Requirement: Score that a colleague changed first
+Where a correction, or a score for a CAT engine, is refused since the score has changed since the screen read it, the screen SHALL say with the refusal the score it has now, who gave it, and why, where they said so, SHALL keep what was entered, and SHALL give the score entered once asked again.
+
+#### Scenario: Score corrected by two people
+- **WHEN** two administrators open the correction of a score of 3, the first corrects it to 4 with the reason "Appeal 2027-014 upheld", and the second then enters 5 and presses Correct the score
+- **THEN** the screen of the second says that the score is 4 now, given by the first for that reason, keeps the 5, and corrects the score to 5 once they press again
+
+#### Scenario: Ability given by two people
+- **WHEN** two administrators open a result that awaits "Ability", the first gives 0.7, and the second then enters 0.9 and presses Give this score
+- **THEN** the screen of the second says that "Ability" is 0.7 now, given by the first, keeps the 0.9, and gives it once they press again
+
 ### Requirement: Who reads a marker's comment
 The screen of a taken response SHALL say beside the comment's field, before anything is written in it, whether the candidate may read the comment with their result, as the response says it.
 
@@ -99,7 +110,7 @@ While an examination has results to release, the staff interface SHALL show abov
 - **THEN** the results begin with the list of results, and say nothing of questions
 
 ### Requirement: What the candidate reads comes first
-The result of an attempt SHALL first show what its candidate reads of it: each score with its greatest value, one still awaited said to be so, and the rank where candidates read theirs. A staff member with `results:write` SHALL be able to change a score from outside the test there. The scores of the test that candidates do not read SHALL stand last, apart from these, in the same words. Beside the candidate's name SHALL stand a link to their issued score report, where they have one.
+The result of an attempt SHALL first show what its candidate reads of it: each score with its greatest value, one still awaited said to be so, and the rank where candidates read theirs. A staff member with `results:write` SHALL be able to change a score from outside the test there. The scores of the test that candidates do not read SHALL stand last, apart from these, in the same words. Beside the candidate's name SHALL stand the download of their issued score report, where they have one.
 
 #### Scenario: Candidate who asks what they scored
 - **WHEN** an administrator opens the released result of a candidate who has 360 of 500 in `SKB`, 450 of 550 in `SKD`, given from outside the test, and the rank 12 of 500, which candidates read
@@ -110,8 +121,8 @@ The result of an attempt SHALL first show what its candidate reads of it: each s
 - **THEN** both stand last with "Waits for a score", and no number stands beside either
 
 #### Scenario: Report that a candidate holds
-- **WHEN** an administrator opens the result of a candidate whose score report has the number 7K3M9QX2T4HW8RNC
-- **THEN** the link "Score report" beside the name leads to the page that anyone with that number opens
+- **WHEN** an administrator reads in Indonesian the result of a candidate whose score report has the number 7K3M9QX2T4HW8RNC, and presses "Unduh laporan skor" beside the name
+- **THEN** the report is saved as `7K3M9QX2T4HW8RNC.pdf`, printed in Indonesian and in the time zone of the browser
 
 ### Requirement: Results are read by a person
 The result of an attempt SHALL list each question under the number the candidate saw, with their answer, the right one, and what it earned of the greatest score, one never opened too, so that the points add up in a test that weighs none. Above them it SHALL say how many are right and how many were never opened, with what those were worth. A question opened SHALL lead to it as the candidate saw it, with the marks where a person gave them. Identifiers SHALL be shown only where a score is traced.
@@ -284,6 +295,21 @@ The settings of an examination SHALL offer that candidates read the solutions wi
 - **WHEN** the same administrator then has the result shown once staff release it
 - **THEN** the solutions are shown after the close, and nothing asks when
 
+### Requirement: Solutions that the test does not allow
+Where an examination is to show its candidates the solutions, and its test shows none, its creation, its settings, and the page that publishes it SHALL say so, with what candidates see instead and, while it is a draft, what would change it. None of them SHALL list when candidates see the solutions among what a publication fixes.
+
+#### Scenario: Test that does not allow its solutions
+- **WHEN** an administrator makes an examination of an imported test that declares no `show-solution`, and has its candidates see the solutions
+- **THEN** the screen says that the test does not allow its solutions to be shown, that candidates see their score and answers without them, and that `show-solution` is set in the program the test came from; and it says nothing of it once candidates are to see their score and answers
+
+#### Scenario: Last look before solutions that nobody would see
+- **WHEN** the administrator opens the page of that draft to publish it
+- **THEN** it says above Publish what the creation said, and names no time at which candidates see the solutions
+
+#### Scenario: Published examination whose test allows no solutions
+- **WHEN** the administrator opens the settings of that examination after its publication, which fixed its test
+- **THEN** they say that candidates see their score and answers without the solutions, and tell nobody to change the test
+
 ### Requirement: Result withdrawn after the close
 The result of an attempt of a closed examination SHALL offer who may release results to withdraw the candidate, and SHALL then say that they are withdrawn, since when, by whom, and why, and offer the way back. Each SHALL ask for a reason, and say who reads it and what follows for the candidate's result, score report, and rank, for the ranks of the others, and for the cohort scores.
 
@@ -307,11 +333,15 @@ The table that the results of an examination offer for download SHALL be an Exce
 - **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (Asia/Jayapura)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
 
 ### Requirement: Standardised scores compare within one examination
-The page that sets the cohort scores of an examination, and the control that downloads its results where one of them is `standardised`, SHALL say that a standardised score compares the candidates of that examination alone.
+The page that sets the cohort scores of an examination, and, where one of them is `standardised`, its settings and the control that downloads its results, SHALL say that a standardised score compares the candidates of that examination alone, and that sessions to be compared belong in one examination, each in a room with hours of its own.
 
 #### Scenario: Results of two examinations to be ranked together
 - **WHEN** an administrator opens the download of the results of an examination with a `standardised` cohort score, to rank them with those of another
 - **THEN** the page says that the standardised scores compare the candidates of this examination alone
+
+#### Scenario: Make-up of an examination with a standardised score
+- **WHEN** an administrator opens the settings of an examination with a `standardised` cohort score, to make another like it for those who were absent
+- **THEN** the settings say that its standardised scores compare its own candidates alone, and that sessions to be compared belong in one examination, each in a room with hours of its own
 
 ### Requirement: Results downloaded as QTI
 The results of an examination SHALL offer their download, behind "More", as a table and as QTI documents for another system, and SHALL say of the second that it holds each candidate's answers and no name.
@@ -319,3 +349,10 @@ The results of an examination SHALL offer their download, behind "More", as a ta
 #### Scenario: Download chosen
 - **WHEN** an administrator opens "More" on the results of an examination
 - **THEN** the download as QTI documents is offered with the number of results it holds
+
+### Requirement: Score reports downloaded in one file
+The results of an examination that issues score reports SHALL offer, behind "More", the download of its reports in one file to print, or of those of one room where it has several, and SHALL say that whoever has none is listed first, with the reason.
+
+#### Scenario: Reports of one room
+- **WHEN** an administrator opens "More" on the results of an examination with the rooms "Lab 1" and "Lab 2", chooses "Lab 2", and downloads the score reports
+- **THEN** the browser saves one PDF document of the reports of that room, named after it

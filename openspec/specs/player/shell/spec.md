@@ -630,8 +630,24 @@ Where the kernel says that the end waits for every answer (`specs/kernel/candida
 - **WHEN** a candidate in such a delivery asks for the end at the last question of a linear part, which is not answered
 - **THEN** the page before the end says that the question is not answered, and that the test can be ended once it is, and offers no control that ends it
 
+### Requirement: End asked for before a stage still to come
+Where a candidate asks for an end while an adaptive section of the part they are in, navigated in nonlinear mode, may present another stage, and no question listed keeps the end waiting, the page before the end SHALL say that more questions may follow, and beside a control that ends the test that they then stay unanswered. Where the end waits for every answer, it SHALL offer the next question in place of the end, and where none is open SHALL say that an earlier question leads to the stage.
+
+#### Scenario: Stage still to come where the end waits for nothing
+- **WHEN** a candidate in a delivery whose end waits for nothing has answered every question of the first stage of an adaptive section in a nonlinear part, and asks for the end from the list of questions
+- **THEN** the page before the end says that more questions may follow, and stay unanswered if the test ends now, and offers the end
+
+#### Scenario: End asked for while a stage is still to come
+- **WHEN** a candidate in a delivery whose end waits for every answer has answered every question of that stage, and asks for the end from the list of questions
+- **THEN** the page before the end says that more questions may follow, offers no control that ends the test, and leads to the next stage
+- **AND** from an item behind the section, where no next item is open, it says from where more questions are reached, and offers no control that ends the test
+
+#### Scenario: End asked for on a page of instructions before a stage still to come
+- **WHEN** that candidate goes back to a page before the section, which stands for no question, and asks for the end
+- **THEN** the page before the end says that more questions may follow, offers no control that ends the test, and leads to the next item
+
 ### Requirement: Highlights
-The player SHALL let the candidate highlight a passage of the text of an item or a shared stimulus that is no control, and take a highlight off, by pointer, by keyboard alone, and by screen reader. It SHALL show a highlight by more than colour, in forced colours too, SHALL expose it to assistive technology as highlighted, and SHALL show it again wherever the attempt controller holds it (`specs/player/attempt-controller` "Highlights and notes held with the attempt").
+The player SHALL let the candidate highlight a passage in an item or a shared stimulus that is no control and not hidden from assistive technology, and take a highlight off, by pointer, by keyboard alone, and by screen reader. It SHALL show a highlight by more than colour, in forced colours too, SHALL expose it to assistive technology as highlighted, and SHALL show it again wherever the attempt controller holds it (`specs/player/attempt-controller` "Highlights and notes held with the attempt").
 
 #### Scenario: Highlight by the keyboard
 - **WHEN** a candidate, with the keyboard alone, highlights "two moons" in the paragraph "Mars has two moons" of an item
@@ -670,6 +686,10 @@ Where a candidate asks for a highlight with no text selected, the player SHALL s
 #### Scenario: Option selected to be highlighted
 - **WHEN** a candidate selects the text of an option and presses "Highlight"
 - **THEN** the player shows, and a screen reader reads, that there is no text to highlight, and the option stays as it was
+
+#### Scenario: Text hidden from a screen reader selected to be highlighted
+- **WHEN** a candidate selects a paragraph that carries `data-qti-suppress-tts="screen-reader"` and presses "Highlight"
+- **THEN** the player says that there is no text to highlight, and the paragraph stays as it was, absent from the accessibility tree and from the order of focus
 
 #### Scenario: Highlight over the bound
 - **WHEN** a candidate who holds 500 highlights in an attempt selects "two moons" and presses "Highlight"
@@ -759,6 +779,13 @@ Once a question's answer ("What is answered") is final, the player SHALL show th
 #### Scenario: Default beside a recording
 - **WHEN** a question with a recording gives its response the default B, and the candidate has confirmed nothing
 - **THEN** the options can be chosen, and the player does not say that the answer is final
+
+### Requirement: Question that may not be reviewed
+Where the kernel gives an item without its content (`specs/kernel/candidate-session` "Item that may not be reviewed"), the player SHALL say in its place, to assistive technology too, that the question is handed in and is not shown again, and SHALL take it for answered as the kernel does.
+
+#### Scenario: Question handed in for good
+- **WHEN** a candidate answers a question that may not be reviewed, hands it in with the button it holds, opens the list of questions, goes on to the next question, and comes back
+- **THEN** in the place of the question stands, both times, that it is handed in and is not shown again, the focus stands there, and the list says that it is answered
 
 ### Requirement: Waiting for a test part to open
 Where the kernel says that the attempt awaits the opening of a test part (`specs/kernel/candidate-session` "Test part awaiting its opening"), the player SHALL show in place of a question the part's title, the time of day it opens in the time zone of the candidate's device, and the time left until then, and SHALL show the part's first question when it opens, with the focus on it.

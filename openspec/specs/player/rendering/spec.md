@@ -358,11 +358,15 @@ The player SHALL render the inline choice, text entry, extended text, and hottex
 - **THEN** the response sent holds `W2`
 
 ### Requirement: Options that text alone shows
-An option of an inline choice, which a browser shows as text alone, SHALL show an image by its alternative text, and a formula on one line, a fraction as `1/2` and a cube root as `∛8`. It SHALL write a superscript and a subscript, of a formula or of HTML, in the characters that Unicode names so, as in `10²` and `H₂O`, and one that they cannot write after `^` or `_`, as in `2^x` and `x^(n/2)`. The raised end of an ordinal or an abbreviation, as of 1st, SHALL keep its letters.
+An option of an inline choice and a text placed on a hotspot SHALL give an image by its alternative text, and a formula on one line, a fraction as `1/2`, a cube root as `∛8`, and the bold letter of a vector as `𝐯`. They SHALL write a superscript and a subscript in the characters that Unicode names so, as in `10²` and `H₂O`, and one that these cannot write after `^` or `_`, as in `2^x` and `x^(n/2)`. The raised end of an ordinal or an abbreviation, as of 1st, SHALL keep its letters.
 
 #### Scenario: Options that are a picture and a formula
 - **WHEN** the options of an inline choice are a picture with the alternative text "a full cup" and the formula 12½ before "ml"
 - **THEN** the list offers "a full cup" and "12 1/2 ml"
+
+#### Scenario: Options that differ by the alphabet of a letter
+- **WHEN** two options of an inline choice are the formula of a plain v, and that of a v whose `mathvariant` is `bold`
+- **THEN** the list offers "v" and "𝐯"
 
 #### Scenario: Options that are powers
 - **WHEN** the options of an inline choice are 10<sup>2</sup>, 10<sup>−4</sup>, 2<sup>x</sup>, and 1<sup>st</sup>
@@ -413,10 +417,6 @@ The player SHALL render the hotspot, select point, graphic order, graphic associ
 - **WHEN** a candidate marks the point 120 pixels from the left and 80 pixels from the top of a 400 by 300 image shown at 800 by 600 CSS pixels
 - **THEN** the response sent holds the point `60 40` in the image's coordinate space
 
-#### Scenario: Image that a stylesheet sets apart
-- **WHEN** a stylesheet of the content gives an image of 400 by 300 units a margin of 8 CSS pixels, and a candidate presses it at its point 80, 290
-- **THEN** the response sent holds the point `80 290`, and the mark stands where the candidate pressed, as also in an item in Arabic, whose lines are higher
-
 #### Scenario: Point marked by a double click
 - **WHEN** a candidate double-clicks one place of the image of a select point interaction whose `max-choices` is 3
 - **THEN** the response sent holds that point once
@@ -440,6 +440,25 @@ The player SHALL render the hotspot, select point, graphic order, graphic associ
 #### Scenario: Objects of several interactions on one stage
 - **WHEN** two position object interactions share one stage, and the candidate has placed the object of each
 - **THEN** each interaction shows both objects where they stand
+
+### Requirement: Points of a picture where it is drawn
+A point that a candidate marks, the point under an object that they drop, and a hotspot SHALL be those of the pictures where they are drawn, whatever size, place, or `object-fit` a stylesheet of the content gives these, and whenever that stylesheet loads.
+
+#### Scenario: Image that a stylesheet sets apart
+- **WHEN** a stylesheet of the content gives an image of 400 by 300 units a margin of 8 CSS pixels, and a candidate presses it at its point 80, 290
+- **THEN** the response sent holds the point `80 290`, and the mark stands where the candidate pressed, as also in an item in Arabic, whose lines are higher
+
+#### Scenario: Picture drawn in a part of its box
+- **WHEN** a stylesheet of the content shows an image of 400 by 300 units with `object-fit: contain` in a box of 600 by 300 CSS pixels, and a candidate presses it where its point 80, 120 is drawn
+- **THEN** the response sent holds the point `80 120`, and the mark stands where the candidate pressed
+
+#### Scenario: Stylesheet that loads after the picture
+- **WHEN** that stylesheet loads once the picture is shown in its box, whose size stays, and the candidate then presses it where its point 80, 120 is drawn
+- **THEN** the response sent holds the point `80 120`, and the mark stands where the candidate pressed
+
+#### Scenario: Object whose picture is drawn in a part of its box
+- **WHEN** a stylesheet of the content draws the picture of an object of 40 by 40 units at the left end of a box of 80 by 40 CSS pixels, and a candidate drops it with its centre on the point 100, 100 of the stage
+- **THEN** the response sent holds the point `100 100`
 
 ### Requirement: Answer that the next replaces
 Where an interaction takes one choice, hotspot, hottext, or point at most, whatever the cardinality of its response (INT-130), the next that a candidate chooses SHALL take the place of the last, and its choices SHALL be radio buttons. So SHALL the next match of a choice of the first set whose `match-max` is 1, the next choice placed in a gap that takes one, and, where the interaction takes one pair in all, the next pair, once its second choice is pressed.
@@ -587,6 +606,74 @@ The player SHALL apply the presentation defined by the QTI 3 shared interaction 
 #### Scenario: Message past the maximum
 - **WHEN** a candidate tries to select a third choice of a choice interaction whose `max-choices` is 2 and whose `data-max-selections-message` is "Choose at most two answers"
 - **THEN** the choice stays unselected and the player shows "Choose at most two answers" beside the interaction
+
+### Requirement: Statements shown as a table
+The player SHALL show a match interaction of the class `qti-match-tabular` as a table while its columns have room: the choices of its second set as headings, which `qti-header-hidden` leaves to a screen reader and the read-aloud, `data-first-column-header` above those of the first, and in each cell a radio button where the row takes one match, or else a checkbox. A press anywhere in a cell SHALL reach its control. Without room, the player SHALL show it as one without the class.
+
+#### Scenario: Statements in a table
+- **WHEN** a match interaction of the class `qti-match-tabular`, whose `data-first-column-header` is "Pernyataan", asks of four statements whether each is "Benar" or "Salah", on a screen 1280 CSS pixels wide
+- **THEN** "Pernyataan", "Benar", and "Salah" stand once, side by side above the statements, and each statement has a radio button beneath "Benar" and one beneath "Salah"
+
+#### Scenario: Statements without room for a table
+- **WHEN** the same question is shown on a phone, 390 or 320 CSS pixels wide
+- **THEN** each statement has "Benar" and "Salah" beneath it, and nothing scrolls sideways
+
+#### Scenario: Statements in a box as wide as its content
+- **WHEN** a table of four answers stands in a cell of an HTML table, on a phone 390 CSS pixels wide that is then turned to a width of 844
+- **THEN** the statements have their answers beneath them, within the width of the question, and are a table once the phone is turned
+
+#### Scenario: Table that loses its room
+- **WHEN** a candidate has pressed "Salah" beside the second statement, and the text grows until the table has no room
+- **THEN** the second statement shows "Salah" chosen beneath it, with the focus still on it, and the table is back once the text shrinks again
+
+#### Scenario: Table that brings the scrollbar that takes its room
+- **WHEN** a table makes the page higher than the screen, and has no room beside the scrollbar that comes
+- **THEN** each statement has its answers beneath it, though the scrollbar goes, and the table is back once it has room beside one
+
+#### Scenario: Statements that take several answers
+- **WHEN** a choice of the first set of such a table has a `match-max` of 2, and a candidate presses the cells of two columns in its row
+- **THEN** both checkboxes are checked, and the response sent holds the two pairs
+
+#### Scenario: Headings hidden by the content
+- **WHEN** the table is of the class `qti-header-hidden` too
+- **THEN** no line of headings is seen, and a screen reader still names each cell by its column
+
+### Requirement: Headings of a table kept in sight
+The headings of such a table SHALL stay in sight while its rows are scrolled, below what the host keeps in sight above the question, which the player states for its bar. They SHALL hide no control that has the focus (WCAG 2.2 success criterion 2.4.11): headings higher than three lines of text SHALL go by with the rows, and so SHALL all on a screen less than 480 CSS pixels high.
+
+#### Scenario: Headings of a table longer than the screen
+- **WHEN** a candidate scrolls through a table of thirty statements in the player, whose headings have one line or three, in text of the usual size or twice as large, or the whole question magnified to 200 %, and moves the focus back up from row to row
+- **THEN** the headings stay in sight below the player's bar, and the control that has the focus is beneath neither
+
+#### Scenario: Headings too high to keep in sight
+- **WHEN** a heading of the same table has four lines, and the candidate does the same
+- **THEN** the headings go by with the rows, and the control that has the focus is in sight
+
+#### Scenario: Headings on a low screen
+- **WHEN** the same table with headings of one line is scrolled on a screen 400 CSS pixels high
+- **THEN** the headings go by with the rows
+
+### Requirement: Side of the choices to match
+In a match interaction that is no table, each choice of the first set SHALL stand above its controls, or on the side of them that the class `qti-choices-<side>` names where both have room, and SHALL be read before them.
+
+#### Scenario: Choices to the right of what they match
+- **WHEN** a match interaction without `qti-match-tabular` is of the class `qti-choices-right`, on a screen 1280 CSS pixels wide
+- **THEN** each choice of its first set stands to the right of its controls, and comes before them for a screen reader
+
+### Requirement: Choices put in order side by side
+The player SHALL show the choices of an order interaction side by side where its class `qti-orientation-horizontal`, or without a class of an orientation its `orientation`, asks for it, while all have room on one line. The controls that move a choice SHALL then be named for the sides they move it to, and a choice dragged SHALL go before or after the one it is dropped on by the side of it. Without room, the choices SHALL stand one under another, and move up and down.
+
+#### Scenario: Order side by side
+- **WHEN** a candidate presses "Left" twice on "Venus", the last of "Earth", "Mars", and "Venus", which stand side by side
+- **THEN** the response sent is "Venus", "Earth", "Mars", and the focus stays on that control
+
+#### Scenario: Order without room side by side
+- **WHEN** the same question is shown 320 CSS pixels wide
+- **THEN** the choices stand one under another, and "Up" and "Down" move them
+
+#### Scenario: Order side by side from right to left
+- **WHEN** a question in Arabic shows three choices side by side in an interface in English
+- **THEN** the first stands at the right, and "Left" moves it to the second place
 
 ### Requirement: Answer that is only read shown as text
 The player SHALL show a response to an extended text interaction that is read-only from the first, as in a review or to a marker, as text of the page: whole, with its line breaks, selectable, named by the interaction's prompt for assistive technology, and with no look of a field. Where there is no response it SHALL say so. A field SHALL stay a field of its height while the attempt is suspended.
@@ -1098,8 +1185,20 @@ Of an extended text interaction whose `data-clipboard` is `interaction`, Paste S
 - **THEN** the screen reader announces Paste as unavailable, and the box is unchanged
 
 ### Requirement: Reading of ruby
-The player SHALL give assistive technology the text of the annotations of a `ruby` element after its base, once, so that a candidate with a screen reader hears the reading, such as the furigana over a kanji, that a sighted candidate reads.
+The player SHALL give assistive technology the text of the annotations of a `ruby` element after its base, once, so that a candidate with a screen reader hears the reading, such as the furigana over a kanji, that a sighted candidate reads. Where text alone can stand for content, as in an option of an inline choice, the player SHALL give each annotation in brackets after its base, in those of the `rp` of the ruby where it has any.
 
 #### Scenario: Furigana read after the kanji
 - **WHEN** a paragraph in Japanese holds `<ruby>本<rt>ほん</rt></ruby>`, and a screen reader reads it
 - **THEN** the screen reader says 本 and then ほん, and says ほん once
+
+#### Scenario: Options that are kanji with furigana
+- **WHEN** the options of an inline choice are `<ruby>本<rt>ほん</rt></ruby>` and `<ruby>月<rp>【</rp><rt>つき</rt><rp>】</rp></ruby>`
+- **THEN** the list offers "本(ほん)" and "月【つき】"
+
+#### Scenario: Picture whose fallback text has furigana
+- **WHEN** an `object` of the type `image/png` holds `<ruby>本<rt>ほん</rt></ruby>`
+- **THEN** the alternative text of the picture is "本(ほん)"
+
+#### Scenario: Term with furigana
+- **WHEN** `glossary-on-screen` is active, and a term that references a catalog glossary entry is 本 with the furigana ほん
+- **THEN** the control that shows the definition names the term "本(ほん)"

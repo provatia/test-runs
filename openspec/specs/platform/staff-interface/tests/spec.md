@@ -40,12 +40,23 @@ The screen that fills a template SHALL show for each section that asks for quest
 - **WHEN** an author opens "Paste questions" from TWK, pastes 10 questions, and saves them
 - **THEN** each gives the 5 points of a question of TWK, unless the author entered others, and the page leads back to TWK, which has the 10 after those chosen before
 
+### Requirement: Questions that score otherwise than their section
+The screen that fills a template SHALL name each section with a question whose answers give other than the section asks for (`specs/platform/test-templates` "Points of an answer") and, beside that question, what they must give, and SHALL not call the test whole nor create it while there is one. Of a question whose document does not show what an answer gives, it SHALL say that this is not known.
+
+#### Scenario: Question changed since to one right option
+- **WHEN** an author has given TKP of SKD CPNS, whose options give 1 to 5 points, 45 questions, and a colleague then gives one of them a single right option of 5 points
+- **THEN** the screen names TKP as a section with a question that scores another way, says beside the question that each of its options must give 1 to 5 points, and "Create the test" leads to TKP
+
 ### Requirement: What a section takes
-A question or a question set that a section of a template cannot take, since its points are not certain or are not those of its place, SHALL say why in the place of the button that adds it.
+A question or a question set that a section of a template cannot take, since its points are not certain, are not those of its place, or are not what an answer in the section gives, SHALL say why in the place of the button that adds it.
 
 #### Scenario: Question for a place
 - **WHEN** an author fills Writing of IELTS Academic, whose two places ask for 9 points each, and finds a question of 5 points
 - **THEN** the screen shows the points of each place and that the second counts twice, and says beside the question that each must give 9 points here
+
+#### Scenario: Wrong answer without its cost
+- **WHEN** an author fills a section whose wrong answers take 1 point away, and finds a question whose wrong answers take none
+- **THEN** the screen says beside the question what a right and a wrong answer must give here, and offers no button to add it
 
 ### Requirement: Unfinished test of a template
 What an author has chosen for a template SHALL be kept until the test is created or the author discards it, SHALL be one draft of all the tabs that show it, and SHALL be shown as the item bank holds it when they return, a question deleted since without its points.
@@ -72,6 +83,13 @@ The page of a test that was imported or made from a template SHALL offer to exch
 #### Scenario: Corrected question of an imported test
 - **WHEN** an author corrects a question that an imported test holds, and follows the interface from the question to changing the test
 - **THEN** it offers the corrected version for the question's place, and the version saved holds it
+
+### Requirement: Questions offered for a place
+Of a question that gives other points than the one whose place it would take, for the whole or for one answer, the page that exchanges questions SHALL say what it must give, in the place of the button that uses it. Of one whose document does not show what an answer gives, it SHALL say that this is not known.
+
+#### Scenario: Question whose wrong answers cost a point
+- **WHEN** an author looks for a question in place of one of 1 point whose wrong answers take none, and finds one of 1 point whose wrong answers take 1 away
+- **THEN** the screen says beside it that a wrong answer must take nothing away here, and offers no button to use it
 
 ### Requirement: Form of a test from scratch
 The screen that assembles a test SHALL show at first a title, a time limit, and the questions, and every other setting behind one row for the test and, once it has questions, one for each section, each row saying in words what holds now. It SHALL say of a question deleted since it was added that it is.
