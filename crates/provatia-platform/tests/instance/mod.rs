@@ -15,6 +15,7 @@ mod served;
 mod staff;
 pub(crate) mod staff_operations;
 mod statements;
+pub(crate) mod waiting;
 
 pub(crate) use answer::{Answer, SendChecked};
 pub(crate) use provatia_service_testing::wait_for_locks;

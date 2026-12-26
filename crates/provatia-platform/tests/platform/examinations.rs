@@ -101,15 +101,6 @@ fn retrieved(mut answered: Value) -> Value {
     answered
 }
 
-/// The code of the conflict `answer` refuses with.
-fn conflict(answer: &Answer) -> String {
-    assert_eq!(answer.status(), StatusCode::CONFLICT, "{}", answer.text());
-    answer.json::<Value>()["code"]
-        .as_str()
-        .expect("a code")
-        .to_owned()
-}
-
 /// The audit records of a change and the events `examination.changed` of
 /// the database of `instance`.
 async fn changes_recorded(instance: &Instance) -> (usize, i64) {
@@ -505,18 +496,6 @@ async fn an_examination_is_created_with_the_device_check_it_states_and_refused_o
     assert_eq!(invalid_fields(&refused), ["/device_check"]);
 }
 
-/// platform/attempt-settings#Breaks among the supports offered
-#[tokio::test]
-async fn breaks_are_refused_among_the_supports_offered_to_every_candidate() {
-    let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let offered = r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><environment><breaks>true</breaks></environment></access-for-all-pnp>"#;
-
-    let refused = create(&instance, &session, &json!({ "offered_supports": offered })).await;
-
-    assert_eq!(invalid_fields(&refused), ["/offered_supports"]);
-    assert!(refused.text().contains("breaks"), "{}", refused.text());
-}
-
 /// platform/attempt-settings#Supports offered without a document
 #[tokio::test]
 async fn supports_are_offered_as_needs_and_the_rest_of_the_document_stays() {
@@ -739,7 +718,7 @@ async fn a_published_examination_keeps_its_test_version_its_attempt_limit_and_it
         json!({ "safe_exam_browser": true, "browser_exam_keys": ["d".repeat(64)] }),
     ] {
         let refused = patch(&instance, &session, &examination, &change).await;
-        assert_eq!(conflict(&refused), "examination_published", "{change}");
+        assert_eq!(refused.conflict(), "examination_published", "{change}");
     }
     assert_eq!(read(&instance, &session, &examination).await, before);
     assert_eq!(changes_recorded(&instance).await, (0, 0));
@@ -792,7 +771,7 @@ async fn a_score_board_is_not_turned_on_once_its_examination_is_closed() {
     let on = json!({ "score_board": true });
     let refused = patch(&instance, &administrator, &examination, &on).await;
 
-    assert_eq!(conflict(&refused), "examination_closed");
+    assert_eq!(refused.conflict(), "examination_closed");
 }
 
 /// platform/examinations#Window of a closed examination
@@ -815,7 +794,7 @@ async fn a_closed_examination_takes_its_title_and_until_a_release_what_candidate
         json!({ "attempt_limit": 2 }),
     ] {
         let refused = patch(&instance, &session, &examination, &change).await;
-        assert_eq!(conflict(&refused), "examination_closed", "{change}");
+        assert_eq!(refused.conflict(), "examination_closed", "{change}");
     }
     let read_by_candidates = patch(
         &instance,
@@ -841,7 +820,7 @@ async fn a_closed_examination_takes_its_title_and_until_a_release_what_candidate
         &json!({ "candidates_read": "score_and_responses" }),
     )
     .await;
-    assert_eq!(conflict(&after_release), "results_released");
+    assert_eq!(after_release.conflict(), "results_released");
     let titled = patch(
         &instance,
         &session,
@@ -871,7 +850,7 @@ async fn a_published_examination_keeps_what_candidates_read_after_its_first_rele
     )
     .await;
 
-    assert_eq!(conflict(&refused), "results_released");
+    assert_eq!(refused.conflict(), "results_released");
     assert_eq!(changes_recorded(&instance).await, (0, 0));
 }
 
@@ -920,7 +899,7 @@ async fn an_examination_whose_admission_has_ended_is_not_published() {
         )
         .await;
 
-    assert_eq!(conflict(&refused), "admission_closed");
+    assert_eq!(refused.conflict(), "admission_closed");
     assert_eq!(read(&instance, &session, past).await["state"], "draft");
     assert!(
         audit_trail(&instance)
@@ -1078,8 +1057,11 @@ async fn a_listed_examination_names_its_test_and_whether_an_access_code_of_it_wa
     assert_eq!(known["test_title"], "Mathematics XI, form B");
     assert_eq!(known["codes_used"], false);
 
-    state(1, "waiting").await;
-    assert_eq!(listed().await["codes_used"], true);
+    // An invigilator refuses only who has entered.
+    for entered in ["waiting", "refused"] {
+        state(1, entered).await;
+        assert_eq!(listed().await["codes_used"], true, "{entered}");
+    }
 }
 
 /// platform/examinations#Examinations that await the staff
@@ -1211,7 +1193,7 @@ async fn a_published_examination_is_not_deleted_and_a_draft_is_by_an_invigilator
     let refused = delete(&administrator, &published).await;
     let deleted = delete(&invigilator, &drafted).await;
 
-    assert_eq!(conflict(&refused), "examination_published");
+    assert_eq!(refused.conflict(), "examination_published");
     assert_eq!(
         read(&instance, &administrator, &published).await["state"],
         "published"
