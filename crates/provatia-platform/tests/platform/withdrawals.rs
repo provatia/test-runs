@@ -7,7 +7,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::entry_states::{Room, conflict};
+use crate::entry_states::Room;
 use crate::instance::{Answer, wait_for_locks};
 
 /// Why the entry of a [`Room`] is withdrawn.
@@ -83,7 +83,7 @@ async fn after_the_close_who_releases_results_withdraws_and_reinstates_with_a_re
         assert_eq!(made.json::<Value>()["state"], left);
         if left == "withdrawn" {
             let refused = room.enter().await;
-            assert_eq!(conflict(&refused), "entry_withdrawn");
+            assert_eq!(refused.conflict(), "entry_withdrawn");
             assert!(!refused.text().contains(REASON), "{}", refused.text());
         }
     }
@@ -139,7 +139,7 @@ async fn a_withdrawal_the_close_overtakes_is_refused() {
 
     let (refused, ()) = tokio::join!(room.act("withdrawal"), commit);
 
-    assert_eq!(conflict(&refused), "examination_changed");
+    assert_eq!(refused.conflict(), "examination_changed");
     let state: String = sqlx::query_scalar("SELECT state FROM entries")
         .fetch_one(pool)
         .await

@@ -73,9 +73,7 @@ const CONTENT = ["markup", "stimuli", "rubricBlocks", "catalogCards"] as const;
  * candidate view gives it, with the responses recorded so far, the shared
  * stimuli it references beside it, and the rubric blocks that apply at its
  * position above it. A stimulus that the next item references too stays in
- * place, its media playing. The item's body is a region labelled by the item's title,
- * which the QTI 3.0.1 information model lets a delivery system reveal to
- * candidates (section 4.1.2). Stylesheets the item declares apply to its
+ * place, its media playing. Stylesheets the item declares apply to its
  * content and to nothing outside it, the item renderer's own controls
  * included, since the body and the modal feedback a read-only item shows
  * are each held with them in a shadow root of their own; those of a

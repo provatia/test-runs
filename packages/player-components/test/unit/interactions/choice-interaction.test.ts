@@ -1,6 +1,10 @@
 import { pressAt } from "@provatia/browser-testing/keys";
 import type { QtiValue, ResponseId } from "@provatia/kernel-client";
-import { activate, MODALITIES } from "@provatia/player-testing/modalities";
+import {
+  activate,
+  MODALITIES,
+  reach,
+} from "@provatia/player-testing/modalities";
 import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -398,10 +402,7 @@ test("with qti-input-control-hidden, a control is transparent and stays focusabl
     throw new Error("the interaction shows no control");
   }
   expect(getComputedStyle(control).opacity).toBe("0");
-  // A key pressed first makes the focus one the keyboard gave, whatever a
-  // test before did with the pointer.
-  await userEvent.keyboard("{Shift}");
-  control.focus();
+  await reach(control);
   expect(control.matches(":focus-visible")).toBe(true);
   control.closest("label")?.click();
   expect(control.checked).toBe(true);

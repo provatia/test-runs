@@ -203,6 +203,18 @@ pub(crate) async fn work_due(instance: &Instance, kind: &str) {
     .expect("the work is due");
 }
 
+/// Runs the statements by which `docs/operating.md`, "One database alone", has
+/// the platform send a kernel that was restored alone the scores it lacks.
+pub(crate) async fn send_lacking_scores(instance: &Instance) {
+    let guide = include_str!("../../../../../docs/operating.md");
+    let (_, statements) = guide.split_once("```sql\n").expect("the statements");
+    let (statements, _) = statements.split_once("```").expect("their end");
+    sqlx::raw_sql(statements)
+        .execute(&instance.database.pool)
+        .await
+        .expect("the scores are due");
+}
+
 /// Has the queue do the work `kind` of every organisation, and returns once
 /// it has without a failure, so that a test may assert what it left undone.
 /// A run at work already, which may have passed over what the test asks of,

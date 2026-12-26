@@ -18,7 +18,7 @@ import {
   noQuestionBeforeStart,
   startCodeRun,
 } from "../steps/delivery.ts";
-import { detailsRun } from "../steps/question-screen.ts";
+import { answerEach, detailsRun, optionOf } from "../steps/question-screen.ts";
 import {
   openScoreBoard,
   rankRun,
@@ -27,8 +27,6 @@ import {
 } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 import {
-  answerEach,
-  best,
   COLUMNS,
   expectFullSections,
   FIRST_TIU,
@@ -119,7 +117,7 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
   await questionRuns(runs, ani);
 
   // Ani answers every question with its best option, for 550.
-  await answerEach(ani, best);
+  const keys = await answerEach(ani, QUESTIONS, optionOf);
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   await runs.run("score at end", async () => {
@@ -137,7 +135,7 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
   ).toBeVisible();
   const solvedBeforeClose = [await correct.count(), await solving()];
 
-  // Budi answers the first question rightly, and every other with the
+  // Budi answers one question of TWK rightly, and every other with the
   // option that scores least, as the end waits for every answer: 5, and 1
   // for each of the 45 of TKP, for 50. Meanwhile anyone with the address
   // reads the board.
@@ -145,7 +143,9 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
   await enterCode(budi, codeOf(BUDI));
   await budi.getByRole("button", { name: "Start" }).click();
   const board = await openScoreBoard(browser, id);
-  await answerEach(budi, (number) => (number === 1 ? best(1) : least(number)));
+  await answerEach(budi, QUESTIONS, (key) =>
+    key === "TWK-01" ? optionOf(key) : least(key),
+  );
   await endTest(budi);
   await expectPage(budi, "Done. All your answers are saved.");
 
@@ -199,7 +199,9 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
           .getByRole("article", { name: `Question ${String(number)}` })
           .locator("provatia-item")
           .nth(1)
-          .getByRole("radio", { name: `Jawaban ${best(number)}` }),
+          .getByRole("radio", {
+            name: `Jawaban ${optionOf(keys[number - 1] ?? "")}`,
+          }),
       ).toBeChecked();
     }
   });

@@ -17,6 +17,7 @@ import { questionStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
+import { savedPage } from "../saved-page.ts";
 import { aidFaults, aidMembers, type Aids, aidsOf, NO_AIDS } from "./aids.ts";
 import { AidsOf } from "./aids-fields.tsx";
 import { type Fault, isTooLong, placeOf } from "./answers/asked.ts";
@@ -141,11 +142,7 @@ function PassageEditor({
   ) => {
     rememberLanguage(written);
     say(words.passage.saved);
-    navigate(
-      changed === undefined || version === changed.version + 1
-        ? `/item-bank/${id}`
-        : `/item-bank/${id}?changed=${String(changed.version)}`,
-    );
+    navigate(savedPage(id, version, changed?.version));
   };
   return (
     <div className="staff-form">

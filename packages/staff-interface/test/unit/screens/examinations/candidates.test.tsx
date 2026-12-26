@@ -292,7 +292,10 @@ test.for([
     onTestFinished(() => window.history.replaceState(null, "", "/"));
     const { host } = showScreen(
       <Toasts>
-        <NewExamination scopes={["examinations:write"]} />
+        <NewExamination
+          onMeChanged={() => undefined}
+          scopes={["examinations:write"]}
+        />
       </Toasts>,
     );
     press(await shownButton(host, WORDS.whom));
@@ -332,7 +335,10 @@ test("the test chosen for a new examination says what it needs of each candidate
   window.history.replaceState(null, "", "/examinations/new?test=tst_3");
   onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   await expect
     .poll(() => host.textContent)

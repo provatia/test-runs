@@ -14,8 +14,8 @@ An examination MAY state a `rank`: as `outcomes`, 1 to 5 outcome variables the t
 - **THEN** the examination is returned with that rank, in that order
 
 #### Scenario: Rank by a text outcome
-- **WHEN** an administrator states the rank by `LEVEL`, which the test declares of base type `identifier`
-- **THEN** the assessment platform refuses with 422, naming `/rank/outcomes/0`
+- **WHEN** an administrator states the rank by `SCORE` and then `LEVEL`, which the test declares of base type `identifier`
+- **THEN** the assessment platform refuses with 422, naming `/rank/outcomes/1`
 
 #### Scenario: Six outcomes of a rank
 - **WHEN** an administrator states the rank by six outcomes

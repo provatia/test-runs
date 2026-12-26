@@ -33,7 +33,7 @@ use crate::xml::{self, Element, QTI};
 pub struct AssessmentItem {
     /// The item's identifier.
     pub identifier: Identifier,
-    /// The title shown to the candidate.
+    /// The title that its author gives it, which its candidate view omits.
     pub title: String,
     /// A label for authoring tools.
     pub label: Option<String>,

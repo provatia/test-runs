@@ -20,9 +20,10 @@ use provatia_service::log;
 use uuid::Uuid;
 
 use super::cache::{CachedStimulus, ContentCache, DeliveredRoots, held_by};
-use super::cached_test::{CachedItem, CachedTest, HeldSection};
+use super::cached_test::{CachedItem, CachedTest};
 use super::modules::{self, StoredLocations};
 use super::pins::{self, PinnedItem};
+use super::references::HeldSection;
 use super::{Location, parts, versions};
 use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};

@@ -186,37 +186,46 @@ async fn an_import_the_kernel_never_answers_is_refused_30_seconds_after_it_is_se
     );
 }
 
-/// The title and the shared items come from the kernel, and the rest is read
-/// whatever becomes of it.
+/// What the kernel tells of a test is left out, and the rest is read whatever
+/// becomes of it, by the staff and by a candidate.
+///
 /// platform/access#Examination read while the kernel does not answer
+/// platform/admission#Kernel that does not describe the test
 #[tokio::test]
-async fn an_examination_is_read_without_its_test_1_second_after_a_silent_kernel_is_asked() {
-    // As above, no connection is ever answered.
-    let silent = TcpListener::bind("127.0.0.1:0").expect("a port");
-    let kernel = format!("http://{}", silent.local_addr().expect("an address"));
-    let (instance, organization, examination, _) = published_entries(&kernel, 1).await;
+async fn what_shows_a_test_is_read_without_it_1_second_after_a_silent_kernel_is_asked() {
+    let asked = Arc::new(Notify::new());
+    let asks = Arc::clone(&asked);
+    let silent = get(async move || {
+        asks.notify_one();
+        std::future::pending::<Response>().await
+    });
+    let path = "/v1/content/{test}/versions/{version}/description";
+    let app = Router::new().route(path, silent);
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let instance = Instance::start_with_test_clock(kernel.url().as_str()).await;
+    let (instance, organization, examination, entries) = published_on(instance, 1).await;
     let session = instance
         .staff_session(organization, "rina@example.org", &[Role::Administrator])
         .await;
+    let a_second = async || {
+        asked.notified().await;
+        instance.advance(Duration::from_secs(1)).await;
+    };
 
-    let started = Instant::now();
-    let read = instance
-        .get(&format!("/v1/examinations/{examination}"), &session)
-        .await;
-    let elapsed = started.elapsed();
+    let path = format!("/v1/examinations/{examination}");
+    let (read, ()) = tokio::join!(instance.get(&path, &session), a_second());
+    let (entered, ()) = tokio::join!(instance.enter(&entries[0].1), a_second());
 
-    assert_eq!(read.status(), StatusCode::OK, "{}", read.text());
-    let read: Value = read.json();
+    let read = read.json_with(StatusCode::OK);
     assert_eq!(read["title"], "Planets, January");
-    assert_eq!(read.get("test_title"), None);
-    assert_eq!(read.get("candidate_needs"), None);
-    assert_eq!(read.get("shared_items"), None);
-    // Under the 30 seconds of a request to the kernel, with room for a loaded
-    // machine.
-    assert!(
-        (Duration::from_secs(1)..Duration::from_secs(10)).contains(&elapsed),
-        "the kernel was given {elapsed:?}"
-    );
+    for told in ["test_title", "candidate_needs", "shared_items"] {
+        assert_eq!(read.get(told), None);
+    }
+    let entered = entered.json_with(StatusCode::CREATED)["candidate_entry"].clone();
+    assert_eq!(entered["state"], "waiting");
+    for told in ["maximum_seconds", "questions"] {
+        assert_eq!(entered.get(told), None);
+    }
 }
 
 /// platform/api-conventions#Admission while the kernel is down
@@ -438,11 +447,13 @@ async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
 
 /// The kernel holds back the results it is asked for: two lists of one
 /// organisation then keep its turns, and each other reading of its results is
-/// refused before it reads anything, while another organisation's list
-/// reaches the kernel, a candidate enters, and an invigilator admits them.
+/// refused before it reads anything, while another organisation's lists
+/// reach the kernel, a candidate enters, and an invigilator admits them. These
+/// two take the last turns of the instance, and a third organisation gets none.
 ///
 /// platform/results#Readings beyond the turns
 /// platform/results#Others beside an organisation's readings
+/// platform/results#Every turn of an instance taken
 #[tokio::test]
 async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waiting() {
     let (asked, answered) = (Arc::new(Semaphore::new(0)), Arc::new(Semaphore::new(0)));
@@ -466,6 +477,11 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
     rank_by_scores(&pool, &entries, &[1.0]).await;
     let other_session = instance
         .staff_session(other, "ani@example.org", &[Role::Administrator])
+        .await;
+    let (instance, third, examination_of_third, entries) = published_on(instance, 1).await;
+    rank_by_scores(&pool, &entries, &[1.0]).await;
+    let third_session = instance
+        .staff_session(third, "budi@example.org", &[Role::Administrator])
         .await;
     let (instance, organization, examination, entries) = published_on(instance, 2).await;
     rank_by_scores(&pool, &entries[..1], &[1.0]).await;
@@ -498,8 +514,10 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
     let started = Instant::now();
     let beyond = readings.each_ref().map(|path| read(path, &session));
     let list_of_other = format!("/v1/examinations/{examination_of_other}/results");
-    let held_of_other = read(&list_of_other, &other_session);
-    arrived(1).await;
+    let held_of_other = [(); 2].map(|()| read(&list_of_other, &other_session));
+    arrived(2).await;
+    let list_of_third = format!("/v1/examinations/{examination_of_third}/results");
+    let of_third = read(&list_of_third, &third_session);
     let (waiting, code_of_waiting) = &entries[1];
     enter(&instance, code_of_waiting).await;
     let admission = format!("/v1/examinations/{examination}/entries/{waiting}/admission");
@@ -507,7 +525,7 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
     assert_eq!(admitted.status(), StatusCode::OK, "{}", admitted.text());
     assert!(started.elapsed() < Duration::from_secs(10));
 
-    for reading in beyond {
+    for reading in beyond.into_iter().chain([of_third]) {
         let refused = reading.await.expect("the request runs");
         assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(code(&refused), json!("temporarily_unavailable"));
@@ -517,7 +535,7 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
     assert_eq!(asked.available_permits(), 0, "none of them asks the kernel");
 
     answered.add_permits(1);
-    for reading in held.into_iter().chain([held_of_other]) {
+    for reading in held.into_iter().chain(held_of_other) {
         let read = reading.await.expect("the request runs");
         assert_eq!(read.status(), StatusCode::OK, "{}", read.text());
     }

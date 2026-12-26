@@ -17,11 +17,12 @@ import { defineConfig } from "vitest/config";
 import { FRAME_STYLE_COMMANDS } from "./test/portable-custom/frame-styles.ts";
 import { STAND_IN_COMMANDS } from "./test/portable-custom/stand-ins.ts";
 
-// The components need a DOM, so every test runs in Chromium: against content
-// written in the test, against portable custom interactions loaded from
-// stand-ins of the kernel and of an unrelated origin, against the rendering
-// fixtures of the conformance suite, and against a running kernel, on a page
-// whose origin differs from the kernel's.
+// The components need a DOM, so every test runs in a browser: against content
+// written in the test, in the engine of each browser that the player promises,
+// and in Chromium against portable custom interactions loaded from stand-ins of
+// the kernel and of an unrelated origin, against the rendering fixtures of the
+// conformance suite, and against a running kernel, on a page whose origin
+// differs from the kernel's.
 export default defineConfig({
   test: {
     ...TEST_WAITS,
@@ -30,7 +31,8 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["test/unit/**/*.test.ts"],
-          browser: chromium(),
+          setupFiles: ["test/safari-tab.ts"],
+          browser: everyEngine(),
         },
       },
       {

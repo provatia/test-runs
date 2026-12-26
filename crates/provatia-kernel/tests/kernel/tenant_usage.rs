@@ -38,7 +38,6 @@ async fn usage(tenant: &Tenant, month: &str) -> Value {
     answer.json()
 }
 
-/// The bytes `tenant` stores.
 async fn stored_bytes(tenant: &Tenant) -> i64 {
     usage(tenant, "2026-12").await["stored_bytes"]
         .as_i64()

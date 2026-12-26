@@ -54,11 +54,11 @@ async fn a_rank_by_a_text_outcome_is_refused() {
     let published = Published::of_package(&package, 1).await;
 
     let refused = published
-        .change(&json!({ "rank": { "outcomes": ["LEVEL"], "shown_to_candidates": true } }))
+        .change(&json!({ "rank": { "outcomes": ["SCORE", "LEVEL"], "shown_to_candidates": true } }))
         .await;
 
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(faults(&refused.json()), ["/rank/outcomes/0"]);
+    assert_eq!(faults(&refused.json()), ["/rank/outcomes/1"]);
     assert!(published.read().await.get("rank").is_none());
 }
 

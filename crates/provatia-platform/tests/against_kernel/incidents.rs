@@ -101,7 +101,7 @@ async fn an_incident_names_its_recorder_and_the_attempt_open_when_it_occurred() 
     let future = record(
         &published,
         entry,
-        &json!({ "text": "Nosebleed", "occurred_at": minutes_ago(-5) }),
+        &json!({ "text": "Nosebleed", "occurred_at": before_now(time::Duration::seconds(-90)) }),
     )
     .await;
 

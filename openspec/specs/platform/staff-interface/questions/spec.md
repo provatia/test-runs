@@ -89,19 +89,11 @@ The interface SHALL ask for no title of a question. It SHALL title one whose tex
 - **THEN** it is saved, and the item bank lists it under "○ △ □ ○ △ …"
 
 ### Requirement: Lists that are full
-Where a list of the editor, or the rank of an examination, holds as many entries as it may, the interface SHALL say how many that is beside the button that adds one, or that every score of the test is in the rank, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
+Where a list of the editor holds as many entries as it may, the interface SHALL say how many that is beside the button that adds one, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
 
 #### Scenario: Twentieth option
 - **WHEN** an author adds the twentieth option of a question, and presses Add an option again
 - **THEN** "There may be 20." stands beside the button, which has the focus, and the question has 20 options
-
-#### Scenario: Fifth score of a rank
-- **WHEN** an invigilator adds a fifth score to a rank, of a test that declares six
-- **THEN** "Rank by 5 scores at most." stands beside the button, which has the focus, and no score is offered
-
-#### Scenario: Every score of the test in the rank
-- **WHEN** an invigilator adds both scores of a test that declares two to a rank
-- **THEN** "Every score of the test is in the rank." stands beside the button, which has the focus
 
 ### Requirement: Range of words of an essay
 Beside the fields for the least and the greatest number of words of an essay, the interface SHALL say that candidates see how many words they have written and do not see the range, so that the text of the question has to state it.
@@ -148,7 +140,7 @@ The interface SHALL save a right answer that is a number with every digit its au
 - **THEN** the question is saved with the right answer `-3.14159265358979323846`
 
 ### Requirement: Right answers that count as one
-The interface SHALL show and save as one the right answers that are the same number, or texts that the assessment platform scores alike, which differ in nothing but capitals, how an accent is written, or the form of an apostrophe, straight or curly. It SHALL say beside the field that capitals and that form make no difference.
+The interface SHALL show and save as one the right answers that are the same number, or texts that the assessment platform scores alike, which differ in nothing but capitals, how an accent is written, or a form that the platform adds (`specs/platform/questions` "Apostrophes that are typed" and "Dashes that are typed"). It SHALL say beside the field that capitals and the form of an apostrophe make no difference, and that a hyphen can be typed for a dash.
 
 #### Scenario: Right answer written twice
 - **WHEN** an author writes "2.5" and "2,50" as the right answers of a question, both numbers
@@ -161,6 +153,10 @@ The interface SHALL show and save as one the right answers that are the same num
 #### Scenario: Right answer with an apostrophe
 - **WHEN** an author saves `Al-Qur'an` as the one right answer, which the assessment platform accepts in both forms, and opens the question again
 - **THEN** one right answer is shown
+
+#### Scenario: Right answers with two dashes
+- **WHEN** an author saves `1945–1949` and `1945—1949` as the right answers, to which the assessment platform adds `1945-1949`, and opens the question again
+- **THEN** the two that the author wrote are shown
 
 ### Requirement: Dashes for the characters of a gap
 For gaps to type in, the interface SHALL offer one choice that shows a dash for each missing character in all of them, off at first, and SHALL say of each gap how many candidates see: the characters of its first right answer as it is saved, spaces and punctuation included. A number of dashes that was saved SHALL stay until that answer changes. A gap with more than 20 SHALL be named as what keeps the question from being saved.
@@ -233,6 +229,52 @@ When text is pasted into a text field of the editor, the interface SHALL keep th
 - **WHEN** an author pastes two rows of two columns, the second one merged cell, over the last two columns of a table
 - **THEN** the table holds them with the merged cell, and the words of its first column
 
+### Requirement: Formula being written
+What an author writes of a formula SHALL belong to its text from the first letter, in its place there, without being confirmed, in whatever is saved, previewed, or kept by the browser meanwhile. Going on in the text SHALL close the formula and leave the cursor where the author put it, and one undo SHALL take the formula away whole. The Escape key and "Cancel" alone SHALL give up what was written since the formula was opened.
+
+#### Scenario: Question saved within a formula
+- **WHEN** an author writes "x+1" as a formula in the text of a question or a passage, and presses the button that saves it, without Enter or "Put it in the text"
+- **THEN** what is saved holds the formula in its place
+
+#### Scenario: Words written behind a formula
+- **WHEN** an author begins a formula behind "Half" in "Half is less", writes "x+1", presses behind "less", and writes "!"
+- **THEN** the formula stands behind "Half" and "!" behind "less", and two undos take away "!" and then the formula
+
+#### Scenario: Second formula begun within one
+- **WHEN** an author who has written "x" as a formula begins another with "Insert" and writes "y"
+- **THEN** the text holds both, the first where it was begun
+
+#### Scenario: Command typed and left
+- **WHEN** an author writes "x+\alpha" as a formula and presses Tab or anywhere else at once
+- **THEN** the text holds x+α
+
+#### Scenario: Picture stored within a formula
+- **WHEN** a picture that an author has chosen is stored while the author changes a formula of an option
+- **THEN** the picture stands behind the formula, in which the author writes on
+
+#### Scenario: Browser closed within a formula
+- **WHEN** the browser is closed while an author writes "1/2" as a formula in a new question, and the page is opened again
+- **THEN** the text holds the formula, which opens as it was written
+
+#### Scenario: Formula given up
+- **WHEN** an author changes the formula "x" to "x+1", and presses Escape or "Cancel"
+- **THEN** the text holds "x" as before
+
+#### Scenario: Formula of another program opened
+- **WHEN** an author opens a formula that another program wrote, and leaves it with nothing written
+- **THEN** it stays as it was
+
+### Requirement: Formula that cannot be read
+A formula with a part that is missing or not known SHALL be kept as it is written and say so in its place. A question, a passage, or instructions that hold one SHALL NOT be saved or previewed before the formula is completed or taken out.
+
+#### Scenario: Formula with a part that is not known
+- **WHEN** an author writes "x+\unknown" as a formula, and presses "Save the question" or "Preview"
+- **THEN** neither happens, what is missing leads to the formula, which says that a part of it is missing or not known, and a draft opened again holds it as it was written
+
+#### Scenario: Instructions with a formula that cannot be read
+- **WHEN** a test or a question set is saved whose instructions hold such a formula
+- **THEN** nothing is sent, and the row of the instructions opens and says so
+
 ### Requirement: What a picture shows
 Below a text that holds pictures the editor SHALL ask what each of them shows, or that it only decorates, in the language of the text and in its direction. Spaces alone SHALL be no description. Once an author has inserted a picture, the focus SHALL be on what it shows.
 
@@ -256,7 +298,7 @@ The editor SHALL show each picture of a question on white in every variant and i
 - **THEN** both stand on white, and the lines and the numbers of the places are dark
 
 ### Requirement: Writing in any script
-The text fields of the editor SHALL take text composed by an input method without losing or repeating a character, and SHALL show a text in the direction of the question's language, and words of another in that of theirs. They SHALL state each language to a screen reader, and that of the interface for the words by which it calls a part of the text. Words of a question that name a row of the interface SHALL state their language too.
+The text fields of the editor SHALL take text composed by an input method without losing or repeating a character, and SHALL show a text in the direction of the question's language, and words of another in that of theirs. They SHALL state each language to a screen reader, and that of the interface for the words by which it calls a part of the text. Words of a question that name a row or a choice of the interface SHALL state their language too.
 
 #### Scenario: Japanese composed
 - **WHEN** an author composes "火星" with an input method in the text of a question and confirms it with Enter
@@ -274,6 +316,10 @@ The text fields of the editor SHALL take text composed by an input method withou
 - **WHEN** a screen reader reads the row of a gap, of a marked word, or of a word with help of an Arabic question, in the English interface
 - **THEN** it is told that the word is Arabic, and the rest of the row English
 
+#### Scenario: Menu of Arabic words
+- **WHEN** an author opens the menu of the right word of a gap in an Arabic question, in the English interface
+- **THEN** the page states Arabic for each word there, and not for the choice of none
+
 #### Scenario: Language that only a school knows
 - **WHEN** an author opens an imported question whose language is `x-school`, a tag of private use, and marks a word of it
 - **THEN** the text runs from left to right, and the word is marked
@@ -290,7 +336,7 @@ An author SHALL be able to give the words chosen in a text of the editor each la
 - **THEN** it is aligned to the right, with its full stop left of "UIN", and the first to the left as before, and the text states Arabic for the second alone
 
 #### Scenario: Language taken away again
-- **WHEN** an author chooses the Arabic word of an Indonesian sentence and "Same as the question", and then undoes that
+- **WHEN** an author chooses the Arabic word of an Indonesian sentence and "Same as the whole text", and then undoes that
 - **THEN** the text states no language for the word at first, and Arabic again after one undo, with each letter in its place
 
 #### Scenario: English option
@@ -508,18 +554,25 @@ The page of a question that can be changed SHALL offer to make another like it, 
 - **THEN** the new question is stored in the same root and shows the picture
 
 ### Requirement: What a version asks and scores
-The page of a version of a content object SHALL name its kinds of question in plain words, and never by a name of a QTI element alone, and its outcomes with their ranges and who scores them. Of a version that holds a vendor-defined extension (`specs/qti/content-inspection` "Vendor-defined extensions are identified") the page SHALL say, without being asked, where each stands, and that Provatia keeps and exports it, cannot run it, and publishes no examination with it, and SHALL offer no preview.
-
-#### Scenario: Item written for another system
-- **WHEN** an author opens an item whose response processing holds a `qti-custom-operator`
-- **THEN** the page says that a step of the scoring, at its line and column, cannot be run, and that an examination with it cannot be published, and offers no preview
+The page of a version of a content object SHALL name its kinds of question in plain words, and never by a name of a QTI element alone, and its outcomes with their ranges and who scores them.
 
 #### Scenario: Kinds of question of a test
 - **WHEN** an author opens a test that holds choice questions and an essay
 - **THEN** the page names both kinds under its title, in the words the list of questions names them by
 
+### Requirement: What a version holds that only a vendor can run
+Of a version that holds a vendor-defined extension (`specs/qti/content-inspection` "Vendor-defined extensions are identified"), itself or in a document that it pins, the page SHALL say, without being asked, where each stands, in which question or section document, and that Provatia keeps and exports it, cannot run it, and publishes no examination with it, and SHALL offer neither a preview nor an examination.
+
+#### Scenario: Item written for another system
+- **WHEN** an author opens an item whose response processing holds a `qti-custom-operator`
+- **THEN** the page says that a step of the scoring, at its line and column, cannot be run, and that an examination with it cannot be published, and offers no preview
+
+#### Scenario: Test with a question written for another system
+- **WHEN** an invigilator who is an author too opens a test whose question "Map" holds a `qti-custom-interaction`
+- **THEN** the page says that a question, at its line and column in "Map", cannot be run, and offers neither a preview nor to use the test in an examination
+
 ### Requirement: Pasted questions
-The interface SHALL read from a pasted text the questions of up to 200 blocks, each a text with an optional number, 2 to 20 options that begin with a letter and a full stop or a closing parenthesis, and a line with the letter of the right one; or the cells of a spreadsheet, one question to a row, of the text, the options, and the letter.
+The interface SHALL read from a pasted text the questions of up to 200 blocks, each a text with an optional number, 2 to 20 options that begin with a letter and a full stop or a closing parenthesis, and a line with the letter of each right one; or the cells of a spreadsheet, one question to a row, of the text, the options, and these letters.
 
 #### Scenario: Rows of a spreadsheet
 - **WHEN** an author pastes two rows of the cells question, four options, and `B`
@@ -530,7 +583,7 @@ The interface SHALL read from a pasted text the questions of up to 200 blocks, e
 - **THEN** each option is read as one of its own
 
 ### Requirement: Answers of pasted questions
-The page of pasted questions SHALL read as the answer of a question a line after its options in which "Answer", "Ans", "Key", "Jawaban", "Jawab", or "Kunci" stands before a colon or the letter, or that names the letter in a sentence, and SHALL keep it out of the options. What it says behind the letter SHALL be of the explanation, unless it repeats the option. An answer that names no one option SHALL be shown beside its question.
+The page of pasted questions SHALL read as the answer of a question a line after its options in which "Answer", "Answers", "Ans", "Key", "Jawaban", "Jawab", or "Kunci" stands before a colon or the letter, or that names the letter in a sentence, and SHALL keep it out of the options. What it says behind the letters SHALL be of the explanation, unless it repeats the option.
 
 #### Scenario: Answer in a short word or in a sentence
 - **WHEN** an author pastes four questions of the options A and B, whose last lines are "Jawab: B", "Key: B", "Ans: B", and "Jawaban yang benar adalah B"
@@ -540,13 +593,20 @@ The page of pasted questions SHALL read as the answer of a question a line after
 - **WHEN** the line "Jawab soal berikut:" stands between the answer B of question 1 and question 2
 - **THEN** B stays the right option of question 1, and the line is named as not read as a question
 
-#### Scenario: Answer that names two letters
-- **WHEN** the answer of a pasted question reads "Answer: A and B"
-- **THEN** the page says beside it that the answer "A and B" is not clear, and saves the question once its right option is chosen
-
 #### Scenario: Reason on the line of the answer
 - **WHEN** the answer of a pasted question reads "Jawaban: B. Its dust is rust."
 - **THEN** B is right, and "Its dust is rust." is its explanation
+
+### Requirement: Letters of a pasted answer
+Letters with a comma, a semicolon, "&", "+", "and", or "dan" between them SHALL all be right, in a question with several answers. An answer that names no option, or leaves open which, SHALL be shown beside its question.
+
+#### Scenario: Answer that names two letters
+- **WHEN** the answer of a pasted question of the options A to D reads "Answer: A and C", "Jawaban: C, A", or "The right answers are A and C, because both hold iron."
+- **THEN** the page says beside it that A and C are right, shows both chosen, and saves a question with several answers, of which these two are right
+
+#### Scenario: Answer that leaves open which option it names
+- **WHEN** the answer of a pasted question reads "Answer: A or C", "Answer: A/C", or "Answer: A. Mars, C. Venus"
+- **THEN** the page says beside it that this answer is not clear, and saves the question once its right option is chosen
 
 ### Requirement: Keys at the end of pasted questions
 Where answers stand together after pasted questions, each behind the number of its question, such as `1. A 2. C` or a row of a table for each, the interface SHALL read each as the answer line of the question with that number, among those that follow the keys before. It SHALL name as not read a key whose number none of these questions has, or more than one, and SHALL match none by its place.
@@ -557,7 +617,7 @@ Where answers stand together after pasted questions, each behind the number of i
 
 #### Scenario: Key that differs from the answer line
 - **WHEN** question 3 has the line "Jawab: B", and the keys at the end hold "3. A"
-- **THEN** the page says beside question 3 that the answer "B, A" is not clear
+- **THEN** the page says beside question 3 that the answer "B / A" is not clear
 
 #### Scenario: Key of a question that is not there
 - **WHEN** an author pastes questions 1 to 3 and "Kunci: 1. B 2. A 4. A"
@@ -610,7 +670,7 @@ The interface SHALL show and save once a question that a pasted text holds more 
 
 #### Scenario: Two answers to one question
 - **WHEN** question 1 of a pasted text is answered B, and stands there again as question 3, answered A
-- **THEN** the page says beside it that the answer "B, A" is not clear, and saves it once the author has chosen one
+- **THEN** the page says beside it that the answer "B / A" is not clear, and saves it once the author has chosen one
 
 ### Requirement: Letters of pasted options
 The options of a pasted question SHALL keep the kind of letters they were written with, capital or small, and those of a spreadsheet's row SHALL have capital ones, so that candidates find the option that an explanation names by its letter.
@@ -639,7 +699,7 @@ The page of pasted questions SHALL read as the explanation of a question the lin
 - **THEN** the page shows the explanation before the question is saved, and the saved question holds it
 
 ### Requirement: Points of pasted questions
-The page of pasted questions SHALL ask, before the questions are saved, for the points each of them gives and for one topic, both applied to every question read, and SHALL let an author change the points of one. It SHALL ask what a wrong answer costs only when it was opened from a section of a template in which wrong answers cost points.
+The page of pasted questions SHALL ask, before the questions are saved, for the points each of them gives and for one topic, both applied to every question read, and SHALL let an author change the points of one. It SHALL ask what a wrong answer costs only when it was opened from a section of a template in which wrong answers cost points, and SHALL give that cost to each question with one right option.
 
 #### Scenario: Thirty questions of five points
 - **WHEN** an author pastes 30 questions, enters 5 points and the topic "Sejarah", and saves them
@@ -668,7 +728,7 @@ The page of a passage SHALL offer to paste questions beside adding one. The page
 - **THEN** the page names "The rivers of Mars" before anything is pasted, and each of the seven is about that passage
 
 ### Requirement: Pasted essays
-The page of pasted questions SHALL read a question without options as an essay where the line or the cell of its answer states words in place of a letter, or where it has an explanation. Those words, with the lines after them up to the explanation or the next question, SHALL be its guide for markers, which no candidate reads. The page SHALL say of each that it is an essay, and SHALL name as not read one that has neither, or whose answer is a letter or the number of a line in its text.
+The page of pasted questions SHALL read a question without options as an essay where the line or the cell of its answer states words in place of a letter, or where it has an explanation. Those words, with the lines after them up to the explanation or the next question, SHALL be its guide for markers, which no candidate reads. The page SHALL say of each that it is an essay, and SHALL name as not read one that has neither, or whose answer is letters or the number of a line in its text.
 
 #### Scenario: Essays with a model answer
 - **WHEN** an author pastes "1. Why is Mars red?", "Answer: Its dust is iron oxide.", "Explanation: Iron rusts.", "2. Why is it cold?", and "Answer: It is far from the Sun."

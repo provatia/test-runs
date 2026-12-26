@@ -5,7 +5,7 @@ import { useFieldIds } from "../../../../components/field-parts.tsx";
 import { RadioGroup } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
-import { nameOf } from "../words.ts";
+import { useNamed } from "../said.tsx";
 import { MAX_OPTIONS, withOption, written } from "./asked.ts";
 import { Lines } from "./lines.tsx";
 import { namingAfter } from "./identifiers.ts";
@@ -21,9 +21,10 @@ export function Statements({
 }: AnswersProps): ReactNode {
   const words = questionStrings.useStrings();
   const ids = useFieldIds();
+  const named = useNamed(language);
   const judgements = written(columns).map(({ id, text }) => ({
     value: id,
-    label: nameOf(text) || words.picture,
+    ...named(text),
   }));
   return (
     <>

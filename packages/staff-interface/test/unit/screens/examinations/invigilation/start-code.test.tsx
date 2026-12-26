@@ -50,7 +50,9 @@ test.for([
       await vi.advanceTimersByTimeAsync(1000);
       await drawn();
     }
-    expect(host.querySelector(".staff-start-code")?.textContent).toBe("BBBBBB");
+    await expect
+      .poll(() => host.querySelector(".staff-start-code")?.textContent)
+      .toBe("BBBBBB");
   },
 );
 

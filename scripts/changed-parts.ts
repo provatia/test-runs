@@ -24,21 +24,31 @@ const ADAPTER = "tools/provatia-runtime-adapter";
 const PROGRAMMES = "tools/provatia-programmes";
 const CAT_ENGINE = "tools/provatia-test-cat-engine";
 const COMPONENTS = "packages/player-components";
+const PLAYER = "packages/player";
 const INTERFACES = ["packages/staff-interface", "packages/candidate-interface"];
 const END_TO_END = "tools/end-to-end";
 
 /** What only documents hold, which the checks alone read. */
 const DOCUMENT = /^openspec\/|\.md$/;
 
-/** What the checks alone read, and the release build, which nothing of CI runs. */
+/**
+ * What the checks alone read, and what nothing of CI runs: the release build,
+ * and the tests with a screen reader or of the budgets of time.
+ */
 const CHECKED = [
-  /^(\.gitignore|\.gitleaks\.toml|\.prettierignore|deny\.toml)$/,
+  /(^|\/)LICENSE$|\/screen-reader\/|\/budget\.spec\.ts$/,
+  /^(\.gitignore|\.gitleaks\.toml|\.prettierignore|deny\.toml|tsconfig\.json)$/,
   /^(eslint|vitest)\.config\.[jt]s$/,
   /^\.github\/(dependabot|workflows\/dependencies)\.yml$/,
   /^performance\//,
   /^scripts\/(build-release|changed-parts|check|compose\.yaml$|test\/)/,
   /^(conformance|content)\/(generate-|test\/)/,
 ];
+
+/** What rustfmt, Clippy, and rustdoc read, beside the README of a crate. */
+const RUST = /\.rs$|(^|\/)Cargo\.(lock|toml)$|^rust-toolchain\.toml$/;
+/** What tells Clippy its lints, and stands for a run of them. */
+const LINTS = "clippy.toml";
 
 /** What other code reads by its name, and nothing else does. */
 const READ =
@@ -48,7 +58,11 @@ const READ =
  * The name of a file or a directory from where the code that has it stands.
  * `../` alone names none: it is what code takes from the front of a name.
  */
-const RELATIVE_NAME = /["'\s](\.\.?\/[^"'?*$\s]+)(?=["'?*\s])/g;
+const RELATIVE_NAME =
+  /(?:["'\s](?=\.\.?\/[^"'?*$\s])|\bnew URL\(\s*["'])([^"'?*$\s]+)(?=["'?*\s])/g;
+
+/** What code imports of a package of the workspace: its name, and the entry. */
+const IMPORT = /["'](@provatia\/[\w-]+)((?:\/[\w./-]+)?)["']/g;
 
 /**
  * The name in the text of code of a file which it reads beside code, or of a
@@ -57,8 +71,8 @@ const RELATIVE_NAME = /["'\s](\.\.?\/[^"'?*$\s]+)(?=["'?*\s])/g;
 const NAME_OF_DATA =
   /(?:[^=]["}](?=\w+\/)|["}`]\/?(?:\.\.\/)+)((?:conformance\/|(?:content|docs|programmes)(?![\w.-]))[^"`$*{}\\?#]*)/g;
 
-/** What of these the program of a crate reads as it is checked alone. */
-const CHECKED_DATA = /^conformance\/|\.md$/;
+/** What the source of a crate reads in its own tests alone, whose code it is. */
+const CHECKED_DATA = /^conformance\/|\/tests\/|\.(md|ts)$|\/openapi\.json$/;
 
 /** What of the testing programmes the check of their tool reads alone. */
 const CHECKED_SHEETS = /^programmes\/(\w+|[\w-]+\/journey)\.json$/;
@@ -73,52 +87,68 @@ const GALLERIES = repositoryPaths().filter((path) =>
 const EVERY_TEST = ["units", "galleries", "suites"] as const;
 type Tests = (typeof EVERY_TEST)[number];
 
-/** The tests that a file is of alone; the first pattern that matches holds. */
+/**
+ * The tests that a file is of alone, by the first pattern that matches. A file
+ * that tests share has none here, and is of those that read it.
+ */
 const TESTS: readonly (readonly [RegExp, readonly Tests[]])[] = [
+  [/^tools\/(end-to-end\/steps|[a-z]+-testing\/src)\//, []],
+  [/^packages\/[^/]+\/samples\//, []],
   [/\/tests\/against_kernel\/|\/test\/kernel\//, ["suites"]],
-  [/\/(test\/(gallery|pictures)|\.storybook)\//, ["galleries"]],
+  [/^tools\/end-to-end\/[^/]+\/|^scripts\/test-.*-guide\.ts$/, ["suites"]],
+  [
+    /^packages\/[^/]+\/(gallery|test\/(gallery|pictures)|\.storybook)\//,
+    ["galleries"],
+  ],
   [/\.spec\.ts$|\/playwright\.config\.ts$/, ["suites"]],
   // The `doc/` of a crate is what the examples in its documentation read.
   [/\.test\.tsx?$|^(crates|tools)\/[^/]+\/(doc|tests)\//, ["units"]],
-  [/^packages\/[^/]+\/gallery\//, ["units", "galleries"]],
+  // The suites of the interfaces run on Playwright alone.
+  [/-interface\/vitest\.config\.ts$/, ["units"]],
   [/\/vitest\.config\.ts$/, ["units", "suites"]],
-  // What tests share is of those that read it.
-  [/^(packages|tools)\/[^/]+\/test\/|^tools\/end-to-end\/steps\//, []],
+  [/^(packages|tools)\/[^/]+\/test\//, []],
 ];
 
-/** What a crate or package takes from another that its manifest leaves out. */
-const NEEDS: Readonly<Record<string, readonly string[]>> = {
-  // The stylesheets of its pages.
-  [LTI_TOOL]: ["packages/tokens"],
-};
+/** The host page of the player, and what serves it. */
+const HOST_PAGE = ["packages/player/example", "packages/player/scripts"];
 
-/** What a suite runs whose candidates sit an examination. */
+/** What every suite against a kernel takes. */
+const WITH_KERNEL = [
+  KERNEL,
+  CAT_ENGINE,
+  "local-services",
+  "scripts/lib/services.sh",
+  "scripts/test-with-kernel.sh",
+];
+
+/** What a suite serves whose candidates sit an examination. */
 const EXAMINATION = [END_TO_END, PLATFORM, PROGRAMMES, ...INTERFACES];
 
 /**
- * What a suite runs or reads beside the kernel, the CAT engine, and the
- * package or crate it is of.
+ * What a suite serves or runs beside that and the package or crate it is of.
+ * What it imports is read from its code.
  */
 const SUITE_NEEDS: Readonly<Record<string, readonly string[]>> = {
   "scripts/test-kernel-api-guide.ts": [],
   "scripts/test-platform-api-guide.ts": [
     PLATFORM,
     PROGRAMMES,
-    "tools/platform-testing",
     "scripts/lib/authenticator-code.ts",
   ],
+  [PLAYER]: HOST_PAGE,
   "packages/staff-interface": [PLATFORM],
   "packages/candidate-interface": [PLATFORM],
+  [LTI_TOOL]: [PLAYER],
   "tools/end-to-end/launch": [
     END_TO_END,
     LTI_TOOL,
+    PLAYER,
     "tools/provatia-test-learning-platform",
   ],
-  "tools/end-to-end/attempts": [END_TO_END],
+  "tools/end-to-end/attempts": [END_TO_END, PLAYER, ...HOST_PAGE],
   "tools/end-to-end/examination": EXAMINATION,
   "tools/end-to-end/simulations": [...EXAMINATION, ADAPTER],
-  // Its configuration and its setup are those of the simulations.
-  "tools/end-to-end/access": [...EXAMINATION, "tools/end-to-end/simulations"],
+  "tools/end-to-end/access": EXAMINATION,
 };
 
 /**
@@ -129,11 +159,10 @@ const INSTALLATION = [
   KERNEL,
   LTI_TOOL,
   PLATFORM,
-  "packages/player",
+  PLAYER,
   ...INTERFACES,
   "tools/provatia-test-learning-platform",
-  "tools/browser-testing",
-  "tools/platform-testing",
+  "content/planets",
   "Dockerfile",
   "Dockerfile.dockerignore",
   "docs/installing.md",
@@ -141,39 +170,39 @@ const INSTALLATION = [
   "docs/operating.md",
   "installation",
   "scripts/crate-notices.sh",
+  "scripts/lib/services.sh",
 ];
 
 /** What the local start takes. */
 const LOCAL_START = [
   KERNEL,
   PLATFORM,
-  "packages/player",
+  PLAYER,
+  ...HOST_PAGE,
   ...INTERFACES,
   END_TO_END,
   "tools/end-to-end/local-start",
+  "content/sample",
+  "local-services",
+  "scripts/lib/services.sh",
   "scripts/serve-local.sh",
   "scripts/test-local-start.sh",
 ];
 
 /** The paths that the tables above name. */
 export const NAMED_PATHS = [
-  INSTALLATION,
-  LOCAL_START,
-  ...Object.entries(NEEDS),
-  ...Object.entries(SUITE_NEEDS),
-].flat(2);
+  LINTS,
+  ...WITH_KERNEL,
+  ...INSTALLATION,
+  ...LOCAL_START,
+  ...Object.entries(SUITE_NEEDS).flat(2),
+];
 
 /** The minutes of suites that one machine takes, beside what prepares it. */
 const MACHINE_MINUTES = 12;
 
 /** What each crate, npm package, and other path of the tables above needs. */
 type Needs = ReadonlyMap<string, readonly string[]>;
-
-/** What each needs to be built, and what its tests need beside that. */
-interface Graph {
-  readonly programs: Needs;
-  readonly tests: Needs;
-}
 
 interface Metadata {
   readonly packages: readonly {
@@ -188,8 +217,8 @@ interface Metadata {
 interface Manifest {
   readonly name: string;
   readonly scripts?: Readonly<Record<string, string>>;
+  readonly exports?: Readonly<Record<string, string | Record<string, string>>>;
   readonly dependencies?: Readonly<Record<string, string>>;
-  readonly devDependencies?: Readonly<Record<string, string>>;
 }
 
 interface Suite {
@@ -197,8 +226,11 @@ interface Suite {
   readonly minutes: number;
 }
 
-/** What each crate depends on in the workspace, all by their directories. */
-function readCrates(): Graph {
+/**
+ * What each crate depends on in the workspace to be built, and what its tests
+ * need beside that, all by their directories.
+ */
+function readCrates(): { readonly programs: Needs; readonly tests: Needs } {
   const { packages } = JSON.parse(
     outputOf("cargo", ["metadata", "--no-deps", "--format-version", "1"]),
   ) as Metadata;
@@ -223,6 +255,48 @@ const MANIFESTS = new Map(
     ({ path, text }) => [dirname(path), JSON.parse(text) as Manifest],
   ),
 );
+/** The directory of each npm package, by its name. */
+const DIRECTORIES = new Map(
+  [...MANIFESTS].map(([directory, { name }]) => [name, directory]),
+);
+
+/** What each needs to be built: the tests of a package are told by their code. */
+const PROGRAMS: Needs = new Map([
+  ...NAMED_PATHS.map((name) => [name, []] as const),
+  ...CRATES.programs,
+  ...[...MANIFESTS].map(
+    ([directory, { dependencies = {} }]) =>
+      [
+        directory,
+        Object.keys(dependencies).flatMap(
+          (name) => DIRECTORIES.get(name) ?? [],
+        ),
+      ] as const,
+  ),
+]);
+
+/** What fetches the documents of the standards, or finds them. */
+const STANDARDS =
+  /^\.github\/actions\/qti-schemas\/|^conformance\/(catalog\.xml|fetch-sources\.sh|sources\.sha256)$/;
+
+/** What a file alters that no code names, and of which tests alone, if any. */
+const ALTERS: readonly (readonly [
+  RegExp,
+  readonly string[],
+  (readonly Tests[])?,
+])[] = [
+  [/^(Cargo\.(lock|toml)|rust-toolchain\.toml)$/, [...CRATES.programs.keys()]],
+  [
+    /^(package\.json|pnpm-(lock|workspace)\.yaml|tsconfig\.(base|build)\.json)$|^patches\//,
+    [...MANIFESTS.keys()],
+  ],
+  [/^\.github\/actions\/report-fonts\//, [PLATFORM]],
+  [/^local-services\//, [...CRATES.programs.keys()], ["units"]],
+  [STANDARDS, [...CRATES.programs.keys()], ["units"]],
+  [STANDARDS, [PLATFORM], ["suites"]],
+  // The job of the crates validates the programmes' simulations by it.
+  [/^conformance\/validate-documents\.sh$/, [PROGRAMMES], ["units"]],
+];
 
 /** The suites against a kernel, as scripts/test-with-kernel.sh lists them. */
 export function readSuites(): Suite[] {
@@ -233,43 +307,29 @@ export function readSuites(): Suite[] {
   );
 }
 
-/** The crates, the packages, and what the tables above name, with their needs. */
-function readGraph(): Graph {
-  const directories = new Map(
-    [...MANIFESTS].map(([directory, { name }]) => [name, directory]),
-  );
-  const programs = new Map<string, readonly string[]>([
-    ...NAMED_PATHS.map((name) => [name, []] as const),
-    ...CRATES.programs,
-  ]);
-  const tests = new Map(CRATES.tests);
-  for (const [directory, { dependencies, devDependencies }] of MANIFESTS) {
-    const inWorkspace = (named: Manifest["dependencies"] = {}) =>
-      Object.keys(named).flatMap((name) => directories.get(name) ?? []);
-    // The code of a package of tools/ is of tests itself.
-    const isOfTests = directory.startsWith("tools/");
-    programs.set(
-      directory,
-      inWorkspace({ ...dependencies, ...(isOfTests && devDependencies) }),
-    );
-    tests.set(directory, inWorkspace(devDependencies));
-  }
-  for (const [name, needs] of Object.entries(NEEDS)) {
-    programs.set(name, [...(programs.get(name) ?? []), ...needs]);
-  }
-  return { programs, tests };
-}
-const GRAPH = readGraph();
-
 /** What holds a file changed, and the tests that it is of alone, if any. */
 interface Change {
   readonly holder: string;
   readonly of?: readonly Tests[] | undefined;
 }
 
+/** The files of the package `name` that an import of its `entry` reads. */
+function importedFiles(name: string, entry: string): string[] {
+  const directory = DIRECTORIES.get(name);
+  if (directory === undefined) {
+    return [];
+  }
+  const exported =
+    MANIFESTS.get(directory)?.exports?.[`.${entry}`] ?? "./dist/";
+  const files =
+    typeof exported === "string" ? [exported] : Object.values(exported);
+  return files.map((file) => join(directory, file));
+}
+
 /**
  * Each name in the text of code of a file, or of a directory by its slash, from
- * the repository's root, with the code that has it.
+ * the repository's root, with the code that has it. The names that a manifest
+ * has of its own package are those that others import.
  */
 const NAMES = repositoryFiles(
   /^(crates|installation|packages|scripts|tools)\/.*\.(json|rs|tsx?)$/,
@@ -280,8 +340,18 @@ const NAMES = repositoryFiles(
       join(dirname(reader), name).replace(/\/mod\.rs$/, "/"),
     ).filter((name) => /\/$|\/.*\.\w+$/.test(name)),
     ...Array.from(text.matchAll(NAME_OF_DATA), ([, name = ""]) => name),
-  ].map((name) => ({ reader, name })),
+    ...Array.from(text.matchAll(IMPORT), ([, name = "", entry = ""]) =>
+      importedFiles(name, entry),
+    ).flat(),
+  ].flatMap((name) =>
+    reader.endsWith("/package.json") && name.startsWith(`${dirname(reader)}/`)
+      ? []
+      : [{ reader, name }],
+  ),
 );
+
+/** Who has each name, by the name. */
+const READERS = Map.groupBy(NAMES, ({ name }) => name);
 
 /**
  * The files whose text names the file at `path`, or a directory that holds it:
@@ -291,12 +361,30 @@ function readersOf(path: string): string[] {
   const isNamed = /^(?!docs\/).*\.md$/.test(path)
     ? (name: string) => name === path
     : (name: string) => path.startsWith(name);
-  return NAMES.flatMap(({ reader, name }) => (isNamed(name) ? [reader] : []));
+  return [...READERS].flatMap(([name, readers]) =>
+    isNamed(name) ? readers.map(({ reader }) => reader) : [],
+  );
+}
+
+/**
+ * Whether `reader` takes the file at `path` as it is checked alone: a crate in
+ * the tests of its source, unless it is one of helpers for tests, or a client,
+ * whose types alone are written from the description of an API.
+ */
+function isCheck(reader: string, path: string): boolean {
+  return reader.endsWith(".rs")
+    ? /^(?!.*-testing\/).*\/src\//.test(reader) && CHECKED_DATA.test(path)
+    : reader.endsWith("/package.json") && path.endsWith("/openapi.json");
+}
+
+/** The tests that the file at `path` is of alone, or nothing for a program's. */
+function testsOf(path: string): readonly Tests[] | undefined {
+  return TESTS.find(([pattern]) => pattern.test(path))?.[1];
 }
 
 /** What a change of the files at `paths` alters, by itself and by what reads it. */
 function changesOf(paths: readonly string[]): Change[] {
-  const holders = [...GRAPH.programs.keys()].toSorted(
+  const holders = [...PROGRAMS.keys()].toSorted(
     (one, other) => other.length - one.length,
   );
   const holderOf = (path: string) =>
@@ -311,9 +399,20 @@ function changesOf(paths: readonly string[]): Change[] {
       changes.push({ holder: PROGRAMMES, of: ["units"] });
       continue;
     }
+    const alters = ALTERS.filter(
+      ([pattern]) => pattern.test(path) && !DOCUMENT.test(path),
+    );
+    for (const [, names, of] of alters) {
+      changes.push(...names.map((holder) => ({ holder, of })));
+    }
     const readers = GALLERY.test(path) ? GALLERIES : readersOf(path);
     for (const reader of readers) {
-      if (CHECKED_DATA.test(path) && reader.includes("/src/")) {
+      // A crate takes the text of a file, which only its own change alters.
+      const isText = reader.endsWith(".rs") && !path.endsWith(".rs");
+      if (isText && !paths.includes(path)) {
+        continue;
+      }
+      if (isCheck(reader, path)) {
         changes.push({ holder: holderOf(reader), of: ["units"] });
       } else {
         files.add(reader);
@@ -322,10 +421,11 @@ function changesOf(paths: readonly string[]): Change[] {
     const holder = holderOf(path);
     const isOfReaders =
       GALLERY.test(path) ||
+      (holder === "" && alters.length > 0) ||
       (READ.test(path) && holder === "" && readers.length > 0) ||
       (DOCUMENT.test(path) && path !== holder);
     if (!isOfReaders) {
-      const [, of] = TESTS.find(([pattern]) => pattern.test(path)) ?? [];
+      const of = testsOf(path);
       const isOfAnyTest = of?.length === 0 && readers.length === 0;
       for (const name of holder === "" ? holders : [holder]) {
         changes.push({ holder: name, of: isOfAnyTest ? EVERY_TEST : of });
@@ -335,30 +435,36 @@ function changesOf(paths: readonly string[]): Change[] {
   return changes;
 }
 
-/**
- * What the `changes` alter for `tests`, or for the programs when it is not
- * given: what holds each and, unless it is of tests alone, whatever needs that.
- */
-function altered(changes: readonly Change[], tests?: Tests): Set<string> {
+/** Which of `needs` names one of `names`. */
+function needing(names: ReadonlySet<string>, needs: Needs): string[] {
+  return [...needs].flatMap(([other, of]) =>
+    of.some((name) => names.has(name)) ? [other] : [],
+  );
+}
+
+/** What the `changes` alter that is built, and whatever needs that. */
+function programsOf(changes: readonly Change[]): Set<string> {
   const found = new Set(
     changes.flatMap(({ holder, of }) => (of === undefined ? [holder] : [])),
   );
-  const needing = (names: ReadonlySet<string>, needs: Needs) =>
-    [...needs].flatMap(([other, of]) =>
-      of.some((name) => names.has(name)) ? [other] : [],
-    );
   for (let count = 0; count < found.size;) {
     count = found.size;
-    needing(found, GRAPH.programs).forEach((name) => found.add(name));
+    needing(found, PROGRAMS).forEach((name) => found.add(name));
   }
-  if (tests === undefined) {
-    return found;
-  }
-  return new Set([
-    ...found,
-    ...needing(found, GRAPH.tests),
-    ...changes.flatMap(({ holder, of }) => (of?.includes(tests) ? holder : [])),
-  ]);
+  return found;
+}
+
+/** The files of tests that import a package of `programs`, as it is built. */
+function testsImporting(programs: ReadonlySet<string>): string[] {
+  const built = [...programs]
+    .filter((name) => MANIFESTS.has(name))
+    // A package of tools/ is imported as it stands.
+    .map((name) => (name.startsWith("tools/") ? `${name}/` : `${name}/dist/`));
+  return [...READERS].flatMap(([name, readers]) =>
+    built.some((directory) => name.startsWith(directory))
+      ? readers.flatMap(({ reader }) => (testsOf(reader) ? [reader] : []))
+      : [],
+  );
 }
 
 /**
@@ -386,9 +492,18 @@ export function shared(suites: readonly Suite[]): string[] {
 /** What of each part of CI a change of `paths` alters. */
 export function changedParts(paths: readonly string[]) {
   // An empty path is one that nothing holds.
-  const changes = changesOf(paths.length === 0 ? [""] : paths);
-  const programs = altered(changes);
-  const units = altered(changes, "units");
+  const direct = changesOf(paths.length === 0 ? [""] : paths);
+  const changes = [...direct, ...changesOf(testsImporting(programsOf(direct)))];
+  const programs = programsOf(changes);
+  const altered = (tests: Tests) =>
+    new Set([
+      ...programs,
+      ...needing(programs, CRATES.tests),
+      ...changes.flatMap(({ holder, of }) =>
+        of?.includes(tests) ? holder : [],
+      ),
+    ]);
+  const units = altered("units");
   if (units.has(ADAPTER) || units.has(CONFORMANCE)) {
     units.add(ADAPTER).add(CONFORMANCE);
   }
@@ -396,8 +511,8 @@ export function changedParts(paths: readonly string[]) {
     // It writes the report of the components' verdicts too.
     units.add(COMPONENTS);
   }
-  const galleries = altered(changes, "galleries");
-  const ofSuites = altered(changes, "suites");
+  const galleries = altered("galleries");
+  const ofSuites = altered("suites");
   const withScript = (names: ReadonlySet<string>, script: string) =>
     [...MANIFESTS]
       .filter(([name, { scripts }]) => names.has(name) && scripts?.[script])
@@ -406,6 +521,14 @@ export function changedParts(paths: readonly string[]) {
     needs.some((need) => programs.has(need));
   return {
     code: paths.length === 0 || paths.some((path) => !DOCUMENT.test(path)),
+    rust:
+      programs.has(LINTS) ||
+      paths.some(
+        (path) =>
+          RUST.test(path) ||
+          (/^(crates|tools)\/[^/]+\/README\.md$/.test(path) &&
+            readersOf(path).length > 0),
+      ),
     crates: [...CRATES.programs.keys()].filter(
       (name) => name !== KERNEL && units.has(name),
     ),
@@ -419,7 +542,7 @@ export function changedParts(paths: readonly string[]) {
     suites: readSuites().filter(
       ({ name }) =>
         ofSuites.has(name) ||
-        isAltered([KERNEL, CAT_ENGINE, ...(SUITE_NEEDS[name] ?? [])]),
+        isAltered([...WITH_KERNEL, ...(SUITE_NEEDS[name] ?? [])]),
     ),
     installation: isAltered(INSTALLATION),
     start:

@@ -22,7 +22,7 @@ The player SHALL load the code of an interaction, or of the portable custom inte
 - **THEN** the player loads no code of catalog cards, and shows no control of the glossary once the support is turned off again
 
 ### Requirement: Reference device
-The player's budgets SHALL be measured in Chromium on a machine running no other build, test, or container, with downloads at 1.6 Mbit/s, uploads at 750 kbit/s, 150 ms added to each round trip, and the processor slowed by `Emulation.setCPUThrottlingRate` at `4 × r` ("Calibration rate"): Lighthouse calibrates its fourfold slowdown of a mid-tier mobile device for a desktop of BenchmarkIndex 1500 to 2000 (Lighthouse, `docs/throttling.md`).
+The player's budgets SHALL be measured in Chromium on a machine running no other build, test, or container, with downloads at 1.6 Mbit/s, uploads at 750 kbit/s, 150 ms added to each round trip, and the processor slowed by `Emulation.setCPUThrottlingRate` at `4 × r` ("Calibration rate"): Lighthouse calibrates its fourfold slowdown of a mid-tier mobile device for a desktop of BenchmarkIndex 1500 to 2000 (Lighthouse, `throttling.md`).
 
 #### Scenario: Download on the reference device
 - **WHEN** a page on the reference device downloads a 200,000-byte file

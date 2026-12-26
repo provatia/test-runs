@@ -539,7 +539,7 @@ export const INDONESIAN: typeof ENGLISH = {
     mayStart: "Bisa mulai",
     candidates: (count) => `${shown(count)} peserta`,
     watchedBy: (names) => `diawasi ${names}`,
-    unwatched: "belum ada pengawas",
+    unwatched: "belum punya pengawas sendiri",
     withoutRoom: (count) => `${shown(count)} peserta belum punya ruang`,
     name: "Nama ruang",
     nameRule:

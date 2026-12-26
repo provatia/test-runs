@@ -206,7 +206,6 @@ impl OperatorCredential {
 pub(crate) struct ConfiguredDatabase {
     /// The name tenants are placed by.
     pub(crate) name: DatabaseName,
-    /// The PostgreSQL URL.
     pub(crate) url: DatabaseUrl,
 }
 
@@ -274,9 +273,7 @@ pub struct S3Bucket {
     pub(crate) endpoint: String,
     /// The region requests are signed for, when configured.
     pub(crate) region: Option<String>,
-    /// The access key identifier.
     pub(crate) access_key_id: String,
-    /// The secret access key.
     pub(crate) secret_access_key: String,
 }
 

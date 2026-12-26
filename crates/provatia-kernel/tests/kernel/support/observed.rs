@@ -23,7 +23,6 @@ pub(crate) struct ObservedKernel {
     /// The client authenticated as the tenant, which tasks the test spawns
     /// share.
     pub(crate) client: Arc<TenantClient>,
-    /// The stand-in collector.
     pub(crate) collector: StandIn,
     // Declared before the installation, so that the process stops before
     // the databases are dropped.

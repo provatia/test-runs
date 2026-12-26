@@ -12,6 +12,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
+use crate::instance::waiting::told_of;
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::support::{KERNEL, published_entries};
 
@@ -264,17 +265,15 @@ async fn a_code_entered_again_ends_the_entry_token_that_waited() {
     let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
     let (_, code) = entries[0].clone();
     let first = entry_token(&instance, &code).await;
-    let waiting = follow(&instance, &first, "?seen=waiting&wait=30");
-    let entering = async {
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        entry_token(&instance, &code).await
-    };
 
-    let started = Instant::now();
-    let (ended, second) = tokio::join!(waiting, entering);
+    let (ended, second) = told_of(
+        &instance.database.pool,
+        follow(&instance, &first, "?seen=waiting&wait=30"),
+        entry_token(&instance, &code),
+    )
+    .await;
 
     assert_eq!(ended.json::<Value>()["ended"], "replaced");
-    assert!(started.elapsed() < Duration::from_secs(20));
     let later: Value = follow(&instance, &first, "").await.json();
     assert_eq!(later["ended"], "replaced");
     let followed: Value = follow(&instance, &second, "").await.json();

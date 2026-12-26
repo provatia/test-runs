@@ -18,7 +18,7 @@ export interface Room extends Hours {
   readonly name: string;
   /** How many candidates sit in it. */
   readonly candidates: number;
-  /** Who watches over it, by an assignment to it or to every room. */
+  /** Who is assigned to it itself, and not with every room. */
   readonly staff: readonly StaffMember[];
 }
 
@@ -72,9 +72,19 @@ export function isAssigned(
   );
 }
 
+/** Who of `members` is assigned to the whole of `examination`. */
+export function assignedToWhole(
+  members: readonly StaffMember[],
+  examination: string,
+): readonly StaffMember[] {
+  return members.filter(
+    (member) => watches(member) && isAssigned(member, examination, null),
+  );
+}
+
 /**
- * The rooms of `examination`, with who of `members` watches over each, in the
- * order they open, and of those that open together by their names.
+ * The rooms of `examination`, with who of `members` is assigned to each, in
+ * the order they open, and of those that open together by their names.
  */
 export function roomsOf(
   examination: ExaminationInFull,
@@ -100,10 +110,7 @@ export function roomsOf(
         opens_at,
         closes_at,
         candidates: rooms.find((room) => room.name === name)?.entries ?? 0,
-        staff: watching.filter(
-          (member) =>
-            isAssigned(member, id, name) || isAssigned(member, id, null),
-        ),
+        staff: watching.filter((member) => isAssigned(member, id, name)),
       };
     })
     .toSorted(

@@ -104,7 +104,7 @@
   "unreported": [
     {
       "outcomes": ["SCORE"],
-      "reason": "The ministry reports no score for the whole test; staff read the sum of the points."
+      "reason": { "$ref": "../tka/format.json#/unreported/0/reason" }
     }
   ],
   "levels": [
@@ -250,7 +250,9 @@
           },
           "maximum": {
             "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring."
+            "placeholder": {
+              "$ref": "../tka/format.json#/parts/1/sections/0/maximum/placeholder"
+            }
           },
           "scale": {
             "minimum": 0,
@@ -321,7 +323,7 @@
           }
         ],
         "demands": ["time-limit-of-a-part"],
-        "note": "A survey of the Asesmen Nasional, which follows the subject in the same session and is no part of its score."
+        "note": { "$ref": "../tka/format.json#/parts/2/timeLimit/note" }
       },
       "sections": [
         {
@@ -390,7 +392,9 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
+              "note": {
+                "$ref": "../tka/format.json#/parts/1/sections/0/sharing/0/note"
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },

@@ -60,7 +60,7 @@ The screenshots of a visual test are taken in the container alone, since each sy
 |---|---|
 | `PROVATIA_TEST_DATABASE_URL` | A PostgreSQL server for the tests, with a superuser. Each test creates a database of its own there and removes it. One test of each service migrates and uses it as an owner who is no superuser |
 | `PROVATIA_TEST_S3_ENDPOINT` | An S3-compatible service without authentication |
-| `PROPTEST_CASES` | How many cases each property test runs: 256 when not set; 60 of the kernel's sequences of requests, each checked against a [model of an attempt](../crates/provatia-kernel/tests/kernel/attempt_model.rs); and 2 of its `adaptive_sequences`, whose CAT engines fail, and `rescoring_sequences`, each case up to 16 attempts or 12 deliveries at once. A longer search names one of them, as in `PROPTEST_CASES=40 cargo test --package provatia-kernel --test kernel adaptive_sequences`, which takes some minutes |
+| `PROPTEST_CASES` | How many cases each property test runs, in place of its own number: 256 where it states none, and as few as 2 where a case takes seconds. A longer search names one test, as in `PROPTEST_CASES=40 cargo test --package provatia-kernel --test kernel adaptive_sequences`, which takes some minutes |
 | `PROVATIA_TEST_SEQUENCES` | How many sequences of steps the [attempt controller's test over an unreliable network](../packages/attempt-controller/test/unreliable-network.test.ts) draws: 500 when not set |
 
 `pnpm test-with-kernel` needs none of these, and sets the variables its suites read, which `scripts/test-with-kernel.sh` holds. It tells the kernel alone where the kernel's database is, which lets no other role in, and where its objects are: a service that would read them itself fails its suite.
@@ -69,20 +69,22 @@ Runs against a kernel go on at once, each with a kernel, databases whose owners 
 
 ## In CI
 
-CI runs the same commands (`.github/workflows/ci.yml`). `scripts/changed-parts.ts` names what each job runs, from the files that changed. What needs a crate or an npm package is read from the manifests, what reads a file from the paths in the text of code, and what else a job reads stands in the script. A file that nothing there holds, such as `Cargo.lock`, runs everything. A job whose browser tests failed keeps their pictures, the [traces of their steps](../tools/end-to-end/README.md#commands), and the logs of the services, as an artifact for 7 days.
+CI runs the same commands (`.github/workflows/ci.yml`). `scripts/changed-parts.ts` names what each job runs, from the files that changed. What a crate or an npm package is built with is read from the manifests, which test or program reads a file from the paths and the imports in the text of code, and what no code names stands in the script. A file that nothing there holds, such as `.github/workflows/ci.yml`, runs everything. A job whose browser tests failed keeps their pictures, the [traces of their steps](../tools/end-to-end/README.md#commands), and the logs of the services, as an artifact for 7 days.
 
 | Change | Runs |
 |---|---|
-| Any | The checks of the documents and the specs, and the secret scan |
-| Code | `pnpm check`, with the lints of the crates when one of them is concerned |
+| Any | The checks of the documents, the specs, and the shell scripts, the tests of the scripts, and the secret scan |
+| Code | `pnpm check`, with the lints of the crates when Rust or a manifest of Cargo changed |
 | A crate | Its tests, those of each crate that needs it, and the suites, the installation, and the local start that run one of these |
 | The kernel | Its tests, and everything that runs a kernel |
 | An npm package | The same as of a crate, and the galleries that show it |
-| Tests alone, or their screenshots | These tests |
-| A crate or a package that tests alone need | The tests of each that has it |
+| What every crate or every npm package is built with, such as `Cargo.lock` or `pnpm-lock.yaml` | What a change of each of them runs |
+| Tests alone, or their screenshots | These tests, but for those with a [screen reader](#screen-reader-run) and those that [measure performance](../performance/README.md#measuring) |
+| A crate that tests alone need | The tests of each that has it |
+| What the tests of npm packages share | The tests that import it |
 | A fixture, a content package, or a document | The tests that name it, or a directory that holds it: of a README, who names it itself |
 
-The suites against a kernel are shared among as few machines as keep each at about 16 minutes, by the minutes that `scripts/test-with-kernel.sh` gives each: correct these when a suite grows.
+The suites against a kernel are shared among machines by the minutes that `scripts/test-with-kernel.sh` gives each: correct these when a suite grows.
 
 The advisories and the licences of the dependencies, and the layers of the crates, are read when a manifest changes, and once a day besides (`.github/workflows/dependencies.yml`); GitHub ends the daily runs of a public repository in which nothing has happened for 60 days, and tells whoever last changed their time when one fails ([Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
 

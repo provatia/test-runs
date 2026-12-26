@@ -22,6 +22,7 @@ import {
   formulaEditorStrings,
 } from "../../../../locales/part-strings.ts";
 import { Toolbar } from "../text/toolbar.tsx";
+import { hasUnreadFormula } from "../words.ts";
 import { mathmlOf } from "./convert.ts";
 import { drawnFormula, latexOf } from "./mathml.ts";
 
@@ -61,14 +62,19 @@ const PARTS: readonly (readonly [
 export interface FormulaEditorProps {
   /** The MathML of the formula to change; none for a new one. */
   readonly markup?: string | undefined;
-  /** Takes the MathML written, or an empty text for none. */
-  readonly onDone: (markup: string) => void;
+  /**
+   * Takes the MathML of what is written each time it changes: an empty text
+   * for a formula that was emptied, and nothing while nothing is written.
+   */
+  readonly onWrite: (markup: string | undefined) => void;
+  readonly onDone: () => void;
   readonly onCancel: () => void;
 }
 
 /** The place where a formula is written, which takes the focus. */
 export function FormulaEditor({
   markup,
+  onWrite,
   onDone,
   onCancel,
 }: FormulaEditorProps): ReactNode {
@@ -78,24 +84,38 @@ export function FormulaEditor({
   const field = useRef<MathfieldElement>(null);
   const latex = markup === undefined ? "" : latexOf(markup);
   const seen = useRef<HTMLSpanElement>(null);
-  const [isEmpty, setIsEmpty] = useState(true);
   const [isRefused, setIsRefused] = useState(false);
-  const read = () =>
-    mathmlOf(field.current?.getValue("latex-without-placeholders") ?? "");
-  const done = useStableCallback(() => {
-    const written = read();
-    if (written === undefined) {
-      setIsRefused(true);
-      field.current?.focus();
-    } else {
-      onDone(written);
+  /** Shows what candidates see of what is written, and gives its MathML. */
+  const show = useStableCallback(() => {
+    const now = mathmlOf(
+      field.current?.getValue("latex-without-placeholders") ?? "",
+    );
+    const isUnread = hasUnreadFormula(now);
+    const isSeen = now !== "" && !isUnread;
+    setIsRefused(isUnread);
+    seen.current?.replaceChildren(...(isSeen ? [drawnFormula(now)] : []));
+    return now;
+  });
+  const write = useStableCallback(() => {
+    const now = show();
+    // A formula that the field does not show stays until another is written.
+    onWrite(now === "" && (latex ?? "") === "" ? undefined : now);
+    return now;
+  });
+  /** Takes the LaTeX command being typed, which the field's value lacks. */
+  const takeCommand = useStableCallback(() => {
+    if (field.current?.mode === "latex") {
+      field.current.executeCommand(["complete", "accept"]);
+      write();
     }
   });
-  const showSeen = useStableCallback(() => {
-    const now = read() ?? "";
-    setIsEmpty(now === "");
-    setIsRefused(false);
-    seen.current?.replaceChildren(...(now === "" ? [] : [drawnFormula(now)]));
+  const done = useStableCallback(() => {
+    takeCommand();
+    if (hasUnreadFormula(write())) {
+      field.current?.focus();
+    } else {
+      onDone();
+    }
   });
   const cancel = useStableCallback(onCancel);
 
@@ -117,21 +137,26 @@ export function FormulaEditor({
         event.preventDefault();
         event.stopPropagation();
         (event.key === "Enter" ? done : cancel)();
+      } else if (event.key === "Tab") {
+        // The field would keep the key while a command is being typed.
+        takeCommand();
       }
     };
-    written.addEventListener("input", showSeen);
+    written.addEventListener("input", write);
+    written.addEventListener("focusout", takeCommand);
     written.addEventListener("keydown", onKeyDown, { capture: true });
     place.current?.replaceChildren(written);
     written.menuItems = [];
     written.value = latex ?? "";
     written.focus();
     field.current = written;
-    showSeen();
+    show();
     return () => {
-      written.remove();
+      // It says that it is left as it goes, when nothing is written any more.
       field.current = null;
+      written.remove();
     };
-  }, [id, latex, words, done, cancel, showSeen]);
+  }, [id, latex, words, done, cancel, show, write, takeCommand]);
 
   return (
     <div className="staff-formula">
@@ -142,7 +167,7 @@ export function FormulaEditor({
             label={words.names[name]}
             onPress={() => {
               field.current?.insert(inserted, { focus: true });
-              showSeen();
+              write();
             }}
           >
             {shown}
@@ -150,17 +175,23 @@ export function FormulaEditor({
         ))}
       </Toolbar>
       <div ref={place} />
-      <p id={`${id}-hint`} className="provatia-field-description">
-        {latex === undefined ? words.written : words.hint}
-      </p>
-      <p hidden={isEmpty}>
-        {words.seen} <span ref={seen} />
-      </p>
       {isRefused ? (
-        <p role="alert" className="provatia-field-error">
+        <p
+          key="refused"
+          id={`${id}-hint`}
+          role="alert"
+          className="provatia-field-error"
+        >
           {words.incomplete}
         </p>
-      ) : null}
+      ) : (
+        <p key="hint" id={`${id}-hint`} className="provatia-field-description">
+          {latex === undefined ? words.written : words.hint}
+        </p>
+      )}
+      <p className="staff-formula-seen">
+        {words.seen} <span ref={seen} />
+      </p>
       <div className="staff-formula-actions">
         <Button onPress={onCancel}>{words.cancel}</Button>
         <Button onPress={done}>{words.done}</Button>

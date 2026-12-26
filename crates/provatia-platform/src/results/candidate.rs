@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ranks::{self, DecidingAttempt, Placed};
-use super::{Results, ScoringVersions, Standing, Values, read_described};
+use super::{Results, ScoringVersions, Standing, Values, read_described, with_result};
 use crate::admission;
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::candidate::AttemptAccess;
@@ -155,7 +155,7 @@ pub(crate) async fn results(
     transaction.commit().await?;
     let reader = (&state, &client);
     let (results, versions) =
-        read_described(reader, organization, &examination, admitted.iter()).await?;
+        read_described(reader, organization, &examination, &with_result(&admitted)).await?;
     let mut rank = rank.and_then(|computed| computed.beside(read_rank, &results));
     if let Some(rank) = rank.as_mut().filter(|_| !closed) {
         rank.cut = None;
@@ -444,7 +444,7 @@ pub(crate) fn outcomes_read(
 /// [`read_described`] gave it with the versions that scored it, is not
 /// cancelled, and, where the examination issues score reports, the number of
 /// its issued one in `reported`, by attempt.
-pub(crate) fn candidate_results(
+pub(super) fn candidate_results(
     examination: &Examination,
     (versions, mut results): (&ScoringVersions, Results),
     (admitted, reported): (Vec<AdmittedAttempt>, Option<&BTreeMap<AttemptId, String>>),

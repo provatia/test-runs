@@ -141,7 +141,8 @@ async fn a_bundle_without_its_frame_script_hashes_is_refused_with_status_2_namin
 
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(2), "{stderr}");
-    assert!(stderr.contains("frame-script-hashes.json"), "{stderr}");
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/frame-script-hashes.json");
+    assert!(stderr.contains(file), "{stderr}");
 }
 
 /// platform/operations#Health asked at a mistyped path

@@ -526,4 +526,8 @@ test("the hours of a room move with an examination that is moved as a whole, and
   expect(changeOf({ ...settings, closesAt }, held)).toEqual({
     closes_at: closesAt,
   });
+  const earlier = "2027-01-16T00:00:00.000Z";
+  expect(changeOf({ ...settings, opensAt: earlier }, held)).toEqual({
+    opens_at: earlier,
+  });
 });

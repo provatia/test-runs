@@ -37,7 +37,9 @@ export const INDONESIAN: typeof ENGLISH = {
   deleteTable: "Hapus tabel",
   languageOfWords: "Bahasa kata yang dipilih",
   languageOfParagraph: "Bahasa paragraf ini",
-  languageOfQuestion: "Sama dengan soal",
+  languageOfText: "Sama dengan seluruh teks",
+  unreadFormula:
+    "Ada bagian rumus yang belum ada atau tidak dikenal. Tekan rumusnya untuk melengkapinya, atau hapus rumusnya.",
   unmarked: "Pilih dulu kata-kata dalam satu paragraf.",
   leftOut: {
     picture: "Gambarnya tidak ikut ditempel. Sisipkan di sini dari berkasnya.",

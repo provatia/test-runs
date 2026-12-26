@@ -12,8 +12,8 @@ use crate::instance::{Answer, Instance, SendChecked};
 use crate::release_at_completion::{answer, read_results, started};
 use crate::support::{
     Published, Unserved, end, examination_of, examination_with_entries, import_package,
-    open_window, organization_of, publish, second_stage_package, signed_in, the_attempt, within,
-    work_due,
+    open_window, organization_of, publish, second_stage_package, send_lacking_scores, signed_in,
+    the_attempt, within, work_due,
 };
 
 /// An examination of a second stage with one entry, conducted by an
@@ -232,6 +232,32 @@ async fn a_score_given_while_the_kernel_is_gone_completes_the_result_once_it_ans
         .await
         .expect("the score is due");
     work_due(&published.instance, "given_scores").await;
+    within(Duration::from_secs(60), async || {
+        result(&published).await == ("final".to_owned(), Some(28.455))
+    })
+    .await;
+}
+
+/// The entry holds the score as sent, which a kernel restored alone to before
+/// it took it lacks.
+#[tokio::test]
+async fn a_score_from_elsewhere_that_a_kernel_restored_alone_lacks_is_sent_again() {
+    let proxy = RecordingProxy::start().await;
+    let published = second_stage(proxy.url().as_str()).await;
+    taken(&published).await;
+    // The instance keeps what the test needs.
+    published.read().await;
+    proxy.stop_after("/never", 0);
+    let given = give_skd(&published, json!({ "value": 350 })).await;
+    proxy.restart();
+    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    sqlx::query("UPDATE entries SET outcomes_due_at = NULL")
+        .execute(&published.instance.database.pool)
+        .await
+        .expect("the platform takes the score for sent");
+
+    send_lacking_scores(&published.instance).await;
+
     within(Duration::from_secs(60), async || {
         result(&published).await == ("final".to_owned(), Some(28.455))
     })

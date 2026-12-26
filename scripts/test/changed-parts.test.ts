@@ -23,6 +23,7 @@ function changed(...paths: string[]) {
   };
 }
 
+const PLATFORM = "crates/provatia-platform";
 const EVERY_SUITE = readSuites().map(({ name }) => name);
 const EVERY_GALLERY = [
   "packages/candidate-interface",
@@ -31,6 +32,7 @@ const EVERY_GALLERY = [
 ];
 const EVERYTHING = {
   code: true,
+  rust: true,
   crates: expect.arrayContaining([
     "crates/provatia-api",
     "tools/provatia-programmes",
@@ -44,8 +46,6 @@ const EVERYTHING = {
 };
 const OF_STAFF = [
   "packages/staff-interface",
-  "tools/end-to-end/launch",
-  "tools/end-to-end/attempts",
   "tools/end-to-end/examination",
   "tools/end-to-end/simulations",
   "tools/end-to-end/access",
@@ -53,14 +53,78 @@ const OF_STAFF = [
 
 test.each([
   [[], EVERYTHING],
-  [["Cargo.lock"], EVERYTHING],
+  [[".github/workflows/ci.yml"], EVERYTHING],
+  [
+    ["Cargo.lock"],
+    {
+      ...EVERYTHING,
+      packages: ["packages/player-components"],
+      galleries: undefined,
+    },
+  ],
+  [
+    ["pnpm-lock.yaml"],
+    {
+      ...EVERYTHING,
+      rust: undefined,
+      crates: undefined,
+      kernel: undefined,
+      suites: EVERY_SUITE.filter(
+        (name) =>
+          name !== "scripts/test-kernel-api-guide.ts" &&
+          !/^crates\/(?!provatia-lti-tool$)/.test(name),
+      ),
+    },
+  ],
+  [["clippy.toml"], { code: true, rust: true }],
+  [["scripts/test-with-kernel.sh"], { code: true, suites: EVERY_SUITE }],
+  [
+    ["local-services/compose.yaml"],
+    {
+      ...EVERYTHING,
+      rust: undefined,
+      packages: undefined,
+      galleries: undefined,
+      installation: undefined,
+    },
+  ],
+  [
+    ["conformance/sources.sha256"],
+    {
+      code: true,
+      crates: EVERYTHING.crates,
+      kernel: true,
+      suites: ["crates/provatia-platform"],
+    },
+  ],
+  [
+    ["conformance/validate-documents.sh"],
+    {
+      code: true,
+      crates: ["tools/provatia-programmes"],
+      suites: ["crates/provatia-platform"],
+    },
+  ],
+  // What CI never runs, and what the checks alone read.
+  [
+    [
+      "crates/provatia-qti/LICENSE",
+      "packages/player/test/budget/budget.spec.ts",
+      "packages/player/test/screen-reader/break.spec.ts",
+      "tools/end-to-end/screen-reader/simulations.spec.ts",
+    ],
+    { code: true },
+  ],
   [["scripts/lib/a-file-nothing-names.ts"], EVERYTHING],
   [["docs/glossary.md", "openspec/specs/kernel/access/spec.md"], {}],
   [["scripts/check-pins.ts", "eslint.config.js"], { code: true }],
   [["docs/player.md"], { suites: ["packages/player"] }],
   [["docs/installing.md"], { installation: true }],
   // Its examples are tests of the crate, which includes it.
-  [["crates/provatia-api/README.md"], { crates: ["crates/provatia-api"] }],
+  [
+    ["crates/provatia-api/README.md"],
+    { rust: true, crates: ["crates/provatia-api"] },
+  ],
   [
     [
       "crates/provatia-kernel/README.md",
@@ -78,6 +142,7 @@ test.each([
     ["crates/provatia-lti/src/lib.rs"],
     {
       code: true,
+      rust: true,
       crates: [
         "crates/provatia-lti",
         "tools/provatia-test-learning-platform",
@@ -92,6 +157,7 @@ test.each([
     ["crates/provatia-qti/src/lib.rs"],
     {
       code: true,
+      rust: true,
       crates: [
         "crates/provatia-authoring",
         "crates/provatia-qti",
@@ -113,6 +179,7 @@ test.each([
     ["tools/provatia-runtime-adapter/src/session.rs"],
     {
       code: true,
+      rust: true,
       crates: [
         "crates/provatia-qti-runtime",
         "tools/provatia-runtime-adapter",
@@ -136,15 +203,15 @@ test.each([
   ],
   [
     ["crates/provatia-qti-runtime/doc/scored_planets.rs"],
-    { code: true, crates: ["crates/provatia-qti-runtime"] },
+    { code: true, rust: true, crates: ["crates/provatia-qti-runtime"] },
   ],
   [
     ["crates/provatia-kernel/tests/kernel/events.rs"],
-    { code: true, kernel: true },
+    { code: true, rust: true, kernel: true },
   ],
   [
     ["crates/provatia-lti-tool/tests/against_kernel/main.rs"],
-    { code: true, suites: ["crates/provatia-lti-tool"] },
+    { code: true, rust: true, suites: ["crates/provatia-lti-tool"] },
   ],
   [
     ["tools/end-to-end/local-start/sample-attempt.spec.ts"],
@@ -152,15 +219,23 @@ test.each([
   ],
   [
     ["tools/media-testing/src/png.ts"],
+    { code: true, suites: ["packages/attempt-controller"] },
+  ],
+  [
+    ["packages/player-components/samples/items.ts"],
     {
       code: true,
-      packages: ["packages/attempt-controller", "packages/player-components"],
+      packages: ["packages/player-components"],
       galleries: ["packages/player-components"],
-      suites: [
-        "packages/attempt-controller",
-        "packages/player-components",
-        "packages/player",
-      ],
+      suites: ["packages/player-components"],
+    },
+  ],
+  [
+    ["packages/player/example/index.html"],
+    {
+      code: true,
+      suites: ["packages/player", "tools/end-to-end/attempts"],
+      start: true,
     },
   ],
   [
@@ -208,6 +283,7 @@ test.each([
   ],
   [
     [
+      "packages/staff-interface/gallery/button.stories.tsx",
       "packages/staff-interface/test/gallery/stories.ts",
       "packages/staff-interface/.storybook/main.ts",
     ],
@@ -234,7 +310,7 @@ test.each([
   ],
   [
     ["tools/provatia-programmes/tests/exit_status.rs"],
-    { code: true, crates: ["tools/provatia-programmes"] },
+    { code: true, rust: true, crates: ["tools/provatia-programmes"] },
   ],
   [
     ["programmes/eps-topik/format.json"],
@@ -260,6 +336,23 @@ test.each([
   ["docs/platform-api/openapi.json", "packages/platform-client"],
 ])("a change to %s needs %s, whose build reads it", (description, client) => {
   expect(changedParts([description]).packages).toContain(client);
+});
+
+test("a change of an API's description alters the types alone of its client", () => {
+  const { packages, installation, start } = changedParts([
+    "docs/kernel-api/openapi.json",
+  ]);
+  expect(packages).not.toContain("packages/player-components");
+  expect({ installation, start }).toEqual({
+    installation: false,
+    start: false,
+  });
+});
+
+test("a crate whose tests read a text of the pages is tested for that text alone", () => {
+  const texts = "packages/candidate-interface/src/locales";
+  expect(changedParts([`${texts}/report.ts`]).crates).toEqual([PLATFORM]);
+  expect(changedParts([`${texts}/english.ts`]).crates).toEqual([]);
 });
 
 test("a change of the content needs whatever serves a kernel", () => {
@@ -298,9 +391,10 @@ test("a plugin of the bundles' builds needs each package that builds with it", (
   });
 });
 
-test("a change of the player needs the gallery that shows it", () => {
+test("a change of the player needs the gallery that shows it, and the suite of the LTI tool, which serves it", () => {
   expect(changed("packages/player/src/index.ts")).toMatchObject({
     galleries: EVERY_GALLERY,
+    suites: expect.arrayContaining(["crates/provatia-lti-tool"]) as unknown,
   });
 });
 
@@ -325,6 +419,22 @@ test.each([
       galleries: ["packages/player-components"],
     },
   ],
+  [
+    "tools/kernel-testing/src/commands.ts",
+    {
+      packages: [
+        "packages/attempt-controller",
+        "packages/kernel-client",
+        "packages/player-components",
+      ],
+      suites: [
+        "packages/kernel-client",
+        "packages/attempt-controller",
+        "packages/player-components",
+        "packages/player",
+      ],
+    },
+  ],
   ["scripts/bundles/player-budget.ts", { suites: ["packages/player"] }],
   [
     "scripts/lib/guide.ts",
@@ -338,6 +448,7 @@ test.each([
   [
     "crates/provatia-platform/tests/instance/statements.rs",
     {
+      rust: true,
       crates: ["crates/provatia-platform"],
       suites: ["crates/provatia-platform"],
     },

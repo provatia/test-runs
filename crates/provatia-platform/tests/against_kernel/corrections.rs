@@ -158,11 +158,11 @@ async fn a_result_names_the_response_whose_marks_name_their_markers() {
     let given: Vec<&Value> = marks["marks"].as_array().expect("marks").iter().collect();
     assert_eq!(given.len(), 2);
     for mark in &given {
-        assert!(text(&mark["marker"]).starts_with("stf_"), "{mark}");
-        assert!(mark["recorded_at"].is_string(), "{mark}");
+        assert!(text(&mark["marked_by"]).starts_with("stf_"), "{mark}");
+        assert!(mark["marked_at"].is_string(), "{mark}");
         assert_eq!(mark["values"], json!({ "SCORE": 3.0 }));
     }
-    assert_ne!(given[0]["marker"], given[1]["marker"]);
+    assert_ne!(given[0]["marked_by"], given[1]["marked_by"]);
 }
 
 /// platform/marking#Appeal upheld

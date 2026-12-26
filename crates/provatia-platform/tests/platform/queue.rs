@@ -537,7 +537,10 @@ async fn an_end_of_admission_while_its_row_is_processed_stays_queued() {
     let ending = end_hours_of_a_room(pool, organization, 10);
     let seconds = seconds_to_the_next_end_after(&instance.database, organization, ending).await;
 
-    assert!(seconds <= 15.0, "in {seconds} s");
+    assert!(
+        seconds <= 15.0,
+        "the next end is looked for in {seconds} s, and not within the 15 s between two looks"
+    );
 }
 
 /// An entry that waits in the room "Lab 3" of a published examination, whose
@@ -633,7 +636,10 @@ async fn an_entry_given_an_ended_room_while_the_row_is_processed_stays_queued() 
     let giving = beside.give_room("entry", "Lab 2");
     let seconds = seconds_to_the_next_end_after(database, beside.organization, giving).await;
 
-    assert!(seconds <= 15.0, "in {seconds} s");
+    assert!(
+        seconds <= 15.0,
+        "the next end is looked for in {seconds} s, and not within the 15 s between two looks"
+    );
 }
 
 /// Stores a publication of a test that does not exist, which the API
@@ -768,16 +774,12 @@ async fn a_row_that_cannot_be_taken_off_the_queue_is_exported_as_a_failure_of_it
 #[tokio::test]
 async fn rights_lost_in_a_restore_are_counted_or_logged_as_an_error() {
     let database = PlatformDatabase::create().await;
-    for lost in [
+    sqlx::query(
         "REVOKE ALL ON queued_work, organization_directory FROM provatia_platform_directory",
-        "REVOKE ALL ON FUNCTION provatia_platform_entries_waiting()
-         FROM provatia_platform_directory",
-    ] {
-        sqlx::query(lost)
-            .execute(&database.pool)
-            .await
-            .expect("the rights are taken");
-    }
+    )
+    .execute(&database.pool)
+    .await
+    .expect("the rights are taken");
     let collector = collector().await;
 
     let served = Served::exporting(
@@ -797,23 +799,19 @@ async fn rights_lost_in_a_restore_are_counted_or_logged_as_an_error() {
     )
     .await;
     assert_eq!(claims, Some(1.0));
-    for message in [
-        "the organisations cannot be read",
-        "the entries waiting cannot be read",
-    ] {
-        let is_logged = || {
-            (served.log().iter())
-                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-                .any(|record| record["message"] == message && record["level"] == "error")
-        };
-        tokio::time::timeout(Duration::from_secs(10), async {
-            while !is_logged() {
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            }
-        })
-        .await
-        .unwrap_or_else(|_| panic!("{message} is logged as an error: {:?}", served.log()));
-    }
+    let message = "the organisations cannot be read";
+    let is_logged = || {
+        (served.log().iter())
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .any(|record| record["message"] == message && record["level"] == "error")
+    };
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !is_logged() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("{message} is logged as an error: {:?}", served.log()));
 }
 
 /// A queued row one instance is claiming is skipped by another, which
@@ -887,6 +885,35 @@ async fn work_due_later_puts_off_none_that_is_due_now() {
 
     let later = database_now(pool).await + time::Duration::HOUR;
     queue_for(pool, organization, Kind::Previews, later).await;
+
+    assert_eq!(claimed(pool).await.kind, Kind::Previews);
+}
+
+/// The later of the two waits for a row that it did not see when it began.
+#[tokio::test]
+async fn work_due_later_puts_off_none_due_now_that_is_queued_at_the_same_time() {
+    let database = PlatformDatabase::create().await;
+    let organization = database.store_organization("Northfield").await;
+    let pool = &database.pool;
+    let now = database_now(pool).await;
+    let mut first = organization_transaction(pool, organization)
+        .await
+        .expect("a transaction of the organisation");
+    queue::insert(&mut first, Kind::Previews, now)
+        .await
+        .expect("the work is queued");
+
+    let later = queue_for(
+        pool,
+        organization,
+        Kind::Previews,
+        now + time::Duration::HOUR,
+    );
+    let stored = async {
+        wait_for_locks(pool, 1).await;
+        first.commit().await.expect("the work is stored");
+    };
+    tokio::join!(later, stored);
 
     assert_eq!(claimed(pool).await.kind, Kind::Previews);
 }

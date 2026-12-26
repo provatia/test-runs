@@ -1,6 +1,6 @@
 import type { AwaitedTestPart } from "@provatia/attempt-controller";
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import { expect, onTestFinished, test } from "vitest";
-import { cdp } from "vitest/browser";
 
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import type { Locale } from "../../../src/locales/locale.ts";
@@ -72,9 +72,13 @@ function said(element: ProvatiaPartSchedule): string | undefined {
 
 /** Sets the time zone of the device to `timeZone` until the test ends. */
 async function inTimeZone(timeZone: string): Promise<void> {
-  await cdp().send("Emulation.setTimezoneOverride", { timezoneId: timeZone });
+  await chromiumProtocol().send("Emulation.setTimezoneOverride", {
+    timezoneId: timeZone,
+  });
   onTestFinished(async () => {
-    await cdp().send("Emulation.setTimezoneOverride", { timezoneId: "" });
+    await chromiumProtocol().send("Emulation.setTimezoneOverride", {
+      timezoneId: "",
+    });
   });
 }
 

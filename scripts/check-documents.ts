@@ -1,17 +1,24 @@
 /**
- * Fails when a Markdown document outside `openspec/` is false or repeats
- * another, as far as its text alone shows:
+ * Fails when a Markdown document is false or repeats another, as far as its
+ * text alone shows:
  *
  * - a link, or a code span that is a path from the repository's root, leads
  *   to a file, a directory, or a heading that does not exist;
+ * - a command has pnpm run a script that no package has;
  * - prose uses a term of several words that the column "Not" of
  *   `docs/glossary.md` rules out;
- * - a sentence of 15 words or more stands in two places;
+ * - a sentence of 15 words or more stands in two places outside `openspec/`,
+ *   where scenarios may begin alike;
  * - a guide for people names in bold a control that no screen has;
- * - a table of log records lists one that no service writes;
+ * - a log record is quoted that no service writes;
+ * - a title in quotes behind the path of a document, in `openspec/` too, is
+ *   none of its headings;
+ * - a decision of a design names no alternative, or the proposals list other
+ *   capabilities than there are specs, as `openspec/config.yaml` asks;
  * - a guide in Indonesian lacks a section, a row, a step, or a paragraph of the
  *   English one, or has one more;
- * - no page of `docs/platform-api/` names an operation of its description.
+ * - no page of `docs/platform-api/` names an operation of its description;
+ * - a message of a sequence diagram, in `openspec/` too, holds a semicolon.
  */
 import { posix } from "node:path";
 
@@ -75,16 +82,86 @@ export function brokenReferences(
   }));
 }
 
+/** The place of `heading` in the document at `path`, as links name it. */
+function anchorOf(path: string, heading: string): string {
+  const name = heading.toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, "");
+  return `${path}#${name.replaceAll(" ", "-")}`;
+}
+
 /** The places of the headings of `document`, as links name them. */
 export function anchorsOf({ path, text }: RepositoryFile): string[] {
   return Array.from(
     withoutBlocks(text).matchAll(/^#+ (.+)$/gm),
-    ([, heading = ""]) =>
-      `${path}#${heading
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}_ -]/gu, "")
-        .replaceAll(" ", "-")}`,
+    ([, heading = ""]) => anchorOf(path, heading),
   );
+}
+
+/**
+ * The titles that `document` quotes behind the path of another, one or a
+ * list, as in `docs/kernel.md` "Growth", whose headings `known` lacks.
+ */
+export function unknownHeadings(
+  document: RepositoryFile,
+  known: ReadonlySet<string>,
+): Finding[] {
+  return Array.from(
+    withoutBlocks(document.text).matchAll(
+      /`([\w./-]+\.md)`,? ("[^"\n]+"(?:,?(?: and)? "[^"\n]+")*)/g,
+    ),
+  ).flatMap(({ index, 1: path = "", 2: quoted = "" }) =>
+    Array.from(quoted.matchAll(/"([^"]+)"/g), ([, title = ""]) => title)
+      .filter((title) => !known.has(anchorOf(path, title)))
+      .map((title) => ({
+        place: placeOf(document, index),
+        message: `${path} has no heading "${title}"`,
+      })),
+  );
+}
+
+/** The decisions of `design` that name no alternative. */
+export function withoutAlternative(design: RepositoryFile): Finding[] {
+  return Array.from(
+    design.text.matchAll(/^#### (.+)$([\s\S]*?)(?=^#{1,4} |(?![\s\S]))/gm),
+  )
+    .filter(([, , body = ""]) => !body.includes("*Alternative"))
+    .map(({ index, 1: title = "" }) => ({
+      place: placeOf(design, index),
+      message: `"${title}" names no alternative`,
+    }));
+}
+
+/**
+ * The capabilities that `proposals` list and none of `specs`, the paths of the
+ * specs, defines, and the specs that no proposal lists.
+ */
+export function unmatchedCapabilities(
+  proposals: readonly RepositoryFile[],
+  specs: readonly string[],
+): Finding[] {
+  const defined = new Map(
+    specs.map((path) => [path.replace(/^.*\/specs\/|\/spec\.md$/g, ""), path]),
+  );
+  const listed = proposals.flatMap((proposal) =>
+    Array.from(
+      proposal.text.matchAll(/^[|-] `([\w-]+(?:\/[\w-]+)+)`/gm),
+      ({ index, 1: name = "" }) => ({ name, place: placeOf(proposal, index) }),
+    ),
+  );
+  const names = new Set(listed.map(({ name }) => name));
+  return [
+    ...listed
+      .filter(({ name }) => !defined.has(name))
+      .map(({ name, place }) => ({
+        place,
+        message: `no spec defines the capability ${name}`,
+      })),
+    ...Array.from(defined)
+      .filter(([name]) => !names.has(name))
+      .map(([, place]) => ({
+        place,
+        message: "no proposal lists the spec as a capability",
+      })),
+  ];
 }
 
 /** The terms of several words that `glossary` rules out in every context. */
@@ -116,11 +193,13 @@ export function termFindings(
   terms: readonly string[],
   defined: readonly string[] = [],
 ): Finding[] {
-  const prose = defined.reduce(
-    (text, term) =>
-      without(new RegExp(`\\b${RegExp.escape(term)}\\b`, "gi"), text),
-    without(/`[^`\n]*`/g, withoutBlocks(document.text)),
-  );
+  const prose = defined
+    .filter((name) => terms.some((term) => name.includes(term)))
+    .reduce(
+      (text, name) =>
+        without(new RegExp(`\\b${RegExp.escape(name)}\\b`, "gi"), text),
+      without(/`[^`\n]*`/g, withoutBlocks(document.text)),
+    );
   return terms.flatMap((term) =>
     Array.from(
       prose.matchAll(new RegExp(`\\b${RegExp.escape(term)}\\b`, "gi")),
@@ -129,6 +208,21 @@ export function termFindings(
         message: `"${term}" is a term the glossary rules out`,
       }),
     ),
+  );
+}
+
+/**
+ * The semicolons in the sequence diagrams of `document`. Mermaid ends a message
+ * there, takes the rest for another, and draws an error in place of the whole.
+ */
+export function cutMessages(document: RepositoryFile): Finding[] {
+  return Array.from(
+    document.text.matchAll(/```mermaid\n\s*sequenceDiagram\n[\s\S]*?```/g),
+  ).flatMap(({ index: start, 0: diagram }) =>
+    Array.from(diagram.matchAll(/;/g), ({ index }) => ({
+      place: placeOf(document, start + index),
+      message: "Mermaid ends the message at its semicolon",
+    })),
   );
 }
 
@@ -152,6 +246,30 @@ export function repeatedSentences(
         ? []
         : [{ place, message: `the sentence also stands at ${earlier}` }];
     }),
+  );
+}
+
+/**
+ * The commands in the code of `document` that have pnpm run none of `scripts`,
+ * each of which follows the `--filter` of its package, or nothing at the root.
+ */
+export function undeclaredScripts(
+  document: RepositoryFile,
+  scripts: ReadonlySet<string>,
+): Finding[] {
+  return Array.from(
+    document.text.matchAll(/^ *```[\s\S]*?^ *```|`[^`\n]+`/gm),
+  ).flatMap(({ index: start, 0: code }) =>
+    Array.from(
+      code.matchAll(
+        /\bpnpm ((?:--filter \S+ )?(?!(?:audit|exec|install|pack)\b)[a-z][\w-]*)/g,
+      ),
+    )
+      .filter(([, script = ""]) => !scripts.has(script))
+      .map(({ index, 0: command }) => ({
+        place: placeOf(document, start + index),
+        message: `no package has the script that \`${command}\` runs`,
+      })),
   );
 }
 
@@ -205,23 +323,33 @@ export function unknownControls(
 }
 
 /**
- * The records that the tables of `document` headed "Record" list and that
- * `sources`, the code of the services, does not write.
+ * The log records that `document` quotes, each a code span of four words or
+ * more and no command, and that `sources`, the code of the services, does not
+ * write: whole, or with one word that a variable gives.
  */
 export function unwrittenRecords(
   document: RepositoryFile,
   sources: string,
 ): Finding[] {
+  const isWritten = (record: string) =>
+    sources.includes(record) ||
+    record
+      .split(" ")
+      .some((_, place, words) =>
+        new RegExp(words.with(place, String.raw`\{\w+\}`).join(" ")).test(
+          sources,
+        ),
+      );
   return Array.from(
-    document.text.matchAll(/^\| Record \|.*\n\|[-|]+\n(?:\|.*\n)*/gm),
-  ).flatMap((table) =>
-    Array.from(table[0].matchAll(/^\| `([^`]+)`/gm))
-      .filter(([, record = ""]) => !sources.includes(`"${record}"`))
-      .map(({ index, 1: record = "" }) => ({
-        place: placeOf(document, table.index + index),
-        message: `no service writes \`${record}\``,
-      })),
-  );
+    document.text.matchAll(
+      /`((?!(?:cargo|docker|pnpm) )(?:[a-z']+[,;]? ){3,}[a-z']+)`/g,
+    ),
+  )
+    .filter(([, record = ""]) => !isWritten(record))
+    .map(({ index, 1: record = "" }) => ({
+      place: placeOf(document, index),
+      message: `no service writes \`${record}\``,
+    }));
 }
 
 /** Whether `line` of a document is a heading, a row, a step, a point, or prose. */
@@ -264,13 +392,26 @@ export function translationFindings(
 }
 
 if (import.meta.main) {
+  const all = repositoryFiles(/\.md$/);
   const documents = repositoryFiles(/^(?!openspec\/).*\.md$/);
   const known = new Set([
     ...repositoryPaths().flatMap((path) =>
       path.split("/").map((_, end, parts) => parts.slice(0, end + 1).join("/")),
     ),
-    ...documents.flatMap(anchorsOf),
+    ...all.flatMap(anchorsOf),
+    // A spec is named by its path under `openspec/specs/`.
+    ...all.map(({ path }) =>
+      path.replace(/^openspec\/specs\/(.+)\/spec\.md$/, "$1"),
+    ),
   ]);
+  const scripts = new Set(
+    repositoryFiles(/(?:^|\/)package\.json$/).flatMap(({ path, text }) => {
+      const manifest = JSON.parse(text) as { name: string; scripts?: object };
+      const filter =
+        path === "package.json" ? "" : `--filter ${manifest.name} `;
+      return Object.keys(manifest.scripts ?? {}).map((name) => filter + name);
+    }),
+  );
   const glossary = read("docs/glossary.md");
   const terms = ruledOutTerms(glossary);
   const defined = definedTerms(glossary);
@@ -293,18 +434,30 @@ if (import.meta.main) {
         ...translationFindings(original, translation),
       ];
     }),
-    ...documents.flatMap((document) => [
+    ...all.flatMap((document) => [
       ...brokenReferences(document, known),
+      ...undeclaredScripts(document, scripts),
       ...unwrittenRecords(document, services),
       ...(document.path === "docs/glossary.md"
         ? []
         : termFindings(document, terms, defined)),
     ]),
     ...repeatedSentences(documents),
+    ...repositoryFiles(/\.md$/).flatMap(cutMessages),
     ...unnamedOperations(
       "docs/platform-api/openapi.json",
       read("docs/platform-api/openapi.json"),
       guide.map(({ text }) => text).join("\n"),
+    ),
+    ...repositoryFiles(/\.md$/).flatMap((document) =>
+      unknownHeadings(document, known),
+    ),
+    ...repositoryFiles(/^openspec\/changes\/.+\/design\.md$/).flatMap(
+      withoutAlternative,
+    ),
+    ...unmatchedCapabilities(
+      repositoryFiles(/^openspec\/changes\/.+\/proposal\.md$/),
+      repositoryPaths().filter((path) => /^openspec\/.+\/spec\.md$/.test(path)),
     ),
   ]);
 }

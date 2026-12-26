@@ -12,9 +12,13 @@ pub(crate) mod numbering;
 pub(crate) mod open_attempts;
 mod version_cache;
 
+use std::panic::AssertUnwindSafe;
+
+use futures_util::FutureExt;
+use provatia_api::fingerprint;
 use provatia_kernel_client::{
-    Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, Page, ProblemCode,
-    RequestError, TestId,
+    AttemptId, Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, OutcomeScore, Page,
+    ProblemCode, RequestError, SupplyScores, TestId,
 };
 use provatia_service::log;
 use provatia_service::sealing::SealingKeys;
@@ -50,7 +54,7 @@ pub(crate) const ATTEMPTS_A_REQUEST: usize = 100;
 
 /// The scores of one attempt that a request to the kernel supplies at most,
 /// all taken or none.
-pub(crate) const SCORES_A_REQUEST: usize = 100;
+const SCORES_A_REQUEST: usize = 100;
 
 /// An identifier that the kernel gave out, or none, as a `text` holds it.
 #[derive(Debug, sqlx::Type)]
@@ -277,6 +281,39 @@ pub(crate) fn if_held<T>(answered: Result<T, RequestError>) -> Result<Option<T>,
     }
 }
 
+/// Has the kernel take `scores` of the completed `attempt`, given by the scorer
+/// `by`, who may say `why`. The key of each request is drawn from what it says
+/// and from `cause`, what the scores follow from, such as the revision they
+/// were computed from: a request sent twice, as after a lost answer, adds one
+/// revision. An attempt that the kernel has erased takes none.
+///
+/// # Errors
+///
+/// Returns the kernel's refusal, or the failure of a request to it.
+pub(crate) async fn supply_scores(
+    client: &Client,
+    attempt: &AttemptId,
+    cause: &[u8],
+    (by, why): (&str, Option<&str>),
+    scores: &[OutcomeScore<'_>],
+) -> Result<(), RequestError> {
+    for scores in scores.chunks(SCORES_A_REQUEST) {
+        let supplied = SupplyScores {
+            scorer: by,
+            explanation: why,
+            scores,
+        };
+        let written = serde_json::to_vec(&supplied).expect("scores are written as JSON");
+        let parts = [attempt.as_str().as_bytes(), cause, &written];
+        let key = base16ct::lower::encode_string(&fingerprint("supply scores", &parts));
+        let taken = client.supply_external_scores(attempt, &supplied, &key);
+        if if_held(taken.await)?.is_none() {
+            break;
+        }
+    }
+    Ok(())
+}
+
 /// Work on an organisation and its tenant in the kernel that failed, as a
 /// task repeats it: following its events, or removing what it holds.
 #[derive(Debug, Error)]
@@ -310,9 +347,35 @@ impl TenantError {
     }
 }
 
+/// Carries out `work`, which a task repeats until it succeeds, and returns why
+/// it failed, in the words of the log, or `None` in place of a cause when the
+/// kernel refused it since the organisation is suspended. A panic is a failure.
+pub(crate) async fn with_cause<T>(
+    work: impl Future<Output = Result<T, TenantError>>,
+) -> Result<T, Option<String>> {
+    match AssertUnwindSafe(work).catch_unwind().await {
+        Ok(Ok(done)) => Ok(done),
+        Ok(Err(error)) if error.is_suspension() => Err(None),
+        Ok(Err(error)) => Err(Some(log::chain(&error))),
+        // The panic has printed why.
+        Err(_) => Err(Some("it ended in a panic".to_owned())),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::future::poll_fn;
+
     use super::*;
+
+    #[tokio::test]
+    async fn work_that_panics_fails_as_any_other() {
+        let work = poll_fn(|_| panic!("a defect"));
+
+        let cause = with_cause::<()>(work).await.expect_err("the work panics");
+
+        assert_eq!(cause.as_deref(), Some("it ended in a panic"));
+    }
 
     #[tokio::test]
     async fn a_list_is_read_to_its_last_page() {

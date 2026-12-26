@@ -228,7 +228,7 @@ async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
             .open_sealed(&configuration.database_url, &configuration.secret_keys)
             .await?;
         if configuration.otlp_endpoint.is_some() {
-            background.push(metrics::start_gauges(pool.clone()));
+            background.push(metrics::start_gauge(pool.clone()));
         }
         let login_url = json!(configuration.public_urls.login.as_str());
         let state = ToolState::load(pool, configuration)

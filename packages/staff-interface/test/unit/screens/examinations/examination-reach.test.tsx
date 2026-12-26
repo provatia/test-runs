@@ -140,6 +140,7 @@ test("an examination leads to its marking and its cohort scores where it has any
   ]);
 });
 
+/** platform/staff-interface/navigation#Examination of one's own with its first room */
 test("someone assigned to the whole examination is offered its settings and its publication", async () => {
   const texts = await offered("draft", assignedTo(null));
 

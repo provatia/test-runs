@@ -432,7 +432,8 @@ pub(crate) struct ObservationCounts {
     /// Those admitted with no open attempt.
     #[schema(minimum = 0)]
     not_started: i64,
-    /// Those whose candidate has not entered their access code.
+    /// Those whose candidate has not entered their access code, or made no
+    /// attempt before their admission ended.
     #[schema(minimum = 0)]
     absent: i64,
     /// Those whose candidate was refused, and has made no attempt.

@@ -1,6 +1,7 @@
 import { FIELD } from "@provatia/tokens/parts/field";
 import { SELECT } from "@provatia/tokens/parts/select";
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type PropertyValues } from "lit";
+import { live } from "lit/directives/live.js";
 import { ref } from "lit/directives/ref.js";
 
 import { copyAria, copySupportAttributes } from "../content/html-subset.js";
@@ -102,6 +103,18 @@ class ProvatiaInlineChoiceInteraction extends FieldInteraction {
     return this.renderRoot.querySelector("select");
   }
 
+  protected override update(changed: PropertyValues<this>): void {
+    const field = this.renderRoot.querySelector("select");
+    const shown = field?.value;
+    super.update(changed);
+    if (field?.matches(":focus") === true && field.value !== shown) {
+      // WebKit tells of no pick of the option it told of last, though another
+      // is shown since, until the list takes the focus anew.
+      field.blur();
+      field.focus({ preventScroll: true });
+    }
+  }
+
   protected override updated(): void {
     placeMessages(this);
   }
@@ -136,12 +149,8 @@ class ProvatiaInlineChoiceInteraction extends FieldInteraction {
               const field = event.target as HTMLSelectElement;
               if (this.readOnly) {
                 // A list has no read-only state of its own, so the option the
-                // candidate picked gives way to the one recorded; an
-                // identifier no option holds gives way to the first option,
-                // which stands for no choice, rather than to no option.
-                field.value =
-                  this.#choices.find((choice) => choice.identifier === selected)
-                    ?.identifier ?? "";
+                // candidate picked gives way to the one recorded.
+                this.requestUpdate();
                 return;
               }
               const { value } = field;
@@ -153,7 +162,7 @@ class ProvatiaInlineChoiceInteraction extends FieldInteraction {
             <option
               value=""
               lang=${prompt === null ? language : nothing}
-              .selected=${selected === undefined}
+              .selected=${live(selected === undefined)}
             >
               ${prompt ?? strings.answer.choose}
             </option>
@@ -162,7 +171,7 @@ class ProvatiaInlineChoiceInteraction extends FieldInteraction {
                 html`<option
                   value=${choice.identifier}
                   data-choice-identifier=${choice.identifier}
-                  .selected=${selected === choice.identifier}
+                  .selected=${live(selected === choice.identifier)}
                   ${ref((option) => {
                     if (option !== undefined) {
                       exposeChoice(choice.element, option, this);

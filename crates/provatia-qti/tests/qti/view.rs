@@ -423,6 +423,26 @@ fn no_candidate_view_of_the_corpus_holds_what_the_candidate_may_not_see() {
     );
 }
 
+/// qti/content-inspection#Title that tells the answer
+#[test]
+fn a_candidate_view_holds_neither_the_items_title_nor_that_of_its_stimulus() {
+    let item = AssessmentItem::read(&format!(
+        r#"<qti-assessment-item {NAMESPACES} identifier="moon" title="Answer: Phobos" time-dependent="false">
+  <qti-assessment-stimulus-ref identifier="passage" href="passage.xml" title="Text on Phobos"/>
+  <qti-item-body><p>Name the larger moon of Mars.</p></qti-item-body>
+</qti-assessment-item>"#
+    ))
+    .expect("the item reads");
+    let candidate = item.view(View::Candidate).to_xml();
+    assert!(
+        candidate.contains(r#"href="passage.xml""#) && !candidate.contains("Phobos"),
+        "{candidate}"
+    );
+    let scorer = item.view(View::Scorer).to_xml();
+    assert_eq!(scorer.matches("Phobos").count(), 2, "{scorer}");
+    support::validate(&[("the candidate view of the item", candidate)]);
+}
+
 /// qti/content-inspection#Feedback in a catalog card
 #[test]
 fn a_candidate_view_holds_the_cards_of_a_catalog_without_their_feedback() {

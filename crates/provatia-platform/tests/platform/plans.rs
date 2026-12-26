@@ -92,7 +92,7 @@ const LARGE_INSTALLATION: [&str; 15] = [
             CASE WHEN n > 99000 THEN 'awaiting_first' ELSE 'settled' END
      FROM organizations, generate_series(1, 100000) AS n",
     "INSERT INTO marks
-         (organization_id, mark_id, response_id, marker, marker_id, outcome_values, recorded_at)
+         (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values, marked_at)
      SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
             '{}', now()
      FROM responses WHERE state = 'settled'",

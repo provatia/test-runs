@@ -318,8 +318,12 @@ test.describe("a colleague acts meanwhile", () => {
     await expect(save).toBeVisible();
     await asStaff("POST", `/v1/tests/${id}/versions`, assembly);
     await save.click();
-    await expect(toastOf(page)).toContainText(words.savedAfter(3));
-    await expect(page).toHaveURL(`/item-bank/${id}/versions/3`);
+    await expect(
+      page.getByText(ITEM_BANK.contentPage.savedMeanwhile(3, 2)),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: ENGLISH.content.versionNumber(2) }),
+    ).toHaveAttribute("href", `/item-bank/${id}/versions/2`);
   });
 
   /** platform/staff-interface/actions#Role taken away meanwhile */

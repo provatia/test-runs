@@ -62,7 +62,7 @@ async fn description(Path((_, version)): Path<(String, u32)>) -> Json<Value> {
         "outcomes": [{ "identifier": "SCORE", "cardinality": "single", "base_type": "float",
                        "view": ["candidate"], "interpretation": "Skor", "maximum": 2 * version }],
         "interactions": [], "context_variables": [], "adaptive_sections": [], "features": [],
-        "vendor_extensions": [], "misfit_rules": [], "plays_sound": false, "items": [],
+        "vendor_extensions": [], "plays_sound": false, "items": [],
     }))
 }
 

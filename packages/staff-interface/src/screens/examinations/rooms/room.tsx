@@ -44,7 +44,14 @@ import {
 } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import type { Reach } from "../reach.ts";
-import { hoursOf, isAssigned, roomsOf, shownHours, watches } from "./rooms.ts";
+import {
+  assignedToWhole,
+  hoursOf,
+  isAssigned,
+  roomsOf,
+  shownHours,
+  watches,
+} from "./rooms.ts";
 
 /** A room as it is entered. */
 interface EnteredRoom {
@@ -138,7 +145,7 @@ function RoomForm({
     setEntered((before) => ({ ...before, ...changed }));
   };
   const watching = members.filter(watches);
-  const everywhere = watching.filter((each) => isAssigned(each, id, null));
+  const everywhere = assignedToWhole(members, id);
   const latest = isInstant(closes) ? closes : examination.closes_at;
 
   const save = async () => {

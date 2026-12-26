@@ -60,29 +60,38 @@ async fn expired_idempotency_keys_and_candidate_session_tokens_are_deleted_and_o
 
     // As a request that states the key again holds it.
     let mut request = database.begin().await.expect("the transaction opens");
-    sqlx::query("SELECT FROM idempotency_keys WHERE key = 'key-held' FOR UPDATE")
-        .execute(&mut *request)
-        .await
-        .expect("the key is locked");
+    for held in [
+        "SELECT FROM idempotency_keys WHERE key = 'key-held' FOR UPDATE",
+        "SELECT FROM operator_idempotency_keys WHERE key = 'key-held' FOR UPDATE",
+    ] {
+        sqlx::query(held)
+            .execute(&mut *request)
+            .await
+            .expect("the key is locked");
+    }
 
     let databases = installation.databases().await;
     let expired = expiry::expire(&databases).await;
     assert_eq!(
         expired,
         Expired {
-            idempotency_keys: 3,
+            idempotency_keys: 2,
             candidate_session_tokens: 1,
             events: 0
         }
     );
     let keys: Vec<String> = sqlx::query_scalar(
         "SELECT key FROM idempotency_keys WHERE key LIKE 'key-%'
-                            UNION ALL SELECT key FROM operator_idempotency_keys",
+         UNION ALL SELECT key FROM operator_idempotency_keys
+         ORDER BY key",
     )
     .fetch_all(&database)
     .await
     .expect("the keys are read");
-    assert_eq!(keys, ["key-held", "key-honoured", "key-honoured"]);
+    assert_eq!(
+        keys,
+        ["key-held", "key-held", "key-honoured", "key-honoured"]
+    );
     let refused = attempt.item().await;
     assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
     other.view().await;

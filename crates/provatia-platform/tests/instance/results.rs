@@ -24,15 +24,20 @@ pub(crate) fn description() -> Value {
     })
 }
 
-/// A page of the final results of the attempts that the request names, each
-/// with the `SCORE` that `score` gives its attempt.
+/// A page of the final results of the attempts that the request names, 100 at
+/// most as the kernel takes them, each with the `SCORE` that `score` gives its
+/// attempt.
 pub(crate) fn final_results(RawQuery(query): RawQuery, score: impl Fn(&str) -> f64) -> Json<Value> {
     let mut asked = Url::parse("http://kernel.example").expect("a URL");
     asked.set_query(query.as_deref());
-    let results: Vec<Value> = asked
+    let attempts: Vec<String> = asked
         .query_pairs()
         .filter(|(name, _)| name == "attempts")
         .flat_map(|(_, attempts)| attempts.split(',').map(str::to_owned).collect::<Vec<_>>())
+        .collect();
+    assert!(attempts.len() <= 100, "the kernel takes 100 attempts");
+    let results: Vec<Value> = attempts
+        .into_iter()
         .map(|attempt| {
             let score = score(&attempt);
             json!({

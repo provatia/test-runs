@@ -66,6 +66,7 @@ async fn a_suspended_organization_is_refused_as_such_and_its_attempts_go_on_once
     let entries = format!("/v1/examinations/{}/entries", published.examination);
     let listed = read_by_staff(&published, &entries).await;
     assert_eq!(listed.status(), StatusCode::OK, "{}", listed.text());
+    // Time that the kernel counts, whose clock the suite cannot move.
     tokio::time::sleep(Duration::from_secs(2)).await;
 
     reinstate(&tenant).await;
@@ -129,20 +130,31 @@ async fn a_close_due_in_a_suspension_waits_without_an_alarm_and_is_carried_out_a
     next.arrived().await;
     within(EXPORT_DEADLINE, async || lag().is_some()).await;
     suspend(&tenant).await;
+    let asked = |path: &str| {
+        let recorded = proxy.recorded();
+        recorded
+            .iter()
+            .filter(|one| one.path.ends_with(path))
+            .count()
+    };
+    let read_before = asked("/v1/events");
     next.release();
 
-    // The kernel has refused the close twice.
+    // The kernel has refused the close twice, and the log twice.
     within(Duration::from_secs(90), async || {
-        let recorded = proxy.recorded();
-        let closes = recorded.iter().filter(|one| one.path.ends_with("/close"));
-        closes.count() > 1
+        asked("/close") > 1 && asked("/v1/events") > read_before + 1
     })
     .await;
     assert_eq!(warnings(&served), [] as [String; 0]);
     assert_eq!(latest(&collector, "provatia.queue.failures", None), None);
-    let last = lag();
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    // Two more exports, since the first may have begun before this.
+    let exports = || collector.bodies("/v1/metrics").len();
+    let (last, received) = (lag(), exports());
+    within(EXPORT_DEADLINE, async || exports() > received + 1).await;
     assert_eq!(lag(), last, "the lag of the organisation is still exported");
+    let mut told = served.log();
+    told.retain(|record| record.contains("the organisation is suspended in the kernel"));
+    assert_eq!(told.len(), 1, "{told:?}");
     assert_eq!(examination_state(&database.pool).await, "published");
 
     reinstate(&tenant).await;

@@ -12,8 +12,9 @@ use super::results::QtiValue;
 use super::{Client, MAX_ATTEMPT_PAGE_BYTES, MAX_BODY_BYTES, ReviewPolicy};
 use crate::error::RequestError;
 use crate::identifiers::{
-    AttemptId, CandidateId, CredentialId, Cursor, DeliveryId, ErasureId, Page, QtiIdentifier,
+    AttemptId, CandidateId, CredentialId, Cursor, DeliveryId, ErasureId, QtiIdentifier,
 };
+use crate::lists::Page;
 
 /// A request to start an attempt of a delivery for a candidate.
 #[derive(Debug, Serialize)]

@@ -73,8 +73,9 @@ impl Number {
 
     /// The pattern of the ways to type the number: with a decimal point or
     /// a decimal comma, with zeros that say nothing, and with its thousands
-    /// parted by another mark than the one before its decimals. One mark
-    /// alone, as in `1.384`, is always that before decimals.
+    /// parted by another mark than the one before its decimals. A mark that
+    /// stands twice, as in `3.000.000`, parts thousands, and one alone, as in
+    /// `1.384`, is always that before decimals.
     fn pattern(&self) -> String {
         let (sign, digits) = match self.0.strip_prefix('-') {
             Some(digits) => ("[-−]", digits),
@@ -87,6 +88,15 @@ impl Number {
                 format!("({points},|{commas}\\.){decimals}0*")
             }
             Some((whole, decimals)) => format!("{whole}[.,]{decimals}0*"),
+            None if digits.len() > 3 => {
+                let [points, commas, spaces] =
+                    ["[.\\s]?", "[,\\s]?", "\\s?"].map(|mark| in_threes(digits, mark));
+                let mut ways = vec![format!("{points},0*"), format!("{commas}\\.0*"), spaces];
+                if digits.len() > 6 {
+                    ways.extend(["\\.", ","].map(|mark| in_threes(digits, mark)));
+                }
+                format!("({})", ways.join("|"))
+            }
             None => format!("{digits}([.,]0*)?"),
         };
         format!("\\s*{sign}0*{digits}\\s*")
@@ -94,12 +104,15 @@ impl Number {
 
     /// The number whose pattern `pattern` is, if it is one's.
     fn of_pattern(pattern: &str) -> Option<Self> {
-        // Both ways to part the thousands hold the same digits.
-        let ways = pattern.split_once(",|").zip(pattern.split_once("\\.)"));
-        let one_way = ways.map_or_else(
-            || pattern.to_owned(),
-            |((whole, _), (_, decimals))| format!("{whole}[.,]{decimals}"),
-        );
+        // Every way to part the thousands holds the same digits.
+        let with_decimals = (pattern.split_once(",|"), pattern.split_once("\\.)"));
+        let one_way = if let Some((whole, _)) = pattern.split_once(",0*|") {
+            whole.to_owned()
+        } else if let (Some((whole, _)), Some((_, decimals))) = with_decimals {
+            format!("{whole}[.,]{decimals}")
+        } else {
+            pattern.to_owned()
+        };
         let digits = [
             ("([.,]0*)?", ""),
             ("[.\\s]?", ""),
@@ -376,6 +389,8 @@ mod tests {
             ("-0.05", "-0.05"),
             ("-10.01", "-10.01"),
             ("100", "100"),
+            ("1000", "1000"),
+            ("-1234567", "-1234567"),
             ("1000.05", "1000.05"),
             ("-1234567.89", "-1234567.89"),
         ] {

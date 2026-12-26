@@ -169,14 +169,16 @@ test("a picture chosen while another is on its way is stored after it, and takes
   );
   chooseFile(host.querySelector("#question-picture"), "map.png");
   chooseFile(host.querySelector("#question-picture"), "port.png");
-  await drawn();
-  expect(asked()).toEqual(["/v1/question-files"]);
   await first.give({ root: "root_1", path: "map.png" }, { status: 201 });
   const shown = () => host.querySelector(".staff-picture > img");
   await expect
     .poll(() => shown()?.getAttribute("src"))
     .toBe("/v1/question-files/root_1/port.png");
-  expect(asked()).toContain("/v1/question-files?root=root_1");
+  // The second names the root that the answer to the first gave.
+  expect(asked()).toEqual([
+    "/v1/question-files",
+    "/v1/question-files?root=root_1",
+  ]);
 });
 
 /** platform/staff-interface/questions#Place without dragging */

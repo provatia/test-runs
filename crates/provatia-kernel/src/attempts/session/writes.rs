@@ -7,14 +7,14 @@ use provatia_qti::Identifier;
 use provatia_qti_runtime::{ItemKey, ItemState, Plan, TestContent, TestSession};
 use serde_json::{Value, json};
 
-use super::super::following::AwaitedTestPart;
-use super::super::interaction_states::InteractionStates;
-use super::super::plan::{self, DeliveredItem, PlannedItem, stored_index};
-use super::super::timers::Timers;
-use super::super::trail::{self, Action};
-use super::super::{AttemptState, deadlines, stages};
 use super::{AttemptSession, Following, ItemRow, index_in};
 use crate::api::problem::ApiError;
+use crate::attempts::interaction_states::InteractionStates;
+use crate::attempts::plan::{self, DeliveredItem, PlannedItem, stored_index};
+use crate::attempts::status::AwaitedTestPart;
+use crate::attempts::timers::Timers;
+use crate::attempts::trail::{self, Action};
+use crate::attempts::{AttemptState, deadlines, stages};
 use crate::cat_engines::calls;
 use crate::content::pins::PinnedItem;
 use crate::database::Transaction;
@@ -287,7 +287,7 @@ impl<P: Following> AttemptSession<P> {
     }
 
     /// The saved session of each item held, by plan index.
-    pub(in crate::attempts) fn item_sessions(&self) -> BTreeMap<usize, Option<Value>> {
+    pub(super) fn item_sessions(&self) -> BTreeMap<usize, Option<Value>> {
         self.session
             .save()
             .items
@@ -297,17 +297,19 @@ impl<P: Following> AttemptSession<P> {
     }
 
     /// Writes the session of each item held whose saved session differs
-    /// from `before`, as [`AttemptSession::item_sessions`] gave it, as for
-    /// an item a move left or reached.
+    /// from the one `before` the change, as for an item a move left or
+    /// reached.
     pub(in crate::attempts) async fn update_changed_items(
         &mut self,
         transaction: &mut Transaction,
-        before: &BTreeMap<usize, Option<Value>>,
+        before: &Before,
     ) -> Result<(), ApiError> {
         let changed: Vec<ItemWrite> = self
             .item_sessions()
             .into_iter()
-            .filter(|(index, session)| session.is_some() && before.get(index) != Some(session))
+            .filter(|(index, session)| {
+                session.is_some() && before.item_sessions.get(index) != Some(session)
+            })
             .map(|(index, _)| self.keeping_revision(index))
             .collect();
         self.update_items(transaction, &changed).await
@@ -414,6 +416,15 @@ impl<P: Following> AttemptSession<P> {
 /// it is for most attempts, since each change writes the whole row anew.
 fn unless_empty<T, L: AsRef<[T]>>(list: L) -> Option<L> {
     (!list.as_ref().is_empty()).then_some(list)
+}
+
+/// An attempt before a change, which what the change writes is told from.
+#[derive(Debug)]
+pub(in crate::attempts) struct Before {
+    /// Whether each item restored, in order of plan index, was presented.
+    pub(in crate::attempts) presented: Vec<bool>,
+    /// The saved session of each item held, by plan index.
+    pub(in crate::attempts) item_sessions: BTreeMap<usize, Option<Value>>,
 }
 
 /// A write of an item session.

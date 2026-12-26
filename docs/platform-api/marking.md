@@ -125,15 +125,15 @@ What the mark does to its response depends on the [marking settings](#the-markin
 | 2 | The second, when for each outcome the two values differ by no more than the tolerance, and the resolution gives a score | Settled with those scores: the common value, the higher, or the mean |
 | 2 | The second, when two values differ by more, or when their mean is not a whole number and the outcome's type is `integer` | Awaits adjudication |
 
-The kernel receives nothing until the marks give each outcome a score, and then those scores. `settled` tells whether they do:
+The kernel receives nothing until the marks give each outcome a score, and then those scores. `state` tells whether they do:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
-  --json '{"values": {"SCORE": 3}, "comment": "Names the oxide, not how it formed."}' | jq '{settled}'
+  --json '{"values": {"SCORE": 3}, "comment": "Names the oxide, not how it formed."}' | jq '{state}'
 ```
 
 ```json
-{ "settled": true }
+{ "state": "settled" }
 ```
 
 The mark stands from then on, whether or not the kernel answers: where it does not, the platform sends it the scores until it does, and the response is `settling` meanwhile, with a result that is [not final](results.md#release). A response not reserved to the marker is refused with 409 and `response_not_reserved`, and so is a mark sent again without the [`Idempotency-Key`](conventions.md#idempotency) of the first; when no response of the item awaits the marker, taking one is answered with 409 and `no_response_to_mark`:
@@ -169,15 +169,15 @@ third=$(marker "Third marker")
 items="$PROVATIA_PLATFORM_URL/v1/examinations/$double/items"
 double_marked=$(api --request POST "$items/ESSAY/next-response" --header "Authorization: Bearer $first" | jq --raw-output '.id')
 api "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" --header "Authorization: Bearer $first" \
-  --json '{"values": {"SCORE": 2}, "comment": "Names rust alone."}' | jq '{settled}'
+  --json '{"values": {"SCORE": 2}, "comment": "Names rust alone."}' | jq '{state}'
 api --request POST "$items/ESSAY/next-response" --header "Authorization: Bearer $second" >/dev/null
 api "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" --header "Authorization: Bearer $second" \
-  --json '{"values": {"SCORE": 5}}' | jq '{settled}'
+  --json '{"values": {"SCORE": 5}}' | jq '{state}'
 ```
 
 ```json
-{ "settled": false }
-{ "settled": false }
+{ "state": "awaiting_second" }
+{ "state": "awaiting_adjudication" }
 ```
 
 The third is shown both and settles the response with 4, while neither of the first two is given it:
@@ -186,12 +186,12 @@ The third is shown both and settles the response with 4, while neither of the fi
 refused 409 no_response_to_mark "$items/ESSAY/next-adjudication" --request POST --header "Authorization: Bearer $first"
 api --request POST "$items/ESSAY/next-adjudication" --header "Authorization: Bearer $third" | jq '.marks'
 api "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" --header "Authorization: Bearer $third" \
-  --json '{"values": {"SCORE": 4}}' | jq '{settled}'
+  --json '{"values": {"SCORE": 4}}' | jq '{state}'
 ```
 
 ```json
 [{ "values": { "SCORE": 2.0 }, "comment": "Names rust alone." }, { "values": { "SCORE": 5.0 } }]
-{ "settled": true }
+{ "state": "settled" }
 ```
 
 ## Who reads a comment
@@ -211,7 +211,7 @@ The candidate reads any other comment, and the reason of a [correction](#correct
 
 ## Reading the marks of a response
 
-`GET /v1/responses/{response}/marks`, with `marks:read`, returns a response's marks in the order they were given, an adjudication last, each with its `marker`, the identifier of a staff member or of a platform credential, its time, its values, and its comment, and the corrections of its scores. The [result of an attempt](results.md#the-result-of-an-attempt) names the response of each item markers score, and the kernel holds its identifier as the scorer identifier of each of its scores:
+`GET /v1/responses/{response}/marks`, with `marks:read`, returns a response's marks in the order they were given, an adjudication last, each with its `marked_by`, the identifier of a staff member or of a platform credential, its time, its values, and its comment, and the corrections of its scores. The [result of an attempt](results.md#the-result-of-an-attempt) names the response of each item markers score, and the kernel holds its identifier as the scorer identifier of each of its scores:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" | jq '{state, marks: [.marks[] | {values, comment}], corrections}'
@@ -348,11 +348,11 @@ One mark holds a value for each outcome. The item's rubric for scorers says what
 
 ```sh
 program "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
-  --json '{"values": {"CONTENT": 4, "PRONUNCIATION": 3, "ORAL_FLUENCY": 5}}' | jq '{settled}'
+  --json '{"values": {"CONTENT": 4, "PRONUNCIATION": 3, "ORAL_FLUENCY": 5}}' | jq '{state}'
 ```
 
 ```json
-{ "settled": true }
+{ "state": "settled" }
 ```
 
 ### A response that the program does not mark
@@ -372,11 +372,11 @@ staff --request POST "$items/READ_ALOUD-02/next-response" | jq --exit-status --a
 refused 409 response_not_reserved "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
   --header "Authorization: Bearer $secret" --json '{"values": {"CONTENT": 4, "PRONUNCIATION": 3, "ORAL_FLUENCY": 5}}'
 staff "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
-  --json '{"values": {"CONTENT": 3, "PRONUNCIATION": 3, "ORAL_FLUENCY": 2}}' | jq '{settled}'
+  --json '{"values": {"CONTENT": 3, "PRONUNCIATION": 3, "ORAL_FLUENCY": 2}}' | jq '{state}'
 ```
 
 ```json
-{ "settled": true }
+{ "state": "settled" }
 ```
 
 A result with a response that nobody has marked is not final:

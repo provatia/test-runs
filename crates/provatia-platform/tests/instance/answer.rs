@@ -68,6 +68,13 @@ impl Answer {
         self.json()
     }
 
+    /// The code of the conflict the answer refuses with.
+    #[track_caller]
+    pub(crate) fn conflict(&self) -> String {
+        let problem = self.json_with(StatusCode::CONFLICT);
+        problem["code"].as_str().expect("a code").to_owned()
+    }
+
     /// The body, as text.
     pub(crate) fn text(&self) -> &str {
         std::str::from_utf8(&self.body).expect("the body is UTF-8")
