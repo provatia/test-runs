@@ -9,9 +9,9 @@ import { commands } from "vitest/browser";
 import { FRAME_SCRIPT_HASHES } from "../../src/interactions/portable-custom/frame-script-hashes.ts";
 import "../../src/index.ts";
 import {
-  ASSETS_PATH,
   assetUrl,
   KERNEL_ORIGIN,
+  OTHER_ASSET_PATH,
   UNANSWERED_PATH,
 } from "./origins.ts";
 import {
@@ -31,22 +31,22 @@ function documentOf(item: HTMLElement): Document {
   return new DOMParser().parseFromString(frameOf(item).srcdoc, "text/html");
 }
 
-test("the frame allows scripts alone, and its policy limits what it loads to the delivery's assets", async () => {
+test("the frame allows scripts alone, and its policy limits what it loads to the kernel's assets", async () => {
   const item = placePortableItem(itemMarkup("api"), portableInteraction("api"));
   await item.updateComplete;
   expect(frameOf(item).getAttribute("sandbox")).toBe("allow-scripts");
   const policy = documentOf(item)
     .querySelector('meta[http-equiv="Content-Security-Policy"]')
     ?.getAttribute("content");
-  const prefix = new URL(assetUrl("")).href.replace(/[^/]+\/$/, "");
+  const assets = `${KERNEL_ORIGIN}/v1/assets/`;
   expect(policy?.split("; ")).toEqual([
     "default-src 'none'",
-    `script-src ${FRAME_SCRIPT_HASHES.join(" ")} ${prefix}`,
-    `style-src 'unsafe-inline' ${prefix}`,
-    `img-src ${prefix} data: blob:`,
-    `media-src ${prefix} data: blob:`,
-    `font-src ${prefix} data:`,
-    `connect-src ${prefix}`,
+    `script-src ${FRAME_SCRIPT_HASHES.join(" ")} ${assets}`,
+    `style-src 'unsafe-inline' ${assets}`,
+    `img-src ${assets} data: blob:`,
+    `media-src ${assets} data: blob:`,
+    `font-src ${assets} data:`,
+    `connect-src ${assets}`,
   ]);
 });
 
@@ -108,7 +108,7 @@ test("a module whose primary location, given 2 seconds, sends nothing for 2 seco
 });
 
 test("each location is given up after its own wait, though a later location is given 0 seconds", async () => {
-  const helper = `${ASSETS_PATH}modules/helper.js`;
+  const helper = `${OTHER_ASSET_PATH}modules/helper.js`;
   await commands.serveText(helper, "define([], function () { return {}; });");
   onTestFinished(() => commands.withdrawText(helper));
   // Without its `module`, the interaction loads every module it declares,
