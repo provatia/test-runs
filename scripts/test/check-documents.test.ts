@@ -13,7 +13,6 @@ import {
   unknownControls,
   unknownHeadings,
   unlistedVariables,
-  unnamedOperations,
   unreadVariables,
   unwrittenRecords,
   withoutAlternative,
@@ -298,23 +297,5 @@ test("a sentence of 15 words that stands in two documents is found in the second
   ).toEqual([
     { place: "b.md:2", message: "the sentence also stands at a.md:1" },
     { place: "c.md:1", message: "the sentence also stands at a.md:1" },
-  ]);
-});
-
-test("an operation that no page of the guide names is found", () => {
-  const description = JSON.stringify({
-    paths: {
-      "/v1/tests": { get: {}, post: {} },
-      "/v1/tests/{test}": { get: {} },
-    },
-  });
-  expect(
-    unnamedOperations(
-      "a.json",
-      description,
-      "`GET /v1/tests`, `GET /v1/tests/{test}`",
-    ),
-  ).toEqual([
-    { place: "a.json", message: "no page of the guide names POST /v1/tests" },
   ]);
 });

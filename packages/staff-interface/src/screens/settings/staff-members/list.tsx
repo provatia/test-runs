@@ -20,7 +20,7 @@ import {
 import { useKept } from "../../../navigation/kept.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
-import { shownMoment } from "../../../time/shown.ts";
+import { shownEnd } from "../../../time/shown.ts";
 
 /**
  * Whether `member` can sign in, or what they wait for, or that their name is
@@ -39,7 +39,7 @@ export function signInState(
   }
   const link = member.sign_in_link;
   if (link !== null) {
-    const until = shownMoment(link.expires_at, language);
+    const until = shownEnd(link.expires_at, language);
     return link.kind === "invitation"
       ? strings.staffMembers.signInInvited(until)
       : strings.staffMembers.signInReset(until);

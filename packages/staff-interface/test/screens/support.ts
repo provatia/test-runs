@@ -24,6 +24,7 @@ import type {
   TestTemplates,
 } from "@provatia/platform-client";
 import { answerAndEnd, enter } from "@provatia/platform-testing/candidates";
+import { listBrowserExamKeys } from "@provatia/platform-testing/examinations";
 import {
   editedPackage,
   type PackageEdit,
@@ -490,13 +491,15 @@ interface PublishedExamination {
 }
 
 /**
- * An examination of the examination package marked `mark`, with `settings`,
- * published through the API with `count` candidates.
+ * An examination of the examination package marked `mark`, with `settings` and
+ * the Browser Exam Keys `keys`, published through the API with `count`
+ * candidates.
  */
 export async function publishedExamination(
   mark: string,
   count: number,
   settings: Parameters<typeof createDraft>[1] = {},
+  keys: readonly string[] = [],
 ): Promise<PublishedExamination> {
   const candidates = await registerMarked(mark, count);
   const { id, title } = await markedDraft(mark, settings);
@@ -504,6 +507,9 @@ export async function publishedExamination(
   await asStaff("POST", `${path}/entries`, {
     candidate_records: candidates.map((candidate) => candidate.id),
   });
+  if (keys.length > 0) {
+    await listBrowserExamKeys(id, keys);
+  }
   await asStaff("POST", `${path}/publication`);
   const { data } = await asStaff<{
     readonly data: readonly DisclosedAccessCode[];

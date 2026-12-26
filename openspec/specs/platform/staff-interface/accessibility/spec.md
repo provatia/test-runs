@@ -143,11 +143,15 @@ The staff interface SHALL show every time, and take every time a staff member en
 - **THEN** the request carries `2027-01-11T08:00:00Z`, and the page names the time zone `Asia/Jakarta`
 
 ### Requirement: Dates entered by their parts
-The staff interface SHALL ask for a date by its day, its month, and its year, and for a time of the day by its hour and its minute, each in a field named in the words of the locale, since a browser writes a date as its own language does, and 01/11 is two dates. One that limits a list, or stands in the sentence of a new examination, SHALL count once it is entered, and one that does not exist SHALL change nothing, which its field SHALL say.
+The staff interface SHALL ask for a date by its day, its month, and its year, and for a time by its hour and its minute, each in a field named in the words of the locale, since a browser writes a date as its own language does, and 01/11 is two dates. What is typed into a pressed field SHALL replace what it held. One that limits a list, or stands in the sentence of a new examination, SHALL count once it is entered, and one that does not exist SHALL change nothing, which its field SHALL say.
 
 #### Scenario: Date entered in Indonesian
 - **WHEN** a coordinator who reads the interface in Indonesian, in a browser that writes the month first, enters 1 as "Tanggal", 11 as "Bulan", and 2027 as "Tahun" of another day for a new examination
 - **THEN** the examination opens on 1 November 2027
+
+#### Scenario: Hour typed over another
+- **WHEN** a coordinator presses the field of the hour, which holds 08, and types 20
+- **THEN** the hour is 20
 
 #### Scenario: Date that does not exist
 - **WHEN** an administrator limits the audit trail to 31 November 2026 as its last day

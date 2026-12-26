@@ -5,7 +5,7 @@ import type {
   Test,
 } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ReadsOfScreen } from "../../../../src/api/reads.tsx";
 import { ENGLISH } from "../../../../src/locales/english.ts";
@@ -14,10 +14,6 @@ import { ChangeExamination } from "../../../../src/screens/examinations/change.t
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
 import { Publication } from "../../../../src/screens/examinations/publication.tsx";
 import { FixedByPublication } from "../../../../src/screens/examinations/settings/fixed.tsx";
-import {
-  labelledOutcomes,
-  outcomeName,
-} from "../../../../src/screens/examinations/settings/rank.tsx";
 import {
   creationOf,
   likenessOf,
@@ -32,7 +28,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, refusal } from "./support.ts";
+import { DRAFT, refusal, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -203,12 +199,11 @@ test("a time that leaves out one of a room is refused at its field, with the roo
         ? {
             ...DRAFT,
             id: "exm_rooms",
-            room_hours: [
-              {
-                room: "Bandung 2",
+            rooms: [
+              roomWith("Bandung 2", 0, {
                 opens_at: "2027-01-11T09:00:00Z",
                 closes_at: "2027-01-11T09:30:00Z",
-              },
+              }),
             ],
           }
         : Response.json(
@@ -220,7 +215,7 @@ test("a time that leaves out one of a room is refused at its field, with the roo
               detail: "",
               errors: [
                 {
-                  field: "/room_hours/0/closes_at",
+                  field: "/rooms/0/closes_at",
                   detail: "must not be after the examination's closes_at",
                 },
               ],
@@ -562,6 +557,28 @@ test("the field that limits breaks is described by what follows without a limit,
   expect(description()).not.toContain(WORDS.breaksUnlimited);
 });
 
+/** platform/staff-interface/examinations#No end for everyone in the settings */
+test("the settings say what a test without a time limit is without an end for everyone, and with one", async () => {
+  // What is entered and not saved is kept for the next form of the same one.
+  const host = await settingsShown(["examinations:write"], {
+    ...DRAFT,
+    id: "exm_endless",
+  });
+  expect(host.textContent).toContain(WORDS.closesAtDescription(true));
+  expect(host.textContent).toContain(WORDS.endless);
+  expect(host.textContent).toContain(WORDS.endWaitsDescription(true));
+
+  const end = page.getByRole("group", { name: WORDS.endsAt });
+  for (const [index, part] of ["11", "1", "2027", "18", "0"].entries()) {
+    await userEvent.fill(end.getByRole("textbox").nth(index), part);
+  }
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.endWaitsDescription(false));
+  expect(host.textContent).toContain(WORDS.endsAtDescription);
+  expect(host.textContent).not.toContain(WORDS.endless);
+});
+
 test("the limit of breaks of a published examination is said, and not offered", async () => {
   const host = await settingsShown(["examinations:write"], {
     ...DRAFT,
@@ -795,8 +812,33 @@ test("the settings say whom standardised scores compare, where the examination h
   expect(await shown("irt_2pl")).not.toContain(WORDS.standardisedCompare);
 });
 
-/** platform/staff-interface/examinations#Fifth score of a rank */
-/** platform/staff-interface/examinations#Every score of the test in the rank */
+/** platform/staff-interface/examinations#Scores that are one */
+test("a test of one part and one section offers its total to rank by, and nothing else", async () => {
+  const title = "Ulangan Matematika 7";
+  const host = await settingsShown(["examinations:write"], DRAFT, {
+    ...SIMAK,
+    outcomes: ["SCORE", "P1", "S1"].map((identifier) => ({
+      identifier,
+      cardinality: "single",
+      base_type: "float",
+    })),
+    parts: [
+      { identifier: "P1", title, sections: [{ identifier: "S1", title }] },
+    ],
+  });
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(".staff-inline-form option")].map(
+        ({ textContent }) => textContent,
+      ),
+    )
+    .toEqual([WORDS.chooseOutcome, ENGLISH.scores.total]);
+});
+
+/**
+ * platform/staff-interface/examinations#Fifth score of a rank
+ * platform/staff-interface/examinations#Every score of the test in the rank
+ */
 test.for([
   [6, 5, WORDS.rules["/rank/outcomes"]],
   [2, 2, WORDS.rankHasAll],
@@ -851,56 +893,6 @@ test.for([
       );
   },
 );
-
-/** platform/staff-interface/examinations#Outcomes of a rank by their labels */
-test("an outcome of the rank is named by its label, with its identifier where two have the same", () => {
-  const outcome = { cardinality: "single", base_type: "float" } as const;
-  const declared = [
-    { ...outcome, identifier: "TOTAL", label: "Total score" },
-    { ...outcome, identifier: "MATH_1", label: "Mathematics" },
-    { ...outcome, identifier: "MATH_2", label: "Mathematics" },
-    { ...outcome, identifier: "SCORE" },
-    { ...outcome, identifier: "PASS", base_type: "boolean" },
-  ] as const;
-  expect(
-    ["TOTAL", "MATH_1", "SCORE", "PASS", "GONE"].map((identifier) =>
-      outcomeName(identifier, declared, WORDS),
-    ),
-  ).toEqual([
-    "Total score",
-    "Mathematics (MATH_1)",
-    "SCORE",
-    WORDS.passed,
-    "GONE",
-  ]);
-});
-
-/** platform/staff-interface/examinations#Scores that candidates do not read */
-test("a score without a label is named by the section or the part it is of", () => {
-  const outcome = { cardinality: "single", base_type: "float" } as const;
-  const declared = labelledOutcomes({
-    ...SIMAK,
-    outcomes: [
-      { ...outcome, identifier: "SCORE" },
-      { ...outcome, identifier: "P1" },
-      { ...outcome, identifier: "S1" },
-      { ...outcome, identifier: "S2", label: "Listening score" },
-    ],
-    parts: [
-      {
-        identifier: "P1",
-        title: "English",
-        sections: [
-          { identifier: "S1", title: "Reading" },
-          { identifier: "S2", title: "Listening" },
-        ],
-      },
-    ],
-  });
-  expect(
-    declared.map(({ identifier }) => outcomeName(identifier, declared, WORDS)),
-  ).toEqual(["SCORE", "English", "Reading", "Listening score"]);
-});
 
 test("the settings stand in groups in the order in which they act on a candidate", async () => {
   const host = await settingsShown([
@@ -1133,6 +1125,49 @@ test("a draft taken in Safe Exam Browser offers its configuration to save before
   expect(text).toContain(WORDS.browserExamKeysDescription);
   expect(text).not.toContain(WORDS.configKey);
   expect(host.querySelector("textarea")?.value).toBe("");
+});
+
+test("a draft is asked for no Browser Exam Key before it is saved as taken in Safe Exam Browser", async () => {
+  const host = await settingsShown(["examinations:write"], {
+    ...DRAFT,
+    admitted_by: "invigilator",
+  });
+  await userEvent.click(
+    page.getByRole("checkbox", { name: WORDS.inSafeExamBrowser }),
+  );
+  expect(host.textContent).toContain(WORDS.browserExamKeysLater);
+  expect(host.querySelector("textarea")).toBeNull();
+});
+
+/** platform/safe-exam-browser#Old key beside a new one */
+test("a Browser Exam Key that is refused is named at its field, by what is wrong with it", async () => {
+  const draft: ExaminationInFull = {
+    ...DRAFT,
+    admitted_by: "invigilator",
+    safe_exam_browser: true,
+    browser_exam_keys: ["d4".repeat(32)],
+  };
+  const host = await settingsShown(["examinations:write"], draft);
+  answerRequests((_, body) =>
+    body === undefined
+      ? draft
+      : refused(422, "invalid_request", ["/browser_exam_keys/1"]),
+  );
+  const keys = host.querySelector("textarea");
+  if (keys === null) {
+    throw new Error("the draft lists its Browser Exam Keys in a field");
+  }
+  for (const [second, said] of [
+    ["d4".repeat(32), WORDS.browserExamKeyOutdated(2)],
+    ["d4", WORDS.rules["/browser_exam_keys"]],
+  ] as const) {
+    await userEvent.fill(keys, `${"e5".repeat(32)}\n\n${second}`);
+    press(buttonOf(host, ENGLISH.save));
+    await expect
+      .poll(() => keys.closest(".provatia-field")?.textContent)
+      .toContain(said);
+    expect(host.querySelector("[lang=en]")).toBeNull();
+  }
 });
 
 test("a configuration of Safe Exam Browser saved too early says from when it can be", async () => {
@@ -1481,13 +1516,43 @@ test("before its publication, a draft names each setting that then stays, and wh
   expect(lines()).toHaveLength(14);
 });
 
-/** platform/staff-interface/examinations#Make-up examination after a wrong setting */
-test("another examination like one has its settings and neither its title nor its times, and what a role may not state is as usual", () => {
+/** platform/staff-interface/examinations#Waiting end of a test without a time limit */
+test.for([
+  ["no time limit ends", {}, true],
+  ["one end for everyone ends", { ends_at: "2027-01-11T11:00:00Z" }, false],
+] as const)(
+  "before its publication, a draft whose end waits for every answer says that %s the test before",
+  async ([, held, isEndless]) => {
+    answerRequests(() => SIMAK);
+    const { host } = showScreen(
+      <Publication
+        examination={{
+          ...DRAFT,
+          candidates_read: "score",
+          end_waits_for_answers: true,
+          ...held,
+        }}
+        onPublished={() => undefined}
+      />,
+    );
+    await expect
+      .poll(() => host.textContent)
+      .toContain(WORDS.endWaitsFixed(isEndless));
+  },
+);
+
+/**
+ * platform/staff-interface/examinations#Make-up examination after a wrong setting
+ * platform/staff-interface/examinations#Another examination in Safe Exam Browser
+ */
+test("another examination like one has its settings and neither its title, nor its times, nor its Browser Exam Keys, and what a role may not state is as usual", () => {
   const held: ExaminationInFull = {
     ...DRAFT,
     ends_at: "2027-01-11T11:00:00Z",
     attempt_limit: 3,
     score_board: true,
+    safe_exam_browser: true,
+    browser_exam_keys: ["d4".repeat(32)],
     part_schedule: [
       {
         test_part: "math",
@@ -1517,9 +1582,16 @@ test("another examination like one has its settings and neither its title nor it
     results_released: "at_completion",
     solutions_shown: "at_completion",
     score_board: true,
+    safe_exam_browser: true,
     cohort_scores: held.cohort_scores,
   });
-  for (const own of ["opens_at", "closes_at", "ends_at", "part_schedule"]) {
+  for (const own of [
+    "opens_at",
+    "closes_at",
+    "ends_at",
+    "part_schedule",
+    "browser_exam_keys",
+  ]) {
     expect(all).not.toHaveProperty(own);
   }
   expect(

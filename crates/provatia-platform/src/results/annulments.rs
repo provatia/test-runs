@@ -83,15 +83,14 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum AnnulmentRefusal(
         "a reason a question cannot be annulled",
-        "Why a question cannot be annulled: it is annulled already; a person gives its score, which \
-         is corrected in each result; or it does not say how many points it gives at most, as a \
-         corrected version of it can, with which the examination is rescored first."
+        "Why a question cannot be annulled."
     ) {
         /// It is annulled already.
         Annulled = "annulled",
-        /// A person gives its score.
+        /// A person gives its score, which is corrected in each result.
         Marked = "marked",
-        /// It does not say how many points it gives at most.
+        /// It does not say how many points it gives at most. A corrected
+        /// version of it can, with which the examination is rescored first.
         NoHighestScore = "no_highest_score",
     }
 }

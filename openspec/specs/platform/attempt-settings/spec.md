@@ -117,6 +117,21 @@ Before a publication, the assessment platform SHALL tell staff how many entries'
 - **WHEN** the same examination states no `break_minutes`
 - **THEN** staff are told that 1 entry may not finish before the end, and no time by which it would
 
+### Requirement: Longer time in a room
+An examination SHALL be answered with each of its rooms in which the additional time or the breaks of a candidate let an attempt last longer than the test gives everyone, and with how long the longest of them lasts, its breaks included: with no time where nothing limits it, as where no `break_minutes` is stated. It SHALL name neither candidate nor need, and to a staff member who is not an administrator only rooms that their assignments cover.
+
+#### Scenario: Twice the time in one room
+- **WHEN** an examination of a test of 60 minutes has 2 entries in "Lab 1" and 1 in "Lab 2", whose candidate has a time multiplier of 2
+- **THEN** it is answered with "Lab 2" alone, and with 7,200 seconds for it
+
+#### Scenario: Breaks in another
+- **WHEN** a candidate in "Lab 1" is granted breaks, and the examination states `break_minutes` 15, and then none
+- **THEN** it is answered with 4,500 seconds for "Lab 1", and then with "Lab 1" without a time
+
+#### Scenario: Longer times read by the staff of one room
+- **WHEN** an invigilator assigned to "Lab 1" alone reads that examination
+- **THEN** they are answered with the longer time of "Lab 1" and not with that of "Lab 2"
+
 ### Requirement: Context of the attempts
 An examination MAY state values for context variables, of at most 65,536 bytes of JSON and 1,000 values of JSON counted as those of a request's body, which a request MAY change until the examination is closed. The assessment platform SHALL give them to the kernel with each attempt it starts from then on, as `specs/platform/entries` "Context of an entry" states, with the entry's room, where it has one, as the environment identifier (`specs/kernel/attempts` "Context for the attempt").
 

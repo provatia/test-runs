@@ -5,6 +5,7 @@
  */
 import { test as base, expect, type Page } from "@playwright/test";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
+import { listBrowserExamKeys } from "@provatia/platform-testing/examinations";
 import { editedPackage } from "@provatia/platform-testing/packages";
 import type {
   AdmittedEvery,
@@ -127,6 +128,8 @@ interface Differences extends Partial<CreateExamination> {
   readonly qti_identifier?: string;
   /** The PNP document of its candidate record, which has none unless given. */
   readonly pnp_document?: string;
+  /** The Browser Exam Keys it lists; none unless given. */
+  readonly browser_exam_keys?: readonly string[];
 }
 
 /**
@@ -140,6 +143,7 @@ export async function publishedExamination(
     archive = packageArchive(EXAMINATION_PACKAGE),
     qti_identifier: named,
     pnp_document: pnp,
+    browser_exam_keys: keys,
     ...settings
   }: Differences = {},
 ): Promise<PublishedExamination> {
@@ -177,6 +181,9 @@ export async function publishedExamination(
   await asStaff("POST", `/v1/examinations/${examination.id}/entries`, {
     candidate_records: [record.id],
   });
+  if (keys !== undefined) {
+    await listBrowserExamKeys(examination.id, keys);
+  }
   await asStaff("POST", `/v1/examinations/${examination.id}/publication`);
   const disclosed = await asStaff<{
     readonly data: readonly DisclosedAccessCode[];

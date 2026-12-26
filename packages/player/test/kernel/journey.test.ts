@@ -77,6 +77,11 @@ async function answer(player: ProvatiaPlayer, choice: string): Promise<void> {
     .toBe(STRINGS.save.saved);
 }
 
+/** The ten minutes left of the timed unit `identifier`, as the kernel says it. */
+function timeOf(unit: "test" | "section", identifier: string): object {
+  return { unit, identifier, title: "Planets", seconds: 600 };
+}
+
 /** player/shell#Question opened from the list */
 test("a question chosen in the list is shown, with the focus on it, and the list is closed", async () => {
   const player = await openPlayer(PLANETS);
@@ -738,6 +743,42 @@ test("the next question asked for without a connection opens by itself once it i
   const client = await candidateClient(candidateSessionToken);
   expect((await client.item()).moves.answered).toEqual(["I1"]);
 });
+
+/** player/shell#End asked for where no time runs */
+test.each([
+  ["no time", {}, "waitsUntimed"],
+  [
+    "the time of a section alone",
+    { remaining_times: [timeOf("section", "S1")] },
+    "waitsUntimed",
+  ],
+  [
+    "the time of the test",
+    { remaining_times: [timeOf("test", "planets")] },
+    "waitsTimed",
+  ],
+  [
+    "the time until everyone stops",
+    { seconds_until_delivery_end: 600 },
+    "waitsTimed",
+  ],
+] as const)(
+  "where the end waits for every answer and %s runs, the page before the end says whether the test ends by itself",
+  async (_, times, follows) => {
+    interceptRequests(isForItem, async (send) =>
+      jsonResponse({
+        ...((await (await send()).json()) as object),
+        end_waits_for_answers: true,
+        ...times,
+      }),
+    );
+    const page = await checkAnswers(await openPlayer(PLANETS));
+    const { check } = ENGLISH_LATER;
+    expect(textOf(page, '[part="check"] > p')).toBe(
+      `${check.waits} ${check[follows]}`,
+    );
+  },
+);
 
 /** player/shell#End before the minimum time */
 test("an end that a minimum time holds back keeps the candidate on the page before the end, told when the test can be ended", async () => {

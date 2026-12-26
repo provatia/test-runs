@@ -12,7 +12,7 @@ import {
   press,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { DRAFT, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -26,7 +26,7 @@ const IN_ROOMS: ExaminationInFull = {
   candidates_read: "score",
   results_released: "by_staff",
   entries: 30,
-  rooms: [{ name: "Lab 2", entries: 20 }],
+  rooms: [roomWith("Lab 2", 20)],
 };
 
 /** What reaches every room, as its page names it in either state. */
@@ -117,14 +117,7 @@ test("an examination leads to its marking and its cohort scores where it has any
     WORDS.settings,
   ]);
   const held = await rowsOf({
-    // A room that nobody sits in yet.
-    room_hours: [
-      {
-        room: "Lab 3",
-        opens_at: IN_ROOMS.opens_at,
-        closes_at: IN_ROOMS.closes_at,
-      },
-    ],
+    rooms: [roomWith("Lab 3", 0)],
     responses_to_mark: 4,
     cohort_scores: [
       {

@@ -1447,6 +1447,12 @@ export class ProvatiaPlayer extends LitElement {
         .answered=${answered}
         .questions=${questions}
         .endWaits=${item?.end_waits_for_answers ?? false}
+        .timed=${
+          snapshot?.untilDeliveryEnd !== undefined ||
+          snapshot?.timers.some(({ unit }) =>
+            ["test", "test_part"].includes(unit),
+          ) === true
+        }
         .questionsFollow=${item !== undefined && lastNumber === undefined}
         .unanswered=${snapshot !== undefined && isUnanswered(snapshot)}
         .flagged=${this.#flagged}

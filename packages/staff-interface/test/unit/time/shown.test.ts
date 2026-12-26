@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   minutesSince,
   printedWindow,
+  shownAt,
   shownDay,
   shownDuration,
   shownEnd,
@@ -48,6 +49,8 @@ test("a time names its day unless it is today, and a window names a day it keeps
   expect(shownMoment(at(1, 8), "en")).toBe("Tomorrow, 08:00");
   expect(shownEnd(at(0, 11), "en")).toBe("11:00");
   expect(shownEnd(at(1, 11), "en")).toBe("tomorrow, 11:00");
+  expect(shownAt(at(0, 11), "en")).toBe("at 11:00");
+  expect(shownAt(at(1, 1), "id")).toBe("besok pukul 01.00");
   expect(shownWindow(at(1, 8), at(1, 11), "en")).toBe(
     "Tomorrow, 08:00 – 11:00",
   );

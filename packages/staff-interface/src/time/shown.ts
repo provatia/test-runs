@@ -19,6 +19,9 @@ import { wallClockOf } from "./wall-clock.ts";
 /** How each language writes a date: English as in Britain. */
 const FORMATS: Readonly<Record<Language, string>> = { en: "en-GB", id: "id" };
 
+/** What each language says before a time within a sentence. */
+const AT: Readonly<Record<Language, string>> = { en: "at", id: "pukul" };
+
 /** `instant` with the parts `options` name, in `language`. */
 function formatted(
   instant: string,
@@ -103,6 +106,14 @@ export function shownEnd(instant: string, language: Language): string {
   return daysUntil(instant) === 0
     ? shownClock(instant, language)
     : shownMoment(instant, language, false);
+}
+
+/** The same after a verb, such as `at 16:10`, or `tomorrow at 01:18`. */
+export function shownAt(instant: string, language: Language): string {
+  const time = `${AT[language]} ${shownClock(instant, language)}`;
+  return daysUntil(instant) === 0
+    ? time
+    : `${shownDay(instant, language, false)} ${time}`;
 }
 
 /** The time from `from` to `to`, its day once when it is the same. */

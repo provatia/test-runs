@@ -29,6 +29,7 @@ flowchart LR
     seaweedfs[("SeaweedFS, S3 :8334")]
   end
   start -- "provatia_kernel, provatia_platform" --> pg
+  start -- "a bucket, provatia-kernel" --> seaweedfs
   tests -- "a database each" --> pg
   tests -- "a bucket each, of the kernel's" --> seaweedfs
 ```

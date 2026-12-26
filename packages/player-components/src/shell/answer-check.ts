@@ -66,6 +66,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
     answered: { attribute: false },
     questions: { attribute: false },
     endWaits: { type: Boolean },
+    timed: { type: Boolean },
     questionsFollow: { type: Boolean },
     unanswered: { type: Boolean },
     flagged: { attribute: false },
@@ -151,6 +152,9 @@ export class ProvatiaAnswerCheck extends LaterElement {
    */
   declare endWaits: boolean;
 
+  /** Whether a time runs at whose end the test, or its part, ends by itself. */
+  declare timed: boolean;
+
   /**
    * Whether questions may follow in the test part that the moves do not hold,
    * as while an adaptive section may present another stage.
@@ -182,6 +186,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
     this.answered = [];
     this.questions = undefined;
     this.endWaits = false;
+    this.timed = false;
     this.questionsFollow = false;
     this.unanswered = false;
     this.flagged = [];
@@ -335,6 +340,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
         ${text}
       </button>`;
     const turn = () => this.#turn();
+    const waitsFor = `${check.waits} ${this.timed ? check.waitsTimed : check.waitsUntimed}`;
     const [text, leading] =
       this.asked === "move"
         ? [
@@ -347,10 +353,10 @@ export class ProvatiaAnswerCheck extends LaterElement {
             ),
           ]
         : waits
-          ? [check.waits, nothing]
+          ? [waitsFor, nothing]
           : isHeld
             ? [
-                check.waits,
+                waitsFor,
                 moves.next
                   ? action(
                       "go-on",

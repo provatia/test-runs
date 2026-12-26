@@ -343,10 +343,14 @@ test("the page before an end asked for while questions follow in a linear part s
   }
 });
 
-/** player/shell#End asked for with questions open */
+/**
+ * player/shell#End asked for with questions open
+ * player/shell#End asked for where no time runs
+ */
 test("where the end waits for every answer, the page lists those not answered, says when the end comes, and offers no end", async () => {
   const check = await placed(["I1", "I3"], [], { end_test_part: true });
   check.endWaits = true;
+  check.timed = true;
   await check.updateComplete;
   expect(texts(check, "h2")).toEqual(["2 questions not answered"]);
   expect(texts(check, "li")).toEqual([
@@ -361,7 +365,17 @@ test("where the end waits for every answer, the page lists those not answered, s
       '[part="end-test"], [part="end-test-part"], [part^="to-end"]',
     ),
   ).toHaveLength(0);
+  check.timed = false;
+  await check.updateComplete;
+  expect(texts(check, "p")).toEqual([
+    "You can end once every question is answered. If you do not know an answer, give the one you think best.",
+  ]);
   check.locale = INDONESIAN;
+  await check.updateComplete;
+  expect(texts(check, "p")).toEqual([
+    "Tes bisa diakhiri setelah semua soal dijawab. Bila Anda tidak tahu jawabannya, berikan yang menurut Anda paling tepat.",
+  ]);
+  check.timed = true;
   await check.updateComplete;
   expect(texts(check, "p")).toEqual([
     "Tes bisa diakhiri setelah semua soal dijawab. Sampai saat itu, tes berakhir sendiri ketika waktu habis.",
@@ -465,6 +479,7 @@ test("where the end waits for every answer, the page asks for no question that t
 test("where the end waits for every answer, the page offers no end at a question of a linear part that is not answered", async () => {
   const check = await placed([], [], { items: [], next_ends_test: true });
   check.endWaits = true;
+  check.timed = true;
   check.unanswered = true;
   await check.updateComplete;
   expect(texts(check, "h2")).toEqual(["You have not answered this question"]);

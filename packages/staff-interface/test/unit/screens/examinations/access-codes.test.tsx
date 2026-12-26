@@ -25,7 +25,7 @@ import {
   settle,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { DRAFT, roomWith } from "./support.ts";
 
 vi.mock(import("../../../../src/qr-code.ts"), { spy: true });
 
@@ -115,7 +115,7 @@ test.for([
     const host = showCodes(
       { room: "Bandung 1" },
       {
-        rooms: ["Bandung 1", "Bandung 2"].map((name) => ({ name, entries: 1 })),
+        rooms: [roomWith("Bandung 1", 1), roomWith("Bandung 2", 1)],
       },
       {
         assignments: rooms.map((room) => ({ examination: DRAFT.id, room })),
@@ -407,9 +407,8 @@ test("a slip says to come when its room opens, and by when to start there", asyn
     {
       opens_at: at(8),
       closes_at: at(17),
-      rooms: [{ name: "Bandung 2", entries: 1 }],
-      room_hours: [
-        { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+      rooms: [
+        roomWith("Bandung 2", 1, { opens_at: at(13), closes_at: at(13, 30) }),
       ],
     },
   );

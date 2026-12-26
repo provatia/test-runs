@@ -30,8 +30,11 @@ export const ENGLISH_LATER = {
     finalEarly:
       "If you end now, they stay unanswered, and you cannot change your answers.",
     finalPart: "After that, you cannot come back to these questions.",
-    waits:
-      "You can end once every question is answered. Until then, the test ends by itself when the time is up.",
+    waits: "You can end once every question is answered.",
+    /** Follows where a time runs at whose end the test, or its part, ends. */
+    waitsTimed: "Until then, the test ends by itself when the time is up.",
+    /** Follows where none does, so that an answer alone leads to the end. */
+    waitsUntimed: "If you do not know an answer, give the one you think best.",
     goOn: "Go on without an answer",
     back: "Back to the questions",
     /** Stands in a part that has no list of its questions. */

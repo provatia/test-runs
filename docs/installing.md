@@ -29,7 +29,8 @@ flowchart LR
 | Linux with Docker and Compose, pnpm, curl, OpenSSL, and a checkout of the release | The images are built from it |
 | 2,022 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
 | Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, and for the last 2 GB of each service's | A full disk stops PostgreSQL, and with it every save |
-| The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine, and a certificate for them | Browsers reach it over HTTPS alone |
+| The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine | Browsers reach it by them, over HTTPS alone |
+| Ports 80 and 443 open to the Internet, or a [certificate of your own](#the-certificate) | Let's Encrypt issues a certificate for a name that it can ask |
 
 One machine is away until it is back, or its [backup](operating.md#backup) is restored on another. [Several](#on-several-machines) go on when one is lost.
 
@@ -38,15 +39,15 @@ One machine is away until it is back, or its [backup](operating.md#backup) is re
 `installation/installation.sh` installs from the root of the checkout and keeps the installation from then on. Whoever gives its commands may use Docker and write `/etc/provatia`, as root does:
 
 ```sh
-installation/installation.sh install example.org /etc/letsencrypt/live/example.org
+installation/installation.sh install example.org
 ```
 
-The first argument is the domain. The second is the directory with `fullchain.pem` and `privkey.pem`, such as the one that certbot keeps for a certificate. The command builds the images, which takes some minutes, prepares the databases, and starts PostgreSQL, the kernel, the assessment platform, and the [proxy](#in-front-of-the-services) that publishes the two. It has ended well once `https://exams.example.org` answers. When a step before that fails, it says why, and leaves nothing behind but the copy of the certificate.
+The argument is the domain. The command obtains a [certificate](#the-certificate), builds the images, which takes some minutes, prepares the databases, and starts PostgreSQL, the kernel, the assessment platform, and the [proxy](#in-front-of-the-services) that publishes the two. It has ended well once `https://exams.example.org` answers. When a step before that fails, it says why, and leaves nothing behind but the certificate.
 
 | In `/etc/provatia` | Is |
 |---|---|
 | `installation.env` | The domain, the URLs, the passwords, and the keys, which the command makes. Copy it to where the installation's [secrets are held](data-protection.md#keys-and-secrets): it opens every backup, and nothing else does |
-| `certificates/` | A copy of the certificate and its key, since the links in certbot's directory lead out of what a container sees |
+| `certificates/` | The certificate, `fullchain.pem`, and its key, `privkey.pem`, with what certbot renews them by |
 | `backups` | A link to where the last [backup](operating.md#backup) was written |
 
 - `installation/compose.yaml` and `installation/compose.proxy.yaml` describe the containers. Each service connects to PostgreSQL as a role of its own, `provatia`, `provatia_platform`, or `provatia_lti`, which owns its database, may create roles, and is no superuser. No other role may connect to that database.
@@ -54,15 +55,24 @@ The first argument is the domain. The second is the directory with `fullchain.pe
 - Docker starts a service again that stopped by itself, such as one that reached its memory limit, and each one after the machine has started again.
 - Of the log of each service, Docker keeps at least the last 1.9 GB, which hold the records of about 7 million requests, and deletes what is older.
 
-`installation/installation.sh compose down --volumes` deletes everything that the machine holds of the installation, and with `/etc/provatia` removed too, `install` begins anew, as after a loss of power half-way.
+`installation/installation.sh compose down --volumes` deletes everything that the machine holds of the installation, and with `/etc/provatia/installation.env` removed too, `install` begins anew, as after a loss of power half-way. It uses the certificate that is there, since Let's Encrypt issues [five a week](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-exact-set-of-identifiers) for the same names.
 
 To try Provatia on a computer without a domain, [run it locally](../README.md#run-the-whole-system-locally).
 
 `pnpm test-installation` gives the script each of its commands: a learner is launched, an administrator publishes an examination whose candidates go on from a restored backup, the proxy bounds what it says, and neither an upgrade nor the loss of a database server costs an acknowledged answer.
 
+### The certificate
+
+Let's Encrypt issues it, and `install` accepts its [terms](https://letsencrypt.org/repository/) for you. certbot, in a container beside the proxy, asks twice a day whether a new one is due, which it is once two thirds of its time have passed, and the proxy serves the new one within a minute. Each time Let's Encrypt fetches a proof from port 80 of every name, so leave that port open to the Internet. [An alarm](operating.md#what-to-watch) tells of a certificate that was not renewed.
+
+| Where the certificate comes from | Do |
+|---|---|
+| Another authority that certbot can ask, such as one that your institution has a contract with | Before `install`, write its address and the account that it gave you into `/etc/provatia/certificates/cli.ini`, as `server`, `eab-kid`, and `eab-hmac-key`, which are [certbot's settings](https://eff-certbot.readthedocs.io/en/stable/using.html#configuration-file) |
+| You, as where the Internet does not reach the machine | Give `install` the directory with its `fullchain.pem` and `privkey.pem` as a second argument, which copies them to `/etc/provatia/certificates`. Copy each renewed one there in their place. The proxy serves it within a minute, and goes on with the one before while the key beside it is another's |
+
 ### The LTI tool
 
-Learners who come from a learning platform need the [LTI tool](lti-tool.md). Have the name `lti` of the domain lead to the machine too, with a certificate that covers it, copied as a [renewed one](#in-front-of-the-services) is, and add the tool, on the first day or while candidates answer:
+Learners who come from a learning platform need the [LTI tool](lti-tool.md). Have the name `lti` of the domain lead to the machine too, or be in a certificate of your own, and add the tool, on the first day or while candidates answer:
 
 ```sh
 installation/installation.sh add-lti-tool
@@ -111,19 +121,12 @@ A service holds up to 66 kB for each waiting request ([Capacity](kernel.md#capac
 
 - The proxy also takes an answer in as fast as a service writes it, nginx in files of up to 1 GB, and holds it for a client that reads slowly. One that does not would let a few slow clients keep every turn of the [exports of results](platform-api/results.md#readings-at-once), each of which lasts until its last byte is taken.
 - A bound on connections would not do: over HTTP/2 one connection carries many requests. The player sends a save again after a 429 ([The life of an answer](player.md#the-life-of-an-answer)).
-- Over plain HTTP the proxy sends on to HTTPS only the pages of the assessment platform, whose address people type, and answers 403 to every API: a client given an `http` address by mistake would otherwise send its secret in the clear with each request, and nobody would learn of it.
+- Over plain HTTP the proxy passes on the proof for a [certificate](#the-certificate), sends on to HTTPS only the pages of the assessment platform, whose address people type, and answers 403 to every API: a client given an `http` address by mistake would otherwise send its secret in the clear with each request, and nobody would learn of it.
 - The services speak plain HTTP to the proxy, so between machines their network encrypts ([Between the services](data-protection.md#between-the-services)).
 - A service closes a connection on which no request has come for 30 seconds, and the proxy closes its own after 20. A proxy that keeps them longer now and then sends a request as the service closes the connection, and answers it 502.
 - While a service does not answer, the proxy shows `installation/proxy/away.html` in its place, in both languages.
 
 Docker must show the proxy the address of each client, which rootless Docker does not by default: every client then counts as one.
-
-A renewed certificate is copied again, and the proxy takes it up. certbot does both after each renewal when it is given these commands as `--deploy-hook`, for which it sets `RENEWED_LINEAGE`:
-
-```sh
-cp "$RENEWED_LINEAGE/fullchain.pem" "$RENEWED_LINEAGE/privkey.pem" /etc/provatia/certificates/ &&
-  /opt/provatia/installation/installation.sh compose exec --no-TTY proxy nginx -s reload
-```
 
 ## Configuration
 
@@ -173,7 +176,7 @@ Two dependencies read the environment too:
 | Variable | Read by | Value |
 |---|---|---|
 | `PROVATIA_PLATFORM_KERNEL_URL` | `serve`, `organization create`, `organization replace-credential` | The [kernel's base URL](#urls), such as `https://kernel.example` |
-| `PROVATIA_PLATFORM_PUBLIC_URL` | `serve`, `staff create-administrator`, `staff reset` | The base URL at which browsers reach the platform, such as `https://platform.example/`, without a path, since the interfaces are served at the root of their origin. A [sign-in link](platform-api/staff.md#sign-in-link) is a page under it, and a [changing request with a staff session](platform-api/conventions.md#requests-from-another-origin) is accepted from its origin alone |
+| `PROVATIA_PLATFORM_PUBLIC_URL` | `serve`, `staff create-administrator`, `staff reset` | The base URL at which browsers reach the platform, such as `https://platform.example/`, without a path, since the interfaces are served at the root of their origin. A [sign-in link](platform-api/conventions.md#secrets) is a page under it, and a [changing request with a staff session](platform-api/conventions.md#requests-from-another-origin) is accepted from its origin alone |
 | `PROVATIA_PLATFORM_SECRET_KEY` | `serve`, `replace-key`, `replace-lost-key`, and the commands of `organization` that store or read a secret: `create`, `replace-credential`, `rotate-report-key`, `revoke-report-key` | The [key](#keys) that seals the secrets the platform reads back |
 | `PROVATIA_PLATFORM_SECOND_SECRET_KEY` | As the key before; `replace-key` needs it | A second key, while [one replaces the other](operating.md#replacing-a-key) |
 | `PROVATIA_PLATFORM_STAFF_INTERFACE_DIRECTORY`, `PROVATIA_PLATFORM_CANDIDATE_INTERFACE_DIRECTORY` | `serve` | The absolute paths of the bundles that `pnpm build` writes to `packages/staff-interface/dist` and `packages/candidate-interface/dist` |
@@ -235,10 +238,10 @@ The time it reports for one 8 kB write with the method that `SHOW wal_sync_metho
 
 | Backend | Needs |
 |---|---|
-| A filesystem directory | The same directory mounted by every instance of the kernel, as a volume the hosts share |
+| A filesystem directory | The same directory mounted by every instance of the kernel, as a volume the hosts share. An instance does not [start](operating.md#health) where it is not mounted |
 | A bucket of an S3-compatible service | The variables `PROVATIA_S3_*`, whose credential may list the bucket and read, write, and delete its objects, and a lifecycle rule that aborts a multipart upload not completed within 1 day (`AbortIncompleteMultipartUpload`, `DaysAfterInitiation` 1); without it, the bucket keeps the parts of every upload whose instance stopped |
 
-The API behaves the same on both, and the kernel's tests run on each ([Testing](testing.md)). Their S3-compatible service is SeaweedFS; no other was tried.
+The API behaves the same on both, and the kernel's tests run on each ([Testing](testing.md)). Their S3-compatible service is SeaweedFS; no other was tried. To move the objects from one to another, stop the kernel, and copy every object at its key, that at `installations/<identifier>` too, by which an instance knows the store.
 
 ## Clocks
 

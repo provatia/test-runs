@@ -132,6 +132,31 @@ pub(crate) async fn organization_of(instance: &Instance) -> OrganizationId {
     OrganizationId::from(organization)
 }
 
+/// A staff session of an invigilator, whom `administrator` assigns to `room`
+/// of `examination` alone.
+pub(crate) async fn invigilator_of(
+    instance: &Instance,
+    administrator: &str,
+    (examination, room): (&str, &str),
+) -> String {
+    let organization = organization_of(instance).await;
+    let session = instance
+        .staff_session(organization, "sari@example.org", &[Role::Invigilator])
+        .await;
+    let me = instance.read("/v1/me", &session).await;
+    let member = me["id"].as_str().expect("an identifier");
+    let assignments = json!([{ "examination": examination, "room": room }]);
+    instance
+        .patch(
+            &format!("/v1/staff-members/{member}"),
+            administrator,
+            &json!({ "assignments": assignments }),
+        )
+        .await
+        .json_with(StatusCode::OK);
+    session
+}
+
 /// The times of an examination open from 2047-01-11T08:00:00Z to 12:00
 /// that ends at 12:30, far enough ahead to be published.
 pub(crate) fn written_window() -> Value {
@@ -167,11 +192,11 @@ pub(crate) async fn pass(instance: &Instance, time: time::Duration) {
     for statement in [
         "UPDATE examinations
          SET opens_at = opens_at - $1, closes_at = closes_at - $1, ends_at = ends_at - $1,
-             room_hours = (
-                 SELECT COALESCE(jsonb_agg(hours || jsonb_build_object(
-                     'opens_at', (hours->>'opens_at')::timestamptz - $1,
-                     'closes_at', (hours->>'closes_at')::timestamptz - $1)), '[]')
-                 FROM jsonb_array_elements(room_hours) AS hours)",
+             rooms = (
+                 SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(room || jsonb_build_object(
+                     'opens_at', (room->>'opens_at')::timestamptz - $1,
+                     'closes_at', (room->>'closes_at')::timestamptz - $1))), '[]')
+                 FROM jsonb_array_elements(rooms) AS room)",
         "UPDATE queued_work SET due_at = due_at - $1",
     ] {
         sqlx::query(statement)
@@ -275,19 +300,20 @@ pub(crate) async fn examination_with_entries(
     examination_of(instance, session, (test, entries), window).await
 }
 
-/// As [`examination_with_entries`], of the test version `test`.
+/// As [`examination_with_entries`], of the test version `test`. The Browser
+/// Exam Keys among the members of `window` are listed as staff list them.
 pub(crate) async fn examination_of(
     instance: &Instance,
     session: &str,
     (test, entries): (&Value, usize),
     window: &Value,
 ) -> String {
+    let mut members = examination_members(test, window);
+    let keys = members
+        .as_object_mut()
+        .and_then(|members| members.remove("browser_exam_keys"));
     let examination = instance
-        .post(
-            "/v1/examinations",
-            session,
-            &examination_members(test, window),
-        )
+        .post("/v1/examinations", session, &members)
         .await
         .json_with(StatusCode::CREATED);
     let held = instance
@@ -316,7 +342,43 @@ pub(crate) async fn examination_of(
             .await
             .json_with(StatusCode::OK);
     }
+    if let Some(keys) = keys {
+        download_configuration(instance, session, &id).await;
+        list_keys(instance, session, &id, &keys)
+            .await
+            .json_with(StatusCode::OK);
+    }
     id
+}
+
+/// The configuration of Safe Exam Browser of `examination`, as staff download
+/// it.
+pub(crate) async fn download_configuration(
+    instance: &Instance,
+    session: &str,
+    examination: &str,
+) -> Answer {
+    let path = format!("/v1/examinations/{examination}/safe-exam-browser-configuration");
+    let downloaded = instance.get(&path, session).await;
+    assert_eq!(downloaded.status(), StatusCode::OK, "{}", downloaded.text());
+    downloaded
+}
+
+/// The answer to the change that lists `keys` as the Browser Exam Keys of
+/// `examination`.
+pub(crate) async fn list_keys(
+    instance: &Instance,
+    session: &str,
+    examination: &str,
+    keys: &Value,
+) -> Answer {
+    instance
+        .patch(
+            &format!("/v1/examinations/{examination}"),
+            session,
+            &json!({ "browser_exam_keys": keys }),
+        )
+        .await
 }
 
 /// The answer to the publication of `examination`.

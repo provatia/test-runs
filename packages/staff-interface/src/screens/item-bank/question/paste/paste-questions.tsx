@@ -345,32 +345,28 @@ function PasteForm({
           </Notice>
         )}
         <div className="staff-question-points">
-          <div className="staff-question-worth">
+          <TextField
+            label={words.points}
+            inputMode="decimal"
+            autoComplete="off"
+            value={points}
+            onChange={(typed) => change({ points: typed })}
+            {...(isChecked && !isPoints(points)
+              ? { errorMessage: rules.points }
+              : {})}
+          />
+          {wrongCosts === undefined ? null : (
             <TextField
-              label={words.points}
+              label={editor.wrongCosts}
+              description={editor.emptyForNone}
               inputMode="decimal"
               autoComplete="off"
-              value={points}
-              onChange={(typed) => change({ points: typed })}
-              {...(isChecked && !isPoints(points)
-                ? { errorMessage: rules.points }
+              value={wrongCosts}
+              onChange={(typed) => change({ wrongCosts: typed })}
+              {...(isChecked && costRefused
+                ? { errorMessage: rules.wrongCosts }
                 : {})}
             />
-          </div>
-          {wrongCosts === undefined ? null : (
-            <div className="staff-question-worth">
-              <TextField
-                label={editor.wrongCosts}
-                description={editor.emptyForNone}
-                inputMode="decimal"
-                autoComplete="off"
-                value={wrongCosts}
-                onChange={(typed) => change({ wrongCosts: typed })}
-                {...(isChecked && costRefused
-                  ? { errorMessage: rules.wrongCosts }
-                  : {})}
-              />
-            </div>
           )}
         </div>
         <TopicField

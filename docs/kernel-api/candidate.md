@@ -290,7 +290,7 @@ refused 409 stale_position "$PROVATIA_URL/v1/attempts/$attempt/moves" \
   --header "Authorization: Bearer $token" --json '{"save": "move-0002", "from": "I1", "move": "next"}'
 ```
 
-A move carries an identifier as a save does. The same move sent again, as after a lost answer, is answered with the item the candidate is at by then, and moves them no further, even where they have come back to the item it was made from:
+A move carries an identifier as a save does. The same move sent again, as after a lost answer, is answered with the item the candidate is at by then, and moves them no further, even where they have come back to the item it was made from. Where they are at none by then, as after the move that ended the test, it is refused as any other move is, and the [attempt's state](#following-the-attempt) says what became of it:
 
 ```sh
 api "$PROVATIA_URL/v1/attempts/$attempt/moves" --header "Authorization: Bearer $token" \

@@ -34,7 +34,7 @@ import { writeWorkbook } from "../../spreadsheets/workbook.ts";
 import { useStableCallback } from "../../stable-callback.ts";
 import { useToast } from "../../toast.tsx";
 import { useFiltered } from "./filtered.ts";
-import { hoursOf } from "./rooms/rooms.ts";
+import { filled, hoursOf } from "./rooms/rooms.ts";
 import {
   entryAddress,
   handedOut,
@@ -218,7 +218,7 @@ export function AccessCodeScreen({
   );
   const isBound =
     !me.roles.includes("administrator") &&
-    examination.value.rooms.length > 0 &&
+    filled(examination.value).length > 0 &&
     ofExamination.length > 0 &&
     ofExamination.every(({ room }) => room !== null);
   return (

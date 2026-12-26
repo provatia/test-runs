@@ -14,7 +14,7 @@ use super::ExaminationState;
 use super::context::ContextValues;
 use super::part_schedule::ScheduledPart;
 use super::rank::Rank;
-use super::room_hours::RoomHours;
+use super::rooms::NamedRoom;
 use super::supports::OfferedSupports;
 use super::window::Window;
 use crate::id::TestId;
@@ -114,13 +114,12 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
     pub(crate) enum ResultsReleased(
         "a value of when results are released",
-        "When an examination's results are released: by a release of staff, or by the assessment \
-         platform as each attempt is completed."
+        "When an examination's results are released."
     ) {
         /// By a release of staff, once the examination is closed.
         #[default]
         ByStaff = "by_staff",
-        /// As each attempt is completed.
+        /// By the assessment platform, as each attempt is completed.
         AtCompletion = "at_completion",
     }
 }
@@ -132,8 +131,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
     pub(crate) enum SolutionsShown(
         "a value of when solutions are shown",
-        "When the candidates of an examination who read the solutions read them: every candidate from the \
-         close, or each as their result is released."
+        "When the candidates of an examination who read the solutions read them."
     ) {
         /// Every candidate from the close.
         #[default]
@@ -161,8 +159,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
     pub(crate) enum DeviceCheck(
         "a device check",
-        "What the candidates of an examination check before Start: nothing, that they hear a sample \
-         sound, or that they hear it and hear a recording of their voice played back."
+        "What the candidates of an examination check before Start."
     ) {
         /// Nothing.
         #[default]
@@ -224,9 +221,9 @@ pub struct ExaminationSettings {
     /// order; none when empty.
     #[sqlx(json)]
     pub(crate) part_schedule: Vec<ScheduledPart>,
-    /// The rooms with hours of their own.
+    /// The rooms it names.
     #[sqlx(json)]
-    pub(crate) room_hours: Vec<RoomHours>,
+    pub(crate) rooms: Vec<NamedRoom>,
     /// The minutes before the end of a time limit at which a candidate is
     /// warned.
     pub(crate) time_warning_minutes: i32,
@@ -313,7 +310,7 @@ impl ExaminationSettings {
             break_minutes: None,
             start_code_minutes: None,
             part_schedule: Vec::new(),
-            room_hours: Vec::new(),
+            rooms: Vec::new(),
             time_warning_minutes: DEFAULT_WARNING_MINUTES,
             offered_supports: None,
             results_released: ResultsReleased::default(),

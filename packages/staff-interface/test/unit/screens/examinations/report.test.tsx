@@ -1,4 +1,8 @@
-import type { EntryRecord, Report } from "@provatia/platform-client";
+import type {
+  EntryRecord,
+  ExaminationInFull,
+  Report,
+} from "@provatia/platform-client";
 import { expect, onTestFinished, test } from "vitest";
 
 import { useLoaded } from "../../../../src/api/loading.ts";
@@ -20,8 +24,12 @@ import {
   refused,
   showScreen,
 } from "../../../support.tsx";
+import { DRAFT, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.report;
+
+/** The examination of the report. */
+const CLOSED: ExaminationInFull = { ...DRAFT, state: "closed" };
 
 /** A closed examination's report, which nobody has signed. */
 const REPORT: Report = {
@@ -38,7 +46,7 @@ test("signing the report says that it is signed", async () => {
       ? REPORT
       : path.endsWith("/signatures")
         ? {}
-        : { id: "exm_1", title: "Mars", state: "closed" },
+        : CLOSED,
   );
   const { host } = showScreen(
     <Toasts>
@@ -76,7 +84,7 @@ test("a report that changed since it was read is shown as it is, and signed at t
     }
     return path.endsWith("/report")
       ? Response.json({ ...REPORT, happenings }, { headers: { etag: tag } })
-      : { id: "exm_1", title: "Mars", state: "closed" };
+      : CLOSED;
   });
   const { host } = showScreen(
     <Toasts>
@@ -126,7 +134,7 @@ test("the report says when each break ended and what ended it, and the record ca
             ended_by: by,
           })),
         }
-      : { id: "exm_1", title: "Mars", state: "closed" },
+      : CLOSED,
   );
   const { host, show } = showScreen(
     <ReportScreen id="exm_1" maySign={false} />,
@@ -187,7 +195,7 @@ async function recordAndReport(happenings: readonly object[]) {
             attendance: [{ entry: "ent_1", name: "Ani", attempts: [] }],
             happenings,
           }
-        : { id: "exm_1", title: "Mars", state: "closed" },
+        : CLOSED,
   );
   function Record() {
     return (
@@ -263,7 +271,7 @@ test("the report says who was refused, apart from who had not started in time", 
             { ...refused, actor: "assessment_platform" },
           ],
         }
-      : { id: "exm_1", title: "Mars", state: "closed" },
+      : CLOSED,
   );
   const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
   await expect.poll(() => host.querySelectorAll("ol > li").length).toBe(2);
@@ -325,7 +333,7 @@ test("the report gives the day of an attempt's end only where it ended on anothe
             attended("Budi", "2027-01-13T04:31:00Z"),
           ],
         }
-      : { id: "exm_1", title: "Mars", state: "closed" },
+      : CLOSED,
   );
   const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
   const ends = () =>
@@ -390,9 +398,7 @@ test("the report counts who was withdrawn before they began neither among who to
     { entry: "ent_3", name: "Citra", state: "withdrawn", attempts: [] },
   ];
   answerRequests((path) =>
-    path.endsWith("/report")
-      ? { ...REPORT, attendance: attended }
-      : { id: "exm_1", title: "Mars", state: "closed" },
+    path.endsWith("/report") ? { ...REPORT, attendance: attended } : CLOSED,
   );
   const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
 
@@ -418,16 +424,15 @@ test.each([
             state: "published",
             opens_at: "2027-01-12T01:00:00Z",
             closes_at: "2027-01-20T09:00:00Z",
-            room_hours:
-              opens === undefined
-                ? []
-                : [
-                    {
-                      room: "Bandung 1",
-                      opens_at: opens,
-                      closes_at: "2027-01-16T07:00:00Z",
-                    },
-                  ],
+            rooms: [
+              roomWith(
+                "Bandung 1",
+                20,
+                opens === undefined
+                  ? {}
+                  : { opens_at: opens, closes_at: "2027-01-16T07:00:00Z" },
+              ),
+            ],
           },
     );
     history.replaceState(null, "", "?room=Bandung+1");

@@ -79,6 +79,13 @@ const OF_THE_CODE: ReadonlySet<EntryRefusal["reason"]> = new Set([
   "unknownCode",
 ]);
 
+/** The refusals after which the same code may be taken later. */
+const FOR_THE_MOMENT: ReadonlySet<EntryRefusal["reason"]> = new Set([
+  "notOpen",
+  "otherVersion",
+  "unavailable",
+]);
+
 /**
  * The entry page, which takes an access code and shows `openedWith`, that of
  * the page's address, until the candidate changes it: `onEnter` takes a code
@@ -95,8 +102,7 @@ export function entryPage(
   const { entry } = locale.strings;
   const told = refusal === undefined ? undefined : refusalText(refusal, locale);
   const isOfCode = refusal !== undefined && OF_THE_CODE.has(refusal.reason);
-  const mayRetry =
-    refusal?.reason === "notOpen" || refusal?.reason === "unavailable";
+  const mayRetry = refusal !== undefined && FOR_THE_MOMENT.has(refusal.reason);
   return html`<img class="wordmark" src=${wordmark} alt=${PRODUCT} />
     <h1 tabindex="-1">${entry.title}</h1>
     <form

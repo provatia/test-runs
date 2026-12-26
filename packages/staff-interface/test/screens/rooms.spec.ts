@@ -183,16 +183,13 @@ test("everyone of a room that is not used is given another on its page, and ente
   await inTwoRooms(id, entries);
   await page.goto(`/examinations/${id}/rooms`);
   await page.getByRole("link", { name: "Lab 2" }).click();
+  await page.getByRole("link", { name: words.divideElsewhere(2) }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    words.divisionOf("Lab 2"),
+  );
+  await page.getByRole("button", { name: words.divide(2) }).click();
 
-  const move = page.getByRole("button", { name: words.move(2) });
-  await move.click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: words.move(2) })
-    .press("Enter");
-
-  await expect(page.getByText(words.moved(2, 0, "Lab 2"))).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lab 3");
+  await expect(page.getByText(words.divided(2, 0, "Lab 2"))).toBeVisible();
   for (const code of codes) {
     await enter(baseURL ?? "", code.access_code);
   }

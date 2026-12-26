@@ -29,10 +29,10 @@ use super::{Examination, ExaminationState};
 use crate::access::Scope;
 use crate::admission;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once, authorized};
+use crate::api::change::{Access, Changed, act_once, authorize, authorized};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathIds;
-use crate::api::problem::{ApiError, Code, ENTRY_OR_ROOM_NOT_ASSIGNED, KernelProblems};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::{self, Cause, Intervention};
 use crate::kernel::HeldIdentifier;
@@ -136,12 +136,12 @@ pub(crate) async fn moved_to(
              UNION
              SELECT move.to_entry_id FROM moved JOIN entry_moves AS move USING (entry_id)
          )
-         SELECT target.title, COALESCE((hours->>'opens_at')::timestamptz, target.opens_at)
+         SELECT target.title, COALESCE((named->>'opens_at')::timestamptz, target.opens_at)
          FROM moved
          JOIN entries AS added USING (entry_id)
          JOIN examinations AS target USING (examination_id)
-         LEFT JOIN jsonb_array_elements(target.room_hours) AS hours
-             ON hours->>'room' = added.room
+         LEFT JOIN jsonb_array_elements(target.rooms) AS named
+             ON named->>'name' = added.room
          WHERE added.state <> 'withdrawn'",
     )
     .bind(entry)
@@ -239,7 +239,7 @@ pub(crate) struct MovedEntry {
     request_body(content = MoveEntry, content_type = "application/json"),
     responses(
         (status = 200, description = "The entry, withdrawn, and the entry added", body = MovedEntry),
-        (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
+        (status = 403, description = "the staff session or the platform credential lacks `entries:write`, or, to move an entry whose attempt is open, `invigilation:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`"),
         (status = 409, description = "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its candidate has begun or ended an attempt since it was read: `attempt_changed`; its examination is a draft: `examination_not_published`; it, or the other examination, is closed: `examination_closed`; the candidate record has an entry in the other examination: `entry_exists`; or what the entry takes along, or the test that takes it, was changed meanwhile: `examination_changed`"),
         (status = 422, description = "The reason, the attempt, or whether it was open is missing or not valid, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`"),
         KernelProblems,
@@ -261,6 +261,10 @@ pub(crate) async fn move_entry(
     let request = MoveEntry::read(members)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
+    if request.attempt_open {
+        // The move ends the attempt.
+        authorize(state.pool(), organization, actor, Scope::InvigilationWrite).await?;
+    }
     let (transaction, _) =
         authorized(state.pool(), organization, actor, Scope::EntriesWrite).await?;
     let named = EntryQuery {

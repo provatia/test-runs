@@ -12,7 +12,7 @@ import { Button, Notice } from "../../components/index.ts";
 import { useLanguage } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Link } from "../../navigation/routing.tsx";
-import { shownEnd } from "../../time/shown.ts";
+import { shownAt } from "../../time/shown.ts";
 import { MINUTE_MILLISECONDS } from "../../time/units.ts";
 
 /** The first whole minute from `instant` on, as an end is entered. */
@@ -52,7 +52,7 @@ export function UnfitBreaksNotice({
   if (unfit === undefined) {
     return <Notice>{words.breaksUnchecked}</Notice>;
   }
-  const said = words.breaksUnfit(unfit.entries, shownEnd(end, language));
+  const said = words.breaksUnfit(unfit.entries, shownAt(end, language));
   if (unfit.finishes_at === undefined) {
     return (
       <Notice>
@@ -68,7 +68,7 @@ export function UnfitBreaksNotice({
     );
   }
   const later = wholeMinute(unfit.finishes_at);
-  const shown = shownEnd(later, language);
+  const shown = shownAt(later, language);
   const move = async () => {
     const moved = await moving.send<Examination>(
       "PATCH",

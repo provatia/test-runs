@@ -42,7 +42,7 @@ Anggota staf hanya melihat bagian yang diberikan perannya: **Ujian**, **Soal**, 
 | Merahasiakan soal sampai hari ujian | Penyusun soal, administrator | [Merahasiakan soal sampai hari ujian](#merahasiakan-soal-sampai-hari-ujian) |
 | Mendaftarkan peserta dan kebutuhan khususnya | Pengawas, koordinator, administrator | [Peserta](#peserta) |
 | Membuat ujian, memasukkan pesertanya, menerbitkannya | Pengawas, koordinator, administrator | [Menyiapkan ujian](#menyiapkan-ujian) |
-| Menyelenggarakan ujian di beberapa tempat atau sesi | Pengawas, koordinator, administrator | [Menyelenggarakannya di banyak tempat](#menyelenggarakannya-di-banyak-tempat) |
+| Menyelenggarakan ujian di beberapa ruang, tempat, atau sesi | Pengawas, koordinator, administrator | [Menyelenggarakannya di beberapa ruang](#menyelenggarakannya-di-beberapa-ruang) |
 | Membagikan kode akses | Pengawas, koordinator, administrator | [Kode akses](#kode-akses) |
 | Menerima peserta, menjeda, menambah waktu, mengakhiri ujian seorang peserta | Pengawas, koordinator, administrator | [Pengawasan](#pengawasan) |
 | Merilis token | Koordinator, administrator | [Token](#token) |
@@ -126,14 +126,14 @@ Setiap tautan berlaku 72 jam. Bila dibagikan bertahap, masukkan hanya orang untu
 
 ### Mengubah nama, alamat, atau peran
 
-Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang lain. Organisasi selalu punya setidaknya satu administrator: "Ini administrator terakhir. Jadikan orang lain administrator dulu."
+Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang lain. Lakukan juga kalau tautannya terkirim ke alamat yang salah: penerimanya mungkin sudah membuat kata sandi dengan tautan itu, yang berlaku sampai akunnya diatur ulang. Organisasi selalu punya setidaknya satu administrator: "Ini administrator terakhir. Jadikan orang lain administrator dulu."
 
 ### Menugaskan ke ujian atau ruang
 
 Dalam ujian yang pesertanya punya ruang, pengawas atau koordinator hanya melihat dan menangani peserta dari tugasnya. Orang lain tidak dibatasi, begitu pula administrator yang merangkap pengawas. Hasil dibaca dan dirilis untuk semua ruang. Yang ditugaskan hanya di ruang tertentu tidak menemukan **Pengaturan** di sana, dan tidak bisa menerbitkan atau menutup ujiannya: semua itu menyangkut setiap ruang, dan memerlukan tugas untuk seluruh ujian. Pembuat ujian otomatis ditugaskan ke seluruh ujiannya, sampai administrator menghapus tugas itu.
 
 1. Buka halaman orangnya. Di **Ujian dan ruang**, pilih **Ujian**.
-2. Pilih **Ruang** dari ruang para pesertanya, **Semua ruang**, atau **Ruang lain** lalu ketik namanya. Bila pesertanya belum punya ruang, ketik namanya, atau kosongkan untuk semua ruang.
+2. Pilih **Ruang** dari ruang ujiannya, **Semua ruang**, atau **Ruang lain** lalu ketik namanya. Bila ujiannya belum punya ruang, ketik namanya, atau kosongkan untuk semua ruang.
 3. Tekan **Tugaskan**. **Hapus** mencabut tugas itu.
 
 Di **Ruang** pada halaman ujiannya, administrator melihat siapa yang ditugaskan di tiap ruang, dan bisa menugaskannya di sana juga. Sebelum hari ujian, periksa apakah di sana ada "belum punya pengawas sendiri". Yang ditugaskan ke seluruh ujian disebut sekali, di atas daftar ruangnya.
@@ -417,7 +417,7 @@ Pengawas, koordinator, dan administrator. **Ujian** mencantumkannya di **Sekaran
 ### Membuat ujian
 
 1. Di **Ujian**, tekan **Ujian baru**, atau tombol N.
-2. Lengkapi kalimat "Ujikan … kepada …, … pukul …, selama … . Yang dilihat peserta setelah dirilis: … ." Tekan **tes apa** lalu pilih tesnya. Tekan **siapa** lalu centang satu grup atau lebih, atau tekan **Pilih semua … grup**. Bila grupnya sepuluh atau lebih, **Cari nama grup** menampilkan yang Anda maksud, misalnya "XII-". Atau tekan **Pilih nanti**. Hari, jam, lama, dan yang dilihat peserta sudah terisi; tekan salah satunya untuk mengubah. Sebagai ganti lama, **Sampai akhir tanggal** menerima hari terakhir, misalnya untuk tes latihan yang dibuka berbulan-bulan.
+2. Lengkapi kalimat "Ujikan … kepada …, … pukul …, selama … . Yang dilihat peserta setelah dirilis: … ." Tekan **tes apa** lalu pilih tesnya. Tekan **siapa** lalu centang satu grup atau lebih, atau tekan **Pilih semua … grup**. Bila grupnya sepuluh atau lebih, **Cari nama grup** menampilkan yang Anda maksud, misalnya "XII-". Atau tekan **Pilih nanti**. Hari, jam, lama, dan yang dilihat peserta sudah terisi; tekan salah satunya untuk mengubah. Untuk ujian yang langsung dibuka, pilih hari ini sebagai harinya, dan **Sekarang** sebagai jamnya. Sebagai ganti lama, **Sampai akhir tanggal** menerima hari terakhir, misalnya untuk tes latihan yang dibuka berbulan-bulan. Di bawahnya tertulis sampai kapan peserta bisa mulai, dan apa yang mengakhiri tesnya bagi mereka. Bila tesnya tanpa batas waktu, centang "Hentikan semua …" di sana. Tanpa itu, ujian tetap terbuka sampai peserta terakhir selesai.
 3. **Pengaturan lain** memuat sisanya, kecuali skor kohort; kebanyakan ujian tidak memerlukannya. Lihat [Pengaturan ujian](#pengaturan-ujian).
 4. Tekan **Buat ujian**. Halaman ujiannya terbuka, "Belum terbit, jadi belum ada yang bisa masuk."
 
@@ -428,7 +428,7 @@ Isian Anda tetap ada selama halaman terbuka, dan muncul lagi bila Anda kembali. 
 1. Di halaman ujian, tekan **Tambah peserta**, atau buka **Peserta**.
 2. Untuk memasukkan banyak orang sekaligus, tekan **Unduh daftar kosong**, atau **Unduh daftar** bila sudah ada yang dimasukkan, tulis satu baris untuk setiap peserta, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Kolomnya nomor, nama, ruang, dan yang diperlukan tesnya, misalnya "Nilai SKD". Siapa yang belum terdaftar ikut didaftarkan. Bila ada baris yang perlu diperbaiki, belum ada yang dimasukkan, dan halamannya menyebut tiap baris. Bila ujiannya sudah punya ruang, halaman itu menyebut ruang baru di berkas Anda. Periksa apakah ada nama yang salah tulis: nama itu akan menjadi ruang tersendiri, yang dibuka pada jam ujiannya.
 3. Untuk menambah orang yang sudah terdaftar, ketik awal nama atau nomor di kotak pencarian. Di **Belum terdaftar di ujian ini**, tekan **Tambah**, atau **Tambah semua … yang tampil**. **Tambah satu grup** memasukkan satu grup sekaligus.
-4. Untuk memasukkan grup atau peserta ke suatu ruang, pilih **Ruang** di tempat Anda memilihnya, atau **Ruang lain** lalu ketik namanya. Ruang pertama sebuah ujian diketik, oleh pembuatnya, oleh yang [ditugaskan](#menugaskan-ke-ujian-atau-ruang) di sana, atau oleh administrator. Bila Anda hanya ditugaskan di satu ruang, ruang itu sudah terpilih, dan peserta di daftar Anda yang tidak diberi ruang juga masuk ke sana.
+4. Untuk memasukkan grup atau peserta ke suatu ruang, pilih **Ruang** di tempat Anda memilihnya, atau **Ruang lain** lalu ketik namanya. Ruang pertama sebuah ujian diketik, atau ditambahkan di [**Ruang**](#menyelenggarakannya-di-beberapa-ruang), oleh pembuatnya, oleh yang [ditugaskan](#menugaskan-ke-ujian-atau-ruang) di sana, atau oleh administrator. Di sana juga peserta yang belum punya ruang dibagi. Bila Anda hanya ditugaskan di satu ruang, ruang itu sudah terpilih, dan peserta di daftar Anda yang tidak diberi ruang juga masuk ke sana.
 5. Tekan nama peserta untuk membuka halamannya di ujian ini, lalu **Simpan** yang Anda ubah:
    - **Ruang**;
    - **Bagian pilihan**, bila tesnya punya bagian yang dipilih tiap peserta. Bisa diubah sampai ia mulai;
@@ -446,14 +446,14 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | Kelompok | Pengaturan | Gunanya |
 |---|---|---|
 | Paling atas | **Berapa kali tiap peserta boleh mengikuti** | Dari 1 sampai 10 kali |
-| | **Dibuka**, **Tidak ada yang mulai setelah** | Yang sudah mulai mengerjakan sampai waktunya sendiri habis |
-| | **Semua berhenti** | Mengakhiri semua pengerjaan pada satu waktu, berapa pun sisanya |
+| | **Dibuka**, **Tidak ada yang mulai setelah** | Yang sudah mulai mengerjakan sampai waktunya sendiri habis, sampai selesai bila tesnya tanpa batas waktu, atau sampai semua berhenti |
+| | **Semua berhenti** | Mengakhiri semua pengerjaan pada satu waktu, berapa pun sisanya, termasuk waktu tambahan dan istirahat. Tanpa ini, ujian dengan tes tanpa batas waktu tetap terbuka sampai peserta terakhir selesai |
 | | **Paling lama istirahat setiap peserta, dalam menit** | Untuk peserta yang [kebutuhan khususnya](#peserta) membolehkan istirahat. Tes berjalan lagi sendiri setelah menit itu habis. Kosongkan bila tidak dibatasi |
-| **Safe Exam Browser** | **Dikerjakan di Safe Exam Browser** | Dengan **Browser Exam Key**, **Simpan konfigurasi**, dan [kata sandi keluar](#kata-sandi-keluar) |
+| **Safe Exam Browser** | **Dikerjakan di Safe Exam Browser** | Setelah disimpan, **Simpan konfigurasi**, buka di komputer acuan dengan tiap versi browser yang dipakai peserta, lalu isi **Browser Exam Key** yang dihitungnya. Ulangi setelah tes atau uji perangkatnya diubah. [Kata sandi keluar](#kata-sandi-keluar) juga ada di sini |
 | **Penerimaan peserta** | **Siapa yang menerima peserta** | **Pengawas, yang memeriksa tiap peserta**, atau **Kodenya sendiri, saat dimasukkan** |
 | | **Menit sampai token berganti** | Dari 5 sampai 120. Peserta hanya bisa mulai dengan [token](#token). Kosongkan bila tanpa token |
 | | **Uji perangkat sebelum Mulai ujian** | **Tidak ada**; **Suara: peserta mendengar bunyi contoh**; atau **Suara dan mikrofon: peserta juga merekam suaranya dan mendengarnya diputar kembali**. Ujian baru dimulai dengan uji yang sesuai dengan tesnya |
-| **Layar soal** | **Ujian baru bisa diakhiri setelah semua soal dijawab** | Sampai saat itu, ujian berakhir ketika waktu habis |
+| **Layar soal** | **Ujian baru bisa diakhiri setelah semua soal dijawab** | Sampai saat itu, ujian berakhir ketika waktu habis. Tanpa batas waktu, ujian tidak berakhir sendiri bagi yang menyisakan soal |
 | | **Jadikan opsi pertama yang dikonfirmasi sebagai jawaban final** | Peserta mengonfirmasi satu opsi, dan tidak bisa mengubahnya |
 | | **Sisa menit saat peserta diingatkan** | Waktu lalu tampil sendiri |
 | | **Setiap peserta boleh menyalakan** | Dukungan dari [kebutuhan khusus](#peserta), dengan sebutan yang sama: **Teks lebih besar**, **Kontras tinggi**, **Pembacaan nyaring**, dan sisanya di **Dukungan lainnya** |
@@ -466,7 +466,7 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | | **Peserta membaca komentar penilai** | Bersama hasilnya, bila penilai menulisnya. Komentar yang ditulis sebelum pilihan ini dicentang tidak pernah menyertainya |
 | | **Peringkat**, **Peserta dalam batas peringkat lolos ke tahap berikutnya** | Memeringkat peserta dari semua ruang bersama, menurut paling banyak 5 skor, dan menandai batas peringkat. Daftar hasil menampilkan skor pertama di antaranya di samping setiap peringkat. Peringkat mengikuti setiap hasil baru dalam 30 detik, dan peserta yang skornya baru berubah tidak punya peringkat sampai saat itu. Peserta yang melihat hasilnya begitu selesai melihat peringkatnya sejauh ini bersamanya. Dari beberapa percobaan, yang terakhir menentukan peringkat, atau yang pertama bila peserta melihat pembahasan bersama hasilnya. Untuk peringkat di setiap formasi, buat satu ujian untuk setiap formasi |
 | | **Terbitkan setiap hasil final sebagai laporan skor** | Laporan bertanda tangan yang diunduh peserta dan Anda [cetak](#mencetak-laporan-skor), yang dapat diperiksa siapa pun lewat nomornya |
-| **Skor kohort** | **Ubah skor kohort** | Skor yang dihitung dari semua peserta setelah ujian ditutup, untuk administrator, atau pengawas yang juga penyusun soal. Tes dari templat sudah membawanya. Skor terstandar, misalnya di tryout UTBK, hanya membandingkan peserta satu ujian, dan jawaban yang sama mendapat skor lain di ujian lain: selenggarakan sesi yang ingin Anda bandingkan [dalam satu ujian](#menyelenggarakannya-di-banyak-tempat). Untuk tes impor, pilih berkas JSON yang datang bersama tesnya: layar menampilkan skornya dan apa yang berubah sebelum Anda menekan **Pakai skor ini**. [Contoh isi berkasnya](platform-api/results.md#cohort-scores) |
+| **Skor kohort** | **Ubah skor kohort** | Skor yang dihitung dari semua peserta setelah ujian ditutup, untuk administrator, atau pengawas yang juga penyusun soal. Tes dari templat sudah membawanya. Skor terstandar, misalnya di tryout UTBK, hanya membandingkan peserta satu ujian, dan jawaban yang sama mendapat skor lain di ujian lain: selenggarakan sesi yang ingin Anda bandingkan [dalam satu ujian](#menyelenggarakannya-di-beberapa-ruang). Untuk tes impor, pilih berkas JSON yang datang bersama tesnya: layar menampilkan skornya dan apa yang berubah sebelum Anda menekan **Pakai skor ini**. [Contoh isi berkasnya](platform-api/results.md#cohort-scores) |
 | **Papan skor** | **Tampilkan papan skor** | Halaman umum berisi hasil yang sudah dirilis menurut nomor ujian, tanpa nama. Papan ini memerlukan hasil yang dilihat peserta **Begitu mereka selesai** |
 
 Hanya administrator, atau pengawas yang juga berperan **Hasil**, yang mengizinkan peserta membatalkan hasil, menerbitkan laporan skor, dan menampilkan papan skor. Bagi yang lain, layar hanya menunjukkan keadaannya.
@@ -490,7 +490,7 @@ Bila tesnya tidak bisa ditampilkan kepada peserta, layar menyebut sebabnya. Bila
 
 ### Membuat ujian lain seperti ini
 
-Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, kode, dan jadwalnya tidak ikut disalin. [Skor terstandar](#pengaturan-ujian) kedua ujian itu tidak bisa dibandingkan: agar peserta susulan diperingkat bersama yang lain, beri mereka [ruang dengan jam yang lebih akhir](#menyelenggarakannya-di-banyak-tempat) di ujian pertama, sebelum ujian itu ditutup.
+Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, kode, dan jadwalnya tidak ikut disalin. [Skor terstandar](#pengaturan-ujian) kedua ujian itu tidak bisa dibandingkan: agar peserta susulan diperingkat bersama yang lain, beri mereka [ruang dengan jam yang lebih akhir](#menyelenggarakannya-di-beberapa-ruang) di ujian pertama, sebelum ujian itu ditutup.
 
 ### Menjual tes satu per satu
 
@@ -501,15 +501,26 @@ Tes latihan yang dijual dibuka sebelum ada pembelinya:
 3. Di halaman ujian, tekan **Terbitkan tanpa peserta**.
 4. Setiap ada pembelian, tambahkan pembelinya di **Peserta**, lalu kirim tautannya dari **Kode akses**. Ini bisa dilakukan sampai waktu di **Tidak ada yang mulai setelah**.
 
-### Menyelenggarakannya di banyak tempat
+### Menyelenggarakannya di beberapa ruang
 
-Satu ujian memuat semua tempat dan semua sesi, dengan satu peringkat, satu papan skor, dan skor terstandar yang membandingkan semua pesertanya. Beri setiap peserta **Ruang** yang menyebut keduanya, misalnya "Bandung, sesi 1", lalu buka **Ruang** di halaman ujiannya:
+Satu ujian memuat semua ruang, tempat, dan sesi, dengan satu peringkat, satu papan skor, dan skor terstandar yang membandingkan semua pesertanya. Buka **Ruang** di halaman ujiannya:
 
-1. Buka ruangnya, atau tekan **Tambah ruang**. Pilih kapan **Dibuka**, dan **Tidak ada yang mulai setelah** pukul berapa, di dalam waktu ujiannya. Ruang tanpa jam memakai jam ujiannya, dan tersimpan begitu punya pengawas atau peserta.
-2. Centang **Pengawas**-nya. Mereka menangani setiap ruang tempat mereka dicentang, dan tidak menangani ruang lain. Ruang berisi peserta yang belum punya pengawas sendiri menonjol di daftar.
-3. Cetak kartunya di [Kode akses](#kode-akses). Setiap kartu menulis kapan pesertanya datang, dan paling lambat mulai pukul berapa.
+1. Ketik **Nama ruang**, misalnya "Lab 1", atau "Bandung, sesi 1" bila perlu keduanya, lalu tekan **Tambah ruang**. Lanjutkan dengan yang berikutnya. Ruang yang disebut di daftar peserta Anda sudah ada di sana.
+2. Tekan **Bagi … peserta**. Setiap ruang punya angka yang sudah terisi merata, dan mendapat peserta sebanyak itu menurut urutan di daftarnya. Bila kursi sebuah ruang lebih sedikit, ketik jumlahnya: sisanya terbagi ke ruang yang lain. Di bawahnya tertulis berapa yang tetap tanpa ruang, atau berapa kelebihannya. **Bagi … peserta** di sana memberi semuanya ruang sekaligus.
+3. Buka ruang yang punya jam sendiri, lalu pilih kapan **Dibuka**, dan **Tidak ada yang mulai setelah** pukul berapa, di dalam waktu ujiannya. Ruang tanpa jam memakai jam ujiannya. Bila kebutuhan khusus seorang peserta memberinya waktu lebih lama, daftar ruang menulis sampai kapan: mulai sesi berikutnya di sana setelah itu. Bila semua berhenti sebelum itu, majukan **Tidak ada yang mulai setelah** ruang itu, atau undurkan **Semua berhenti** di **Pengaturan**.
+4. Centang **Pengawas**-nya. Mereka menangani setiap ruang tempat mereka dicentang, dan tidak menangani ruang lain. Ruang berisi peserta yang belum punya pengawas sendiri menonjol di daftar.
+5. Cetak kartunya di [Kode akses](#kode-akses). Setiap kartu menulis kapan pesertanya datang, dan paling lambat mulai pukul berapa.
 
-Bila sebuah sesi dipindah, ubah jam ruangnya, lalu tekan **Cetak lagi … kartu**. Bila sebuah sesi batal, pilih ruang lain di **Ruang ini batal dipakai?**, lalu tekan **Pindahkan … peserta**: kodenya tetap berlaku, dan yang sudah mulai tetap di sana. Semua ruang mendapat tes yang sama, jadi yang sudah selesai bisa memberi tahu yang datang belakangan.
+Bila ada peserta yang ditambahkan belakangan, halaman ujian dan daftar pesertanya menyebut berapa yang belum punya ruang, beserta jalan untuk membaginya.
+
+| Bila | Lakukan |
+|---|---|
+| Nama sebuah ruang salah | Buka ruangnya, perbaiki **Nama ruang**, lalu tekan **Simpan**. Peserta dan pengawasnya ikut |
+| Sebuah sesi dipindah | Buka ruangnya, lalu ubah jamnya |
+| Sebuah sesi batal | Buka ruangnya, lalu tekan **Bagi … pesertanya ke ruang yang lain**. Kodenya tetap berlaku, dan yang sudah mulai tetap di sana |
+| Sebuah ruang tidak diperlukan | Tekan **Hapus** di barisnya |
+
+Bila ujiannya sudah terbit, halamannya lalu menawarkan **Cetak lagi … kartu**. Semua ruang mendapat tes yang sama, jadi yang sudah selesai bisa memberi tahu yang datang belakangan.
 
 ## Kode akses
 
@@ -526,9 +537,9 @@ Peserta yang memakai perangkat sendiri memerlukan Chrome atau Edge 135, Firefox 
 
 ## Pengawasan
 
-Pengawas, koordinator, dan administrator, setelah ujian terbit. Di halaman ujian, tekan **Awasi ujiannya**. Layar ini mengikuti ujian dengan sendirinya.
+Pengawas, koordinator, dan administrator, setelah ujian terbit. Di halaman ujian, tekan **Awasi ujiannya**, atau buka **Pengawasan**. Layar ini mengikuti ujian dengan sendirinya.
 
-Judulnya menyebut siapa yang memerlukan Anda: "… orang menunggu Anda", atau **Semua berjalan baik**, atau **Semua sudah selesai**. Bila peserta punya ruang, pilih ruang Anda di **Ruang**.
+Judulnya menyebut siapa yang memerlukan Anda: "… orang menunggu Anda", atau, bila tidak ada, "… orang menunggu token". Setelah itu judulnya menyebut berapa yang belum datang, atau belum mulai, lalu **Semua berjalan baik**, dan terakhir **Semua sudah selesai**. Bila Anda melihat beberapa ruang, pilih ruang Anda di **Ruang**.
 
 ### Menerima peserta
 
@@ -588,6 +599,8 @@ Dalam ujian yang dikerjakan di Safe Exam Browser, peserta keluar dari browser le
 |---|---|
 | Peserta harus pergi lebih awal, misalnya karena sakit | Tutup browser di komputernya, lalu ketik kata sandinya |
 | Komputer mati di tengah ujian, dan browser terbuka dalam keadaan terkunci | Ketik kata sandinya, minta peserta memasukkan kodenya lagi, lalu terima ia. Di Windows, ini juga bisa terjadi pada ujian berikutnya di komputer itu: ketik kata sandi ujian tersebut |
+| Peserta membaca bahwa Safe Exam Browser ini tidak dibuka untuk ujian ini | Browser itu terbuka untuk ujian lain. Tutup dengan kata sandi ujian tersebut, minta peserta memasukkan kodenya di browser biasa di komputer itu, lalu tekan **Buka Safe Exam Browser** di sana |
+| Peserta membaca bahwa versi Safe Exam Browser ini tidak diterima | Tutup browser itu, lalu beri peserta komputer dengan versi yang sama seperti komputer acuan. Atau cari kunci yang dihitung versi ini di komputer itu, tambahkan ke **Browser Exam Key** ujiannya, lalu tekan **Coba lagi** |
 
 1. Di **Kata sandi keluar**, tekan **Tampilkan kata sandi keluar**. Jejak audit mencatat siapa yang membacanya.
 2. Ketik sendiri di komputer peserta, persis seperti tertulis, dengan tanda hubungnya. Tanda bulat selalu angka nol, dan tanda tegak selalu angka satu. Jangan bacakan: kata sandi ini sama untuk semua peserta ujian, dan tidak bisa diganti.
@@ -595,7 +608,7 @@ Dalam ujian yang dikerjakan di Safe Exam Browser, peserta keluar dari browser le
 
 ## Penutupan dan berita acara
 
-Ujian tertutup sendiri saat waktunya habis. Untuk menutupnya lebih awal, tekan **Lainnya** › **Tutup ujian** di halaman ujian, lalu pastikan: semua yang masih mengerjakan langsung berakhir, dan ujian tidak bisa dibuka lagi. **Pengawasan** menampilkan "Ujian sudah bisa ditutup." begitu semua selesai.
+Ujian tertutup sendiri setelah tidak ada lagi yang bisa mulai dan yang mengerjakan. Bila tidak ada batas waktu yang mengakhiri tesnya, satu peserta saja bisa membuatnya tetap terbuka: setelah tidak ada lagi yang bisa mulai, halaman ujian menulis berapa yang masih mengerjakan, dan menawarkan **Tutup ujian**. Untuk menutupnya lebih awal, tekan **Lainnya** › **Tutup ujian** di halaman ujian. Di sana tertulis berapa orang yang masih mengerjakan, dan berapa yang masih bisa mulai. Setelah Anda pastikan, ujian mereka langsung berakhir dengan jawaban yang tersimpan, dan ujiannya tidak bisa dibuka lagi. **Pengawasan** menampilkan "Ujian sudah bisa ditutup." begitu semua orang di semua ruang selesai, dan tidak ada lagi yang masih punya kesempatan mengerjakan.
 
 Setelah ujian ditutup, **Berita acara** di halaman ujian menampilkan siapa yang tidak ikut, **Daftar hadir**, **Kejadian**, dan **Tanda tangan**. Sebuah ruang punya berita acara sendiri begitu jamnya lewat dan semua di dalamnya selesai, selagi ruang lain masih mengerjakan: pengawasnya membukanya dari **Pengawasan**, atau dari halaman ujian, dan menandatangani untuk ruangnya saja. Berita acara seluruh ujian lalu memuat tanda tangan mereka.
 

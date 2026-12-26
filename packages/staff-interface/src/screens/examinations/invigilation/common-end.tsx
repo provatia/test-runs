@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
-import { shownEnd } from "../../../time/shown.ts";
+import { shownAt } from "../../../time/shown.ts";
 import { changesWhole, type Reach } from "../reach.ts";
 
 /**
@@ -31,7 +31,7 @@ export function CommonEnd({
   }
   return (
     <p>
-      {words.commonEnd(shownEnd(end, language))}
+      {words.commonEnd(shownAt(end, language))}
       {changesWhole(me, examination) ? (
         <>
           {" "}

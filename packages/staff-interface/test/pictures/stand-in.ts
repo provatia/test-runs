@@ -187,6 +187,7 @@ const TEST: Test = {
       sections: [{ identifier: "light", title: "Light" }],
     },
   ],
+  maximum_seconds: 5_400,
   timed_units: [],
   outcomes: [
     {
@@ -267,16 +268,16 @@ export const OPEN: ExaminationInFull = {
   codes_used: true,
   entries_waiting: 2,
   rooms: [
-    { name: "Lab 2", entries: 3 },
-    { name: "Lab 3", entries: 1 },
-  ],
-  room_hours: [
+    { name: "Lab 2", entries: 3, without_attempt: 2 },
     {
-      room: "Lab 3",
+      name: "Lab 3",
       opens_at: "2027-01-11T03:00:00Z",
       closes_at: "2027-01-11T03:30:00Z",
+      entries: 1,
+      without_attempt: 1,
     },
   ],
+  without_room: { entries: 1, without_attempt: 1 },
   maximum_seconds: 5_400,
 };
 
@@ -291,7 +292,7 @@ export const DRAFT: ExaminationInFull = {
   codes_used: false,
   entries_waiting: 0,
   rooms: [],
-  room_hours: [],
+  without_room: { entries: 5, without_attempt: 5 },
   shared_items: [
     {
       examination: OPEN.id,
@@ -328,6 +329,7 @@ export const PRACTICE: ExaminationInFull = {
   closes_at: "2027-05-31T10:00:00Z",
   entries_waiting: 0,
   rooms: [],
+  without_room: { entries: 5, without_attempt: 5 },
 };
 
 /** Every examination. */
@@ -889,7 +891,9 @@ const COUNTS: ObservationCounts = {
   on_break: 0,
   not_started: 1,
   completed: 1,
+  may_start_again: 0,
   absent: 0,
+  still_to_come: 0,
   refused: 0,
   withdrawn: 0,
   examination_suspended: false,

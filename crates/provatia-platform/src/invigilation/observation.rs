@@ -13,7 +13,7 @@ use provatia_kernel_client::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::{PgConnection, QueryBuilder};
+use sqlx::{PgConnection, Postgres, QueryBuilder};
 use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 
@@ -30,6 +30,7 @@ use crate::examinations::entries::endpoints::{no_entry, readable_records};
 use crate::examinations::entries::{self, Entry, EntryQuery, EntryStanding, EntryState};
 use crate::examinations::{Examination, ExaminationState};
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
+use crate::invigilation::interventions::terminated;
 use crate::kernel::open_attempts::Attempts;
 use crate::records;
 use crate::staff::assignments;
@@ -468,12 +469,22 @@ pub(crate) struct ObservationCounts {
     /// attempt before their admission ended.
     #[schema(minimum = 0)]
     absent: i64,
+    /// Those of the `absent` whose access code is accepted at this moment, by
+    /// the hours of their room where it has its own: the candidates who are
+    /// still to come.
+    #[schema(minimum = 0)]
+    still_to_come: i64,
     /// Those whose candidate was refused, and has made no attempt.
     #[schema(minimum = 0)]
     refused: i64,
     /// Those whose attempt is completed.
     #[schema(minimum = 0)]
     completed: i64,
+    /// Those of the `completed` whose access code is accepted at this moment
+    /// for a further attempt, by the hours of their room where it has its
+    /// own.
+    #[schema(minimum = 0)]
+    may_start_again: i64,
     /// Those withdrawn.
     #[schema(minimum = 0)]
     withdrawn: i64,
@@ -548,12 +559,6 @@ async fn count_standings(
     rooms: Option<&[String]>,
     attempts: &BTreeMap<AttemptId, Attempt>,
 ) -> Result<ObservationCounts, sqlx::Error> {
-    let named = |on_break| -> Vec<String> {
-        suspended(attempts, on_break)
-            .iter()
-            .map(ToString::to_string)
-            .collect()
-    };
     let until_end = seconds_until_end(examination);
     let (timed, seconds): (Vec<String>, Vec<f64>) = attempts
         .values()
@@ -563,18 +568,11 @@ async fn count_standings(
             Some((attempt.id.to_string(), seconds_left(first, until_end)?))
         })
         .unzip();
-    let (of_units, units): (Vec<String>, Vec<String>) = attempts
-        .values()
-        .flat_map(|attempt| {
-            attempt
-                .remaining_times
-                .iter()
-                .map(|unit| (attempt.id.to_string(), unit.identifier.as_str().to_owned()))
-        })
-        .unzip();
+    let (of_units, units) = active_units(attempts);
     let mut statement = QueryBuilder::new(
         "WITH scope AS (
-             SELECT entry.state, open.attempt_id FROM entries AS entry
+             SELECT entry.entry_id, entry.state, entry.room, open.attempt_id
+             FROM entries AS entry
              LEFT JOIN LATERAL (SELECT attempt.attempt_id FROM entry_attempts AS attempt
                                 WHERE attempt.entry_id = entry.entry_id
                                   AND attempt.completed_at IS NULL
@@ -588,34 +586,10 @@ async fn count_standings(
             .push_bind(rooms.to_vec())
             .push(")");
     }
+    statement.push(") SELECT ");
+    push_standings(&mut statement, examination, attempts);
     statement
-        .push(
-            ")
-             SELECT count(*) FILTER (WHERE state = 'waiting') AS waiting,
-                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id = ANY(",
-        )
-        .push_bind(named(Some(false)))
-        .push(
-            ")) AS suspended,
-                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id = ANY(",
-        )
-        .push_bind(named(Some(true)))
-        .push(
-            ")) AS on_break,
-                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NOT NULL
-                                       AND attempt_id <> ALL(",
-        )
-        .push_bind(named(None))
-        .push(
-            ")) AS writing,
-                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NULL)
-                        AS not_started,
-                    count(*) FILTER (WHERE state = 'absent') AS absent,
-                    count(*) FILTER (WHERE state = 'refused') AS refused,
-                    count(*) FILTER (WHERE state = 'completed') AS completed,
-                    count(*) FILTER (WHERE state = 'withdrawn') AS withdrawn,
-                    ",
-        )
+        .push(", ")
         .push_bind(examination.suspended && examination.state == ExaminationState::Published)
         .push(
             " AS examination_suspended,
@@ -643,6 +617,89 @@ async fn count_standings(
              FROM scope",
         );
     statement.build_query_as().fetch_one(transaction).await
+}
+
+/// Adds to `statement` how many entries of `examination` in its `scope` stand
+/// each way, where `attempts` are the open ones.
+fn push_standings(
+    statement: &mut QueryBuilder<Postgres>,
+    examination: &Examination,
+    attempts: &BTreeMap<AttemptId, Attempt>,
+) {
+    let named = |on_break| -> Vec<String> {
+        suspended(attempts, on_break)
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    };
+    let attempt_limit = i64::from(examination.settings.attempt_limit);
+    statement
+        .push(
+            "count(*) FILTER (WHERE state = 'waiting') AS waiting,
+                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id = ANY(",
+        )
+        .push_bind(named(Some(false)))
+        .push(
+            ")) AS suspended,
+                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id = ANY(",
+        )
+        .push_bind(named(Some(true)))
+        .push(
+            ")) AS on_break,
+                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NOT NULL
+                                       AND attempt_id <> ALL(",
+        )
+        .push_bind(named(None))
+        .push(
+            ")) AS writing,
+                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NULL)
+                        AS not_started,
+                    count(*) FILTER (WHERE state = 'refused') AS refused,
+                    count(*) FILTER (WHERE state = 'withdrawn') AS withdrawn,
+                    count(*) FILTER (WHERE state = 'absent') AS absent,
+                    count(*) FILTER (WHERE state = 'absent' AND ",
+        );
+    push_accepted(statement, examination);
+    statement.push(
+        ") AS still_to_come,
+                    count(*) FILTER (WHERE state = 'completed') AS completed,
+                    count(*) FILTER (WHERE state = 'completed' AND ",
+    );
+    push_accepted(statement, examination);
+    statement
+        .push(" AND ")
+        .push_bind(attempt_limit > 1)
+        .push(" AND (SELECT count(*) < ")
+        .push_bind(attempt_limit)
+        .push(concat!(
+            " AND NOT bool_or(",
+            terminated!("made"),
+            ") FROM entry_attempts AS made WHERE made.entry_id = scope.entry_id))
+                        AS may_start_again",
+        ));
+}
+
+/// Adds to `statement` whether `examination`, as it was read, accepts the
+/// access code of an entry for a new attempt, by the hours of its `room`.
+fn push_accepted(statement: &mut QueryBuilder<Postgres>, examination: &Examination) {
+    let (settings, read_at) = (&examination.settings, examination.read_at);
+    let takes_candidates =
+        examination.state == ExaminationState::Published && settings.window.is_open_at(read_at);
+    statement
+        .push_bind(takes_candidates)
+        .push(" AND (room = ANY(")
+        .push_bind(settings.rooms_shut_at(read_at))
+        .push(")) IS NOT TRUE");
+}
+
+/// The identifiers of the attempts of each timed unit active in `attempts`, and
+/// beside each the unit's.
+fn active_units(attempts: &BTreeMap<AttemptId, Attempt>) -> (Vec<String>, Vec<String>) {
+    let units = attempts.values().flat_map(|attempt| {
+        let units = attempt.remaining_times.iter();
+        units.map(|unit| (attempt.id.to_string(), unit.identifier.as_str().to_owned()))
+    });
+    units.unzip()
 }
 
 #[utoipa::path(
