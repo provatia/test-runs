@@ -61,6 +61,7 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
     assert_eq!(
         description.json(),
         json!({
+            "answer_scores": [],
             "kind": "test",
             "qti_identifier": "planets",
             "title": "Planets",

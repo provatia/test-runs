@@ -11601,6 +11601,26 @@
           }
         }
       },
+      "AnswerScores": {
+        "type": "object",
+        "description": "What one answer to an item gives its `SCORE`, such as an option chosen or a\ngap filled, from the worst to the best.",
+        "required": [
+          "minimum",
+          "maximum"
+        ],
+        "properties": {
+          "maximum": {
+            "type": "number",
+            "format": "double",
+            "description": "What the best answer gives."
+          },
+          "minimum": {
+            "type": "number",
+            "format": "double",
+            "description": "What the worst answer gives: less than 0 where it takes something\naway, and more than 0 where every answer gives something."
+          }
+        }
+      },
       "ApiCredential": {
         "type": "object",
         "description": "An API credential of a tenant, without its secret, which is shown only\nwhen it is issued.",
@@ -12577,6 +12597,7 @@
           "title",
           "root",
           "path",
+          "answer_scores",
           "unmatched_keys",
           "companion_materials",
           "outcomes",
@@ -12595,6 +12616,13 @@
               "$ref": "#/components/schemas/AdaptiveSectionDescription"
             },
             "description": "The sections whose items a CAT engine chooses, in document order,\nthose of the section documents a test version pins or a section\ndocument's references name included; empty for an item or a\nstimulus."
+          },
+          "answer_scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnswerScores"
+            },
+            "description": "What one answer to an item gives its `SCORE`, such as an option chosen\nor a gap filled: one range, or several, each once, where parts of the\nitem score otherwise; empty where its document does not show it, and\nfor content of another kind."
           },
           "companion_materials": {
             "type": "array",
@@ -12912,6 +12940,13 @@
           "created_at"
         ],
         "properties": {
+          "answer_scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnswerScores"
+            },
+            "description": "What one answer to its latest version gives its `SCORE`, such as an\noption chosen or a gap filled: one range, or several, each once, where\nparts of the item score otherwise, and none where its document does\nnot show it; present for an item."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",

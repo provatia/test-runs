@@ -2,6 +2,7 @@
 //! planets package, the `qti-examples` corpus, and documents written for one
 //! check.
 
+mod answer_scores;
 mod asset_references;
 mod catalog;
 mod catalog_cards;

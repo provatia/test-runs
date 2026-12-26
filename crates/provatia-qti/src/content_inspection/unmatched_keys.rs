@@ -149,7 +149,7 @@ impl AssessmentItem {
 }
 
 /// What an interaction lists for a candidate to choose from.
-struct Offer<'i> {
+pub(super) struct Offer<'i> {
     options: Vec<&'i Identifier>,
     names: HashSet<&'i str>,
     /// The pairs it lets a candidate make, where an answer holds pairs.
@@ -161,7 +161,7 @@ struct Offer<'i> {
 impl<'i> Offer<'i> {
     /// The offer of each interaction of `item` that lists its options, by the
     /// response variable it is bound to.
-    fn of_each(item: &'i AssessmentItem) -> HashMap<&'i Identifier, Self> {
+    pub(super) fn of_each(item: &'i AssessmentItem) -> HashMap<&'i Identifier, Self> {
         let mut offers: HashMap<_, Self> = HashMap::new();
         let Some(body) = &item.item_body else {
             return offers;
@@ -191,11 +191,17 @@ impl<'i> Offer<'i> {
     }
 
     /// Whether a candidate can give `value`, an identifier or a pair.
-    fn holds(&self, value: &str) -> bool {
+    pub(super) fn holds(&self, value: &str) -> bool {
         match &self.pairs {
             Some(pairs) => pair(value).is_some_and(|pair| pairs.made_of(pair).is_some()),
             None => ends(value).all(|end| self.names.contains(end)),
         }
+    }
+
+    /// Whether each value that a candidate can give is one of those that
+    /// `named` holds for. Pairs are not gone through.
+    pub(super) fn is_each(&self, named: impl Fn(&str) -> bool) -> bool {
+        self.pairs.is_none() && self.names.iter().all(|name| named(name))
     }
 
     /// How many of `key`, the values of a correct response, an answer holds
