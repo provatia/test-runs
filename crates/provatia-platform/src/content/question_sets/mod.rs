@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use provatia_authoring::questions::texts::Text;
 use provatia_authoring::references::item_ref;
+use provatia_authoring::templates::AnswerPoints;
 use provatia_kernel_client::{PlacedItem, ResourceId};
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
@@ -17,7 +18,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 use utoipa::ToSchema;
 
-use super::placing::NamedItem;
+use super::placing::{GivenPoints, NamedItem};
 use super::test_assembly::paper_points::maximum;
 use super::test_assembly::{AssemblySection, Rules, qti_document};
 use crate::id::{ItemId, OrganizationId, SectionId};
@@ -49,11 +50,23 @@ pub(crate) struct QuestionSet {
 }
 
 impl QuestionSet {
-    /// The most points to reach in it, whose items' `SCORE`s declare `maxima`,
-    /// in its order; `None` where one declares no maximum, and where these are
-    /// not the same for every candidate, since it presents some of its items.
-    pub(crate) fn points(&self, maxima: &[Option<f64>]) -> Option<f64> {
-        maximum(maxima.iter().copied(), Some(self.presented()))
+    /// What it gives, whose items give `items`, in its order. The most is
+    /// `None` where an item declares no maximum, and where it is not the same
+    /// for every candidate, since the set presents some of its items. What one
+    /// answer gives is known where it is of every item.
+    pub(crate) fn points(&self, items: &[GivenPoints]) -> GivenPoints {
+        let mut answer_points = Vec::new();
+        if items.iter().all(|item| !item.answer_points.is_empty()) {
+            for points in items.iter().flat_map(|item| &item.answer_points) {
+                if !answer_points.contains(points) {
+                    answer_points.push(*points);
+                }
+            }
+        }
+        GivenPoints {
+            most: maximum(items.iter().map(|item| item.most), Some(self.presented())),
+            answer_points,
+        }
     }
 
     /// How many of its items each attempt presents.
@@ -112,6 +125,9 @@ pub(crate) struct StoredSet {
     pub(crate) item_versions: Vec<u32>,
     /// The most points to reach in it, as [`QuestionSet::points`] says.
     pub(crate) points: Option<f64>,
+    /// What one answer in it gives, as [`QuestionSet::points`] says.
+    #[sqlx(json)]
+    pub(crate) answer_points: Vec<AnswerPoints>,
 }
 
 impl StoredSet {
@@ -135,8 +151,8 @@ pub(crate) async fn insert(
     sqlx::query(
         "INSERT INTO question_sets
              (organization_id, section_id, version, qti_identifier, question_set, item_versions,
-              points)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+              points, answer_points)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
     )
     .bind(organization)
     .bind(section)
@@ -145,6 +161,7 @@ pub(crate) async fn insert(
     .bind(Json(&set.question_set))
     .bind(versions)
     .bind(set.points)
+    .bind(Json(&set.answer_points))
     .execute(transaction)
     .await?;
     Ok(())
@@ -180,7 +197,7 @@ pub(crate) async fn list(
          FROM unnest($1::text[], $2::integer[]) AS named (section_id, version)
          CROSS JOIN LATERAL (
              SELECT section_id, version, qti_identifier, question_set,
-                    to_jsonb(item_versions) AS item_versions, points
+                    to_jsonb(item_versions) AS item_versions, points, answer_points
              FROM question_sets
              WHERE section_id = named.section_id AND version = coalesce(named.version, version)
              ORDER BY version DESC LIMIT 1
@@ -196,23 +213,31 @@ pub(crate) async fn list(
         .collect())
 }
 
-/// The points of each of `versions`, of the organisation `transaction` acts
-/// for, by the section, one version of each; those without are missing.
+/// What each of `versions` gives, of the organisation `transaction` acts for,
+/// by the section, one version of each.
 pub(crate) async fn points_of(
     transaction: &mut PgConnection,
     versions: &[(String, u32)],
-) -> Result<HashMap<String, f64>, sqlx::Error> {
+) -> Result<HashMap<String, GivenPoints>, sqlx::Error> {
     let (sections, numbers) = columns(versions);
-    let points: Vec<(String, f64)> = sqlx::query_as(
-        "SELECT section_id, points FROM question_sets
-         WHERE (section_id, version) IN (SELECT * FROM unnest($1::text[], $2::integer[]))
-           AND points IS NOT NULL",
+    let points: Vec<(String, Option<f64>, Json<_>)> = sqlx::query_as(
+        "SELECT section_id, points, answer_points FROM question_sets
+         WHERE (section_id, version) IN (SELECT * FROM unnest($1::text[], $2::integer[]))",
     )
     .bind(sections)
     .bind(numbers)
     .fetch_all(transaction)
     .await?;
-    Ok(points.into_iter().collect())
+    let points = points
+        .into_iter()
+        .map(|(section, most, Json(answer_points))| {
+            let given = GivenPoints {
+                most,
+                answer_points,
+            };
+            (section, given)
+        });
+    Ok(points.collect())
 }
 
 /// The sections and the numbers of `versions`, as a statement takes them.
@@ -260,15 +285,22 @@ mod tests {
 
     #[test]
     fn a_set_has_points_where_every_candidate_can_reach_the_same() {
+        let points = |select, maxima: &[Option<f64>]| {
+            let items = maxima.iter().map(|most| GivenPoints {
+                most: *most,
+                answer_points: Vec::new(),
+            });
+            set(select).points(&items.collect::<Vec<_>>()).most
+        };
         let tenths = [Some(0.1); 10];
-        assert_eq!(set(None).points(&tenths), Some(1.0));
-        assert_eq!(set(Some(10)).points(&tenths), Some(1.0));
-        assert_eq!(set(Some(9)).points(&tenths), Some(0.9));
+        assert_eq!(points(None, &tenths), Some(1.0));
+        assert_eq!(points(Some(10), &tenths), Some(1.0));
+        assert_eq!(points(Some(9), &tenths), Some(0.9));
         let one_of_more = [&tenths[1..], &[Some(0.2)]].concat();
-        assert_eq!(set(None).points(&one_of_more), Some(1.1));
-        assert_eq!(set(Some(9)).points(&one_of_more), None);
+        assert_eq!(points(None, &one_of_more), Some(1.1));
+        assert_eq!(points(Some(9), &one_of_more), None);
         let one_unknown = [&tenths[1..], &[None]].concat();
-        assert_eq!(set(None).points(&one_unknown), None);
+        assert_eq!(points(None, &one_unknown), None);
     }
 
     /// The stored form of a question set, which a later release reads.

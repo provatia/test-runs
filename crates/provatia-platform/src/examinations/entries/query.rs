@@ -294,7 +294,8 @@ pub(crate) async fn list_used(
         "SELECT examination_id FROM unnest($1::uuid[]) AS listed (examination_id)
          WHERE EXISTS (SELECT FROM entries
                        WHERE entries.examination_id = listed.examination_id
-                         AND entries.state IN ('waiting', 'admitted', 'completed'))",
+                         AND entries.state IN ('waiting', 'admitted', 'refused',
+                                                 'completed'))",
     )
     .bind(examinations)
     .fetch_all(transaction)

@@ -26,7 +26,7 @@ use super::{Entry, EntryQuery, EntryState, given_scores};
 use crate::access::Scope;
 use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once, authorized, change, preview};
+use crate::api::change::{Access, Changed, act_once, authorized, change, held_scopes, preview};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{
@@ -123,6 +123,11 @@ pub(crate) struct EntryView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     access_code: Option<String>,
+    /// Whether its candidate's record holds a photo, beside its access code,
+    /// for a request with `admission:write`, which reads the photo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    has_photo: Option<bool>,
     /// When it was added.
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
@@ -151,20 +156,42 @@ impl EntryView {
             released_at: entry.released_at,
             room: entry.room,
             access_code: None,
+            has_photo: None,
             created_at: entry.created_at,
         }
     }
 
     /// The view of `entry`, just added to a published examination, given
-    /// `issued`, with its access code where `covered` covers it.
-    pub(crate) fn issued(mut entry: Entry, issued: Issued, covered: &Coverage) -> Self {
+    /// `issued`, where `covered` covers it with its access code, and with
+    /// whether its candidate's record is among those of `photos`, which hold
+    /// one, when they are given.
+    fn issued(
+        mut entry: Entry,
+        issued: Issued,
+        covered: &Coverage,
+        photos: Option<&HashSet<CandidateRecordId>>,
+    ) -> Self {
         entry.number = Some(issued.number);
-        let disclosed = covered.covers(entry.room.as_deref());
+        if !covered.covers(entry.room.as_deref()) {
+            return Self::new(entry, None);
+        }
         Self {
-            access_code: disclosed.then_some(issued.access_code),
+            access_code: Some(issued.access_code),
+            has_photo: photos.map(|photos| photos.contains(&entry.candidate_record)),
             ..Self::new(entry, None)
         }
     }
+}
+
+/// The entity tag of `entry`, of what a `PATCH` of it and a score from
+/// elsewhere change.
+pub(super) fn entity_tag(entry: &EntryView) -> EntityTag {
+    EntityTag::of_value(&(EntityTag::of::<EntryChange>(entry), &entry.outcomes))
+}
+
+/// `entry` with its entity tag.
+fn tagged(entry: EntryView) -> Tagged<EntryView> {
+    Tagged::new(entity_tag(&entry), entry)
 }
 
 /// The entry `entry` of `examination`, of the organisation `transaction`
@@ -504,7 +531,7 @@ pub(crate) async fn add(
                 transaction,
                 &state,
                 (organization, actor),
-                &examination,
+                examination.id,
                 added,
             )
             .await?
@@ -568,23 +595,29 @@ async fn added_before(
     }))
 }
 
-/// `added`, entries just added to `examination`, which is published, each
-/// with the number and the access code it is issued here.
-async fn issue(
+/// `added`, entries just added to `examination`, which is published, by
+/// `actor` of `organization`, each with the number and the access code it is
+/// issued here.
+pub(crate) async fn issue(
     transaction: &mut PgConnection,
     state: &ApiState,
     (organization, actor): (OrganizationId, Actor),
-    examination: &Examination,
+    examination: ExaminationId,
     added: Vec<Entry>,
 ) -> Result<Vec<EntryView>, ApiError> {
-    let ids: Vec<_> = added.iter().map(|entry| entry.id).collect();
-    let mut issued = issue_codes(transaction, state, organization, examination.id, &ids).await?;
-    let covered = assignments::coverage(transaction, actor, examination.id).await?;
+    let (ids, records): (Vec<_>, Vec<_>) = added
+        .iter()
+        .map(|entry| (entry.id, entry.candidate_record))
+        .unzip();
+    let mut issued = issue_codes(transaction, state, organization, examination, &ids).await?;
+    let covered = assignments::coverage(transaction, actor, examination).await?;
+    let scopes = held_scopes(transaction, actor).await?;
+    let photos = photos::list_readable(transaction, &scopes, &records).await?;
     Ok(added
         .into_iter()
         .map(|entry| {
             let given = issued.remove(&entry.id).expect("an entry added is issued");
-            EntryView::issued(entry, given, &covered)
+            EntryView::issued(entry, given, &covered, photos.as_ref())
         })
         .collect())
 }
@@ -732,7 +765,7 @@ pub(crate) async fn get(
     let records = readable_records(&mut transaction, &held, slice::from_ref(&found)).await?;
     transaction.commit().await?;
     let record = records.get(&found.candidate_record);
-    Ok(Tagged::of::<EntryChange>(EntryView::new(found, record)))
+    Ok(tagged(EntryView::new(found, record)))
 }
 
 #[utoipa::path(
@@ -784,8 +817,8 @@ pub(crate) async fn delete(
                 ));
             }
             assignments::require_another_room(transaction, actor, &locked).await?;
-            photos::update_due(transaction, examination, Some(entry)).await?;
-            super::delete(transaction, entry).await?;
+            photos::update_due(transaction, examination, Some(&[entry])).await?;
+            super::delete(transaction, &[entry]).await?;
             let event = Event {
                 kind: EventType::EntryDeleted,
                 resource: entry.to_string(),
@@ -801,6 +834,9 @@ pub(crate) async fn delete(
     .await
 }
 
+/// The member of an entry that holds the seconds it adds to timed units.
+const ADDITIONAL_SECONDS: &str = "additional_seconds";
+
 /// A change to an entry, as a JSON merge patch.
 #[derive(Debug, ToSchema)]
 #[schema(as = UpdateEntry)]
@@ -809,10 +845,10 @@ struct EntryChange {
     /// [`context_values_schema`] describes it.
     #[schema(schema_with = context_values_schema)]
     context_values: Option<Value>,
-    /// The whole seconds the entry's attempt adds to each timed unit, as
-    /// [`additional_seconds_schema`] describes them.
+    /// A merge patch of the whole seconds the entry's attempt adds to each
+    /// timed unit, as [`additional_seconds_schema`] describes it.
     #[schema(schema_with = additional_seconds_schema)]
-    additional_seconds: Option<BTreeMap<String, u32>>,
+    additional_seconds: Option<Value>,
     /// The room, of 1 to 100 characters, the entry's candidate sits in, or
     /// `null` for none; kept when omitted.
     #[schema(value_type = Option<String>, required = false, min_length = 1, max_length = 100)]
@@ -828,63 +864,65 @@ fn context_values_schema() -> Object {
     )
 }
 
-/// The schema of the additional seconds of a change: `null`, or up to
-/// [`MAX_UNITS`] whole numbers of seconds that fit a `u32`, by unit.
+/// The schema of the additional seconds of a change: `null`, or whole numbers
+/// of seconds that fit a `u32`, or `null`, by unit.
 fn additional_seconds_schema() -> Object {
     ObjectBuilder::new()
         .description(Some(
-            "The whole seconds the entry's attempt adds to each timed unit of the test it names, by the \
-             unit's identifier, in place of what its candidate's PNP document adds there, up to 100 units \
-             of 0 to 4,294,967,295 seconds; `null` for none. It changes only while no attempt of the \
-             entry has started or is being started.",
+            "A merge patch of the whole seconds the entry's attempt adds to each timed unit of the test it \
+             names, by the unit's identifier, in place of what its candidate's PNP document adds there: 0 to \
+             4,294,967,295 seconds set a unit's, and `null` removes them, or, in place of the object, those \
+             of every unit; up to 100 units in all. It changes only while no attempt of the entry has \
+             started or is being started.",
         ))
         .schema_type(SchemaType::from_iter([Type::Object, Type::Null]))
         .property_names(Some(ObjectBuilder::new().schema_type(Type::String)))
         .additional_properties(Some(
             ObjectBuilder::new()
-                .schema_type(Type::Integer)
+                .schema_type(SchemaType::from_iter([Type::Integer, Type::Null]))
                 .minimum(Some(0))
                 .maximum(Some(u32::MAX)),
         ))
-        .max_properties(Some(MAX_UNITS))
         .build()
+}
+
+/// Reads the seconds of each timed unit, `null` for none.
+fn seconds_by_unit(value: &Value) -> Result<BTreeMap<String, u32>, String> {
+    if value.is_null() {
+        return Ok(BTreeMap::new());
+    }
+    let fault = || {
+        "must be an object of up to 100 whole numbers of seconds, each of 0 or more, by the \
+         identifier of a timed unit, or null"
+            .to_owned()
+    };
+    let units = value
+        .as_object()
+        .filter(|units| units.len() <= MAX_UNITS)
+        .ok_or_else(fault)?;
+    units
+        .iter()
+        .map(|(unit, seconds)| {
+            let seconds = seconds
+                .as_u64()
+                .and_then(|seconds| u32::try_from(seconds).ok())
+                .ok_or_else(fault)?;
+            unit.parse::<provatia_qti::Identifier>()
+                .map_err(|_| fault())?;
+            Ok((unit.clone(), seconds))
+        })
+        .collect()
 }
 
 impl EntryChange {
     /// The request `members` hold.
     fn read(MergePatch(mut members): MergePatch<ApiError>) -> Result<Self, ApiError> {
-        let context_values = members.optional("context_values", |value| {
-            if value.is_null() || value.is_object() {
-                Ok(value.clone())
-            } else {
-                Err("must be an object of values by context variable, or null".to_owned())
-            }
-        });
-        let additional_seconds = members.optional("additional_seconds", |value| {
-            if value.is_null() {
-                return Ok(BTreeMap::new());
-            }
-            let fault = || {
-                "must be an object of up to 100 whole numbers of seconds, each of 0 or more, by \
-                 the identifier of a timed unit, or null"
-                    .to_owned()
-            };
-            let units = value
-                .as_object()
-                .filter(|units| units.len() <= MAX_UNITS)
-                .ok_or_else(fault)?;
-            units
-                .iter()
-                .map(|(unit, seconds)| {
-                    let seconds = seconds
-                        .as_u64()
-                        .and_then(|seconds| u32::try_from(seconds).ok())
-                        .ok_or_else(fault)?;
-                    unit.parse::<provatia_qti::Identifier>()
-                        .map_err(|_| fault())?;
-                    Ok((unit.clone(), seconds))
-                })
-                .collect()
+        let context_values = context::read_patch(&mut members);
+        let additional_seconds = members.optional(ADDITIONAL_SECONDS, |patch| {
+            // What is no number of seconds is none whatever the entry holds.
+            let mut given = Value::Null;
+            provatia_api::merge_patch(&mut given, patch);
+            seconds_by_unit(&given).map(|_| patch.clone())
         });
         let room = members.optional("room", member::removable(member::parsed));
         members.finish(Some(Self {
@@ -912,6 +950,26 @@ impl EntryChange {
             .map_err(|error: ContextError| RequestError::Invalid(vec![error.field()]).into())
     }
 
+    /// The additional seconds of `entry` once the change is made to them, or
+    /// `None` when it makes none.
+    ///
+    /// # Errors
+    ///
+    /// Refuses what is no number of seconds, or too many units, naming the
+    /// member.
+    fn additional_seconds(&self, entry: &Entry) -> Result<Option<BTreeMap<String, u32>>, ApiError> {
+        let Some(patch) = &self.additional_seconds else {
+            return Ok(None);
+        };
+        let mut merged = json!(entry.additional_seconds);
+        provatia_api::merge_patch(&mut merged, patch);
+        let changed = seconds_by_unit(&merged).map_err(|detail| {
+            let member = json_pointer(&[ADDITIONAL_SECONDS]);
+            RequestError::Invalid(vec![InvalidField::new(member, detail)])
+        })?;
+        Ok(Some(changed))
+    }
+
     /// Whether the change gives `entry` a value of a context variable or
     /// seconds of a timed unit it does not have, which the examination's
     /// test must then hold.
@@ -923,7 +981,7 @@ impl EntryChange {
                 .iter()
                 .any(|(variable, value)| held.get(variable) != Some(value))
         });
-        let seconds = self.additional_seconds.as_ref().is_some_and(|seconds| {
+        let seconds = self.additional_seconds(entry)?.is_some_and(|seconds| {
             seconds
                 .keys()
                 .any(|unit| !entry.additional_seconds.contains_key(unit))
@@ -1026,19 +1084,15 @@ pub(crate) async fn update(
             if let Some(room) = &asked.room {
                 assignments::require_room(transaction, actor, &locked, room.value()).await?;
             }
-            if_match.check(&EntityTag::of::<EntryChange>(&EntryView::new(
-                locked.clone(),
-                None,
-            )))?;
+            if_match.check(&entity_tag(&EntryView::new(locked.clone(), None)))?;
             let mut changed = false;
             let mut faults = Vec::new();
             let values = asked
                 .context_values(&locked)?
                 .filter(|values| *values != locked.context_values);
             let seconds = asked
-                .additional_seconds
-                .as_ref()
-                .filter(|seconds| **seconds != locked.additional_seconds);
+                .additional_seconds(&locked)?
+                .filter(|seconds| *seconds != locked.additional_seconds);
             // A start that has read them holds them while the kernel is asked
             // (`specs/platform/entries` "Settings changed before the start").
             if (values.is_some() || seconds.is_some())
@@ -1061,9 +1115,9 @@ pub(crate) async fn update(
             }
             if let Some(seconds) = seconds {
                 if let Some(described) = described.as_deref() {
-                    faults.extend(held::untimed(described, seconds, &[]));
+                    faults.extend(held::untimed(described, &seconds, &[]));
                 }
-                changed |= super::update_additional_seconds(transaction, entry, seconds).await?;
+                changed |= super::update_additional_seconds(transaction, entry, &seconds).await?;
             }
             if !faults.is_empty() {
                 return Err(RequestError::Invalid(faults).into());
@@ -1075,12 +1129,10 @@ pub(crate) async fn update(
                 closing::queue_after_rooms_given(transaction, &held, given).await?;
             }
             if !changed {
-                return Ok(Changed::unchanged(Tagged::of::<EntryChange>(
-                    EntryView::new(locked, None),
-                )));
+                return Ok(Changed::unchanged(tagged(EntryView::new(locked, None))));
             }
             Ok(Changed::new(
-                Tagged::of::<EntryChange>(read_entry(transaction, examination, entry).await?),
+                tagged(read_entry(transaction, examination, entry).await?),
                 AuditRecord::new("entry.update", &entry),
                 Vec::new(),
             ))

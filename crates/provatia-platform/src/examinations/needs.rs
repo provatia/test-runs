@@ -12,7 +12,8 @@ use utoipa::ToSchema;
 
 use super::entries::GivenScores;
 use super::{Examination, entries};
-use crate::marking::marks::endpoints::{number, outcome_value};
+use crate::content::outcome_labels::label_of;
+use crate::marking::outcome_values::{least, number, outcome_value};
 use crate::results::is_target;
 use crate::results::outcomes::NumberType;
 
@@ -97,7 +98,7 @@ impl CandidateNeeds {
                 .filter_map(|outcome| {
                     Some(NeededScore {
                         identifier: outcome.identifier.as_str().to_owned(),
-                        label: outcome.interpretation.clone(),
+                        label: label_of(outcome),
                         number_type: NumberType::of(outcome)?,
                         minimum: least(outcome),
                         maximum: outcome.maximum,
@@ -209,12 +210,6 @@ pub(crate) fn needed_value(
     value_of(needed, least(needed), given)
 }
 
-/// The least value that `needed`, a score from elsewhere, takes: the one it
-/// declares, or QTI's default of 0 where it declares a greatest alone.
-pub(crate) fn least(needed: &OutcomeDescription) -> Option<f64> {
-    needed.minimum.or(needed.maximum.map(|_| 0.0))
-}
-
 /// `given` as a value of `outcome`, a single number: a number it takes, of
 /// which `minimum` is the least, or NULL.
 pub(crate) fn value_of(
@@ -259,7 +254,10 @@ mod tests {
                     { "identifier": "INTERVIEW", "cardinality": "single", "base_type": "float",
                       "external_scored": "human" },
                 ],
-                "structure": { "time_limits": {}, "parts": [part("SKB", "Bidang"), chosen] },
+                "structure": {
+                    "time_limits": {}, "shows_solutions": false,
+                    "parts": [part("SKB", "Bidang"), chosen],
+                },
                 "interactions": [], "context_variables": [], "adaptive_sections": adaptive_sections,
                 "features": [], "items": [], "vendor_extensions": [],
                 "plays_sound": false,

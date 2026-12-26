@@ -28,13 +28,13 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use utoipa::openapi::schema::Object;
 
-use super::context::{ContextError, values_patch_schema};
+use super::context::{self, ContextError, values_patch_schema};
 use super::endpoints::{ExaminationView, closed, found, unknown};
 use super::held;
 use super::kernel_requests::{self, Asked, KernelRequest};
 use super::part_schedule::{self, ScheduledPart};
 use super::practice::ReleaseNeeds;
-use super::rank::{self, Rank};
+use super::rank::{self, UpdateRank};
 use super::room_hours::{self, RoomHours};
 use super::settings::{
     FaultMembers, attempt_limit, break_minutes, set, start_code_minutes, warning_minutes,
@@ -197,8 +197,8 @@ pub(crate) struct ExaminationChange {
     pub(crate) cohort_scores: Option<Vec<CohortScore>>,
     /// How it ranks its entries, or `null` for no rank, until the first
     /// release.
-    #[schema(value_type = Option<Rank>)]
-    pub(crate) rank: Option<member::Change<Rank>>,
+    #[schema(value_type = Option<UpdateRank>)]
+    pub(crate) rank: Option<member::Change<UpdateRank>>,
     /// Whether its score board is on: turned on in a draft alone, and off in
     /// any state; either needs `results:release`.
     #[schema(nullable = false)]
@@ -281,13 +281,7 @@ impl ExaminationChange {
             results_released: members.optional("results_released", member::enumerated),
             solutions_shown: members.optional("solutions_shown", member::enumerated),
             candidates_may_cancel: members.optional("candidates_may_cancel", member::boolean),
-            context_values: members.optional("context_values", |value| {
-                if value.is_null() || value.is_object() {
-                    Ok(value.clone())
-                } else {
-                    Err("must be an object of values by context variable, or null".to_owned())
-                }
-            }),
+            context_values: context::read_patch(&mut members),
             cohort_scores: cohort_settings::read(&mut members),
             rank: rank::read_change(&mut members),
             score_board: members.optional("score_board", member::boolean),
@@ -321,6 +315,9 @@ pub(crate) enum ChangeError {
     /// Its values of context variables are none.
     #[error("the context is none an attempt starts with")]
     Context(#[from] ContextError),
+    /// Its rank lacks a member, or holds one at fault.
+    #[error("the rank is at fault")]
+    Rank(#[source] RequestError),
     /// Its access needs make no document of offered supports.
     #[error("the needs make no document of offered supports")]
     Supports(#[from] OfferedSupportsError),
@@ -332,7 +329,8 @@ impl ExaminationSettings {
     /// # Errors
     ///
     /// Refuses times that do not make a window, marking settings that do
-    /// not go together, and values of context variables that are none.
+    /// not go together, values of context variables that are none, and a
+    /// rank at fault.
     fn changed_by(&self, change: &ExaminationChange) -> Result<Self, ChangeError> {
         let (mut given, change) = (self.clone(), change.clone());
         set(&mut given.title, change.title);
@@ -385,7 +383,9 @@ impl ExaminationSettings {
             given.context_values = self.context_values.patched(&patch)?;
         }
         set(&mut given.cohort_scores, change.cohort_scores);
-        set(&mut given.rank, change.rank.map(member::Change::into_value));
+        if let Some(change) = change.rank {
+            given.rank = rank::changed(self.rank.as_ref(), &change).map_err(ChangeError::Rank)?;
+        }
         set(&mut given.score_board, change.score_board);
         set(&mut given.score_reports, change.score_reports);
         set(
@@ -622,9 +622,7 @@ pub(crate) async fn update(
                 {
                     score_reports::queue_examination(transaction, examination).await?;
                 }
-                if given.rank != locked.settings.rank
-                    || given.candidates_may_cancel != locked.settings.candidates_may_cancel
-                {
+                if given.rank != locked.settings.rank {
                     ranks::update(transaction, examination).await?;
                 }
                 Ok(match updated {
@@ -842,9 +840,8 @@ async fn check_with_test(
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let read = found(&mut transaction, examination).await?;
     transaction.commit().await?;
-    let published = read.state != ExaminationState::Draft;
     let given = match read.settings.changed_by(change) {
-        Ok(given) if given.faults(fault_members(change), published).is_empty() => given,
+        Ok(given) if given.faults(fault_members(change), read.state).is_empty() => given,
         // `permitted` refuses it, naming each fault.
         _ => return Ok(()),
     };
@@ -1026,16 +1023,14 @@ async fn permitted(
             }
             ChangeError::Marking(error) => settings::refused(&error),
             ChangeError::Context(error) => vec![error.field()],
+            ChangeError::Rank(refused) => return refused,
             ChangeError::Supports(error) => vec![InvalidField::new(
                 json_pointer(&["offered_needs"]),
                 error.of_needs(),
             )],
         })
     })?;
-    let faults = given.faults(
-        fault_members(change),
-        examination.state != ExaminationState::Draft,
-    );
+    let faults = given.faults(fault_members(change), examination.state);
     if !faults.is_empty() {
         return Err(RequestError::Invalid(faults).into());
     }
