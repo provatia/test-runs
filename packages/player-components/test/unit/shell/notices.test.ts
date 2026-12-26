@@ -56,13 +56,22 @@ function left(
     : { unit, identifier: "S1", title: "Warm-up", seconds };
 }
 
-/** The kernel's refusal with `code` of an answer to `item`. */
-function refusalOf(item: string, code: ProblemCode): Refusal {
+/**
+ * The kernel's refusal with `code` of an answer to `item`, or without one that
+ * another answer, given elsewhere, has taken its place.
+ */
+function refusalOf(item: string, code?: ProblemCode): Refusal {
   return {
     item: item as ItemKey,
     response: "RESPONSE" as ResponseId,
     value: { base: null },
-    problem: { type: "about:blank", title: "", status: 409, code, detail: "" },
+    problem: code && {
+      type: "about:blank",
+      title: "",
+      status: 409,
+      code,
+      detail: "",
+    },
   };
 }
 
@@ -412,6 +421,15 @@ test("an answer refused to the question on screen is told until it is given agai
       snapshotAt("I1", { refusals, saves: { [RESPONSE]: "held" } }),
     ),
   ).toEqual([]);
+});
+
+/** player/shell#Question answered on another device since */
+test("an answer in whose place another device's is kept is told of by its question", async () => {
+  const notices = await placed();
+  const refusals = [refusalOf("I3")];
+  expect(await after(notices, snapshotAt("I1", { refusals }))).toEqual([
+    STRINGS.unsaved.elsewhere({ first: 3, last: 3 }),
+  ]);
 });
 
 test("an answer refused as the attempt ended is told of once, with the place the question had", async () => {

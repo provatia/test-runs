@@ -2,6 +2,7 @@ import { ProblemError } from "@provatia/kernel-client";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { isAnswer, RepeatedRequests } from "../src/repeated-requests.ts";
+import { pauses } from "./retries.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -75,6 +76,32 @@ test("the first request answered after the connection was lost sends the others 
   expect(sent).toEqual(["first", "late"]);
 });
 
+test("no pause takes more than half the time left, nor, for that, less than a second", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const end = Date.now() + 31_000;
+  const all = new RepeatedRequests(
+    new AbortController().signal,
+    () => undefined,
+    () => (end - Date.now()) / 1000,
+  );
+  const times: number[] = [];
+  const sending = all.send(
+    () => {
+      times.push(Date.now());
+      return times.length <= 9
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : Promise.resolve();
+    },
+    () => false,
+  );
+  await vi.runAllTimersAsync();
+  await sending;
+  expect(pauses(times)).toEqual([
+    1000, 2000, 4000, 8000, 8000, 4000, 2000, 1000, 1000,
+  ]);
+});
+
 test("each pause is drawn from above half its ceiling up to the ceiling", async () => {
   vi.useFakeTimers();
   const draws = [0, 0.5, 0.75, 0.25, 0, 0.5, 0.75];
@@ -91,7 +118,7 @@ test("each pause is drawn from above half its ceiling up to the ceiling", async 
   );
   await vi.runAllTimersAsync();
   await sending;
-  expect(
-    times.slice(1).map((time, index) => time - (times[index] ?? time)),
-  ).toEqual([1000, 1500, 2500, 7000, 16_000, 22_500, 18_750]);
+  expect(pauses(times)).toEqual([
+    1000, 1500, 2500, 7000, 16_000, 22_500, 18_750,
+  ]);
 });

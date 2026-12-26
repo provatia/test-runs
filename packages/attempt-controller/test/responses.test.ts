@@ -701,7 +701,7 @@ test("of an answer that a page is closed while removing from the device, the att
   const closing = await kernel.open({
     ...memory,
     // The browser drops what a page began and did not finish.
-    delete() {
+    update() {
       closing.close();
       return Promise.resolve();
     },
@@ -1020,7 +1020,7 @@ test("responses the device keeps failing to hold are reported as the failure and
   const memory = memoryStore();
   const store: SaveStore = {
     put: () => Promise.reject(failure),
-    delete: () => Promise.reject(failure),
+    update: () => Promise.reject(failure),
     list: (attempt) => memory.list(attempt),
     clear: () => Promise.reject(failure),
   };
@@ -1156,6 +1156,7 @@ test.each([
   async ({ status, retryAfter, sentAfter, isBusy }) => {
     vi.useFakeTimers();
     const kernel = new ScriptedKernel();
+    kernel.endsWaits = true;
     const controller = await kernel.open(storeForEnvironment("turned-away"));
     try {
       kernel.proxy = {

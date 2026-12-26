@@ -89,7 +89,7 @@ test("saves the store holds but cannot read are reported as the failure the atte
   const memory = memoryStore();
   const store: SaveStore = {
     put: (save) => memory.put(save),
-    delete: (attempt, isOver) => memory.delete(attempt, isOver),
+    update: (attempt, change) => memory.update(attempt, change),
     list: async (attempt) => ({
       ...(await memory.list(attempt)),
       unreadable: 2,
@@ -115,7 +115,7 @@ test("a store that cannot list its saves opens the attempt with none held, repor
   const memory = memoryStore();
   const store: SaveStore = {
     put: (save) => memory.put(save),
-    delete: (attempt, isOver) => memory.delete(attempt, isOver),
+    update: (attempt, change) => memory.update(attempt, change),
     list: () => Promise.reject(failure),
     clear: (attempt) => memory.clear(attempt),
   };
@@ -264,7 +264,7 @@ test("a store that never answers lets the attempt open, responses be saved, the 
   const kernel = new ScriptedKernel();
   const silent = () => new Promise<never>(() => undefined);
   const controller = await inTime(
-    kernel.open({ put: silent, delete: silent, list: silent, clear: silent }),
+    kernel.open({ put: silent, update: silent, list: silent, clear: silent }),
   );
   try {
     expect(controller.snapshot.failure).toBeInstanceOf(StoreUnansweredError);

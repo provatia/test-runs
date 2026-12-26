@@ -91,6 +91,8 @@ export const ENGLISH_STRINGS = {
         `Your last change to ${question(place)} was not saved, because the question had already closed. What was saved before is kept.`,
       ended: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} arrived after the end, and was not saved. What was saved before is kept.`,
+      elsewhere: (place?: QuestionNumbers | string) =>
+        `Your last change to ${question(place)} was not saved, because the question was also answered on another device or in another window. What was saved there is kept.`,
       other: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} was not saved. Give it again.`,
       comment: (place?: QuestionNumbers | string) =>

@@ -75,6 +75,8 @@ export const INDONESIAN: Locale = {
           `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan, karena soalnya sudah ditutup. Yang tersimpan sebelumnya tetap ada.`,
         ended: (place) =>
           `Perubahan terakhir Anda pada ${question(place)} baru sampai setelah semuanya berakhir, jadi tidak tersimpan. Yang tersimpan sebelumnya tetap ada.`,
+        elsewhere: (place) =>
+          `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan, karena soal itu juga dijawab di perangkat atau jendela lain. Yang tersimpan dari sana tetap ada.`,
         other: (place) =>
           `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan. Jawab sekali lagi.`,
         comment: (place) =>

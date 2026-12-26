@@ -437,11 +437,13 @@ export class ProvatiaNotices extends LocalizedElement {
   #refusalNotice({ item, problem }: Refusal): Notice {
     const { unsaved } = this.locale.strings.notices;
     const reason =
-      problem.code === "item_not_open"
-        ? unsaved.closed
-        : problem.code === "attempt_not_in_progress"
-          ? unsaved.ended
-          : unsaved.other;
+      problem === undefined
+        ? unsaved.elsewhere
+        : problem.code === "item_not_open"
+          ? unsaved.closed
+          : problem.code === "attempt_not_in_progress"
+            ? unsaved.ended
+            : unsaved.other;
     return {
       key: `refusal ${item}`,
       text: reason(this.#places.get(item)),
