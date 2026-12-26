@@ -54,9 +54,8 @@ impl ChildField for Vec<AccessMode> {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
         let parent = children.parent();
         let mut modes = Vec::new();
-        while let Some((child, mode)) =
-            children.next_with(|name| pnp_local(name).and_then(AccessMode::from_token))
-        {
+        let mode = |child: &Element| AccessMode::from_token(pnp_local(&child.name)?);
+        for (child, mode) in children.take(|child| Some((child, mode(child)?))) {
             empty(reporter, child);
             if modes.contains(&mode) {
                 reporter.report(
@@ -425,10 +424,8 @@ choice!(DeclaredTime {
 impl Child for DeclaredTime {
     const NAMES: &'static str = "one of time-multiplier, fixed-minutes, or unlimited";
 
-    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
-        let time = Self::read(reporter, children.peek()?)?;
-        children.next_element();
-        Some(time)
+    fn read_child(reporter: &mut Reporter, child: &Element, _: &Element) -> Option<Read<Self>> {
+        Self::read(reporter, child)
     }
 }
 
@@ -485,13 +482,17 @@ pub enum MagnificationScope {
 
 impl ChildField for MagnificationScope {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let first = children.first_of(&["all-content", "text", "non-text"]);
         let mut zoom = |local: &str| {
+            let named = |child: &Element| pnp_local(&child.name) == Some(local);
             children
-                .next_if(|name| pnp_local(name) == Some(local))
-                .map(|child| ZoomAmount::read(reporter, child))
+                .take(|child| named(child).then(|| ZoomAmount::read(reporter, child)))
+                .next()
                 .transpose()
         };
-        if let Some(all_content) = zoom("all-content")? {
+        if first == Some("all-content")
+            && let Some(all_content) = zoom("all-content")?
+        {
             return Ok(Self::AllContent(all_content));
         }
         let text = zoom("text");

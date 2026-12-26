@@ -3,6 +3,8 @@
 //! that breaks it, as a validator of XML Schema would find it, with the
 //! reading of QTI content in such a tree that interpretation INT-079 gives.
 
+use std::iter;
+
 use super::grammar::{self, Attributes, Content, Declaration, Particle, Process, Rest};
 use super::simple_type::{SimpleType, series};
 use super::{mathml, ssml};
@@ -144,17 +146,24 @@ fn children(reporter: &mut Reporter, parent: &Element, model: &'static Particle,
     if !mixed {
         reporter.add_all(parent.stray_text());
     }
+    let namespace = parent.name.namespace.as_deref();
     let mut rest = vec![model];
+    // What is left of the model if the child before, which it does not admit,
+    // stands for one that it does.
+    let mut past: Vec<Rest> = Vec::new();
     for child in parent.elements() {
-        let mut admitted = Vec::new();
-        grammar::next(rest.clone(), &mut admitted);
-        let Some((admitted, after)) = admitted.into_iter().find_map(|(particle, after)| {
-            Some((
-                admits(particle, parent.name.namespace.as_deref(), &child.name)?,
-                after,
-            ))
-        }) else {
+        let next = iter::once(&rest).chain(&past).find_map(|rest| {
+            let mut admitted = Vec::new();
+            grammar::next(rest.clone(), &mut admitted);
+            admitted.into_iter().find_map(|(particle, after)| {
+                Some((admits(particle, namespace, &child.name)?, after))
+            })
+        });
+        let Some((admitted, after)) = next else {
             reporter.add(child.not_allowed_in(parent));
+            let mut admitted = Vec::new();
+            grammar::next(rest.clone(), &mut admitted);
+            past = admitted.into_iter().map(|(_, after)| after).collect();
             continue;
         };
         match admitted {
@@ -162,6 +171,7 @@ fn children(reporter: &mut Reporter, parent: &Element, model: &'static Particle,
             Admitted::Wildcard => lax(reporter, parent, child),
         }
         rest = after;
+        past.clear();
     }
     let mut admitted = Vec::new();
     if !grammar::next(rest, &mut admitted) {

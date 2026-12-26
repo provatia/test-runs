@@ -6,13 +6,13 @@ use super::{
     read_condition, read_content,
 };
 use crate::diagnostics::{DocumentError, Location};
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::element::{Child, ElementType, element};
 use crate::expression::Expression;
 use crate::extension::{Include, is_include};
 use crate::simple_types::trimmed;
-use crate::xml::{self, Element, QTI};
+use crate::xml::{self, Element, Name, QTI};
 
 /// A `qti-response-processing`: how responses are turned into outcomes, by
 /// its rules or by reference to a template.

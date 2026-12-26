@@ -5,10 +5,11 @@ use super::{
     Condition, Rule, SetElement, SetValue, branch_expressions, branch_rules, read_condition,
     read_content,
 };
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::element::{Child, ElementType, element};
 use crate::expression::Expression;
+use crate::xml::{Element, Name};
 
 /// A `qti-template-processing`: the rules that give an item's template
 /// variables their values.
@@ -45,30 +46,33 @@ pub enum TemplateRule {
 impl Child for TemplateRule {
     const NAMES: &'static str = "rule";
 
-    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
-        let element = children.next_element()?;
-        Some(match read::qti_local(&element.name) {
-            Some("qti-template-condition") => {
+    fn is_stand_in(_: &Name) -> bool {
+        true
+    }
+
+    fn read_child(reporter: &mut Reporter, element: &Element, _: &Element) -> Option<Read<Self>> {
+        Some(match read::qti_local(&element.name)? {
+            "qti-template-condition" => {
                 read_condition(reporter, element).map(TemplateRule::TemplateCondition)
             }
-            Some("qti-set-template-value") => {
+            "qti-set-template-value" => {
                 ElementType::read(reporter, element).map(TemplateRule::SetTemplateValue)
             }
-            Some("qti-set-correct-response") => {
+            "qti-set-correct-response" => {
                 ElementType::read(reporter, element).map(TemplateRule::SetCorrectResponse)
             }
-            Some("qti-set-default-value") => {
+            "qti-set-default-value" => {
                 ElementType::read(reporter, element).map(TemplateRule::SetDefaultValue)
             }
-            Some("qti-exit-template") => {
+            "qti-exit-template" => {
                 Attributes::new(element).finish(reporter);
                 read::empty_content(reporter, element);
                 Ok(TemplateRule::ExitTemplate)
             }
-            Some("qti-template-constraint") => {
+            "qti-template-constraint" => {
                 read_content(reporter, element).map(TemplateRule::TemplateConstraint)
             }
-            _ => read::not_allowed(reporter, element, children.parent()),
+            _ => return None,
         })
     }
 }

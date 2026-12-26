@@ -230,6 +230,7 @@ impl SupportSet {
             empty(reporter, child);
             Some(Ok(SetMember::Support(support)))
         });
+        children.finish(reporter)?;
         Ok(Self {
             kind,
             members: members?,
@@ -292,12 +293,8 @@ fn unordered<'e, T>(
 ) -> Read<Vec<T>> {
     let parent = children.parent();
     let mut seen = HashSet::new();
-    let mut entries = Vec::new();
-    while let Some(child) = children.next_element() {
-        let Some(entry) = read(reporter, child) else {
-            entries.push(read::not_allowed(reporter, child, parent));
-            continue;
-        };
+    let entries = read::all(children.take(|child| {
+        let entry = read(reporter, child)?;
         if let Some(local) = pnp_local(&child.name)
             && !repeatable.contains(&local)
             && !seen.insert(local)
@@ -307,14 +304,14 @@ fn unordered<'e, T>(
                 format!("{} allows at most one {local}", parent.qualified),
             );
         }
-        entries.push(entry);
-    }
+        Some(entry)
+    }));
     for local in required {
         if !seen.contains(local) {
             reporter.add(parent.missing_child(local));
         }
     }
-    read::all(entries)
+    entries
 }
 
 /// Binds an enum of the model, whose variants each hold one element of the

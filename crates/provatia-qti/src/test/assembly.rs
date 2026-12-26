@@ -4,7 +4,7 @@
 use crate::diagnostics::Location;
 use crate::element::read::{Children, Read, Reporter};
 use crate::element::write::{WriteXml, Writer};
-use crate::element::{ChildField, element};
+use crate::element::{ChildField, NamedElement, element};
 use crate::extension::ExtensionElement;
 use crate::simple_types::{ExtensionAttribute, Identifier, Lexical};
 
@@ -28,8 +28,9 @@ pub enum SectionAssembly {
 
 impl ChildField for SectionAssembly {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        if let Some(adaptive) = ChildField::read_from(reporter, children)? {
-            return Ok(SectionAssembly::Adaptive(adaptive));
+        let either = [AdaptiveSelection::NAME, Selection::NAME, Ordering::NAME];
+        if children.first_of(&either) == Some(AdaptiveSelection::NAME) {
+            return ChildField::read_from(reporter, children).map(SectionAssembly::Adaptive);
         }
         let selection = ChildField::read_from(reporter, children);
         let ordering = ChildField::read_from(reporter, children);

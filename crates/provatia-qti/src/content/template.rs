@@ -114,7 +114,7 @@ impl TemplateBlock {
         let stylesheets = children.each(reporter, "qti-stylesheet", Stylesheet::read);
         let content_body = BodyField::read_body(reporter, &mut children, model);
         let catalog_info = children.read_optional(reporter, "qti-catalog-info", CatalogInfo::read);
-        children.finish(reporter);
+        children.finish(reporter)?;
         Ok(Self {
             template_identifier: template_identifier?,
             show_hide: show_hide?,
