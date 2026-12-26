@@ -1,11 +1,13 @@
 //! API credentials: issued with their scopes and an optional expiry time,
 //! one of a tenant to start attempts with, listed without their secrets, and
 //! revoked, from the command line and through the operator endpoints,
-//! refused once revoked or expired, and read by the client that holds one.
+//! refused when unknown, revoked, or expired, and read by the client that
+//! holds one.
 
 use std::sync::atomic::AtomicBool;
 
 use provatia_kernel::configuration::DatabaseName;
+use provatia_kernel::id::TenantId;
 use provatia_service_testing::wait_for_locks;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -26,7 +28,6 @@ fn listed(installation: &Installation, tenant: &str) -> Vec<Value> {
         .collect()
 }
 
-/// Lists content with `credential`.
 async fn list_content(api: &Api, credential: &str) -> Checked {
     api.send(api.get("/v1/content", credential)).await
 }
@@ -47,6 +48,48 @@ fn assert_invalid_token(response: &Checked) {
         response.header("www-authenticate"),
         r#"Bearer realm="api_credential", error="invalid_token""#
     );
+}
+
+/// kernel/operations#Bootstrapping a tenant
+#[tokio::test]
+async fn listing_content_with_an_issued_credential_succeeds() {
+    let installation = Installation::new().await;
+    let tenant = installation.create_tenant(&DatabaseName::main());
+    let credential = installation.issue_credential(&tenant, &["content:read"]);
+    assert!(
+        credential.starts_with(&format!("pvk_{tenant}_")),
+        "{credential}"
+    );
+    let server = installation.serve().await;
+    let page = list_content(&Api::new(server.url()).await, &credential).await;
+    assert_eq!(
+        (page.status, page.content_type()),
+        (StatusCode::OK, "application/json")
+    );
+    assert_eq!(page.json(), json!({ "data": [] }));
+}
+
+/// A bearer token that is no API credential, or names none the kernel
+/// issued, to a tenant it has or to one it has not, is unauthenticated.
+#[tokio::test]
+async fn an_unknown_credential_is_unauthenticated() {
+    let installation = Installation::new().await;
+    let tenant = installation.create_tenant(&DatabaseName::main());
+    let server = installation.serve().await;
+    let api = Api::new(server.url()).await;
+    let forged = |tenant: &str| format!("pvk_{tenant}_{}", "0".repeat(64));
+    for credential in [
+        "not a credential".to_owned(),
+        forged(&tenant),
+        forged(&TenantId::generate().to_string()),
+    ] {
+        let response = list_content(&api, &credential).await;
+        assert_eq!(
+            (response.status, response.code()),
+            (StatusCode::UNAUTHORIZED, json!("unauthenticated")),
+            "{credential}"
+        );
+    }
 }
 
 /// kernel/access#Secret shown once
@@ -526,10 +569,7 @@ async fn a_credential_is_issued_only_with_known_scopes_each_once_and_a_future_ex
     assert_eq!(operator.get(&path).await.json(), json!({ "data": [] }));
     let unknown = operator
         .post_json(
-            &format!(
-                "/v1/tenants/{}/credentials",
-                provatia_kernel::id::TenantId::generate()
-            ),
+            &format!("/v1/tenants/{}/credentials", TenantId::generate()),
             &json!({ "scopes": ["content:read"] }),
             None,
         )

@@ -39,7 +39,8 @@ pub(crate) struct Attempt {
     items: [Item; ITEMS.len()],
     /// The moves made.
     moves: BTreeSet<usize>,
-    /// The breaks taken, and the one the candidate is on.
+    /// The requests for a break that were answered, each of which starts at
+    /// most one, and the break the candidate is on.
     breaks: BTreeSet<usize>,
     on_break: Option<usize>,
     /// The kind of each entry, with the item and the revision it names.
@@ -252,7 +253,12 @@ impl Attempt {
         // A break asked for or ended before is answered with the attempt.
         let answered = match action {
             _ if self.completed() => false,
-            Action::TakeBreak(save) => self.on_break.is_some() || self.breaks.contains(&save),
+            Action::TakeBreak(save) => {
+                if self.on_break.is_some() {
+                    self.breaks.insert(save);
+                }
+                self.breaks.contains(&save)
+            }
             Action::ReturnFrom(ended) if self.on_break == Some(ended) => {
                 self.change_state(State::InProgress, json!({ "reason": "break" }));
                 true

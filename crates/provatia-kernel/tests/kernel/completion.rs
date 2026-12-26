@@ -17,7 +17,7 @@ use crate::support::adaptive::{
 };
 use crate::support::documents::{first_asking_nothing, gaps_filled, notes};
 use crate::support::{
-    CANDIDATE, CandidateAttempt, attempt_uuid, choice, end_now, float, intervene, poll,
+    CANDIDATE, CandidateAttempt, attempt_uuid, choice, end_now, float, intervene, poll, unanswered,
 };
 
 /// kernel/candidate-session#Submission computes outcomes
@@ -180,12 +180,8 @@ async fn an_end_that_waits_for_every_answer_is_refused_naming_each_item_unanswer
         attempt.move_from("I3", "end_test_part").await,
     ] {
         assert_eq!(
-            (
-                refused.status,
-                refused.code(),
-                &refused.json()["unanswered_items"]
-            ),
-            (StatusCode::CONFLICT, json!("items_unanswered"), &json!([2]))
+            (refused.status, refused.code(), unanswered(&refused)),
+            (StatusCode::CONFLICT, json!("items_unanswered"), vec![2])
         );
     }
     let after = attempt.follow(None, 0).await;
@@ -214,10 +210,7 @@ async fn a_refused_end_names_each_question_of_an_item_that_states_several() {
     attempt.save("I3", "save-2", 0, "ChoiceB").await;
     attempt.move_to("I3", "I2").await;
     let questions: Vec<usize> = (2..=11).collect();
-    assert_eq!(
-        attempt.end().await.json()["unanswered_items"],
-        json!(questions)
-    );
+    assert_eq!(unanswered(&attempt.end().await), questions);
     attempt
         .save_responses("I2", "save-3", 0, &gaps_filled(3))
         .await;
@@ -237,7 +230,7 @@ async fn an_end_waits_for_no_item_that_stands_for_no_question() {
     attempt.move_to("I1", "I2").await;
     attempt.save("I2", "save-1", 0, "ChoiceB").await;
     attempt.move_to("I2", "I3").await;
-    assert_eq!(attempt.end().await.json()["unanswered_items"], json!([2]));
+    assert_eq!(unanswered(&attempt.end().await), [2]);
     attempt.save("I3", "save-2", 0, "ChoiceB").await;
     let ended = attempt.end().await;
     assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
@@ -325,12 +318,8 @@ async fn a_move_that_ends_a_linear_test_waits_for_the_answer_to_its_last_item() 
     assert!(waits().await, "no item follows I3");
     let refused = attempt.move_from("I3", "next").await;
     assert_eq!(
-        (
-            refused.status,
-            refused.code(),
-            &refused.json()["unanswered_items"]
-        ),
-        (StatusCode::CONFLICT, json!("items_unanswered"), &json!([3]))
+        (refused.status, refused.code(), unanswered(&refused)),
+        (StatusCode::CONFLICT, json!("items_unanswered"), vec![3])
     );
     let view = attempt.item().await.json();
     assert_eq!(
@@ -363,12 +352,8 @@ async fn an_end_that_waits_for_every_answer_is_refused_while_questions_are_still
         assert_eq!(view["moves"]["end_test"], json!(false));
         let refused = attempt.end().await;
         assert_eq!(
-            (
-                refused.status,
-                refused.code(),
-                &refused.json()["unanswered_items"]
-            ),
-            (StatusCode::CONFLICT, json!("items_unanswered"), &json!([]))
+            (refused.status, refused.code(), unanswered(&refused)),
+            (StatusCode::CONFLICT, json!("items_unanswered"), vec![])
         );
         let after = attempt.follow(None, 0).await;
         assert_eq!(
@@ -376,6 +361,35 @@ async fn an_end_that_waits_for_every_answer_is_refused_while_questions_are_still
             (&json!("in_progress"), &json!("I1"))
         );
     }
+}
+
+/// kernel/candidate-session#End of a test part with questions of it still to come
+#[tokio::test]
+async fn an_end_of_a_part_that_waits_for_every_answer_is_refused_before_its_last_question() {
+    let moons = r#"</qti-assessment-section></qti-test-part><qti-test-part identifier="P2" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S2" title="Moons" visible="true">"#;
+    let third = r#"<qti-assessment-item-ref identifier="I3""#;
+    let attempt = CandidateAttempt::start_of_package_delivered_with(
+        &linear_planets(false, &[(third.to_owned(), format!("{moons}{third}"))]),
+        &json!({ "end_waits_for_answers": true }),
+    )
+    .await;
+    let ends = async || attempt.item().await.json()["moves"]["end_test_part"] == json!(true);
+    attempt.item().await;
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    assert!(!ends().await, "I2 is in the part, too");
+    let refused = attempt.move_from("I1", "end_test_part").await;
+    assert_eq!(
+        (refused.status, refused.code(), unanswered(&refused)),
+        (StatusCode::CONFLICT, json!("items_unanswered"), vec![])
+    );
+    attempt.move_from("I1", "next").await;
+    attempt.save("I2", "save-2", 0, "ChoiceB").await;
+    assert!(ends().await, "what follows is in the next part");
+    let left = attempt.move_from("I2", "end_test_part").await;
+    assert_eq!(
+        (left.status, &left.json()["position"]),
+        (StatusCode::OK, &json!("I3"))
+    );
 }
 
 /// The planets, `instructions` as [`planets`] takes it, in a test part
@@ -456,6 +470,7 @@ async fn an_end_waits_for_no_page_of_instructions_after_the_last_question() {
 
 /// kernel/candidate-session#Last item of a stage unanswered
 /// kernel/candidate-session#Last item of a stage
+/// kernel/candidate-session#End with a stage still to come
 #[tokio::test]
 async fn a_move_from_the_last_item_of_a_stage_which_may_end_the_test_waits_for_its_answer() {
     let engine = TestCatEngine::start().await;
@@ -472,12 +487,17 @@ async fn a_move_from_the_last_item_of_a_stage_which_may_end_the_test_waits_for_i
     let waits = async || attempt.item().await.json()["moves"]["next_needs_response"] == json!(true);
     assert!(waits().await, "Q1 is the first stage");
     attempt.save("Q1", "save-Q1", 0, "ChoiceB").await;
-    let refused = attempt.end().await;
-    assert_eq!(
-        (refused.code(), &refused.json()["unanswered_items"]),
-        (json!("items_unanswered"), &json!([])),
-        "a stage may follow Q1"
-    );
+    let ends = [
+        attempt.end().await,
+        attempt.move_from("Q1", "end_test_part").await,
+    ];
+    for refused in ends {
+        assert_eq!(
+            (refused.code(), unanswered(&refused)),
+            (json!("items_unanswered"), vec![]),
+            "a stage may follow Q1"
+        );
+    }
     answer_and_move(&attempt, "Q1").await;
     presented(&attempt, Some("Q1")).await;
     assert!(!waits().await, "Q3 follows Q2 in the second stage");
@@ -486,12 +506,8 @@ async fn a_move_from_the_last_item_of_a_stage_which_may_end_the_test_waits_for_i
     assert!(waits().await, "the second stage ends with Q3");
     let refused = attempt.move_from("Q3", "next").await;
     assert_eq!(
-        (
-            refused.status,
-            refused.code(),
-            &refused.json()["unanswered_items"]
-        ),
-        (StatusCode::CONFLICT, json!("items_unanswered"), &json!([3]))
+        (refused.status, refused.code(), unanswered(&refused)),
+        (StatusCode::CONFLICT, json!("items_unanswered"), vec![3])
     );
     answer_and_move(&attempt, "Q3").await;
     let ended = poll(
@@ -546,12 +562,8 @@ async fn a_move_out_of_a_part_waits_for_every_answer_where_the_next_has_yet_to_o
     attempt.save("I1", "save-1", 0, "ChoiceB").await;
     let refused = attempt.move_from("I1", "end_test_part").await;
     assert_eq!(
-        (
-            refused.status,
-            refused.code(),
-            &refused.json()["unanswered_items"]
-        ),
-        (StatusCode::CONFLICT, json!("items_unanswered"), &json!([2]))
+        (refused.status, refused.code(), unanswered(&refused)),
+        (StatusCode::CONFLICT, json!("items_unanswered"), vec![2])
     );
     attempt.move_to("I1", "I2").await;
     attempt.save("I2", "save-2", 0, "ChoiceA").await;

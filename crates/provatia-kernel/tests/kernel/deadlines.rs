@@ -573,7 +573,11 @@ async fn a_change_that_waits_for_another_leaves_the_deadline_of_what_both_made()
 /// kernel/candidate-session#Waiting request at a limit no worker applies
 #[tokio::test]
 async fn a_waiting_request_learns_of_a_limit_that_no_worker_applies() {
-    let attempt = CandidateAttempt::start_of_package(&short_test()).await;
+    let tenant = Tenant::new(&SCOPES).await;
+    let (_, delivery) = tenant.client.deliver(&short_test()).await;
+    // Read before the limit begins, so that no more is allowed than it says.
+    let started = Instant::now();
+    let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
     let held =
         sqlx::query("UPDATE attempt_deadlines SET claimed_until = now() + interval '1 hour'")
             .execute(&attempt.tenant.database())
@@ -583,7 +587,6 @@ async fn a_waiting_request_learns_of_a_limit_that_no_worker_applies() {
     let seen = attempt.follow(None, 0).await["version"]
         .as_i64()
         .expect("the state has a version");
-    let started = Instant::now();
     let state = attempt.follow(Some(seen), WAIT_SECONDS).await;
     let waited = started.elapsed();
     assert_eq!(state["state"], "completed", "{state}");

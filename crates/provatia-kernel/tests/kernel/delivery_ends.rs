@@ -159,6 +159,68 @@ async fn a_save_after_the_end_is_refused_and_the_result_holds_the_responses_befo
     );
 }
 
+/// kernel/results#Time and end that passed while the kernel did not run
+/// kernel/results#Revision of an attempt whose end the kernel came to late
+#[tokio::test]
+async fn a_result_and_its_event_give_the_moment_the_attempt_ended_however_late_the_kernel_comes() {
+    // The clock passes at once, so the kernel comes to both ends 30 minutes in.
+    let first = CandidateAttempt::start_with_own_clock(&timed_planets(
+        r#"<qti-time-limits max-time="600"/>"#,
+        "",
+    ))
+    .await;
+    let client = &first.tenant.client;
+    let database = first.tenant.database();
+    let started = kernel_time(&database).await;
+    let ends_at = written(started + Duration::from_mins(15));
+    let changed = client
+        .merge_patch(
+            &format!("/v1/deliveries/{}", first.delivery),
+            &json!({ "ends_at": ends_at }),
+        )
+        .await;
+    assert_eq!(changed.status, StatusCode::OK, "{}", changed.text());
+    first.pass(Duration::from_mins(8)).await;
+    let second = first.start_for("candidate-5c1d").await;
+    first.pass(Duration::from_mins(22)).await;
+
+    let completions = client
+        .events("attempt.completed", |events| events.len() >= 2)
+        .await;
+    let creations = client
+        .events("result.created", |events| events.len() >= 2)
+        .await;
+    let mut given = Vec::new();
+    for attempt in [&first.id, &second.id] {
+        let result = client
+            .get(&format!("/v1/attempts/{attempt}/result"))
+            .await
+            .json();
+        let event = completions
+            .iter()
+            .find(|event| event["resource"]["id"] == **attempt)
+            .expect("the attempt's completion");
+        assert_eq!(event["state"]["completed_at"], result["completed_at"]);
+        let created = creations
+            .iter()
+            .find(|event| event["state"]["attempt"] == **attempt)
+            .expect("the creation of the attempt's result");
+        assert_eq!(created["occurred_at"], result["revised_at"]);
+        given.push((result["completed_at"].clone(), result["revised_at"].clone()));
+    }
+    assert_eq!(given[1].0, json!(ends_at));
+    let minutes_in = |time: &Value| {
+        let time = time.as_str().expect("a time");
+        let time = OffsetDateTime::parse(time, &Rfc3339).expect("the time parses");
+        ((time - started).as_seconds_f64() / 60.0).round()
+    };
+    let completed_and_recorded: Vec<(f64, f64)> = given
+        .iter()
+        .map(|(completed, recorded)| (minutes_in(completed), minutes_in(recorded)))
+        .collect();
+    assert_eq!(completed_and_recorded, [(10.0, 30.0), (15.0, 30.0)]);
+}
+
 /// kernel/deliveries#Attempts with no candidate connected
 #[tokio::test]
 async fn attempts_no_candidate_touches_are_completed_and_the_delivery_closed() {
@@ -769,53 +831,29 @@ async fn a_request_that_applies_several_moments_as_the_delivery_ends_holds_up_ne
     }
 }
 
+/// kernel/deliveries#Deliveries listed after an end
 #[tokio::test]
-async fn an_end_moved_as_a_list_applies_it_holds_up_neither() {
+async fn a_list_holds_a_delivery_as_closed_after_its_end_though_no_worker_has_closed_it() {
     let attempt = ending().await;
-    let client = &attempt.tenant.client;
     let database = attempt.tenant.database();
-    let mut blocking = database.begin().await.expect("a transaction begins");
-    let holder = server_process(&mut blocking).await;
-    sqlx::query("SELECT FROM deliveries WHERE delivery_id = $1 FOR UPDATE")
-        .bind(delivery_uuid(&attempt.delivery))
-        .execute(&mut *blocking)
+    hold_ends(&database).await;
+    end(&attempt).await;
+    for (query, held) in [("", 1), ("?state=open", 0), ("?state=closed", 1)] {
+        let path = format!("/v1/deliveries{query}");
+        let listed = attempt.tenant.client.get(&path).await.json();
+        let states: Vec<&Value> = listed["data"]
+            .as_array()
+            .expect("the deliveries")
+            .iter()
+            .map(|delivery| &delivery["state"])
+            .collect();
+        assert_eq!(states, vec!["closed"; held], "{path}");
+    }
+    let stored: String = sqlx::query_scalar("SELECT state FROM deliveries")
+        .fetch_one(&database)
         .await
-        .expect("the delivery is locked");
-    let later = written(OffsetDateTime::now_utc() + 2 * END_AFTER);
-    let path = format!("/v1/deliveries/{}", attempt.delivery);
-    let body = json!({ "ends_at": later });
-    let mut listed = None;
-    let change = client.merge_patch(&path, &body);
-    let (moved, waited) = met(&database, holder, change, async |moving| {
-        let moving = moving.expect("the change waits for the delivery");
-        // The end is due and no worker applies it, so that the list does.
-        sqlx::query(
-            "UPDATE delivery_ends SET due_at = now(), claimed_until = now() + interval '1 hour'",
-        )
-        .execute(&database)
-        .await
-        .expect("the end is due");
-        listed = Some(
-            met(
-                &database,
-                moving,
-                client.get("/v1/deliveries"),
-                async |_| blocking.rollback().await.expect("the delivery is released"),
-            )
-            .await,
-        );
-    })
-    .await;
-    assert!(waited);
-    let (listed, waited) = listed.expect("the list is answered");
-    assert!(waited, "the list waits behind the change");
-    assert_eq!(listed.status, StatusCode::OK, "{}", listed.text());
-    assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
-    let moved = delivery(client, &attempt.delivery).await;
-    assert_eq!(
-        (&moved["state"], &moved["ends_at"]),
-        (&json!("open"), &json!(later))
-    );
+        .expect("the delivery is read");
+    assert_eq!(stored, "open", "a list changes nothing");
 }
 
 /// kernel/attempts#End moved later as it passes
