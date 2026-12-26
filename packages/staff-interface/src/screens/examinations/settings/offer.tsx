@@ -6,7 +6,7 @@ import { errorAt } from "../../../api/refusal.tsx";
 import { RadioGroup, Select, TextField } from "../../../components/index.ts";
 import { useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
-import { type FieldsProps, SettingsGroup } from "./group.tsx";
+import type { FieldsProps } from "./group.tsx";
 import type { Settings } from "./settings.ts";
 
 /** The scores two marks may give, in the order offered. */
@@ -123,7 +123,7 @@ export function MarkingFields({
     onChange({ ...settings, marking: { ...marking, ...given } });
   };
   return (
-    <SettingsGroup title={words.marking}>
+    <>
       <RadioGroup<string>
         label={words.markers}
         description={words.markersDescription}
@@ -163,6 +163,6 @@ export function MarkingFields({
           />
         </>
       )}
-    </SettingsGroup>
+    </>
   );
 }

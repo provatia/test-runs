@@ -49,6 +49,7 @@ Anggota staf hanya melihat bagian yang diberikan perannya: **Ujian**, **Soal**, 
 | Menutup ujian, dan menandatangani berita acaranya | Pengawas, koordinator, administrator | [Penutupan dan berita acara](#penutupan-dan-berita-acara) |
 | Memasukkan yang tidak hadir ke ujian susulan | Pengawas, koordinator, administrator | [Masukkan yang tidak hadir ke ujian lain](#memasukkan-yang-tidak-hadir-ke-ujian-lain) |
 | Menilai jawaban | Penilai | [Penilaian](#penilaian) |
+| Memilih penilai sebuah ujian | Administrator | [Memilih penilai sebuah ujian](#memilih-penilai-sebuah-ujian) |
 | Membaca, mengunduh, dan merilis hasil, dan mengeluarkan peserta darinya | Hasil, administrator | [Hasil](#hasil) |
 | Mengoreksi skor, menghitung ulang | Administrator | [Hasil](#hasil) |
 
@@ -459,6 +460,7 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | | **Setiap peserta boleh menyalakan** | Dukungan dari [kebutuhan khusus](#peserta), dengan sebutan yang sama: **Teks lebih besar**, **Kontras tinggi**, **Pembacaan nyaring**, dan sisanya di **Dukungan lainnya** |
 | | **Setiap bagian dibuka dan ditutup pada waktunya sendiri** | Waktu untuk tiap bagian tes |
 | **Penilaian** | **Siapa yang menilai tiap jawaban** | **Satu penilai** atau **Dua penilai**, dengan **Selisih terbesar kedua nilai** dan **Skor dari kedua nilai**. Bila selisihnya lebih besar, perlu orang ketiga dengan peran Penilai, yang memutuskan |
+| | **Pilih penilainya** | Semua penilai menilainya, sampai administrator [memilih beberapa di antaranya](#memilih-penilai-sebuah-ujian) |
 | **Hasil** | **Peserta melihat hasilnya** | **Setelah Anda merilisnya, sesudah ujian ditutup**, atau **Begitu mereka selesai**. Pengawas hanya bisa memilih yang kedua untuk latihan: **Kodenya sendiri, saat dimasukkan**, dan dengan pembahasan hanya bila ia juga penyusun soal |
 | | **Peserta boleh membatalkan hasilnya** | Peserta mempertahankan atau membatalkannya begitu selesai, sampai ujian ditutup |
 | | **Yang dilihat peserta setelah dirilis** | **tidak ada**, **skornya saja**, **skor dan jawabannya**, atau **skor, jawaban, dan pembahasannya**. Tes impor bisa saja tidak mengizinkan kunci jawabannya ditampilkan: layar lalu menyebutkannya |
@@ -490,7 +492,7 @@ Bila tesnya tidak bisa ditampilkan kepada peserta, layar menyebut sebabnya. Bila
 
 ### Membuat ujian lain seperti ini
 
-Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, kode, dan jadwalnya tidak ikut disalin. [Skor terstandar](#pengaturan-ujian) kedua ujian itu tidak bisa dibandingkan: agar peserta susulan diperingkat bersama yang lain, beri mereka [ruang dengan jam yang lebih akhir](#menyelenggarakannya-di-banyak-tempat) di ujian pertama, sebelum ujian itu ditutup.
+Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, kode, dan jadwalnya tidak ikut disalin, begitu pula pilihan [penilainya](#memilih-penilai-sebuah-ujian). [Skor terstandar](#pengaturan-ujian) kedua ujian itu tidak bisa dibandingkan: agar peserta susulan diperingkat bersama yang lain, beri mereka [ruang dengan jam yang lebih akhir](#menyelenggarakannya-di-banyak-tempat) di ujian pertama, sebelum ujian itu ditutup.
 
 ### Menjual tes satu per satu
 
@@ -627,11 +629,24 @@ Penilai, selama ada jawaban yang menunggu. Penilai tidak melihat nama peserta.
 | Bila | Lakukan |
 |---|---|
 | Anda tahu jawaban ini milik siapa, misalnya dari tulisan tangannya | Tekan **Serahkan ke penilai lain** |
+| Nilai yang Anda beri keliru | Tekan **Ubah** di samping "Terakhir Anda memberi 3.", dan jawabannya tampil lagi. Tekan nilai yang benar, lalu **Ubah … menjadi …**, atau kembali dengan **Tetap …**. Dari situ, jawaban sebelumnya dibuka dengan cara yang sama |
 | Dua nilai terlalu jauh | Soalnya menampilkan **Putuskan**. Nilai Anda yang menentukan |
 | Tertulis "… menunggu penilai lain." | Anda sudah menilainya. Nilai kedua, atau keputusan di antara dua nilai, diberikan orang lain |
 | Tombol papan ketik mengganggu | Tekan **Matikan cara ini** |
 
-Jawaban tetap pada Anda sampai waktu yang tertulis, "Untuk Anda sampai …". Nilai yang sudah dicatat tidak bisa ditarik; administrator [mengoreksi skornya](#mengoreksi-skor).
+Jawaban tetap pada Anda sampai waktu yang tertulis, "Untuk Anda sampai …". Nilai bisa Anda ubah sampai hasilnya dirilis, kecuali administrator sudah [mengoreksi skornya](#mengoreksi-skor) atau penilai ketiga sudah mulai memutuskan di antara dua nilai. Bila hasil dirilis begitu peserta selesai, peserta langsung membaca nilai Anda, dan hanya administrator yang bisa mengubahnya. Layar menyebutkannya sebelum Anda mencatat.
+
+### Memilih penilai sebuah ujian
+
+Hanya administrator. Semua yang berperan **Penilai** menilai setiap ujian, sampai Anda memilih siapa yang menilai suatu ujian, misalnya guru mata pelajarannya.
+
+1. Di [pengaturan](#pengaturan-ujian) ujiannya, atau di **Penilaian** pada halamannya, tekan **Pilih penilainya**. Ini bisa sebelum ujian, bisa juga selagi jawabannya dinilai.
+2. Centang yang menilainya. Program yang menilai ada di bawah stafnya, sebagai "… (program)".
+3. Tekan **Simpan**. Sejak itu hanya yang dicentang yang mendapat jawabannya, dan administrator, yang menilai setiap ujian.
+
+Yang tidak lagi dicentang tidak mendapat jawaban lagi, dan nilai yang sudah diberikannya tetap berlaku. Bila semua centang dihapus, semua penilai menilainya lagi.
+
+Yang dicentang lalu dinonaktifkan, atau tidak lagi berperan Penilai, tetap ada di sana dengan tulisan "Tidak dapat menilai lagi." Bila semua yang dicentang begitu, jawabannya menunggu administrator, dan halamannya menyebutkannya: centang orang lain.
 
 ## Hasil
 
@@ -662,7 +677,7 @@ Halaman-halaman pertama mencantumkan siapa yang belum punya laporan, beserta ala
 Tekan nama seorang peserta. Halamannya menjawab peserta yang bertanya tentang skornya, dari atas ke bawah:
 
 1. **Yang dibaca peserta**: skor-skornya, masing-masing dengan nilai penuhnya, dan peringkatnya, bila peserta melihatnya. Skor yang masih ditunggu tertulis begitu.
-2. **Bagaimana hasil ini terjadi**, yang terbaru di atas: siapa yang merilisnya, setiap nilai, koreksi, dan skor dari luar tes, dengan siapa yang mengisi atau mengubahnya, alasannya, dan perubahan skornya, lalu kapan peserta selesai, dan dengan versi tes yang mana. Skor yang Anda isi sebelum ujian tercantum di dekat selesainya, saat skornya masuk ke hasil.
+2. **Bagaimana hasil ini terjadi**, yang terbaru di atas: siapa yang merilisnya, setiap nilai, koreksi, dan skor dari luar tes, dengan siapa yang mengisi atau mengubahnya, alasannya, dan perubahan skornya, lalu kapan peserta selesai, dan dengan versi tes yang mana. Skor yang Anda isi sebelum ujian tercantum di dekat selesainya, saat skornya masuk ke hasil. Nilai yang diubah penilainya tertulis tidak dihitung.
 3. **Soal**: masing-masing dengan jawaban peserta, jawaban yang benar, dan poinnya. Soal yang tidak pernah dibuka juga ada di sana, sehingga poinnya pas dijumlahkan. Bila tes memberi bobot pada soalnya, seperti IELTS Writing yang menghitung Task 2 dua kali, yang tampil di sini adalah poin sebelum bobot itu. Tekan sebuah soal untuk melihatnya seperti yang dilihat peserta.
 
 Bila ujian itu menerbitkan laporan skor, **Unduh laporan skor** di samping namanya menyimpan laporan yang dipegang peserta, untuk dicetak.

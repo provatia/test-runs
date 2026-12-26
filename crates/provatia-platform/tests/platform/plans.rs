@@ -22,13 +22,16 @@ use crate::support::KERNEL;
 
 /// Fills an organisation with 100,000 audit records, 10,000 staff members,
 /// each with an invitation and an assignment, 50,000 candidate records in 500
-/// groups, and 100 examinations, two of each of 50 tests, of 1,000 entries,
-/// each with an attempt, an incident, and a response to mark, of which all but
-/// the last examination's are marked, settled, and released, and gathers the
-/// statistics of them. The first half of the examinations is closed, of which
-/// all but the first three show their candidates nothing and release nothing.
-/// The rows refer to others of the same numbers, and not to a kernel's attempt.
-const LARGE_INSTALLATION: [&str; 15] = [
+/// groups, seven tenths of them with a photo, and 100 examinations, two of
+/// each of 50 tests, which the 200 staff members who came first are chosen to
+/// mark, of 1,000 entries, each with an attempt, an incident, and a response
+/// to mark, of which all but the last examination's are marked by one of 200
+/// markers, settled, and released, and a tenth of these corrected, and
+/// gathers the statistics of them. The first half of the examinations is
+/// closed, of which all but the first three show their candidates nothing and
+/// release nothing. The rows refer to others of the same numbers, and not to
+/// a kernel's attempt.
+const LARGE_INSTALLATION: [&str; 18] = [
     // A foreign key is checked by a trigger, which the owner's setting
     // turns off.
     "SET session_replication_role = replica",
@@ -57,6 +60,10 @@ const LARGE_INSTALLATION: [&str; 15] = [
     "INSERT INTO candidate_groups (organization_id, group_id, name)
      SELECT organization_id, lpad(to_hex(n), 32, '0')::uuid, 'Class ' || n
      FROM organizations, generate_series(1, 500) AS n",
+    "INSERT INTO candidate_photos
+         (organization_id, candidate_record_id, photo, stored_at, due_at)
+     SELECT organization_id, lpad(to_hex(n), 32, '0')::uuid, '', now(), now()
+     FROM organizations, generate_series(1, 50000) AS n WHERE n % 10 < 7",
     "INSERT INTO group_members (organization_id, group_id, candidate_record_id)
      SELECT organization_id, lpad(to_hex(1 + n % 500), 32, '0')::uuid,
             lpad(to_hex(n), 32, '0')::uuid
@@ -69,6 +76,11 @@ const LARGE_INSTALLATION: [&str; 15] = [
             CASE WHEN n BETWEEN 4 AND 50 THEN 'nothing' ELSE 'score' END,
             CASE WHEN n <= 50 THEN 'closed' ELSE 'published' END, 'dlv_' || n, '{}'
      FROM organizations, generate_series(1, 100) AS n",
+    "INSERT INTO examination_markers (organization_id, examination_id, marker, marker_id)
+     SELECT organization_id, examination_id, 'staff_member', staff_member_id
+     FROM examinations,
+          LATERAL (SELECT staff_member_id FROM staff_members
+                   ORDER BY created_at LIMIT 200) AS first",
     "INSERT INTO entries
          (organization_id, entry_id, examination_id, candidate_record_id, state, attempt_id,
           released_at, released_by, released_by_id)
@@ -85,17 +97,23 @@ const LARGE_INSTALLATION: [&str; 15] = [
      FROM organizations, generate_series(1, 100000) AS n",
     "INSERT INTO responses
          (organization_id, response_id, examination_id, entry_id, attempt_id, item_key, item_title,
-          outcomes, state)
+          outcomes, state, scored)
      SELECT organization_id, gen_random_uuid(), lpad(to_hex(1 + (n - 1) / 1000), 32, '0')::uuid,
             lpad(to_hex(n), 32, '0')::uuid, 'att_' || lpad(n::text, 26, '0'), 'ESSAY', 'Red planet, essay',
             '{SCORE}',
-            CASE WHEN n > 99000 THEN 'awaiting_first' ELSE 'settled' END
+            CASE WHEN n > 99000 THEN 'awaiting_first' ELSE 'settled' END, n <= 99000
      FROM organizations, generate_series(1, 100000) AS n",
     "INSERT INTO marks
          (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values, marked_at)
-     SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
-            '{}', now()
+     SELECT organization_id, gen_random_uuid(), response_id, 'staff_member',
+            lpad(to_hex(row_number() OVER () % 200), 32, '0')::uuid, '{}', now()
      FROM responses WHERE state = 'settled'",
+    "INSERT INTO corrections
+         (organization_id, correction_id, response_id, corrected_by, corrected_by_id, outcome,
+          value, reason, corrected_at)
+     SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
+            'SCORE', '{}', 'Appeal upheld', now()
+     FROM responses WHERE state = 'settled' LIMIT 9900",
     "INSERT INTO incidents
          (organization_id, incident_id, examination_id, entry_id, text, recorder, recorder_id,
           occurred_at, recorded_at)
@@ -184,6 +202,20 @@ fn lists_of_an_organization() -> Vec<FilteredList> {
             &BY_NAME_OR_REFERENCE,
         ),
         (
+            "/v1/candidate-records?reference=2027-4711".to_owned(),
+            "reference = ",
+            &["candidate_records_reference on", "candidate_records_pkey"],
+        ),
+        (
+            "/v1/candidate-records?lacks_photo=true&limit=10".to_owned(),
+            "examinations AS awaiting",
+            &[
+                "candidate_records_pkey",
+                "candidate_photos_pkey",
+                "entries_candidate_record",
+            ],
+        ),
+        (
             "/v1/staff-members?starts_with=marker%204711".to_owned(),
             "staff_members",
             &["staff_members_name", "staff_members_email_address"],
@@ -197,6 +229,11 @@ fn lists_of_an_organization() -> Vec<FilteredList> {
             "/v1/examinations?awaiting=true".to_owned(),
             "entries",
             &["entries_waiting", "entries_awaiting"],
+        ),
+        (
+            "/v1/examinations?awaiting=true".to_owned(),
+            "responses",
+            &["responses_unsettled"],
         ),
         (
             "/v1/examinations?state=closed&limit=10".to_owned(),
@@ -230,6 +267,11 @@ fn lists_of_an_examination() -> Vec<FilteredList> {
             format!("/v1/examinations/{examination}/marking-progress"),
             "responses",
             &["responses_item"],
+        ),
+        (
+            format!("/v1/examinations/{examination}/marking-progress"),
+            "FROM marks AS mark",
+            &["marks_last"],
         ),
         (
             format!("/v1/examinations/{examination}/entries?limit=10"),
@@ -280,7 +322,7 @@ fn without_small_tables(plans: &[String]) -> String {
 
 /// Each list reads the rows it returns or counts through an index that its
 /// filter, and where it has one its order, uses, whatever the organisation
-/// holds besides.
+/// holds besides, for an administrator as for a marker who invigilates.
 #[tokio::test]
 async fn each_filter_of_a_list_reads_through_its_index() {
     let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
@@ -292,17 +334,26 @@ async fn each_filter_of_a_list_reads_through_its_index() {
             &[Role::Administrator, Role::Invigilator],
         )
         .await;
+    let marker = instance
+        .staff_session(
+            organization,
+            "ani@example.org",
+            &[Role::Invigilator, Role::Marker],
+        )
+        .await;
     fill(&instance.database).await;
     let lists = [lists_of_an_organization(), lists_of_an_examination()].concat();
-    for (path, table, indexes) in lists {
+    let of_marker = lists.iter().filter(|(_, table, _)| *table == "responses");
+    let read = lists.iter().map(|list| (&session, list));
+    for (session, (path, table, indexes)) in read.chain(of_marker.map(|list| (&marker, list))) {
         let (answer, plans) = instance
             .database
-            .plans_of(organization, table, instance.get(&path, &session))
+            .plans_of(organization, table, instance.get(path, session))
             .await;
         assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
         assert!(!plans.is_empty(), "{path} reads {table}");
         let plan = without_small_tables(&plans);
-        for index in indexes {
+        for index in *indexes {
             assert!(plan.contains(index), "{path} without {index}:\n{plan}");
         }
         assert!(!plan.contains("Seq Scan"), "{path}:\n{plan}");
@@ -493,4 +544,52 @@ async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
         assert!(plan.contains(&format!("{table}_pkey")), "{plan}");
         assert!(!plan.contains("Seq Scan"), "{plan}");
     }
+}
+
+/// The marks that a marker gave in other examinations cost the progress of
+/// this one nothing.
+#[tokio::test]
+async fn the_last_mark_is_found_without_the_marks_of_other_examinations() {
+    let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let marker = instance
+        .staff_session(organization, "ani@example.org", &[Role::Marker])
+        .await;
+    fill(&instance.database).await;
+    let examination = ExaminationId::from(numbered(100));
+    let path = format!("/v1/examinations/{examination}/marking-progress");
+    let mut read = Vec::new();
+    for marks in [200, 2_000, 20_000] {
+        sqlx::query(
+            "UPDATE marks SET marked_by_id =
+                 (SELECT staff_member_id FROM staff_members
+                  WHERE email_address = 'ani@example.org')
+             WHERE mark_id IN (SELECT mark_id FROM marks ORDER BY response_id LIMIT $1)",
+        )
+        .bind(marks)
+        .execute(&instance.database.pool)
+        .await
+        .expect("the marks are given");
+        execute_each(&instance.database, &["VACUUM ANALYZE marks"]).await;
+        let mut times = Vec::new();
+        for _ in 0..7 {
+            let started = std::time::Instant::now();
+            let answer = instance.get(&path, &marker).await;
+            times.push(started.elapsed().as_millis());
+            assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+        }
+        times.sort_unstable();
+        let (_, rows) = instance
+            .database
+            .rows_read_of(
+                organization,
+                "FROM marks AS mark",
+                instance.get(&path, &marker),
+            )
+            .await;
+        read.push((marks, rows, times[3]));
+    }
+
+    println!("marks given elsewhere, rows read, milliseconds of the progress: {read:?}");
+    assert_eq!(read[0].1, read[2].1, "{read:?}");
 }

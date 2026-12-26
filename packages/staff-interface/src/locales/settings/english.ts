@@ -276,6 +276,7 @@ export const ENGLISH = {
       "group.remove_members": "Removed candidates from a group",
       "examination.create": "Created an examination",
       "examination.update": "Changed an examination",
+      "examination.choose_markers": "Chose who marks an examination",
       "examination.publish": "Published an examination",
       "examination.disclose_access_codes": "Saw the access codes",
       "examination.disclose_quit_password": "Saw the quit password",
@@ -303,6 +304,7 @@ export const ENGLISH = {
       "response.take": "Took a response to mark",
       "response.return": "Returned a response",
       "mark.record": "Recorded a mark",
+      "mark.change": "Changed a mark they had given",
       "score.correct": "Corrected a score",
       "outcome.supply": "Gave a score from outside the test",
       "outcome.supply_unconfirmed":

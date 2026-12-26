@@ -32,6 +32,7 @@ import {
   ITEM_DESCRIPTION,
   KEYS_TO_CHECK,
   MARKER,
+  MARKERS,
   MEMBERS,
   NOT_EXCHANGEABLE,
   OPEN,
@@ -196,6 +197,17 @@ function refusedAt(...pointers: readonly string[]): object {
   return refusal(400, "invalid_request", {
     errors: pointers.map((pointer) => ({ field: pointer, detail: "refused" })),
   });
+}
+
+/** The answers where {@link MARKERS} mark, those at `indexes` by choice. */
+function chosen(...indexes: readonly number[]): Answers {
+  return {
+    "GET /v1/staff-members": pageOf([...MEMBERS, ...MARKERS.staff]),
+    "GET /v1/platform-credentials": pageOf([MARKERS.program]),
+    [`GET /v1${AT.closed}/markers`]: {
+      markers: indexes.map((index) => MARKERS.staff[index]?.id),
+    },
+  };
 }
 
 const EMPTY = pageOf([]);
@@ -588,8 +600,23 @@ export function screens(
       report: { at: `${AT.closed}/report` },
       "report of a room": { at: `${AT.closed}/report?room=Lab+3` },
     },
+    "/examinations/:examination/markers": {
+      markers: { at: `${AT.closed}/markers`, answers: chosen(0, 2) },
+      "markers, of whom none can mark": {
+        at: `${AT.closed}/markers`,
+        answers: chosen(2),
+      },
+      "markers, none in the organisation": {
+        at: `${AT.closed}/markers`,
+        answers: { "GET /v1/staff-members": pageOf(MEMBERS.slice(1, 3)) },
+      },
+    },
     "/examinations/:examination/marking": {
       marking: { at: `${AT.closed}/marking` },
+      "marking, by those chosen": {
+        at: `${AT.closed}/marking`,
+        answers: chosen(0, 1),
+      },
     },
     "/examinations/:examination/marking/:item/:taken": {
       "response to mark": { at: AT.taken },
@@ -607,6 +634,40 @@ export function screens(
               comment: "It names scattering, and not its cause.",
             },
           },
+        },
+      },
+      "response to mark, read at once by its candidate": {
+        at: AT.taken,
+        answers: {
+          [`GET /v1/responses/${TAKEN.id}`]: {
+            ...TAKEN,
+            last_mark: undefined,
+            stands_at_once: true,
+          },
+        },
+      },
+      "response marked, its mark changed": {
+        at: `${AT.taken}?held=sky%2F${TAKEN.id}`,
+        answers: {
+          [`GET /v1/responses/${TAKEN.id}`]: {
+            ...TAKEN,
+            reservation_ends_at: null,
+            own_mark: {
+              id: "mrk_06hzp1s9q4d4m8qz7v3d5r8001",
+              response: TAKEN.id,
+              values: { SCORE: 3 },
+              marked_at: "2027-01-11T02:18:00Z",
+            },
+            last_mark: {
+              ...TAKEN.last_mark,
+              item: "drawing",
+              number: 14,
+              values: { SCORE: 5 },
+            },
+          },
+        },
+        then: async (page) => {
+          await page.getByRole("button", { name: "4", exact: true }).click();
         },
       },
     },

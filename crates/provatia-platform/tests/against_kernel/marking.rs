@@ -76,8 +76,6 @@ async fn one_markers_mark_settles_the_response_and_scores_the_result() {
         .await;
 
     assert_eq!(recorded.status(), StatusCode::CREATED);
-    let recorded: Value = recorded.json();
-    assert_eq!(recorded["state"], "settled");
     let attempt = the_attempt(&published).await;
     let result = published
         .kernel
@@ -441,7 +439,6 @@ async fn what_a_program_leaves_unmarked_a_person_marks_on_the_same_outcomes() {
     assert_eq!(taken["id"], second["id"]);
     for recorded in [by_program, by_person] {
         assert_eq!(recorded.status(), StatusCode::CREATED);
-        assert_eq!(recorded.json::<Value>()["state"], "settled");
     }
     let mut scores = Vec::new();
     for attempt in attempts(&published).await {

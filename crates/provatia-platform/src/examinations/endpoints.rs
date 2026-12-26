@@ -792,13 +792,14 @@ pub(crate) async fn list(
         Scope::ExaminationsRead,
     )
     .await?;
+    let reader = (authenticated.staff_actor(), held.as_slice());
     let rows = super::list(
         &mut transaction,
         &ExaminationQuery {
             state: asked.state,
             awaiting: asked
                 .awaiting
-                .map(|something| Awaiting::of(&held, something)),
+                .map(|something| Awaiting::of(reader, something)),
             test: asked.test,
             page: Some(page),
             order: asked.order,
@@ -808,7 +809,7 @@ pub(crate) async fn list(
     .await?;
     let page = page.page(rows, |examination| examination.id.uuid().as_u128());
     let listed: Vec<_> = page.data.iter().map(|examination| examination.id).collect();
-    let awaited = awaited::count(&mut transaction, &held, &listed).await?;
+    let awaited = awaited::count(&mut transaction, reader, &listed).await?;
     let versions: Vec<_> = (page.data.iter())
         .map(|examination| examination.settings.tested())
         .collect();
@@ -1207,7 +1208,8 @@ pub(crate) async fn get(
     };
     let rooms = entries::list_rooms(&mut transaction, examination, covered.rooms()).await?;
     (found.settings.room_hours).retain(|hours| covered.covers(Some(&hours.room)));
-    let awaited = awaited::count(&mut transaction, &held, &[examination]).await?;
+    let reader = (authenticated.staff_actor(), held.as_slice());
+    let awaited = awaited::count(&mut transaction, reader, &[examination]).await?;
     let cohort_scoring = if held.contains(&Scope::ResultsRead) {
         cohort_endpoints::view(&mut transaction, &found).await?
     } else {

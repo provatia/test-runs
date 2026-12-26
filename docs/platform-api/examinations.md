@@ -112,7 +112,7 @@ Both say as `codes_used` whether an access code was accepted, for an entry that 
 | Member | Counts | Given to a request that also has |
 |---|---|---|
 | `entries_waiting` | The entries that [wait for admission](admission.md#waiting-for-admission) | |
-| `responses_to_mark` | The responses that await a [mark or an adjudication](marking.md) | `marks:write` |
+| `responses_to_mark` | The responses that await a [mark or an adjudication](marking.md); without `marks:read`, those that the one who asks may give it | `marks:write` |
 | `entries_unreleased` | The entries whose attempts are completed and whose results are not [released](results.md#release), but for those whose every result is cancelled | `results:read` |
 | `cohort_scores_refused` | The code of the last computation of its [cohort scores](results.md#cohort-scores), when it was refused | `results:read` |
 

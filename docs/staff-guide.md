@@ -49,6 +49,7 @@ A staff member sees only the areas their roles give: **Examinations**, **Questio
 | Close the examination, and sign its report | Invigilator, coordinator, administrator | [Closing and the report](#closing-and-the-report) |
 | Enter the absent in a make-up examination | Invigilator, coordinator, administrator | [Enter the absent in another examination](#enter-the-absent-in-another-examination) |
 | Mark responses | Marker | [Marking](#marking) |
+| Choose who marks an examination | Administrator | [Choose who marks an examination](#choose-who-marks-an-examination) |
 | Read, download, and release results, and withdraw one | Results, administrator | [Results](#results) |
 | Correct a score, rescore | Administrator | [Results](#results) |
 
@@ -459,6 +460,7 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | | **Every candidate may turn on** | The supports of [access needs](#candidates), in the same words: **Larger text**, **High contrast**, **Reading aloud**, and, under **More supports**, the others |
 | | **Each part opens and closes at its own time** | Times for each part of the test |
 | **Marking** | **Who marks each response** | **One marker** or **Two markers**, with **How far the two marks may be apart** and **The score the two marks give**. Marks further apart need a third person with the role Marker, who decides |
+| | **Choose who marks it** | Every marker does, until an administrator [chooses some of them](#choose-who-marks-an-examination) |
 | **Results** | **Candidates see their result** | **Once you release it, after the close**, or **As soon as they end**. An invigilator chooses the second only for practice: **Their code alone, as they enter it**, and with the solutions only if they are also an author |
 | | **Candidates may cancel their result** | They keep or cancel it as they end, until the close |
 | | **Once released, candidates see** | **nothing**, **their score**, **their score and answers**, or **their score, answers, and the solutions**. An imported test may not allow its solutions to be shown: the screen then says so |
@@ -490,7 +492,7 @@ If the test cannot be shown to candidates, the screen lists why. Where it lets a
 
 ### Make another like it
 
-On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, codes, and times are not copied. [Standardised scores](#settings) of the two do not compare: to rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-many-places) in the first examination instead, before it closes.
+On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, codes, and times are not copied, nor is the choice of [who marks it](#choose-who-marks-an-examination). [Standardised scores](#settings) of the two do not compare: to rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-many-places) in the first examination instead, before it closes.
 
 ### Sell one place after another
 
@@ -627,11 +629,24 @@ Markers, while responses wait. A marker sees no candidate's name.
 | When | Do |
 |---|---|
 | You can tell whose response it is, as by the handwriting | Press **Leave it to another marker** |
+| You gave the wrong mark | Press **Change** beside "You gave 3 last.", and the answer is there again. Press the right mark, and then **Change … to …**, or go back with **Keep …**. The answer before it is reached from there in the same way |
 | Two marks are too far apart | The question shows **Decide**. Your mark decides the score |
 | It says "… await another marker." | You have marked these. The second mark, or the decision between two, is somebody else's |
 | Keys get in the way | Press **Turn the keys off** |
 
-A response stays yours until the time shown, "Yours until …". A mark recorded is not taken back; an administrator [corrects a score](#correct-a-score).
+A response stays yours until the time shown, "Yours until …". You can change your mark until the result is released, unless an administrator has [corrected the score](#correct-a-score) or a third marker has begun to decide between two marks. Where results are released as soon as candidates end, the candidate reads your mark at once, and only an administrator can change it. The screen says so before you record it.
+
+### Choose who marks an examination
+
+Administrators alone. Everyone with the role **Marker** marks every examination, until you choose who marks one, such as the teachers of its subject.
+
+1. In the examination's [settings](#settings), or under **Marking** on its page, press **Choose who marks it**. This works before the examination as well as while its answers are marked.
+2. Tick who marks it. A program that marks stands below the staff, as "… (a program)".
+3. Press **Save**. Only those you ticked are given its answers from then on, and administrators, who mark every examination.
+
+The marks of someone you untick still count, and they are given no more answers. Untick everyone, and every marker marks it again.
+
+Whoever is ticked and was deactivated since, or lost the role, stands there with "Can no longer mark." When that is so of everyone ticked, the answers wait for an administrator, and the page says so: tick somebody else.
 
 ## Results
 
@@ -662,7 +677,7 @@ The first pages list whoever has no report, with the reason, such as "Not releas
 Press a candidate's name. The page answers a candidate who asks about their score, from the top down:
 
 1. **What the candidate reads**: their scores, each with its greatest value, and their rank, where candidates read it. A score that is still awaited says so.
-2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the exam stands beside the end, when it came into the result.
+2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the exam stands beside the end, when it came into the result. A mark that its marker changed says that it does not count.
 3. **Questions**: each with the answer given, the right one, and its points. A question the candidate never opened stands there too, so that the points add up. Where the test weighs its questions, as IELTS Writing counts Task 2 twice, they stand here before that. Press a question to see it as the candidate saw it.
 
 Where the examination issues score reports, **Download the score report** beside the name saves the one the candidate holds, to print it.

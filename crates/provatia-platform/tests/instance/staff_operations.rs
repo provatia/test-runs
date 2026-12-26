@@ -127,6 +127,9 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "/v1/reports/{report_number}/document"
             | "/v1/examinations/{examination}/results/reports",
         ) => Some(json!({ "language": "en", "time_zone": "Asia/Jakarta" })),
+        ("PUT", "/v1/examinations/{examination}/markers") => {
+            Some(json!({ "markers": [identifier_of_none("staff_member")] }))
+        }
         ("POST", "/v1/examinations/{examination}/room-change") => {
             Some(json!({ "from": "Lab 2", "to": "Lab 3" }))
         }
@@ -147,7 +150,8 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
         ("POST", "/v1/responses/{response}/corrections") => Some(json!({
             "outcome": "SCORE", "value": 4, "reason": "Appeal 2027-014 upheld",
         })),
-        ("POST", "/v1/responses/{response}/marks") => Some(json!({ "values": { "SCORE": 3 } })),
+        ("POST", "/v1/responses/{response}/marks")
+        | ("PUT", "/v1/responses/{response}/own-mark") => Some(json!({ "values": { "SCORE": 3 } })),
         ("POST", "/v1/examinations/{examination}/rescoring") => {
             Some(json!({ "item": "itm_01m92pkxq2ebc9va3d6mefk9v4", "version": 2 }))
         }

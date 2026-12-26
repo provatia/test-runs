@@ -822,6 +822,54 @@ async fn unpublish(office: &Office, closes_at: OffsetDateTime) {
     .expect("the draft");
 }
 
+/// platform/candidates#Photos that are still missing
+#[tokio::test]
+async fn a_photo_is_missing_while_its_candidate_may_still_enter_an_examination() {
+    let office = Office::open().await;
+    let instance = &office.instance;
+    let listed = async |lacks_photo: bool| {
+        let path = format!("/v1/candidate-records?lacks_photo={lacks_photo}");
+        let answer = instance.read(&path, &office.invigilator).await;
+        answer["data"].as_array().map(Vec::len)
+    };
+    let entry = format!(
+        "/v1/examinations/{}/entries/{}",
+        office.examination, office.entry
+    );
+    let act = async |act: &str| {
+        let path = format!("{entry}/{act}");
+        let done = instance.post(&path, &office.administrator, None).await;
+        assert_eq!(done.status(), StatusCode::OK, "{act}: {}", done.text());
+    };
+    let pool = &instance.database.pool;
+    let now = database_now(pool).await;
+
+    assert_eq!(listed(true).await, Some(1), "an open examination");
+    act("withdrawal").await;
+    assert_eq!(listed(true).await, Some(0), "a withdrawn entry");
+    assert_eq!(listed(false).await, Some(1), "every candidate record");
+    act("reinstatement").await;
+    office.store_photo(telephone_photo(64, 48, 1)).await;
+    assert_eq!(listed(true).await, Some(0), "a photo held");
+
+    sqlx::query("DELETE FROM candidate_photos")
+        .execute(pool)
+        .await
+        .expect("no photo");
+    unpublish(&office, now + time::Duration::days(365)).await;
+    assert_eq!(listed(true).await, Some(1), "a draft to come");
+    unpublish(&office, now - time::Duration::days(1)).await;
+    assert_eq!(listed(true).await, Some(0), "a draft never published");
+    sqlx::query(
+        "UPDATE examinations SET state = 'closed', closed_at = now(), delivery_id = 'dlv_1',
+             closes_at = now() + interval '1 hour'",
+    )
+    .execute(pool)
+    .await
+    .expect("the close");
+    assert_eq!(listed(true).await, Some(0), "an examination closed early");
+}
+
 /// platform/candidates#Draft never published
 #[tokio::test]
 async fn a_draft_never_published_holds_a_photo_no_longer_than_its_closing_time_and_the_retention() {

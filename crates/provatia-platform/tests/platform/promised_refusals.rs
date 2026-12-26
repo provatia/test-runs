@@ -41,6 +41,17 @@ const WRITING: &str = "
         FROM entries JOIN staff_members USING (organization_id)
         WHERE email_address = 'rina@example.org';";
 
+/// As [`WRITING`], and the staff member has marked the response, which awaits
+/// another marker.
+const MARKED: &str = r#"
+    INSERT INTO marks (organization_id, mark_id, response_id, marked_by, marked_by_id,
+                       outcome_values, marked_at)
+        SELECT organization_id, gen_random_uuid(), response_id, reserved_by, reserved_by_id,
+               '{"SCORE": {"base": {"float": 4}}}', now()
+        FROM responses;
+    UPDATE responses SET state = 'awaiting_second', reserved_by = NULL, reserved_by_id = NULL,
+                         reserved_at = NULL;"#;
+
 /// As [`WRITING`], and the response awaits adjudication.
 const ADJUDICATED: &str = "
     UPDATE responses SET state = 'awaiting_adjudication', reserved_by = NULL,
@@ -263,6 +274,7 @@ fn asking_the_kernel(operation: &Operation) -> (&'static [&'static str], Option<
         ("POST", "/v1/examinations/{examination}/items/{item_key}/next-adjudication") => {
             &[WRITING, ADJUDICATED]
         }
+        ("PUT", "/v1/responses/{response}/own-mark") => &[WRITING, MARKED],
         (_, "/v1/entry/results" | "/v1/entry/attempts/{attempt}/candidate-session-tokens")
         | (
             "GET",
@@ -575,6 +587,7 @@ async fn every_endpoint_that_changes_what_was_read_needs_the_version_it_was_read
             // what the score may be.
             "/v1/content/{content}"
             | "/v1/responses/{response}/corrections"
+            | "/v1/responses/{response}/own-mark"
             | "/v1/attempts/{attempt}/result/outcomes/{outcome}"
             | "/v1/examinations/{examination}/entries/{entry}/outcomes/{outcome}" => continue,
             // Only a closed examination has a report.

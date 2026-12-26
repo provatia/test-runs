@@ -99,6 +99,7 @@ take_organisation() (
   jq --raw-output '"\(.id) \(.state)"' "$folder/examinations.jsonl" | while read -r examination state; do
     held=$folder/$examination
     mkdir "$held"
+    staff "$PROVATIA_PLATFORM_URL/v1/examinations/$examination/markers" > "$held/markers.json"
     every "/v1/examinations/$examination/entries" > "$held/entries.jsonl"
     every "/v1/examinations/$examination/incidents" > "$held/incidents.jsonl"
     for entry in $(jq --raw-output '.id' "$held/entries.jsonl"); do
@@ -142,7 +143,7 @@ Mars, draft
 | `content.jsonl` | The item bank |
 | `content/<test>-<version>.zip`, `content/<item>-<version>.zip` | Each test and item as a [QTI package](item-bank.md#exporting-content), which another system imports: its latest version, each that an examination offers, and each that scored an answer |
 | `content/<section>-<version>.xml`, `content/<stimulus>-<version>.xml` | The QTI document of each question set and passage |
-| `examinations.jsonl`, `<examination>/entries.jsonl`, `<examination>/incidents.jsonl` | Each examination with its settings, its candidates, and its incidents |
+| `examinations.jsonl`, `<examination>/markers.json`, `<examination>/entries.jsonl`, `<examination>/incidents.jsonl` | Each examination with its settings, the [markers chosen](marking.md#who-marks-an-examination) for it, its candidates, and its incidents |
 | `<examination>/results.jsonl`, `<attempt>.json`, `<attempt>-<file>`, `<entry>.json` | Each entry's scores, rank, and score reports; [the result](results.md#the-result-of-an-attempt) of each completed attempt, and the files uploaded in it; and [what happened](invigilation.md#record-of-an-entry) to each entry. A draft has no results |
 | `<examination>/report.json` | The [report](invigilation.md#report-of-an-examination) of each closed examination: who was there, what happened, and the signatures of its staff, those under the reports of its rooms included |
 | `audit-records.jsonl` | The audit trail |

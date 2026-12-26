@@ -86,7 +86,7 @@ A staff member holds one or more roles, and each role gives scopes, each of whic
 
 The OpenAPI description names the scope of each operation in its security requirements, under `staff_session` and `platform_credential`, such as `"security": [{ "staff_session": ["candidates:write"] }, { "platform_credential": ["candidates:write"] }]` for creating a candidate record, and again in the description of its 403 response. A staff operation that refuses every platform credential, as an administrator's, a staff member's own, and the signature of a [report](invigilation.md#report-of-an-examination) do, names `staff_session` alone. An operation that needs several scopes names them together, and one that takes either of two names each as an alternative.
 
-A request whose staff session's roles, or whose platform credential's scopes, lack a scope it needs is refused with 403 and `missing_scope`, naming the scope in `detail`. Whatever their roles, a staff member reads and changes [their own staff member](staff.md#ones-own-staff-member); only an administrator's staff session administers [the staff members](staff.md#staff-members) and [the platform credentials](platform-credentials.md), whatever the scopes, and any other request is refused with 403 and `administrator_required`. In an examination with [rooms](examinations.md#rooms), an invigilator or a coordinator who is not an administrator acts on the entries their [assignments](staff.md#assignments) cover alone, and is refused others with 403 and `not_assigned`; they release and read its start code, read its quit password of Safe Exam Browser, and read and sign its report, only with an assignment that covers one of its entries.
+A request whose staff session's roles, or whose platform credential's scopes, lack a scope it needs is refused with 403 and `missing_scope`, naming the scope in `detail`. Whatever their roles, a staff member reads and changes [their own staff member](staff.md#ones-own-staff-member); only an administrator's staff session administers [the staff members](staff.md#staff-members) and [the platform credentials](platform-credentials.md) and chooses [who marks an examination](marking.md#who-marks-an-examination), whatever the scopes, and any other request is refused with 403 and `administrator_required`. In an examination with [rooms](examinations.md#rooms), an invigilator or a coordinator who is not an administrator acts on the entries their [assignments](staff.md#assignments) cover alone, and is refused others with 403 and `not_assigned`; they release and read its start code, read its quit password of Safe Exam Browser, and read and sign its report, only with an assignment that covers one of its entries.
 
 ## Identifiers
 
@@ -160,11 +160,12 @@ A request that replaces a score is made in the same way, on what the score was r
 
 | Request | Its `If-Match` holds the `ETag` of |
 |---|---|
+| [Changing a mark](marking.md#changing-a-mark) | `GET /v1/responses/{response}`, whose tag the marker's own mark alone changes |
 | [Correcting a score](marking.md#correcting-a-score) | `GET /v1/responses/{response}/marks` |
 | Giving [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out) | `GET /v1/attempts/{attempt}/result` |
 | Giving [a score from elsewhere](results.md#scores-from-elsewhere) | `GET /v1/examinations/{examination}/entries/{entry}`, whose tag its scores change too |
 
-A `PUT` of the score held already is answered as carried out, whatever tag it names, so one whose answer was lost may be sent again as it was. Without an `If-Match`, these replace what a colleague stored:
+A `PUT` of what is held already is answered as carried out, whatever tag it names, so one whose answer was lost may be sent again as it was. Without an `If-Match`, these replace what a colleague stored:
 
 - A list, of [candidates](examinations.md#from-a-list) or of [candidate records](candidates.md#importing-candidate-records), since it comes from a register that is right whatever is stored. Its answer gives what it changed as it was before.
 - A candidate's [photo](candidates.md#photos): the last one stored stands.
@@ -218,7 +219,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 403 | `reauthentication_failed` | A [change of one's password](staff.md#changing-ones-password), or a [confirmation](staff.md#confirming-who-one-is), whose password or code is wrong, whichever it is |
 | 403 | `confirmation_required` | The operation needs a [confirmation](staff.md#confirming-who-one-is) within the last 10 minutes; nothing is changed, and the request may be repeated after one |
 | 403 | `administrator_required` | The operation is an [administrator's](staff.md#staff-members), and the request is no staff session of a staff member who holds the administrator role |
-| 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with [rooms](examinations.md#rooms), that no assignment of the staff member covers; a room that they are not assigned to, for an entry without one; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, or a removal of its last room, by a staff member assigned to rooms alone; or a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination |
+| 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with [rooms](examinations.md#rooms), that no assignment of the staff member covers; a room that they are not assigned to, for an entry without one; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, or a removal of its last room, by a staff member assigned to rooms alone; or a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination; or a reading or marking of the responses of an examination that an administrator [chose others](marking.md#who-marks-an-examination) to mark |
 | 403 | `staff_member_required` | A signature of a [report](invigilation.md#report-of-an-examination) by a platform credential |
 | 403 | `cross_origin_request` | A staff request that changes something comes from [another origin](#requests-from-another-origin) |
 | 403 | `safe_exam_browser_required` | A candidate request of an examination taken in [Safe Exam Browser](admission.md#safe-exam-browser) does not carry the hashes of its keys; for an access code, `configuration` gives where the browser reads the examination's configuration |
@@ -278,7 +279,8 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `start_code_not_released` | A read of a start code, or a start of an attempt that needs one, before a coordinator released it |
 | 409 | `no_response_to_mark` | No response of the item awaits the marker |
 | 409 | `response_not_reserved` | A mark of a response not reserved to the marker |
-| 409 | `response_not_settled` | A correction of a score of a response that awaits a mark, or whose scores the kernel does not hold yet |
+| 409 | `response_not_settled` | A correction of a score of a response that awaits a mark, or a correction or a [change of a mark](marking.md#changing-a-mark) where the kernel does not hold the scores yet |
+| 409 | `mark_stands` | A [change of a mark](marking.md#changing-a-mark) on which something was decided, which only a [correction](marking.md#correcting-a-score) replaces |
 | 409 | `result_cancelled` | The [QTI document](results.md#results-as-qti-documents) of a result its candidate cancelled |
 | 409 | `qti_identifier_in_use` | An assembled test whose QTI identifier another test of the item bank has |
 | 409 | `test_not_assembled` | The assembly, or a revision, of a test that was imported or made from a template |

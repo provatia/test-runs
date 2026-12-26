@@ -489,17 +489,11 @@ interface PublishedExamination {
   readonly codes: readonly DisclosedAccessCode[];
 }
 
-/**
- * An examination of the examination package marked `mark`, with `settings`,
- * published through the API with `count` candidates.
- */
-export async function publishedExamination(
-  mark: string,
-  count: number,
-  settings: Parameters<typeof createDraft>[1] = {},
+/** Publishes the draft `examination` through the API with `candidates`. */
+export async function published(
+  { id, title }: Examination,
+  candidates: readonly CandidateRecord[],
 ): Promise<PublishedExamination> {
-  const candidates = await registerMarked(mark, count);
-  const { id, title } = await markedDraft(mark, settings);
   const path = `/v1/examinations/${id}`;
   await asStaff("POST", `${path}/entries`, {
     candidate_records: candidates.map((candidate) => candidate.id),
@@ -513,6 +507,19 @@ export async function publishedExamination(
     (one.reference ?? "") < (other.reference ?? "") ? -1 : 1,
   );
   return { id, title, candidates, codes };
+}
+
+/**
+ * An examination of the examination package marked `mark`, with `settings`,
+ * published through the API with `count` candidates.
+ */
+export async function publishedExamination(
+  mark: string,
+  count: number,
+  settings: Parameters<typeof createDraft>[1] = {},
+): Promise<PublishedExamination> {
+  const candidates = await registerMarked(mark, count);
+  return published(await markedDraft(mark, settings), candidates);
 }
 
 /**
@@ -573,15 +580,19 @@ export async function markEssay(id: string): Promise<string> {
   return response;
 }
 
-/** A staff member of the role `role`, invited through the API and enrolled. */
+/**
+ * A staff member of the role `role` named `name`, invited through the API and
+ * enrolled.
+ */
 export async function enrolledMember(
   role: StaffMember["roles"][number],
+  name = DISPLAY_NAME,
 ): Promise<Enrolled & { readonly id: string }> {
   const emailAddress = uniqueEmailAddress();
   const { invitation_link: link, staff_member: member } =
     await asStaff<InvitedStaffMember>("POST", "/v1/staff-members", {
       email_address: emailAddress,
-      display_name: DISPLAY_NAME,
+      display_name: name,
       roles: [role],
     });
   const enrolled = await enrollWithLink(new URL(link ?? ""), emailAddress);

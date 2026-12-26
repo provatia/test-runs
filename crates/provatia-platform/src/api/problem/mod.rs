@@ -26,8 +26,8 @@ use crate::turns::TURN_WAIT;
 
 pub(crate) use responses::{
     ENTRY_NOT_ASSIGNED, ENTRY_OR_ROOM_NOT_ASSIGNED, EXAMINATION_NOT_ASSIGNED, KernelProblems,
-    NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR, RECORD_NOT_ASSIGNED, ROOMS_NOT_ASSIGNED,
-    describe_problems,
+    NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR, NOT_CHOSEN, RECORD_NOT_ASSIGNED,
+    ROOMS_NOT_ASSIGNED, describe_problems,
 };
 
 /// An error the API answers with, its document boxed, so that a result that
@@ -489,8 +489,12 @@ pub(crate) enum Code {
     /// The response is not reserved to the marker.
     ResponseNotReserved,
     /// The response awaits a mark, or the kernel its scores, and the
-    /// operation corrects one.
+    /// operation corrects one of them, or changes a mark.
     ResponseNotSettled,
+    /// The marker's mark is one that only a correction changes: its result is
+    /// released, a score of the response is corrected, or a third marker has
+    /// decided on it.
+    MarkStands,
     /// The candidate cancelled the result, which a QTI document cannot say.
     ResultCancelled,
     /// Another test of the item bank has the QTI identifier.
@@ -577,6 +581,7 @@ pub(crate) enum Code {
 
 impl Code {
     /// The status a problem with this code is answered with.
+    #[expect(clippy::too_many_lines, reason = "a line for each code")]
     pub(crate) const fn status(self) -> StatusCode {
         match self {
             Self::MalformedRequest => StatusCode::BAD_REQUEST,
@@ -646,6 +651,7 @@ impl Code {
             | Self::NoResponseToMark
             | Self::ResponseNotReserved
             | Self::ResponseNotSettled
+            | Self::MarkStands
             | Self::ResultCancelled
             | Self::QtiIdentifierInUse
             | Self::TestNotAssembled

@@ -80,6 +80,8 @@ const FILLED: &str = "
     INSERT INTO responses
             (organization_id, response_id, examination_id, entry_id, attempt_id, item_key, item_title, outcomes)
         SELECT organization_id, entry_id, examination_id, entry_id, 'att_1', 'I1', 'Essay', '{SCORE}' FROM entries;
+    INSERT INTO examination_markers (organization_id, examination_id, marker, marker_id)
+        SELECT organization_id, examination_id, 'staff_member', staff_member_id FROM staff_assignments;
     INSERT INTO marks (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values, marked_at)
         SELECT organization_id, response_id, response_id, 'staff_member', response_id, '{}', now() FROM responses;
     INSERT INTO corrections

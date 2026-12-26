@@ -1,6 +1,6 @@
 //! Groups of candidate records, under names unique within an organisation,
-//! and the list of candidate records filtered by group and by the start of
-//! the name or of the reference.
+//! and the list of candidate records filtered by group, by the start of the
+//! name or of the reference, and by the whole of the reference.
 
 use provatia_platform::access::Role;
 use provatia_platform::candidates::groups::{self, GroupName, Member, StorageError};
@@ -322,6 +322,24 @@ async fn records_are_listed_by_the_start_of_their_reference_or_name() {
         listed(&instance, &session, "starts_with=cITRA").await,
         ["2026-0007"]
     );
+}
+
+/// platform/candidates#One reference among those that begin with it
+#[tokio::test]
+async fn the_record_of_a_whole_reference_is_listed_alone() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    for reference in ["A10", "a1", "A1"] {
+        record(&instance, &session, "Budi Santoso", reference).await;
+    }
+
+    for (query, found) in [
+        ("reference=A1", ["A1"].as_slice()),
+        ("reference=A1&starts_with=budi", &["A1"]),
+        ("reference=A1&starts_with=a10", &[]),
+        ("reference=A", &[]),
+    ] {
+        assert_eq!(listed(&instance, &session, query).await, found, "{query}");
+    }
 }
 
 /// platform/api-conventions#Group named with a combining accent

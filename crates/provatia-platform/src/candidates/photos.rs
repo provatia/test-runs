@@ -20,7 +20,7 @@ use provatia_api::{
 };
 use provatia_service::sealing::OpenError;
 use provatia_service::sealing::SealingKeys;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, QueryBuilder};
 use time::OffsetDateTime;
 
 use super::endpoints::{CandidateRecordView, found};
@@ -213,6 +213,33 @@ pub(crate) async fn list_held(
     .fetch_all(transaction)
     .await?;
     Ok(held.into_iter().collect())
+}
+
+/// The condition, after `AND`, that the candidate record `column` names
+/// lacks a photo, or, without `lacking`, that it does not. It lacks one when
+/// it holds none and has an entry, not withdrawn, in an examination that is
+/// not closed, a draft counting as closed at its `closes_at`, as at the
+/// retention ([`erase_due`]).
+pub(super) fn push_lacking(
+    statement: &mut QueryBuilder<Postgres>,
+    column: &'static str,
+    lacking: bool,
+) {
+    statement
+        .push(if lacking { " AND (" } else { " AND NOT (" })
+        .push("NOT EXISTS (SELECT FROM candidate_photos WHERE candidate_record_id = ")
+        .push(column)
+        .push(
+            ") AND EXISTS (
+                 SELECT FROM entries AS awaited
+                 JOIN examinations AS awaiting USING (organization_id, examination_id)
+                 WHERE awaited.state <> 'withdrawn'
+                   AND (awaiting.state = 'published'
+                        OR awaiting.state = 'draft' AND awaiting.closes_at > now())
+                   AND awaited.candidate_record_id = ",
+        )
+        .push(column)
+        .push("))");
 }
 
 /// Those of `records`, as [`list_held`] gives them, when the scopes `scopes`

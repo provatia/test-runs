@@ -14,6 +14,7 @@ export const SCREEN_PATHS = [
   "/examinations/new",
   "/examinations/:examination",
   "/examinations/:examination/settings",
+  "/examinations/:examination/markers",
   "/examinations/:examination/cohort-scores",
   "/examinations/:examination/candidates",
   "/examinations/:examination/candidates/:entry",
