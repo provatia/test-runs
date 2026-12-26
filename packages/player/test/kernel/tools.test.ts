@@ -195,9 +195,7 @@ test("a digital material whose grant is renewed stays announced, and the host is
   expect(choice.isConnected).toBe(true);
   expect(tool.name).toBe("digital-material");
   expect(tool.materials).toEqual([
-    expect.stringMatching(
-      /\/v1\/assets\/[^/]+-2\/rot_[0-9a-z]+\/materials\/periods\.txt/,
-    ),
+    expect.stringMatching(/\/v1\/assets\/[^/]+-2\/ast_[0-9a-z]+$/),
   ]);
   expect(announced).toEqual(ORBIT_TOOLS);
   expect(withdrawn).toEqual([]);

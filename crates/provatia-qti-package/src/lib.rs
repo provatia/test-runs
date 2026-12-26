@@ -16,8 +16,8 @@ pub use manifest::{
 pub use package::{
     AssetReference, DocumentSource, ModuleLocation, ModuleLocations, ModuleResolution, Package,
     PackageBuilder, PackagedItem, PackagedLtiLink, PackagedMetadata, PackagedOutcomeDeclaration,
-    PackagedSection, PackagedStimulus, PackagedTemplate, PackagedTest, included_files,
-    name_moved_documents, names_other_files, reading_bytes, resolve_inclusions,
+    PackagedSection, PackagedStimulus, PackagedTemplate, PackagedTest, included_files, module_file,
+    name_moved_documents, names_other_files, reading_bytes, resolve_inclusions, stylesheet_files,
 };
 pub use path::{PackagePath, package_path, resolve_href};
 pub use rejection::{

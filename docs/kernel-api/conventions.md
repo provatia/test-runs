@@ -85,7 +85,7 @@ api "$PROVATIA_URL/v1/credential" --header "Authorization: Bearer $PROVATIA_CRED
 
 ## Identifiers
 
-A resource's identifier is a UUIDv7 written as a type prefix, `_`, and 26 characters of Crockford's base32 alphabet in lower case, such as `itm_01m92px12tetsrnqd61a3davm3`. The identifiers one kernel instance makes sort in the order it created their resources; instances whose clocks differ may order theirs differently. An identifier in the path with another type's prefix is answered as not found, and one in a body member or a query parameter is refused with `invalid_request`, naming the member or parameter. An identifier of another tenant's resource is answered exactly as one that names no resource, so a request learns nothing of another tenant's resources ("Tenant isolation" in `specs/kernel/access`).
+A resource's identifier is a UUIDv7 written as a type prefix, `_`, and 26 characters of Crockford's base32 alphabet in lower case, such as `itm_01m92px12tetsrnqd61a3davm3`. The identifiers one kernel instance makes sort in the order it created their resources; instances whose clocks differ may order theirs differently. That of an asset is a UUIDv8, made of its root and its path. An identifier in the path with another type's prefix is answered as not found, and one in a body member or a query parameter is refused with `invalid_request`, naming the member or parameter. An identifier of another tenant's resource is answered exactly as one that names no resource, so a request learns nothing of another tenant's resources ("Tenant isolation" in `specs/kernel/access`).
 
 An attempt's identifier where a delivery's is expected names no delivery:
 

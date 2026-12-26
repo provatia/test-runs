@@ -112,20 +112,22 @@ fn graph_package_resolving(
     package(&resources)
 }
 
-/// The URL under which the item view `view` names the assets of the graph
-/// item's root, read from the URL of its image.
-fn root_url(view: &Value) -> String {
-    let markup = view["markup"].as_str().expect("the view has markup");
-    image_source(markup)
-        .strip_suffix(IMAGE)
-        .expect("the image is named from the item, at its path in the root")
-        .to_owned()
+/// The URL of the primary location of `module` in `view`, an item with the graph
+/// item's interaction, which ends in the path `file` in the root.
+fn module_url(view: &Value, module: &str, file: &str) -> String {
+    let url = view["portable_custom_interactions"][0]["modules"][module]["primary"]["url"]
+        .as_str()
+        .expect("the module has a primary URL");
+    assert!(
+        url.starts_with("/v1/assets/") && url.ends_with(&format!("/{file}")),
+        "{url}"
+    );
+    url.to_owned()
 }
 
 /// The graph item's interaction as the item view `view` carries it, the
 /// state it reported apart.
 fn expected_interaction(view: &Value) -> Value {
-    let assets = root_url(view);
     json!({
         "response_identifier": "RESPONSE",
         "properties": { "maxPoints": "3" },
@@ -133,10 +135,10 @@ fn expected_interaction(view: &Value) -> Value {
         "context_variables": { "REGION": { "base": { "string": "EU" } } },
         "modules": {
             "axes": {
-                "primary": { "url": format!("{assets}modules/axes%202.js"), "wait_seconds": 7 },
+                "primary": { "url": module_url(view, "axes", "modules/axes%202.js"), "wait_seconds": 7 },
             },
             "graph": {
-                "primary": { "url": format!("{assets}modules/graph.js"), "wait_seconds": 7 },
+                "primary": { "url": module_url(view, "graph", "modules/graph.js"), "wait_seconds": 7 },
             },
         },
     })
@@ -200,23 +202,55 @@ async fn the_item_view_carries_an_interactions_properties_bound_values_and_modul
 async fn a_module_location_resolves_from_the_root_and_an_image_from_its_item() {
     let attempt = CandidateAttempt::start_of_package(&graph_package("")).await;
     let view = attempt.item().await.json();
-    let assets = root_url(&view);
+    let api = &attempt.tenant.client.api;
     let markup = view["markup"].as_str().expect("the view has markup");
-    assert!(
-        markup.contains(&format!(r#"src="{assets}{IMAGE}""#)),
-        "{markup}"
-    );
-    assert!(
-        markup.contains(&format!(r#"primary-path="{assets}modules/axes%202""#)),
-        "{markup}"
-    );
-    let module = view["portable_custom_interactions"][0]["modules"]["graph"]["primary"]["url"]
-        .as_str()
-        .expect("the module has a primary URL");
-    let loaded = attempt.get(module, &attempt.token).await;
+    let image = api.load(image_source(markup)).await;
     assert_eq!(
-        (loaded.status, loaded.content_type(), loaded.text()),
-        (StatusCode::OK, "text/javascript", MODULE)
+        (image.status, image.content_type()),
+        (StatusCode::OK, "image/png")
+    );
+    // The markup names a module as its item does, without the extension of
+    // its file, which whoever loads it appends.
+    let axes = module_url(&view, "axes", "modules/axes%202.js");
+    let written = axes.strip_suffix(".js").expect("the file is a script");
+    assert!(
+        markup.contains(&format!(r#"primary-path="{written}""#)),
+        "{markup}"
+    );
+    for module in [axes, module_url(&view, "graph", "modules/graph.js")] {
+        let loaded = api.load(&module).await;
+        assert_eq!(
+            (loaded.status, loaded.content_type(), loaded.text()),
+            (StatusCode::OK, "text/javascript", MODULE),
+            "{module}"
+        );
+    }
+}
+
+/// The markup names a module resolution file, whatever its extension, by the
+/// URL of the file.
+#[tokio::test]
+async fn the_markup_names_a_module_resolution_file_by_its_url() {
+    let path = "modules/graph.json";
+    let item = graph_item().replace(
+        "<qti-interaction-modules>",
+        &format!(r#"<qti-interaction-modules primary-configuration="{path}">"#),
+    );
+    let mut files = graph_package_resolving("", &[(path, RESOLUTION.1)]);
+    files.retain(|(path, _)| path != "items/graph.xml");
+    files.push(("items/graph.xml".to_owned(), item.into_bytes()));
+    let attempt = CandidateAttempt::start_of_package(&files).await;
+    let view = attempt.item().await.json();
+    let markup = view["markup"].as_str().expect("the view has markup");
+    let (_, named) = markup
+        .split_once(r#"primary-configuration=""#)
+        .expect("the markup names the file");
+    let (url, _) = named.split_once('"').expect("the attribute ends");
+    let loaded = attempt.tenant.client.api.load(url).await;
+    assert_eq!(
+        (loaded.status, loaded.text()),
+        (StatusCode::OK, RESOLUTION.1),
+        "{url}"
     );
 }
 
@@ -238,8 +272,7 @@ async fn each_module_location_is_given_the_wait_of_its_resolution_file_or_7_seco
     ))
     .await;
     let view = attempt.item().await.json();
-    let assets = root_url(&view);
-    let graph = format!("{assets}modules/graph.js");
+    let graph = module_url(&view, "graph", "modules/graph.js");
     assert_eq!(
         view["portable_custom_interactions"][0]["modules"]["graph"],
         json!({
