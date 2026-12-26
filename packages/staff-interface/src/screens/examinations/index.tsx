@@ -22,6 +22,7 @@ import { MoveCandidatesScreen } from "./invigilation/move-several.tsx";
 import { Invigilation } from "./invigilation/screen.tsx";
 import { Examinations } from "./list.tsx";
 import { ExaminationsToMarkScreen } from "./marking/examinations.tsx";
+import { MarkersScreen } from "./marking/markers.tsx";
 import { Progress } from "./marking/progress.tsx";
 import { NewExamination } from "./new.tsx";
 import { ReportScreen } from "./report.tsx";
@@ -82,9 +83,20 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
     me.scopes.includes("examinations:read") ? (
       <ExaminationScreen id={examination} me={me} />
     ) : undefined,
-  "/examinations/:examination/settings": ({ examination }, { scopes }) =>
+  "/examinations/:examination/settings": (
+    { examination },
+    { roles, scopes },
+  ) =>
     scopes.includes("examinations:write") ? (
-      <ChangeExamination id={examination} scopes={scopes} />
+      <ChangeExamination
+        id={examination}
+        scopes={scopes}
+        choosesMarkers={roles.includes("administrator")}
+      />
+    ) : undefined,
+  "/examinations/:examination/markers": ({ examination }, { roles }) =>
+    roles.includes("administrator") ? (
+      <MarkersScreen id={examination} />
     ) : undefined,
   "/examinations/:examination/cohort-scores": ({ examination }, me) =>
     me.scopes.includes("results:read") ||
@@ -162,11 +174,12 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
         maySign={scopes.includes("invigilation:write")}
       />
     ) : undefined,
-  "/examinations/:examination/marking": ({ examination }, { scopes }) =>
+  "/examinations/:examination/marking": ({ examination }, { roles, scopes }) =>
     scopes.includes("marks:write") ? (
       <Progress
         id={examination}
         readsExaminations={scopes.includes("examinations:read")}
+        choosesMarkers={roles.includes("administrator")}
       />
     ) : undefined,
   "/examinations/:examination/marking/:item/:taken": (

@@ -71,8 +71,8 @@ export const ENGLISH = {
     "It is shown to those who admit them, from the day before each examination until it closes.",
   choosePhoto: "Choose a photo",
   photoFile:
-    "A JPEG or PNG of at most 10 MB. A copy of 400 pixels is stored, without where or when it was taken.",
-  photoRule: "Choose a JPEG or PNG of at most 10 MB.",
+    "A JPEG or PNG. A copy of 400 pixels is stored, without where or when it was taken.",
+  photoRule: "Choose a JPEG or PNG.",
   photoToStore: "The photo to be stored",
   notAPhoto: "This file shows no photo.",
   storePhoto: "Store the photo",
@@ -83,6 +83,39 @@ export const ENGLISH = {
   removePhotoConsequences:
     "It is erased at once. Those who admit them see none until another is stored.",
   photoRemoved: "The photo is removed.",
+  /** Of the photos of many candidates at once. */
+  photos: {
+    link: "Photos",
+    title: "Photos of candidates",
+    lead: (most: number) =>
+      `Name each photo after its candidate's number, such as 2027-0042.jpg. JPEG or PNG, at most ${shown(most)} at once.`,
+    choose: "Choose photos",
+    tooMany: (most: number, count: number) =>
+      `Choose at most ${shown(most)} at once. These are ${shown(count)}.`,
+    reading: (read: number, count: number) =>
+      `${shown(read)} of ${counted(count, "photo is", "photos are")} read.`,
+    stored: (count: number) =>
+      `${counted(count, "photo is", "photos are")} stored.`,
+    leftOut: (count: number) =>
+      `${counted(count, "file is", "files are")} left out`,
+    leftOutRule: "Correct them, and choose those files alone again.",
+    nobody: "No candidate has this number.",
+    second: (first: string, name: string) =>
+      `${first} is already here for ${name}.`,
+    lacking: "Without a photo",
+    lackingNote: "Candidates in an examination that is not closed yet.",
+    nobodyLacks:
+      "Everyone in an examination that is not closed yet has a photo.",
+    toStore: (count: number) => `${counted(count, "photo")} to store`,
+    toReplace: (count: number) =>
+      `${counted(count, "replaces", "replace")} the photo held.`,
+    notYet: "Nothing is stored yet.",
+    store: (count: number) => `Store ${counted(count, "photo")}`,
+    storing: (stored: number, count: number) =>
+      `${shown(stored)} of ${counted(count, "photo is", "photos are")} stored.`,
+    compare: "Compare each face with the name",
+    replaces: "Replaces the photo held",
+  },
   copy: "Download everything about them",
   copyPurpose:
     "For a candidate who asks for their data. The results of an examination are in it once they are released.",

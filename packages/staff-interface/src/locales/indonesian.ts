@@ -151,6 +151,8 @@ export const INDONESIAN: Strings = {
       "Layanan yang menyimpan tes dan jawaban tidak menjawab. Coba lagi.",
     last_administrator:
       "Ini administrator terakhir. Jadikan orang lain administrator dulu.",
+    mark_stands:
+      "Nilai ini tidak bisa diubah lagi. Administrator bisa mengoreksi skornya.",
     missing_scope:
       "Peran Anda tidak mengizinkan ini. Mungkin peran Anda berubah: muat ulang halaman ini.",
     no_open_attempt: "Mereka tidak mengerjakan lagi.",
@@ -177,12 +179,12 @@ export const INDONESIAN: Strings = {
     not_a_question_set:
       "Subbagian ini diimpor. Ubah di tempat paketnya dibuat.",
     not_assigned:
-      "Anda tidak ditugaskan untuk ini. Administrator menugaskan staf ke ujian dan ruang.",
+      "Anda tidak ditugaskan untuk ini. Administrator menentukan siapa yang bertugas di ujian mana, dan di ruang mana.",
     reference_in_use: "Nomor ini milik peserta lain.",
     response_not_reserved:
       "Jawaban ini tidak lagi pada Anda, jadi nilainya tidak dicatat.",
     response_not_settled:
-      "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa dikoreksi.",
+      "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa diubah.",
     result_not_final:
       "Salah satu yang dipilih belum final lagi, jadi tidak ada yang dirilis. Lihat lagi daftarnya.",
     results_released:
@@ -204,6 +206,8 @@ export const INDONESIAN: Strings = {
     "/candidate_records/*":
       "Salah satu peserta yang dipilih sudah dihapus. Muat ulang halaman ini, lalu pilih lagi.",
     "/group": "Grup ini sudah dihapus. Pilih grup lain.",
+    "/markers/*":
+      "Salah satu yang dicentang tidak dapat menilai lagi. Muat ulang halaman ini untuk melihat siapa.",
   },
   technicalDetails:
     "Jika rincian berbahasa Inggris ini kurang jelas, kirimkan kepada pengelola instalasi ini:",

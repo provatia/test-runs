@@ -614,8 +614,16 @@ export const INDONESIAN: typeof ENGLISH = {
     awaitingOthers: (count) => `${shown(count)} menunggu penilai lain.`,
     marked: (count) => `${shown(count)} sudah dinilai.`,
     allMarked: (count) => `Semua ${shown(count)} sudah dinilai.`,
+    lastMark: (mark, question) =>
+      `Terakhir Anda memberi ${mark}${question === undefined ? "" : ` untuk ${question}`}.`,
+    markBefore: (mark, question) =>
+      `Sebelum itu Anda memberi ${mark}${question === undefined ? "" : ` untuk ${question}`}.`,
+    change: "Ubah",
+    ownMark: (mark, time) =>
+      `Anda memberi ${mark} (${time}). Bisa diubah sampai hasil dirilis.`,
+    standsAtOnce: "Setelah dicatat, nilai ini tidak bisa Anda ubah lagi.",
     notReserved:
-      "Jawaban ini tidak lagi pada Anda: sudah dinilai atau dikembalikan, atau sudah diambil penilai lain.",
+      "Jawaban ini tidak lagi pada Anda: nilainya tidak bisa diubah lagi, sudah Anda kembalikan, atau sudah diambil penilai lain.",
     reservedUntil: (time) => `Untuk Anda sampai ${time}.`,
     return: "Serahkan ke penilai lain",
     returnPurpose:
@@ -657,10 +665,30 @@ export const INDONESIAN: typeof ENGLISH = {
     commentRule: "Isi paling banyak 2.000 karakter.",
     record: "Catat nilai",
     recordMark: (mark) => `Catat ${mark}`,
+    changeMark: (before, mark) => `Ubah ${before} menjadi ${mark}`,
+    keepMark: (mark) => `Tetap ${mark}`,
+    saveComment: "Simpan komentar",
     recorded: (mark) => `Nilai ${mark} tercatat.`,
     keysOn: "Ketik nilainya, lalu Enter.",
     turnKeysOff: "Matikan cara ini",
     turnKeysOn: "Nilai dengan papan ketik",
+  },
+  markers: {
+    title: "Penilai",
+    everyMarker: "Semua penilai menilai ujian ini.",
+    markedBy: (names) => `Penilai: ${names}.`,
+    choose: "Pilih penilainya",
+    explanation:
+      "Selain administrator, hanya yang dicentang yang mendapat jawaban dari ujian ini. Selama tidak ada yang dicentang, semua penilai mendapatnya.",
+    who: "Yang menilai ujian ini",
+    marksStay:
+      "Nilai yang sudah diberikan tetap berlaku, juga dari yang tidak lagi dicentang.",
+    program: (name) => `${name} (program)`,
+    cannot: "Tidak bisa menilai lagi.",
+    nobodyCan:
+      "Semua yang dicentang tidak bisa menilai lagi. Jawaban ujian ini menunggu administrator.",
+    none: "Belum ada staf dengan peran Penilai.",
+    toStaff: "Buka daftar staf",
   },
   absences: {
     title: "Masukkan yang tidak hadir ke ujian lain",
@@ -1171,6 +1199,7 @@ export const INDONESIAN: typeof ENGLISH = {
     doesNotCount: "Tidak dihitung",
     outsideRange:
       "Skornya di luar poin yang diizinkan soal setelah hitung ulang",
+    changedByMarker: "Diubah oleh penilainya",
     corrections: "Koreksi",
     correctionsOf: (question) => `Koreksi untuk ${question}`,
     correctedBy: "Siapa",
