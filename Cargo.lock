@@ -2616,7 +2616,6 @@ version = "0.0.0"
 dependencies = [
  "proptest",
  "provatia-qti",
- "provatia-runtime-adapter",
  "serde",
  "serde_json",
  "thiserror",

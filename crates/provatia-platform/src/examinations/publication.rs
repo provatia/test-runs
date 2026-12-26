@@ -559,11 +559,13 @@ async fn create_delivery(
     Err(kernel::refusal(&error))
 }
 
-/// What an entry of a published examination is given: its access code
-/// and its number.
+/// What an entry of a published examination is given: its access code, the
+/// link that enters with it, and its number.
 pub(crate) struct Issued {
     /// The access code.
     pub(crate) access_code: String,
+    /// The link that enters with the code by itself.
+    pub(crate) entry_url: String,
     /// The number, which no other entry of the examination has.
     pub(crate) number: i32,
 }
@@ -594,6 +596,7 @@ pub(crate) async fn issue_codes(
             (
                 entry,
                 Issued {
+                    entry_url: access_codes::entry_url(state, &code.access_code),
                     access_code: code.access_code,
                     number,
                 },

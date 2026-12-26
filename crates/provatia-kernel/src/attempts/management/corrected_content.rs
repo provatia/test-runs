@@ -508,7 +508,9 @@ impl ComparedItem {
     /// What keeps the version from replacing the one in `current` alone,
     /// without a version of the test that pins it: what keeps it from
     /// replacing it at all, and another highest score, where the test
-    /// declares one for an outcome of its own, which may sum it.
+    /// declares one for an outcome of its own, which may sum it. The kernel
+    /// writes no other in its place, since nothing tells a sum from a scale
+    /// of the author's that happens to equal it.
     pub(super) fn refused_alone(self, current: &CachedTest) -> Vec<Difference> {
         let mut outcomes = current.test().outcome_declarations.iter();
         let is_counted =

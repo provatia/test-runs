@@ -244,7 +244,7 @@ pub(crate) struct MovedEntry {
         (status = 422, description = "The reason, the attempt, or whether it was open is missing or not valid, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`"),
         KernelProblems,
     ),
-    security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
+    security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
 )]
 pub(crate) async fn move_entry(
     State(state): State<ApiState>,
@@ -262,7 +262,7 @@ pub(crate) async fn move_entry(
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let (transaction, _) =
-        authorized(state.pool(), organization, actor, Scope::ExaminationsWrite).await?;
+        authorized(state.pool(), organization, actor, Scope::EntriesWrite).await?;
     let named = EntryQuery {
         entries: Some(&[entry]),
         ..EntryQuery::of(examination)
@@ -273,7 +273,7 @@ pub(crate) async fn move_entry(
         &state.database,
         organization,
         actor,
-        Access::Scope(Scope::ExaminationsWrite),
+        Access::Scope(Scope::EntriesWrite),
         &once,
         entry.to_string(),
         async |transaction| {

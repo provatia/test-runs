@@ -9,7 +9,7 @@ Provatia holds examinations on computers: staff write questions and assemble tes
 | A learning platform | An LTI 1.3 tool that launches a test and returns its score |
 | A developer | The [player](docs/player.md), the QTI libraries, and two HTTP APIs, of [delivery](docs/kernel-api/README.md) and of [examinations](docs/platform-api/README.md) |
 
-What stays elsewhere: registration and payment; sign-in through an institution's identity provider; examinations without a connection; and proctoring by camera. The [proposal](openspec/changes/archive/2026-12-25-provatia/proposal.md) lists every limit under "Not in this change".
+What stays elsewhere: registration, a catalogue, and payment, for which a [shop](docs/platform-api/selling.md) uses the API; sign-in through an institution's identity provider; proctoring by camera and biometrics; marking by a model and the engine of an adaptive test, though an engine of your own connects to either; and examinations without a connection. The [proposal](openspec/changes/archive/2026-12-25-provatia/proposal.md) lists every limit under "Not in this change".
 
 Nothing is released yet ([Releasing](docs/releasing.md#release-state)), and no release date, price, or paid support is announced.
 

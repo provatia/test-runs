@@ -21,6 +21,9 @@ provatia_api::named_values! {
         /// Creating, changing, publishing, and closing examinations, and what
         /// else the access spec lists for it.
         ExaminationsWrite = "examinations:write",
+        /// Entering candidates in an examination, and what else the access
+        /// spec lists for it.
+        EntriesWrite = "entries:write",
         /// Admitting and refusing waiting entries, and seeing their photos.
         AdmissionWrite = "admission:write",
         /// Observing attempts, and reading incidents and records of entries.
@@ -92,18 +95,19 @@ impl Role {
 }
 
 /// The scopes of the invigilator: the coordinator's but the last.
-const INVIGILATION: [Scope; 7] = {
+const INVIGILATION: [Scope; 8] = {
     let [invigilation @ .., _] = COORDINATION;
     invigilation
 };
 
 /// The scopes of the coordinator: the invigilator's, and releasing start
 /// codes.
-const COORDINATION: [Scope; 8] = [
+const COORDINATION: [Scope; 9] = [
     Scope::CandidatesRead,
     Scope::CandidatesWrite,
     Scope::ExaminationsRead,
     Scope::ExaminationsWrite,
+    Scope::EntriesWrite,
     Scope::AdmissionWrite,
     Scope::InvigilationRead,
     Scope::InvigilationWrite,
