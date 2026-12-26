@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the screens on which authors make a test, from a template or from scratch, and the question sets it draws from.
+Defines the screens on which authors make a test, from a template or from scratch, and the question sets it draws from, and what the page of a test says of it.
 
 ## Requirements
 
@@ -201,3 +201,36 @@ Where the kernel holds a version of a question set of which the assessment platf
 #### Scenario: Question set whose last change was cut off
 - **WHEN** a staff member with `content:write` opens a question set whose latest version the kernel stored and the assessment platform did not record
 - **THEN** the page says that no test can hold this version, and offers to change the set again
+
+### Requirement: Whole of a test on its page
+The page of a test SHALL say what holds of the whole of it: the time limit, how a candidate moves where that is one way in every section, and, of a test of one test part, how many questions a candidate is given. The shortest of the time limits that the test, its only test part, and its only section state SHALL be the limit of the test. The questions of a test whose only section bears its title SHALL stand under "Questions".
+
+#### Scenario: Test of one section
+- **WHEN** an author opens a test of 21 questions in one section, which bears the title of the test, with 60 minutes for the whole
+- **THEN** the page says 21 questions, 60 minutes, and that candidates move freely, and lists the questions under the heading "Questions", without a table of sections
+
+### Requirement: Sections on the page of a test
+The page of a test of several sections SHALL list each once, with the questions a candidate is given of those it holds and its time limit in minutes and seconds, so that a staff member compares an imported test with the format of a testing programme before an examination offers it. It SHALL list a test part above its sections where its title is not that of the first or it limits the time of several, and SHALL leave out sections that bear the title of the one that holds them and state no time.
+
+#### Scenario: Three sections of one test part
+- **WHEN** an author opens a test whose only test part gives 100 minutes for the sections TWK of 30 questions, TIU of 35, and TKP of 45
+- **THEN** the page says 110 questions and 100 minutes, and lists the three sections with their questions
+
+#### Scenario: Test part of three timed sections
+- **WHEN** an author opens a test whose second test part, "General reasoning", gives 30 minutes for three sections of 10 questions and 10 minutes each
+- **THEN** "General reasoning" is listed with 30 questions and 30 minutes, and beneath it each section with its 10 questions and 10 minutes
+
+#### Scenario: Test parts timed apart
+- **WHEN** an author opens an imported test whose second test part, "Penalaran Matematika", is `linear` with a time limit of 2,550 seconds
+- **THEN** the page lists it second, with 42 minutes 30 seconds, and says that candidates move in order
+
+#### Scenario: Pairs of which one question is given
+- **WHEN** an author opens an imported test whose section "Numeracy" holds 30 sections of the same title, each of which presents one of its 2 questions
+- **THEN** the page lists "Numeracy" once, with 30 of 60 questions, chosen at random
+
+### Requirement: Ways through the sections on the page of a test
+Where candidates do not move through every section of a test in one way, its page SHALL say beside each how they do, and SHALL say of the first section of each later test part that nobody goes back from it to the section before.
+
+#### Scenario: Section that closes those before it
+- **WHEN** an author opens a test whose sections "Choices" and "Short answers" are moved through freely, and from whose third, "Essay", nobody goes back
+- **THEN** the page says of "Essay" alone that there is no way back to the section before

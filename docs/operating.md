@@ -115,7 +115,7 @@ The removal and the deletion stay apart because each has a database of its own, 
 
 ### Recovering a staff member's sign-in
 
-An administrator resets the sign-in of a staff member who lost their authenticator or their password ([Staff members](platform-api/staff.md#staff-members)). When no administrator of an organisation can sign in, the operator resets one's:
+An administrator resets the sign-in of a staff member who lost their authenticator or their password ([Reset a sign-in](staff-guide.md#reset-a-sign-in)). When no administrator of an organisation can sign in, the operator resets one's:
 
 ```sh
 installation/installation.sh compose run --rm --no-deps platform staff reset --email-address rina@example.org
@@ -138,7 +138,9 @@ Two endpoints of each service take no credential:
 | Assessment platform | Its database. Staff members still sign in while the kernel cannot be reached |
 | LTI tool | Its database, and the signing key in it |
 
-An instance of the kernel starts only once every database and the object store have answered it, and ends with the reason otherwise, so that an upgrade to a wrong address stops at the first new instance.
+An instance of the kernel starts only once every database has answered it, and it has found the installation's object store, by an empty object `installations/<identifier>` that the first instance stored there. It ends with the reason otherwise, so that a wrong address, or a host whose shared directory is not mounted, stops at the first new instance. Where every object is lost, and no copy of them is left, store an empty object at the key that the reason names, and the kernel goes on without them.
+
+An instance that hangs, having carried out nothing for 30 seconds, logs `the instance hangs, and ends to be started again` and ends with status 1. An installation by Compose starts it again, as it does whatever ends, and acts on no health.
 
 ## Stopping
 
@@ -217,7 +219,7 @@ WantedBy=timers.target
 
 ### Restoring a backup
 
-A machine that takes the place of a lost one has what [every installation needs](installing.md#what-it-needs), a processor of the same architecture, a checkout of the release that was backed up or a later one, and, in `/etc/provatia`, the copy of `installation.env` and the certificate as `certificates/fullchain.pem` and `certificates/privkey.pem`. Then:
+A machine that takes the place of a lost one has what [every installation needs](installing.md#what-it-needs), the domain's names included, a processor of the same architecture, a checkout of the release that was backed up or a later one, and, in `/etc/provatia`, the copy of `installation.env`. Where the names lead to another machine, as when you restore for practice, no [certificate](installing.md#the-certificate) is issued: put a copy of that machine's there, or one of your own, as `certificates/fullchain.pem` and `certificates/privkey.pem`. Then:
 
 ```sh
 installation/installation.sh restore /var/backups/provatia/2027-01-11T0215
@@ -228,8 +230,10 @@ It refuses where the kernel holds a tenant. Otherwise it does this, in this orde
 1. It extracts the copy of the server into an empty volume. `pg_verifybackup` fails when a file is missing or damaged.
 2. It moves the positions of the events on, in the databases of the kernel and of the assessment platform: `SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq`. Clients may have read events that were recorded after the backup and are gone. Those recorded from now on follow every position a client stored, so none is missed.
 3. It puts off the deletion of closed examinations, in the database of the assessment platform: `UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL`. An instance that starts deletes each whose [retention](platform-api/examinations.md#retention-of-closed-examinations) has passed, by the retention as it was at the backup, though an administrator took it away since. After this, nothing is deleted for 7 days, in which the administrators look at theirs.
-4. It extracts the objects with their owner, the user 10001 of the image. An instance reads files of another owner, and stays ready, but answers 500 to every upload.
-5. It gives the LTI tool a role and a database where the tool was added after the backup, runs `migrate` of each service, and waits. Once you have ended again what follows, press Enter, and the services start.
+4. It extracts the objects with their owner, the user 10001 of the image. An instance reads files of another owner, and stays ready, but answers every upload with 503, for the `Permission denied` that the log gives beside `the object store was unavailable`.
+5. It gives the LTI tool a role and a database where the tool was added after the backup, runs `migrate` of each service, and waits. Once you have done what [the next section](#what-was-ended-since-a-backup) asks, press Enter, and the services start.
+
+To look at what you restored for practice, give the names the address of that machine in the hosts file of your computer.
 
 After a loss of power half-way, delete what was restored with `installation/installation.sh compose down --volumes`, and give the command again.
 
@@ -243,13 +247,25 @@ Whatever was ended since the backup is in force again after the restoration, and
 | The assessment platform | The organisations that were removed, the report keys that were revoked, and the sign-ins of administrators that were [reset](#recovering-a-staff-members-sign-in) |
 | The LTI tool | The registrations that were removed, and the [signing key](lti-tool.md#signing-keys) that was rotated. Once the services answer, the learners that were [erased](lti-tool.md#erasing-a-learner) |
 
-What others ended, no log of yours names. Tell them the moment of the backup as soon as the services answer:
+What others ended, they end again. Tell them the moment of the backup before you start the services, since examinations and attempts go on from then:
 
 | Who | Ends again |
 |---|---|
-| The administrators of each organisation, first: who gets in | The staff members deactivated, the roles and assignments taken away, the email addresses changed, the sign-ins reset, the platform credentials revoked, the access codes replaced, and the entries withdrawn. Whoever has joined since is reset too, since their invitation is good again, and whoever has changed their password since changes it again |
-| The same, then: what is seen and kept | The score boards turned off, the candidate records erased, the photos removed, and the names of those who left |
-| Each other client of the kernel | The candidates it [erased](kernel-api/attempts.md#erasing-a-candidate) |
+| The administrators of each organisation, first: what runs by itself | The examinations closed by hand, what was changed of others, such as their times, and the attempts suspended or terminated. Where a terminated attempt is not open again, it has ended by itself, with a score report and a rank, or is gone, and the access code starts another: that entry is [withdrawn](platform-api/examinations.md#withdrawal) |
+| The same, then: who gets in | The staff members deactivated, the roles and assignments taken away, the email addresses changed, the sign-ins reset, the platform credentials revoked, the access codes replaced, and the entries withdrawn or moved. Whoever has joined since is reset too, since their invitation is good again, and whoever has changed their password since changes it again |
+| The same, last: what is seen and kept | The score boards and score reports turned off, what candidates read of their results where it was narrowed, the examinations and content deleted, the candidate records erased, the photos removed, the names of those who left, and the days for which examinations and photos are kept. A candidate who [cancelled a result](platform-api/results.md#cancelling-a-result) cancels it again before the close, which keeps it otherwise |
+| Each other client of the kernel | The deliveries it closed or deleted, the attempts it suspended or terminated, and the candidates it [erased](kernel-api/attempts.md#erasing-a-candidate) |
+
+The restored databases name none of it. It can still be read here:
+
+| In | Stands |
+|---|---|
+| The [audit trail](platform-api/audit.md) of the installation that you replace, while it answers | All that staff did, with who did it and when. Let the administrators read it from the moment of the backup on before you delete that installation |
+| The printed [report](platform-api/invigilation.md#report-of-an-examination) of an examination | Who was suspended, terminated, moved, or withdrawn |
+| The log of the assessment platform, where you [send it on](#logs-and-telemetry) | When each request came, with its `route`, such as `/v1/examinations/{examination}/close`, and its `actor`, the staff member to ask |
+| The [events](platform-api/events.md) that another system has read | Which examinations were closed, changed, or deleted, which entries withdrawn or moved, which attempts suspended, and which candidates erased. A termination reads as any completion |
+
+Of a lost machine whose log and events nobody else has, paper is all that is left: the administrators ask their staff.
 
 ### One database alone
 
@@ -284,6 +300,8 @@ INSERT INTO queued_work (organization_id, kind, due_at)
 
 A bucket is copied by its own tools, after the databases. A standby is no backup: it repeats a deletion at once.
 
+An installation restored beside the one that goes on, as for practice, gets the copy of the object store, never the store itself: its nightly [collection](kernel.md#collection) would delete from it every object that was stored since the backup.
+
 ## Upgrades
 
 The kernel is upgraded first, since a release [adds to its API and takes nothing from it](releasing.md#compatibility): the assessment platform and the LTI tool of the earlier release go on with a newer kernel, while newer ones may ask for what only the newer kernel has.
@@ -304,7 +322,7 @@ No command undoes a migration, so [back up](#backup) before `migrate`. When an u
 
 ### An installation by Compose
 
-An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 2,022 MiB of a second kernel meanwhile. The metric `provatia.attempts.in_progress` says how many candidates of every customer sit an examination now, so that you can choose a quiet hour:
+An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 2,022 MiB of a second kernel meanwhile. So that you can choose a quiet hour, the metric `provatia.attempts.in_progress` says how many candidates of every customer sit an examination now, and where nothing collects it, `installation/installation.sh compose exec postgres psql --username=postgres --dbname=provatia --command='SELECT provatia_attempts_in_progress()'`. Then:
 
 ```sh
 installation/installation.sh upgrade
@@ -314,6 +332,8 @@ installation/installation.sh upgrade
 flowchart LR
   backup["Write a backup<br/>beside the last one"] --> kernel["Replace the kernel:<br/>candidates go on"] --> stop["Stop the platform and the LTI tool:<br/>attempts go on; launches, entry,<br/>and the staff's pages are away"] --> start["Migrate both, and start them"]
 ```
+
+The platform and the LTI tool are away while their databases are copied, some 10 seconds for each GB, and while they migrate and start. The command prints how long that was. Of the platform's database, photos take the most.
 
 When a step fails, the command says why, puts back what the step changed, and ends with status 1. Mend the cause, and give it again, as also after a loss of power half-way:
 
@@ -334,7 +354,7 @@ installation/installation.sh compose exec --no-TTY postgres psql --username=post
   --command="SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq"
 ```
 
-Then, in a checkout of the earlier release, give `pnpm install`, `pnpm build`, and `installation/installation.sh compose up --detach --no-deps --build lti-tool platform`. Without the LTI tool, leave it out of the first command and the last.
+Then, in a checkout of the earlier release, give `installation/installation.sh compose up --detach --no-deps --build lti-tool platform`. Without the LTI tool, leave it out of the first command and the last.
 
 A release that changes the image or the configuration of PostgreSQL or of the proxy starts it again as the platform starts, and so does a checkout at another path, from which both have files. Answers given in those seconds wait on the candidates' devices.
 
@@ -381,8 +401,8 @@ A secret sealed under a lost key opens under no other. The service goes on witho
 | | A staff member's two-step verification secret | The staff member cannot sign in | The operator, with `staff reset` for one administrator of each organisation, who resets the others |
 | | An entry's access code | The code admits no one, and cannot be shown | An invigilator, who [replaces](platform-api/examinations.md#access-codes) it |
 | | An organisation's report key | No report of the organisation is issued; those issued still verify, since the key set holds public parts alone | The operator, with `organization rotate-report-key` |
-| | A candidate's photo | The record is shown without it | A staff member, who [stores](platform-api/candidates.md#photos) it again |
-| | The secret of a start code | The code reads as not released, and no candidate starts with one | A coordinator, whose next [release](platform-api/admission.md#start-codes) draws another |
+| | A candidate's photo | The record is shown without it | A staff member, who [stores](staff-guide.md#candidates) it again |
+| | The secret of a start code | The code reads as not released, and no candidate starts with one | A coordinator, whose next [release](staff-guide.md#start-code) draws another |
 | | The quit password of a draft taken in Safe Exam Browser | None is needed yet | The next read of it, or of the draft's [configuration](platform-api/examinations.md#safe-exam-browser), draws another, so staff open the configuration on the reference computer again, and list the keys it computes |
 | | The quit password of a published examination | It cannot be read, and the browser is left by the quit link alone | Nothing, since the published configuration holds its SHA-256: an invigilator [moves](platform-api/examinations.md#moving-an-entry) the entries to another examination |
 
@@ -440,7 +460,7 @@ When the lost machine is back, empty its data directory and [make it a standby](
 
 ### When answers wait for a standby
 
-With both standbys gone, saves are refused with 503, and after about 10 seconds readiness fails on every instance. It does so when the primary is gone too, but then this has no answer:
+With both standbys gone, no row of `pg_stat_replication` has the `state` `streaming`, and saves hang, or are refused with 503. Readiness fails on an instance only once more answers wait there than it has connections, 32 unless set. It does so when the primary is gone too, but then this has no answer:
 
 ```sh
 pg_isready --host="$address"
@@ -476,6 +496,7 @@ Each service writes one JSON object a line on standard output, which `installati
 | `engine`, `call`, `attempt` | A failed call to a CAT engine | The engine's URL, the call, and the attempt that waits |
 | `delivery`, `engine_section`, `engine_session` | An ending call given up, beside its `engine`, `call`, and `tenant` | The delivery, and the engine's own identifiers of the section and, for End Session, the session |
 | `dependency` | What readiness finds not reachable | `database <name>`, or `signing key` |
+| `signal` | [Telemetry](#telemetry) that the collector does not take | `traces` or `metrics` |
 
 An installation by Compose keeps the last 20 files of 100 MB of each service's records, which whoever may use Docker on the machine can read. To keep them for longer, send them on.
 
@@ -535,15 +556,35 @@ With its [`OTLP_ENDPOINT`](installing.md#of-every-service) set, a service export
 - One instance of the kernel reads its gauges for the installation, but for the connections, which each reports of its own.
 - A request's span continues the trace its `traceparent` header names, and a request of the service to another carries it on. The client's sampled flag decides whether the spans are recorded.
 - The collector forwards what it receives with the authentication its backends need; a service sends it plain HTTP. `OTEL_EXPORTER_OTLP_ENDPOINT` is ignored, and the SDK's other variables apply, such as `OTEL_METRIC_EXPORT_INTERVAL`.
+- A collector that refuses, or does not answer, is told once for each signal, as `telemetry cannot be exported` with the reason in `error`, and then as `telemetry is exported again`.
 
 ## What to watch
 
-Thresholds to begin with, for the installation to adjust to what it sees. Of the machine, by a program on another one:
+Thresholds to begin with, for the installation to adjust to what it sees.
+
+[On one machine](installing.md#on-one-machine), a command prints what is wrong now, a line for each, and nothing while all is well:
+
+```sh
+installation/installation.sh check
+```
+
+It looks at all of the first table, at overdue attempts, at scores that wait, and at each failure that the log still tells of after 12 minutes, by when what passes is over. cron mails what a command prints, through the machine's `sendmail`. In `/etc/cron.d/provatia`:
+
+```text
+MAILTO=operator@example.org
+*/10 * * * * root /opt/provatia/installation/installation.sh check
+```
+
+A machine that is away mails nothing, so have a program on another one ask what the first row names. The other measures need a collector, which a [Compose file of your own](installing.md#configuration) adds and names to the services.
+
+Of the machine:
 
 | Measure | Rises when | Alarm at, because | Do |
 |---|---|---|---|
-| Failed requests of `https://exams.<domain>/health/ready` and `https://kernel.<domain>/health/ready` | Nobody can enter, or nobody can save: the machine, its network, its certificate, or a service is away | 2 in a row, a minute apart. An [upgrade](#an-installation-by-compose) stops the platform for less | See [Health](#health) |
-| The disk used | Everything is written to it, and PostgreSQL stops when it is full | Less free than twice what the day with the most candidates took, which the disk before it and after it tells | Make room, or a larger disk, before the next examination |
+| Failed requests of `https://exams.<domain>/health/ready`, `https://kernel.<domain>/health/ready`, and, with the LTI tool, `https://lti.<domain>/health/ready` | Nobody can enter, or nobody can save: the machine, its network, its certificate, or a service is away | 2 in a row, a minute apart. An [upgrade](#an-installation-by-compose) stops the platform for less, unless its database holds several GB | See [Health](#health). On one machine, `installation/installation.sh compose ps` shows which service is away, `installation/installation.sh compose logs --tail 50 platform` why, and `installation/installation.sh compose restart platform` starts it again |
+| The age of the certificate of `exams.<domain>` | It is not renewed | 10 days before its end, when `openssl s_client -connect exams.<domain>:443 </dev/null \| openssl x509 -noout -checkend 864000` fails. One of 45 days, as Let's Encrypt [issues](https://letsencrypt.org/2025/12/02/from-90-to-45.html) from February 2028 on, is renewed 15 days before | Read `installation/installation.sh compose logs certificate`, end the cause that it names, and have it ask again with `installation/installation.sh compose restart certificate`. [One of your own](installing.md#the-certificate) is replaced by you |
+| The disk used | Everything is written to it. Once it is full, saves are refused with `temporarily_unavailable` while readiness still answers 200, and then PostgreSQL stops | Less free than twice what the day with the most candidates took, which the disk before it and after it tells. `check`, which does not know that day, tells of a disk more than 90 % full | Make room, or a larger disk, before the next examination |
+| Whether a time server sets the clock: `timedatectl show --property=NTPSynchronized --value` | None does any more, while examinations open, attempts end, and the codes of the staff's authenticators are checked by it | `no` for 10 minutes, since it says so right after a start too | Start the program that sets it, such as chrony, or let it reach its time servers |
 | The age of the newest [backup](#a-plan-for-backups) | The nightly command fails | Above 26 hours | Read `journalctl --unit provatia-backup`. Where the disk is full, remove the oldest, or give them a larger one: the nights to come do neither |
 
 Of every service:
@@ -572,7 +613,7 @@ Of the assessment platform:
 |---|---|---|---|
 | `provatia.platform.event_log.lag` of an organisation | Its kernel events are not applied: attempts do not complete, and nothing new is there to mark | Above 120 seconds. A quiet log reports up to 55, and a read that failed is tried again after 30 at most | Read the log for `following the kernel failed`, which gives the cause |
 | `provatia.queue.failures` | [Work no request triggers](platform.md#queued-work) fails: an examination does not close, a mark does not reach the kernel, or whatever else the kind names | An increase of one kind in each of 2 spans of 6 minutes. Work that keeps failing is tried again within that time, and a passing cause is over by the second | End the cause that the log names in `a queued row was not processed`, with the `organization`, in `the kernel did not do the work due on a resource`, with the `resource` too, or for `queued_work` in `the queue cannot be read`; the work follows by itself |
-| `provatia.platform.sign_ins` with the `outcome` `refused` | Somebody guesses passwords, or many staff members mistype | More refused than accepted over 15 minutes, which mistyping seldom gives | The proxy takes 2 a second of one address. It logs no address, so have it log `$remote_addr` for `/v1/sign-in` meanwhile, and refuse the one most come from |
+| `provatia.platform.sign_ins` with the `outcome` `refused` | Somebody guesses passwords, or many staff members mistype. Where nobody gets in, the [clock](installing.md#clocks) of PostgreSQL's machine is wrong | More refused than accepted over 15 minutes, which mistyping seldom gives | The proxy takes 2 a second of one address. It logs no address, so have it log `$remote_addr` for `/v1/sign-in` meanwhile, and refuse the one most come from |
 
 Of the LTI tool:
 
@@ -590,7 +631,7 @@ Of a primary with [standbys](installing.md#on-several-machines), by a query:
 | `SELECT max(flush_lag) FROM pg_stat_replication` | Above 1 second for 1 minute, where nothing waits: as much is lost with the primary | Look at the network to the standby, and at its disk |
 | `SELECT last_failed_time > coalesce(last_archived_time, '-infinity') FROM pg_stat_archiver` | True for 5 minutes. The primary keeps what is not archived, and stops once its disk is full | Make room in the archive, or mend its command |
 
-A gauge that cannot be read reports nothing, so let its alarm sound for a missing value too, but for `provatia.events.lag`, which a tenant nobody reads lacks.
+A gauge that cannot be read reports nothing, so let its alarm sound for a missing value too, but for `provatia.events.lag`, which a tenant nobody reads lacks. Where a service reports nothing at all, its log says why in `telemetry cannot be exported`.
 
 ## Scaling
 
@@ -603,8 +644,6 @@ flowchart LR
 ```
 
 [Capacity](kernel.md#capacity) says how much one instance of the kernel serves, the metric `provatia.attempts.in_progress`, summed over the databases, how many candidates sit an examination now, and [Databases](installing.md#databases) how many connections each instance holds, which bound the instances that one server takes. A single tenant that needs more than one database is beyond this design.
-
-Connections waiting to be accepted are bounded by the host's `net.core.somaxconn`, up to 4,096. Raise a lower one before an examination's start, since a connection beyond it waits for its client to try again.
 
 ### Content delivery network
 

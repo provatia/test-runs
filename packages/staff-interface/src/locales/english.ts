@@ -370,6 +370,16 @@ export const ENGLISH = {
     evened: "With a score out of 100, everybody's full score is the same.",
     even: "Score out of 100",
   },
+  /** What the scores of a test are called that it gives no label. */
+  scores: {
+    total: "Total",
+    passed: "Passed",
+    /** One whose name another has, with the sections it is the score of. */
+    ofSections: (name: string, first: number, last: number) =>
+      first === last
+        ? `${name} (section ${String(first)})`
+        : `${name} (sections ${String(first)} to ${String(last)})`,
+  },
   order: {
     moveUp: (name: string) => `Move ${name} up`,
     moveDown: (name: string) => `Move ${name} down`,

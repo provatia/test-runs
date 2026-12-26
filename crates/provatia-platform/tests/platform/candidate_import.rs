@@ -276,8 +276,10 @@ async fn reference_held(instance: &Instance, reference: &str) -> Transaction {
 
 /// Each import waits for the reference in the middle of its file, so that
 /// it holds those it inserted before.
+///
+/// platform/candidates#Two files at once
 #[tokio::test]
-async fn two_imports_of_the_same_references_in_opposite_orders_wait_for_one_another_one_way() {
+async fn two_imports_of_the_same_references_in_opposite_orders_are_both_taken() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let held = reference_held(&instance, "2027-0042").await;
     let row = |reference| format!("{reference},Budi Santoso,\r\n");
@@ -297,19 +299,16 @@ async fn two_imports_of_the_same_references_in_opposite_orders_wait_for_one_anot
         },
     );
 
-    let mut statuses = [first.status(), second.status()];
-    statuses.sort();
-    assert_eq!(
-        statuses,
-        [StatusCode::OK, StatusCode::CONFLICT],
-        "{} {}",
-        first.text(),
-        second.text()
-    );
+    let mut imported = [first, second].map(|imported| {
+        let imported = imported.json_with(StatusCode::OK);
+        ["created", "unchanged"].map(|count| imported[count].as_i64())
+    });
+    imported.sort_unstable();
+    assert_eq!(imported, [[Some(0), Some(3)], [Some(3), Some(0)]]);
 }
 
 #[tokio::test]
-async fn an_import_with_a_group_another_request_creates_meanwhile_is_refused_whole() {
+async fn an_import_finds_the_group_another_request_creates_meanwhile() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let (mut held, organization) = transaction_of_the_organization(&instance).await;
     let name = "Year 12".parse().expect("a name");
@@ -317,7 +316,7 @@ async fn an_import_with_a_group_another_request_creates_meanwhile_is_refused_who
         .await
         .expect("the group");
 
-    let (refused, ()) = tokio::join!(
+    let (imported, ()) = tokio::join!(
         import(
             &instance,
             &session,
@@ -329,12 +328,8 @@ async fn an_import_with_a_group_another_request_creates_meanwhile_is_refused_who
         },
     );
 
-    assert_eq!(refused.status(), StatusCode::CONFLICT, "{}", refused.text());
-    assert_eq!(refused.json::<Value>()["code"], "group_name_in_use");
-    assert_eq!(
-        listed(&instance, &session, "/v1/candidate-records").await,
-        [Value::Null; 0]
-    );
+    assert_eq!(imported.status(), StatusCode::OK, "{}", imported.text());
+    assert_eq!(members(&instance, &session, "Year 12").await, ["2027-0042"]);
 }
 
 /// The import holds its lock on the record it found while it waits for the

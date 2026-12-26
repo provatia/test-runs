@@ -777,18 +777,19 @@ async fn an_observation_of_a_room_holds_its_entries_alone() {
     assert_eq!(observed["data"].as_array().map(Vec::len), Some(20));
 }
 
-/// platform/examinations#Absent from two rooms
+/// platform/examinations#Two rooms of a closed examination
 #[tokio::test]
-async fn the_absent_of_a_closed_examination_are_counted_in_the_rooms_of_the_reader() {
+async fn who_did_not_take_a_closed_examination_is_counted_in_the_rooms_of_the_reader() {
     let rooms = Rooms::open().await;
-    let absent = [0, 1, 20].map(|place: usize| rooms.entries[place].0.uuid());
+    let not_taken = [0, 1, 20].map(|place: usize| rooms.entries[place].0.uuid());
     // Attempts and the close ask a kernel, which this suite runs without.
     for statement in [
         "UPDATE entries SET state = 'completed' WHERE entry_id <> ALL($1)",
+        "UPDATE entries SET state = 'refused' WHERE entry_id = ($1::uuid[])[1]",
         "UPDATE examinations SET state = 'closed' WHERE cardinality($1::uuid[]) > 0",
     ] {
         sqlx::query(statement)
-            .bind(&absent[..])
+            .bind(&not_taken[..])
             .execute(&rooms.instance.database.pool)
             .await
             .expect("the examination held and closed");
@@ -798,10 +799,14 @@ async fn the_absent_of_a_closed_examination_are_counted_in_the_rooms_of_the_read
     for (session, count) in [(&rooms.administrator, 3), (&rooms.sari, 2)] {
         let read = rooms.instance.read(&examination, session).await;
         assert_eq!(read["entries"], 40);
-        assert_eq!(read["entries_absent"], count);
-        let absent = format!("{examination}/entries?state=absent");
-        let listed = rooms.instance.read(&absent, session).await;
-        assert_eq!(listed["data"].as_array().map(Vec::len), Some(count));
+        assert_eq!(read["entries_not_taken"], count);
+        let mut listed = 0;
+        for state in ["absent", "refused"] {
+            let entries = format!("{examination}/entries?state={state}");
+            let entries = rooms.instance.read(&entries, session).await;
+            listed += entries["data"].as_array().map_or(0, Vec::len);
+        }
+        assert_eq!(listed, count);
     }
 }
 

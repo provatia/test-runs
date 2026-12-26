@@ -341,10 +341,12 @@ CREATE FUNCTION provatia_bind_records() RETURNS trigger
                 INTO records, examined
                 FROM before;
             ELSE
-                SELECT array_agg(fresh.candidate_record_id), array_agg(DISTINCT fresh.examination_id)
+                -- No join: its plan, made for the one entry that a session
+                -- changed first and kept, would pair each of many with each.
+                SELECT array_agg(candidate_record_id), array_agg(DISTINCT examination_id)
                 INTO records, examined
-                FROM after AS fresh JOIN before AS stale USING (entry_id)
-                WHERE fresh.room IS DISTINCT FROM stale.room;
+                FROM (SELECT candidate_record_id, examination_id, room FROM after
+                      EXCEPT SELECT candidate_record_id, examination_id, room FROM before) AS moved;
         END CASE;
         IF records IS NULL THEN
             RETURN NULL;

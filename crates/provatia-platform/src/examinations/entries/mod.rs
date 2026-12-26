@@ -75,14 +75,9 @@ provatia_api::named_values! {
     /// while it is admitted, its open attempt as the kernel holds it
     /// (`specs/platform/invigilation` "Observing an examination").
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum EntryStanding(
-        "a standing of an entry",
-        "Where an entry stands: `waiting` for admission, also with an attempt open at another \
-         computer; admitted with its open attempt `suspended`, its candidate \
-         `on_break`, or `writing` it; admitted and \
-         `not_started`; or `absent`, `refused`, `completed`, or `withdrawn`."
-    ) {
-        /// It waits for admission.
+    pub(crate) enum EntryStanding("a standing of an entry", "Where an entry stands.") {
+        /// It waits for admission, also with an attempt open at another
+        /// computer.
         Waiting = "waiting",
         /// It is admitted, and its open attempt is suspended for another
         /// reason than a break.
